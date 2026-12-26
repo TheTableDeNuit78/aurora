@@ -6,8 +6,16 @@
 @use './panel-header' as panel;
 
 @mixin page {
+    // The field alone over the tiles, when no toolbar shows (an account notice),
+    // at Films' widest (C70 A).
+    .live-all-items-content > app-live-list-search.live-root-list-search {
+        flex: none;
+        width: min(320px, calc(100% - 2 * var(--catalog-gutter, 20px)));
+        margin: 0 var(--catalog-gutter, 20px) 12px;
+    }
+
     // The old toolbar with the column folded: over the tiles, at the page's
-    // gutter (its place beside the column is below).
+    // gutter, where the field alone stood (its place beside the column is below).
     .live-all-items-content > app-live-showcase-toolbar.live-showcase-toolbar {
         flex: none;
         margin: 0 var(--catalog-gutter, 20px) 12px;
@@ -152,8 +160,8 @@
 // scrolls with the channels, as `direct.html` (Hugo, 8 Dec 2026 at 01:33 :
 // « quand je defile el gros bloc direct recherche categoris ect reste il
 // prend plus de la moitier du tel »). The grid's gutter is the mock-up's
-// 16px (`appareils.css:171-180`), with no second one around the header or the
-// toolbar. The channels' rows (`grid-list-channels-phone.scss`)
+// 16px (`appareils.css:171-180`), with no second one around the header, the
+// field or the toolbar. The channels' rows (`grid-list-channels-phone.scss`)
 // run from one edge to the other (`direct.html:52-57`, each row its own
 // 16px): there, the grid has no gutter and the head keeps its 16px.
 @mixin phone {
@@ -181,11 +189,18 @@
                 margin: 0 0 16px;
             }
 
+            > app-live-list-search.live-root-list-search {
+                display: block;
+                width: auto;
+                margin: 0 0 12px;
+            }
+
             &.grid-list--tiles:not(.grid-list--channel-rows) {
                 padding-inline: 0;
 
                 > .category-content-header.live-page-header,
-                > app-live-showcase-toolbar.live-showcase-toolbar {
+                > app-live-showcase-toolbar.live-showcase-toolbar,
+                > app-live-list-search.live-root-list-search {
                     margin-inline: 16px;
                 }
             }

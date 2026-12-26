@@ -690,16 +690,6 @@ describe('WorkspaceShellComponent', () => {
             fixture.detectChanges();
             expect(shell().classList).not.toContain('sheet-under-bar');
             networkOnline.set(true);
-            // The account's strip heads the sheet too: it hid behind the bar
-            // (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
-            const layout = TestBed.inject(CatalogShowcaseLayoutService);
-            const strip = {};
-            layout.showNotice(strip, true);
-            fixture.detectChanges();
-            expect(shell().classList).not.toContain('sheet-under-bar');
-            layout.showNotice(strip, false);
-            fixture.detectChanges();
-            expect(shell().classList).toContain('sheet-under-bar');
             facade.isDashboardRoute.set(true);
             fixture.detectChanges();
             expect(shell().classList).not.toContain('sheet-under-bar');
@@ -909,29 +899,12 @@ describe('WorkspaceShellComponent', () => {
         layout.fixedLead.set(false);
         fixture.detectChanges();
 
-        // Under the offline banner or the account's strip, the page stays
-        // ours and starts below the bar, which rests: nothing passes under it
-        // (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
-        const strip = {};
-        for (const show of [
-            (shown: boolean) => networkOnline.set(!shown),
-            (shown: boolean) => layout.showNotice(strip, shown),
-        ]) {
-            show(true);
-            fixture.detectChanges();
-            expect(shell().classList).toContain('catalog-showcase');
-            expect(shell().classList).toContain('catalog-showcase--noticed');
-            expect(sidebarShowcase()).toBe(true);
-            expect(rail.overContent()).toBe(false);
-            expect(rail.overShowcase()).toBe(false);
-            show(false);
-            fixture.detectChanges();
-            expect(shell().classList).not.toContain(
-                'catalog-showcase--noticed'
-            );
-            expect(rail.overContent()).toBe(true);
-            expect(rail.overShowcase()).toBe(true);
-        }
+        // Under the offline banner, the page starts under the bar.
+        networkOnline.set(false);
+        fixture.detectChanges();
+        expect(shell().classList).not.toContain('catalog-showcase');
+        expect(rail.overShowcase()).toBe(false);
+        networkOnline.set(true);
 
         // The page left: the shell is IPTVnator's again.
         layout.active.set(false);
@@ -999,7 +972,7 @@ describe('WorkspaceShellComponent', () => {
     // 5-DIRECT-F5: the catalogue pages read the column's width from the
     // shell's root, where each change restyles the whole app. Taken away with
     // the page, it was put back a frame after the next one had been drawn.
-    it("keeps the column's measured width from one catalogue page to the next, and under an outage, whose banner it goes under", async () => {
+    it("keeps the column's measured width from one catalogue page to the next, not under an outage", async () => {
         const original = globalThis.ResizeObserver;
         const measures = new Map<Element, () => void>();
         globalThis.ResizeObserver = class {
@@ -1047,24 +1020,11 @@ describe('WorkspaceShellComponent', () => {
             fixture.detectChanges();
             expect(width()).toBe('312px');
 
-            // No network: the page stays ours, its column under the banner
-            // in the frame that measures it, before any detection.
-            const under = (): string =>
-                column.style.getPropertyValue('--catalog-notice-height');
-            const banner: HTMLElement = fixture.nativeElement.querySelector(
-                'app-workspace-shell-offline-banner'
-            );
-            Object.defineProperty(banner, 'offsetHeight', { value: 41 });
+            // The banner puts the column beside the page: nothing to clear.
             networkOnline.set(false);
             fixture.detectChanges();
-            expect(width()).toBe('312px');
-            measures.get(banner)?.();
-            expect(under()).toBe('41px');
             fixture.detectChanges();
-            expect(under()).toBe('41px');
-            networkOnline.set(true);
-            fixture.detectChanges();
-            expect(under()).toBe('');
+            expect(width()).toBe('');
         } finally {
             localStorage.removeItem('catalog-categories-width');
             networkOnline.set(true);
@@ -1351,7 +1311,7 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
         // Its start is its own: never inherited, by the shell's elements nor
         // by its own categories (5-DIRECT-F5), and never typed, which would
         // make it run a transition.
-        for (const measure of ['lead-height', 'lift', 'notice-height']) {
+        for (const measure of ['lead-height', 'lift']) {
             expect(scss).toMatch(
                 new RegExp(
                     `@property --catalog-${measure} \\{\\s*syntax: '\\*';\\s*inherits: false;\\s*\\}`
@@ -1364,15 +1324,10 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
         // At its start (below the lead) until the grid scrolls it up; where
         // the grid cannot scroll, it stays there.
         expect(films).toMatch(
-            /app-workspace-shell-context-sidebar \{[\s\S]*?margin: calc\(\s*var\(--workspace-bar-band\) \+\s*var\(--catalog-notice-height, 0px\)\s*\)\s*0 0 var\(--catalog-gutter\);\s*translate: 0 var\(--catalog-lift\);\s*animation: catalog-column-rise linear both;\s*animation-timeline: --catalog-scroll;\s*animation-range: 0px var\(--catalog-lift\);/
+            /app-workspace-shell-context-sidebar \{[\s\S]*?margin: var\(--workspace-bar-band\) 0 0 var\(--catalog-gutter\);\s*translate: 0 var\(--catalog-lift\);\s*animation: catalog-column-rise linear both;\s*animation-timeline: --catalog-scroll;\s*animation-range: 0px var\(--catalog-lift\);/
         );
         expect(scss).toMatch(
             /@keyframes catalog-column-rise \{\s*from \{\s*translate: 0 var\(--catalog-lift\);\s*\}\s*to \{\s*translate: 0 0;/
-        );
-        // Under a notice, the whole page from below the bar, Back's band
-        // kept: no bar band left for the page nor for the column.
-        expect(scss).toMatch(
-            /\.workspace-shell\.catalog-showcase\.catalog-showcase--noticed\s+\.workspace-body \{\s*--workspace-bar-band: 0px;\s*grid-row: 2;\s*&\.has-back \{\s*padding-top: var\(--workspace-back-band\);/
         );
     });
 
@@ -1436,7 +1391,7 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
     // scrolls, so the column stays under the header, as tall as what remains.
     it('keeps the categories under Direct’s header, never rising', () => {
         expect(scss).toMatch(
-            /\.workspace-shell\.catalog-showcase\.catalog-showcase--fixed\s+app-workspace-shell-context-sidebar \{\s*height: calc\(\s*100% - var\(--workspace-bar-band\) -\s*var\(\s*--catalog-notice-height,\s*0px\s*\)\s*-\s*var\(--catalog-lift\)\s*\);\s*animation: none;/
+            /\.workspace-shell\.catalog-showcase\.catalog-showcase--fixed\s+app-workspace-shell-context-sidebar \{\s*height: calc\(100% - var\(--workspace-bar-band\) - var\(--catalog-lift\)\);\s*animation: none;/
         );
     });
 });
