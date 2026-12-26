@@ -1,58 +1,38 @@
 {
- "source": "23be7cbf468f32b432beef388c1eeeba98fb30d8",
+ "source": "3d0c1f79ca979ffc6c828cf564ea7bb8a1ffe1d7",
  "lots": [
   "commit",
   "inline-playback-position-writer.spec.ts",
-  "synchro-apres.json"
+  "cause.json"
  ],
- "base": "1b1d21a474c8aeb2123741229c7eca5b9123c53f",
+ "base": "00a90682541dd18d04a514cbf9943c97a37bad95",
  "copie": null,
  "verts": [
   {
    "e2e": "apps/electron-backend-e2e/src/source-sync.e2e.ts",
    "sorte": "synchro"
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
-   "sorte": "synchro"
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
-   "sorte": "synchro"
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/history-sync.e2e.ts",
-   "sorte": "synchro"
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/history-provider-sync.e2e.ts",
-   "sorte": "synchro"
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/favorites-offline-first-edit.e2e.ts",
-   "sorte": "synchro"
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "synchro-sans-attendre",
+   "e2e": "apps/electron-backend-e2e/src/source-sync.e2e.ts",
+   "sorte": "synchro",
+   "nom": "« Live TV » cliqué sans attendre que Direct s'ouvre, la barre retardée de 1,5 s",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/source-sync.e2e.ts",
+    "de": 465,
+    "a": 466
+   }
+  }
+ ],
  "petits": {
   "verts": [
    "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/playwright.source-sync.config.ts",
-   "apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
+   "apps/electron-backend-e2e/src/source-sync.e2e.ts"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/source-sync.e2e.ts",
-   "sorte": "synchro",
-   "ligne": 401,
-   "fois": 20,
-   "workers": 1
-  }
- ]
+ }
 }

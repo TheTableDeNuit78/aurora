@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend-e2e/src/source-sync.e2e.ts b/apps/electron-backend-e2e/src/source-sync.e2e.ts
+--- a/apps/electron-backend-e2e/src/source-sync.e2e.ts
++++ b/apps/electron-backend-e2e/src/source-sync.e2e.ts
+@@ -453,7 +453,7 @@ test('opens shared Xtream and Stalker sources on three devices of the server @we
+             ) => real.call(window, run, wait ?? 1500, ...rest);
+             Object.assign(window, { realSetTimeout: real, setTimeout: late });
+         });
+-        await openBarTab(page, 'Live TV');
++        await page.getByRole('link', { name: /live|itv/i }).click();
+         await expect(page.locator('.category-item').first()).toBeVisible();
+         await page.locator('.category-item').first().click();
+         await page.evaluate(() => {
