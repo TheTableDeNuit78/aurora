@@ -1,28 +1,101 @@
 {
- "source": "4230e9254c48f87e55565e473131319a4a1344d2",
+ "source": "932f2f8fadd2d57e8f8fb48e70dde4193e1c0358",
  "lots": [
   "commit",
-  "inline-playback-position-writer.spec.ts",
-  "vert.json"
+  "fausses.cjs",
+  "ecran.json"
  ],
- "base": "1b1d21a474c8aeb2123741229c7eca5b9123c53f",
+ "base": "0ea0079d3f062f765c8e30689794c0cef3cda548",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+   "sorte": "electron"
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web"
+  },
+  {
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
    "sorte": "web"
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "style-contour",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+   "sorte": "electron",
+   "nom": "la liste cliquée garde son contour à ⌫",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+    "de": 231,
+    "a": 234
+   }
+  },
+  {
+   "id": "style-tour",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+   "sorte": "electron",
+   "nom": "le cadre au-dessus des lignes s’allume à ⌫",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+    "de": 231,
+    "a": 234
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts"
+   "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "cadre-mauve-1",
+    "specs": [
+     "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts"
+    ],
+    "tombe": "keeps pointer selection in the scroll owner, ringed by its own keys only",
+    "dit": "un clic sur une liste déjà au clavier garde le cadre"
+   },
+   {
+    "id": "cadre-mauve-2",
+    "specs": [
+     "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts"
+    ],
+    "tombe": "keeps pointer selection in the scroll owner, ringed by its own keys only",
+    "dit": "la fenêtre qui revient allume le cadre"
+   },
+   {
+    "id": "cadre-mauve-3",
+    "specs": [
+     "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts"
+    ],
+    "tombe": "keeps pointer selection in the scroll owner, ringed by its own keys only",
+    "dit": "les flèches n’allument plus le cadre"
+   },
+   {
+    "id": "cadre-mauve-4",
+    "specs": [
+     "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts"
+    ],
+    "tombe": "to the virtual list itself",
+    "dit": "une ligne partie allume le cadre de la liste"
+   },
+   {
+    "id": "cadre-mauve-5",
+    "specs": [
+     "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts"
+    ],
+    "tombe": "transfers focus both ways without clicks or scroll resets",
+    "dit": "la flèche droite d’une catégorie n’allume plus le cadre"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
+   "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+   "apps/web/src/styles.scss",
+   "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts",
+   "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts"
   ]
  }
 }

@@ -1,3 +1,8 @@
+import { computed, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { tellTmdbTitleChoice, tmdbMatchTitleKey } from '@iptvnator/services';
+import type { GlobalRecentItem } from '@iptvnator/workspace/dashboard/data-access';
+import { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';
 import {
     HERO_VIGNETTE_CSS_WIDTH,
     dashboardHeroBackdropUrl,
@@ -5,6 +10,7 @@ import {
     dashboardPosterUrl,
     dashboardWideCardImages,
 } from './dashboard-image-quality';
+import { injectDashboardWideCards } from './dashboard-wide-cards';
 
 const tmdb = (size: string, file = '/3zVHaUphvyc3O5dDEkzJe9Faf3P.jpg') =>
     `https://image.tmdb.org/t/p/${size}${file}`;
@@ -52,9 +58,9 @@ describe('dashboardPosterUrl', () => {
     // C403 C: the TMDB address is read whole — from its start to its end,
     // over http as over https.
     it('reads a TMDB address in http:// too', () => {
-        expect(dashboardPosterUrl(tmdb('w154').replace('https:', 'http:'))).toBe(
-            tmdb('w500').replace('https:', 'http:')
-        );
+        expect(
+            dashboardPosterUrl(tmdb('w154').replace('https:', 'http:'))
+        ).toBe(tmdb('w500').replace('https:', 'http:'));
     });
 
     it('keeps a TMDB address behind a relay, or with a path piece too many, as it is', () => {
@@ -99,6 +105,63 @@ describe('dashboardWideCardImages', () => {
         });
         expect(images.imageUrl).toBe(same);
         expect(images.fallbackImageUrl).toBeUndefined();
+    });
+
+    // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7
+    it('asks TMDB for a film chosen on its sheet alone, its poster shown meanwhile', async () => {
+        const film = (title: string) =>
+            ({
+                title,
+                type: 'movie',
+                source: 'xtream',
+                poster_url: `https://p/${title}.jpg`,
+                backdrop_url: `https://p/${title}-wide.jpg`,
+            }) as GlobalRecentItem;
+        const heat = film('Heat');
+        const answers = new Map<string, { backdropUrl: string }>();
+        const enabled = signal(true);
+        const getExtras = jest.fn(async ({ title }: GlobalRecentItem) => {
+            answers.set(title, { backdropUrl: 'https://tmdb/chosen.jpg' });
+        });
+        const useValue = {
+            answers,
+            getExtras,
+            isEnabled: enabled,
+            keyFor: ({ title }: GlobalRecentItem) => title,
+        };
+        TestBed.configureTestingModule({
+            providers: [{ provide: DashboardHeroTmdbService, useValue }],
+        });
+        const imagesOf = TestBed.runInInjectionContext(() =>
+            injectDashboardWideCards(() => [film('Alien'), heat])
+        );
+        TestBed.tick();
+        expect(imagesOf(heat).imageUrl).toBe('https://p/Heat-wide.jpg');
+        expect(getExtras).not.toHaveBeenCalled();
+
+        const shown = computed(() => imagesOf(heat));
+        const key = tmdbMatchTitleKey('movie', 'Heat') as string;
+        const choice = { mode: 'manual', tmdbId: 2, title: 'Heat' } as const;
+        localStorage.setItem(key, JSON.stringify(choice));
+        tellTmdbTitleChoice({ mediaType: 'movie', title: 'Heat', choice });
+        expect(shown()).toEqual({ imageUrl: 'https://p/Heat.jpg' });
+        TestBed.tick();
+        await Promise.resolve();
+        expect(getExtras.mock.calls).toEqual([[heat]]);
+        expect(shown()).toEqual({
+            imageUrl: 'https://tmdb/chosen.jpg',
+            fallbackImageUrl: 'https://p/Heat.jpg',
+        });
+
+        // TMDB turned off in the settings: nothing of it stays.
+        enabled.set(false);
+        expect(shown()).toEqual({ imageUrl: 'https://p/Heat.jpg' });
+        localStorage.removeItem(key);
+        tellTmdbTitleChoice({
+            mediaType: 'movie',
+            title: 'Heat',
+            choice: null,
+        });
     });
 });
 

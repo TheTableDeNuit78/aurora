@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
+index 5d03d45a5..5989437c3 100644
+--- a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
++++ b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
+@@ -165,7 +165,7 @@ export class ChannelScrollFocusDirective {
+ 
+     onFocusOut(event: FocusEvent): void {
+         // Still the active element: the window lost the focus, not the list.
+-        this.keepsVerdict = event.target === document.activeElement;
++        this.keepsVerdict = false;
+         if (
+             event.relatedTarget instanceof Node &&
+             !this.host.nativeElement.contains(event.relatedTarget)

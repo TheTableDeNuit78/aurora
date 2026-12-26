@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 9e72311..aae96f8 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -552,9 +552,6 @@ body.dark-theme {
+ 
+ // Clicked into, not reached by a key: no ring at a key that is not the
+ // list's own, ⌫ for the previous channel (`channel-scroll-focus.directive.ts`).
+-.channel-scroll-focus--pointer:focus-visible {
+-    outline: none;
+-}
+ 
+ // That outline is painted under whatever the rows put on a layer: the whole of
+ // a virtual list (its wrapper is positioned), the channel that plays and the

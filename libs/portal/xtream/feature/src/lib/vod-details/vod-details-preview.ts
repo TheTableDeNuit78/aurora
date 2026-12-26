@@ -1,4 +1,5 @@
 import { trailingReleaseYear } from '@iptvnator/portal/shared/util';
+import { rowWideImage } from '@iptvnator/services';
 import { readProviderRating } from '@iptvnator/shared/interfaces';
 import type { XtreamVodInfo } from '@iptvnator/shared/interfaces';
 import type { VodMoreMenuSection } from '@iptvnator/ui/components';
@@ -48,7 +49,8 @@ export function yearInTitle(title: string | undefined): string | undefined {
  *
  * H26 4-8: under Electron, what the film's own database row answered
  * (`sheetRowExtras`: the backdrop and year a detail opened before kept)
- * fills what its list row lacks — the list's own fields first.
+ * fills what its list row lacks — the list's own fields first. Never the
+ * backdrop of a match he turned down on this very sheet (`rowWideImage`).
  */
 export function vodCatalogPreview(
     row: VodCatalogRow | null | undefined,
@@ -57,7 +59,11 @@ export function vodCatalogPreview(
     const name = text(row?.title) ?? text(row?.name);
     if (!row || !name) return null;
     const poster = text(row.poster_url) ?? text(row.stream_icon) ?? '';
-    const backdrop = text(row.backdrop_url) ?? text(extras?.backdrop_url);
+    const backdrop = rowWideImage(
+        'movie',
+        name,
+        text(row.backdrop_url) ?? text(extras?.backdrop_url)
+    );
     const year = text(row.release_year) ?? text(extras?.release_year);
     return {
         kinopoisk_url: '',

@@ -2,6 +2,7 @@ import {
     readProviderPictures,
     type XtreamSerieItem,
 } from '@iptvnator/shared/interfaces';
+import { rowWideImage } from '@iptvnator/services';
 import type { SheetRowExtras } from '../vod-details/sheet-row-extras';
 import { yearInTitle } from '../vod-details/vod-details-preview';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
@@ -36,7 +37,8 @@ function text(value: unknown): string | undefined {
  *
  * H26 4-8: under Electron, what the series' own database row answered
  * (`sheetRowExtras`) fills what its list row lacks — the list's own fields
- * first, then the row's, then the year in the title.
+ * first, then the row's, then the year in the title. Never the backdrop of a
+ * match he turned down on this very sheet (`rowWideImage`).
  */
 export function seriesCatalogPreview(
     rows: readonly object[],
@@ -50,10 +52,13 @@ export function seriesCatalogPreview(
     );
     const name = text(row?.title) ?? text(row?.name);
     if (!row || !name) return null;
-    const backdrop =
+    const backdrop = rowWideImage(
+        'tv',
+        name,
         text(row.backdrop_url) ??
-        readProviderPictures(row.backdrop_path)[0] ??
-        text(extras?.backdrop_url);
+            readProviderPictures(row.backdrop_path)[0] ??
+            text(extras?.backdrop_url)
+    );
     return {
         series_id: id,
         seasons: [],

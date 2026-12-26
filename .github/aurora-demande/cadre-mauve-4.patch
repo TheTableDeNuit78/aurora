@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
+index 5d03d45a5..a8681d691 100644
+--- a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
++++ b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
+@@ -191,7 +191,6 @@ export class ChannelScrollFocusDirective {
+         if (document.activeElement !== document.body) return;
+         const pane = this.host.nativeElement;
+         if (pane.isConnected && !pane.closest(HIDDEN_PANE)) {
+-            this.keepsVerdict = true;
+             this.successorOf(saved).focus({ preventScroll: true });
+             this.keepsVerdict = false;
+         } else if (saved.main?.isConnected && !saved.main.closest('[inert]')) {

@@ -1,4 +1,5 @@
 import {
+    rowWideImage,
     tmdbTitleChoice,
     type TmdbDetails,
     type TmdbEnrichmentService,
@@ -174,6 +175,17 @@ export function buildDashboardTmdbAttempts(
         return [{ mediaType, title, tmdbId, year: null, chosen: true }];
     }
     return automatic;
+}
+
+/** The wide image of an activity row, never one he turned down on the sheet. */
+export function dashboardRowWideImage(
+    item: DashboardTmdbLookupItem & Pick<PortalActivityItem, 'backdrop_url'>
+): string | undefined {
+    if (!item.backdrop_url) return undefined;
+    const [primary] = automaticDashboardTmdbAttempts(item);
+    return primary
+        ? rowWideImage(primary.mediaType, primary.title, item.backdrop_url)
+        : item.backdrop_url;
 }
 
 /**

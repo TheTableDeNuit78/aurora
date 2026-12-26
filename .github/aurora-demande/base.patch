@@ -1,84 +1,250 @@
-diff --git a/apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts b/apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts
-index 6ada29068..7b7c11104 100644
---- a/apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts
-+++ b/apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts
-@@ -88,24 +88,12 @@ test('la page passe cachée (une autre appli) : la place retenue du film s’éc
-     await video.evaluate((element) => (element as HTMLVideoElement).pause());
-     await page.clock.install();
+diff --git a/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts
+index 500457cd6..f6d2f884a 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts
+@@ -66,15 +66,6 @@ const streamOf = (video: Locator) =>
+ /** What the player shows on the picture for a key: « 95% » for the volume. */
+ const shown = (page: Page) => page.locator('.player-controls__feedback span');
  
--    /**
--     * Le film joue, à `seconds` : ce que la vidéo dit à l'app 4 fois par
--     * seconde. Dit sans déplacer la vraie vidéo, en pause ici : une pause ou un
--     * saut s'écrit aussitôt (DEFAUT-PLACE-PAUSE-PAS-ECRITE-F7), et la fin d'un
--     * vrai saut se dirait encore une fois, en pause.
--     */
-+    /** Le lecteur à `seconds`, ce que la vidéo dit à l'app 4 fois par seconde. */
-     const lireA = (seconds: number) =>
-         video.evaluate((element, at) => {
--            const dit = { currentTime: at, paused: false, seeking: false };
--            for (const [nom, value] of Object.entries(dit))
--                Object.defineProperty(element, nom, {
--                    configurable: true,
--                    writable: true,
--                    value,
+-/** What the list of channels draws for the keyboard: its ring, twice. */
+-const listRing = (page: Page) =>
+-    page.locator('#live-channels').evaluate((list) => ({
+-        focused: list.matches(':focus-visible'),
+-        outline: getComputedStyle(list).outlineStyle,
+-        frame: getComputedStyle(list.parentElement as Element, '::after')
+-            .outlineStyle,
+-    }));
+-
+ const inFullscreen = (page: Page) =>
+     page.evaluate(() => document.fullscreenElement !== null);
+ 
+@@ -222,23 +213,6 @@ test.describe('Aurora: the player of Direct (C151, ideas 34 and 10)', () => {
+                 await expect(playingTitle(page)).toHaveText('FR - TF1 FHD', {
+                     timeout: 30_000,
+                 });
+-                await page.screenshot({
+-                    path: testInfo.outputPath('liste-apres-retour.png'),
 -                });
--            element.dispatchEvent(new Event('timeupdate'));
--            for (const nom of Object.keys(dit))
--                Reflect.deleteProperty(element, nom);
-+            const media = element as HTMLVideoElement;
-+            media.currentTime = at;
-+            media.dispatchEvent(new Event('timeupdate'));
-         }, seconds);
+-                // DEFAUT-LISTE-CADRE-MAUVE-APRES-RETOUR-F8: the list clicked
+-                // into keeps the keyboard, and ⌫ ringed the whole of it. Its
+-                // own keys still do.
+-                await expect
+-                    .poll(() => listRing(page))
+-                    .toEqual({ focused: true, outline: 'none', frame: 'none' });
+-                await page.keyboard.press('ArrowDown');
+-                await expect
+-                    .poll(() => listRing(page))
+-                    .toEqual({
+-                        focused: true,
+-                        outline: 'solid',
+-                        frame: 'solid',
+-                    });
+                 await page.keyboard.press('Backspace');
+                 await expect(playingTitle(page)).toHaveText('FR - FRANCE 2', {
+                     timeout: 30_000,
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 9e72311af..b3d14ded0 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -550,12 +550,6 @@ body.dark-theme {
+     @include focus-ring.focus-ring-declarations($offset: -2px);
+ }
  
-     // Plus de 15 s après la dernière écriture : celle-ci part tout de suite.
-diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
-index 7a332e26d..668cd03bf 100644
---- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
-+++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
-@@ -1059,10 +1059,7 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
-             expect(titles()).toHaveLength(3);
-             expect(badge).not.toHaveBeenCalled();
-         } finally {
--            // jsdom has none: left there undefined, the next test's cards
--            // would find it and call it.
--            if (matchMedia) window.matchMedia = matchMedia;
--            else delete (window as { matchMedia?: unknown }).matchMedia;
-+            window.matchMedia = matchMedia;
+-// Clicked into, not reached by a key: no ring at a key that is not the
+-// list's own, ⌫ for the previous channel (`channel-scroll-focus.directive.ts`).
+-.channel-scroll-focus--pointer:focus-visible {
+-    outline: none;
+-}
+-
+ // That outline is painted under whatever the rows put on a layer: the whole of
+ // a virtual list (its wrapper is positioned), the channel that plays and the
+ // logos elsewhere. The box around the list draws the same ring over them, at
+@@ -583,12 +577,6 @@ body.dark-theme {
+         pointer-events: none;
+         @include focus-ring.focus-ring-declarations($offset: -2px);
+     }
+-
+-    .channel-scroll-frame:has(
+-            > .channel-scroll-focus--pointer:focus-visible
+-        )::after {
+-        outline: none;
+-    }
+ }
+ 
+ // When Windows turns its animations off (prefers-reduced-motion), nothing in
+diff --git a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts
+index 7fb723d99..01fb98254 100644
+--- a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts
++++ b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts
+@@ -58,23 +58,6 @@ describe('Channel scroll focus', () => {
+         element.dispatchEvent(event);
+         return event;
+     };
+-    const matches = Element.prototype.matches;
+-    /** Chromium's: any focus shows as the keyboard's once a key came last. */
+-    const lastInput = (input: 'key' | 'press') =>
+-        jest.spyOn(Element.prototype, 'matches').mockImplementation(function (
+-            this: Element,
+-            selector: string
+-        ) {
+-            return selector === ':focus-visible'
+-                ? input === 'key' && this === document.activeElement
+-                : matches.call(this, selector);
+-        });
+-    const ringed = (list: HTMLElement, shown: ComponentFixture<unknown>) => {
+-        shown.detectChanges();
+-        return !list.classList.contains('channel-scroll-focus--pointer');
+-    };
+-
+-    afterEach(() => jest.restoreAllMocks());
+ 
+     beforeEach(() => {
+         fixture = TestBed.createComponent(Host);
+@@ -127,15 +110,11 @@ describe('Channel scroll focus', () => {
+             list.detectChanges();
+             const owner: HTMLElement = list.nativeElement.firstElementChild;
+             const row = owner.querySelector('.channel-list-item')!;
+-            lastInput('press');
+             row.querySelector<HTMLElement>('.favorite-button')!.focus();
+-            lastInput('key');
+             row.remove();
+             if (fate !== 'dropped') owner.append(row);
+             await new Promise((resolve) => setTimeout(resolve));
+             expect(document.activeElement).toBe(owner);
+-            // Pressed, not reached by a key: the list it leaves is not ringed.
+-            expect(ringed(owner, list)).toBe(false);
          }
+     );
+ 
+@@ -174,11 +153,9 @@ describe('Channel scroll focus', () => {
+         const click = jest.fn();
+         pane.addEventListener('click', click);
+         pane.scrollTop = 400;
+-        lastInput('key');
+         category.focus();
+         expect(key(category, 'ArrowRight').defaultPrevented).toBe(true);
+         expect(document.activeElement).toBe(pane);
+-        expect(ringed(pane, fixture)).toBe(true);
+         expect(pane.scrollTop).toBe(400);
+         expect(key(pane, 'ArrowLeft').defaultPrevented).toBe(true);
+         expect(document.activeElement).toBe(category);
+@@ -206,27 +183,12 @@ describe('Channel scroll focus', () => {
+         expect(document.activeElement).toBe(category);
      });
- });
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts
-index adf510353..7d018087c 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts
-@@ -239,11 +239,8 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
-         return home.componentInstance.row;
+ 
+-    // The ring: DEFAUT-LISTE-CADRE-MAUVE-APRES-RETOUR-F8.
+-    it('keeps pointer selection in the scroll owner, ringed by its own keys only, but preserves keyboard activation and row actions', () => {
+-        const press = () =>
+-            action.dispatchEvent(
+-                new MouseEvent('click', { bubbles: true, detail: 1 })
+-            );
+-        lastInput('press');
++    it('keeps pointer selection in the scroll owner but preserves keyboard activation and row actions', () => {
+         action.focus();
+-        press();
++        action.dispatchEvent(
++            new MouseEvent('click', { bubbles: true, detail: 1 })
++        );
+         expect(document.activeElement).toBe(pane);
+-        lastInput('key');
+-        key(pane, 'Backspace');
+-        expect(ringed(pane, fixture)).toBe(false);
+-        // The window left, then back: the list hears its focus again.
+-        pane.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+-        pane.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+-        expect(ringed(pane, fixture)).toBe(false);
+-        key(pane, 'ArrowDown');
+-        expect(ringed(pane, fixture)).toBe(true);
+-        press();
+-        expect(ringed(pane, fixture)).toBe(false);
+         action.focus();
+         action.click();
+         expect(document.activeElement).toBe(action);
+diff --git a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
+index 5d03d45a5..82ed1237a 100644
+--- a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
++++ b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
+@@ -1,11 +1,5 @@
+ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+-import {
+-    DestroyRef,
+-    Directive,
+-    ElementRef,
+-    inject,
+-    signal,
+-} from '@angular/core';
++import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
+ import { keepScrollThroughDetour } from './detour-scroll';
+ 
+ const HIDDEN_PANE = '[inert], .sidebar-collapsed, .context-panel--collapsed';
+@@ -85,7 +79,6 @@ export function focusLiveChannels(event: KeyboardEvent): void {
+         tabindex: '0',
+         role: 'region',
+         class: 'channel-scroll-focus',
+-        '[class.channel-scroll-focus--pointer]': 'pointerFocus()',
+         '(click)': 'onClick($event)',
+         '(keydown)': 'onKeydown($event)',
+         '(focusin)': 'onFocusIn($event)',
+@@ -99,15 +92,6 @@ export class ChannelScrollFocusDirective {
+         index: number;
+         main: HTMLElement | null;
+     } | null = null;
+-    /**
+-     * The focus in the list came from a press. The list keeps it for its
+-     * arrows, and at the next key, whichever (⌫, M), Chromium would ring the
+-     * whole list: only a key of the list itself does
+-     * (DEFAUT-LISTE-CADRE-MAUVE-APRES-RETOUR-F8; #2170 for a sheet).
+-     */
+-    protected readonly pointerFocus = signal(false);
+-    /** The window comes back, or a lost row hands its focus on: as before. */
+-    private keepsVerdict = false;
+     /** Null for the lists that draw every row (Favorites, Stalker). */
+     private readonly rows = inject(CdkVirtualScrollViewport, {
+         optional: true,
+@@ -145,10 +129,6 @@ export class ChannelScrollFocusDirective {
+ 
+     onFocusIn(event: FocusEvent): void {
+         const element = event.target as HTMLElement;
+-        if (!this.keepsVerdict) {
+-            this.pointerFocus.set(!element.matches(':focus-visible'));
+-        }
+-        this.keepsVerdict = false;
+         const row = element.closest('.channel-list-item');
+         this.focused = row
+             ? {
+@@ -164,8 +144,6 @@ export class ChannelScrollFocusDirective {
      }
  
--    // Its code did not come: asked again with the PC's films. Once it came it
--    // is kept, for every test after it: seen here, before them all, whatever
--    // their order (the night's is drawn at random).
--    beforeAll(async () => {
--        jest.useFakeTimers();
-+    it('shows a card a film and one a series, the last watched or added first, each to its sheet', async () => {
-+        // Its code did not come: asked again with the PC's films.
-         mockPcGone = true;
-         const row = cards();
-         await jest.advanceTimersByTimeAsync(14_999);
-@@ -252,16 +249,6 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
-         await jest.advanceTimersByTimeAsync(1);
-         expect(load).toHaveBeenCalledTimes(1);
-         expect(row()).toEqual([]);
--        home.destroy();
--        TestBed.resetTestingModule();
--        jest.useRealTimers();
--    });
--
--    it('shows a card a film and one a series, the last watched or added first, each to its sheet', async () => {
--        const row = cards();
--        await jest.advanceTimersByTimeAsync(0);
--        expect(load).toHaveBeenCalledTimes(1);
--        expect(row()).toEqual([]);
+     onFocusOut(event: FocusEvent): void {
+-        // Still the active element: the window lost the focus, not the list.
+-        this.keepsVerdict = event.target === document.activeElement;
+         if (
+             event.relatedTarget instanceof Node &&
+             !this.host.nativeElement.contains(event.relatedTarget)
+@@ -191,9 +169,7 @@ export class ChannelScrollFocusDirective {
+         if (document.activeElement !== document.body) return;
+         const pane = this.host.nativeElement;
+         if (pane.isConnected && !pane.closest(HIDDEN_PANE)) {
+-            this.keepsVerdict = true;
+             this.successorOf(saved).focus({ preventScroll: true });
+-            this.keepsVerdict = false;
+         } else if (saved.main?.isConnected && !saved.main.closest('[inert]')) {
+             saved.main.focus({ preventScroll: true });
+         }
+@@ -222,8 +198,6 @@ export class ChannelScrollFocusDirective {
+         )
+             return;
+         this.host.nativeElement.focus({ preventScroll: true });
+-        // Already focused, it hears no focus event.
+-        this.pointerFocus.set(true);
+     }
  
-         /** Its date, read each time the disk is sorted. */
-         const sorted = jest.fn(() => 10);
+     onKeydown(event: KeyboardEvent): void {
+@@ -253,7 +227,6 @@ export class ChannelScrollFocusDirective {
+             // PageUp/PageDown and Shift+Space. Only silence global player keys.
+             event.stopPropagation();
+             pane.focus({ preventScroll: true });
+-            this.pointerFocus.set(false);
+         }
+     }
+ }

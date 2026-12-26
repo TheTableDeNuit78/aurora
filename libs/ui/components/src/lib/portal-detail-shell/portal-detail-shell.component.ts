@@ -359,6 +359,9 @@ export class PortalDetailShellComponent {
                         element.ownerDocument.body
                 ) {
                     element.focus({ preventScroll: true });
+                    // Handed back, not tabbed to: after an Escape, Chromium
+                    // would ring the whole sheet until the next click.
+                    this.pointerFocus.set(true);
                 }
             },
             { injector: this.injector }
