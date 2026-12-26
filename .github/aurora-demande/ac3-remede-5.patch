@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
+index 992369953..abfb8f0ba 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
+@@ -59,7 +59,7 @@ export function serveRelayLive(
+     // that the channel sends nothing, not that it could not be opened.
+     const finish = () => {
+         if (response.destroyed || response.writableEnded) return;
+-        if (!response.headersSent) response.writeHead(502, LIVE_HEADERS);
++        if (!response.headersSent) response.writeHead(200, LIVE_HEADERS);
+         response.end();
+     };
+     child.once('error', (error) => {

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
+index 0569fbe1a..1b89d64f9 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
+@@ -78,7 +78,7 @@ export function watchDroppedSound(
+     const moved = () => {
+         if (secondsPlayed(video) < patience(told)) return;
+         stop();
+-        if (decodedPictureWithoutSound(video)) dropped();
++        dropped();
+     };
+     video.addEventListener('timeupdate', moved);
+     return stop;

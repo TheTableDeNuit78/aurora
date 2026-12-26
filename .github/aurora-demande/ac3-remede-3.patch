@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
+index 992369953..7776e466a 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
+@@ -69,7 +69,7 @@ export function serveRelayLive(
+     child.once('close', (code) => {
+         if (session.process === child) session.process = null;
+         if (code && !response.destroyed) {
+-            runner.warn?.(`Audio relay ffmpeg stopped on a channel (${code})`);
++            runner.warn?.(`Audio relay ffmpeg stopped on a channel (${code}) ${session.source.url}`);
+         }
+         finish();
+     });

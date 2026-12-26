@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+index 6e95f10d5..854dfd931 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+@@ -371,7 +371,7 @@ export function buildAudioRelayLiveArgs(source: AudioRelaySource): string[] {
+     return [
+         '-analyzeduration',
+         '1000000',
+-        ...relayInputArgs(source, 0, false, 'copy', true),
++        ...relayInputArgs(source, 0, false, 'copy', false),
+         '-f',
+         'mpegts',
+         'pipe:1',

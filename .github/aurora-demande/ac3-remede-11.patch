@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
+index 0569fbe1a..2b978109b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
+@@ -61,7 +61,7 @@ function patience({ info, leftOut }: ToldSound): number {
+     if (info?.hasAudio && !DROPPED_SOUND.test(info.audioCodec ?? ''))
+         return AUDIO_RELAY_SILENCE_SECONDS;
+     // Without a sound at all, a channel is as its provider sends it.
+-    return info?.hasAudio || leftOut ? DROPPED_SOUND_SECONDS : Infinity;
++    return info?.hasAudio || leftOut ? DROPPED_SOUND_SECONDS : DROPPED_SOUND_SECONDS;
+ }
+ 
+ /**

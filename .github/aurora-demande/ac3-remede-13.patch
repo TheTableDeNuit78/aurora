@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index a46c914ad..45739bf8b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -158,7 +158,6 @@ export class HtmlVideoMpegTs {
+             // restart, on its way, reads the relay.
+             if (this.recovery !== recovery || recovery?.inCharge) return;
+             if (!opened && this.player) return;
+-            this.destroyEngine();
+             this.startEngine(url, beforeLoad);
+         });
+     }

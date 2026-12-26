@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index a46c914ad..91329e074 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -127,7 +127,7 @@ export class HtmlVideoMpegTs {
+             )
+         );
+         // Known to be mute this session: no connection opened for nothing.
+-        if (isSoundlessFilm(url) && this.canRelay())
++        if (isSoundlessFilm('') && this.canRelay())
+             this.relay(url, beforeLoad);
+         else this.startEngine(url, beforeLoad);
+     }

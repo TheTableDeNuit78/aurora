@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
+index 992369953..6fc7e27ac 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
+@@ -14,7 +14,6 @@ import type { RelayProcess } from './audio-relay.server';
+ const LIVE_HEADERS = {
+     'Content-Type': 'video/mp2t',
+     'Cache-Control': 'no-store',
+-    'Access-Control-Allow-Origin': '*',
+ };
+ 
+ /** The channel being read, and its one ffmpeg at a time. */

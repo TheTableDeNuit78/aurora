@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/audio-relay.events.ts b/apps/electron-backend/src/app/events/audio-relay.events.ts
+index 730b458d8..3ee236050 100644
+--- a/apps/electron-backend/src/app/events/audio-relay.events.ts
++++ b/apps/electron-backend/src/app/events/audio-relay.events.ts
+@@ -135,6 +135,7 @@ export async function openAudioRelay(
+     // DEFAUT-CHAINE-SON-AC3-F7: listed first, a channel would take a second
+     // connection of its account; it has no length nor choice to tell.
+     if (payload.live === true) {
++        await relay.inspectDetails(checked);
+         const live = await relay.open(checked, owner, { live: true });
+         return live
+             ? { ok: true, token: live.token, url: live.url }

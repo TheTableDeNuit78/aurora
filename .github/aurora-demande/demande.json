@@ -1,25 +1,190 @@
 {
- "source": "27f2d96128fe747531f6dccadfa192b0ab09b002",
+ "source": "960dd14fca35d333f5f5c492939495a396a38611",
  "lots": [
   "commit",
-  "jest.json",
-  "ecran.json"
+  "fausses.cjs"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "ac3-remede-1",
+    "specs": [
+     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+    ],
+    "tombe": "opens and closes the audio relay, passing only the source and its headers",
+    "dit": "le pont ne dit plus que c’est une chaîne"
+   },
+   {
+    "id": "ac3-remede-2",
+    "specs": [
+     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
+    ],
+    "tombe": "opens a channel without listing it",
+    "dit": "la chaîne est listée d’abord : une deuxième connexion du compte"
+   },
+   {
+    "id": "ac3-remede-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+    ],
+    "tombe": "gives a channel back as the MPEG-TS the page may read",
+    "dit": "l’adresse de la chaîne, donc le mot de passe, va au journal"
+   },
+   {
+    "id": "ac3-remede-4",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+    ],
+    "tombe": "gives a channel back as the MPEG-TS the page may read",
+    "dit": "l’ancien ffmpeg garde la place quand la chaîne repart"
+   },
+   {
+    "id": "ac3-remede-5",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+    ],
+    "tombe": "gives a channel back as the MPEG-TS the page may read",
+    "dit": "une chaîne qui ne s’ouvre pas répond 200, vide"
+   },
+   {
+    "id": "ac3-remede-6",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+    ],
+    "tombe": "gives a channel back as the MPEG-TS the page may read",
+    "dit": "la page n’a pas le droit de lire la réponse"
+   },
+   {
+    "id": "ac3-remede-7",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+    ],
+    "tombe": "gives a channel back as the MPEG-TS the page may read",
+    "dit": "ffmpeg reprend la place tout seul après une coupure"
+   },
+   {
+    "id": "ac3-remede-8",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "sends ",
+    "dit": "le son perdu n’est pas vu : la chaîne reste muette (l’app d’avant)"
+   },
+   {
+    "id": "ac3-remede-9",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "sends ",
+    "dit": "une chaîne qu’on entend passe au relais"
+   },
+   {
+    "id": "ac3-remede-10",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "sends ",
+    "dit": "le son à l’européenne n’est pas reconnu : la chaîne reste muette"
+   },
+   {
+    "id": "ac3-remede-11",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "sends ",
+    "dit": "une chaîne sans aucun son passe au relais pour rien"
+   },
+   {
+    "id": "ac3-remede-12",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "plays as before, mute, when its relay gives nothing twice",
+    "dit": "un premier refus du relais arrête la chaîne européenne"
+   },
+   {
+    "id": "ac3-remede-13",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "goes on from its relay once its connection is over",
+    "dit": "le relais est lu avant que la première connexion soit finie"
+   },
+   {
+    "id": "ac3-remede-14",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "goes on from its relay once its connection is over",
+    "dit": "le relais n’est jamais fermé"
+   },
+   {
+    "id": "ac3-remede-15",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "goes on from its relay once its connection is over",
+    "dit": "un relais ouvert trop tard reste ouvert"
+   },
+   {
+    "id": "ac3-remede-16",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "starts from its relay the next time",
+    "dit": "la chaîne connue rejoue muette à chaque fois"
+   },
+   {
+    "id": "ac3-remede-17",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "starts from its relay the next time",
+    "dit": "la vraie réponse du fournisseur n’est plus demandée"
+   },
+   {
+    "id": "ac3-remede-18",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "plays as before, mute, when its relay gives nothing twice",
+    "dit": "une chaîne que le relais ne lit pas y retourne sans fin"
+   },
+   {
+    "id": "ac3-remede-19",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "stays as it is, mute, when this PC has no ffmpeg",
+    "dit": "sans ffmpeg, la chaîne est coupée pour rien"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
+   "libs/shared/interfaces/src/lib/vod-source.interface.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts"
+  ]
  }
 }
