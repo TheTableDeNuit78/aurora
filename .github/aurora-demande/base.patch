@@ -1,24 +1,175 @@
-diff --git a/apps/electron-backend-e2e/src/card-hover.helpers.ts b/apps/electron-backend-e2e/src/card-hover.helpers.ts
-index dbc43bfb2..acc293861 100644
---- a/apps/electron-backend-e2e/src/card-hover.helpers.ts
-+++ b/apps/electron-backend-e2e/src/card-hover.helpers.ts
-@@ -125,18 +125,9 @@ export async function motionsUnderTheWheel(
-                 seen.now.add(`${part.classList[0]} ${propertyName}`);
-             }
-         });
--        const moving = () => element.classList.contains('is-scrolling');
-         new MutationObserver(() => {
--            if (!moving()) {
-+            if (!element.classList.contains('is-scrolling')) {
-                 seen.onTheWay = [...(seen.onTheWay ?? []), ...seen.now];
--            } else {
--                // Two notches far enough apart, on a slow machine, let the
--                // list rest: its card lights up, as it must, and what that set
--                // in motion is told just after the next notch's mark, in the
--                // same image. What moves under the mark is told an image later.
--                requestAnimationFrame(() => {
--                    if (moving()) seen.now.clear();
--                });
-             }
-             seen.now.clear();
-         }).observe(element, { attributeFilter: ['class'] });
+diff --git a/apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts b/apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts
+index 954969245..db1a39740 100644
+--- a/apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts
+@@ -17,7 +17,6 @@ import {
+     waitForXtreamWorkspaceReady,
+     xtreamMockServer,
+ } from './electron-test-fixtures';
+-import { pageAsks } from './page-asks.helpers';
+ import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
+ import { openActiveAccount } from './support/open-active-account';
+ 
+@@ -87,8 +86,7 @@ async function startGatedPortal(): Promise<GatedPortal> {
+     let holding = false;
+     let held: (() => void)[] = [];
+     // A silent provider is asked again (askAgainWhileSilent): while one is on
+-    // its way, the same detail is kept once. `asked` tells what was asked, and
+-    // when; how many times, the page does (`pageAsks`).
++    // its way, the same detail counts once — what the page asked.
+     const onTheWay = new Map<string, number>();
+     const server = createServer((request, response) => {
+         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
+@@ -464,13 +462,20 @@ async function seriesCard(
+     return card;
+ }
+ 
+-/** Rests the pointer on `card` until its details are asked ahead: which ones. */
+-async function restOn(card: Locator, portal: GatedPortal): Promise<string> {
++/** Rests the pointer on `card` until its details are asked ahead. */
++async function restOn(
++    card: Locator,
++    portal: GatedPortal
++): Promise<{ from: number; sheet: string }> {
+     const from = portal.asked.length;
+     await card.hover();
+-    return nextAsked(portal.asked, from, 'get_series_info');
++    const sheet = await nextAsked(portal.asked, from, 'get_series_info');
++    return { from, sheet };
+ }
+ 
++const timesAsked = (log: readonly string[], key: string): number =>
++    log.filter((asked) => asked === key).length;
++
+ const cardTitle = async (card: ReturnType<Page['locator']>): Promise<string> =>
+     // textContent: a card whose poster is shown hides its title.
+     ((await card.locator('.title').first().textContent()) ?? '').trim();
+@@ -668,7 +673,7 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
+                     {
+                         const card = await seriesCard(page, 1);
+                         portal.hold();
+-                        const sheet = await restOn(card, portal);
++                        const { from, sheet } = await restOn(card, portal);
+                         await recordHeads(page);
+                         await card.click();
+                         await page.waitForTimeout(HELD_MS);
+@@ -681,7 +686,9 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
+                         );
+                         expect(heads[0].at).toBeLessThan(HELD_MS);
+                         expectWholeAtOnce(heads.slice(-1));
+-                        expect(await pageAsks(page, sheet)).toBe(1);
++                        expect(
++                            timesAsked(portal.asked.slice(from), sheet)
++                        ).toBe(1);
+                         await page.goBack();
+                     }
+ 
+@@ -692,7 +699,7 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
+                     {
+                         const card = await seriesCard(page, 2);
+                         portal.hold();
+-                        const sheet = await restOn(card, portal);
++                        const { from, sheet } = await restOn(card, portal);
+                         await recordHeads(page);
+                         await card.click();
+                         portal.release();
+@@ -702,7 +709,9 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
+                                 'answer just after the click'
+                             )
+                         );
+-                        expect(await pageAsks(page, sheet)).toBe(1);
++                        expect(
++                            timesAsked(portal.asked.slice(from), sheet)
++                        ).toBe(1);
+                         await page.goBack();
+                     }
+ 
+@@ -736,7 +745,9 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
+                             from,
+                             'get_series_info'
+                         );
+-                        expect(await pageAsks(page, sheet)).toBe(1);
++                        expect(
++                            timesAsked(portal.asked.slice(from), sheet)
++                        ).toBe(1);
+                         await page.goBack();
+                     }
+ 
+@@ -777,7 +788,9 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
+                         );
+                         expect(heads[0].at).toBeLessThan(HELD_MS);
+                         expectWholeAtOnce(heads.slice(-1));
+-                        expect(await pageAsks(page, sheet)).toBe(1);
++                        expect(
++                            timesAsked(portal.asked.slice(from), sheet)
++                        ).toBe(1);
+                     }
+                 });
+ 
+diff --git a/apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts b/apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts
+index 208aa933d..ce5bc8821 100644
+--- a/apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts
+@@ -24,7 +24,6 @@ import {
+     holdIpcChannel,
+     launchElectronWithChannelHolds,
+ } from './ipc-channel-hold';
+-import { pageAsks } from './page-asks.helpers';
+ import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
+ 
+ // ---------------------------------------------------------------------------
+@@ -160,8 +159,7 @@ async function startCountingPortal(
+     const titles = new Map<string, string>();
+     const tmdbIds = new Map<string, number>();
+     // A silent provider is asked again (askAgainWhileSilent): while one is on
+-    // its way, the same detail is kept once. `asked` tells what was asked, and
+-    // when; how many times, the page does (`pageAsks`).
++    // its way, the same detail counts once — what the page asked.
+     const onTheWay = new Map<string, number>();
+     const server = createServer((request, response) => {
+         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
+@@ -742,7 +740,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
+                         await watchedHeads(page, `${tab} rested on`)
+                     );
+                     // Neither the provider nor TMDB is asked again.
+-                    expect(await pageAsks(page, sheet)).toBe(1);
++                    expect(timesAsked(portal.asked.slice(from), sheet)).toBe(1);
+                     expect(timesAsked(tmdbAsked.slice(tmdbFrom), tmdb)).toBe(1);
+                     expect(timesAsked(tmdbAsked.slice(tmdbFrom), airing)).toBe(
+                         tab === 'series' ? 1 : 0
+@@ -791,7 +789,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
+                         'movie:'
+                     );
+                     expect(timesAsked(tmdbAsked.slice(tmdbFrom), tmdb)).toBe(1);
+-                    expect(await pageAsks(page, sheet)).toBe(1);
++                    expect(timesAsked(portal.asked.slice(from), sheet)).toBe(1);
+                     await page.goBack();
+                 }
+ 
+@@ -882,7 +880,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
+                 await tmdbAnswers(page, tmdb);
+                 // Still on the home page: asked from there, before any click.
+                 await expect(page).toHaveURL(/\/workspace\/dashboard/);
+-                await expect.poll(() => pageAsks(page, sheet)).toBe(1);
++                expect(timesAsked(portal.asked.slice(from), sheet)).toBe(1);
+                 expect(timesAsked(tmdbAsked.slice(tmdbFrom), tmdb)).toBe(1);
+ 
+                 await recordHeads(page);
+@@ -890,7 +888,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
+                 await card.click();
+                 await expect(page).toHaveURL(/\/workspace\/xtreams\/.+\/vod\//);
+                 expectWholeAtOnce(await watchedHeads(page, 'home rested on'));
+-                expect(await pageAsks(page, sheet)).toBe(1);
++                expect(timesAsked(portal.asked.slice(from), sheet)).toBe(1);
+                 expect(timesAsked(tmdbAsked.slice(tmdbFrom), tmdb)).toBe(1);
+ 
+                 // The account's search and the global favourites: two films
+@@ -969,7 +967,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
+                     });
+                     expect(await greyFrames(page), label).toBe(0);
+                     expectWholeAtOnce(heads);
+-                    expect(await pageAsks(page, key)).toBe(1);
++                    expect(timesAsked(portal.asked.slice(asked), key)).toBe(1);
+                 };
+ 
+                 // From the home card's sheet, the bar looks through the

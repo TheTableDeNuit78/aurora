@@ -1,63 +1,79 @@
 {
- "source": "e8cfea0cc1a16810bd98b92f30ddd99a3efe7beb",
+ "source": "a75da9273b9338e6202555b614926fc1353db8cf",
  "lots": [
   "commit",
-  "grid-list-poster-fade.spec.ts",
+  "ask-again-while-silent.spec.ts",
   "juste.json"
  ],
- "base": "bf5574bd86fc66d486410337f66ff6ebcc4223c4",
+ "base": "e8cfea0cc1a16810bd98b92f30ddd99a3efe7beb",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
    "sorte": "electron",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "sans-still",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "id": "deux-demandes-serie",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "ce qui s’éteint en route bouge encore (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8)",
+   "nom": "la page demande la fiche deux fois en même temps : l’ancien compte ne le voyait pas",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 611,
-    "a": 612
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+    "de": 684,
+    "a": 685
    }
   },
   {
-   "id": "survol-en-route",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "id": "deux-demandes-survol",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "une carte s’allume en route (5-MOLETTE-AUCUN-SURVOL-EN-ROUTE-F8)",
+   "nom": "la page demande la fiche deux fois en même temps, dans l’autre essai (l. 745 et 885)",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 611,
-    "a": 617
+    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
+    "de": 745,
+    "a": 886
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts"
+   "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/card-hover.helpers.ts"
+   "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
+   "apps/electron-backend-e2e/src/page-asks.helpers.ts"
   ]
  },
  "tours": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 375,
+   "ligne": 618,
    "fois": 20,
    "workers": 2,
    "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 665,
+   "fois": 20,
+   "workers": 2,
+   "machine": 2
   }
  ]
 }

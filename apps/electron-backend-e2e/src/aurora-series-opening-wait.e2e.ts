@@ -17,6 +17,7 @@ import {
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
 } from './electron-test-fixtures';
+import { pageAsks } from './page-asks.helpers';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 import { openActiveAccount } from './support/open-active-account';
 
@@ -86,7 +87,8 @@ async function startGatedPortal(): Promise<GatedPortal> {
     let holding = false;
     let held: (() => void)[] = [];
     // A silent provider is asked again (askAgainWhileSilent): while one is on
-    // its way, the same detail counts once — what the page asked.
+    // its way, the same detail is kept once. `asked` tells what was asked, and
+    // when; how many times, the page does (`pageAsks`).
     const onTheWay = new Map<string, number>();
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
@@ -462,19 +464,12 @@ async function seriesCard(
     return card;
 }
 
-/** Rests the pointer on `card` until its details are asked ahead. */
-async function restOn(
-    card: Locator,
-    portal: GatedPortal
-): Promise<{ from: number; sheet: string }> {
+/** Rests the pointer on `card` until its details are asked ahead: which ones. */
+async function restOn(card: Locator, portal: GatedPortal): Promise<string> {
     const from = portal.asked.length;
     await card.hover();
-    const sheet = await nextAsked(portal.asked, from, 'get_series_info');
-    return { from, sheet };
+    return nextAsked(portal.asked, from, 'get_series_info');
 }
-
-const timesAsked = (log: readonly string[], key: string): number =>
-    log.filter((asked) => asked === key).length;
 
 const cardTitle = async (card: ReturnType<Page['locator']>): Promise<string> =>
     // textContent: a card whose poster is shown hides its title.
@@ -673,7 +668,7 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                     {
                         const card = await seriesCard(page, 1);
                         portal.hold();
-                        const { from, sheet } = await restOn(card, portal);
+                        const sheet = await restOn(card, portal);
                         await recordHeads(page);
                         await card.click();
                         await page.waitForTimeout(HELD_MS);
@@ -686,9 +681,7 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                         );
                         expect(heads[0].at).toBeLessThan(HELD_MS);
                         expectWholeAtOnce(heads.slice(-1));
-                        expect(
-                            timesAsked(portal.asked.slice(from), sheet)
-                        ).toBe(1);
+                        expect(await pageAsks(page, sheet)).toBe(1);
                         await page.goBack();
                     }
 
@@ -699,7 +692,7 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                     {
                         const card = await seriesCard(page, 2);
                         portal.hold();
-                        const { from, sheet } = await restOn(card, portal);
+                        const sheet = await restOn(card, portal);
                         await recordHeads(page);
                         await card.click();
                         portal.release();
@@ -709,9 +702,7 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                                 'answer just after the click'
                             )
                         );
-                        expect(
-                            timesAsked(portal.asked.slice(from), sheet)
-                        ).toBe(1);
+                        expect(await pageAsks(page, sheet)).toBe(1);
                         await page.goBack();
                     }
 
@@ -745,9 +736,7 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                             from,
                             'get_series_info'
                         );
-                        expect(
-                            timesAsked(portal.asked.slice(from), sheet)
-                        ).toBe(1);
+                        expect(await pageAsks(page, sheet)).toBe(1);
                         await page.goBack();
                     }
 
@@ -788,9 +777,7 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                         );
                         expect(heads[0].at).toBeLessThan(HELD_MS);
                         expectWholeAtOnce(heads.slice(-1));
-                        expect(
-                            timesAsked(portal.asked.slice(from), sheet)
-                        ).toBe(1);
+                        expect(await pageAsks(page, sheet)).toBe(1);
                     }
                 });
 
