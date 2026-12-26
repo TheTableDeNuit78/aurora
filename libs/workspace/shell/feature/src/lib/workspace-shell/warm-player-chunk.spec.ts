@@ -301,10 +301,16 @@ describe('warmPlayerChunk', () => {
         await draw([paint('a')], broken);
         expect(document.body.childElementCount).toBe(before);
 
-        // The list moves: what comes next is left for later.
+        // The list moves: what comes next is left for later, and the box goes
+        // without another idle moment; or before the first, nothing is drawn.
         seen.length = 0;
+        idle.mockClear();
         await draw([paint('a'), paint('b')], picture, () => seen.length > 0);
         expect(seen).toEqual([drawn('a'), drawn('a')]);
+        expect(idle).toHaveBeenCalledTimes(1);
+        const moves = () => idle.mock.calls.length > 1;
+        await draw([paint('c')], picture, moves);
+        expect(seen).toHaveLength(2);
         expect(document.body.childElementCount).toBe(before);
 
         // The real list, read in its own bytes: a card in wait, then lossy
@@ -341,13 +347,13 @@ describe('warmPlayerChunk', () => {
         await draw(undefined, read);
         Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
         expect([...posters]).toEqual([
+            '342x513',
             'none yet',
             '342x456',
             '342x453',
             '342x456 with a profile',
             'HDR',
             'two half seen',
-            '342x513',
             '342x513 with a profile',
             '342x513 at 0.55',
             'how far',
@@ -368,16 +374,25 @@ describe('warmPlayerChunk', () => {
             jest.useFakeTimers();
             localStorage.clear();
             let resized: () => void = () => undefined;
-            const observe = jest.fn();
+            // As a real one, it tells once at first, whatever the size.
+            const observe = jest.fn((_: Element) => {
+                setTimeout(() => resized(), 16);
+            });
+            const disconnect = jest.fn();
             Object.assign(globalThis, {
                 ResizeObserver: class {
                     observe = observe;
-                    disconnect = jest.fn();
+                    disconnect = disconnect;
                     constructor(told: () => void) {
                         resized = told;
                     }
                 },
             });
+            // The showcase leaves no card on screen in this window (768 px). Two
+            // columns: the mouse is on the second film, 4 px higher than its row,
+            // and the third one is a row lower. In a category of one film, one.
+            let films = 1;
+            let width = 158.2;
             const listAt = (at: () => object[]) => {
                 const list = document.createElement('app-grid-list');
                 list.className = 'grid-list--aurora';
@@ -386,13 +401,11 @@ describe('warmPlayerChunk', () => {
                 list.querySelectorAll('i').forEach((one, n) => {
                     one.getBoundingClientRect = () => at()[n] as DOMRect;
                 });
+                const grid = list.firstElementChild as HTMLElement;
+                grid.getBoundingClientRect = () =>
+                    ({ width: 2 * width + 16, height: 300 * films }) as DOMRect;
                 return list;
             };
-            // The showcase leaves no card on screen in this window (768 px). Two
-            // columns: the mouse is on the second film, 4 px higher than its row,
-            // and the third one is a row lower. In a category of one film, one.
-            let films = 1;
-            let width = 158.2;
             let top = 790.5;
             const places = () =>
                 [0, 1, 2].map((n) => ({
@@ -426,7 +439,7 @@ describe('warmPlayerChunk', () => {
                 }
             ) => {
                 events = new Subject<unknown>();
-                return keepPostersPainted(document, events, zone, paint);
+                keepPostersPainted(document, events, zone, paint);
             };
             const open = () =>
                 events.next(new NavigationEnd(2, '/films', '/films'));
@@ -449,22 +462,26 @@ describe('warmPlayerChunk', () => {
             // All of it outside Angular: each turn of the wheel would check the
             // whole page again. A zone that runs nothing: nothing is heard.
             const heard = jest.spyOn(document, 'addEventListener');
-            await launch({ runOutsideAngular: jest.fn() });
+            launch({ runOutsideAngular: jest.fn() });
             open();
             expect(heard).not.toHaveBeenCalled();
             expect(jest.getTimerCount()).toBe(0);
             expect(paint).not.toHaveBeenCalled();
             heard.mockRestore();
 
-            // Nothing known yet: anywhere. A wheel at Home stops it: once still,
-            // it starts again.
+            // The wheel may be turning at the launch: still first. Nothing known
+            // yet: anywhere. A wheel at Home stops it: once still, it starts again.
             let done = held();
-            const launched = launch();
+            launch();
+            await wait(1);
+            move('wheel');
+            await wait(POSTERS_STILL_MS - 1);
+            expect(paint).not.toHaveBeenCalled();
+            await wait(1);
             expect(drawn()).toEqual([undefined]);
             move('wheel');
             expect(paint.mock.calls[0][2]?.()).toBe(true);
             done();
-            await launched;
             await wait(POSTERS_STILL_MS);
             expect(drawn()).toEqual([undefined, undefined]);
             // Home has no list: looked for, then left.
@@ -479,12 +496,18 @@ describe('warmPlayerChunk', () => {
             move('wheel');
             await wait(POSTERS_STILL_MS - 1);
             expect(paint).toHaveBeenCalledTimes(2);
+            done = held();
             await wait(1);
             expect(drawn().slice(2)).toEqual([onScreen()]);
             const grid = shell.querySelector('.grid-list__grid');
             expect(observe.mock.calls).toEqual([[grid]]);
+            // What the observer tells at first is no news: it stops nothing.
+            await wait(16);
+            expect(paint.mock.calls[2][2]?.()).toBe(false);
+            done();
+            await wait(0);
 
-            // A second column comes: both.
+            // Its column is drawn, then a second one comes beside it: both.
             films = 3;
             open();
             await wait(POSTERS_STILL_MS);
@@ -517,13 +540,36 @@ describe('warmPlayerChunk', () => {
             const last = onScreen(318.5);
             expect(drawn().slice(4)).toEqual([last, last]);
 
-            // The next launch, at Home: there at once. Another window: anywhere.
+            // The column dragged back: every program is there. Then dragged again,
+            // a category of one film: its column alone.
+            width = 158.2;
+            resized();
+            await wait(POSTERS_STILL_MS);
+            expect(paint).toHaveBeenCalledTimes(6);
+            films = 1;
+            width = 180.4;
+            resized();
+            await wait(POSTERS_STILL_MS);
+            expect(drawn().slice(6)).toEqual([onScreen(331.5)]);
+
+            // Films left: its list is not held in memory.
+            expect(disconnect).toHaveBeenCalledTimes(1);
             shell.replaceChildren();
-            await launch();
-            expect(drawn().slice(6)).toEqual([last]);
+            open();
+            await wait(POSTERS_STILL_MS);
+            expect(disconnect).toHaveBeenCalledTimes(2);
+
+            // The next launch, at Home: there, where the last full row was.
+            // Another window: anywhere.
+            films = 3;
+            width = 158.2;
+            launch();
+            await wait(POSTERS_STILL_MS);
+            expect(drawn().slice(7)).toEqual([onScreen()]);
             Object.assign(window, { innerWidth: innerWidth + 1 });
-            await launch();
-            expect(drawn().slice(7)).toEqual([undefined]);
+            launch();
+            await wait(POSTERS_STILL_MS);
+            expect(drawn().slice(8)).toEqual([undefined]);
         });
     });
 

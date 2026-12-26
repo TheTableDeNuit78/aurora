@@ -1,13 +1,12 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-index aaef6885d..d22ec3f70 100644
+index b5f080231..7a3769726 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-@@ -134,7 +134,7 @@ export async function keepPostersPainted(
-         // At the launch, and again when the wheel stopped them there.
-         if (!launched && !(await paintAt(kept))) return;
-         // Its categories are still read: no navigation says when it comes.
--        if (!grid && looksLeft > 0) {
-+        if (!grid && looksLeft < 0) {
-             looksLeft -= 1;
-             rest();
-         }
+@@ -153,7 +153,6 @@ export function keepPostersPainted(
+         await paint(doc, places, () => turn !== mine);
+         if (turn !== mine) return false;
+         busy = false;
+-        launched = true;
+         for (const column of columns ?? []) painted.add(nameOf(column));
+         return true;
+     };

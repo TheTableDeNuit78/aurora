@@ -123,13 +123,14 @@ const progress: Paint = (frame) => {
 
 /** One drawing for each program the first wheel asked for, and no more. */
 const PAINTS: readonly Paint[] = [
+    // The usual one first: what the wheel stops starts again from here.
+    poster(POSTER),
     waiting,
     poster(CUT_POSTER),
     poster(ODD_POSTER),
     poster(PROFILE_POSTER),
     hdrTag,
     halfSeen,
-    poster(POSTER),
     poster(POSTER_WITH_PROFILE),
     // A film already seen: `.grid-card--seen`.
     poster(POSTER, 0.55),
@@ -166,6 +167,7 @@ export async function paintPostersAhead(
     box.inert = true;
     box.setAttribute('aria-hidden', 'true');
     for (const paint of paints) {
+        if (stopped()) break;
         try {
             const frames = places.map(({ left, top, width, height }) => {
                 const frame = doc.createElement('div');

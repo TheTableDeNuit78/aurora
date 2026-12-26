@@ -1,13 +1,13 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-index aaef6885d..5b4f0b9c0 100644
+index b5f080231..ced14fa54 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-@@ -122,7 +122,7 @@ export async function keepPostersPainted(
-         const grid = doc.querySelector(GRID);
-         if (grid && grid !== watched) {
-             size.disconnect();
--            size.observe((watched = grid));
-+            watched = grid;
-         }
-         const places = placesOf(doc);
-         if (places.length) {
+@@ -163,7 +163,7 @@ export function keepPostersPainted(
+         const { columns, fullRow } = listIn(doc);
+         // Drawn before or not: the column dragged may be back. Never those of
+         // a category of two films, which has fewer.
+-        if (fullRow) keepColumns(win, columns);
++        if (fullRow && !columns.every((column) => painted.has(nameOf(column)))) keepColumns(win, columns);
+         if (columns.length) {
+             const known = columns.every((column) =>
+                 painted.has(nameOf(column))

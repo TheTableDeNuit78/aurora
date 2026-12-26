@@ -1,13 +1,12 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-index 189ab2fc7..4d01b24dd 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-@@ -175,7 +175,7 @@ export async function paintPostersAhead(
-             await Promise.all(frames.map((frame) => paint(frame)));
-             await idle();
-             if (stopped()) break;
--            box.replaceChildren(...frames, strokes(doc));
-+            box.replaceChildren(frames[0], strokes(doc));
-             doc.body.append(box);
-             await picture();
-             await picture();
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index b5f080231..ab0caab13 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -143,7 +143,6 @@ export function keepPostersPainted(
+         watched = grid;
+         if (!grid) return;
+         itsSize = sizeOf(grid);
+-        size.observe(grid);
+     };
+     /** False once something moved: another look is on its way. */
+     const paintAt = async (columns: readonly Column[] | null) => {

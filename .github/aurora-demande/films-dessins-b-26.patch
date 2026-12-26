@@ -1,13 +1,13 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-index 189ab2fc7..ea7d5df59 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-@@ -39,7 +39,7 @@ const FRAME =
-  * drawn), but too faint for any screen to show.
-  */
- const BOX =
--    'position:fixed;inset:0;z-index:2147483647;pointer-events:none;opacity:.001;will-change:opacity;contain:layout paint';
-+    'position:fixed;inset:0;z-index:2147483647;opacity:.001;will-change:opacity;contain:layout paint';
- /**
-  * From six stroked concave paths on, Chromium paints a whole layer with
-  * multisampling (`LayerTreeHostImpl::GetMSAASampleCountForRaster`), and each
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index b5f080231..3825d58a6 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -138,7 +138,7 @@ export function keepPostersPainted(
+         rest();
+     });
+     const watch = (grid: Element | null) => {
+-        if (grid === watched) return;
++        if (!grid || grid === watched) return;
+         size.disconnect();
+         watched = grid;
+         if (!grid) return;

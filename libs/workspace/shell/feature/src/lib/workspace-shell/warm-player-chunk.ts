@@ -97,7 +97,7 @@ export function warmPosterPaint(
             doc: Document,
             events: Router['events'],
             zone: Pick<NgZone, 'runOutsideAngular'>
-        ) => Promise<void>;
+        ) => void;
     }> = () => import('./poster-places')
 ): void {
     // The PC only: a phone's browser paints its own way.

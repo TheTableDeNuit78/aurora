@@ -1,7 +1,8 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+index 563bd91ca..45bcfd026 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-@@ -39,7 +39,7 @@
+@@ -39,7 +39,7 @@ const FRAME =
   * drawn), but too faint for any screen to show.
   */
  const BOX =
@@ -10,11 +11,3 @@ diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-a
  /**
   * From six stroked concave paths on, Chromium paints a whole layer with
   * multisampling (`LayerTreeHostImpl::GetMSAASampleCountForRaster`), and each
-@@ -163,7 +163,6 @@
- ): Promise<void> {
-     const box = doc.createElement('div');
-     box.style.cssText = BOX;
--    box.inert = true;
-     box.setAttribute('aria-hidden', 'true');
-     for (const paint of paints) {
-         try {

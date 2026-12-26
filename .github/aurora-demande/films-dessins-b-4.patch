@@ -1,5 +1,5 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-index aaef6885d..1ce78e047 100644
+index b5f080231..a2c443a74 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
 @@ -17,7 +17,7 @@ const FIRST_ROW = 40;

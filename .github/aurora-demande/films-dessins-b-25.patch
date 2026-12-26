@@ -1,12 +1,12 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-index 189ab2fc7..0e947cced 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-@@ -174,7 +174,6 @@ export async function paintPostersAhead(
-             });
-             await Promise.all(frames.map((frame) => paint(frame)));
-             await idle();
--            if (stopped()) break;
-             box.replaceChildren(...frames, strokes(doc));
-             doc.body.append(box);
-             await picture();
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index b5f080231..50d1744cf 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -133,7 +133,6 @@ export function keepPostersPainted(
+     // tells once at first: the size already read there is no news.
+     const size = new ResizeObserver(() => {
+         const now = watched ? sizeOf(watched) : itsSize;
+-        if (now === itsSize) return;
+         itsSize = now;
+         rest();
+     });

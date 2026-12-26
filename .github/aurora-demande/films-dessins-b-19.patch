@@ -1,13 +1,13 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-index aaef6885d..85c976f46 100644
+index b5f080231..89db6d543 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-@@ -128,7 +128,7 @@ export async function keepPostersPainted(
-         if (places.length) {
-             // A category of two films has fewer columns, and none of them new.
-             if (places.every((place) => painted.has(columnOf(place)))) return;
--            if (await paintAt(places)) keepPlaces(win, places);
-+            await paintAt(places);
-             return;
-         }
-         // At the launch, and again when the wheel stopped them there.
+@@ -165,7 +165,7 @@ export function keepPostersPainted(
+         // a category of two films, which has fewer.
+         if (fullRow) keepColumns(win, columns);
+         if (columns.length) {
+-            const known = columns.every((column) =>
++            const known = columns.some((column) =>
+                 painted.has(nameOf(column))
+             );
+             if (!known) await paintAt(columns);

@@ -1,33 +1,13 @@
 {
- "source": "840b3a19e876c5ebd8fae512f4da0acdf675bcdc",
+ "source": "ee7f36f09d613fd85a7f895b9108bdd8521f6f47",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "ecran.json"
+  "fausses.cjs"
  ],
  "base": "a349a434b630b6036236740ed963bfd26702d94d",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "films-boite-arrete-la-molette",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "La boîte des dessins arrête la molette",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts",
-    "de": 231,
-    "a": 232
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
    "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
@@ -128,7 +108,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "arrêté à l’Accueil, jamais repris"
+    "dit": "dessine au lancement sans attendre l’immobilité"
    },
    {
     "id": "films-dessins-b-13",
@@ -136,7 +116,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "les premiers dessins refaits à chaque regard"
+    "dit": "arrêté à l’Accueil, jamais repris"
    },
    {
     "id": "films-dessins-b-14",
@@ -144,7 +124,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la liste qui tarde pas attendue"
+    "dit": "les premiers dessins refaits à chaque regard"
    },
    {
     "id": "films-dessins-b-15",
@@ -152,7 +132,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la liste cherchée sans fin"
+    "dit": "la liste qui tarde pas attendue"
    },
    {
     "id": "films-dessins-b-16",
@@ -160,7 +140,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "le compte pas remis à chaque page"
+    "dit": "la liste cherchée sans fin"
    },
    {
     "id": "films-dessins-b-17",
@@ -168,7 +148,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "les mêmes colonnes redessinées"
+    "dit": "le compte pas remis à chaque page"
    },
    {
     "id": "films-dessins-b-18",
@@ -176,7 +156,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "une colonne neuve oubliée à côté d’une ancienne"
+    "dit": "les mêmes colonnes redessinées"
    },
    {
     "id": "films-dessins-b-19",
@@ -184,7 +164,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "les places pas gardées"
+    "dit": "une colonne neuve oubliée à côté d’une ancienne"
    },
    {
     "id": "films-dessins-b-20",
@@ -192,7 +172,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "gardées pour n’importe quelle fenêtre"
+    "dit": "les colonnes pas gardées"
    },
    {
     "id": "films-dessins-b-21",
@@ -200,7 +180,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la fenêtre qui change de taille pas vue"
+    "dit": "la colonne ramenée à sa place pas gardée"
    },
    {
     "id": "films-dessins-b-22",
@@ -208,7 +188,7 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "une page ouverte réveille Angular"
+    "dit": "une catégorie d’un film prend la place de la liste"
    },
    {
     "id": "films-dessins-b-23",
@@ -216,47 +196,47 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la molette réveille Angular"
+    "dit": "gardées pour n’importe quelle fenêtre"
    },
    {
     "id": "films-dessins-b-24",
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "un seul cadre dessiné"
+    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
+    "dit": "la fenêtre qui change de taille pas vue"
    },
    {
     "id": "films-dessins-b-25",
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "dessine encore après l’arrêt"
+    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
+    "dit": "le premier mot du ResizeObserver arrête le dessin"
    },
    {
     "id": "films-dessins-b-26",
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "la boîte arrête la molette"
+    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
+    "dit": "la liste quittée reste en mémoire"
    },
    {
     "id": "films-dessins-b-27",
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "sans l’affiche d’un film vu"
+    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
+    "dit": "une page ouverte réveille Angular"
    },
    {
     "id": "films-dessins-b-28",
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "sans la barre d’avancée"
+    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
+    "dit": "la molette réveille Angular"
    },
    {
     "id": "films-dessins-b-29",
@@ -264,10 +244,66 @@
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
     "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "sans l’affiche ordinaire"
+    "dit": "un seul cadre dessiné"
    },
    {
     "id": "films-dessins-b-30",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "dessine encore après l’arrêt"
+   },
+   {
+    "id": "films-dessins-b-31",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "la boîte reste après l’arrêt, jusqu’au prochain moment libre"
+   },
+   {
+    "id": "films-dessins-b-32",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "la boîte arrête la molette"
+   },
+   {
+    "id": "films-dessins-b-33",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "l’affiche ordinaire plus en tête"
+   },
+   {
+    "id": "films-dessins-b-34",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "sans l’affiche d’un film vu"
+   },
+   {
+    "id": "films-dessins-b-35",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "sans la barre d’avancée"
+   },
+   {
+    "id": "films-dessins-b-36",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "sans l’affiche ordinaire"
+   },
+   {
+    "id": "films-dessins-b-37",
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
@@ -275,7 +311,7 @@
     "dit": "le lancement appelle sans les pages ouvertes"
    },
    {
-    "id": "films-dessins-b-31",
+    "id": "films-dessins-b-38",
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],

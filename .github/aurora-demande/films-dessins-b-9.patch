@@ -1,5 +1,5 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-index aaef6885d..ff861424c 100644
+index b5f080231..f8e219b09 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
 @@ -8,7 +8,7 @@ import { paintPostersAhead, type PosterPlace } from './poster-paint-ahead';

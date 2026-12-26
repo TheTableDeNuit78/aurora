@@ -1,13 +1,12 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-index 8f5a97fc4..14128f4bc 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-@@ -265,7 +265,7 @@ export class WorkspaceShellComponent {
-             router,
-             inject(DOCUMENT),
-             inject(STARTUP_INTRO_FINISHED, { optional: true }),
--            inject(NgZone)
-+            undefined as never
-         );
- 
-         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+index 563bd91ca..cd6627736 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+@@ -167,7 +167,6 @@ export async function paintPostersAhead(
+     box.inert = true;
+     box.setAttribute('aria-hidden', 'true');
+     for (const paint of paints) {
+-        if (stopped()) break;
+         try {
+             const frames = places.map(({ left, top, width, height }) => {
+                 const frame = doc.createElement('div');

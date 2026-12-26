@@ -1,13 +1,13 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-index aaef6885d..a08ff3479 100644
+index b5f080231..172b79f78 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-@@ -40,7 +40,7 @@ function placesOf(doc: Document): PosterPlace[] {
-         .filter(({ width }) => width > 0);
-     // By their left edge: a card under the mouse stands higher than its row.
-     const columns = cards.filter(
--        ({ left }, n) => cards.findIndex((card) => card.left === left) === n
-+        ({ top }) => top === cards[0].top
-     );
-     const places: PosterPlace[] = [];
-     ROUNDINGS.forEach((part, row) => {
+@@ -39,7 +39,7 @@ function listIn(doc: Document): { columns: Column[]; fullRow: boolean } {
+     const columns = cards
+         // By its left edge: a card under the mouse stands higher than its row.
+         .filter(
+-            ({ left }, n) => cards.findIndex((card) => card.left === left) === n
++            ({ top }) => top === cards[0].top
+         )
+         .map(({ left, width, height }) => ({ left, width, height }));
+     return { columns, fullRow: cards.length > columns.length };

@@ -1,13 +1,13 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-index aaef6885d..91396808b 100644
+index b5f080231..d5386932f 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
-@@ -110,7 +110,7 @@ export async function keepPostersPainted(
-     const paintAt = async (places: PosterPlace[] | null) => {
+@@ -150,7 +150,7 @@ export function keepPostersPainted(
          const mine = turn;
+         const places = columns ? placesOf(columns) : undefined;
          busy = true;
--        await paint(doc, places ?? undefined, () => turn !== mine);
-+        await paint(doc, places ?? undefined, () => false);
+-        await paint(doc, places, () => turn !== mine);
++        await paint(doc, places, () => false);
          if (turn !== mine) return false;
          busy = false;
          launched = true;

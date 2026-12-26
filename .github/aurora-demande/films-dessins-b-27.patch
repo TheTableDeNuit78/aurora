@@ -1,12 +1,13 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-index 189ab2fc7..2a6bf45b7 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-@@ -132,7 +132,6 @@ const PAINTS: readonly Paint[] = [
-     poster(POSTER),
-     poster(POSTER_WITH_PROFILE),
-     // A film already seen: `.grid-card--seen`.
--    poster(POSTER, 0.55),
-     progress,
- ];
- 
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index b5f080231..0d3e7b918 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -185,7 +185,7 @@ export function keepPostersPainted(
+     events.subscribe((event) => {
+         if (!(event instanceof NavigationEnd)) return;
+         looksLeft = LATE_LIST_LOOKS;
+-        zone.runOutsideAngular(rest);
++        rest();
+     });
+     zone.runOutsideAngular(() => {
+         for (const move of ['wheel', 'scroll'])

@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+index 563bd91ca..0a5392929 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+@@ -124,8 +124,8 @@ const progress: Paint = (frame) => {
+ /** One drawing for each program the first wheel asked for, and no more. */
+ const PAINTS: readonly Paint[] = [
+     // The usual one first: what the wheel stops starts again from here.
+-    poster(POSTER),
+     waiting,
++    poster(POSTER),
+     poster(CUT_POSTER),
+     poster(ODD_POSTER),
+     poster(PROFILE_POSTER),
