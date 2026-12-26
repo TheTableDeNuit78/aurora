@@ -1,15 +1,15 @@
 {
- "source": "64388c041cd5a31e9ff03ba5023e0ac02eef1406",
+ "source": "15fc15dbb21ecf1008270bb7056658e661fe6cfd",
  "lots": [
   "commit",
   "phone-page-scroll.spec.ts",
-  "tuiles-entiers-ecran.json"
+  "tuiles-bascule-ecran.json"
  ],
  "base": "e663d7b38e6bffa280de8bea6384bd4841336619",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-tuiles-entiers-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-tuiles-bascule-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
@@ -19,20 +19,10 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-tuiles-entiers-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-tuiles-bascule-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "images": [
-    "tuiles.png",
-    "textes.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-tuiles-entiers-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
    "images": [
     "tuiles.png",
     "textes.png"

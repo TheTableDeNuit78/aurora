@@ -36,14 +36,16 @@ interface Facon {
     /** The first tile rises once at rest, by a hair nobody can see. */
     readonly repos?: true;
 }
-const TUILE = 'app-grid-list mat-card.grid-card--tile';
+export const TUILE = 'app-grid-list mat-card.grid-card--tile';
 const COURBE = 'cubic-bezier(.2,.7,.3,1)';
 // The same two pixels, in the same time, but the tile stays painted with
 // its list: nothing of it slides on the graphics card.
-const parLeHaut = (courbe: string) =>
-    `${TUILE}{top:0;transform:none!important;transition:background-color 130ms ${COURBE},top 220ms ${courbe}!important}
+// Kept word for word: ../trace/tracer.cjs refuses to start without it.
+const PAR_LE_HAUT = `${TUILE}{top:0;transform:none!important;transition:background-color 130ms ${COURBE},top 220ms ${COURBE}!important}
 .is-scrolling ${TUILE}{transition:none!important}
 ${TUILE}:hover:not(:where(.is-scrolling .mat-mdc-card)){top:-2px}`;
+const parLeHaut = (courbe: string) =>
+    PAR_LE_HAUT.replace(`top 220ms ${COURBE}`, `top 220ms ${courbe}`);
 export const FACONS = {
     'comme aujourd’hui': {},
     'sans animations': { calme: true },
@@ -79,7 +81,7 @@ export type Nom = keyof typeof FACONS;
 const CRANS = 11;
 
 /** Three days of 45-minute programmes for every channel, since yesterday. */
-function guide(chaines: readonly { epg_channel_id: string }[]): string {
+export function guide(chaines: readonly { epg_channel_id: string }[]): string {
     const date = (ms: number) =>
         new Date(ms).toISOString().replace(/\D/g, '').slice(0, 14);
     const pas = 45 * 60_000;
@@ -98,7 +100,7 @@ function guide(chaines: readonly { epg_channel_id: string }[]): string {
 }
 
 /** A provider's logos: PNG, a see-through ground. */
-const logos = (page: Page) =>
+export const logos = (page: Page) =>
     page.route(
         (url) => url.hostname === 'picsum.photos',
         async (route) => {
@@ -121,7 +123,7 @@ const logos = (page: Page) =>
         }
     );
 
-interface Suivi {
+export interface Suivi {
     /** The gesture's start, on the wall clock. */
     readonly depart: number;
     /** Each picture, each step of the list, each movement that starts: ms after the start. */
@@ -133,7 +135,7 @@ interface Suivi {
 }
 
 /** In the page: everything is noted until `rendre`. */
-const suivre = (page: Page) =>
+export const suivre = (page: Page) =>
     page.evaluate((zero) => {
         const debut = performance.mark(zero).startTime;
         const suivi = {
@@ -179,7 +181,7 @@ const suivre = (page: Page) =>
         requestAnimationFrame(tour);
     }, ZERO);
 
-const rendre = (page: Page, x: number, y: number) =>
+export const rendre = (page: Page, x: number, y: number) =>
     page.evaluate(
         ([a, b]): Suivi => {
             const { __f8tuiles: s } = globalThis as unknown as {
@@ -226,7 +228,7 @@ const milieuDeLaListe = (page: Page) =>
         ] as const;
     }, TUILE);
 
-async function rouler(page: Page, sens: 1 | -1): Promise<Suivi> {
+export async function rouler(page: Page, sens: 1 | -1): Promise<Suivi> {
     const [x, y] = await milieuDeLaListe(page);
     await suivre(page);
     await page.mouse.move(x, y);
@@ -241,7 +243,7 @@ async function rouler(page: Page, sens: 1 | -1): Promise<Suivi> {
 }
 
 /** The mouse alone: on a tile, then on the next one, the list still. */
-async function survoler(page: Page): Promise<Suivi> {
+export async function survoler(page: Page): Promise<Suivi> {
     await suivre(page);
     let lu = [0, 0] as const;
     for (const n of [4, 5]) {
@@ -285,7 +287,7 @@ async function photo(page: Page): Promise<Buffer> {
     return png;
 }
 
-async function memeImage(une: Buffer, autre: Buffer): Promise<string> {
+export async function memeImage(une: Buffer, autre: Buffer): Promise<string> {
     const [a, b] = await Promise.all(
         [une, autre].map((png) =>
             sharp(png).raw().toBuffer({ resolveWithObject: true })
@@ -349,7 +351,7 @@ interface Lu {
     readonly suivi: Suivi;
 }
 
-async function mesurer(
+export async function mesurer(
     cdp: CDPSession,
     dossier: string,
     vus: Set<string>,
