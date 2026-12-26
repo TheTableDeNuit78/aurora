@@ -1,0 +1,14 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index 36f5e911f..f6e931555 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -97,7 +97,8 @@ export function createCategoryContentShowcase(
+             loader !== null &&
+             catalog.provider === 'xtream' &&
+             showcaseType() !== null &&
+-            !!catalog.playlist()?.id
++            !!catalog.playlist()?.id &&
++            !layout.noticeAbove()
+     );
+     // Already loaded (the shell warms it once the first page has rendered):
+     // in the page's first render, with no wait for `import()` (R1).

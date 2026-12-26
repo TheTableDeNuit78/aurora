@@ -5,6 +5,7 @@ import {
     Signal,
     signal,
     Type,
+    untracked,
 } from '@angular/core';
 import { SHEET_BAR_BAND, SHEET_UNDER_BAR_MEDIA } from './sheet-under-bar';
 
@@ -169,12 +170,19 @@ export class CatalogShowcaseLayoutService {
     /** The notices showing right now (`showNotice`). */
     private readonly notices = signal<ReadonlySet<object>>(new Set());
     /**
-     * True while a notice heads the catalogue, the Xtream account's "showing
-     * your saved catalog" strip: run under the bar, it would hide behind it,
-     * so the page keeps IPTVnator's layout below the bar meanwhile — as the
-     * shell does under the offline banner (4-29).
+     * True while a notice heads the catalogue: the Xtream account's "showing
+     * your saved catalog" strip, or the shell's offline banner (4-29). Run
+     * under the bar, it would hide behind it: the shell starts the whole page
+     * below the bar, its column `noticeHeight` lower
+     * (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
      */
     readonly noticeAbove = computed(() => this.notices().size > 0);
+    /** The height, in px, of each notice's band (`watchNotice`). */
+    private readonly bands = signal<ReadonlyMap<object, number>>(new Map());
+    /** Height, in px, of all the notices above the page. */
+    readonly noticeHeight = computed(() =>
+        [...this.bands().values()].reduce((sum, height) => sum + height, 0)
+    );
     /** The pages whose top is still clear of the bar (`watchTop`). */
     private readonly clearTops = signal<ReadonlySet<object>>(new Set());
     /**
@@ -259,6 +267,39 @@ export class CatalogShowcaseLayoutService {
             next.delete(owner);
         }
         this.notices.set(next);
+    }
+
+    /**
+     * Measures a notice's band while it shows: the column, laid over the
+     * page, goes under it in the frame that draws it (see `measureLead`).
+     * Returns the function that stops measuring and takes its height back.
+     */
+    watchNotice(owner: object, band: HTMLElement): () => void {
+        if (typeof ResizeObserver === 'undefined') {
+            return () => undefined;
+        }
+        const keep = (change: (bands: Map<object, number>) => void) => {
+            this.bands.update((bands) => {
+                const next = new Map(bands);
+                change(next);
+                return next;
+            });
+            this.column?.style.setProperty(
+                '--catalog-notice-height',
+                `${untracked(this.noticeHeight)}px`
+            );
+        };
+        // Not `offsetHeight`, which rounds: the column would miss the band's foot.
+        const observer = new ResizeObserver(() =>
+            keep((bands) =>
+                bands.set(owner, band.getBoundingClientRect().height)
+            )
+        );
+        observer.observe(band);
+        return () => {
+            observer.disconnect();
+            keep((bands) => bands.delete(owner));
+        };
     }
 
     /**

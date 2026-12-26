@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index ee6278b4c..2a7fbaf55 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -216,7 +216,7 @@ export class WorkspaceShellComponent {
+     readonly barOverShowcase = computed(
+         () =>
+             ((this.contentUnderBar() ||
+-                (this.catalogShowcase() && !this.catalogNoticed())) &&
++                this.catalogShowcase()) &&
+                 this.barOverlay.showcaseUnderBar()) ||
+             (this.sheetUnderBar() && this.sheetLayout.imageUnderBar())
+     );

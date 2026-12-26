@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index ee6278b4c..8068cc937 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -152,7 +152,7 @@ export class WorkspaceShellComponent {
+      * page scrolls (`CatalogShowcaseLayoutService`, set by the page).
+      */
+     readonly catalogShowcase = computed(
+-        () => this.catalogLayout.active() && this.facade.showContextPanel()
++        () => this.catalogLayout.active() && this.facade.showContextPanel() && !this.outageBannerShown()
+     );
+     /**
+      * A notice heads the catalogue (no network, or the account's strip): the

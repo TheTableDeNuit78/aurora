@@ -1,37 +1,1276 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-index 16b50a15c..847600d44 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-@@ -78,11 +78,7 @@ function rowsOf(grid: Element): { height: number; nodes: Element[] }[] {
-         rows.push({ height, nodes: cards });
-         cards = [];
-     };
--    // From card to card, as the grid reads them (`gridCards`): each place asked
--    // reads every card, and `children` is a proxy in jsdom, half the time of a
--    // whole list read.
--    let child = grid.firstElementChild;
--    for (; child; child = child.nextElementSibling) {
-+    for (const child of Array.from(grid.children)) {
-         if (child.tagName === 'MAT-CARD') {
-             cards.push(child);
-             if (cards.length === layout.columns) close();
-@@ -335,9 +331,7 @@ describe('GridListComponent, the rows near the screen', () => {
+diff --git a/apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts b/apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts
+index de2f1f7cf..8d530a0ac 100644
+--- a/apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts
++++ b/apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts
+@@ -224,9 +224,9 @@ async function turnToEnds(
+                 await page.mouse.wheel(0, notch);
+             }
+             const turned = await read();
+-            return boxes.filter((box) => !turned[box].ended);
++            return boxes.every((box) => turned[box].ended);
+         })
+-        .toEqual([]);
++        .toBe(true);
+     return read();
+ }
+ 
+@@ -352,42 +352,18 @@ test.describe("Electron Xtream: the old column's prefix groups", () => {
+             const off = async () => Math.abs(await under());
+             await expect.poll(off).toBeLessThan(1);
+ 
+-            // No network: the page starts under the notice, its column with
+-            // it (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7); the column rises
+-            // up to the notice, its last category still in sight.
+-            const noticed = page.locator('.catalog-showcase--noticed');
+-            await page.context().setOffline(true);
+-            await expect(noticed).toHaveCount(1);
+-            const cut = await turnToEnds(page, 2_000);
+-            await page.screenshot({
+-                path: test.info().outputPath('sans-internet-en-bas.png'),
+-            });
+-            expect(cut.under).toBeLessThan(1);
+-            expect(Math.abs(cut.spare)).toBeLessThanOrEqual(1);
+-            const offNotice = () =>
+-                page.evaluate(() => {
+-                    const box = (selector: string) =>
+-                        document
+-                            .querySelector(selector)!
+-                            .getBoundingClientRect();
+-                    const foot = box(
+-                        'app-workspace-shell-offline-banner'
+-                    ).bottom;
+-                    return Math.max(
+-                        Math.abs(box('app-grid-list').top - foot),
+-                        Math.abs(
+-                            box('app-workspace-shell-context-sidebar').top -
+-                                foot
+-                        )
++            // No network: the column stands whole beside the page, which has
++            // nothing to add for it.
++            const added = () =>
++                page
++                    .getByTestId('catalog-showcase-lead')
++                    .evaluate(
++                        (lead) => getComputedStyle(lead, '::after').height
+                     );
+-                });
+-            await expect.poll(offNotice).toBeLessThanOrEqual(1);
+-            // The column first, while it stands under the mouse: with the page
+-            // back at its top, it starts lower by the notice.
+-            await turnToEnds(page, -2_000, ['column']);
+-            await turnToEnds(page, -2_000, ['page']);
++            await page.context().setOffline(true);
++            await expect.poll(added).toBe('0px');
+             await page.context().setOffline(false);
+-            await expect(noticed).toHaveCount(0);
++            await expect.poll(added).not.toBe('0px');
+ 
+             // Nothing masked: « Categories », unlit.
+             const categories = page.getByTestId('catalog-manage-categories');
+diff --git a/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts b/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts
+index eb71f906c..8f97f8782 100644
+--- a/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts
+@@ -76,25 +76,6 @@ async function titleAtTop(grid: Locator, key: string | null = null) {
+     }, key);
+ }
+ 
+-/**
+- * How far, in px, the page is from the strip's foot, or the categories column
+- * from the foot of what heads the page (`lead`): the worse of the two.
+- */
+-async function offUnderStrip(page: Page, lead: string) {
+-    return page.evaluate((lead) => {
+-        const box = (selector: string) =>
+-            document.querySelector(selector)!.getBoundingClientRect();
+-        const strip = box('[data-test-id="xtream-offline-warning"]').bottom;
+-        return Math.max(
+-            Math.abs(box('.category-content-layout').top - strip),
+-            Math.abs(
+-                box('app-workspace-shell-context-sidebar').top -
+-                    box(lead).bottom
+-            )
+-        );
+-    }, lead);
+-}
+-
+ test('keeps cached portal statuses and scroll ownership consistent across all portal screens', async ({
+     dataDir,
+     request,
+@@ -203,32 +184,13 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
+                     )
+                     .toBeLessThanOrEqual(1);
+             }
+-            // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: Aurora's page whole
+-            // under the strip, the showcase (Direct: the header), then the
+-            // categories column. IPTVnator's page took its place.
+-            const direct = section === 'Live TV';
+-            const lead = direct
+-                ? '.live-page-header'
+-                : '[data-test-id="catalog-showcase-lead"]';
+-            try {
+-                await expect(
+-                    page.locator('.catalog-showcase--noticed')
+-                ).toHaveCount(1);
+-                await expect(pane.locator(lead)).toBeVisible();
+-                await expect(pane.locator('lib-catalog-hero')).toHaveCount(
+-                    direct ? 0 : 1
+-                );
+-                await expect
+-                    .poll(() => offUnderStrip(page, lead), {
+-                        message: `${section}: the page and its column under the strip`,
+-                    })
+-                    .toBeLessThanOrEqual(1);
+-            } finally {
+-                await page.screenshot({
+-                    path: testInfo.outputPath(
+-                        `sous-la-bande-${section.replaceAll(' ', '-').toLowerCase()}.png`
+-                    ),
+-                });
++            const header = pane.locator('.category-content-header').first();
++            if (await header.isVisible()) {
++                const bannerBox = (await strip.boundingBox())!;
++                const headerBox = (await header.boundingBox())!;
++                expect(
++                    Math.abs(headerBox.y - bannerBox.y - bannerBox.height)
++                ).toBeLessThanOrEqual(1);
+             }
+             // Exercise a real route-owned vertical scroller and prove the
+             // status stays in place while its content moves.
+@@ -261,30 +223,6 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
+         }
+ 
+         await openWorkspaceSection(page, 'Movies');
+-        // A title's sheet runs under the bar: the strip above it hid there.
+-        await page
+-            .locator('app-category-content-view app-grid-list mat-card')
+-            .first()
+-            .click();
+-        const sheet = page.locator('app-portal-detail-shell');
+-        await expect(sheet.getByRole('heading', { level: 1 })).toBeVisible();
+-        await page.screenshot({
+-            path: testInfo.outputPath('sous-la-bande-fiche.png'),
+-        });
+-        await expect
+-            .poll(
+-                async () => {
+-                    const bar = (await page
+-                        .locator('.app-rail')
+-                        .boundingBox())!;
+-                    const { y } = (await strip.boundingBox())!;
+-                    return y - bar.y - bar.height;
+-                },
+-                { message: 'the strip below the bar on a sheet, in px' }
+-            )
+-            .toBeGreaterThanOrEqual(-1);
+-        await page.keyboard.press('Escape');
+-        await expect(sheet).toHaveCount(0);
+         await page.setViewportSize({ width: 360, height: 740 });
+         await expect(strip).toBeVisible();
+         await expect
+@@ -353,18 +291,14 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
+             .first()
+             .getAttribute('data-catalog-focus-key');
+         // Recovery must keep the title at the top from a real nonzero offset;
+-        // a grid reset to the top must not accidentally pass. Past the
+-        // showcase: above it no title is at the top.
+-        const pastLead = await grid.evaluate((el) => {
+-            const lead = el.querySelector<HTMLElement>(
+-                '.catalog-showcase-lead'
+-            )!;
+-            el.scrollTop = lead.offsetHeight + 200;
+-            return lead.offsetHeight;
++        // a grid reset to the top must not accidentally pass.
++        await grid.evaluate((el) => {
++            el.scrollTop = 400;
+         });
+         await expect
+             .poll(() => grid.evaluate((el) => el.scrollTop))
+-            .toBeGreaterThan(pastLead + 100);
++            .toBeGreaterThan(100);
++        const titleBefore = await titleAtTop(grid);
+         await page.screenshot({
+             path: testInfo.outputPath('recovery-list-before.png'),
+         });
+@@ -382,7 +316,6 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
+         await page.screenshot({
+             path: testInfo.outputPath('status-checking-aurora.png'),
+         });
+-        const titleBefore = await titleAtTop(grid);
+         status = 'active';
+         finishCheck();
+         pendingCheck = null;
+@@ -391,23 +324,19 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
+             'data-catalog-focus-key',
+             firstCardKey ?? ''
+         );
+-        // C676 A (Hugo, 24 Dec 2026): the page goes up under the bar, and the
+-        // title at the top stays there, as far from the line. Its offset kept
+-        // instead, as before, it slid under the header.
++        // C676 A (Hugo, 24 Dec 2026): the showcase is back above the cards, and
++        // the title at the top stays there, on the line as the cards take
++        // another width. Its offset kept instead, as before, it went down.
+         await expect(grid.locator('lib-catalog-hero')).toHaveCount(1);
+         await page.screenshot({
+             path: testInfo.outputPath('recovery-list-after.png'),
+         });
+         await expect
+             .poll(
+-                async () =>
+-                    Math.abs(
+-                        (await titleAtTop(grid, titleBefore.key)).fromLine -
+-                            titleBefore.fromLine
+-                    ),
+-                { message: 'the title kept, in px from its place' }
++                async () => (await titleAtTop(grid, titleBefore.key)).fromLine,
++                { message: 'the title kept, in px from the line' }
+             )
+-            .toBeLessThan(1);
++            .toBeCloseTo(0, 0);
+         expect(
+             catalogRequests,
+             `catalog requests during the checks: ${catalogActions
+@@ -426,26 +355,6 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
+                     .evaluate((el) => el.scrollHeight - el.clientHeight)
+             )
+             .toBeLessThanOrEqual(1);
+-
+-        // The shell's offline banner moves the page as the strip does: the
+-        // title at the top stays there too, both ways.
+-        const middle = await titleAtTop(grid);
+-        const slipped = async () =>
+-            Math.abs(
+-                (await titleAtTop(grid, middle.key)).fromLine - middle.fromLine
+-            );
+-        for (const offline of [true, false]) {
+-            await page.context().setOffline(offline);
+-            await expect(
+-                page.locator('.catalog-showcase--noticed')
+-            ).toHaveCount(offline ? 1 : 0);
+-            await page.screenshot({
+-                path: testInfo.outputPath(
+-                    `sans-internet-${offline ? 'milieu' : 'revenu'}.png`
+-                ),
+-            });
+-            await expect.poll(slipped).toBeLessThan(1);
+-        }
+     } finally {
+         await closeElectronApp(app);
+         server.closeAllConnections();
+diff --git a/apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts b/apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts
+index 3de7f88ee..45942aec4 100644
+--- a/apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts
+@@ -269,13 +269,21 @@ test.describe('@telephone le portail indisponible : le catalogue du PC reste aff
+                     await expect(cartes).toHaveCount(FILMS.length, {
+                         timeout: 30_000,
+                     });
+-                    // La page reste la nôtre sous la bande
+-                    // (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7) : ses cartes
+-                    // ont leur `title`, celles d'IPTVnator n'en ont pas.
++                    // Sous la bande « Portal unavailable », la vitrine s'éteint
++                    // (category-content-showcase.ts : !layout.noticeAbove()) : les
++                    // cartes sont celles d'IPTVnator, sans `title` ; leur nom est
++                    // écrit sous l'affiche, ou sur elle quand seules les affiches
++                    // restent.
+                     expect(
+                         (
+                             await cartes.evaluateAll((liste) =>
+-                                liste.map((c) => c.getAttribute('title') ?? '')
++                                liste.map((c) =>
++                                    (
++                                        c.querySelector(
++                                            'mat-card-actions .title, .cover-title-overlay__text'
++                                        )?.textContent ?? ''
++                                    ).trim()
++                                )
+                             )
+                         ).sort()
+                     ).toEqual([...FILMS].sort());
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-notice-place.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-notice-place.ts
+index 4e9dbb6a8..d249e5f1e 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-notice-place.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-notice-place.ts
+@@ -5,17 +5,17 @@ import { readCatalogHeaderLine } from './catalog-header-line';
+ import { createCatalogListBack } from './catalog-list-back';
+ 
+ /**
+- * C676 A (Hugo, 24 Dec 2026): a notice leaves (the provider or the network
+- * back after a cut) and Films or Series, kept below the bar under it, goes back
+- * up under the bar; as it comes, the page goes down. The title at the top stays
+- * there both ways, as far from the line under the header. The page at its top
+- * stays there.
++ * C676 A (Hugo, 24 Dec 2026): the provider back after a cut, the account's
++ * strip leaves and Films or Series takes its showcase and its title back, in
++ * the box that scrolls: the offset kept, the cards went down by what the two
++ * pages' tops differ. The browser's scroll anchoring lets go there, the box's
++ * own padding changing with it. The title at the top is held instead; as much
++ * when the strip comes (the provider cut). The page at its top stays there:
++ * its showcase takes the place of the one under the strip.
+  *
+- * Read in an effect of the page, before the shell moves it (the account's
+- * strip) or after (its own offline banner): the line is read live, the distance
+- * is the same. Put back as a list is, back from a sheet
+- * (`catalog-list-back.ts`): in the render that draws the page, then once more.
+- * Built in the page's injection context.
++ * Read in an effect of the page, which runs before its template is drawn; put
++ * back as a list is, back from a sheet (`catalog-list-back.ts`): in the
++ * render that draws it, then once more. Built in the page's injection context.
+  */
+ export function keepCatalogPlaceUnderNotice(
+     gridList: () => GridListComponent | undefined
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index 36f5e911f..063971c21 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -97,7 +97,9 @@ export function createCategoryContentShowcase(
+             loader !== null &&
+             catalog.provider === 'xtream' &&
+             showcaseType() !== null &&
+-            !!catalog.playlist()?.id
++            !!catalog.playlist()?.id &&
++            // The account's warning strip stays in view, below the bar.
++            !layout.noticeAbove()
+     );
+     // Already loaded (the shell warms it once the first page has rendered):
+     // in the page's first render, with no wait for `import()` (R1).
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
+index f5302aafb..6f25c4f87 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
+@@ -239,9 +239,8 @@
+     @include toolbar.list-search;
+ }
+ 
+-// IPTVnator's header (no showcase: another provider than Xtream, or an app
+-// without its loader): the field between the title and the lists, its own row
+-// when narrow.
++// IPTVnator's header (no showcase: an account notice above): the field
++// between the title and the lists, its own row when narrow.
+ .category-content-header--list-search:not(.catalog-toolbar) {
+     grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto;
+     grid-template-areas: 'meta search controls';
+@@ -289,9 +288,9 @@
+     // its page, which always scrolled until it was whole; here a box without a
+     // picture does it, from the lead's end (no `top`: its own place), as tall
+     // as the column. Not while titles are still to come: the next ones are
+-    // asked for near the page's end (`InfiniteScrollDirective`). Nor without the
+-    // shell's column, which alone comes with `--workspace-under-bar` (under a
+-    // notice, 0px: the page is whole below the bar).
++    // asked for near the page's end (`InfiniteScrollDirective`). Nor under an
++    // outage banner: the column is then whole beside the page, and the shell
++    // no longer gives `--workspace-under-bar`.
+     app-grid-list.category-content-grid--ended,
+     .category-content-layout--showcase:not(:has(> app-grid-list)) {
+         position: relative;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase-strip.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase-strip.cases.ts
+index 6d32d3fa9..527b409b3 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase-strip.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase-strip.cases.ts
+@@ -17,10 +17,9 @@ export function registerShowcaseStripCases({
+     render(): Promise<void>;
+     query(selector: string): HTMLElement | null;
+ }) {
+-    // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: the account's "saved
+-    // catalog" strip heads the page, which stays ours under it: the shell
+-    // starts it below the bar.
+-    it("keeps the showcase under the account's warning strip, and the title at the top as it leaves", async () => {
++    // The account's "saved catalog" strip heads the page: under the
++    // bar it would hide, so the page stays IPTVnator's meanwhile.
++    it("keeps IPTVnator's page while the account's warning strip shows", async () => {
+         const layout = TestBed.inject(CatalogShowcaseLayoutService);
+         const strip = {};
+         const frames: FrameRequestCallback[] = [];
+@@ -30,18 +29,16 @@ export function registerShowcaseStripCases({
+         layout.showNotice(strip, true);
+         try {
+             await render();
+-            expect(
+-                query('[data-test-id="catalog-showcase-lead"]')
+-            ).not.toBeNull();
++            expect(query('[data-test-id="catalog-showcase-lead"]')).toBeNull();
+             expect(
+                 query('.category-content-layout > .category-content-header')
+-            ).toBeNull();
+-            expect(layout.active()).toBe(true);
++            ).not.toBeNull();
++            expect(layout.active()).toBe(false);
+ 
+-            // The provider is back: the page goes up under the bar, and the
+-            // line its cards scroll under goes down in it (C676 A). The
+-            // title at the top is read before, put back in the render that
+-            // draws the page, then once the browser has laid it out.
++            // The provider is back: the showcase comes above the
++            // cards, which went down (C676 A). The title at the top is
++            // read before, put back in the render that draws the page,
++            // then once the browser has laid it out.
+             const { topTitle } = getFixture().debugElement.query(
+                 By.css('app-grid-list')
+             ).componentInstance as MockGridListComponent;
+@@ -67,7 +64,7 @@ export function registerShowcaseStripCases({
+             expect(lead()).toBe(true);
+             expect(layout.active()).toBe(true);
+             const back = { back: title, lead: true };
+-            expect(steps).toEqual([{ read: title, lead: true }, back]);
++            expect(steps).toEqual([{ read: title, lead: false }, back]);
+             while (frames.length) frames.shift()?.(0);
+             expect(steps.slice(2)).toEqual([back]);
+ 
+@@ -76,7 +73,7 @@ export function registerShowcaseStripCases({
+             steps.length = 0;
+             layout.showNotice(strip, true);
+             await render();
+-            expect(lead()).toBe(true);
++            expect(lead()).toBe(false);
+             expect(steps).toEqual([{ read: null, lead: true }]);
+         } finally {
+             frame.mockRestore();
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts
+index 1a440f6e5..af11a05f2 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts
++++ b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts
+@@ -13,11 +13,13 @@ import { createLiveCatalogShowcase } from './live-catalog-showcase';
+ })
+ class HostComponent {
+     readonly shown = signal(true);
++    readonly tiles = signal(true);
+     private readonly lead = viewChild('lead', {
+         read: ElementRef<HTMLElement>,
+     });
+     readonly showcase = createLiveCatalogShowcase({
+         shown: this.shown,
++        tiles: this.tiles,
+         lead: this.lead,
+     });
+ }
+@@ -133,16 +135,38 @@ describe('createLiveCatalogShowcase', () => {
+         expect(layout.leadHeight()).toBe(240);
      });
  
-     it('draws the rows near the screen only, the page as tall as with every card', async () => {
--        // Enough for rows gone on both sides of title 120: the first test pays
--        // for the file's start too, and it took 15 s on a busy machine.
--        const list = movies(160, 10_000);
-+        const list = movies(300, 10_000);
-         await create(list);
-         TestBed.tick();
-         // The lock on the cause: for its first picture, the row on screen.
-@@ -363,7 +357,7 @@ describe('GridListComponent, the rows near the screen', () => {
-         // The lock on the cause: never the whole list in the page.
-         expect(cards().length).toBeLessThan(45);
-         expect(spacers()).toBe(2);
--        expect(total()).toBe(trueTop(160) - GAP);
-+        expect(total()).toBe(trueTop(300) - GAP);
-         // Every title where it is with every card drawn.
-         expect(topOf(120)).toBe(LINE);
-         expect(topOf(124) - topOf(120)).toBe(trueTop(124) - trueTop(120));
+-    // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: the shell starts the page
+-    // below the bar under the strip; the page itself changes nothing.
+-    it("stays the old Direct under the account's warning strip", () => {
+-        layout.showNotice({}, true);
++    it("keeps the account's warning strip in view, below the bar", () => {
++        const notice = {};
++        layout.showNotice(notice, true);
++        fixture.detectChanges();
++        expect(layout.active()).toBe(false);
++
++        layout.showNotice(notice, false);
+         fixture.detectChanges();
+-        expect(fixture.componentInstance.showcase.mode()).toBe(true);
+         expect(layout.active()).toBe(true);
+-        expect(layout.fixedLead()).toBe(true);
+-        measure(190);
+-        expect(layout.leadHeight()).toBe(190);
++    });
++
++    // 20 Nov 2026: the old app never folded its column; folded here, the
++    // grid keeps the old toolbar whole — not under an account's notice
++    // (C70 A), nor once a channel plays and the tiles go.
++    it('keeps the old toolbar over the tiles with the column folded', () => {
++        const host = fixture.componentInstance;
++        fixture.detectChanges();
++        expect(host.showcase.toolbar()).toBe(true);
++
++        host.shown.set(false);
++        fixture.detectChanges();
++        expect(host.showcase.mode()).toBe(false);
++        expect(host.showcase.toolbar()).toBe(true);
++
++        const notice = {};
++        layout.showNotice(notice, true);
++        expect(host.showcase.toolbar()).toBe(false);
++        layout.showNotice(notice, false);
++        expect(host.showcase.toolbar()).toBe(true);
++
++        host.tiles.set(false);
++        expect(host.showcase.toolbar()).toBe(false);
+     });
+ 
+     it('lets the shell go back to its layout when the page leaves', () => {
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts
+index 98e3a162d..f26f9637e 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts
++++ b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts
+@@ -1,4 +1,5 @@
+ import {
++    computed,
+     DestroyRef,
+     effect,
+     ElementRef,
+@@ -23,9 +24,21 @@ export function createLiveCatalogShowcase(page: {
+     shown: Signal<boolean>;
+     /** The header: the column starts under it. */
+     lead: Signal<ElementRef<HTMLElement> | undefined>;
++    /**
++     * The grid shows, its column folded or not (`shown` without the fold);
++     * `shown` when absent.
++     */
++    tiles?: Signal<boolean>;
+ }) {
+     const layout = inject(CatalogShowcaseLayoutService);
+-    const mode = page.shown;
++    // The account's warning strip stays in view, IPTVnator's layout kept.
++    const mode = computed(() => page.shown() && !layout.noticeAbove());
++    // The old toolbar heads the grid whenever it shows (direct.md § 6): the
++    // old app never folded its column, so a folded one keeps the sort,
++    // « Rafraîchir », « Catégories » and the count (20 Nov 2026). Under an
++    // account's notice the field alone heads it (C70 A).
++    const tiles = page.tiles ?? page.shown;
++    const toolbar = computed(() => tiles() && !layout.noticeAbove());
+     const tell = (active: boolean) => {
+         layout.fixedLead.set(active);
+         layout.active.set(active);
+@@ -58,5 +71,5 @@ export function createLiveCatalogShowcase(page: {
+         layout.leadHeight.set(0);
+     });
+ 
+-    return { mode };
++    return { mode, toolbar };
+ }
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.html b/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.html
+index f2446d0ab..c3b71d4ff 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.html
++++ b/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.html
+@@ -19,7 +19,7 @@
+         </div>
+         <!-- What the page says while its channels arrive. -->
+         <ng-content select="[liveTilesNotice]" />
+-        @if (!loading()) {
++        @if (showcase.toolbar()) {
+             <app-live-showcase-toolbar
+                 class="live-showcase-toolbar"
+                 [count]="rows().length"
+@@ -32,6 +32,8 @@
+                 [view]="liveView.view()"
+                 (viewChange)="liveView.set($event)"
+             />
++        } @else if (searchField() && !loading()) {
++            <app-live-list-search class="live-root-list-search" />
+         }
+     </ng-template>
+     <!-- On a phone held upright the head scrolls with the channels, inside
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.ts b/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.ts
+index 2745cf1c7..b2f5a50ff 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.ts
++++ b/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.ts
+@@ -23,6 +23,7 @@ import {
+ } from '../components/grid-list/grid-list.component';
+ import { InfiniteScrollDirective } from '../directives/infinite-scroll.directive';
+ import { createLiveCatalogShowcase } from './live-catalog-showcase';
++import { LiveListSearchComponent } from './live-list-search.component';
+ import { LivePageHeaderComponent } from './live-page-header.component';
+ import { LiveShowcaseToolbarComponent } from './live-showcase-toolbar.component';
+ import { createLiveTilesView, injectLiveLanguage } from './live-tiles-view';
+@@ -45,6 +46,7 @@ const RENDER_CHUNK = 50;
+     imports: [
+         GridListComponent,
+         InfiniteScrollDirective,
++        LiveListSearchComponent,
+         LivePageHeaderComponent,
+         LiveShowcaseToolbarComponent,
+         NgTemplateOutlet,
+@@ -159,6 +161,7 @@ export class LiveTilesPageComponent<T extends object> {
+                 !this.railFolded() &&
+                 (this.phone() || !this.panelsHidden())
+         ),
++        tiles: computed(() => !this.loading()),
+         lead: this.lead,
+     });
+ 
+diff --git a/libs/portal/shared/util/src/lib/catalog-showcase.ts b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+index ef2c3d586..54262a31c 100644
+--- a/libs/portal/shared/util/src/lib/catalog-showcase.ts
++++ b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+@@ -5,7 +5,6 @@ import {
+     Signal,
+     signal,
+     Type,
+-    untracked,
+ } from '@angular/core';
+ import { SHEET_BAR_BAND, SHEET_UNDER_BAR_MEDIA } from './sheet-under-bar';
+ 
+@@ -170,19 +169,12 @@ export class CatalogShowcaseLayoutService {
+     /** The notices showing right now (`showNotice`). */
+     private readonly notices = signal<ReadonlySet<object>>(new Set());
+     /**
+-     * True while a notice heads the catalogue: the Xtream account's "showing
+-     * your saved catalog" strip, or the shell's offline banner (4-29). Run
+-     * under the bar, it would hide behind it: the shell starts the whole page
+-     * below the bar, its column `noticeHeight` lower
+-     * (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
++     * True while a notice heads the catalogue, the Xtream account's "showing
++     * your saved catalog" strip: run under the bar, it would hide behind it,
++     * so the page keeps IPTVnator's layout below the bar meanwhile — as the
++     * shell does under the offline banner (4-29).
+      */
+     readonly noticeAbove = computed(() => this.notices().size > 0);
+-    /** The height, in px, of each notice's band (`watchNotice`). */
+-    private readonly bands = signal<ReadonlyMap<object, number>>(new Map());
+-    /** Height, in px, of all the notices above the page. */
+-    readonly noticeHeight = computed(() =>
+-        [...this.bands().values()].reduce((sum, height) => sum + height, 0)
+-    );
+     /** The pages whose top is still clear of the bar (`watchTop`). */
+     private readonly clearTops = signal<ReadonlySet<object>>(new Set());
+     /**
+@@ -269,39 +261,6 @@ export class CatalogShowcaseLayoutService {
+         this.notices.set(next);
+     }
+ 
+-    /**
+-     * Measures a notice's band while it shows: the column, laid over the
+-     * page, goes under it in the frame that draws it (see `measureLead`).
+-     * Returns the function that stops measuring and takes its height back.
+-     */
+-    watchNotice(owner: object, band: HTMLElement): () => void {
+-        if (typeof ResizeObserver === 'undefined') {
+-            return () => undefined;
+-        }
+-        const keep = (change: (bands: Map<object, number>) => void) => {
+-            this.bands.update((bands) => {
+-                const next = new Map(bands);
+-                change(next);
+-                return next;
+-            });
+-            this.column?.style.setProperty(
+-                '--catalog-notice-height',
+-                `${untracked(this.noticeHeight)}px`
+-            );
+-        };
+-        // Not `offsetHeight`, which rounds: the column would miss the band's foot.
+-        const observer = new ResizeObserver(() =>
+-            keep((bands) =>
+-                bands.set(owner, band.getBoundingClientRect().height)
+-            )
+-        );
+-        observer.observe(band);
+-        return () => {
+-            observer.disconnect();
+-            keep((bands) => bands.delete(owner));
+-        };
+-    }
+-
+     /**
+      * Lends the toolbar a command until the returned function takes it back;
+      * a later lender's command is never taken back by an earlier one.
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index 7429d1ff8..43e6a17b2 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -329,14 +329,24 @@
+                         </div>
+                         <!-- The old toolbar, right of the column (T12 D4); the
+                          column folded, it stays whole over the tiles. -->
+-                        <app-live-showcase-toolbar
+-                            class="live-showcase-toolbar"
+-                            [count]="liveRootItemCount()"
+-                            [sortMode]="liveChannelSortMode()"
+-                            (sortModeChange)="setLiveChannelSortMode($event)"
+-                            [view]="liveView.view()"
+-                            (viewChange)="liveView.set($event)"
+-                        />
++                        @if (liveShowcase.toolbar()) {
++                            <app-live-showcase-toolbar
++                                class="live-showcase-toolbar"
++                                [count]="liveRootItemCount()"
++                                [sortMode]="liveChannelSortMode()"
++                                (sortModeChange)="
++                                    setLiveChannelSortMode($event)
++                                "
++                                [view]="liveView.view()"
++                                (viewChange)="liveView.set($event)"
++                            />
++                        } @else {
++                            <!-- Under an account notice there is no toolbar:
++                             the field still heads the tiles (C70 A). -->
++                            <app-live-list-search
++                                class="live-root-list-search"
++                            />
++                        }
+                     </ng-template>
+                     <!-- On a phone held upright the head scrolls with the
+                      channels, inside the grid (`direct.html`; Hugo, 8 Dec
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 7a0718aff..ce6e11947 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -742,6 +742,7 @@ export class LiveStreamLayoutComponent
+                 !this.livePanels.isCategoriesRailFolded() &&
+                 (this.phone() || !this.isSidebarCollapsed())
+         ),
++        tiles: this.liveTilesShown,
+         lead: this.livePageLead,
+     });
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts
+index b22ef296e..62fcfa564 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts
+@@ -88,6 +88,10 @@ describe('Direct on a phone held upright', () => {
+         expect(phone).toMatch(
+             /app-grid-list\.live-all-items-grid > app-live-showcase-toolbar\.live-showcase-toolbar\s*\{[^}]*margin:\s*0 0 16px/
+         );
++        // The field fills the gutter's width, never past it.
++        expect(phone).toMatch(
++            /app-grid-list\.live-all-items-grid > app-live-list-search\.live-root-list-search\s*\{[^}]*width:\s*auto;/
++        );
+     });
+ 
+     it('gives the grid the mock-up’s 16px, and none to the channels’ rows, the head keeping its 16px', () => {
+@@ -102,6 +106,7 @@ describe('Direct on a phone held upright', () => {
+         for (const child of [
+             '\\.category-content-header\\.live-page-header',
+             'app-live-showcase-toolbar\\.live-showcase-toolbar',
++            'app-live-list-search\\.live-root-list-search',
+         ]) {
+             expect(phone).toMatch(
+                 new RegExp(
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+index 902241fce..414a69899 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+@@ -306,9 +306,9 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
+         expect(listSearch.input).toHaveBeenCalledWith('canal');
+     });
+ 
+-    // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: an account notice took the
+-    // toolbar away, and the column with it.
+-    it('keeps the toolbar and the column under an account notice', () => {
++    // C70 A: under an account notice the page keeps IPTVnator's layout, with
++    // no toolbar; the field still heads the tiles there.
++    it('keeps the field over the tiles when a notice takes the toolbar away', () => {
+         selectedCategoryId.set(null);
+         const layout = TestBed.inject(CatalogShowcaseLayoutService);
+         const notice = {};
+@@ -316,13 +316,11 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
+ 
+         fixture.detectChanges();
+ 
+-        const bar = query(
+-            '.live-all-items-content--showcase > app-live-showcase-toolbar'
+-        );
+-        expect(bar?.nextElementSibling?.tagName.toLowerCase()).toBe(
++        expect(query('app-live-showcase-toolbar')).toBeNull();
++        const field = query('.live-all-items-content > app-live-list-search');
++        expect(field?.nextElementSibling?.tagName.toLowerCase()).toBe(
+             'app-grid-list'
+         );
+-        expect(layout.active()).toBe(true);
+         layout.showNotice(notice, false);
+     });
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts
+index 6471af16b..0d632a87f 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts
+@@ -127,41 +127,15 @@ describe('Xtream cached catalog status strip', () => {
+     // Measured in the e2e (18 Nov 2026): "Recently added" heads its page
+     // with a strip of its own while the content gate's shows too; leaving
+     // it, its strip went and took Films' layout out from under the other.
+-    it('keeps Films below the bar while another strip still shows, each height given while its strip is there', () => {
++    it('keeps Films below the bar while another strip still shows', () => {
+         const layout = TestBed.inject(CatalogShowcaseLayoutService);
+-        // jsdom has no ResizeObserver: one that reports when told to.
+-        const original = globalThis.ResizeObserver;
+-        const measures = new Map<Element, () => void>();
+-        globalThis.ResizeObserver = class {
+-            constructor(private readonly measured: () => void) {}
+-            observe(target: Element) {
+-                measures.set(target, this.measured);
+-            }
+-            unobserve() {
+-                return undefined;
+-            }
+-            disconnect() {
+-                return undefined;
+-            }
+-        } as unknown as typeof ResizeObserver;
+-        try {
+-            const other = TestBed.createComponent(
+-                XtreamCachedOfflineNoticeComponent
+-            );
+-            other.detectChanges();
+-            expect(layout.noticeAbove()).toBe(true);
+-            // The column goes under it (the shell's own specs).
+-            const band: HTMLElement =
+-                other.nativeElement.querySelector('[role="status"]');
+-            band.getBoundingClientRect = () => ({ height: 48.7 }) as DOMRect;
+-            measures.get(band)?.();
+-            expect(layout.noticeHeight()).toBe(48.7);
++        const other = TestBed.createComponent(
++            XtreamCachedOfflineNoticeComponent
++        );
++        other.detectChanges();
++        expect(layout.noticeAbove()).toBe(true);
+ 
+-            other.destroy();
+-            expect(layout.noticeHeight()).toBe(0);
+-        } finally {
+-            globalThis.ResizeObserver = original;
+-        }
++        other.destroy();
+         expect(strip()).not.toBeNull();
+         expect(layout.noticeAbove()).toBe(true);
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts
+index a2b0a19ef..f9ecd2617 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts
+@@ -4,11 +4,9 @@ import {
+     computed,
+     DestroyRef,
+     effect,
+-    ElementRef,
+     inject,
+     signal,
+     untracked,
+-    viewChild,
+ } from '@angular/core';
+ import { MatButtonModule } from '@angular/material/button';
+ import { MatIconModule } from '@angular/material/icon';
+@@ -33,7 +31,6 @@ const NOTICE_STATES = {
+     template: `
+         @if (notice(); as state) {
+             <div
+-                #band
+                 class="xtream-cached-offline-notice"
+                 [class.xtream-cached-offline-notice--error]="
+                     state.tone === 'error'
+@@ -104,23 +101,14 @@ export class XtreamCachedOfflineNoticeComponent {
+         };
+     });
+ 
+-    private readonly band = viewChild<ElementRef<HTMLElement>>('band');
+-
+     constructor() {
+-        // Films, Series and Direct run under the bar, where this strip would
+-        // hide: they start below the bar while it shows, their categories
+-        // column below the strip.
++        // Films' showcase layout runs under the bar, where this strip would
++        // hide: the page keeps IPTVnator's layout while it shows.
+         const layout = inject(CatalogShowcaseLayoutService);
+         effect(() => {
+             const shown = this.notice() !== null;
+             untracked(() => layout.showNotice(this, shown));
+         });
+-        effect((onCleanup) => {
+-            const band = this.band()?.nativeElement;
+-            if (band) {
+-                onCleanup(untracked(() => layout.watchNotice(this, band)));
+-            }
+-        });
+         inject(DestroyRef).onDestroy(() => layout.showNotice(this, false));
+     }
+ 
+diff --git a/libs/ui/styles/_live-tiles-page.scss b/libs/ui/styles/_live-tiles-page.scss
+index 88c557f73..ae7e25647 100644
+--- a/libs/ui/styles/_live-tiles-page.scss
++++ b/libs/ui/styles/_live-tiles-page.scss
+@@ -6,8 +6,16 @@
+ @use './panel-header' as panel;
+ 
+ @mixin page {
++    // The field alone over the tiles, when no toolbar shows (an account notice),
++    // at Films' widest (C70 A).
++    .live-all-items-content > app-live-list-search.live-root-list-search {
++        flex: none;
++        width: min(320px, calc(100% - 2 * var(--catalog-gutter, 20px)));
++        margin: 0 var(--catalog-gutter, 20px) 12px;
++    }
++
+     // The old toolbar with the column folded: over the tiles, at the page's
+-    // gutter (its place beside the column is below).
++    // gutter, where the field alone stood (its place beside the column is below).
+     .live-all-items-content > app-live-showcase-toolbar.live-showcase-toolbar {
+         flex: none;
+         margin: 0 var(--catalog-gutter, 20px) 12px;
+@@ -152,8 +160,8 @@
+ // scrolls with the channels, as `direct.html` (Hugo, 8 Dec 2026 at 01:33 :
+ // « quand je defile el gros bloc direct recherche categoris ect reste il
+ // prend plus de la moitier du tel »). The grid's gutter is the mock-up's
+-// 16px (`appareils.css:171-180`), with no second one around the header or the
+-// toolbar. The channels' rows (`grid-list-channels-phone.scss`)
++// 16px (`appareils.css:171-180`), with no second one around the header, the
++// field or the toolbar. The channels' rows (`grid-list-channels-phone.scss`)
+ // run from one edge to the other (`direct.html:52-57`, each row its own
+ // 16px): there, the grid has no gutter and the head keeps its 16px.
+ @mixin phone {
+@@ -181,11 +189,18 @@
+                 margin: 0 0 16px;
+             }
+ 
++            > app-live-list-search.live-root-list-search {
++                display: block;
++                width: auto;
++                margin: 0 0 12px;
++            }
++
+             &.grid-list--tiles:not(.grid-list--channel-rows) {
+                 padding-inline: 0;
+ 
+                 > .category-content-header.live-page-header,
+-                > app-live-showcase-toolbar.live-showcase-toolbar {
++                > app-live-showcase-toolbar.live-showcase-toolbar,
++                > app-live-list-search.live-root-list-search {
+                     margin-inline: 16px;
+                 }
+             }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+index 6dfc215b4..530271a94 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+@@ -9,7 +9,6 @@
+     [class.content-under-bar]="contentUnderBar()"
+     [class.catalog-showcase]="catalogShowcase()"
+     [class.catalog-showcase--fixed]="catalogShowcase() && catalogFixedLead()"
+-    [class.catalog-showcase--noticed]="catalogNoticed()"
+     [class.sheet-under-bar]="sheetUnderBar()"
+     [style.--catalog-column-width]="catalogColumnWidth()"
+     appPlaylistDropZone
+@@ -126,9 +125,6 @@
+                 [style.--catalog-lead-height]="
+                     catalogShowcase() ? catalogLeadHeight() : null
+                 "
+-                [style.--catalog-notice-height]="
+-                    catalogNoticed() ? catalogNoticeHeight() : null
+-                "
+                 [cdkTrapFocus]="drawerOpen"
+                 [cdkTrapFocusAutoCapture]="drawerOpen"
+                 [attr.role]="drawerOpen ? 'dialog' : null"
+@@ -152,7 +148,7 @@
+         <div class="workspace-content-frame">
+             <!-- No network at all (4-29): a row of its own above the
+                  scroller, so full-height pages keep their height. -->
+-            <app-workspace-shell-offline-banner #outageBanner />
++            <app-workspace-shell-offline-banner />
+             <!-- tabindex="-1": programmatic focus target for the drawer-close
+                  fallback when the toggle is gone (navigated to a route without
+                  a context panel); not in the Tab order. -->
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
+index 862f2451a..5c17dc243 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
+@@ -78,12 +78,6 @@
+     inherits: false;
+ }
+ 
+-// The notices' own height, above the page and the column.
+-@property --catalog-notice-height {
+-    syntax: '*';
+-    inherits: false;
+-}
+-
+ @media (min-width: 641px) {
+     .workspace-shell.catalog-showcase {
+         // The old page's gutter, the home page's (`--dashboard-gutter`).
+@@ -114,17 +108,8 @@
+             z-index: 1;
+             justify-self: start;
+             align-self: start;
+-            height: calc(
+-                100% - var(--workspace-bar-band) - var(
+-                        --catalog-notice-height,
+-                        0px
+-                    )
+-            );
+-            margin: calc(
+-                    var(--workspace-bar-band) +
+-                        var(--catalog-notice-height, 0px)
+-                )
+-                0 0 var(--catalog-gutter);
++            height: calc(100% - var(--workspace-bar-band));
++            margin: var(--workspace-bar-band) 0 0 var(--catalog-gutter);
+             translate: 0 var(--catalog-lift);
+             animation: catalog-column-rise linear both;
+             animation-timeline: --catalog-scroll;
+@@ -149,27 +134,9 @@
+     // box. The column stays under the header, as tall as what remains.
+     .workspace-shell.catalog-showcase.catalog-showcase--fixed
+         app-workspace-shell-context-sidebar {
+-        height: calc(
+-            100% - var(--workspace-bar-band) - var(
+-                    --catalog-notice-height,
+-                    0px
+-                ) - var(--catalog-lift)
+-        );
++        height: calc(100% - var(--workspace-bar-band) - var(--catalog-lift));
+         animation: none;
+     }
+-
+-    // A notice heads the page (no network, or the account's strip): under the
+-    // bar it would hide. The body starts below the bar, with no band to keep
+-    // clear any more; the page is whole under the notice, showcase included.
+-    .workspace-shell.catalog-showcase.catalog-showcase--noticed
+-        .workspace-body {
+-        --workspace-bar-band: 0px;
+-        grid-row: 2;
+-
+-        &.has-back {
+-            padding-top: var(--workspace-back-band);
+-        }
+-    }
+ }
+ 
+ // C263 a (Hugo, 1 Dec 2026 at 03:31: « autour de retour, il y a une petite
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+index 9b8d19960..2cfa04c4d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+@@ -690,16 +690,6 @@ describe('WorkspaceShellComponent', () => {
+             fixture.detectChanges();
+             expect(shell().classList).not.toContain('sheet-under-bar');
+             networkOnline.set(true);
+-            // The account's strip heads the sheet too: it hid behind the bar
+-            // (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
+-            const layout = TestBed.inject(CatalogShowcaseLayoutService);
+-            const strip = {};
+-            layout.showNotice(strip, true);
+-            fixture.detectChanges();
+-            expect(shell().classList).not.toContain('sheet-under-bar');
+-            layout.showNotice(strip, false);
+-            fixture.detectChanges();
+-            expect(shell().classList).toContain('sheet-under-bar');
+             facade.isDashboardRoute.set(true);
+             fixture.detectChanges();
+             expect(shell().classList).not.toContain('sheet-under-bar');
+@@ -909,29 +899,12 @@ describe('WorkspaceShellComponent', () => {
+         layout.fixedLead.set(false);
+         fixture.detectChanges();
+ 
+-        // Under the offline banner or the account's strip, the page stays
+-        // ours and starts below the bar, which rests: nothing passes under it
+-        // (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
+-        const strip = {};
+-        for (const show of [
+-            (shown: boolean) => networkOnline.set(!shown),
+-            (shown: boolean) => layout.showNotice(strip, shown),
+-        ]) {
+-            show(true);
+-            fixture.detectChanges();
+-            expect(shell().classList).toContain('catalog-showcase');
+-            expect(shell().classList).toContain('catalog-showcase--noticed');
+-            expect(sidebarShowcase()).toBe(true);
+-            expect(rail.overContent()).toBe(false);
+-            expect(rail.overShowcase()).toBe(false);
+-            show(false);
+-            fixture.detectChanges();
+-            expect(shell().classList).not.toContain(
+-                'catalog-showcase--noticed'
+-            );
+-            expect(rail.overContent()).toBe(true);
+-            expect(rail.overShowcase()).toBe(true);
+-        }
++        // Under the offline banner, the page starts under the bar.
++        networkOnline.set(false);
++        fixture.detectChanges();
++        expect(shell().classList).not.toContain('catalog-showcase');
++        expect(rail.overShowcase()).toBe(false);
++        networkOnline.set(true);
+ 
+         // The page left: the shell is IPTVnator's again.
+         layout.active.set(false);
+@@ -999,7 +972,7 @@ describe('WorkspaceShellComponent', () => {
+     // 5-DIRECT-F5: the catalogue pages read the column's width from the
+     // shell's root, where each change restyles the whole app. Taken away with
+     // the page, it was put back a frame after the next one had been drawn.
+-    it("keeps the column's measured width from one catalogue page to the next, and under an outage, whose banner it goes under", async () => {
++    it("keeps the column's measured width from one catalogue page to the next, not under an outage", async () => {
+         const original = globalThis.ResizeObserver;
+         const measures = new Map<Element, () => void>();
+         globalThis.ResizeObserver = class {
+@@ -1047,24 +1020,11 @@ describe('WorkspaceShellComponent', () => {
+             fixture.detectChanges();
+             expect(width()).toBe('312px');
+ 
+-            // No network: the page stays ours, its column under the banner
+-            // in the frame that measures it, before any detection.
+-            const under = (): string =>
+-                column.style.getPropertyValue('--catalog-notice-height');
+-            const banner: HTMLElement = fixture.nativeElement.querySelector(
+-                'app-workspace-shell-offline-banner'
+-            );
+-            banner.getBoundingClientRect = () => ({ height: 40.6 }) as DOMRect;
++            // The banner puts the column beside the page: nothing to clear.
+             networkOnline.set(false);
+             fixture.detectChanges();
+-            expect(width()).toBe('312px');
+-            measures.get(banner)?.();
+-            expect(under()).toBe('40.6px');
+-            fixture.detectChanges();
+-            expect(under()).toBe('40.6px');
+-            networkOnline.set(true);
+             fixture.detectChanges();
+-            expect(under()).toBe('');
++            expect(width()).toBe('');
+         } finally {
+             localStorage.removeItem('catalog-categories-width');
+             networkOnline.set(true);
+@@ -1351,7 +1311,7 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
+         // Its start is its own: never inherited, by the shell's elements nor
+         // by its own categories (5-DIRECT-F5), and never typed, which would
+         // make it run a transition.
+-        for (const measure of ['lead-height', 'lift', 'notice-height']) {
++        for (const measure of ['lead-height', 'lift']) {
+             expect(scss).toMatch(
+                 new RegExp(
+                     `@property --catalog-${measure} \\{\\s*syntax: '\\*';\\s*inherits: false;\\s*\\}`
+@@ -1364,16 +1324,11 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
+         // At its start (below the lead) until the grid scrolls it up; where
+         // the grid cannot scroll, it stays there.
+         expect(films).toMatch(
+-            /app-workspace-shell-context-sidebar \{[\s\S]*?margin: calc\(\s*var\(--workspace-bar-band\) \+\s*var\(--catalog-notice-height, 0px\)\s*\)\s*0 0 var\(--catalog-gutter\);\s*translate: 0 var\(--catalog-lift\);\s*animation: catalog-column-rise linear both;\s*animation-timeline: --catalog-scroll;\s*animation-range: 0px var\(--catalog-lift\);/
++            /app-workspace-shell-context-sidebar \{[\s\S]*?margin: var\(--workspace-bar-band\) 0 0 var\(--catalog-gutter\);\s*translate: 0 var\(--catalog-lift\);\s*animation: catalog-column-rise linear both;\s*animation-timeline: --catalog-scroll;\s*animation-range: 0px var\(--catalog-lift\);/
+         );
+         expect(scss).toMatch(
+             /@keyframes catalog-column-rise \{\s*from \{\s*translate: 0 var\(--catalog-lift\);\s*\}\s*to \{\s*translate: 0 0;/
+         );
+-        // Under a notice, the whole page from below the bar, Back's band
+-        // kept: no bar band left for the page nor for the column.
+-        expect(scss).toMatch(
+-            /\.workspace-shell\.catalog-showcase\.catalog-showcase--noticed\s+\.workspace-body \{\s*--workspace-bar-band: 0px;\s*grid-row: 2;\s*&\.has-back \{\s*padding-top: var\(--workspace-back-band\);/
+-        );
+     });
+ 
+     // C263 a: a sheet from the window's top on wide windows, the bar and its
+@@ -1436,7 +1391,7 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
+     // scrolls, so the column stays under the header, as tall as what remains.
+     it('keeps the categories under Direct’s header, never rising', () => {
+         expect(scss).toMatch(
+-            /\.workspace-shell\.catalog-showcase\.catalog-showcase--fixed\s+app-workspace-shell-context-sidebar \{\s*height: calc\(\s*100% - var\(--workspace-bar-band\) -\s*var\(\s*--catalog-notice-height,\s*0px\s*\)\s*-\s*var\(--catalog-lift\)\s*\);\s*animation: none;/
++            /\.workspace-shell\.catalog-showcase\.catalog-showcase--fixed\s+app-workspace-shell-context-sidebar \{\s*height: calc\(100% - var\(--workspace-bar-band\) - var\(--catalog-lift\)\);\s*animation: none;/
+         );
+     });
+ });
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index ee6278b4c..5af0ebc66 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -149,23 +149,14 @@ export class WorkspaceShellComponent {
+      * Films as the old Aurora's (`notes/ecrans-ancien/films.md` § 2.1): the
+      * page runs under the bar, its showcase and title at full width, and the
+      * categories column starts below them, then stays under the bar as the
+-     * page scrolls (`CatalogShowcaseLayoutService`, set by the page).
++     * page scrolls (`CatalogShowcaseLayoutService`, set by the page). Not
++     * under an outage banner, which heads the page.
+      */
+     readonly catalogShowcase = computed(
+-        () => this.catalogLayout.active() && this.facade.showContextPanel()
+-    );
+-    /**
+-     * A notice heads the catalogue (no network, or the account's strip): the
+-     * whole page starts below the bar, its column below the notice. Nothing
+-     * passes under the bar meanwhile
+-     * (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
+-     */
+-    readonly catalogNoticed = computed(
+-        () => this.catalogShowcase() && this.catalogLayout.noticeAbove()
+-    );
+-    /** The room the notices take above the column. */
+-    readonly catalogNoticeHeight = computed(
+-        () => `${this.catalogLayout.noticeHeight()}px`
++        () =>
++            this.catalogLayout.active() &&
++            this.facade.showContextPanel() &&
++            !this.outageBannerShown()
+     );
+     /** Direct (T12 D3): the page never scrolls, the column never rises. */
+     readonly catalogFixedLead = this.catalogLayout.fixedLead.asReadonly();
+@@ -180,7 +171,6 @@ export class WorkspaceShellComponent {
+     readonly catalogUnderBar = computed(
+         () =>
+             this.catalogShowcase() &&
+-            !this.catalogNoticed() &&
+             !this.catalogFixedLead() &&
+             !this.catalogLayout.topClear()
+     );
+@@ -194,29 +184,28 @@ export class WorkspaceShellComponent {
+      * nothing to change. Written there, it restyled the whole app at that
+      * page's first picture, or just after it (566 elements, 25 Dec 2026).
+      */
+-    readonly catalogColumnWidth = signal(`${keptCatalogColumnWidth()}px`);
++    readonly catalogColumnWidth = signal<string | null>(
++        `${keptCatalogColumnWidth()}px`
++    );
+     private readonly sheetLayout = inject(SheetUnderBarService);
+     /**
+      * C263 a (Hugo, 1 Dec 2026 at 03:31, the band around « Retour »): a
+      * sheet runs under the bar and its Back pill, its image up to the
+      * window's top (`SheetUnderBarService`, wide windows only). Not beside a
+-     * context panel, nor under an outage banner or the account's strip,
+-     * which head the page and would hide behind the bar, nor where the home
+-     * page already keeps the bar clear.
++     * context panel, nor under an outage banner, which heads the page, nor
++     * where the home page already keeps the bar clear.
+      */
+     readonly sheetUnderBar = computed(
+         () =>
+             this.sheetLayout.active() &&
+             !this.contentUnderBar() &&
+             !this.facade.showContextPanel() &&
+-            !this.outageBannerShown() &&
+-            !this.catalogLayout.noticeAbove()
++            !this.outageBannerShown()
+     );
+     /** The bar loses its background while the showcase is under it. */
+     readonly barOverShowcase = computed(
+         () =>
+-            ((this.contentUnderBar() ||
+-                (this.catalogShowcase() && !this.catalogNoticed())) &&
++            ((this.contentUnderBar() || this.catalogShowcase()) &&
+                 this.barOverlay.showcaseUnderBar()) ||
+             (this.sheetUnderBar() && this.sheetLayout.imageUnderBar())
+     );
+@@ -234,9 +223,6 @@ export class WorkspaceShellComponent {
+               this.catalogUnderBar() ||
+               this.sheetUnderBar()
+     );
+-    private readonly outageBanner = viewChild('outageBanner', {
+-        read: ElementRef<HTMLElement>,
+-    });
+     private readonly contextSidebar = viewChild(
+         WorkspaceShellContextSidebarComponent,
+         { read: ElementRef }
+@@ -334,23 +320,6 @@ export class WorkspaceShellComponent {
+             }
+         });
+ 
+-        // The offline banner heads the catalogue as the account's strip does.
+-        effect((onCleanup) => {
+-            const shown = this.outageBannerShown();
+-            const banner = this.outageBanner()?.nativeElement;
+-            untracked(() => this.catalogLayout.showNotice(this, shown));
+-            if (shown && banner) {
+-                onCleanup(
+-                    untracked(() =>
+-                        this.catalogLayout.watchNotice(this, banner)
+-                    )
+-                );
+-            }
+-        });
+-        inject(DestroyRef).onDestroy(() =>
+-            this.catalogLayout.showNotice(this, false)
+-        );
+-
+         // Films' toolbar (T7a F4, films.md § 2.2): its "Refresh" refreshes
+         // the account, spinning while it runs — its only door since the
+         // command palette left (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+@@ -366,12 +335,16 @@ export class WorkspaceShellComponent {
+         // kept once the page is left. Only the catalogue pages read it, but
+         // from the shell's root, where each change restyles the whole app:
+         // taken away and put back, it did so on every way in (5-DIRECT-F5).
++        // Not under an outage banner, which puts the column beside the page.
+         effect((onCleanup) => {
+             const column = this.catalogShowcase()
+                 ? (this.contextSidebar()?.nativeElement as
+                       HTMLElement | undefined)
+                 : undefined;
+             if (!column || typeof ResizeObserver === 'undefined') {
++                if (this.outageBannerShown()) {
++                    untracked(() => this.catalogColumnWidth.set(null));
++                }
+                 return;
+             }
+             const observer = new ResizeObserver(() =>
