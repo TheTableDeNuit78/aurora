@@ -1,53 +1,38 @@
 {
- "source": "04fc73a9b7a1d347259e9d6546617d3156775205",
+ "source": "3cbb396843ba38218c426d46ebf84280f5aacf61",
  "lots": [
   "commit",
-  "styles.phone-scrollbar.spec.ts",
-  "ecran.json"
+  "fausses.cjs"
  ],
- "base": "8f78897a162fde5fadc8553ab749ed76dd356d5f",
+ "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "app-d-avant",
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "L’APP D’AVANT : la chaîne tirée reste en l’air",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-    "de": 268,
-    "a": 269
-   }
-  },
-  {
-   "id": "avant-la-3",
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "L’APP D’AVANT LE 25 DÉC. : elle reste en l’air aussi (le défaut est plus vieux que la règle de la 3)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-    "de": 268,
-    "a": 269
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/styles.phone-scrollbar.spec.ts"
+   "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "pause-place-1",
+    "specs": [
+     "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts"
+    ],
+    "tombe": "writes the second of a pause at once: Aurora may be killed during it",
+    "dit": "la pause attend encore la fermeture (l’app d’avant)"
+   },
+   {
+    "id": "pause-place-2",
+    "specs": [
+     "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts"
+    ],
+    "tombe": "writes the second of a pause at once: Aurora may be killed during it",
+    "dit": "chaque pas fait en pause écrit, sans limite"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "apps/web/src/styles.scss"
+   "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts",
+   "libs/portal/shared/util/src/lib/inline-playback-position-writer.ts"
   ]
  }
 }

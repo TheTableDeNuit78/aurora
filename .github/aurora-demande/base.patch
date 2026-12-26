@@ -1,97 +1,78 @@
-diff --git a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
-index d8f38f7b0..c54865491 100644
---- a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
-+++ b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
-@@ -26,10 +26,6 @@ import {
-  * 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3 (25 Dec 2026): under that rule every
-  * element started a transition at each change of its style. Only those that name
-  * one do now.
+diff --git a/libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts b/libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts
+index cf3f9ce6b..eb39df957 100644
+--- a/libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts
++++ b/libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts
+@@ -92,30 +92,6 @@ describe('createInlinePlaybackPositionWriter', () => {
+         expect(save).toHaveBeenCalledTimes(2);
+     });
+ 
+-    it('writes the second of a pause at once: Aurora may be killed during it', () => {
+-        jest.useFakeTimers();
+-        const { writer, save } = setup();
+-        const report = (currentTime: number, playing: boolean) =>
+-            writer.handleTimeUpdate({ currentTime, duration: 100, playing });
+-
+-        report(1, true);
+-        jest.advanceTimersByTime(6000);
+-        report(7, true);
+-        expect(save).toHaveBeenCalledTimes(1);
+-
+-        report(7.2, false);
+-        expect(save).toHaveBeenCalledTimes(2);
+-        expect(save).toHaveBeenLastCalledWith(
+-            'playlist-1',
+-            expect.objectContaining({ positionSeconds: 7 })
+-        );
+-
+-        // Moved about in pause: once a second at most, like a held arrow key.
+-        jest.advanceTimersByTime(250);
+-        report(8, false);
+-        expect(save).toHaveBeenCalledTimes(2);
+-    });
+-
+     it('reset makes the next update write immediately', () => {
+         jest.useFakeTimers();
+         const { writer, save } = setup();
+diff --git a/libs/portal/shared/util/src/lib/inline-playback-position-writer.ts b/libs/portal/shared/util/src/lib/inline-playback-position-writer.ts
+index 303998a02..bed89dd5d 100644
+--- a/libs/portal/shared/util/src/lib/inline-playback-position-writer.ts
++++ b/libs/portal/shared/util/src/lib/inline-playback-position-writer.ts
+@@ -23,10 +23,6 @@ import {
+  * the app tears the page down without the player ever being closed, so no
+  * caller gets the chance to `flush()`: up to 15s were lost.
+  *
+- * And a pause is written at once: it may last, and nothing runs in an Aurora
+- * killed meanwhile (a power cut) — the same 15s were lost
+- * (DEFAUT-PLACE-PAUSE-PAS-ECRITE-F7).
 - *
-- * 5-FAVORIS-RANGER-SANS-ANIMATIONS-CASSE-F6 (26 Dec 2026): under that rule a
-- * channel dragged in Favoris stayed in the air, its new place lost. One is
-- * dragged there, and lands.
+  * In the phone app, each believed second is the app's to know too: closed in
+  * front of the user, the page writes nothing more (`phone-app-film.ts`).
   */
- test.use({
-     serviceWorkers: 'block',
-@@ -156,23 +152,6 @@ async function hoverCards(page: Page, selector: string): Promise<void> {
-     await page.waitForTimeout(250);
+@@ -45,7 +41,7 @@ const RESUME_TOLERANCE_SECONDS = 5;
+  */
+ const SEEK_JUMP_SECONDS = 5;
+ 
+-/** Floor between two seek- or pause-driven writes, so holding an arrow key cannot hammer SQLite either. */
++/** Floor between two seek-driven writes, so holding an arrow key cannot hammer SQLite either. */
+ const SEEK_MIN_GAP_MS = 1000;
+ 
+ /**
+@@ -88,8 +84,6 @@ export interface InlinePlaybackPositionWriterConfig {
+ export interface InlinePlaybackTime {
+     readonly currentTime: number;
+     readonly duration: number;
+-    /** False in pause and while seeking; undefined: the engine cannot tell. */
+-    readonly playing?: boolean;
+     /** 5-FILM-SON-RETENU: the sound the relay read, kept with the position. */
+     readonly audioCodec?: string;
  }
+@@ -248,8 +242,7 @@ export function createInlinePlaybackPositionWriter(
  
--/** What follows the pointer while a row is dragged. */
--const DRAGGED = '.cdk-drag-preview';
--
--/** Takes the last channel of the list by its grip, lets it go over the first. */
--async function dragLastOverFirst(page: Page): Promise<void> {
--    const rows = page.locator('app-global-favorites-list .channel-list-item');
--    const first = await rows.first().boundingBox();
--    if (!first) throw new Error('the first row has no box');
--    await rows.last().locator('.drag-icon').hover();
--    await page.mouse.down();
--    await page.mouse.move(first.x + 20, first.y + first.height / 2, {
--        steps: 15,
--    });
--    await expect(page.locator(DRAGGED)).toHaveCount(1);
--    await page.mouse.up();
--}
--
- const CATEGORY = 'app-workspace-context-panel .category-item:visible';
- 
- test('@xtream nothing moves on the four screens when Windows turns animations off', async ({
-@@ -248,31 +227,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
-         found['Direct'] = await moved(page);
-     });
- 
--    await test.step('Favoris: a channel dragged to another place', async () => {
--        const tiles = page.locator('#live-channel-tiles mat-card');
--        for (const nth of [0, 1, 2]) {
--            const star = tiles.nth(nth).getByTestId('grid-card-fav');
--            await tiles.nth(nth).hover();
--            await star.click();
--            await expect(star).toHaveAttribute('aria-pressed', 'true');
--        }
--        await page.goto(`${base}/favorites`);
--        await page
--            .locator('.fav-pill[data-pill="live"]')
--            .click({ timeout: 20_000 });
--        const names = page.locator('app-global-favorites-list .channel-name');
--        await expect(names).toHaveCount(3, { timeout: 20_000 });
--        await settled(page);
--        const before = await names.allTextContents();
--        await dragLastOverFirst(page);
--        await expect(page.locator(DRAGGED)).toHaveCount(0);
--        await expect(names).toHaveText([
--            ...before.slice(2),
--            ...before.slice(0, 2),
--        ]);
--        found['Favoris'] = await moved(page);
--    });
--
-     await test.step('named transitions alone start', async () => {
-         expect(await transitions(page)).toEqual({
-             started: ['names one: color'],
-@@ -289,6 +243,5 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
-         Films: [],
-         Séries: [],
-         Direct: [],
--        Favoris: [],
-     });
- });
-diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index 508a13461..628454d7b 100644
---- a/apps/web/src/styles.scss
-+++ b/apps/web/src/styles.scss
-@@ -585,14 +585,6 @@ body.dark-theme {
-         scroll-behavior: auto !important;
-     }
- 
--    // What is dragged lands at once. The drag and drop reads how long
--    // `transform` lasts at its rank among the row's named transitions; the one
--    // duration above has no such rank, and a channel dragged in Favoris stayed in
--    // the air, its new place lost (5-FAVORIS-RANGER-SANS-ANIMATIONS-CASSE-F6).
--    .cdk-drag-preview {
--        transition-property: none !important;
--    }
--
-     ::view-transition-group(*),
-     ::view-transition-old(*),
-     ::view-transition-new(*) {
+             const due =
+                 now - lastSaveTime > throttleMs ||
+-                ((seeked || event.playing === false) &&
+-                    now - lastSaveTime >= SEEK_MIN_GAP_MS);
++                (seeked && now - lastSaveTime >= SEEK_MIN_GAP_MS);
+             if (!due) {
+                 phoneFilm.tell(playlistId, position);
+                 hold({ playlistId, position });
