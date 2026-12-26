@@ -1,15 +1,15 @@
 {
- "source": "4d49a4f7361f6dd770420260dbdb9d1990baa305",
+ "source": "772ebb92f2555ca73cd0195e991b1299c3d4d6c6",
  "lots": [
   "commit",
   "phone-page-scroll.spec.ts",
-  "formes-affiches-ecran.json"
+  "films-remede-ecran.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-films-remede-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
@@ -18,12 +18,11 @@
     "textes-1.png",
     "textes-2.png",
     "textes-3.png",
-    "textes-4.png",
-    "curseur.png"
+    "textes-4.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-films-remede-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
@@ -36,7 +35,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-films-remede-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
@@ -49,10 +48,23 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-films-remede-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
+   "images": [
+    "carte.png",
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-films-remede-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
    "images": [
     "carte.png",
     "textes-1.png",
@@ -69,12 +81,17 @@
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/f8-formes-affiches-1.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-formes-affiches-2.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-formes-affiches-3.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-formes-affiches-4.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-films-remede-1.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-films-remede-2.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-films-remede-3.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-films-remede-4.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-films-remede-5.e2e.ts",
    "apps/electron-backend-e2e/src/f8-formes-affiches.support.ts",
-   "apps/electron-backend-e2e/src/f8-mesures.support.ts"
+   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
   ]
  }
 }

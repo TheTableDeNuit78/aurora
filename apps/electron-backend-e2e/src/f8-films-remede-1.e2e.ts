@@ -2,14 +2,14 @@
 import { test } from './electron-test-fixtures';
 import { jouer } from './f8-formes-affiches.support';
 
-test('@electron @xtream the first wheel down Films: which poster asks the graphics card for a new program (2)', async ({
+test('@electron @xtream the first wheel down Films, with its programs asked for at rest and without (1)', async ({
     dataDir,
     request,
 }) => {
     await jouer(
         dataDir,
         request,
-        ['petites cartes', 'petites, curseur en ombre'],
+        ['comme chez lui', 'comme chez lui, remède entier'],
         5
     );
 });

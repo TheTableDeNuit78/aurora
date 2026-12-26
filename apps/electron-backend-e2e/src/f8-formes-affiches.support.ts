@@ -69,6 +69,8 @@ interface Facon {
     readonly ouvre?: true;
     /** Down by small steps: where, and what is on screen, when a target comes. */
     readonly pas?: true;
+    /** The app draws its own box at rest (`poster-paint-ahead.ts`). */
+    readonly remede?: true;
 }
 const cache = (quoi: string) => `${quoi}{visibility:hidden!important}`;
 
@@ -106,6 +108,36 @@ const FACONS: Readonly<Record<string, Facon>> = {
         une: 9,
         boite: true,
         petite: true,
+    },
+    'comme chez lui, remède': { formes: CHEZ_LUI, une: 9, remede: true },
+    'petites cartes, remède': {
+        formes: CHEZ_LUI,
+        une: 9,
+        petite: true,
+        remede: true,
+    },
+    // Both causes: the programs asked for at rest, and the scrollbar's thumb.
+    'comme chez lui, remède entier': {
+        formes: CHEZ_LUI,
+        une: 9,
+        remede: true,
+        ote: CURSEUR,
+    },
+    'petites cartes, remède entier': {
+        formes: CHEZ_LUI,
+        une: 9,
+        petite: true,
+        remede: true,
+        ote: CURSEUR,
+    },
+    // The other remedy: each rating's star is one fill and one STROKE, and
+    // six strokes are enough to have the whole list painted with
+    // multisampling. Without them, is every tile cheaper, not the first only?
+    'petites cartes, étoile sans trait': {
+        formes: CHEZ_LUI,
+        une: 9,
+        petite: true,
+        ote: 'app-grid-list .rating path{stroke:none!important}',
     },
     'plus courtes': { formes: PLUS_COURTES, une: 6 },
     'à peu près': { formes: A_PEU_PRES, une: 6 },
@@ -170,6 +202,20 @@ const FACONS: Readonly<Record<string, Facon>> = {
         etiquette: '4K',
     },
 };
+
+/** What the app's box says of itself, in this throwaway build only. */
+interface Boite {
+    readonly a: number;
+    readonly de: number;
+    readonly fini: boolean;
+    readonly pire: number;
+    readonly rates: number;
+    readonly sans: boolean;
+}
+const lireBoite = (page: Page) =>
+    page.evaluate(
+        () => (globalThis as unknown as { __f8Boite?: Boite }).__f8Boite ?? null
+    );
 
 interface TraceEvent {
     readonly name: string;
@@ -266,6 +312,9 @@ const PEINTURES: Readonly<Record<string, Peinture>> = {
     'affiche 456': { forme: [342, 456], traits: true },
     'affiche 465': { forme: [342, 465], traits: true },
     'affiche 453': { forme: [342, 453], traits: true },
+    // 18004448, a poster cut on its sides, its colours in one plane.
+    'affiche 456 à profil': { forme: [342, 456, true], traits: true },
+    'affiche 513 à profil': { forme: [342, 513, true], traits: true },
     'étiquette HDR': { etiquette: '#f0902c,#ffca5c', traits: true },
     'étiquette HDR hors du cadre': {
         etiquette: '#f0902c,#ffca5c',
@@ -1002,6 +1051,21 @@ export async function jouer(
                         quand.set(fait.cle, par);
                     }
                 };
+                await page.evaluate(
+                    (__f8Ordre) => Object.assign(globalThis, { __f8Ordre }),
+                    FACONS[nom].remede ? 'avec' : 'sans'
+                );
+                await expect
+                    .poll(async () => (await lireBoite(page))?.fini ?? false, {
+                        timeout: 60_000,
+                    })
+                    .toBe(true);
+                const repos = await lireBoite(page);
+                expect(repos?.sans, nom).toBe(!FACONS[nom].remede);
+                expect(repos?.rates, 'drawings that failed').toBe(0);
+                lignes.push(
+                    `-- au repos, ${nom} (tour ${tour + 1}) : de ${repos?.de.toFixed(0)} à ${repos?.a.toFixed(0)} ms, pire image ${repos?.pire.toFixed(0)} ms`
+                );
                 const debut = neufs(dossier, vus);
                 note('d', debut);
                 if (FACONS[nom].petite)
@@ -1173,14 +1237,16 @@ export async function jouer(
         tours++;
         plusLong = Math.max(plusLong, Date.now() - debutDuTour);
     }
-    lignes.push(
-        `${tours} tours sur ${voulus},${Math.round(plusLong / 1000)} s le plus long`,
+    // En tête : l'image du relevé est coupée quand il est trop long (la comparaison de 02:17 y a perdu ses temps).
+    const temps = [
+        `${tours} tours sur ${voulus}, ${Math.round(plusLong / 1000)} s le plus long`,
         'LA PLUS LONGUE IMAGE (ms de cette machine) :',
         ...[...longues].map(
             ([cle, ms]) =>
                 `${cle} : ${milieu(ms).toFixed(0)} (${ms.map((n) => n.toFixed(0)).join(', ')})`
-        )
-    );
+        ),
+        ...lignes.filter((l) => l.startsWith('-- au repos')),
+    ];
     // Who first asks for each fragment program: at the start, opening, down, up.
     const tableau = [...quand]
         .map(([cle, par]) => ({
@@ -1194,6 +1260,7 @@ export async function jouer(
         }))
         .filter(({ dit }) => dit.some((d) => /[obh]/.test(d)));
     const resume = [
+        ...temps,
         `QUI, LE PREMIER, DEMANDE CHAQUE PROGRAMME (d démarrage, r la boîte au repos, o ouvrir, b bas, h haut, - jamais) : ${NOMS.join(' | ')}`,
         ...tableau.map(({ cle, dit }) => `${court(cle)} ${dit.join(' ')}`),
     ];
