@@ -133,7 +133,10 @@ export class HtmlVideoMpegTs {
             // Asked for at once: by default, it waits until the element has
             // opened its media source, once the page is drawn. What comes
             // before is kept for it (5-TS-DEMANDE-DES-LE-DEPART-F5).
-            { deferLoadAfterSourceOpen: false }
+            {
+                deferLoadAfterSourceOpen: false,
+                enableStashBuffer: ((globalThis as { __f5c?: number }).__f5c ?? 0) < 2,
+            }
         );
         this.player = engine;
         let parsed = false;

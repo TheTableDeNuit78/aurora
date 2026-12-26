@@ -1,24 +1,29 @@
 {
- "source": "892ab7e8efc8e69e672634de2c483d93afc91dc6",
+ "source": "c94453ddb773ae22c52c2679a67a98507eaa45f2",
  "lots": [
   "commit",
-  "petits.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
  "base": "399c25dc0016a4f750d12f552baff063c4d83f55",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f5-mesure-chaine.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "mesures.png",
+    "details.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/testing/f5-noeud-1-jouer.test.mjs",
-   "tools/testing/f5-noeud-2-dire-a.test.mjs",
-   "tools/testing/f5-noeud-2-dire-b.test.mjs",
-   "tools/testing/f5-noeud-2-dire-c.test.mjs",
-   "tools/testing/f5-noeud-2-dire-d.test.mjs",
-   "tools/testing/f5-noeud-2-dire-e.test.mjs",
-   "tools/testing/f5-noeud-2-dire-f.test.mjs",
-   "tools/testing/f5-noeud-2-dire-g.test.mjs",
-   "tools/testing/f5-noeud-2-dire-h.test.mjs"
+   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
   ],
   "fausses": [],
   "formes": []
