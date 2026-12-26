@@ -1,5 +1,5 @@
 {
- "source": "47c78a46e1e126b9a6234c528f648f55d14f2aaf",
+ "source": "318d5dae9c1673164c879b583d2ab51efa478b86",
  "lots": [
   "commit",
   "jest.json",
@@ -29,8 +29,8 @@
    "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 497,
-   "fois": 100,
+   "ligne": 145,
+   "fois": 4,
    "workers": 4
   }
  ]
