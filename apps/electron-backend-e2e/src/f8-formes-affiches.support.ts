@@ -63,12 +63,12 @@ interface Facon {
     readonly petite?: true;
     /** What Films never shows this time: one thing at a time. */
     readonly ote?: string;
+    /** Each card has this quality tag: the mock's films have none. */
+    readonly etiquette?: '4K' | 'HDR';
     /** The page opened, nothing more. */
     readonly ouvre?: true;
     /** Down by small steps: where, and what is on screen, when a target comes. */
     readonly pas?: true;
-    /** The app draws its own box at rest (`poster-paint-ahead.ts`). */
-    readonly remede?: true;
 }
 const cache = (quoi: string) => `${quoi}{visibility:hidden!important}`;
 
@@ -86,6 +86,16 @@ const A_PEU_PRES: readonly Forme[] = [
 ];
 const PROFIL: Forme = [342, 513, true];
 const CHEZ_LUI: readonly Forme[] = [...PLUS_COURTES, ...A_PEU_PRES, PROFIL];
+/**
+ * The page's scrollbar thumb (`_page-scrollbar.scss`) is round, in a clear
+ * frame: Blink cuts it round, then paints its colour in a group of its own.
+ * The same drawing without a group: a shadow inside that frame, wide enough to
+ * fill it.
+ */
+const CURSEUR =
+    '::-webkit-scrollbar-thumb{background-color:transparent!important;box-shadow:inset 0 0 0 8px var(--app-scroll-thumb,#75757f)!important}';
+const SANS_CURSEUR =
+    '::-webkit-scrollbar-thumb{background-color:transparent!important;box-shadow:none!important}';
 const FACONS: Readonly<Record<string, Facon>> = {
     'toutes pareilles': { formes: [], une: 1 },
     'comme chez lui': { formes: CHEZ_LUI, une: 9 },
@@ -96,22 +106,6 @@ const FACONS: Readonly<Record<string, Facon>> = {
         une: 9,
         boite: true,
         petite: true,
-    },
-    'comme chez lui, remède': { formes: CHEZ_LUI, une: 9, remede: true },
-    'petites cartes, remède': {
-        formes: CHEZ_LUI,
-        une: 9,
-        petite: true,
-        remede: true,
-    },
-    // The other remedy: each rating's star is one fill and one STROKE, and
-    // six strokes are enough to have the whole list painted with
-    // multisampling. Without them, is every tile cheaper, not the first only?
-    'petites cartes, étoile sans trait': {
-        formes: CHEZ_LUI,
-        une: 9,
-        petite: true,
-        ote: 'app-grid-list .rating path{stroke:none!important}',
     },
     'plus courtes': { formes: PLUS_COURTES, une: 6 },
     'à peu près': { formes: A_PEU_PRES, une: 6 },
@@ -155,20 +149,27 @@ const FACONS: Readonly<Record<string, Facon>> = {
             'app-grid-list .grid-card-tags *,app-grid-list .grid-card-new,app-grid-list .grid-card-seen,app-grid-list .grid-card-language'
         ),
     },
+    'curseur caché': { formes: [], une: 1, ouvre: true, ote: SANS_CURSEUR },
+    'curseur en ombre': { formes: [], une: 1, ouvre: true, ote: CURSEUR },
+    'petites, curseur en ombre': {
+        formes: CHEZ_LUI,
+        une: 9,
+        petite: true,
+        ote: CURSEUR,
+    },
+    'petites, étiquettes HDR': {
+        formes: CHEZ_LUI,
+        une: 9,
+        petite: true,
+        etiquette: 'HDR',
+    },
+    'petites, étiquettes 4K': {
+        formes: CHEZ_LUI,
+        une: 9,
+        petite: true,
+        etiquette: '4K',
+    },
 };
-
-/** What the app's box says of itself, in this throwaway build only. */
-interface Boite {
-    readonly a: number;
-    readonly de: number;
-    readonly fini: boolean;
-    readonly pire: number;
-    readonly sans: boolean;
-}
-const lireBoite = (page: Page) =>
-    page.evaluate(
-        () => (globalThis as unknown as { __f8Boite?: Boite }).__f8Boite ?? null
-    );
 
 interface TraceEvent {
     readonly name: string;
@@ -251,6 +252,8 @@ interface Peinture {
     readonly haut?: number;
     /** A quality tag's own background (`.grid-card-tag--4k`, `--hdr`). */
     readonly etiquette?: string;
+    /** The tag where the app has it: on the card, outside its poster's frame. */
+    readonly dehors?: true;
     /**
      * Six stroked concave paths beside it: from six on, Chromium paints the
      * whole layer with multisampling (`GetMSAASampleCountForRaster`), and Skia
@@ -264,12 +267,22 @@ const PEINTURES: Readonly<Record<string, Peinture>> = {
     'affiche 465': { forme: [342, 465], traits: true },
     'affiche 453': { forme: [342, 453], traits: true },
     'étiquette HDR': { etiquette: '#f0902c,#ffca5c', traits: true },
+    'étiquette HDR hors du cadre': {
+        etiquette: '#f0902c,#ffca5c',
+        dehors: true,
+        traits: true,
+    },
+    'étiquette 4K hors du cadre': {
+        etiquette: '#6a5cff,#cd3d80',
+        dehors: true,
+        traits: true,
+    },
 };
 
 /** The box, on the Home page at rest: the worst picture the page had meanwhile. */
 async function peindreAuRepos(
     page: Page,
-    { carre, etiquette, fondu, forme, haut, opacite, traits }: Peinture,
+    { carre, dehors, etiquette, fondu, forme, haut, opacite, traits }: Peinture,
     largeur: number
 ): Promise<number> {
     const source = forme
@@ -278,6 +291,7 @@ async function peindreAuRepos(
     return page.evaluate(
         async ({
             carre,
+            dehors,
             etiquette,
             fondu,
             haut,
@@ -295,7 +309,7 @@ async function peindreAuRepos(
                 const mot = document.createElement('span');
                 mot.textContent = '4K';
                 mot.style.cssText = `position:absolute;top:6px;right:6px;padding:2px 5px;border-radius:4px;color:#fff;font-size:9.5px;font-weight:700;letter-spacing:.04em;line-height:1;background:linear-gradient(120deg,${etiquette})`;
-                cadre.append(mot);
+                (dehors ? boite : cadre).append(mot);
             } else if (source) {
                 const img = new Image();
                 const visible = fondu ? 0 : (opacite ?? 1);
@@ -342,7 +356,17 @@ async function peindreAuRepos(
             boite.remove();
             return pire;
         },
-        { carre, etiquette, fondu, haut, largeur, opacite, source, traits }
+        {
+            carre,
+            dehors,
+            etiquette,
+            fondu,
+            haut,
+            largeur,
+            opacite,
+            source,
+            traits,
+        }
     );
 }
 
@@ -356,6 +380,28 @@ interface Commande {
         };
         readonly paint?: Readonly<Record<string, unknown>>;
     };
+}
+
+/** Each group a layer paints apart: what comes just before, and all it holds. */
+function groupes(journal: readonly Commande[]): string[] {
+    return journal.flatMap(({ method }, n) => {
+        if (method !== 'saveLayer') return [];
+        let fin = n;
+        for (let fond = 0; fin < journal.length; fin++) {
+            if (/^save/.test(journal[fin].method)) fond++;
+            else if (journal[fin].method === 'restore' && --fond === 0) break;
+        }
+        const de = Math.max(0, n - 12);
+        return [
+            `  LE GROUPE ${n}, jusqu'à ${fin} sur ${journal.length} :`,
+            ...journal
+                .slice(de, Math.min(fin + 4, n + 28))
+                .map(
+                    ({ method: quoi, params }, i) =>
+                        `    ${de + i} ${quoi} ${JSON.stringify(params ?? {}).slice(0, 300)}`
+                ),
+        ];
+    });
 }
 
 /**
@@ -434,6 +480,8 @@ async function tracesDifficiles(
             dits.push(
                 ...[...rares].slice(0, 9).map(([dit, n]) => `  ${n} × ${dit}`)
             );
+            if (taille === '1440x860')
+                dits.push(...groupes(commandLog as unknown as Commande[]));
         } catch (erreur) {
             dits.push(
                 `couche ${id}, ${taille} : ${String(erreur).slice(0, 120)}`
@@ -600,7 +648,114 @@ const finir = (page: Page) =>
         return { depart: s.depart, images: s.images };
     });
 
-async function ouvrir(page: Page, ote?: string): Promise<Roule> {
+const ajouter = (page: Page, regle: string) =>
+    page.evaluate((une) => {
+        const feuille = new CSSStyleSheet();
+        feuille.replaceSync(une);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, feuille];
+    }, regle);
+
+/** As the template has it: on the card, outside its poster's frame. */
+const etiqueter = (page: Page, mot: string) =>
+    page.evaluate((dit) => {
+        const poser = () => {
+            for (const carte of document.querySelectorAll(
+                'app-grid-list mat-card'
+            )) {
+                if (carte.querySelector('.grid-card-tags')) continue;
+                const faire = (classe: string) => {
+                    const element = document.createElement('span');
+                    // Angular's own mark, or its styles pass it by.
+                    for (const nom of carte.getAttributeNames())
+                        if (nom.startsWith('_ngcontent'))
+                            element.setAttribute(nom, '');
+                    element.className = classe;
+                    return element;
+                };
+                const groupe = faire(
+                    `grid-card-tags${carte.querySelector('.rating') ? ' grid-card-tags--under-rating' : ''}`
+                );
+                const une = faire(
+                    `grid-card-tag grid-card-tag--${dit.toLowerCase()}`
+                );
+                une.textContent = dit;
+                groupe.append(une);
+                carte.append(groupe);
+            }
+        };
+        poser();
+        new MutationObserver(poser).observe(document.body, {
+            childList: true,
+            subtree: true,
+        });
+    }, mot);
+
+/**
+ * The page's scrollbar as it is, then drawn as a shadow: the same pixels? Twice
+ * the same first (the noise), without it last (this picture does show it).
+ */
+async function comparerCurseur(page: Page): Promise<string[]> {
+    const prendre = async (regle?: string) => {
+        if (regle) await ajouter(page, regle);
+        await pause(500);
+        return page.screenshot({
+            clip: { height: 860, width: 20, x: 1420, y: 0 },
+        });
+    };
+    const avant = await prendre();
+    const encore = await prendre();
+    const ombre = await prendre(CURSEUR);
+    const sans = await prendre(SANS_CURSEUR);
+    const [a, b, c, d] = await Promise.all(
+        [avant, encore, ombre, sans].map((png) =>
+            sharp(png).removeAlpha().raw().toBuffer()
+        )
+    );
+    let haut = 860;
+    const comparer = (quoi: string, autre: Buffer) => {
+        let pire = 0;
+        let combien = 0;
+        a.forEach((valeur, n) => {
+            const ecart = Math.abs(valeur - autre[n]);
+            if (ecart === 0) return;
+            combien++;
+            pire = Math.max(pire, ecart);
+            if (autre === d) haut = Math.min(haut, Math.floor(n / 60));
+        });
+        return `LE CURSEUR, ${quoi} : ${combien} valeurs autres sur ${a.length}, ${pire} sur 255 au pire`;
+    };
+    const dits = [
+        comparer('deux fois le même', b),
+        comparer('en ombre', c),
+        comparer('sans lui', d),
+    ];
+    const morceaux = await Promise.all(
+        [avant, ombre].map((png) =>
+            sharp(png)
+                .extract({
+                    height: 60,
+                    left: 0,
+                    top: Math.min(Math.max(0, haut - 10), 800),
+                    width: 20,
+                })
+                .resize({ height: 720, kernel: 'nearest', width: 240 })
+                .png()
+                .toBuffer()
+        )
+    );
+    await sharp({
+        create: { background: '#fff', channels: 3, height: 720, width: 500 },
+    })
+        .composite([
+            { input: morceaux[0], left: 0, top: 0 },
+            { input: morceaux[1], left: 260, top: 0 },
+        ])
+        .png()
+        .toFile(test.info().outputPath('curseur.png'));
+    return dits;
+}
+
+async function ouvrir(page: Page, { etiquette, ote }: Facon): Promise<Roule> {
     await page.evaluate((zero) => {
         const debut = performance.mark(zero).startTime;
         Object.assign(globalThis, {
@@ -612,19 +767,16 @@ async function ouvrir(page: Page, ote?: string): Promise<Roule> {
         });
     }, ZERO);
     await page.locator('[data-test-id="bar-tab-movies"]').click();
-    if (ote)
-        await page.evaluate((regle) => {
-            const feuille = new CSSStyleSheet();
-            feuille.replaceSync(regle);
-            document.adoptedStyleSheets = [
-                ...document.adoptedStyleSheets,
-                feuille,
-            ];
-        }, ote);
+    if (ote) await ajouter(page, ote);
+    if (etiquette) await etiqueter(page, etiquette);
     await expect(page.locator('app-grid-list mat-card').first()).toBeVisible({
         timeout: 30_000,
     });
     await pause(5000);
+    if (etiquette)
+        await expect(
+            page.locator('app-grid-list mat-card .grid-card-tag').first()
+        ).toHaveCSS('background-image', /^linear-gradient/);
     return finir(page);
 }
 
@@ -802,7 +954,8 @@ const serrer = (texte: string) =>
 export async function jouer(
     dataDir: string,
     request: APIRequestContext,
-    NOMS: readonly string[] = Object.keys(FACONS)
+    NOMS: readonly string[] = Object.keys(FACONS),
+    voulus = TOURS
 ): Promise<void> {
     test.setTimeout(19 * 60_000);
     const depuis = Date.now();
@@ -821,7 +974,7 @@ export async function jouer(
     const longues = new Map<string, number[]>();
     let plusLong = 0;
     let tours = 0;
-    for (let tour = 0; tour < TOURS; tour++) {
+    for (let tour = 0; tour < voulus; tour++) {
         const debutDuTour = Date.now();
         if (debutDuTour - depuis + plusLong > 17 * 60_000) break;
         for (const nom of NOMS.map((_, n) => NOMS[(n + tour) % NOMS.length])) {
@@ -849,20 +1002,6 @@ export async function jouer(
                         quand.set(fait.cle, par);
                     }
                 };
-                await page.evaluate(
-                    (__f8Ordre) => Object.assign(globalThis, { __f8Ordre }),
-                    FACONS[nom].remede ? 'avec' : 'sans'
-                );
-                await expect
-                    .poll(async () => (await lireBoite(page))?.fini ?? false, {
-                        timeout: 60_000,
-                    })
-                    .toBe(true);
-                const repos = await lireBoite(page);
-                expect(repos?.sans, nom).toBe(!FACONS[nom].remede);
-                lignes.push(
-                    `-- au repos, ${nom} (tour ${tour + 1}) : de ${repos?.de.toFixed(0)} à ${repos?.a.toFixed(0)} ms, pire image ${repos?.pire.toFixed(0)} ms`
-                );
                 const debut = neufs(dossier, vus);
                 note('d', debut);
                 if (FACONS[nom].petite)
@@ -895,7 +1034,7 @@ export async function jouer(
                 suivi.servies.clear();
                 const cdp = await app.electronApp.context().newCDPSession(page);
                 const lus: [string, Lu][] = [];
-                const { ote, ouvre, pas } = FACONS[nom];
+                const { ouvre, pas } = FACONS[nom];
                 const couches = suivreCouches(cdp);
                 // Never in a way whose pictures are timed.
                 if (ouvre || pas) {
@@ -903,7 +1042,7 @@ export async function jouer(
                     await cdp.send('LayerTree.enable');
                 }
                 const gestes = [
-                    ['ouvre', () => ouvrir(page, ote)],
+                    ['ouvre', () => ouvrir(page, FACONS[nom])],
                     ['bas', () => rouler(page, 1)],
                     ['haut', () => rouler(page, -1)],
                 ] as const;
@@ -950,6 +1089,12 @@ export async function jouer(
                         const pire = Math.max(...ecarts);
                         const cle = `${geste} | ${nom}`;
                         longues.set(cle, [...(longues.get(cle) ?? []), pire]);
+                        // Not the longest one alone: every tile the thumb is in.
+                        const lentes = `${cle}, images de plus de 25 ms`;
+                        longues.set(lentes, [
+                            ...(longues.get(lentes) ?? []),
+                            ecarts.filter((ecart) => ecart > 25).length,
+                        ]);
                         expect(
                             Math.max(...vues.map(([, y]) => y)),
                             'the list went down'
@@ -1012,8 +1157,14 @@ export async function jouer(
                     }
                 }
                 // Last: nothing measured comes after it.
-                if (tour === 0 && !pas && (!ouvre || nom === 'ouverture'))
+                if (
+                    tour === 0 &&
+                    !pas &&
+                    (!ouvre || /^(ouverture|curseur)/.test(nom))
+                )
                     lignes.push(...(await tracesDifficiles(cdp, couches)));
+                if (tour === 0 && nom === 'ouverture')
+                    lignes.push(...(await comparerCurseur(page)));
                 expect(vus.size, 'ANGLE wrote its programs').toBeGreaterThan(5);
             } finally {
                 await closeElectronAppAndConfirmExit(app);
@@ -1023,7 +1174,7 @@ export async function jouer(
         plusLong = Math.max(plusLong, Date.now() - debutDuTour);
     }
     lignes.push(
-        `${tours} tours sur ${TOURS}, ${Math.round(plusLong / 1000)} s le plus long`,
+        `${tours} tours sur ${voulus},${Math.round(plusLong / 1000)} s le plus long`,
         'LA PLUS LONGUE IMAGE (ms de cette machine) :',
         ...[...longues].map(
             ([cle, ms]) =>
