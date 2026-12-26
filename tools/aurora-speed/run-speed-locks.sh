@@ -56,6 +56,9 @@ arret() {
     case "$a|$b" in
         joue\ *\|joue\ *) ARRET="Hugo joue" ;;
         rien\ *\|rien\ *) ARRET="rien mesuré dans deux parties de suite, l'app ne s'ouvre pas ou la sonde tombe (voir $OUT/*/rien-1.txt)" ;;
+        # each pass played twice, then thrown away: the same waste (window 2's review, 26 Dec 2026)
+        ecran\ *\|ecran\ *) ARRET="écran éteint dans deux parties de suite" ;;
+        internet\ *\|internet\ *) ARRET="internet coupé dans deux parties de suite" ;;
     esac
     [ -n "$ARRET" ]
 }
@@ -255,20 +258,15 @@ fi
 # ten pages opened again, from the click to what they show (rouvrir, window 4's 5-SONDE-PAGES-ROUVERTES-F4: its own data, gestes-rouvrir-semer.cjs). And the pages (window 2's probe, 5-DEPART-MESURES-F2): Favorites, History, Downloads, Accounts, Settings, an actor — from the
 # click to the page. The downloads of suites 3 and 5 are made up, written into the pass's copy before the exe opens (gestes-semer.cjs); nothing is played.
 # Each on its own ceilings (no ceilings-*.json glob takes them); until they are here the part says so and measures nothing, like the others.
-# A ceilings file that says « "tours": 4 » (window 7, 25 Dec 2026, 5-MESURE-TOURS-DE-PLUS-F7) is played in one launch of four rounds a side, in
-# place of three of two: as many warm times for fewer launches (about 20 s each, a round of gestures about 26). Only its probe can play more
-# rounds (measure-gestes.cjs); with another, the judge has too few values and says so (3).
 probe_part() { # <part> <its probe> <its ceilings>, and the probe's own variables before the call
-    local n rounds launches="1 2 3"
+    local n
     if [ ! -f "$HERE/$3" ]; then
         echo "partie $1 : pas encore de plafonds ($3) — rien mesuré"
         return 0
     fi
-    rounds=$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).tours || ''" "$HERE/$3")
-    [ -n "$rounds" ] && launches=1
-    for n in $launches; do
-        SPEED_ROUNDS=$rounds SPEED_CEILINGS=$3 SPEED_PROBE=$2 bash "$HERE/pass.sh" $n "$OUT/$1-normal" "$EXE" || failed=1
-        SPEED_ROUNDS=$rounds SPEED_CEILINGS=$3 SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
+    for n in 1 2 3; do
+        SPEED_CEILINGS=$3 SPEED_PROBE=$2 bash "$HERE/pass.sh" $n "$OUT/$1-normal" "$EXE" || failed=1
+        SPEED_CEILINGS=$3 SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/$1-normal" "$OUT/$1-reduit" "$HERE/$3" | tee "$OUT/$1.txt"
     return "${PIPESTATUS[0]}"
@@ -318,9 +316,9 @@ if wanted hors-accueil; then
     hors=$?
 fi
 # A sheet's gestures (window 4's 5-FICHES-F4, 22 Dec 2026): a season, an actor, a saga, the versions — opened, searched, left. Hugo's provider answers
-# its sheets only: no stream, his one place is not taken.
+# its sheets only: no stream, his one place is not taken. All its 33 gestures since 26 Dec 2026, no longer the short suite: about 2 min 30 a pass.
 if wanted fiches; then
-    FICHES_SUITE=cases probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
+    FICHES_SUITE=fiches probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
     fiches=$?
 fi
 # A sheet opened again after its film or its episode was played here (window 2's 5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3, 24 Dec 2026): how long the

@@ -63,6 +63,7 @@ export interface LiveVersionChoice {
                     mat-menu-item
                     type="button"
                     data-test-id="live-version-option"
+                    [attr.data-live-channel]="played(option.row).xtream_id"
                     [appMenuItemRadio]="isShown(option.row)"
                     (click)="choose(option.row)"
                 >
@@ -166,11 +167,14 @@ export class LiveVersionMenuComponent {
         return isXtreamCatchupAvailable(row) ? getXtreamCatchupDays(row) : 0;
     }
 
+    /** What a click on `row` plays: the line itself for the version it shows. */
+    protected played(row: LiveLineRow): LiveLineRow {
+        return (this.isShown(row) && this.line()) || row;
+    }
+
     protected choose(row: LiveLineRow): void {
         const line = this.line();
-        if (line) {
-            this.chosen.emit({ line, row: this.isShown(row) ? line : row });
-        }
+        if (line) this.chosen.emit({ line, row: this.played(row) });
     }
 
     protected backToOpener(): void {

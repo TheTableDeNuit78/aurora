@@ -369,20 +369,36 @@ body.dark-theme {
     animation-delay: -16ms;
 }
 
-// A closed menu, list or toast leaves at once, as a closed dialog (above) and
-// the old app's: Material keeps a menu 125ms and a list 100ms, for a fade under
-// a see-through veil that takes the next click, and a toast 75ms, which the
-// toast that replaces it waits out, unseen (5-MESSAGES-FERMENT-D-UN-COUP-F8).
+// A closed menu or list leaves at once, as a closed dialog (above) and the old
+// app's: Material keeps a menu 125ms and a list 100ms, for a fade under a
+// see-through veil that takes the next click.
 // 0s, never `none`: Material takes the panel away at the end of this very
 // animation, else after 200ms; and never 1ms, which would still paint the
 // panel once more: at 0s, the next image already shows the end that Material's
 // `forwards` holds, nothing.
 .cdk-overlay-pane .mat-mdc-menu-panel.mat-menu-panel-exit-animation,
-.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit,
-.cdk-overlay-pane
-    .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit {
+.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit {
     animation-duration: 0s;
     animation-delay: 0s;
+}
+
+// A closed toast too: Material keeps it 75ms, which the toast that replaces it
+// waits out, unseen (5-MESSAGES-FERMENT-D-UN-COUP-F8). Hidden from the next
+// image on, and 1ms, never 0s: over as it starts, an animation asks for no
+// other image, and on a page where nothing moves its end was never told; the
+// toast then left on Material's own timer, after 200ms.
+.cdk-overlay-pane
+    .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit {
+    animation-duration: 1ms;
+    visibility: hidden;
+}
+
+// A closed tooltip is out of sight at once too; Material fades it for 75ms
+// (5-BULLES-FERMENT-D-UN-COUP-F4). Hidden, its animation left as it is: the end
+// of that one alone has Material take a tooltip away, with no timer behind it,
+// and at 0s one was seen to stay in the page.
+.cdk-overlay-pane .mat-mdc-tooltip-hide {
+    visibility: hidden;
 }
 
 // UI-kit toast for every snack-bar: the floating panel's surface, hairline

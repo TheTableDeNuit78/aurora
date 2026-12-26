@@ -1,6 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TmdbAiringService, TmdbEnrichmentService } from '@iptvnator/services';
+import {
+    TmdbAiringService,
+    TmdbEnrichmentService,
+    tellTmdbTitleChoice,
+    tmdbMatchTitleKey,
+    type TmdbMatchChoice,
+} from '@iptvnator/services';
 import { DashboardDataService } from './dashboard-data.service';
 import {
     DASHBOARD_UPCOMING_STORAGE_KEY,
@@ -35,6 +41,7 @@ describe('DashboardUpcomingService', () => {
     const favoritesLoaded = signal(true);
     const enabled = signal(true);
     let enrichTv: jest.Mock;
+    let getDetailsForMatch: jest.Mock;
     let getAiring: jest.Mock;
 
     /** The app opened: what it knew comes back from the storage. */
@@ -53,7 +60,11 @@ describe('DashboardUpcomingService', () => {
                 },
                 {
                     provide: TmdbEnrichmentService,
-                    useValue: { isEnabled: enabled, enrichTv },
+                    useValue: {
+                        isEnabled: enabled,
+                        enrichTv,
+                        getDetailsForMatch,
+                    },
                 },
                 { provide: TmdbAiringService, useValue: { getAiring } },
             ],
@@ -80,6 +91,9 @@ describe('DashboardUpcomingService', () => {
         enrichTv = jest.fn(async ({ title }: { title: string }) =>
             shows[title] ? { id: shows[title].id } : null
         );
+        getDetailsForMatch = jest.fn(async (_type: string, id: number) => ({
+            id,
+        }));
         getAiring = jest.fn(async (id: number) => {
             const show = Object.values(shows).find((item) => item.id === id);
             return {
@@ -268,6 +282,43 @@ describe('DashboardUpcomingService', () => {
         favoritesLoaded.set(true);
         expect(service.isExpected(service.answers, TODAY)).toBe(false);
         expect(week(service)).toEqual(['Dark 2026-12-29']);
+    });
+
+    // DEFAUT-VITRINE-CHOIX-TMDB-F2: the day of the wrong show stayed.
+    it('leaves the show he puts right by hand at once, and asks about his', async () => {
+        const choose = (choice: TmdbMatchChoice | null) => {
+            const key = tmdbMatchTitleKey('tv', 'Dark') as string;
+            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+            else localStorage.removeItem(key);
+            tellTmdbTitleChoice({
+                mediaType: 'tv',
+                title: 'Dark',
+                choice,
+            });
+        };
+        shows = {
+            Dark: { id: 10, date: '2026-12-25' },
+            'Dark, his': { id: 77, date: TOMORROW },
+        };
+        recent.set([row(1, 'Dark')]);
+        const service = launch();
+        await service.load();
+        expect(week(service)).toEqual(['Dark 2026-12-25']);
+
+        choose({ mode: 'manual', tmdbId: 77, title: 'Dark' });
+        expect(week(service)).toEqual([]);
+        await service.load();
+        await service.load();
+        expect(getDetailsForMatch.mock.calls).toEqual([['tv', 77]]);
+        expect(week(launch())).toEqual(['Dark 2026-12-24']);
+
+        // « Automatique »: the show of before, asked again the same day.
+        choose(null);
+        const again = launch();
+        expect(week(again)).toEqual([]);
+        await again.load();
+        expect(week(again)).toEqual(['Dark 2026-12-25']);
+        expect(asked()).toEqual(['Dark', 'Dark']);
     });
 
     it('asks nothing while TMDB is off', async () => {

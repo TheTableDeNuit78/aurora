@@ -446,7 +446,7 @@ async function pour(
     let at = from;
     // A cut at the provider throws here: ffmpeg's connection is cut in turn.
     for await (const chunk of body as AsyncIterable<Buffer>) {
-        ends?.add(at, chunk);
+        ends?.add(at, chunk, from);
         at += chunk.length;
         await written(response, chunk);
     }
