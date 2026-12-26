@@ -17,17 +17,18 @@ import {
     Injector,
     input,
     OnDestroy,
+    OnInit,
     output,
+    signal,
     untracked,
     viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { normalizeDateLocale } from '@iptvnator/pipes';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import { SettingsStore, injectDateLocale } from '@iptvnator/services';
 import { EpgProgram, epgProviderClockMs } from '@iptvnator/shared/interfaces';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { EpgDateNavigationDirection } from '../epg-date';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
@@ -35,7 +36,11 @@ import {
     searchHitMatchesRow,
 } from './epg-guide-dialog.controller';
 import { EpgGuideFocusController } from './epg-guide-focus.controller';
-import { EpgGuideKeyboardController } from './epg-guide-keyboard.controller';
+import { keepEpgGuide } from './epg-guide-kept.controller';
+import {
+    EpgGuideKeyboardController,
+    guideOwnsTarget,
+} from './epg-guide-keyboard.controller';
 import {
     EPG_GUIDE_CHANNEL_COLUMN_PX,
     EpgGuideDensity,
@@ -80,12 +85,11 @@ import { EpgGuideViewportController } from './epg-guide-viewport.controller';
     styleUrl: './epg-guide.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EpgGuideComponent implements OnDestroy {
+export class EpgGuideComponent implements OnInit, OnDestroy {
     private readonly source = inject(EPG_GUIDE_SOURCE);
     private readonly programsService = inject(EpgGuideProgramsService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly dialog = inject(MatDialog);
-    private readonly translate = inject(TranslateService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
     private readonly changeDetector = inject(ChangeDetectorRef);
@@ -93,6 +97,8 @@ export class EpgGuideComponent implements OnDestroy {
 
     /** Idea 57: the programme it opens on, instead of now. */
     readonly arrival = input<EpgGuideSearchHit | null>(null);
+    /** False while it is closed and kept built (`EpgGuideKeptDirective`). */
+    readonly shown = input(true);
     readonly close = output<void>();
     /**
      * Fired after `source.activate()` for hosts that want to observe a
@@ -119,14 +125,10 @@ export class EpgGuideComponent implements OnDestroy {
     readonly onlyWithEpg = this.view.onlyWithEpg;
     readonly filter = this.view.filter;
     readonly rowHeightPx = this.view.rowHeightPx;
+    /** The rows around those on screen: drawn once the first image is there. */
+    readonly nearRows = signal(true);
 
-    private readonly languageTick = injectTranslationTick();
-    readonly currentLocale = computed(() => {
-        this.languageTick();
-        return normalizeDateLocale(
-            this.translate.currentLang || this.translate.defaultLang
-        );
-    });
+    readonly currentLocale = injectDateLocale();
     readonly offsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
     readonly scopes = this.source.scopes;
     readonly scopeId = this.source.scopeId;
@@ -141,7 +143,7 @@ export class EpgGuideComponent implements OnDestroy {
             ? this.programsService.coverageStatus()
             : 'idle'
     );
-    private readonly search = new EpgGuideSearchController(
+    readonly search = new EpgGuideSearchController(
         this.source.searchPrograms?.bind(this.source)
     );
     readonly searchEnabled = this.search.enabled;
@@ -172,8 +174,9 @@ export class EpgGuideComponent implements OnDestroy {
         rowCount: () => this.rows().length,
         blockCount: (row) => this.blocksFor(row).length,
         activeRow: () => this.activeRowIndex(),
-        isBlocked: () => this.dialog.openDialogs.length > 0,
-        isOwnedTarget: (target) => this.ownsTarget(target),
+        isBlocked: () => !this.shown() || !!this.dialog.openDialogs.length,
+        isOwnedTarget: (target) =>
+            guideOwnsTarget(this.hostElement.nativeElement, target),
         play: (row) => this.commitRow(this.rows()[row]),
         details: (row, block) =>
             this.openDetails(this.rows()[row], this.blocksFor(row)[block]),
@@ -204,11 +207,13 @@ export class EpgGuideComponent implements OnDestroy {
         channelColumnPx: () => this.channelColumnPx,
         blocksFor: (row) => this.blocksFor(row),
         activeRow: () => this.activeRowIndex(),
-        nowLeftPx: () => this.view.nowLeftPx(),
-        ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),
-        setScrollLeft: (left) => this.view.scrollLeft.set(left),
+        arrivalRow: () => this.dialogs.rowOf(this.arrival()),
+        openingLeftPx: () => this.openingLeftPx(),
+        programs: this.programsService,
+        setScrollLeft: (left, sliding) => this.view.putLane(left, sliding),
         setLaneWidth: (px) =>
             this.changeZoom(() => this.view.laneWidthPx.set(px)),
+        drawNearRows: (drawn) => this.nearRows.set(drawn),
         afterRender: (callback) => this.afterNextGuideRender(callback),
     });
 
@@ -268,6 +273,12 @@ export class EpgGuideComponent implements OnDestroy {
             });
         }
         this.viewportController.follow(this.destroyRef, () => this.arrive());
+        keepEpgGuide(this, {
+            programs: this.programsService,
+            viewport: this.viewportController,
+            dialogs: this.dialogs,
+            activation: this.rowActivation,
+        });
     }
 
     /**
@@ -279,6 +290,11 @@ export class EpgGuideComponent implements OnDestroy {
     private afterNextGuideRender(callback: () => void): void {
         afterNextRender(callback, { injector: this.injector });
         this.changeDetector.markForCheck();
+    }
+
+    /** The day it opens on, before its first render asks for programmes. */
+    ngOnInit(): void {
+        if (this.arrival()) this.openingLeftPx();
     }
 
     ngOnDestroy(): void {
@@ -327,11 +343,12 @@ export class EpgGuideComponent implements OnDestroy {
 
     stepDay(direction: EpgDateNavigationDirection): void {
         this.view.stepDay(direction);
+        this.viewportController.showNewList();
         this.focus.set(null);
     }
 
     jumpNow(animate = true): void {
-        this.view.goToToday();
+        this.viewportController.showNewListIf(this.view.goToToday());
         this.viewportController.scrollToNow(this.view.nowLeftPx(), animate);
     }
 
@@ -339,11 +356,16 @@ export class EpgGuideComponent implements OnDestroy {
     private arrive(): void {
         const hit = this.arrival();
         if (!hit) return this.jumpNow(false);
-        this.viewportController.scrollToNow(
-            this.view.goToProgramme(hit.program, this.offsetMinutes()),
-            false
-        );
+        this.viewportController.scrollToNow(this.openingLeftPx(), false);
         this.dialogs.openSearchResult(hit);
+    }
+
+    /** Where the lane opens: on the programme asked for, its day, else on now. */
+    private openingLeftPx(): number | null {
+        const hit = this.arrival();
+        return hit
+            ? this.view.goToProgramme(hit.program, this.offsetMinutes())
+            : this.view.nowLeftPx();
     }
 
     setScope(scopeId: string): void {
@@ -361,6 +383,7 @@ export class EpgGuideComponent implements OnDestroy {
     setOnlyWithEpg(value: boolean): void {
         this.view.onlyWithEpg.set(value);
         this.programsService.setCoverageRequested(value);
+        this.viewportController.showNewList();
     }
 
     setDensity(value: EpgGuideDensity): void {
@@ -387,7 +410,10 @@ export class EpgGuideComponent implements OnDestroy {
      * row's new index, or drops it when the filter hid that channel.
      */
     setFilter(value: string): void {
+        const { length } = this.rows();
         this.view.filter.set(value);
+        // A letter more that hides no channel: the rows stay.
+        this.viewportController.showNewListIf(this.rows().length !== length);
     }
 
     onSearchQueryChange(query: string): void {
@@ -397,37 +423,33 @@ export class EpgGuideComponent implements OnDestroy {
     /**
      * C65 A (2): the one field's words filter the channels too, so they often
      * hide the very channel a hit belongs to. Then the field empties first —
-     * the row comes back — and the hit opens once it is rendered, focused and
-     * revealed as before; a channel the words do not hide is left as it is.
+     * the list comes back at that row — and the hit opens with it, focused; a
+     * channel the words do not hide is left as it is.
      */
     openSearchResult(hit: EpgGuideSearchHit): void {
-        if (this.hiddenByField(hit)) {
-            this.clearField();
-            this.afterNextGuideRender(() => this.dialogs.openSearchResult(hit));
-            return;
-        }
+        if (this.hiddenByField(hit)) this.clearField(hit);
         this.dialogs.openSearchResult(hit);
     }
 
-    /** C65 A (2): the one field holds both words — empty them together. */
-    clearField(): void {
-        this.setFilter('');
+    /**
+     * C65 A (2): the one field holds both words — empty them together. The
+     * whole list opens on the channel of `hit`, when there is one.
+     */
+    clearField(hit?: EpgGuideSearchHit): void {
+        this.view.filter.set('');
         this.search.setQuery('');
+        this.viewportController.showNewList(this.dialogs.rowOf(hit));
     }
 
     private hiddenByField(hit: EpgGuideSearchHit): boolean {
-        if (hit.channelId === null || !this.filter().trim()) return false;
-        const owns = (row: EpgGuideChannel) => searchHitMatchesRow(hit, row);
         return (
-            !this.rows().some(owns) &&
-            this.view
-                .filterRows(
-                    this.source.channels(),
-                    (channelId) => this.programsService.isCovered(channelId),
-                    false,
-                    ''
-                )
-                .some(owns)
+            hit.channelId !== null &&
+            this.dialogs.rowOf(hit) < 0 &&
+            this.view.showsWithoutWords(
+                this.source.channels(),
+                (channelId) => this.programsService.isCovered(channelId),
+                (row) => searchHitMatchesRow(hit, row)
+            )
         );
     }
 
@@ -466,24 +488,6 @@ export class EpgGuideComponent implements OnDestroy {
     pointerCommitRow(channel: EpgGuideChannel): void {
         this.dialogs.closeSheet();
         this.rowActivation.pointerCommit(channel);
-    }
-
-    /**
-     * Whether a key aimed at `target` belongs to the guide. The listener is on
-     * the document, so anything focused elsewhere — the docked player, the
-     * header — keeps its own keys; only the guide's own subtree and an
-     * unfocused page are ours. `document.body` is the target right after the
-     * `G` shortcut opened the guide, and a synthetic event carries no target
-     * at all.
-     */
-    private ownsTarget(target: EventTarget | null): boolean {
-        if (target === null) return true;
-        if (!(target instanceof Node)) return false;
-        return (
-            target === document.body ||
-            target === document.documentElement ||
-            this.hostElement.nativeElement.contains(target)
-        );
     }
 
     private revealRow(rowIndex: number): void {

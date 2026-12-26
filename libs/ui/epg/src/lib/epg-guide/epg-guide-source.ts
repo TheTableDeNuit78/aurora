@@ -95,6 +95,12 @@ export interface EpgGuideSource {
     /** Programmes overlapping the window, keyed by `EpgGuideChannel.id`. */
     loadPrograms(range: EpgGuideWindow): Promise<Map<string, EpgProgram[]>>;
     /**
+     * The order the rows asked for and not read yet are wanted in, the list
+     * having moved since. A source that reads one channel at a time follows
+     * it: it asks for no other, and leaves none out.
+     */
+    orderPrograms?(channelIds: readonly string[]): void;
+    /**
      * What the host already read of a row, there without waiting: drawn with
      * the row itself, and read again behind once `programsExpireAt` is past.
      */
@@ -102,6 +108,14 @@ export interface EpgGuideSource {
         channelId: string,
         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
     ): readonly EpgProgram[] | undefined;
+    /**
+     * Reads in one go, no provider asked, what the host has of these rows:
+     * `knownPrograms` gives it from then on.
+     */
+    readKnownPrograms?(
+        channels: readonly EpgGuideChannel[],
+        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+    ): Promise<void>;
     /** An already fetched schedule for the active row when its own read failed. */
     recoveredPrograms?(
         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>

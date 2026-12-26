@@ -25,13 +25,20 @@ import {
 // The validated maquette puts the words at the window's edge with « ‹ »
 // before the hours (`notes/maquettes-validees/guide-tv.html:289`,
 // « ‹ 20:00 – 20:45 »). Now the title and the hours slide together beside
-// the column, inside their chip, and « ‹ » shows while they are held there.
+// the column, inside their chip, and « ‹ » shows on a programme begun before
+// the visible lane. The guide puts them there when its rows move, exactly where
+// the browser holds them after a step sideways (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
 //
 // #18 of window 4 (seen in the app on 21 Nov 2026 at 02:39, with the real
 // provider): a programme nearly over — less of its chip left beside the
 // column than its words — had them pushed back under the column again
 // (France 5's « C à vous » read « vous »). They stay beside the column and
 // the chip cuts them, as close to its edge as its replay button.
+//
+// 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8 (seen in the app on 25 Dec 2026 at
+// 13:07, « Lignes compactes », 6TER): centred in its chip, the title of a long
+// programme was nowhere when that middle lay past the window's right edge. The
+// words stay before that edge too.
 // ---------------------------------------------------------------------------
 
 const credentials = { username: 'epg', password: 'epg' };
@@ -53,6 +60,8 @@ interface Box {
 
 interface CutLook {
     readonly column: number;
+    /** Where the visible lane ends, its scrollbar aside. */
+    readonly end: number;
     readonly block: Box;
     readonly title: Box;
     readonly time: Box;
@@ -66,7 +75,8 @@ interface CutLook {
  */
 async function cutWidestProgramme(
     page: Page,
-    density: 'comfortable' | 'compact'
+    density: 'comfortable' | 'compact',
+    hiddenPx?: number
 ) {
     const widest = await page.evaluate(() =>
         Math.max(
@@ -80,7 +90,7 @@ async function cutWidestProgramme(
                 .map((block) => block.getBoundingClientRect().width)
         )
     );
-    const hidden = hiddenFor(density, widest);
+    const hidden = hiddenPx ?? hiddenFor(density, widest);
     const chosen = await page.evaluate((hidden) => {
         const viewport = document.querySelector(
             '.epg-guide__viewport'
@@ -154,7 +164,13 @@ function lookOf(page: Page, row: number, title: string) {
                 };
             };
             const time = block.querySelector('.epg-guide-row__time');
+            const viewport = document.querySelector(
+                '.epg-guide__viewport'
+            ) as HTMLElement;
             return {
+                end: Math.round(
+                    viewport.getBoundingClientRect().left + viewport.clientWidth
+                ),
                 column: Math.round(
                     rowElement
                         .querySelector('.epg-guide-row__channel-cell')
@@ -174,11 +190,18 @@ function lookOf(page: Page, row: number, title: string) {
 
 /**
  * Scrolls the lane so only `room` px of the named chip are left beside the
- * channel column (#18); returns how wide its words are.
+ * channel column (#18), or its first `room` px are in view at the lane's end;
+ * returns how wide its words are.
  */
-function leaveRoom(page: Page, row: number, title: string, room: number) {
+function leaveRoom(
+    page: Page,
+    row: number,
+    title: string,
+    room: number,
+    edge: 'column' | 'end' = 'column'
+) {
     return page.evaluate(
-        ({ rowIndex, name, room }) => {
+        ({ rowIndex, name, room, edge }) => {
             const viewport = document.querySelector(
                 '.epg-guide__viewport'
             ) as HTMLElement;
@@ -197,18 +220,22 @@ function leaveRoom(page: Page, row: number, title: string, room: number) {
             if (!block || column === undefined) {
                 throw new Error(`« ${name} » or its column is gone`);
             }
+            const { left, right } = block.getBoundingClientRect();
+            const end =
+                viewport.getBoundingClientRect().left + viewport.clientWidth;
             viewport.scrollTo({
                 left:
                     viewport.scrollLeft +
-                    block.getBoundingClientRect().right -
-                    (column + room),
+                    (edge === 'column'
+                        ? right - (column + room)
+                        : left - (end - room)),
                 behavior: 'instant',
             });
             return (
                 block.querySelector('.epg-guide-row__words') as HTMLElement
             ).getBoundingClientRect().width;
         },
-        { rowIndex: row, name: title, room }
+        { rowIndex: row, name: title, room, edge }
     );
 }
 
@@ -244,6 +271,71 @@ function titleAtEdge(page: Page, row: number, title: string) {
         },
         { rowIndex: row, name: title }
     );
+}
+
+/**
+ * Has the guide take the words back from the browser, as two moves of its rows
+ * do. Said by hand: this list may be too short to move.
+ */
+async function rowsMove(page: Page): Promise<void> {
+    const lane = page.locator('.epg-guide__viewport');
+    await lane.dispatchEvent('scroll');
+    await lane.dispatchEvent('scroll');
+    await expect(lane).not.toHaveClass(/is-sliding/);
+}
+
+/**
+ * The words in view, the lane at rest, then left to the browser as after a
+ * step sideways: how many are sticky each time, and the farthest one moves,
+ * in px.
+ */
+async function restAgainstSlide(page: Page) {
+    await rowsMove(page);
+    return page.evaluate(() => {
+        const viewport = document.querySelector(
+            '.epg-guide__viewport'
+        ) as HTMLElement;
+        // Its scrollbar hides what starts under it.
+        const right =
+            viewport.getBoundingClientRect().left + viewport.clientWidth;
+        const words = [
+            ...document.querySelectorAll<HTMLElement>('app-epg-guide-row'),
+        ].flatMap((row) => {
+            const column =
+                row
+                    .querySelector('.epg-guide-row__channel-cell')
+                    ?.getBoundingClientRect().right ?? 0;
+            return [
+                ...row.querySelectorAll<HTMLElement>(
+                    '.epg-guide-row__block:not([data-tier="micro"])'
+                ),
+            ].flatMap((chip) => {
+                const box = chip.getBoundingClientRect();
+                const inside = chip.querySelector('.epg-guide-row__words');
+                return inside && box.right > column && box.left < right
+                    ? [inside]
+                    : [];
+            });
+        });
+        const look = () => ({
+            lefts: words.map((word) => word.getBoundingClientRect().left),
+            sticky: words.filter(
+                (word) => getComputedStyle(word).position === 'sticky'
+            ).length,
+        });
+        const rest = look();
+        viewport.classList.add('is-sliding');
+        const slide = look();
+        viewport.classList.remove('is-sliding');
+        return {
+            seen: words.length,
+            atRest: rest.sticky,
+            sliding: slide.sticky,
+            apart: Math.max(
+                ...rest.lefts.map((left, i) => Math.abs(left - slide.lefts[i]))
+            ),
+        };
+    });
 }
 
 /** A programme whose whole chip is in view, right of the column. */
@@ -487,6 +579,14 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                 path: test.info().outputPath('guide-bord-droit.png'),
             });
 
+            // A notch sideways leaves the words to the browser.
+            await rowsMove(page);
+            await page.locator('.epg-guide__viewport').hover();
+            await page.mouse.wheel(-300, 0);
+            await expect(page.locator('.epg-guide__viewport')).toHaveClass(
+                /is-sliding/
+            );
+
             // The other edge: a programme begun before the visible lane.
             for (const density of ['comfortable', 'compact'] as const) {
                 if (density === 'compact') {
@@ -512,6 +612,36 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                         });
                     }).toPass();
                     await expect(guide).toBeVisible();
+                }
+                const sameHeld = async (when: string, least = 4) => {
+                    const { seen, atRest, sliding, apart } =
+                        await restAgainstSlide(page);
+                    expect(seen, `${density}, ${when}`).toBeGreaterThanOrEqual(
+                        least
+                    );
+                    expect({ atRest, sliding }, `${density}, ${when}`).toEqual({
+                        atRest: 0,
+                        sliding: seen,
+                    });
+                    expect(apart, `${density}, ${when}`).toBeLessThan(1);
+                };
+                if (density === 'compact') {
+                    // Begun before the lane, its centred words still away from
+                    // the column: « ‹ » too.
+                    const begun = await cutWidestProgramme(page, density, 40);
+                    const begunLook = () =>
+                        lookOf(page, begun.row, begun.title);
+                    await expect
+                        .poll(async () => (await begunLook()).marker)
+                        .toBe('"‹ "');
+                    const { title, column } = await begunLook();
+                    expect(title.left - column).toBeGreaterThan(12);
+                    await sameHeld('barely begun before');
+                    await page.screenshot({
+                        path: test
+                            .info()
+                            .outputPath('guide-commencee-avant-compact.png'),
+                    });
                 }
                 const chosen = await cutWidestProgramme(page, density);
                 expect(
@@ -545,7 +675,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                     // On one line, the hours after the title, never on it.
                     expect(look.time.left).toBeGreaterThan(look.title.right);
                 }
-                // A scroll-state query follows the scroll on the next frame.
+                // The row hears of the scroll on the next frame.
                 await expect
                     .poll(
                         async () =>
@@ -554,6 +684,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                         { message: density }
                     )
                     .toBe('"‹ "');
+                await sameHeld('begun before');
                 await page.screenshot({
                     path: test.info().outputPath(`guide-coupe-${density}.png`),
                 });
@@ -607,6 +738,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                         { message: `${density}: nearly over` }
                     )
                     .toEqual({ room: true, title: 12, marker: '"‹ "' });
+                await sameHeld('nearly over');
                 expect(
                     await titleAtEdge(page, chosen.row, chosen.title),
                     density
@@ -616,6 +748,64 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                         .info()
                         .outputPath(`guide-presque-fini-${density}.png`),
                 });
+
+                if (density === 'compact') {
+                    // 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8: its middle past
+                    // the lane's end, room for its words before it: they stand
+                    // there, whole. Then less room: their first letters stay
+                    // in the chip.
+                    for (const [when, inView] of [
+                        ['whole words', Math.round(wordsWidth) + 60],
+                        ['first letters', 60],
+                    ] as const) {
+                        await leaveRoom(
+                            page,
+                            chosen.row,
+                            chosen.title,
+                            inView,
+                            'end'
+                        );
+                        await rowsMove(page);
+                        // Centred, they would pass the lane's end.
+                        expect(inView - 12).toBeLessThan(
+                            (chosen.width + wordsWidth) / 2
+                        );
+                        await expect
+                            .poll(
+                                async () => {
+                                    const { block, title, time, end } =
+                                        await lookOf(
+                                            page,
+                                            chosen.row,
+                                            chosen.title
+                                        );
+                                    return {
+                                        inView:
+                                            Math.abs(
+                                                end - block.left - inView
+                                            ) <= 1,
+                                        words:
+                                            when === 'whole words'
+                                                ? end - time.right
+                                                : title.left - block.left,
+                                    };
+                                },
+                                { message: `compact: ${when} at the end` }
+                            )
+                            .toEqual({
+                                inView: true,
+                                words: when === 'whole words' ? 12 : 9,
+                            });
+                        await sameHeld(`${when} at the end`, 1);
+                        await page.screenshot({
+                            path: test
+                                .info()
+                                .outputPath(
+                                    `guide-entre-${when.split(' ')[0]}.png`
+                                ),
+                        });
+                    }
+                }
             }
         } finally {
             await closeElectronApp(app);

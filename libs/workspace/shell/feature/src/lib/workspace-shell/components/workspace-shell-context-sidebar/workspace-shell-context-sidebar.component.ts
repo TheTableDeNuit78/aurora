@@ -28,6 +28,7 @@ import {
     WorkspaceShellContextPanel,
 } from '@iptvnator/workspace/shell/util';
 import { WorkspaceContextPanelComponent } from '../../../workspace-context-panel/workspace-context-panel.component';
+import { CATALOG_COLUMN } from './catalog-column';
 import { drawerLayoutFollowedLate } from './drawer-layout';
 
 const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set(['live', 'itv']);
@@ -92,6 +93,7 @@ export class WorkspaceShellContextSidebarComponent {
      * its own so the shared one of the other columns does not move.
      */
     readonly showcase = input(false);
+    protected readonly catalogColumn = CATALOG_COLUMN;
 
     readonly isLiveCategoryRoute = computed(() => {
         const section = this.section();

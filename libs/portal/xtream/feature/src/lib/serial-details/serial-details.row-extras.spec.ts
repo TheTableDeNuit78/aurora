@@ -3,7 +3,10 @@ import { By } from '@angular/platform-browser';
 import { TitleListsService } from '@iptvnator/portal/shared/data-access/title-lists';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { ContentHeroComponent } from '@iptvnator/ui/components';
+import {
+    ContentHeroComponent,
+    TrailerDialogService,
+} from '@iptvnator/ui/components';
 import { SerialDetailsComponent } from './serial-details.component';
 import {
     configureSerialDetailsTestBed,
@@ -106,8 +109,7 @@ describe('SerialDetailsComponent — its own row under Electron (H26 4-8)', () =
     });
 });
 
-/** Idea 122 (Hugo, 22 Dec 2026): the series goes in one of his lists. */
-describe('SerialDetailsComponent — « Liste »', () => {
+describe('SerialDetailsComponent — « Liste » and « Bande-annonce »', () => {
     let fixture: ComponentFixture<SerialDetailsComponent>;
     const stubs = createSerialDetailsStubs();
 
@@ -119,6 +121,7 @@ describe('SerialDetailsComponent — « Liste »', () => {
 
     afterEach(() => fixture?.destroy());
 
+    /** Idea 122 (Hugo, 22 Dec 2026): the series goes in one of his lists. */
     it('puts the series in « À voir plus tard » at the click of « Liste »', async () => {
         localStorage.clear();
         fixture.detectChanges();
@@ -154,5 +157,38 @@ describe('SerialDetailsComponent — « Liste »', () => {
             ],
         ]);
         localStorage.clear();
+    });
+
+    // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026).
+    it('makes the trailer ready once the pointer rests on its button', async () => {
+        stubs.selectedItem.update((item) => {
+            const series = item as { info: object };
+            return {
+                ...series,
+                info: { ...series.info, youtube_trailer: 'dQw4w9WgXcQ' },
+            };
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const prepare = jest
+            .spyOn(TestBed.inject(TrailerDialogService), 'prepare')
+            .mockImplementation();
+
+        (fixture.nativeElement as HTMLElement)
+            .querySelector('[data-testid="series-trailer"]')
+            ?.closest('app-detail-action-button')
+            ?.dispatchEvent(new Event('pointerenter'));
+        expect(prepare).not.toHaveBeenCalled();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        expect(prepare.mock.calls).toEqual([
+            [
+                {
+                    embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
+                    title: 'Series One',
+                },
+            ],
+        ]);
     });
 });

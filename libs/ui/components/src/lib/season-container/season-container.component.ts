@@ -317,7 +317,7 @@ export class SeasonContainerComponent implements OnInit {
         this.metaState() === 'bare' || this.phone() ? 'list' : this.viewMode()
     );
 
-    /** The rows to build now: those the window can show, then all of them. */
+    /** The rows to build now: those the window can show, then the others. */
     readonly firstRows = createSeasonFirstRows(this);
 
     /**
@@ -429,6 +429,7 @@ export class SeasonContainerComponent implements OnInit {
             return;
         }
         this.selectedSeason.set(playingSeason);
+        this.firstRows.reach(this.playingEpisodeId());
         // Wait a tick so the episode list re-renders for the new season.
         setTimeout(() =>
             showEpisodeRow(this.host, this.playingEpisodeId(), 'smooth')
@@ -437,6 +438,7 @@ export class SeasonContainerComponent implements OnInit {
 
     /** 3.35: at once — a glide over a hundred rows would only be a wait. */
     scrollToEpisode(episodeId: number): void {
+        this.firstRows.reach(episodeId);
         showEpisodeRow(this.host, episodeId);
     }
 

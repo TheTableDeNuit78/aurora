@@ -9,8 +9,9 @@ import {
     EpgSourceSettingsService,
     SettingsStore,
 } from '@iptvnator/services';
-import { KeptEpgAnswers } from './epg-kept-answers';
+import { hasRunOut, KeptEpgAnswers } from './epg-kept-answers';
 import {
+    askedFirst,
     type EpgQueueEntry,
     programmeOf,
     programmesOnThisPc,
@@ -68,15 +69,18 @@ export class EpgQueueService implements OnDestroy {
     );
     /**
      * A source's programmes are in: « nothing on this channel », answered or
-     * on its way, may be wrong now. The programmes known stay.
+     * on its way, may be wrong now, and so may a guide that has stopped. The
+     * programmes on or to come stay.
      */
     private readonly importSubscription = this.sources.imported$.subscribe(
         () => {
+            const offsetMinutes = this.epgOffsetMinutes();
             for (const id of new Set([
                 ...this.answers.streamIds(),
                 ...this.inFlight,
             ])) {
-                if (!this.answers.last(id)?.length) this.invalidate(id);
+                const items = this.answers.last(id) ?? [];
+                if (hasRunOut(items, offsetMinutes)) this.invalidate(id);
             }
         }
     );
@@ -361,13 +365,15 @@ export class EpgQueueService implements OnDestroy {
             }
         }
 
-        this.queue = [...ids];
+        for (const { streamId } of shown) this.awaitingProvider.add(streamId);
+        // Each one asked before a row that waits keeps it empty 0.2 s more
+        // (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
+        this.queue = askedFirst(ids, normalized, this.awaitingProvider);
 
         // The provider is asked two channels at a time, 0.2 s apart; what
         // is known of all of them is here now
         // (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
         for (const preview of shown) {
-            this.awaitingProvider.add(preview.streamId);
             this.epgResult$.next(preview);
         }
 
@@ -497,13 +503,13 @@ export class EpgQueueService implements OnDestroy {
                 return;
             }
 
-            if (outcome.items.length > 0) {
-                this.recordSuccess(streamId, outcome.items);
-                return;
-            }
-
+            // Run out, this PC's guide stands in, as in Favorites.
+            const { items } = outcome;
             const xmltv = this.xmltvPreviewByStreamId.get(streamId);
-            this.recordSuccess(streamId, xmltv ? [xmltv] : []);
+            this.recordSuccess(
+                streamId,
+                xmltv && hasRunOut(items, offsetMinutes) ? [xmltv] : items
+            );
         } finally {
             // Only release the in-flight marker if this request still owns it.
             // When invalidate() cleared it mid-flight, a later re-enqueue may

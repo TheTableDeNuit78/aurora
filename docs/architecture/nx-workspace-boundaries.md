@@ -435,12 +435,16 @@ not the library alias, is the dynamic-import target because
 project also loads dynamically.
 
 The lazy `/workspace` route is entered at every start, so the workspace shell
-follows the same rule: it imports `PlayingAnywhereService` from
-`@iptvnator/ui/playback/playing-anywhere` and re-exports the global
-favourites list from `@iptvnator/portal/shared/ui/global-favorites-list`.
-Either barrel puts the web player and its engines (hls.js, mpegts.js, Shaka)
-on the first route; a `no-restricted-imports` block in
-`eslint.config.mjs` keeps both barrels out of `libs/workspace/shell/feature`.
+follows the same rule and never imports the `@iptvnator/ui/playback` or
+`@iptvnator/portal/shared/ui` barrel. Either one puts the web player and its
+engines (hls.js, mpegts.js, Shaka) on the first route; a
+`no-restricted-imports` block in `eslint.config.mjs` keeps both out of
+`libs/workspace/shell/feature`. Its own barrel exports the shell alone, since
+the route opens all of it: the accounts' page has a path of its own,
+`@iptvnator/workspace/shell/feature/sources`. Even its file-level import of
+`@iptvnator/ui/playback/playing-streams` brought hls.js before the home page,
+through `@iptvnator/playback/util`. What the home page waits for is counted by
+`renderer.homeBytes` ([performance journeys](performance-journeys.md)).
 
 A barrel the initial path imports also costs code it never runs itself:
 code splitting places a module in the chunk shared by every entry point
@@ -456,6 +460,16 @@ Packaged renderer reload recovery uses the pure
 validator separate from other navigation code; the navigation barrel
 re-exports the same API for route consumers. Recovery itself loads only for
 an actual restore request, never on ordinary startup.
+The barrels the start reads (`services`, `portal/xtream/data-access`,
+`shared/interfaces`, `shared/m3u-utils`, `shared/tmdb`) only hold `export *`
+lines. esbuild drops such a file; one `export { Name } from` keeps it, and code
+splitting then ties every file it cites to the first load, used there or not:
+124,908 bytes on 24 Dec 2026, through the Xtream one. The barrels the shell and
+the home page read (`playback/util`, `portal/shared/data-access`,
+`portal/shared/util`, `portal/stalker/data-access`, `ui/components`, `ui/epg`)
+follow the same rule, each library with `"sideEffects": false` in its
+`package.json`.
+`libs/services/src/lib/xtream-open-catalogs.spec.ts` holds the rule.
 A type-only import of a barrel uses `import type`, so it can never keep the
 barrel reachable. `renderer.initialBytes` in
 [performance journeys](performance-journeys.md) guards the result; to see why a

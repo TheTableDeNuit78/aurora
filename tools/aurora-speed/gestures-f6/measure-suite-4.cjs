@@ -66,7 +66,7 @@ const SUITE_1 = [
         geste: 'onglet-movies',
         ligne: 8,
         sur: '[data-test-id="bar-tab-movies"], [data-test-id="rail-more-tab-movies"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-movies"], .is-active[data-test-id="rail-more-tab-movies"]',
         facultatif: true,
     },
     {
@@ -76,7 +76,7 @@ const SUITE_1 = [
         geste: 'onglet-series',
         ligne: 8,
         sur: '[data-test-id="bar-tab-series"], [data-test-id="rail-more-tab-series"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-series"], .is-active[data-test-id="rail-more-tab-series"]',
         facultatif: true,
     },
     {
@@ -86,7 +86,7 @@ const SUITE_1 = [
         geste: 'onglet-live',
         ligne: 8,
         sur: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-live"], .is-active[data-test-id="rail-more-tab-live"]',
         facultatif: true,
     },
     {
@@ -101,7 +101,7 @@ const SUITE_1 = [
         geste: 'onglet-favorites',
         ligne: 8,
         sur: '[data-test-id="bar-tab-favorites"], [data-test-id="rail-more-tab-favorites"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-favorites"], .is-active[data-test-id="rail-more-tab-favorites"]',
         facultatif: true,
     },
     {
@@ -111,7 +111,7 @@ const SUITE_1 = [
         geste: 'onglet-downloads',
         ligne: 8,
         sur: '[data-test-id="bar-tab-downloads"], [data-test-id="rail-more-tab-downloads"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-downloads"], .is-active[data-test-id="rail-more-tab-downloads"]',
         facultatif: true,
     },
     {
@@ -125,7 +125,7 @@ const SUITE_1 = [
         geste: 'onglet-history',
         ligne: 8,
         sur: '[data-test-id="bar-tab-history"], [data-test-id="rail-more-tab-history"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-history"], .is-active[data-test-id="rail-more-tab-history"]',
         facultatif: true,
     },
     {
@@ -135,7 +135,7 @@ const SUITE_1 = [
         geste: 'onglet-accounts',
         ligne: 8,
         sur: '[data-test-id="bar-tab-accounts"], [data-test-id="rail-more-tab-accounts"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-accounts"], .is-active[data-test-id="rail-more-tab-accounts"]',
         facultatif: true,
     },
     {
@@ -399,6 +399,12 @@ const SUITE_1 = [
         va: '[data-test-id="groups-content-back"]',
         jusqua: 'app-grid-list mat-card, app-grid-list [data-test-id="channel-tile-title"]',
     },
+    // Back to the account: an opened M3U source stays the active one, and the next round's bar has neither Films nor Séries. The accounts page makes
+    // the account active again (poster-account-activation.ts; window 1, 24 Dec 2026: three waits failed in each second round, so no pass was ever clean).
+    {
+        va: '[data-test-id="bar-tab-accounts"], [data-test-id="rail-more-tab-accounts"]',
+        jusqua: '[data-test-id="account-add"]',
+    },
 ];
 // Le témoin, au début de chaque tour de chaque suite : une page des Réglages qu'on ouvre, que la série 5 ne change pas (vu dans git par la 4, 22 déc., 22:52).
 // Il dit si la machine est chargée ; un geste de la série pris pour témoin ferait lire « machine chargée » à sa propre lenteur. Le même que le sien (essai.cjs les compare).
@@ -613,6 +619,7 @@ function gesteDansLaPage({
             changements: 0,
         };
         let dernier = 0;
+        const bouges = [];
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n) => {
@@ -624,10 +631,9 @@ function gesteDansLaPage({
                 !e.matches('mat-snack-bar-container')
             )
                 return;
-            if (e && vis(e)) {
-                dernier = ms();
-                r.changements++;
-            }
+            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+            if (e && r.contenu !== null) bouges.push([e, ms()]);
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
@@ -635,18 +641,30 @@ function gesteDansLaPage({
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
                         noter(n);
-                if (m.removedNodes.length && !m.addedNodes.length)
+                // Une cale de la grille, vide : les rangées hors de l'écran ont pris sa place, rien ne bouge à l'œil (la 3 l'a vu, 24 déc. 2026).
+                const cale = [...m.removedNodes].some((n) =>
+                    n.classList?.contains('grid-list__spacer')
+                );
+                if (cale) r.cale = Math.round(ms());
+                else if (m.removedNodes.length && !m.addedNodes.length)
                     noter(m.target);
             }
         });
         const tour = () => {
             const t = ms();
+            for (const [e, quand] of bouges.splice(0))
+                if (vis(e)) {
+                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+                    dernier = quand + ms() - t;
+                    r.changements++;
+                }
             if (suivi && suivi() !== dernierSuivi) {
                 dernierSuivi = suivi();
                 dernier = t;
             }
             if (r.contenu === null && fait()) {
                 r.contenu = Math.round(t);
+                suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
@@ -676,18 +694,20 @@ function gesteDansLaPage({
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        guet.observe(document.body, {
-            subtree: true,
-            childList: true,
-            characterData: true,
-            attributes: true,
-            attributeFilter: [
-                'aria-pressed',
-                'aria-checked',
-                'aria-expanded',
-                'aria-selected',
-            ],
-        });
+        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+        const suivre = () =>
+            guet.observe(document.body, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+                attributes: true,
+                attributeFilter: [
+                    'aria-pressed',
+                    'aria-checked',
+                    'aria-expanded',
+                    'aria-selected',
+                ],
+            });
         t0 = performance.now();
         if (par === 'menu') {
             const b = element.getBoundingClientRect();

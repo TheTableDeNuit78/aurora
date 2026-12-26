@@ -3,9 +3,18 @@
 // pas, une chaîne arrêtée ne passe jamais pour un bon temps ; la liste d'une chaîne glisse, et rien d'autre qu'elle n'est servi.
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { resumer, MORCEAUX_AU_MOINS } = require('./measure-defile.cjs');
+const {
+    filmAffiche,
+    profilDuPassage,
+    renommer,
+    resumerClic,
+    resumerRelectures,
+} = require('./measure-premier-clic.cjs');
 const {
     FLUX,
     MORCEAUX,
@@ -14,6 +23,7 @@ const {
     demande,
     servir,
 } = require('./defile-serveur.cjs');
+const chaine = require('./chaine-serveur.cjs');
 
 const ARRIVES = [3000, 9000, 15000, 21000, 27000];
 
@@ -66,6 +76,106 @@ test('une chaîne arrêtée en route est une erreur, pas un bon temps', () => {
         resumer(defilement({}, [100, ...ARRIVES.slice(0, 3), 29900])).erreur,
         /3 morceaux arrivés/
     );
+});
+
+// La sonde du premier clic sur Films (measure-premier-clic.cjs), bâtie sur la même charpente.
+test('le premier clic : la 1re affiche, les cinq, et les images de la page vide', () => {
+    const image = (t, films, cartes, cinqAffiches) => ({
+        t,
+        films,
+        cartes,
+        cinqAffiches,
+    });
+    const images = [
+        image(8, false, false, false),
+        image(60, true, false, false),
+        image(100, true, false, false),
+        image(140.4, true, true, false),
+        image(171.6, true, true, true),
+    ];
+    assert.deepEqual(resumerClic(images), {
+        contenu: 140,
+        complet: 172,
+        vides: 2,
+    });
+    assert.match(resumerClic(images.slice(0, 4)).erreur, /jamais cinq/);
+    assert.match(resumerClic(images.slice(0, 3)).erreur, /jamais cinq/);
+});
+
+test('une liste relue : le milieu des relectures, et jamais celle que l’écran n’a pas montrée', () => {
+    const tour = (sorte, image, travail, montre = true) => ({
+        sorte,
+        image,
+        travail,
+        montre,
+    });
+    const repos = tour('repos', 6.94, 60);
+    const relues = [
+        tour('titre', 84, 330),
+        tour('pareille', 7.1, 62),
+        tour('titre', 70, 270),
+        tour('pareille', 9.3, 74),
+        tour('titre', 72, 290),
+    ];
+    assert.deepEqual(resumerRelectures([repos, ...relues]), {
+        image: 72,
+        pareille: 8.2,
+        repos: 6.9,
+        chacune: [84, 7.1, 70, 9.3, 72],
+        travail: 230,
+        travailPareille: 8,
+    });
+    // Le nouveau nom jamais montré : la page n'a rien relu, si peu qu'elle ait travaillé ou autant qu'on veuille.
+    const sourde = [...relues.slice(0, 4), tour('titre', 7, 400, false)];
+    assert.match(
+        resumerRelectures([repos, ...sourde]).erreur,
+        /2 noms changés vus à l'écran sur 3/
+    );
+    const bougee = [tour('pareille', 7, 62, false), ...relues];
+    assert.match(resumerRelectures([repos, ...bougee]).erreur, /rien de neuf/);
+    assert.match(resumerRelectures([repos]).erreur, /0 noms changés/);
+});
+
+test('le film renommé : dans une copie de mesure seulement, et lui seul', () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'premier-clic-'));
+    const profil = path.join(racine, '.aurora', 'profil-mesure-speed-f2');
+    const base = path.join(profil, 'databases', 'iptvnator.db');
+    fs.mkdirSync(path.dirname(base), { recursive: true });
+    const lire = () => {
+        const db = new DatabaseSync(base);
+        try {
+            return db.prepare('SELECT id, title FROM content').all();
+        } finally {
+            db.close();
+        }
+    };
+    try {
+        const db = new DatabaseSync(base);
+        db.exec(`CREATE TABLE content (id INTEGER PRIMARY KEY, title TEXT, type TEXT);
+            INSERT INTO content VALUES (7, 'FR - Une série', 'series'), (8, 'FR - Le film (2020)', 'movie'), (9, 'FR - Un autre', 'movie')`);
+        db.close();
+        const env = { AURORA_MAIN: racine, SPEED_WINDOW: 'f2' };
+        assert.equal(profilDuPassage(env), profil);
+        const film = filmAffiche(profil, ['x', '7', '8', '9']);
+        assert.equal(film.id, 8);
+        renommer(profil, film, 'Zrelu1');
+        renommer(profil, film, 'Zrelu3');
+        assert.deepEqual(
+            lire().map((r) => r.title),
+            ['FR - Une série', 'FR - Le film (2020) Zrelu3', 'FR - Un autre']
+        );
+        assert.throws(
+            () => renommer(profil, { id: 99, title: 'x' }, 'Zrelu1'),
+            /pas renommé/
+        );
+        assert.throws(() => filmAffiche(profil, ['7']), /aucun film/);
+        // Une copie branchée à la sauvegarde en ligne ne s'écrit jamais.
+        fs.writeFileSync(path.join(profil, 'firebase-backup.json'), '{}');
+        assert.throws(() => profilDuPassage(env), /REFUS/);
+    } finally {
+        fs.rmSync(racine, { recursive: true, force: true });
+    }
 });
 
 test('la liste d’une chaîne : trois morceaux à l’ouverture, puis elle glisse', () => {
@@ -137,5 +247,76 @@ test('servi pour de vrai : le compte, le programme, la liste ; le reste est refu
         });
     } finally {
         s.fermer();
+    }
+});
+
+// 5-FAUX-FOURNISSEUR-LISTE-INSTANTANEE-F5 : rendue d'un coup, la liste cacherait ce que la page fait pendant qu'elle l'attend.
+test('le banc des chaînes rend une liste au temps du vrai fournisseur, jamais d’un coup', async () => {
+    const s = await chaine.servir(0);
+    try {
+        const debut = performance.now();
+        const liste = await fetch(
+            `http://127.0.0.1:${s.port}/live/a/b/12.m3u8`
+        );
+        const lignes = await liste.text();
+        const ms = performance.now() - debut;
+        assert.equal(lignes.match(/^direct-\d+\.ts$/gm).length, 6);
+        assert.ok(ms >= 149, `la liste vient en ${Math.round(ms)} ms`);
+    } finally {
+        s.fermer();
+    }
+});
+
+// 5-SONDE-CHAINE-SANS-APPUI-F5 : l'app demande la liste d'une chaîne quand la souris appuie, pas une fois relâchée ; un clic sans appui
+// mesurerait plus que ce que Hugo attend, et ses plafonds tomberaient à tort.
+test('le banc des chaînes les lance comme à la main, la souris appuyée 80 ms', () => {
+    const { SUITE } = require('./measure-chaine.cjs');
+    assert.deepEqual(
+        SUITE.filter((e) => e.appui).map((e) => `${e.geste} ${e.appui}`),
+        [
+            'direct-changer 80',
+            'direct-changer-encore 80',
+            'direct-changer-programme 80',
+            'guide-cliquer-une-chaine 80',
+            'direct-chaine-precedente 80',
+        ]
+    );
+    // « Chaîne précédente », puis le retour, pas mesuré : la chaîne muette d'après reste la même.
+    const ici = SUITE.findIndex((e) => e.geste === 'direct-chaine-precedente');
+    assert.equal(SUITE[ici + 2].touche, SUITE[ici].sur);
+});
+
+test('le banc des chaînes rend une émission passée au rythme du réseau, jamais d’un coup', async () => {
+    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'chaine-flux-'));
+    const film = path.join(dossier, 'film.ts');
+    fs.writeFileSync(film, Buffer.alloc(188 * 8000, 0x47));
+    const debut = performance.now();
+    let [premier, demi, venus] = [0, 0, 0];
+    try {
+        await new Promise((fini) => {
+            let fermer;
+            const reponse = {
+                on: (_, quoi) => (fermer = quoi),
+                write: (bout) => {
+                    const ms = performance.now() - debut;
+                    premier ||= ms;
+                    venus += bout.length;
+                    if (venus >= 512 * 1024) demi ||= ms;
+                },
+                end: () => {
+                    fermer();
+                    fini();
+                },
+            };
+            chaine.verser(reponse, film);
+        });
+        assert.equal(venus, 188 * 8000);
+        // Chez le vrai fournisseur : le premier octet à 55 ms, 512 Ko à 162.
+        assert.ok(
+            premier >= 54 && demi >= 161,
+            `premier octet ${Math.round(premier)} ms, 512 Ko ${Math.round(demi)}`
+        );
+    } finally {
+        fs.rmSync(dossier, { recursive: true, force: true });
     }
 });

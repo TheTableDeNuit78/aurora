@@ -8,6 +8,7 @@ import {
 } from './audio-relay-args';
 import {
     type AudioRelayVerdict,
+    type AudioRelayVideoSize,
     audioRelayVerdict,
     parseAudioRelayBitRate,
     parseAudioRelayDuration,
@@ -25,6 +26,8 @@ export interface AudioRelayInspection {
     readonly bitRateKbps?: number | null;
     /** The picture's codec: an MPEG-TS carries only some as they are. */
     readonly video?: string | null;
+    /** Its size, once read (the quality of a film of « Mes fichiers »). */
+    readonly videoSize?: AudioRelayVideoSize;
     /** Its subtitle tracks (`filmSubtitles` only), once read. */
     readonly subtitles?: readonly AudioRelaySubtitleTrack[];
     /** No subtitle to show, but others (`listedSubtitles`). */
@@ -71,6 +74,7 @@ export function listRelaySource(
                 durationSeconds: read ? parseAudioRelayDuration(stderr) : null,
                 bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
                 video: probe?.video ?? null,
+                ...(probe?.videoSize ? { videoSize: probe.videoSize } : {}),
                 ...(read && lister.filmSubtitles
                     ? listedSubtitles(stderr)
                     : {}),

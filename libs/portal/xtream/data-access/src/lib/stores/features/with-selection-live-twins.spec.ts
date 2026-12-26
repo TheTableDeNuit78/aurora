@@ -183,6 +183,39 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)', 
             expect(reads).toBe(0);
         });
 
+        // The lock of 5-DIRECT-OUVERT-EN-PREMIER-206-MS-F7: the home had
+        // read its names, the store had no list yet.
+        it('opened first of all pages, compares only the names the home picked, and shows the same', () => {
+            const account = () =>
+                [
+                    'FR - M6 (FR)',
+                    'FR - M6 (BE)',
+                    'FR - W9',
+                    'FR - W9 (CH)',
+                    'FR - ARTE (FR)',
+                    'FR - TMC',
+                    // In a hidden category: tells nothing apart in Direct.
+                    'FR - ARTE (DE)',
+                ].map((title, index) => ({
+                    xtream_id: 30 + index,
+                    category_id: index === 6 ? '3' : '1',
+                    title,
+                }));
+            patchState(store, { liveStreams: account() });
+            const cold = open();
+            expect(cold.apart.sort()).toEqual(['FR|m6', 'FR|w9']);
+
+            store.setSelectedContentType('vod');
+            const home = account();
+            readChannelNamesAhead(home);
+            runIdle();
+            // Not one of them: a name changed since is not reread.
+            home[5].title = 'FR - ARTE (BE)';
+            patchState(store, { liveStreams: home });
+            const first = open();
+            expect({ ...first, apart: first.apart.sort() }).toEqual(cold);
+        });
+
         it('leaves a newer list to its own reading', () => {
             patchState(store, { liveStreams: watched() });
             readChannelNamesAhead(store.liveStreams());
@@ -255,9 +288,14 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         store.setSelectedItem(row(1));
         versions.setStarred(new Set([3]));
         expect(store.selectItemsFromSelectedCategory()).toBe(before);
+        // Direct opened again says the same stars: every line of the account
+        // was made again (5-DIRECT-LIGNES-REFAITES-A-CHAQUE-OUVERTURE-F5).
+        const stars = versions.starred();
+        versions.setStarred(new Set([3]));
+        expect(versions.starred()).toBe(stars);
     });
 
-    it('shows the version chosen in another category, never one a search did not find', () => {
+    it('shows the version chosen in another category, which a search there finds, never one it did not find', () => {
         const fhd = {
             xtream_id: 10,
             category_id: '2',
@@ -268,15 +306,32 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         expect(shown()).toEqual([1, 3, 6, 7, 9]);
         versions.choose(fhd);
         expect(shown()).toEqual([1, 3, 6, 7, 10]);
+        // No word: the very rows, folded once for both.
+        const all = store.liveVersionRows();
+        expect(store.liveRowsBeforeSearch()).toBe(all);
         store.setCategorySearchTerm('canal+ 4k');
         expect(shown()).toEqual([8]);
+        // What a word typed over the picture looks through.
+        expect(ids(store.liveVersionRows())).toEqual([8]);
+        expect(store.liveRowsBeforeSearch()).toBe(all);
+        // The line said the FHD: a word that finds it leaves it there.
         store.setCategorySearchTerm('canal');
-        expect(shown()).toEqual([9]);
+        expect(shown()).toEqual([10]);
         // That category has a single version of it, and shows the one chosen.
         store.setCategorySearchTerm('');
         store.setSelectedCategory(2);
         versions.choose(row(8));
         expect(shown()).toEqual([2, 8]);
+        // « 4k » typed there finds it, at its line's place.
+        const w9 = { xtream_id: 12, category_id: '2', title: 'FR - W9 4K' };
+        patchState(store, { liveStreams: [...channels, fhd, w9] });
+        store.setCategorySearchTerm('4k');
+        expect(shown()).toEqual([8, 12]);
+        // A line per version: the category's own, none lent.
+        store.setCategorySearchTerm('');
+        oneLinePerChannel.set(false);
+        expect(shown()).toEqual([2, 10, 12]);
+        oneLinePerChannel.set(true);
 
         // The name chosen is filed here too: this category's own row, unless
         // the other category's plays.
@@ -387,8 +442,29 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         versions.setStarred(new Set([8]));
         expect(lines.lineOf(row(9))).toBe(row(8));
 
+        // DEFAUT-VERSION-CHOISIE-ROUVRE-AUTRE-CATEGORIE (25 Dec 2026): the HD
+        // chosen in the menu is at home where the line showed the FHD, filed
+        // in another category; its second copy and the 4K stay at their own.
+        const fhd = {
+            xtream_id: 10,
+            category_id: '2',
+            title: 'FR - CANAL+ FHD',
+        };
+        const copy = { ...fhd, xtream_id: 11, title: 'FR - CANAL+ HD' };
+        patchState(store, { liveStreams: [...channels, fhd, copy] });
+        const homes = () =>
+            ids([8, 9, 10, 11].map((id) => lines.homeOf(row(id))));
+        expect(homes()).toEqual([8, 9, 10, 11]);
+        versions.choose(row(9));
+        expect(homes()).toEqual([8, 10, 10, 11]);
+        // It plays, and he gives it the star.
+        store.setSelectedItem(row(9));
+        versions.setStarred(new Set([9]));
+        expect(homes()).toEqual([8, 10, 10, 11]);
+
         oneLinePerChannel.set(false);
         expect(rowsOf(9)).toEqual([9]);
         expect(lines.lineOf(row(9))).toBe(row(9));
+        expect(homes()).toEqual([8, 9, 10, 11]);
     });
 });

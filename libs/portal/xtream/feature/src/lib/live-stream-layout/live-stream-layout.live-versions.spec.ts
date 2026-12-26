@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { getDebugNode, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NetworkStatusService } from '@iptvnator/services';
@@ -10,6 +10,7 @@ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.
 import {
     playlist,
     sampleChannel,
+    type StubPortalChannelsListComponent,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
 import { XtreamSeenQualityService } from './xtream-seen-quality.service';
@@ -46,6 +47,7 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         knownToPlay,
         restoreElectron,
         startOf,
+        streamFailover,
         xtreamStore,
     } = setupLiveStreamLayoutNativeFixture();
 
@@ -174,6 +176,18 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         );
         expect(component['activeGuideItem']()).toBe(belgian);
         expect(bar(fixture)).toEqual([]);
+
+        // Handed over by another screen, the Accueil say: that version too.
+        window.history.replaceState(
+            { openXtreamLiveItemId: belgian.xtream_id },
+            ''
+        );
+        const handed = open([belgian, france2, france2Hd]).component;
+        window.history.replaceState({}, '');
+        expect(handed['activeGuideItem']()).toBe(belgian);
+        expect(handed.activePlayback()?.streamUrl).toBe(
+            urlOf(france2Hd.xtream_id)
+        );
     });
 
     // Idea 44: « FHD ▾ » on the channel's line and « Version » in the player.
@@ -274,6 +288,82 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         component.chooseLiveVersion({ line: fhd, row: hd });
         expect(component.activePlayback()?.streamUrl).toBe(urlOf(hd.xtream_id));
         expect(xtreamStore.setSelectedCategory.mock.calls).toEqual([[1]]);
+
+        // DEFAUT-VERSION-CHOISIE-ROUVRE-AUTRE-CATEGORIE (25 Dec 2026): from
+        // « Tout », its tile, which says the HD since, is clicked again. The
+        // category of its line opens, stopped then playing, not the HD's.
+        const uhd = { ...hd, xtream_id: 221, name: 'FR - FRANCE 2 UHD' };
+        const kept = () =>
+            localStorage.getItem('aurora-live-versions')?.includes('2 hd');
+        xtreamStore.liveLines.mockReturnValue(
+            eachRowItsLine({
+                oneLine: signal(true),
+                homeOf: <T>(row: T) =>
+                    ((row as unknown) === hd && kept() ? fhd : row) as T,
+                rowsOf: <T>() => [fhd, hd, uhd] as unknown as readonly T[],
+            })
+        );
+        const opened = (act: () => void) => {
+            xtreamStore.setSelectedCategory.mockClear();
+            act();
+            return xtreamStore.setSelectedCategory.mock.calls;
+        };
+        knownToPlay(hd.xtream_id);
+        browsed.set([]);
+        xtreamStore.selectedCategoryId.set(null);
+        component['stopInlinePlayback']();
+        expect(opened(() => component.onLiveRootItemClick(hd))).toEqual([[1]]);
+        const playing = component.activePlayback();
+        expect(playing?.streamUrl).toBe(urlOf(hd.xtream_id));
+        xtreamStore.selectedItem.set(hd);
+        expect(opened(() => component.onLiveRootItemClick(hd))).toEqual([[1]]);
+        expect(component.activePlayback()).toBe(playing);
+        // Its own category, open: it stays.
+        xtreamStore.selectedCategoryId.set(2);
+        expect(opened(() => component.onLiveRootItemClick(hd))).toEqual([[2]]);
+        // Another version picked on that tile: still the category of its line.
+        // DEFAUT-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): under a word
+        // too, when it finds that version, chosen by then; « uhd » does not
+        // find the HD, whose tile opens the category of what it found.
+        xtreamStore.selectedCategoryId.set(null);
+        const word = jest
+            .spyOn(
+                component.channelNavigation as unknown as { query(): string },
+                'query'
+            )
+            .mockReturnValue('uhd');
+        expect(opened(() => component.onLiveRootItemClick(hd))).toEqual([[2]]);
+        expect(
+            opened(() => component.chooseLiveVersion({ line: hd, row: uhd }))
+        ).toEqual([[1]]);
+        word.mockRestore();
+        expect(component.activePlayback()?.streamUrl).toBe(
+            urlOf(uhd.xtream_id)
+        );
+        xtreamStore.selectedCategoryId.set(1);
+
+        // Picked in the list over the picture: ⏮ ⏭ go on in what its own word
+        // found, the version picked in its line, not in the category. The HD
+        // plays, and its line says so until the other one starts: ⏭ went back
+        // to it (DEFAUT-SUIVANTE-APRES-VERSION-PLEIN-ECRAN, 25 Dec 2026).
+        xtreamStore.selectedItem.set(hd);
+        const panel = component['fullscreenChannelPanelTemplate']();
+        const view = panel?.createEmbeddedView({
+            searchTerm: signal('france'),
+        } as never);
+        view?.detectChanges();
+        const list: StubPortalChannelsListComponent = getDebugNode(
+            view?.rootNodes.find((node) => node instanceof HTMLElement)
+        )?.componentInstance;
+        Object.defineProperty(list, 'filteredChannels', {
+            value: () => [tf1, hd],
+        });
+        list.versionChosen.emit({ line: hd, row: fhd });
+        expect(component.activePlayback()?.streamUrl).toBe(
+            urlOf(fhd.xtream_id)
+        );
+        expect(zapped()).toEqual([tf1, fhd]);
+        view?.destroy();
         localStorage.removeItem('aurora-live-versions');
         xtreamStore.liveLines.mockImplementation(() => eachRowItsLine());
     });
@@ -293,18 +383,25 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(startOf(belgian.xtream_id)).toBeNull();
     });
 
-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
-    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
+    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: it would speak behind a locked PC.
+    // DEFAUT-VERSION-PART-COMPTE-PLEIN (25 Dec 2026): somebody else has the
+    // account's place, and another version, or address, would cut them.
+    it.each([
+        ['pausedByAurora', 'network-error'],
+        ['accountFull', 'network-error'],
+        ['accountFull', 'unsupported-codec'],
+    ] as const)('hands it to none under %s (%s)', async (says, code) => {
         const { fixture, component } = open([belgian, france2Hd]);
         component.playLive(belgian, true);
         fixture.detectChanges();
         const player = component['inlinePlayer']();
         if (!player) throw new Error('No player on screen.');
-        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
+        jest.spyOn(player, says).mockReturnValue(true);
 
-        component.onInlinePlaybackFailed('network-error');
+        component.onInlinePlaybackFailed(code);
         await settle();
 
+        expect(streamFailover.moveOn).not.toHaveBeenCalled();
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(belgian.xtream_id)
         );
@@ -405,8 +502,20 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         const choices = fixture.debugElement.queryAll(
             By.css('[data-test-id="live-version-choice"]')
         );
+        // DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): « fhd »,
+        // still typed, found the channel that failed, not Belgium’s: its
+        // category would empty the list he searched, which stays.
+        const word = jest
+            .spyOn(
+                component.channelNavigation as unknown as { query(): string },
+                'query'
+            )
+            .mockReturnValue('fhd');
+        xtreamStore.setSelectedCategory.mockClear();
         choices[1].nativeElement.click();
         fixture.detectChanges();
+        expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalled();
+        word.mockRestore();
 
         // Another country is another channel, maybe: it plays as itself.
         expect(component['activeGuideItem']()).toBe(belgian);
@@ -421,6 +530,8 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(zapped()).toEqual([belgian, france2Hd, tf1]);
         component.playLiveVersion(france2Hd);
         expect(zapped()).toEqual([belgian, france2Hd, tf1]);
+        // No word typed: its category opens, as before.
+        expect(xtreamStore.setSelectedCategory.mock.calls).toEqual([[1]]);
     });
 
     it('shows the bar once the channel has failed', () => {
