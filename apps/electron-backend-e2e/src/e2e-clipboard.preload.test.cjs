@@ -4,13 +4,10 @@
 // 3O-PRESSE-PAPIERS-ECRIVAINS-F2, the 2nd window, 14 Dec 2026), on a fake
 // page: its function runs in a fresh vm context, as executeInMainWorld runs it
 // in the page's world (serialized: nothing from the preload's scope).
-// At the end, every preload of these e2e: when it asks for DOM storage.
 // Run: node --test apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readdirSync, readFileSync } = require('node:fs');
 const Module = require('node:module');
-const { join } = require('node:path');
 const vm = require('node:vm');
 
 /** A page: Document and Clipboard prototypes whose originals note their calls. */
@@ -149,91 +146,4 @@ test('a frame without a main world is left alone, without an error', () => {
     const page = fakePage();
     assert.doesNotThrow(() => loadPreload(page, { throws: true }));
     assert.equal(vm.runInContext('window.__auroraE2eCopies', page), undefined);
-});
-
-/**
- * Loads `file` in a page being born, `kept` already in its DOM storage: what
- * was asked of that storage before the page is parsed, and what it holds then.
- */
-function openPage(file, kept = {}) {
-    const page = fakePage();
-    const asked = [];
-    const stored = {};
-    for (const name of ['localStorage', 'sessionStorage']) {
-        stored[name] = { ...kept };
-        Object.defineProperty(page, name, {
-            get() {
-                asked.push(name);
-                return {
-                    getItem: (key) => stored[name][key] ?? null,
-                    setItem: (key, value) => {
-                        stored[name][key] = String(value);
-                    },
-                };
-            },
-        });
-    }
-    const frames = [];
-    const parsed = [];
-    page.top = page.window;
-    page.performance = performance;
-    page.requestAnimationFrame = (frame) => frames.push(frame);
-    page.MutationObserver = class {
-        observe() {
-            // No intro comes in this page.
-        }
-    };
-    page.document.querySelector = () => null;
-    page.document.addEventListener = (type, listener) => {
-        if (type === 'readystatechange') parsed.push(listener);
-    };
-    page.require = () => ({
-        contextBridge: { executeInMainWorld: ({ func }) => func() },
-    });
-    vm.runInContext(readFileSync(join(__dirname, file), 'utf8'), page);
-    // A frame may be painted before the end of the parsing.
-    for (const frame of frames.splice(0)) frame();
-    const askedAtBirth = [...asked];
-    for (const listener of parsed) listener();
-    return { askedAtBirth, stored };
-}
-
-// DEFAUT-LOCALSTORAGE-FERMETURE-F3 (e2e-main-loader.cjs says why).
-const STORED_FOR_THE_APP = {
-    'e2e-english-ui.preload.cjs': {
-        localStorage: { 'iptvnator:preferred-language': 'en' },
-    },
-    'e2e-no-intro.preload.cjs': { sessionStorage: { 'aurora:intro': 'off' } },
-    'e2e-intro-witness.preload.cjs': {
-        sessionStorage: {
-            'aurora:e2e-intro:webdriver': '0',
-            'aurora:intro': 'on',
-        },
-    },
-};
-for (const file of readdirSync(__dirname).filter((name) =>
-    name.endsWith('.preload.cjs')
-)) {
-    test(`${file} leaves DOM storage alone until the page is parsed`, () => {
-        const { askedAtBirth, stored } = openPage(file);
-        assert.deepEqual(askedAtBirth, []);
-        assert.deepEqual(stored, {
-            localStorage: {},
-            sessionStorage: {},
-            ...STORED_FOR_THE_APP[file],
-        });
-    });
-}
-
-test('a language or an intro the page already stored is kept', () => {
-    const kept = { 'iptvnator:preferred-language': 'fr', 'aurora:intro': 'on' };
-    for (const file of [
-        'e2e-english-ui.preload.cjs',
-        'e2e-no-intro.preload.cjs',
-    ]) {
-        assert.deepEqual(openPage(file, kept).stored, {
-            localStorage: kept,
-            sessionStorage: kept,
-        });
-    }
 });

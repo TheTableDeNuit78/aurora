@@ -92,6 +92,12 @@ export interface AudioRelayOpenPayload extends StreamProbeHeaders {
      * copies it re-wrapped with 4-byte ones. Absent: copied as it is.
      */
     rewrapVideo?: boolean;
+    /**
+     * DEFAUT-CHAINE-SON-AC3-F7: a channel, read from now on and given back
+     * as MPEG-TS. Opened without being listed: that would take a second
+     * connection of the account. Absent: a film.
+     */
+    live?: boolean;
 }
 
 export type AudioRelayOpenResult =

@@ -20,6 +20,7 @@ import {
 } from './audio-relay-element';
 import { AudioRelayHls } from './audio-relay-hls';
 import type { KeptRelayRun } from './audio-relay-kept';
+import { serveRelayLive } from './audio-relay-live';
 import {
     type AudioRelayInspection,
     listRelaySource,
@@ -132,6 +133,8 @@ export interface AudioRelayOpenOptions {
     readonly subtitleTracks?: readonly AudioRelaySubtitleTrack[] | null;
     /** That listing read no subtitle to show, but others. */
     readonly pictureSubtitlesOnly?: true;
+    /** A channel, not a film: `serveRelayLive` answers its address. */
+    readonly live?: true;
 }
 
 export interface AudioRelayOpened {
@@ -148,6 +151,7 @@ interface RelaySession {
     readonly allowFrom: string | null;
     readonly transportStream: RelayTsPlan | null;
     readonly hlsDuration: number | null;
+    readonly live: boolean;
     /** Null without `filmSubtitles`: then nothing changes. */
     readonly subtitles: AudioRelaySessionSubtitles | null;
     process: RelayProcess | null;
@@ -306,6 +310,7 @@ export class AudioRelayServer {
                 : null,
             transportStream: options.transportStream ?? null,
             hlsDuration,
+            live: options.live === true,
             subtitles:
                 this.deps.filmSubtitles === true
                     ? new AudioRelaySessionSubtitles(
@@ -442,6 +447,10 @@ export class AudioRelayServer {
         }
         if (request.method !== 'GET' && request.method !== 'HEAD') {
             response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+            return;
+        }
+        if (session.live) {
+            serveRelayLive(this.runner, session, request, response);
             return;
         }
         if (file === RELAY_TS_PATH && session.transportStream) {

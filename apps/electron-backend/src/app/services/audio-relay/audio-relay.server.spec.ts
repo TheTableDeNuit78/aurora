@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { get, request as httpRequest } from 'node:http';
+import { get, type IncomingMessage, request as httpRequest } from 'node:http';
 import { connect } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { buildAudioRelayArgs } from './audio-relay-args';
@@ -36,6 +36,7 @@ function setup(
         host?: string;
         everyAudioTrack?: boolean;
         endsWhenCut?: boolean;
+        warn?: (message: string) => void;
     } = {}
 ) {
     const processes: FakeProcess[] = [];
@@ -53,6 +54,7 @@ function setup(
         host: options.host,
         everyAudioTrack: options.everyAudioTrack,
         endsWhenCut: options.endsWhenCut,
+        warn: options.warn,
     });
     return { server, processes };
 }
@@ -138,6 +140,54 @@ describe('AudioRelayServer', () => {
         processes[0].stdout.end();
         processes[0].emit('close', 0);
         await expect(stream.body).resolves.toBe('fragment');
+    });
+
+    // DEFAUT-CHAINE-SON-AC3-F7: a channel whose sound Chromium refuses.
+    it('gives a channel back as the MPEG-TS the page may read, one ffmpeg at a time, and tells a failure without its address', async () => {
+        const warn = jest.fn();
+        const { server, processes } = setup({ warn });
+        current = server;
+        const url = 'http://panel.example/live/u/p/7.ts';
+        const opened = await server.open({ url }, 1, { live: true });
+        const ask = () =>
+            new Promise<IncomingMessage>((resolve, reject) => {
+                get(`${opened?.url}`, (answer) => {
+                    answer.resume();
+                    resolve(answer);
+                }).on('error', reject);
+            });
+        const readable = {
+            'access-control-allow-origin': '*',
+            'content-type': 'video/mp2t',
+        };
+
+        const playing = ask();
+        await waitFor(() => processes.length === 1);
+        const { args } = processes[0];
+        // Before `-i`: how long the source is read before its picture leaves.
+        expect(args.slice(0, 2)).toEqual(['-analyzeduration', '1000000']);
+        expect(args[args.indexOf('-c:v') + 1]).toBe('copy');
+        expect(args[args.indexOf('-c:a') + 1]).toBe('aac');
+        expect(args.slice(-3)).toEqual(['-f', 'mpegts', 'pipe:1']);
+        // Alone, it would take the place a parent has just got.
+        expect(args).not.toContain('-reconnect');
+        processes[0].stdout.write('ts');
+        const answer = await playing;
+        expect(answer.statusCode).toBe(200);
+        expect(answer.headers).toMatchObject(readable);
+
+        // Started again after a cut: the older one lets go of its place first.
+        const again = ask();
+        await waitFor(() => processes.length === 2);
+        expect(processes[0].killed).toBe(true);
+        processes[1].stderr.write(`Error opening input file ${url}.`);
+        processes[1].stdout.end();
+        processes[1].emit('close', 1);
+        const refused = await again;
+        expect(refused.statusCode).toBe(502);
+        expect(refused.headers).toMatchObject(readable);
+        expect(warn).toHaveBeenCalled();
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('/u/p/');
     });
 
     it.each([
