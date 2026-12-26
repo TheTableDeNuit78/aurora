@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/main.ts b/apps/web-backend/src/main.ts
+index 3ce826f08..f1b05a5a7 100644
+--- a/apps/web-backend/src/main.ts
++++ b/apps/web-backend/src/main.ts
+@@ -137,7 +137,7 @@ async function start(): Promise<void> {
+                 ]
+             );
+             // Prepared, all is ready by now, and nothing listens yet.
+-            const lan = told ? await told : process.env.IPTVNATOR_HOSTED_LAN;
++            const lan = told ? (void told, '127.0.0.1') : process.env.IPTVNATOR_HOSTED_LAN;
+             listeners.push(await listenHosted(hostedApp, '127.0.0.1', port));
+             if (lan) listeners.push(await listenHosted(hostedApp, lan, port));
+             // Every message, not only the first: the relay's answers come

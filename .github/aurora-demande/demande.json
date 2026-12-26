@@ -1,53 +1,93 @@
 {
- "source": "fe1f9b7df0afbd0364ba314d9beef6daed1e6afe",
+ "source": "dbb8527e3f75e180ee13b445dce42ccf34b13804",
  "lots": [
   "commit",
-  "settings-hosted-server.component.spec.ts",
-  "serveur-zero.json"
+  "fausses.cjs",
+  "serveur-prepare.json"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "dc92a80d20af8544c9fff8d2c2a2fdbdda3caac8",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-serveur-zero-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/hosted-server.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
-   "machine": 1,
-   "images": [
-    "zero.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-serveur-zero-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": true,
-   "machine": 2,
-   "images": [
-    "zero.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-serveur-zero-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": true,
-   "machine": 3,
-   "images": [
-    "zero.png"
-   ]
+   "telephone": true
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
+   "apps/electron-backend/src/app/services/hosted-server-process.spec.ts",
+   "apps/web-backend/src/main.hosted.spec.ts",
    "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "serveur-survol-1",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
+    ],
+    "tombe": "is the one the click starts",
+    "dit": "le clic charge un deuxième serveur"
+   },
+   {
+    "id": "serveur-survol-2",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
+    ],
+    "tombe": "is the one the click starts",
+    "dit": "celui du clic arrêté 30 s après, comme si personne ne l’avait demandé"
+   },
+   {
+    "id": "serveur-survol-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
+    ],
+    "tombe": "is the one the click starts",
+    "dit": "préparé encore, le serveur déjà en marche"
+   },
+   {
+    "id": "serveur-survol-4",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
+    ],
+    "tombe": "goes when no click comes, or with the app",
+    "dit": "jamais demandé, il reste"
+   },
+   {
+    "id": "serveur-survol-5",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
+    ],
+    "tombe": "goes when no click comes, or with the app",
+    "dit": "Aurora quittée, il reste"
+   },
+   {
+    "id": "serveur-survol-6",
+    "specs": [
+     "apps/web-backend/src/main.hosted.spec.ts"
+    ],
+    "tombe": "prepared, once told where to listen",
+    "dit": "il écoute avant le clic"
+   },
+   {
+    "id": "serveur-survol-7",
+    "specs": [
+     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
+    ],
+    "tombe": "starts without exposing the server to the LAN",
+    "dit": "le survol ne prépare rien"
+   },
+   {
+    "id": "serveur-survol-8",
+    "specs": [
+     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
+    ],
+    "tombe": "starts without exposing the server to the LAN",
+    "dit": "préparé encore, le démarrage déjà demandé"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-zero-1.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-zero-2.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-zero-3.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-zero.support.ts",
    "apps/electron-backend/src/app/services/hosted-server-process.spec.ts",
    "apps/electron-backend/src/app/services/hosted-server-process.ts",
    "apps/electron-backend/src/app/services/hosted-server.service.ts",

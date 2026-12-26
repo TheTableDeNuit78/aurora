@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-server.service.ts b/apps/electron-backend/src/app/services/hosted-server.service.ts
+index 0b528a0a8..33bcfe8b4 100644
+--- a/apps/electron-backend/src/app/services/hosted-server.service.ts
++++ b/apps/electron-backend/src/app/services/hosted-server.service.ts
+@@ -390,7 +390,6 @@ export function restoreHostedServer(): Promise<HostedServerStatus> {
+ }
+ 
+ export function stopHostedServerOnQuit(): void {
+-    dropPreparedServer();
+     child?.kill();
+ }
+ 

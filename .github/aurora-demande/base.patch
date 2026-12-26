@@ -260,7 +260,7 @@ index b95a97e1c..2c921b1f1 100644
          expect(component.busy()).toBe(true);
          expect(component.status().state).toBe('starting');
 diff --git a/apps/web/src/app/settings/settings-hosted-server.component.ts b/apps/web/src/app/settings/settings-hosted-server.component.ts
-index 4bcb5f787..0fb65b9b3 100644
+index 52eb61117..0fb65b9b3 100644
 --- a/apps/web/src/app/settings/settings-hosted-server.component.ts
 +++ b/apps/web/src/app/settings/settings-hosted-server.component.ts
 @@ -139,7 +139,7 @@ export class SettingsHostedServerComponent {
@@ -282,7 +282,7 @@ index 4bcb5f787..0fb65b9b3 100644
 -     * it listen (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8).
 -     */
 -    prepare(): void {
--        if (this.busy() || 'f8SansPreparer' in window) return;
+-        if (this.busy()) return;
 -        window.electron.hostedServerControl!('prepare').catch(() => undefined);
 -    }
 -

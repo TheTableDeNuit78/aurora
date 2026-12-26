@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-hosted-server.component.html b/apps/web/src/app/settings/settings-hosted-server.component.html
+index 7b4fdb714..d60d14084 100644
+--- a/apps/web/src/app/settings/settings-hosted-server.component.html
++++ b/apps/web/src/app/settings/settings-hosted-server.component.html
+@@ -206,7 +206,7 @@
+                             mat-flat-button
+                             type="button"
+                             [disabled]="shareLan() && !address()"
+-                            (pointerenter)="prepare()"
++                            
+                             (focus)="prepare()"
+                             (pointerdown)="prepare()"
+                             (click)="start()"

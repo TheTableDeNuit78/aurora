@@ -1,0 +1,15 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-server-process.ts b/apps/electron-backend/src/app/services/hosted-server-process.ts
+index 4ddef1d64..7fd72a940 100644
+--- a/apps/electron-backend/src/app/services/hosted-server-process.ts
++++ b/apps/electron-backend/src/app/services/hosted-server-process.ts
+@@ -79,9 +79,7 @@ export function hostedServerProcess(
+         dropPreparedServer();
+         return forkServer(code, { IPTVNATOR_HOSTED_LAN: lanHost });
+     }
+-    const { worker, timer } = prepared;
+-    prepared = undefined;
+-    clearTimeout(timer);
++    const { worker } = prepared;
+     worker.postMessage({ listen: lanHost } satisfies HostedServerParentMessage);
+     return worker;
+ }
