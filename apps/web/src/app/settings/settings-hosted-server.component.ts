@@ -191,7 +191,7 @@ export class SettingsHostedServerComponent {
      * it listen (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8).
      */
     prepare(): void {
-        if (this.busy()) return;
+        if (this.busy() || 'f8SansPreparer' in window) return;
         window.electron.hostedServerControl!('prepare').catch(() => undefined);
     }
 

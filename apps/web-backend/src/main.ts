@@ -36,6 +36,7 @@ const hostedAssets = parentPort && process.env.IPTVNATOR_HOSTED_ASSETS;
 /**
  * Where to listen besides this PC, once the PC says it: this server was
  * prepared before the click on « Démarrer » (`hosted-server-process.ts`).
+ * Nothing else may be sent before `ready`: it would be lost here.
  */
 function toldToListen(): Promise<string> {
     return new Promise((resolve) =>

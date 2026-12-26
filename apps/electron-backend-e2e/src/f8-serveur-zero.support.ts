@@ -1,5 +1,6 @@
-// THROWAWAY (window 8, 26 Dec 2026), never on master: « Démarrer le serveur », clicked without a hover (as
-// before) and after a hover of 0 to 400 ms, in the same app (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8).
+// THROWAWAY (window 8, 26 Dec 2026), never on master: « Démarrer le serveur », the press at once when the mouse
+// arrives: does getting ready cost anything then? The same mouse gesture with and without it, in turn, in the same
+// app (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8).
 import type { Page } from '@playwright/test';
 import {
     closeElectronApp,
@@ -11,18 +12,24 @@ import {
 } from './electron-test-fixtures';
 import { ecrire, milieu, pause } from './f8-mesures.support';
 
-const TOURS = 11;
-/** -1 : le clic seul, sans survol ni appui, comme avant ; sinon, le temps de la souris sur le bouton avant l'appui. */
-const FACONS = [-1, 0, 100, 200, 400] as const;
+const TOURS = 42;
+/**
+ * « souris seule » : le geste de souris d'aujourd'hui, sans préparation (la page n'envoie pas « prepare ») ;
+ * « prepare » : le même geste, avec ; « sans souris » : le clic du code, le témoin de f8-survol-0637.
+ */
+const FACONS = ['souris seule', 'prepare', 'sans souris'] as const;
+type Facon = (typeof FACONS)[number];
 const DEMARRER = '[data-test-id="hosted-server-start"]';
 const ARRETER = '[data-test-id="hosted-server-stop"]';
 
-interface Releve {
-    arrivee?: number;
-    clic?: number;
-    pret?: number;
+type Fenetre = Window & {
+    f8?: { arrivee?: number; clic?: number; pret?: number };
+    f8SansPreparer?: boolean;
+};
+interface Mesure {
+    ms: number;
+    survol: number;
 }
-type Fenetre = Window & { f8?: Releve };
 
 async function guetter(page: Page): Promise<void> {
     await page.evaluate(
@@ -54,24 +61,23 @@ async function guetter(page: Page): Promise<void> {
     );
 }
 
-async function mesurer(
-    page: Page,
-    facon: number
-): Promise<{ ms: number; survol: number }> {
+async function mesurer(page: Page, facon: Facon): Promise<Mesure> {
     const bouton = page.locator(DEMARRER);
     await expect(bouton).toBeVisible();
     const boite = (await bouton.boundingBox())!;
-    await page.evaluate(() => {
-        (window as Fenetre).f8 = {};
-    });
-    if (facon < 0)
+    await page.evaluate((sans) => {
+        const w = window as Fenetre;
+        w.f8 = {};
+        if (sans) w.f8SansPreparer = true;
+        else delete w.f8SansPreparer;
+    }, facon !== 'prepare');
+    if (facon === 'sans souris')
         await bouton.evaluate((el) => (el as HTMLButtonElement).click());
     else {
         await page.mouse.move(
             boite.x + boite.width / 2,
             boite.y + boite.height / 2
         );
-        if (facon) await pause(facon);
         await page.mouse.down();
         await page.mouse.up();
     }
@@ -80,6 +86,9 @@ async function mesurer(
         () => (window as Fenetre).f8!
     );
     // Loin des boutons, puis arrêté sans la souris : le tour suivant repart d'un serveur arrêté, que rien n'a préparé.
+    await page.evaluate(() => {
+        (window as Fenetre).f8SansPreparer = true;
+    });
     await page.mouse.move(4, 300);
     await page
         .locator(ARRETER)
@@ -98,8 +107,7 @@ const dit = (l: number[]) =>
 
 export async function jouer(dataDir: string): Promise<void> {
     test.setTimeout(12 * 60_000);
-    const lignes: string[] = [];
-    const tous = new Map<number, { ms: number; survol: number }[]>();
+    const tous = new Map<Facon, Mesure[]>(FACONS.map((f) => [f, []]));
     const app = await launchElectronApp(dataDir);
     try {
         const page = app.mainWindow;
@@ -111,43 +119,48 @@ export async function jouer(dataDir: string): Promise<void> {
         for (let tour = 0; tour < TOURS; tour++)
             for (let n = 0; n < FACONS.length; n++) {
                 const facon = FACONS[(tour + n) % FACONS.length];
-                const m = await mesurer(page, facon);
-                tous.set(facon, [...(tous.get(facon) ?? []), m]);
+                tous.get(facon)!.push(await mesurer(page, facon));
             }
-        // Ce que coûte un aller-retour avec le programme principal, sans rien démarrer.
-        const allers = await page.evaluate(async () => {
-            const { electron } = window as unknown as {
-                electron: {
-                    hostedServerControl(c: string): Promise<unknown>;
-                };
-            };
-            const temps: number[] = [];
-            for (let n = 0; n < 12; n++) {
-                const avant = performance.now();
-                await electron.hostedServerControl('status');
-                temps.push(performance.now() - avant);
-            }
-            return temps;
-        });
-        lignes.push(`un aller-retour « status » : ${dit(allers)} ms`);
     } finally {
         await closeElectronApp(app);
     }
-    // Le premier tour prépare.
-    const l = (facon: number) => tous.get(facon)!.slice(1);
-    const sans = milieu(l(-1).map((m) => m.ms));
-    for (const facon of FACONS) {
-        const ms = l(facon).map((m) => m.ms);
-        lignes.push(
-            `${facon < 0 ? 'sans survol' : `survol de ${facon} ms (vrai : ${dit(l(facon).map((m) => m.survol))})`} : du clic au bouton « Arrêter » ${dit(ms)} ms ; gagné ${rond(sans - milieu(ms))}`,
-            `   chaque tour : ${tous
-                .get(facon)!
-                .map((m) => rond(m.ms))
-                .join(' ')}`
-        );
-    }
+    // Le premier tour prépare : il en reste un nombre impair, le milieu est un vrai tour.
+    const ms = (facon: Facon) =>
+        tous
+            .get(facon)!
+            .slice(1)
+            .map((m) => m.ms);
+    const seule = milieu(ms('souris seule'));
+    const ecarts = ms('prepare').map((x, i) => ms('souris seule')[i] - x);
+    // Le résumé d'abord : une image trop pleine perd ses dernières lignes.
+    const lignes = [
+        `${ms('prepare').length} tours comptés ; du clic au bouton « Arrêter », au milieu`,
+        ...FACONS.map(
+            (facon) =>
+                `${facon} : ${dit(ms(facon))} ms ; gagné sur « souris seule » ${rond(seule - milieu(ms(facon)))}`
+        ),
+        `tour par tour, « prepare » gagne ${dit(ecarts)} ms`,
+        `la souris arrivée avant le clic : ${dit(
+            tous
+                .get('prepare')!
+                .slice(1)
+                .map((m) => m.survol)
+        )} ms avec, ${dit(
+            tous
+                .get('souris seule')!
+                .slice(1)
+                .map((m) => m.survol)
+        )} sans`,
+        ...FACONS.map(
+            (facon) =>
+                `${facon} : ${tous
+                    .get(facon)!
+                    .map((m) => Math.round(m.ms))
+                    .join(' ')}`
+        ),
+    ];
     console.log(lignes.join('\n'));
-    await ecrire(test.info().outputPath('survol.png'), lignes);
+    await ecrire(test.info().outputPath('zero.png'), lignes);
     for (const facon of FACONS)
-        for (const { ms } of tous.get(facon)!) expect(ms).toBeGreaterThan(0);
+        for (const m of tous.get(facon)!) expect(m.ms).toBeGreaterThan(0);
 }

@@ -176,16 +176,17 @@ index d92cf20e0..432709f1c 100644
      it.each(['port', 'startup'] as const)(
          'closes the first listener and storage when the second reports a %s failure',
 diff --git a/apps/web-backend/src/main.ts b/apps/web-backend/src/main.ts
-index b09fed393..9bb33afb9 100644
+index 3ce826f08..9bb33afb9 100644
 --- a/apps/web-backend/src/main.ts
 +++ b/apps/web-backend/src/main.ts
-@@ -33,24 +33,7 @@ const parentPort = (process as NodeJS.Process & { parentPort?: HostPort })
+@@ -33,25 +33,7 @@ const parentPort = (process as NodeJS.Process & { parentPort?: HostPort })
      .parentPort;
  const hostedAssets = parentPort && process.env.IPTVNATOR_HOSTED_ASSETS;
  
 -/**
 - * Where to listen besides this PC, once the PC says it: this server was
 - * prepared before the click on « Démarrer » (`hosted-server-process.ts`).
+- * Nothing else may be sent before `ready`: it would be lost here.
 - */
 -function toldToListen(): Promise<string> {
 -    return new Promise((resolve) =>
@@ -204,7 +205,7 @@ index b09fed393..9bb33afb9 100644
      const attemptTimeout = applyDefaultAutoSelectFamilyAttemptTimeout();
      if (attemptTimeout !== null) {
          console.log(
-@@ -135,9 +118,8 @@ async function start(): Promise<void> {
+@@ -136,9 +118,8 @@ async function start(): Promise<void> {
                      }),
                  ]
              );
@@ -259,7 +260,7 @@ index b95a97e1c..2c921b1f1 100644
          expect(component.busy()).toBe(true);
          expect(component.status().state).toBe('starting');
 diff --git a/apps/web/src/app/settings/settings-hosted-server.component.ts b/apps/web/src/app/settings/settings-hosted-server.component.ts
-index 52eb61117..0fb65b9b3 100644
+index 4bcb5f787..0fb65b9b3 100644
 --- a/apps/web/src/app/settings/settings-hosted-server.component.ts
 +++ b/apps/web/src/app/settings/settings-hosted-server.component.ts
 @@ -139,7 +139,7 @@ export class SettingsHostedServerComponent {
@@ -281,7 +282,7 @@ index 52eb61117..0fb65b9b3 100644
 -     * it listen (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8).
 -     */
 -    prepare(): void {
--        if (this.busy()) return;
+-        if (this.busy() || 'f8SansPreparer' in window) return;
 -        window.electron.hostedServerControl!('prepare').catch(() => undefined);
 -    }
 -

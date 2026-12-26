@@ -1,59 +1,53 @@
 {
- "source": "26a5ab2f8f6b2dc0a2079eb7f72fb10df61d58b8",
+ "source": "fe1f9b7df0afbd0364ba314d9beef6daed1e6afe",
  "lots": [
   "commit",
-  "hosted-server-process.spec.ts",
-  "hosted-server.service.spec.ts",
-  "main.hosted.spec.ts",
   "settings-hosted-server.component.spec.ts",
-  "serveur-survol.json"
+  "serveur-zero.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-serveur-survol-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-serveur-zero-1.e2e.ts",
    "sorte": "electron",
    "telephone": true,
    "machine": 1,
    "images": [
-    "survol.png"
+    "zero.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-serveur-survol-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-serveur-zero-2.e2e.ts",
    "sorte": "electron",
    "telephone": true,
    "machine": 2,
    "images": [
-    "survol.png"
+    "zero.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-serveur-survol-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-serveur-zero-3.e2e.ts",
    "sorte": "electron",
    "telephone": true,
    "machine": 3,
    "images": [
-    "survol.png"
+    "zero.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/hosted-server-process.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
-   "apps/web-backend/src/main.hosted.spec.ts",
    "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
   ],
   "fausses": [],
   "formes": [
    "apps/electron-backend-e2e/src/f8-mesures.support.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-survol-1.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-survol-2.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-survol-3.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-survol.support.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-zero-1.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-zero-2.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-zero-3.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-zero.support.ts",
    "apps/electron-backend/src/app/services/hosted-server-process.spec.ts",
    "apps/electron-backend/src/app/services/hosted-server-process.ts",
    "apps/electron-backend/src/app/services/hosted-server.service.ts",
