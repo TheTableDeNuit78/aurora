@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-asked-page.ts b/apps/electron-backend/src/app/services/hosted-asked-page.ts
+index 25c333e44f..7b2d5f6dfb 100644
+--- a/apps/electron-backend/src/app/services/hosted-asked-page.ts
++++ b/apps/electron-backend/src/app/services/hosted-asked-page.ts
+@@ -42,7 +42,7 @@ export function askedPage(contents: PageContents): AskedPage {
+                 }
+                 const answer = contents.executeJavaScript(code);
+                 for (const end of ENDS) contents.once(end, gone);
+-                void answer.then(resolve, reject).finally(forget);
++                void answer.then(resolve, reject);
+             }),
+     };
+ }

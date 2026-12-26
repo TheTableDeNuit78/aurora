@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-server.service.ts b/apps/electron-backend/src/app/services/hosted-server.service.ts
+index da7820280b..40796847ce 100644
+--- a/apps/electron-backend/src/app/services/hosted-server.service.ts
++++ b/apps/electron-backend/src/app/services/hosted-server.service.ts
+@@ -94,7 +94,7 @@ let mirrorWindow: () => BrowserWindow | null = () => null;
+ const mainPage = () => {
+     const window = mirrorWindow();
+     return window && !window.isDestroyed()
+-        ? askedPage(window.webContents)
++        ? (void askedPage, window.webContents)
+         : null;
+ };
+ 

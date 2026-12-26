@@ -1,61 +1,74 @@
 {
- "source": "487610b2537526caaa647a0eb66c1ab7e3d4711b",
+ "source": "eb555ba97418cc5d6fd3718fe5d869cb8b4c45fa",
  "lots": [
   "commit",
-  "place.json"
+  "page.json",
+  "ecran.json"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "edd8d8664f0c65fe917881b418733891579b1029",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/playback-position-replacement.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playback-position.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist-delete-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-category-visibility.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts"
+   "apps/electron-backend/src/app/services/hosted-categories-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-pc-film.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-tv-relay.spec.ts"
   ],
   "fausses": [
    {
-    "id": "place-un-compte",
+    "id": "page-attend-toujours",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts"
     ],
-    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
+    "tombe": "a page that falls refuses what it was asked, where Electron never answers: the watcher goes on with the page that came back",
     "dit": ""
    },
    {
-    "id": "place-tout-supprimer",
+    "id": "service-page-nue",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
     ],
-    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
+    "tombe": "3R-TEL-ACCUEIL-LENT: the phone's « Retirer » (and, idea 122, a title it puts in a list) reaches the PC at once, even while a whole mirror pass is in flight — never behind it, never while stopped",
     "dit": ""
    },
    {
-    "id": "place-refusee",
+    "id": "page-detruite",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts"
     ],
-    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
+    "tombe": "a page that falls refuses what it was asked, where Electron never answers: the watcher goes on with the page that came back",
     "dit": ""
    },
    {
-    "id": "place-pas-relue",
+    "id": "page-deja-tombee",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts"
     ],
-    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
+    "tombe": "a page that falls refuses what it was asked, where Electron never answers: the watcher goes on with the page that came back",
+    "dit": ""
+   },
+   {
+    "id": "ecouteurs-laisses",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts"
+    ],
+    "tombe": "a page that falls refuses what it was asked, where Electron never answers: the watcher goes on with the page that came back",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/download-place.operations.ts",
-   "apps/electron-backend/src/app/database/operations/playback-position.operations.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.ts"
+   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts"
   ]
- }
+ },
+ "tours": []
 }

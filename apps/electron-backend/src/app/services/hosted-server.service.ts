@@ -22,6 +22,7 @@ import { AURORA_TITLE_LISTS_PATH } from '@iptvnator/shared/interfaces/aurora-syn
 import { hostedAudioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { readHostedAccessCode } from './hosted-access-code';
+import { askedPage } from './hosted-asked-page';
 import {
     mirrorDeviceId,
     playlists,
@@ -86,10 +87,15 @@ let sweep: ReturnType<typeof setInterval> | undefined;
 let stopHomeHiddenWatch: (() => void) | undefined;
 
 let mirrorWindow: () => BrowserWindow | null = () => null;
-/** The page of the main window, where the Home page keeps its marks. */
+/**
+ * The page of the main window, where the Home page keeps its marks; fallen, it
+ * refuses what it was asked instead of never answering.
+ */
 const mainPage = () => {
     const window = mirrorWindow();
-    return window && !window.isDestroyed() ? window.webContents : null;
+    return window && !window.isDestroyed()
+        ? askedPage(window.webContents)
+        : null;
 };
 
 /** The PC's way into its own server, while it runs. */
