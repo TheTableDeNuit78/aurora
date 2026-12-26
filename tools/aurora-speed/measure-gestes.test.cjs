@@ -915,7 +915,7 @@ test('what the page does as soon as the handle is taken counts too: its first fr
     assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
 });
 
-test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {
+test('no ceiling of this probe reads « complet », which the short wait no longer says; none of the TV guide waits for the provider', () => {
     const at = (name) => path.join(__dirname, name);
     const files = new Set(
         fs
@@ -942,6 +942,34 @@ test('no ceiling of this probe reads « complet », which the short wait no long
     assert.ok(read.length > 0);
     for (const [name, measures] of read)
         assert.ok(!measures.includes('complet'), name);
+
+    // The TV guide: wherever the provider may answer, the time judged is that of the rows this PC knows, and the probe takes it. Looking for a
+    // programme reads this PC's own.
+    const { SUITE } = require('./measure-direct-guide.cjs');
+    const { verrous } = JSON.parse(
+        fs.readFileSync(at('direct-guide-ceilings-f5.json'), 'utf8')
+    );
+    const judged = (measure) =>
+        [
+            ...new Set(
+                verrous
+                    .filter(
+                        ({ ecran, mesure }) =>
+                            ecran.startsWith('guide-') && mesure === measure
+                    )
+                    .map(({ ecran }) => ecran)
+            ),
+        ].sort();
+    assert.deepEqual(judged('complet'), [
+        'guide-chercher',
+        'guide-chercher-autre',
+    ]);
+    assert.deepEqual(
+        judged('duPC'),
+        SUITE.filter((e) => e.duPC)
+            .map((e) => e.geste)
+            .sort()
+    );
 });
 
 test('the TV guide scrolled far at once: timed when the rows read on this PC have their programmes, never on those already in memory; by the wheel, from its last step until no row on screen waits', async () => {
@@ -1174,6 +1202,23 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         // Not one known row on screen: no time at all, never the provider's.
         top = 800;
         assert.equal((await jump(page, choose, known)).duPC, null);
+        // A known row that loses a programme later still moves: the time is that one, still not the provider's.
+        top = 430;
+        provider = (at) => {
+            window.setTimeout(
+                () =>
+                    box
+                        .querySelector('[data-live-channel="433"]')
+                        .nextElementSibling.remove(),
+                250
+            );
+            window.setTimeout(() => fill([at]), 400);
+        };
+        const less = await jump(page, choose, known);
+        assert.ok(
+            less.duPC >= 230 && less.duPC <= less.complet - 50,
+            `${less.duPC} ms, the provider at ${less.complet}`
+        );
 
         // A list that cannot scroll shows its first rows, ready before.
         end = 400;
