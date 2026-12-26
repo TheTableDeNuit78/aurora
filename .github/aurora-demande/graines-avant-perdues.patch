@@ -1,0 +1,122 @@
+diff --git a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
+index c2781f271a..20ed1b37cc 100644
+--- a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
++++ b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
+@@ -18,6 +18,10 @@ import {
+ } from './electron-test-fixtures';
+ import { goBackFromDetail } from './dashboard-e2e-flows';
+ import { fetchXtreamVodFixture } from './portal-mock-fixtures';
++import {
++    expectRendererReloadedOnRoute,
++    reloadFromMainProcess,
++} from './renderer-reload.support';
+ import {
+     routePlayableStreams,
+     startAndConfirmPlayback,
+@@ -233,6 +237,11 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+         app = await launchElectronApp(dataDir);
+         page = app.mainWindow;
+         await routeTmdb(page, request, catalog);
++        await page.evaluate(() =>
++            localStorage.removeItem('aurora:dashboard-kept-seeds')
++        );
++        await reloadFromMainProcess(app);
++        await expectRendererReloadedOnRoute(page, /\/workspace/);
+         await goToDashboard(page);
+         await expect(
+             page.locator(`[data-test-id="${RECOMMENDED}"]`)
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index 58e07d02ee..6290bb0ccb 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -468,22 +468,6 @@ export class DashboardDataService {
+         )
+     );
+ 
+-    /**
+-     * The films and series watched, those « Vider » took off the Home page
+-     * included, here or on the phone: the history still has them, and they
+-     * go on seeding « Parce que tu as regardé… » (Hugo, 18 Nov 2026 at
+-     * 02:23: « les trucs dans reprendre ne doit pas faire disparaitre la
+-     * 4eme categorie »).
+-     */
+-    readonly watchedVodItems = computed<GlobalRecentItem[]>(() =>
+-        withoutForeignLanguageTitles(
+-            this.allGlobalRecentItems(),
+-            this.frenchContentOnly(),
+-            (item) => item.title,
+-            this.isHeardFrench
+-        ).filter((item) => item.type === 'movie' || item.type === 'series')
+-    );
+-
+     readonly globalRecentLiveItems = computed<GlobalRecentItem[]>(() =>
+         this.globalRecentItems().filter((item) => item.type === 'live')
+     );
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+index cac8741eac..37a1952a72 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+@@ -201,9 +201,7 @@ export class DashboardRecommendationsService {
+      * « Retirer » or « Tout retirer » of « Reprendre » takes titles out of
+      * the history, which seeds this rail, and emptying « Reprendre » made it
+      * go (Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas
+-     * faire disparaitre la 4eme categorie »). The history itself seeds it
+-     * with those only hidden from the Home page (`watchedVodItems`): this
+-     * copy is for those it loses. Called before the removal, it
++     * faire disparaitre la 4eme categorie »). Called before the removal, it
+      * keeps them as seeds, here and across launches: at most `MAX_SEEDS`,
+      * the most recently watched, pushed out by newer history as they would
+      * have been in it. They stay watched too: no card recommends them. A
+@@ -428,14 +426,11 @@ export class DashboardRecommendationsService {
+ 
+     /**
+      * Most recent distinct watched VOD/series usable as TMDB lookups: the
+-     * history's, on the Home page or not, and those taken out of
+-     * « Reprendre » (`keepAsSeeds`). Before, only those the Home page shows:
+-     * « Vider » on the phone took this rail off the PC, and so did a copy
+-     * not yet on the disk when Aurora ended.
++     * history's, and those taken out of « Reprendre » (`keepAsSeeds`).
+      */
+     private selectSeeds(): DashboardTmdbLookupItem[] {
+         return mostRecentSeeds<DashboardKeptSeed>([
+-            ...this.data.watchedVodItems(),
++            ...this.data.globalRecentVodItems(),
+             ...this.visibleKeptSeeds(),
+         ]);
+     }
+@@ -585,10 +580,7 @@ export class DashboardRecommendationsService {
+             }
+         };
+ 
+-        new Set([
+-            ...this.data.globalRecentItems(),
+-            ...this.data.watchedVodItems(),
+-        ]).forEach(add);
++        this.data.globalRecentItems().forEach(add);
+         this.data.globalFavoriteItems().forEach(add);
+         // Taken out of « Reprendre », still watched.
+         this.visibleKeptSeeds().forEach(add);
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+index edc4a7bd3e..5b110f4672 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+@@ -91,10 +91,7 @@ export interface DashboardTmdbRailsHost {
+     readonly data: {
+         readonly globalFavoritesLoaded: () => boolean;
+         readonly continueWatchingSettled: () => boolean;
+-        /** « Cette semaine dans tes séries »'s: what the Home page shows. */
+         readonly globalRecentVodItems: () => unknown;
+-        /** The recommendations' seeds: those hidden from the Home page too. */
+-        readonly watchedVodItems: () => unknown;
+         readonly globalFavoriteItems: () => unknown;
+         readonly playlists: () => unknown;
+     };
+@@ -168,7 +165,7 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
+         ) {
+             return;
+         }
+-        host.data.watchedVodItems();
++        host.data.globalRecentVodItems();
+         host.data.globalFavoriteItems();
+         host.data.playlists();
+         // A kept seed heard in French counts once its account is read (C142 a).

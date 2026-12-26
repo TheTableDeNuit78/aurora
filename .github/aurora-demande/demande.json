@@ -1,18 +1,13 @@
 {
- "source": "e498c217f0fc4adde0ce8f052185ef5abe92840f",
+ "source": "6fea2969661fbd06b07a419850bef01e302be03b",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "770a7e100ae6c560342c912eb97254f229f94c8b",
+ "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
-   "sorte": "web",
-   "telephone": true
-  },
   {
    "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
    "sorte": "electron",
@@ -21,26 +16,36 @@
  ],
  "fausses": [
   {
-   "id": "rangee-jamais-redemandee-tel",
-   "e2e": "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
-   "sorte": "web",
-   "telephone": true,
-   "nom": "la rangée ratée jamais redemandée : « Tendances » ne vient pas au téléphone",
+   "id": "graines-avant-perdues",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "LA CAUSE : l'app d'avant, les graines perdues de localStorage : la rangée manque au relancement",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
-    "de": 178,
-    "a": 179
+    "fichier": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+    "de": 246,
+    "a": 249
+   }
+  },
+  {
+   "id": "graines-apres-perdues",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "LE REMÈDE : l'app corrigée, la même perte, va jusqu'à sa sentinelle",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+    "de": 253,
+    "a": 254
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/services/src/lib/catalog-title-match.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
    "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts",
    "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
    "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
    "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
    "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
    "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
@@ -50,129 +55,49 @@
   ],
   "fausses": [
    {
-    "id": "titres-pc-ratee-vide",
+    "id": "graines-accueil-seul",
     "specs": [
-     "libs/services/src/lib/catalog-title-match.service.spec.ts"
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
     ],
-    "tombe": "answers nothing when one request fails, and stops asking",
+    "tombe": "keeps them off the Home page after a restart",
     "dit": ""
    },
    {
-    "id": "titres-telephone-ratee-vide",
-    "specs": [
-     "libs/services/src/lib/catalog-title-match.service.spec.ts"
-    ],
-    "tombe": "answers nothing when its matcher fails",
-    "dit": ""
-   },
-   {
-    "id": "tendances-ratee-retenue",
-    "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts"
-    ],
-    "tombe": "says it failed and may be asked again, TMDB silent or the library not read",
-    "dit": ""
-   },
-   {
-    "id": "tendances-deux-demandes",
-    "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts"
-    ],
-    "tombe": "says it failed and may be asked again, TMDB silent or the library not read",
-    "dit": ""
-   },
-   {
-    "id": "tendances-grise-redemande",
-    "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts"
-    ],
-    "tombe": "says it failed and may be asked again, TMDB silent or the library not read",
-    "dit": ""
-   },
-   {
-    "id": "conseils-ratee-vide",
+    "id": "graines-recommandees",
     "specs": [
      "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
     ],
-    "tombe": "keeps the rail when a refresh cannot reach TMDB or read the library, and says it failed",
+    "tombe": "still seed it at the next launch",
     "dit": ""
    },
    {
-    "id": "conseils-graine-muette",
+    "id": "graines-relues",
     "specs": [
      "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
     ],
-    "tombe": "retries while any seed is still unresolved",
-    "dit": ""
-   },
-   {
-    "id": "conseils-deux-demandes",
-    "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
-    ],
-    "tombe": "runs a load queued while another was in flight",
-    "dit": ""
-   },
-   {
-    "id": "conseils-grise-redemande",
-    "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
-    ],
-    "tombe": "keeps the rail when a refresh cannot reach TMDB or read the library, and says it failed",
-    "dit": ""
-   },
-   {
-    "id": "rangee-jamais-redemandee",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts"
-    ],
-    "tombe": "asks a rail that failed again, a few times, then when the network is back, and never once he left",
-    "dit": ""
-   },
-   {
-    "id": "rangee-reseau-revenu",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts"
-    ],
-    "tombe": "asks a rail that failed again, a few times, then when the network is back, and never once he left",
-    "dit": ""
-   },
-   {
-    "id": "rangee-sans-reseau",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts"
-    ],
-    "tombe": "asks a rail that failed again, a few times, then when the network is back, and never once he left",
-    "dit": ""
-   },
-   {
-    "id": "rangee-parti-a-venir",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts"
-    ],
-    "tombe": "asks a rail that failed again, a few times, then when the network is back, and never once he left",
-    "dit": ""
-   },
-   {
-    "id": "rangee-parti-en-cours",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts"
-    ],
-    "tombe": "asks a rail that failed again, a few times, then when the network is back, and never once he left",
+    "tombe": "still seed it at the next launch",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
-   "libs/services/src/lib/catalog-title-match.service.spec.ts",
-   "libs/services/src/lib/catalog-title-match.service.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-kept-seeds.util.ts",
+   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts",
    "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
    "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts",
    "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
    "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts"
   ]
- }
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 119,
+   "fois": 40,
+   "workers": 4
+  }
+ ]
 }

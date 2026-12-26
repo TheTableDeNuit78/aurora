@@ -1,879 +1,245 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts b/apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts
-index f99020ebc..02abe76c3 100644
---- a/apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts
-@@ -132,17 +132,9 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
-             await page.route(`${RELAY}/status`, (route) =>
-                 route.fulfill({ json: { available: true } })
-             );
--            // Le relais répond avant d'avoir retrouvé internet : la rangée
--            // vient d'elle-même, l'Accueil resté ouvert
--            // (DEFAUT-RANGEES-TMDB-ECHEC-F3).
--            let refused = 0;
-             await page.route(`${RELAY}/3/**`, (route) => {
-                 const path = new URL(route.request().url()).pathname;
-                 if (path.endsWith('/trending/movie/week')) {
--                    if (refused === 0) {
--                        refused++;
--                        return route.fulfill({ status: 502, json: {} });
--                    }
-                     return route.fulfill({
-                         json: {
-                             results: [
-@@ -176,7 +168,6 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
-                 '[data-test-id="dashboard-tmdb-trending-rail"]'
-             );
-             await expect(rail).toBeVisible({ timeout: 30_000 });
--            expect(refused).toBe(1);
-             const card = rail.getByRole('link', { name: KEPT.title });
-             await expect(card).toBeVisible();
-             // « Français seulement » coché au téléphone : le titre d'une
-diff --git a/libs/services/src/lib/catalog-title-match.service.spec.ts b/libs/services/src/lib/catalog-title-match.service.spec.ts
-index 63eedc866..7c1aec374 100644
---- a/libs/services/src/lib/catalog-title-match.service.spec.ts
-+++ b/libs/services/src/lib/catalog-title-match.service.spec.ts
-@@ -354,12 +354,6 @@ describe('CatalogTitleMatchService requests', () => {
-         ).resolves.toEqual([]);
+diff --git a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
+index c2781f271..a5b1c9d7e 100644
+--- a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
++++ b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
+@@ -28,9 +28,10 @@ import {
+ //
+ // Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas faire
+ // disparaitre la 4eme categorie ». The recommendations rail is seeded by the
+-// history, and « Vider » hides its titles from the Home page only (C137 b,
+-// Hugo, 25 Nov 2026 at 15:52): they stay in the History, and stay seeds,
+-// across a relaunch too.
++// titles « Reprendre » shows, which « Vider » takes off the Home page; the
++// titles it takes out stay seeds, across a relaunch too. And they stay in the
++// History (C137 b, Hugo, 25 Nov 2026 at 15:52: « Vider » hides from the Home
++// page only).
+ //
+ // TMDB is the fixture server's fictional one (`/tmdb/3`, the marketing
+ // catalog's own titles and years), with each movie's recommendations added
+@@ -217,8 +218,8 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+         await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });
+         await page.getByTestId('dashboard-cleared-toast-close').click();
+         await expect(toast).toHaveCount(0);
+-        // Had the emptied row taken seeds away, the rail would load again:
+-        // time for it to settle before judging it.
++        // The emptied row starts a new load of the rail: let it settle
++        // before judging the rail.
+         await page.waitForTimeout(3_000);
+         await expect(recommended).toHaveCount(1);
+         await expect(recommendedCards).toHaveCount(shownBefore);
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
+index d2471e89b..a456609e2 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
+@@ -4294,9 +4294,6 @@ describe('DashboardDataService', () => {
+             let history: ReturnType<typeof row>[];
+             const titles = () =>
+                 service.globalRecentItems().map((item) => item.title);
+-            /** What seeds « Parce que tu as regardé… ». */
+-            const watched = () =>
+-                service.watchedVodItems().map((item) => item.title);
  
-         expect(dbMatchTitles).toHaveBeenCalledTimes(2);
--
--        // Who asks whether the library was read is told it was not.
--        dbMatchTitles.mockRejectedValueOnce(new Error('worker gone'));
--        await expect(service.lookUpTitles(['Dune'])).resolves.toBeNull();
--        dbMatchTitles.mockResolvedValueOnce([]);
--        await expect(service.lookUpTitles(['Dune'])).resolves.toEqual([]);
-         warn.mockRestore();
-     });
- });
-@@ -425,9 +419,7 @@ describe('CatalogTitleMatchService on a phone', () => {
-             .mockImplementation(() => undefined);
-         setLocalTitleMatcher(jest.fn().mockRejectedValue(new Error('gone')));
+             beforeEach(async () => {
+                 history = [...rows];
+@@ -4324,7 +4321,6 @@ describe('DashboardDataService', () => {
  
--        const matching = service();
--        await expect(matching.matchTitles(['Dune'])).resolves.toEqual([]);
--        await expect(matching.lookUpTitles(['Dune'])).resolves.toBeNull();
-+        await expect(service().matchTitles(['Dune'])).resolves.toEqual([]);
-         expect(warn).toHaveBeenCalledWith(
-             'Title matching on this device failed:',
-             expect.objectContaining({ message: 'gone' })
-diff --git a/libs/services/src/lib/catalog-title-match.service.ts b/libs/services/src/lib/catalog-title-match.service.ts
-index 5ac1e659e..70f29727c 100644
---- a/libs/services/src/lib/catalog-title-match.service.ts
-+++ b/libs/services/src/lib/catalog-title-match.service.ts
-@@ -228,16 +228,7 @@ export class CatalogTitleMatchService {
-         return hasWorker() || (local !== null && local.isAvailable());
-     }
+                 expect(titles()).toEqual(['Recent 93', 'Channel One']);
+                 expect(service.globalRecentVodItems()).toEqual([]);
+-                expect(watched()).toEqual(['Recent 91', 'Recent 92']);
+                 expect(
+                     xtreamDataSourceMock.removeRecentItem
+                 ).not.toHaveBeenCalled();
+@@ -4412,8 +4408,6 @@ describe('DashboardDataService', () => {
+                     await restart();
  
--    /** The rows found; a lookup that failed answers none too. */
-     async matchTitles(titles: string[]): Promise<CatalogTitleMatch[]> {
--        return (await this.lookUpTitles(titles)) ?? [];
--    }
--
+                     expect(titles()).toEqual(['Recent 93', 'Channel One']);
+-                    // Hidden here or by the phone, they stay watched.
+-                    expect(watched()).toEqual(['Recent 91', 'Recent 92']);
+                 });
+ 
+                 // The old Aurora's « il revient ici dès que tu le relis ».
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index 58e07d02e..6290bb0cc 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -468,22 +468,6 @@ export class DashboardDataService {
+         )
+     );
+ 
 -    /**
--     * As `matchTitles`, but `null` when the library could not be read: that
--     * says nothing of what it holds, and the caller may ask again.
+-     * The films and series watched, those « Vider » took off the Home page
+-     * included, here or on the phone: the history still has them, and they
+-     * go on seeding « Parce que tu as regardé… » (Hugo, 18 Nov 2026 at
+-     * 02:23: « les trucs dans reprendre ne doit pas faire disparaitre la
+-     * 4eme categorie »).
 -     */
--    async lookUpTitles(titles: string[]): Promise<CatalogTitleMatch[] | null> {
-         if (!this.isAvailable || titles.length === 0) {
-             return [];
-         }
-@@ -255,8 +246,9 @@ export class CatalogTitleMatchService {
-             try {
-                 return await local.match(unique);
-             } catch (error) {
-+                // As the worker's: an empty answer is a failed lookup.
-                 console.warn('Title matching on this device failed:', error);
--                return null;
-+                return [];
-             }
-         }
-         const matches: CatalogTitleMatch[] = [];
-@@ -272,9 +264,10 @@ export class CatalogTitleMatchService {
-                     ))
-                 );
-             } catch (error) {
--                // All or nothing, as with one request.
-+                // All or nothing, as with one request: callers treat an
-+                // empty answer as a failed lookup they may run again.
-                 console.warn('Cross-playlist title matching failed:', error);
--                return null;
-+                return [];
-             }
-         }
-         return matches;
+-    readonly watchedVodItems = computed<GlobalRecentItem[]>(() =>
+-        withoutForeignLanguageTitles(
+-            this.allGlobalRecentItems(),
+-            this.frenchContentOnly(),
+-            (item) => item.title,
+-            this.isHeardFrench
+-        ).filter((item) => item.type === 'movie' || item.type === 'series')
+-    );
+-
+     readonly globalRecentLiveItems = computed<GlobalRecentItem[]>(() =>
+         this.globalRecentItems().filter((item) => item.type === 'live')
+     );
 diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
-index 5aafa9a8c..2382d886e 100644
+index 2382d886e..60ddb33be 100644
 --- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
 +++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
-@@ -131,7 +131,7 @@ describe('DashboardRecommendationsService', () => {
-                     provide: CatalogTitleMatchService,
-                     useValue: {
-                         isAvailable: options.matchingAvailable ?? true,
--                        lookUpTitles: matchTitles,
-+                        matchTitles,
-                     },
-                 },
+@@ -137,7 +137,7 @@ describe('DashboardRecommendationsService', () => {
                  {
-@@ -230,8 +230,7 @@ describe('DashboardRecommendationsService', () => {
-         );
-         const service = createService();
- 
--        // Every seed answered: too few cards is a verdict, not a failure.
--        await expect(service.load()).resolves.toBeUndefined();
-+        await service.load();
-         expect(service.items()).toEqual([]);
-         expect(service.seedTitles()).toEqual([]);
- 
-@@ -790,28 +789,19 @@ describe('DashboardRecommendationsService', () => {
-         const first = service.load();
-         recentVod = [{ title: 'Heat', type: 'movie' }];
-         recentAll = [...recentVod];
--        const asked = service.load(); // one runs: it must queue
-+        await service.load(); // dropped by the loading guard — must queue
- 
-         resolveFirst({
-             recommendations: {
-                 results: recTitles.map((title, i) => rec(100 + i, title)),
-             },
+                     provide: DashboardDataService,
+                     useValue: {
+-                        watchedVodItems: () => recentVod,
++                        globalRecentVodItems: () => recentVod,
+                         globalRecentItems: () => recentAll,
+                         globalFavoriteItems: () => favorites,
+                         playlists: () => playlists,
+@@ -570,31 +570,6 @@ describe('DashboardRecommendationsService', () => {
+             expect(enrichMovie).toHaveBeenCalledWith(
+                 expect.objectContaining({ title: 'The Matrix' })
+             );
+-
+-            // The copy never reached the disk, or « Vider » was the phone's:
+-            // the history still has them, and the Home page shows none
+-            // (5-ESSAI-RECOMMANDATIONS-120-A-DEUX-INSTABLE-F3).
+-            TestBed.resetTestingModule();
+-            localStorage.clear();
+-            recentVod = [
+-                matrix,
+-                { title: 'Inception', type: 'movie', viewed_at: '2026-11-17' },
+-            ];
+-            const again = createService();
+-            await again.load();
+-
+-            expect(again.seedTitles()).toEqual(['The Matrix']);
+-            expect(again.items()).toHaveLength(recTitles.length - 1);
+-            expect(again.items().map((item) => item.title)).not.toContain(
+-                'Inception'
+-            );
+-
+-            // « Vider » here keeps a copy of what the history still has:
+-            // nothing changed for the rail, nothing is looked up again.
+-            const lookUps = matchTitles.mock.calls.length;
+-            again.keepAsSeeds([matrix]);
+-            await again.load();
+-            expect(matchTitles).toHaveBeenCalledTimes(lookUps);
          });
--        // Both resolve only after the queued re-run completes.
--        await Promise.all([first, asked]);
-+        await first; // resolves only after the queued re-run completes
  
-         expect(enrichMovie).toHaveBeenCalledTimes(2);
-         expect(enrichMovie.mock.calls[1][0]).toEqual(
-             expect.objectContaining({ title: 'Heat' })
-         );
--
--        // The Home left, then opened again while it runs: the page now open
--        // is told that it failed, as the one left is.
--        enrichMovie.mockResolvedValue(null);
--        recentVod = [{ title: 'Alien', type: 'movie' }];
--        await expect(
--            Promise.all([service.load(), service.load()])
--        ).resolves.toEqual(['failed', 'failed']);
-     });
- 
-     it('recovers a previously successful input set after a hidden interlude', async () => {
-@@ -997,7 +987,7 @@ describe('DashboardRecommendationsService', () => {
-         expect(titles).not.toContain('Слышь, смотрел?');
-     });
- 
--    it('keeps the rail when a refresh cannot reach TMDB or read the library, and says it failed', async () => {
-+    it('keeps the rail when a refresh cannot reach TMDB', async () => {
-         const service = createService();
- 
-         await service.load();
-@@ -1007,21 +997,10 @@ describe('DashboardRecommendationsService', () => {
-         // that there is nothing to recommend.
-         recentVod = [{ title: 'Heat', type: 'movie' }];
-         recentAll = [...recentVod];
--        enrichMovie.mockResolvedValueOnce(null);
--        await expect(service.load()).resolves.toBe('failed');
--        expect(service.items()).toHaveLength(recTitles.length);
-+        enrichMovie.mockResolvedValue(null);
-+        await service.load();
- 
--        // Nor is a library that could not be read: before, it emptied the
--        // rail until the next visit to the Home.
--        matchTitles.mockResolvedValueOnce(null);
--        const retry = service.load(true);
--        expect(service.loading()).toBe(false);
--        await expect(retry).resolves.toBe('failed');
-         expect(service.items()).toHaveLength(recTitles.length);
--        expect(service.seedTitles()).toEqual(['The Matrix']);
--
--        await expect(service.load(true)).resolves.toBeUndefined();
--        expect(service.seedTitles()).toEqual(['Heat']);
-     });
- 
-     it('drops a since-favorited card even when the refresh fails', async () => {
-@@ -1327,13 +1306,6 @@ describe('DashboardRecommendationsService', () => {
- 
-         await service.load();
-         expect(enrichMovie.mock.calls.length).toBeGreaterThan(callsAfterFirst);
--
--        // Too few cards without its answer: no verdict, the open Home asks
--        // again.
--        matchTitles.mockImplementationOnce(async (titles: string[]) =>
--            titles.slice(0, 4).map((title) => match(title))
--        );
--        await expect(service.load()).resolves.toBe('failed');
-     });
- 
-     it('retries on the next visit when no seed resolved', async () => {
+         it('stay watched: the rail never recommends them', async () => {
 diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
-index bbeaf9e2b..cac8741ea 100644
+index cac8741ea..37a1952a7 100644
 --- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
 +++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
-@@ -11,16 +11,11 @@ import {
- import { DashboardDataService } from './dashboard-data.service';
- import { hiddenTitleLookup } from './dashboard-hidden-titles.util';
- import { libraryRevision } from './dashboard-library-revision';
--import {
--    DashboardKeptSeed,
--    mostRecentSeeds,
--    readKeptSeeds,
--    toKeptSeed,
--    writeKeptSeeds,
--} from './dashboard-kept-seeds.util';
-+import { toDateTimestamp } from './dashboard-mappers';
- import {
-     DashboardTmdbLookupItem,
-     buildDashboardTmdbAttempts,
-+    dashboardTmdbLookupKey,
- } from './dashboard-tmdb-lookup.util';
- import {
-     ExclusionIndex,
-@@ -33,9 +28,6 @@ import {
-     trustedReleaseYear,
- } from './dashboard-recommendations.util';
- 
--export { DASHBOARD_KEPT_SEEDS_STORAGE_KEY } from './dashboard-kept-seeds.util';
--export type { DashboardKeptSeed } from './dashboard-kept-seeds.util';
--
- interface LoadedRecommendations {
-     candidates: readonly RecommendationCandidate[];
-     matches: readonly CatalogTitleMatch[];
-@@ -54,8 +46,87 @@ interface SeedRecommendations {
-  * two cards reads worse than no rail.
-  */
- export const MIN_RECOMMENDATION_MATCHES = 5;
-+const MAX_SEEDS = 3;
- const MAX_ITEMS = 18;
- 
-+/** Where the titles taken out of « Reprendre » stay seeds, across launches. */
-+export const DASHBOARD_KEPT_SEEDS_STORAGE_KEY = 'aurora:dashboard-kept-seeds';
-+
-+/**
-+ * A title taken out of « Reprendre », with when it was last watched, and its
-+ * account and id: a foreign title the listening heard in French stays a seed
-+ * (C142 a). A seed kept before 26 Nov 2026 has neither: hidden, as it was.
-+ */
-+export type DashboardKeptSeed = DashboardTmdbLookupItem & {
-+    readonly viewed_at?: unknown;
-+    readonly playlist_id?: string;
-+    readonly xtream_id?: string | number;
-+};
-+
-+/**
-+ * The seeds among `items`, most recently watched first (a stable sort: the
-+ * history's own order among equal dates), one per TMDB lookup.
-+ */
-+function mostRecentSeeds<T extends DashboardKeptSeed>(
-+    items: readonly T[]
-+): T[] {
-+    const seeds: T[] = [];
-+    const seen = new Set<string>();
-+    const byDate = [...items].sort(
-+        (a, b) => toDateTimestamp(b.viewed_at) - toDateTimestamp(a.viewed_at)
-+    );
-+    for (const item of byDate) {
-+        if (buildDashboardTmdbAttempts(item).length === 0) {
-+            continue;
-+        }
-+        const key = dashboardTmdbLookupKey(item);
-+        if (seen.has(key)) {
-+            continue;
-+        }
-+        seen.add(key);
-+        seeds.push(item);
-+        if (seeds.length === MAX_SEEDS) {
-+            break;
-+        }
-+    }
-+    return seeds;
-+}
-+
-+/** What a kept seed needs for its lookup, and nothing of the row besides. */
-+function toKeptSeed(item: DashboardKeptSeed): DashboardKeptSeed {
-+    return {
-+        title: item.title,
-+        type: item.type,
-+        source: item.source,
-+        tmdb_id: item.tmdb_id,
-+        release_year: item.release_year,
-+        original_title: item.original_title,
-+        stalker_item: item.stalker_item,
-+        viewed_at: item.viewed_at,
-+        playlist_id: item.playlist_id,
-+        xtream_id: item.xtream_id,
-+    };
-+}
-+
-+function readKeptSeeds(): DashboardKeptSeed[] {
-+    try {
-+        const stored: unknown = JSON.parse(
-+            localStorage.getItem(DASHBOARD_KEPT_SEEDS_STORAGE_KEY) ?? '[]'
-+        );
-+        return Array.isArray(stored)
-+            ? stored.filter(
-+                  (seed): seed is DashboardKeptSeed =>
-+                      typeof seed === 'object' &&
-+                      seed !== null &&
-+                      typeof (seed as DashboardKeptSeed).title === 'string' &&
-+                      typeof (seed as DashboardKeptSeed).type === 'string'
-+              )
-+            : [];
-+    } catch {
-+        return [];
-+    }
-+}
-+
- /**
-  * "Because you watched" dashboard rail data. TMDB has no account-free
-  * "recommendations for you" endpoint, so the rail is seeded from the
-@@ -71,8 +142,7 @@ const MAX_ITEMS = 18;
-  * A load is keyed by the seed set AND the watched/favorited exclusion set,
-  * so watching something new re-seeds the rail and favoriting a recommended
-  * title removes it on the next dashboard visit; failed loads (TMDB
-- * unreachable, the library not read) do not latch: they answer « failed »,
-- * and the open Home asks again. A load requested while one
-+ * unreachable) do not latch and retry instead. A load requested while one
-  * is in flight is queued and re-run afterwards, so a mid-flight history
-  * change cannot strand a stale rail.
-  */
-@@ -120,10 +190,8 @@ export class DashboardRecommendationsService {
-         const contributed = new Set(this.items().map((item) => item.seedTitle));
-         return this.seedOrder().filter((title) => contributed.has(title));
-     });
--    /** A first load runs: its waiting row may show (never for a retry). */
-     readonly loading = signal(false);
- 
--    private running: Promise<void | 'failed'> | null = null;
-     private loadedKey: string | null = null;
-     private rerunQueued = false;
-     /** Titles taken out of « Reprendre », still seeds; most recent first. */
-@@ -160,7 +228,14 @@ export class DashboardRecommendationsService {
- 
-     private saveKeptSeeds(kept: DashboardKeptSeed[]): void {
-         this.keptSeeds = kept;
--        writeKeptSeeds(kept);
-+        try {
-+            localStorage.setItem(
-+                DASHBOARD_KEPT_SEEDS_STORAGE_KEY,
-+                JSON.stringify(kept)
-+            );
-+        } catch {
-+            // No storage: they stay seeds for this launch only.
-+        }
-     }
- 
-     /** The kept seeds « Show French content only » lets through. */
-@@ -179,33 +254,14 @@ export class DashboardRecommendationsService {
-         return this.enrichment.isEnabled() && this.titleMatch.isAvailable;
-     }
- 
--    load(retry = false): Promise<void | 'failed'> {
--        if (this.running) {
-+    async load(): Promise<void> {
-+        if (!this.isAvailable) {
-+            return;
-+        }
-+        if (this.loading()) {
-             // Re-run after the active load settles — its result may be for
--            // a seed/exclusion set that just went stale. Who asks now (the
--            // Home left, then opened again) gets that run's answer.
-+            // a seed/exclusion set that just went stale.
-             this.rerunQueued = true;
--            return this.running;
--        }
--        this.running = this.loadUntilCurrent(retry);
--        return this.running;
--    }
--
--    private async loadUntilCurrent(retry: boolean): Promise<void | 'failed'> {
--        try {
--            let answer = await this.loadOnce(retry);
--            while (this.rerunQueued) {
--                this.rerunQueued = false;
--                answer = await this.loadOnce(false);
--            }
--            return answer;
--        } finally {
--            this.running = null;
--        }
--    }
--
--    private async loadOnce(retry: boolean): Promise<void | 'failed'> {
--        if (!this.isAvailable) {
-             return;
-         }
-         const seeds = this.selectSeeds();
-@@ -234,41 +290,31 @@ export class DashboardRecommendationsService {
-             return;
-         }
- 
--        this.loading.set(!retry);
--        let read = false;
-+        this.loading.set(true);
-         try {
-             const perSeed = await Promise.all(
-                 seeds.map((seed) => this.recommendationsForSeed(seed))
-             );
--            const load = perSeed.some((seed) => seed.resolved)
--                ? await this.attachMatches(
--                      this.mergeCandidates(
--                          perSeed.map((seed) => seed.entries),
--                          excluded
--                      )
--                  )
--                : null;
--            // No seed resolved (TMDB is likely unreachable or every lookup
--            // missed), or the library could not be read. Do NOT latch —
--            // the open Home and its next visit ask again —
-+            // No seed resolved: TMDB is likely unreachable or every lookup
-+            // missed. Do NOT latch — the next dashboard visit retries —
-             // and do NOT blank the rail either: a failed refresh is not a
-             // verdict that there is nothing to recommend, and removing
-             // still-valid cards is the worse answer for an offline user.
-             // Only the cards the user has meanwhile watched or favorited
-             // are dropped, since those the failure cannot excuse.
--            if (!load) {
-+            if (!perSeed.some((seed) => seed.resolved)) {
-                 this.dropExcludedCards(excluded);
-             } else {
-+                const candidates = this.mergeCandidates(
-+                    perSeed.map((seed) => seed.entries),
-+                    excluded
-+                );
-+                const load = await this.attachMatches(candidates);
-                 const matched = buildRecommendationItems(
-                     load.candidates,
-                     load.matches,
-                     MAX_ITEMS
-                 );
--                // Too few cards while a seed has no answer: that seed may
--                // hold the others, so it is no verdict either.
--                read =
--                    matched.length >= MIN_RECOMMENDATION_MATCHES ||
--                    perSeed.every((seed) => seed.resolved);
-                 if (matched.length >= MIN_RECOMMENDATION_MATCHES) {
-                     this.loaded.set(load);
-                     this.seedOrder.set(perSeed.map((seed) => seed.seedTitle));
-@@ -286,8 +332,12 @@ export class DashboardRecommendationsService {
-                         : null;
-                 } else {
-                     // Below the threshold the rail is hidden — and NOT
--                    // latched: the next visit re-runs it, cheaply (cached
--                    // enrichment + one batched lookup).
-+                    // latched: an empty match result is indistinguishable
-+                    // from a transient worker failure at this layer
-+                    // (matchTitles maps failures to []), and re-running is
-+                    // cheap (cached enrichment + one batched `matchTitles`
-+                    // call).
-+                    // Mirrors the trending rail's retry-on-empty semantics.
-                     // The PREVIOUS key must reset too: it described the
-                     // rail that was just cleared, and returning to those
-                     // exact inputs (say, un-favoriting again) would
-@@ -302,7 +352,11 @@ export class DashboardRecommendationsService {
-         } finally {
-             this.loading.set(false);
-         }
--        return read ? undefined : 'failed';
-+
-+        if (this.rerunQueued) {
-+            this.rerunQueued = false;
-+            await this.load();
-+        }
-     }
+@@ -201,9 +201,7 @@ export class DashboardRecommendationsService {
+      * « Retirer » or « Tout retirer » of « Reprendre » takes titles out of
+      * the history, which seeds this rail, and emptying « Reprendre » made it
+      * go (Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas
+-     * faire disparaitre la 4eme categorie »). The history itself seeds it
+-     * with those only hidden from the Home page (`watchedVodItems`): this
+-     * copy is for those it loses. Called before the removal, it
++     * faire disparaitre la 4eme categorie »). Called before the removal, it
+      * keeps them as seeds, here and across launches: at most `MAX_SEEDS`,
+      * the most recently watched, pushed out by newer history as they would
+      * have been in it. They stay watched too: no card recommends them. A
+@@ -428,14 +426,11 @@ export class DashboardRecommendationsService {
  
      /**
-@@ -541,14 +595,13 @@ export class DashboardRecommendationsService {
-         return { exact, baseYears };
-     }
- 
--    /** Null: the library could not be read. */
-     private async attachMatches(
-         candidates: readonly RecommendationCandidate[]
--    ): Promise<LoadedRecommendations | null> {
-+    ): Promise<LoadedRecommendations> {
-         if (candidates.length === 0) {
-             return EMPTY_LOAD;
-         }
--        // Both aliases go into the ONE batched `lookUpTitles` call; the index
-+        // Both aliases go into the ONE batched `matchTitles` call; the index
-         // lookup prefers the localized form. Built with a loop rather than
-         // flatMap — the web app compiles this lib against `lib: es2018`,
-         // which predates Array.prototype.flatMap.
-@@ -559,7 +612,7 @@ export class DashboardRecommendationsService {
-                 queryTitles.push(candidate.originalTitle);
-             }
-         }
--        const matches = await this.titleMatch.lookUpTitles(queryTitles);
--        return matches && { candidates, matches };
-+        const matches = await this.titleMatch.matchTitles(queryTitles);
-+        return { candidates, matches };
-     }
- }
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts
-index 6bc021b02..309ff26ed 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts
-@@ -71,7 +71,7 @@ describe('DashboardTrendingService', () => {
-                     provide: CatalogTitleMatchService,
-                     useValue: {
-                         isAvailable: options.matchingAvailable ?? true,
--                        lookUpTitles: matchTitles,
-+                        matchTitles,
-                     },
-                 },
-                 { provide: DashboardDataService, useValue: data },
-@@ -412,25 +412,15 @@ describe('DashboardTrendingService', () => {
-         expect(service.items()).toEqual([]);
-     });
- 
--    it('says it failed and may be asked again, TMDB silent or the library not read', async () => {
-+    it('retries on the next visit when the first load came back empty', async () => {
-         getTrendingWeek.mockResolvedValueOnce([]);
-         const service = createService();
- 
--        // The Home left, then opened again while it runs: both are told.
--        await expect(
--            Promise.all([service.load(), service.load()])
--        ).resolves.toEqual(['failed', 'failed']);
--        expect(service.items()).toEqual([]);
--
--        // Before, a library not read hid the row until the app restarted.
--        matchTitles.mockResolvedValueOnce(null);
--        const retry = service.load(true);
--        expect(service.loading()).toBe(false);
--        await expect(retry).resolves.toBe('failed');
-+        await service.load();
-         expect(service.items()).toEqual([]);
- 
--        await expect(service.load(true)).resolves.toBeUndefined();
--        expect(getTrendingWeek).toHaveBeenCalledTimes(3);
-+        await service.load();
-+        expect(getTrendingWeek).toHaveBeenCalledTimes(2);
-         expect(service.items()).toHaveLength(1);
-     });
- });
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
-index ac3642613..659b2c9d4 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
-@@ -81,9 +81,7 @@ export class DashboardTrendingService {
-         }
-         return items;
-     });
--    /** A first load runs: its waiting row may show (never for a retry). */
-     readonly loading = signal(false);
--    private running: Promise<void | 'failed'> | null = null;
- 
-     /** The `libraryRevision` the matches were read under. */
-     private loadedRevision: string | null = null;
-@@ -97,66 +95,45 @@ export class DashboardTrendingService {
-      * French content only" changes: the library matches were read under
-      * the other value (the trending list itself is cached for a day); in
-      * the phone app, also each time it kept new lists (3.51).
--     * Empty or failed loads (TMDB temporarily unreachable, the library not
--     * read) do NOT latch, so the rail is not hidden until an app restart:
--     * they answer « failed », and the open Home asks again (a `retry`), as
--     * the next visit does.
-+     * Empty or failed loads (TMDB temporarily unreachable) do NOT latch, so
-+     * the next dashboard visit retries instead of hiding the rail until an
-+     * app restart.
+      * Most recent distinct watched VOD/series usable as TMDB lookups: the
+-     * history's, on the Home page or not, and those taken out of
+-     * « Reprendre » (`keepAsSeeds`). Before, only those the Home page shows:
+-     * « Vider » on the phone took this rail off the PC, and so did a copy
+-     * not yet on the disk when Aurora ended.
++     * history's, and those taken out of « Reprendre » (`keepAsSeeds`).
       */
--    load(retry = false): Promise<void | 'failed'> {
--        // Asked while it runs (the Home left, then opened again): the same
--        // answer, so the page now open knows when it failed.
--        this.running ??= this.loadUntilCurrent(retry);
--        return this.running;
--    }
--
--    private async loadUntilCurrent(retry: boolean): Promise<void | 'failed'> {
--        try {
--            let revision = libraryRevision();
--            let answer = await this.loadOnce(revision, retry);
--            // It changed while this load ran: its matches are stale.
--            while (
--                this.loadedRevision === revision &&
--                libraryRevision() !== revision
--            ) {
--                revision = libraryRevision();
--                answer = await this.loadOnce(revision, false);
--            }
--            return answer;
--        } finally {
--            this.running = null;
--        }
--    }
--
--    private async loadOnce(
--        revision: string,
--        retry: boolean
--    ): Promise<void | 'failed'> {
--        if (this.loadedRevision === revision || !this.isAvailable) {
-+    async load(): Promise<void> {
-+        const revision = libraryRevision();
-+        if (
-+            this.loadedRevision === revision ||
-+            this.loading() ||
-+            !this.isAvailable
-+        ) {
-             return;
-         }
--        this.loading.set(!retry);
-+        this.loading.set(true);
- 
--        let read = false;
-         try {
-             const entries =
-                 await this.enrichment.getTrendingWeek(TRENDING_SEARCHED);
--            const matches =
--                entries.length > 0
--                    ? await this.titleMatch.lookUpTitles(
--                          matchQueryTitles(entries)
--                      )
--                    : null;
--            if (matches) {
--                this.loaded.set({ entries, matches });
--                this.loadedRevision = revision;
--                read = true;
-+            if (entries.length === 0) {
-+                return;
-             }
-+
-+            const matches = await this.titleMatch.matchTitles(
-+                matchQueryTitles(entries)
-+            );
-+            this.loaded.set({ entries, matches });
-+            this.loadedRevision = revision;
-         } catch (error) {
-             console.warn('Dashboard trending load failed:', error);
-         } finally {
-             this.loading.set(false);
-         }
--        return read ? undefined : 'failed';
-+        // It changed while this load ran: its matches are stale.
-+        if (
-+            this.loadedRevision === revision &&
-+            libraryRevision() !== revision
-+        ) {
-+            void this.load();
-+        }
+     private selectSeeds(): DashboardTmdbLookupItem[] {
+         return mostRecentSeeds<DashboardKeptSeed>([
+-            ...this.data.watchedVodItems(),
++            ...this.data.globalRecentVodItems(),
+             ...this.visibleKeptSeeds(),
+         ]);
      }
- }
+@@ -585,10 +580,7 @@ export class DashboardRecommendationsService {
+             }
+         };
  
+-        new Set([
+-            ...this.data.globalRecentItems(),
+-            ...this.data.watchedVodItems(),
+-        ]).forEach(add);
++        this.data.globalRecentItems().forEach(add);
+         this.data.globalFavoriteItems().forEach(add);
+         // Taken out of « Reprendre », still watched.
+         this.visibleKeptSeeds().forEach(add);
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts
+index ce169df22..20a503142 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts
+@@ -177,8 +177,7 @@ export function isExcludedCandidate(
+  * favoriting a recommended title (or new watch history that does not
+  * change the top seeds) still invalidates the latch and re-filters the
+  * rail; including the catalog means imports and deletions re-run the
+- * matching. A year counts once: a title both in the history and kept by
+- * « Vider » excludes nothing more, and asks for no new matching.
++ * matching.
+  */
+ export function buildLoadKey(
+     seeds: readonly DashboardTmdbLookupItem[],
+@@ -191,7 +190,7 @@ export function buildLoadKey(
+         [...entries]
+             .map(
+                 ([key, years]) =>
+-                    `${key}=${[...new Set(years)]
++                    `${key}=${[...years]
+                         .map((year) => year ?? '?')
+                         .sort()
+                         .join('/')}`
 diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
-index a048da685..703024b69 100644
+index 611ac4f88..f999b7d84 100644
 --- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
 +++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
-@@ -4,10 +4,7 @@ import {
-     signal,
- } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
--import {
--    announceContentLanguageChange,
--    NetworkStatusService,
--} from '@iptvnator/services';
-+import { announceContentLanguageChange } from '@iptvnator/services';
- import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
- import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
- import {
-@@ -105,9 +102,8 @@ function connect() {
-         /** TMDB and the title matching (the phone's: its PC's relay). */
-         available: signal(true),
-     };
--    const answers = (): Promise<void | 'failed'> => Promise.resolve();
--    const trendingLoad = jest.fn(answers);
--    const recommendationsLoad = jest.fn(answers);
-+    const trendingLoad = jest.fn(() => Promise.resolve());
-+    const recommendationsLoad = jest.fn(() => Promise.resolve());
-     const host: DashboardTmdbRailsHost = {
-         dashboardRails: () => ({
-             tmdbTrending: state.trending(),
-@@ -240,76 +236,6 @@ describe('connectDashboardTmdbRails', () => {
-         expect(trendingLoad).toHaveBeenCalledTimes(1);
-         expect(recommendationsLoad).toHaveBeenCalledTimes(1);
-     });
--
--    // 5-ESSAI-RECOMMANDATIONS-120-A-DEUX-INSTABLE-F3: before, a rail whose
--    // load failed stayed away until the next visit to the Home.
--    it('asks a rail that failed again, a few times, then when the network is back, and never once he left', async () => {
--        jest.useFakeTimers();
--        const online = signal(true);
--        TestBed.configureTestingModule({
--            providers: [
--                {
--                    provide: NetworkStatusService,
--                    useValue: { online, check: () => online() },
--                },
--            ],
--        });
--        try {
--            const { state, trendingLoad, recommendationsLoad, injector } =
--                connect();
--            trendingLoad.mockResolvedValueOnce('failed');
--            recommendationsLoad.mockResolvedValue('failed');
--            state.favoritesLoaded.set(true);
--            state.continueWatchingSettled.set(true);
--            TestBed.tick();
--
--            await jest.advanceTimersByTimeAsync(2_000);
--            // Asked again quietly: a retry draws no waiting row.
--            expect(recommendationsLoad.mock.calls).toEqual([[false], [true]]);
--            expect(trendingLoad).toHaveBeenCalledTimes(2);
--            await jest.advanceTimersByTimeAsync(10_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(3);
--            await jest.advanceTimersByTimeAsync(600_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(4);
--
--            online.set(false);
--            TestBed.tick();
--            await jest.advanceTimersByTimeAsync(600_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(4);
--            online.set(true);
--            TestBed.tick();
--            await jest.advanceTimersByTimeAsync(0);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(5);
--
--            // Still no network after the last try: every minute, as Chromium
--            // can miss « online ».
--            online.set(false);
--            TestBed.tick();
--            await jest.advanceTimersByTimeAsync(72_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(8);
--            await jest.advanceTimersByTimeAsync(120_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(10);
--            // The one that answered is left alone throughout.
--            expect(trendingLoad).toHaveBeenCalledTimes(2);
--
--            // Left with one row loading and the other about to be asked.
--            let tell!: (answer: 'failed') => void;
--            trendingLoad.mockReturnValueOnce(
--                new Promise((done) => (tell = done))
--            );
--            announceContentLanguageChange();
--            TestBed.tick();
--            await jest.advanceTimersByTimeAsync(0);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(11);
--            injector.destroy();
--            tell('failed');
--            await jest.advanceTimersByTimeAsync(600_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(11);
--            expect(trendingLoad).toHaveBeenCalledTimes(3);
--        } finally {
--            jest.useRealTimers();
--        }
--    });
- });
- 
- // Idea 77 (IDEES-DEC-2026.md:806): « Cette semaine dans tes séries ».
+@@ -113,8 +113,7 @@ function connect() {
+         data: {
+             globalFavoritesLoaded: () => state.favoritesLoaded(),
+             continueWatchingSettled: () => state.continueWatchingSettled(),
+-            globalRecentVodItems: () => [],
+-            watchedVodItems: () => state.recentVod(),
++            globalRecentVodItems: () => state.recentVod(),
+             globalFavoriteItems: () => [],
+             playlists: () => [],
+         },
+@@ -300,7 +299,6 @@ describe('injectDashboardUpcoming', () => {
+                     globalFavoritesLoaded: () => loaded(),
+                     continueWatchingSettled: () => settled(),
+                     globalRecentVodItems: () => recentVod(),
+-                    watchedVodItems: () => [],
+                     globalFavoriteItems: () => [],
+                     playlists: () => [],
+                 },
 diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
-index ab26f68b8..e59499f77 100644
+index edc4a7bd3..5b110f467 100644
 --- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
 +++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
-@@ -1,5 +1,5 @@
--import { DestroyRef, effect, inject, untracked } from '@angular/core';
--import { HeardFrenchTitles, NetworkStatusService } from '@iptvnator/services';
-+import { effect, inject, untracked } from '@angular/core';
-+import { HeardFrenchTitles } from '@iptvnator/services';
- import type {
-     CatalogTitleMatch,
-     DashboardRailsSettings,
-@@ -77,9 +77,6 @@ export function dashboardTmdbCardSubtitle(
-     return (showAccount && playlistDisplayLabel(playlistName)) || undefined;
- }
- 
--/** Loads a rail; « failed »: TMDB or the library could not be read. */
--type LoadTmdbRail = (retry?: boolean) => Promise<void | 'failed'>;
--
- /**
-  * What the TMDB rails' loading reads from the dashboard; the rails
-  * component satisfies it structurally, so the gate and its effects live
-@@ -103,11 +100,11 @@ export interface DashboardTmdbRailsHost {
-      * PC's, known once the relay answered (3R-TEL-ACCUEIL-TMDB-F5).
-      */
-     readonly trendingService: {
--        readonly load: LoadTmdbRail;
-+        load(): Promise<void>;
-         readonly isAvailable: boolean;
+@@ -91,10 +91,7 @@ export interface DashboardTmdbRailsHost {
+     readonly data: {
+         readonly globalFavoritesLoaded: () => boolean;
+         readonly continueWatchingSettled: () => boolean;
+-        /** « Cette semaine dans tes séries »'s: what the Home page shows. */
+         readonly globalRecentVodItems: () => unknown;
+-        /** The recommendations' seeds: those hidden from the Home page too. */
+-        readonly watchedVodItems: () => unknown;
+         readonly globalFavoriteItems: () => unknown;
+         readonly playlists: () => unknown;
      };
-     readonly recommendationsService: {
--        readonly load: LoadTmdbRail;
-+        load(): Promise<void>;
-         readonly isAvailable: boolean;
-     };
- }
-@@ -132,62 +129,9 @@ export function shouldLoadTmdbRail(
-     );
- }
- 
--/** When a rail whose load failed is asked again, the Home still open. */
--const TMDB_RAIL_RETRY_MS: readonly number[] = [2_000, 10_000, 60_000];
--/** Then, as long as the device says it has no network. */
--const TMDB_RAIL_OFFLINE_RETRY_MS = 60_000;
--
--/**
-- * A rail's load, asked again by itself when it failed: a connection not back
-- * yet (the PC just woken), the database busy. Before, the row stayed away
-- * until the next visit to the Home. A few times only — a title TMDB does not
-- * know fails each time —, then once more whenever the network comes back:
-- * each failure reads the network itself, as Chromium does not always send
-- * « online » (`NetworkStatusService.check`).
-- */
--function injectTmdbRailLoad(load: LoadTmdbRail): () => void {
--    const network = inject(NetworkStatusService);
--    let timer: ReturnType<typeof setTimeout> | undefined;
--    let tries = 0;
--    let failed = false;
--    let left = false;
--    const ask = async (retry: boolean): Promise<void> => {
--        clearTimeout(timer);
--        failed = (await load(retry)) === 'failed';
--        if (!failed || left) return;
--        const online = network.check();
--        const wait =
--            TMDB_RAIL_RETRY_MS[tries] ??
--            (online ? undefined : TMDB_RAIL_OFFLINE_RETRY_MS);
--        if (wait === undefined) return;
--        tries++;
--        clearTimeout(timer);
--        timer = setTimeout(() => void ask(true), wait);
--    };
--    inject(DestroyRef).onDestroy(() => {
--        left = true;
--        clearTimeout(timer);
--    });
--    effect(() => {
--        if (!network.online() || !failed) return;
--        tries = 0;
--        untracked(() => void ask(true));
--    });
--    return () => {
--        tries = 0;
--        void ask(false);
--    };
--}
--
- /** Starts the TMDB rails' loads when allowed. Call from an injection context. */
- export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
-     const heardFrench = inject(HeardFrenchTitles);
--    const loadTrending = injectTmdbRailLoad((retry) =>
--        host.trendingService.load(retry)
--    );
--    const loadRecommendations = injectTmdbRailLoad((retry) =>
--        host.recommendationsService.load(retry)
--    );
-     // Trending rail: needs the TMDB opt-in and the title matching (the PC's
-     // DB worker, or a phone's kept catalogs). TMDB coming after the home's
-     // data (a phone's PC relay answering late) loads it then, not at the
-@@ -203,7 +147,7 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
-         // lists: the library matches are read again (the service keys its
-         // load by it).
-         libraryRevision();
--        untracked(loadTrending);
-+        untracked(() => void host.trendingService.load());
-     });
- 
-     // Recommendations rail: same gating as trending, plus tracked reads of
-@@ -230,6 +174,6 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
-         // so does what the library matches were read under
-         host.languageTick();
-         libraryRevision();
--        untracked(loadRecommendations);
-+        untracked(() => void host.recommendationsService.load());
-     });
- }
+@@ -168,7 +165,7 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
+         ) {
+             return;
+         }
+-        host.data.watchedVodItems();
++        host.data.globalRecentVodItems();
+         host.data.globalFavoriteItems();
+         host.data.playlists();
+         // A kept seed heard in French counts once its account is read (C142 a).

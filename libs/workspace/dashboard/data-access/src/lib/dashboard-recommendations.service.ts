@@ -11,16 +11,11 @@ import {
 import { DashboardDataService } from './dashboard-data.service';
 import { hiddenTitleLookup } from './dashboard-hidden-titles.util';
 import { libraryRevision } from './dashboard-library-revision';
-import {
-    DashboardKeptSeed,
-    mostRecentSeeds,
-    readKeptSeeds,
-    toKeptSeed,
-    writeKeptSeeds,
-} from './dashboard-kept-seeds.util';
+import { toDateTimestamp } from './dashboard-mappers';
 import {
     DashboardTmdbLookupItem,
     buildDashboardTmdbAttempts,
+    dashboardTmdbLookupKey,
 } from './dashboard-tmdb-lookup.util';
 import {
     ExclusionIndex,
@@ -32,9 +27,6 @@ import {
     toCandidates,
     trustedReleaseYear,
 } from './dashboard-recommendations.util';
-
-export { DASHBOARD_KEPT_SEEDS_STORAGE_KEY } from './dashboard-kept-seeds.util';
-export type { DashboardKeptSeed } from './dashboard-kept-seeds.util';
 
 interface LoadedRecommendations {
     candidates: readonly RecommendationCandidate[];
@@ -54,7 +46,86 @@ interface SeedRecommendations {
  * two cards reads worse than no rail.
  */
 export const MIN_RECOMMENDATION_MATCHES = 5;
+const MAX_SEEDS = 3;
 const MAX_ITEMS = 18;
+
+/** Where the titles taken out of « Reprendre » stay seeds, across launches. */
+export const DASHBOARD_KEPT_SEEDS_STORAGE_KEY = 'aurora:dashboard-kept-seeds';
+
+/**
+ * A title taken out of « Reprendre », with when it was last watched, and its
+ * account and id: a foreign title the listening heard in French stays a seed
+ * (C142 a). A seed kept before 26 Nov 2026 has neither: hidden, as it was.
+ */
+export type DashboardKeptSeed = DashboardTmdbLookupItem & {
+    readonly viewed_at?: unknown;
+    readonly playlist_id?: string;
+    readonly xtream_id?: string | number;
+};
+
+/**
+ * The seeds among `items`, most recently watched first (a stable sort: the
+ * history's own order among equal dates), one per TMDB lookup.
+ */
+function mostRecentSeeds<T extends DashboardKeptSeed>(
+    items: readonly T[]
+): T[] {
+    const seeds: T[] = [];
+    const seen = new Set<string>();
+    const byDate = [...items].sort(
+        (a, b) => toDateTimestamp(b.viewed_at) - toDateTimestamp(a.viewed_at)
+    );
+    for (const item of byDate) {
+        if (buildDashboardTmdbAttempts(item).length === 0) {
+            continue;
+        }
+        const key = dashboardTmdbLookupKey(item);
+        if (seen.has(key)) {
+            continue;
+        }
+        seen.add(key);
+        seeds.push(item);
+        if (seeds.length === MAX_SEEDS) {
+            break;
+        }
+    }
+    return seeds;
+}
+
+/** What a kept seed needs for its lookup, and nothing of the row besides. */
+function toKeptSeed(item: DashboardKeptSeed): DashboardKeptSeed {
+    return {
+        title: item.title,
+        type: item.type,
+        source: item.source,
+        tmdb_id: item.tmdb_id,
+        release_year: item.release_year,
+        original_title: item.original_title,
+        stalker_item: item.stalker_item,
+        viewed_at: item.viewed_at,
+        playlist_id: item.playlist_id,
+        xtream_id: item.xtream_id,
+    };
+}
+
+function readKeptSeeds(): DashboardKeptSeed[] {
+    try {
+        const stored: unknown = JSON.parse(
+            localStorage.getItem(DASHBOARD_KEPT_SEEDS_STORAGE_KEY) ?? '[]'
+        );
+        return Array.isArray(stored)
+            ? stored.filter(
+                  (seed): seed is DashboardKeptSeed =>
+                      typeof seed === 'object' &&
+                      seed !== null &&
+                      typeof (seed as DashboardKeptSeed).title === 'string' &&
+                      typeof (seed as DashboardKeptSeed).type === 'string'
+              )
+            : [];
+    } catch {
+        return [];
+    }
+}
 
 /**
  * "Because you watched" dashboard rail data. TMDB has no account-free
@@ -71,8 +142,7 @@ const MAX_ITEMS = 18;
  * A load is keyed by the seed set AND the watched/favorited exclusion set,
  * so watching something new re-seeds the rail and favoriting a recommended
  * title removes it on the next dashboard visit; failed loads (TMDB
- * unreachable, the library not read) do not latch: they answer « failed »,
- * and the open Home asks again. A load requested while one
+ * unreachable) do not latch and retry instead. A load requested while one
  * is in flight is queued and re-run afterwards, so a mid-flight history
  * change cannot strand a stale rail.
  */
@@ -120,10 +190,8 @@ export class DashboardRecommendationsService {
         const contributed = new Set(this.items().map((item) => item.seedTitle));
         return this.seedOrder().filter((title) => contributed.has(title));
     });
-    /** A first load runs: its waiting row may show (never for a retry). */
     readonly loading = signal(false);
 
-    private running: Promise<void | 'failed'> | null = null;
     private loadedKey: string | null = null;
     private rerunQueued = false;
     /** Titles taken out of « Reprendre », still seeds; most recent first. */
@@ -160,7 +228,14 @@ export class DashboardRecommendationsService {
 
     private saveKeptSeeds(kept: DashboardKeptSeed[]): void {
         this.keptSeeds = kept;
-        writeKeptSeeds(kept);
+        try {
+            localStorage.setItem(
+                DASHBOARD_KEPT_SEEDS_STORAGE_KEY,
+                JSON.stringify(kept)
+            );
+        } catch {
+            // No storage: they stay seeds for this launch only.
+        }
     }
 
     /** The kept seeds « Show French content only » lets through. */
@@ -179,33 +254,14 @@ export class DashboardRecommendationsService {
         return this.enrichment.isEnabled() && this.titleMatch.isAvailable;
     }
 
-    load(retry = false): Promise<void | 'failed'> {
-        if (this.running) {
-            // Re-run after the active load settles — its result may be for
-            // a seed/exclusion set that just went stale. Who asks now (the
-            // Home left, then opened again) gets that run's answer.
-            this.rerunQueued = true;
-            return this.running;
-        }
-        this.running = this.loadUntilCurrent(retry);
-        return this.running;
-    }
-
-    private async loadUntilCurrent(retry: boolean): Promise<void | 'failed'> {
-        try {
-            let answer = await this.loadOnce(retry);
-            while (this.rerunQueued) {
-                this.rerunQueued = false;
-                answer = await this.loadOnce(false);
-            }
-            return answer;
-        } finally {
-            this.running = null;
-        }
-    }
-
-    private async loadOnce(retry: boolean): Promise<void | 'failed'> {
+    async load(): Promise<void> {
         if (!this.isAvailable) {
+            return;
+        }
+        if (this.loading()) {
+            // Re-run after the active load settles — its result may be for
+            // a seed/exclusion set that just went stale.
+            this.rerunQueued = true;
             return;
         }
         const seeds = this.selectSeeds();
@@ -234,41 +290,31 @@ export class DashboardRecommendationsService {
             return;
         }
 
-        this.loading.set(!retry);
-        let read = false;
+        this.loading.set(true);
         try {
             const perSeed = await Promise.all(
                 seeds.map((seed) => this.recommendationsForSeed(seed))
             );
-            const load = perSeed.some((seed) => seed.resolved)
-                ? await this.attachMatches(
-                      this.mergeCandidates(
-                          perSeed.map((seed) => seed.entries),
-                          excluded
-                      )
-                  )
-                : null;
-            // No seed resolved (TMDB is likely unreachable or every lookup
-            // missed), or the library could not be read. Do NOT latch —
-            // the open Home and its next visit ask again —
+            // No seed resolved: TMDB is likely unreachable or every lookup
+            // missed. Do NOT latch — the next dashboard visit retries —
             // and do NOT blank the rail either: a failed refresh is not a
             // verdict that there is nothing to recommend, and removing
             // still-valid cards is the worse answer for an offline user.
             // Only the cards the user has meanwhile watched or favorited
             // are dropped, since those the failure cannot excuse.
-            if (!load) {
+            if (!perSeed.some((seed) => seed.resolved)) {
                 this.dropExcludedCards(excluded);
             } else {
+                const candidates = this.mergeCandidates(
+                    perSeed.map((seed) => seed.entries),
+                    excluded
+                );
+                const load = await this.attachMatches(candidates);
                 const matched = buildRecommendationItems(
                     load.candidates,
                     load.matches,
                     MAX_ITEMS
                 );
-                // Too few cards while a seed has no answer: that seed may
-                // hold the others, so it is no verdict either.
-                read =
-                    matched.length >= MIN_RECOMMENDATION_MATCHES ||
-                    perSeed.every((seed) => seed.resolved);
                 if (matched.length >= MIN_RECOMMENDATION_MATCHES) {
                     this.loaded.set(load);
                     this.seedOrder.set(perSeed.map((seed) => seed.seedTitle));
@@ -286,8 +332,12 @@ export class DashboardRecommendationsService {
                         : null;
                 } else {
                     // Below the threshold the rail is hidden — and NOT
-                    // latched: the next visit re-runs it, cheaply (cached
-                    // enrichment + one batched lookup).
+                    // latched: an empty match result is indistinguishable
+                    // from a transient worker failure at this layer
+                    // (matchTitles maps failures to []), and re-running is
+                    // cheap (cached enrichment + one batched `matchTitles`
+                    // call).
+                    // Mirrors the trending rail's retry-on-empty semantics.
                     // The PREVIOUS key must reset too: it described the
                     // rail that was just cleared, and returning to those
                     // exact inputs (say, un-favoriting again) would
@@ -302,7 +352,11 @@ export class DashboardRecommendationsService {
         } finally {
             this.loading.set(false);
         }
-        return read ? undefined : 'failed';
+
+        if (this.rerunQueued) {
+            this.rerunQueued = false;
+            await this.load();
+        }
     }
 
     /**
@@ -541,14 +595,13 @@ export class DashboardRecommendationsService {
         return { exact, baseYears };
     }
 
-    /** Null: the library could not be read. */
     private async attachMatches(
         candidates: readonly RecommendationCandidate[]
-    ): Promise<LoadedRecommendations | null> {
+    ): Promise<LoadedRecommendations> {
         if (candidates.length === 0) {
             return EMPTY_LOAD;
         }
-        // Both aliases go into the ONE batched `lookUpTitles` call; the index
+        // Both aliases go into the ONE batched `matchTitles` call; the index
         // lookup prefers the localized form. Built with a loop rather than
         // flatMap — the web app compiles this lib against `lib: es2018`,
         // which predates Array.prototype.flatMap.
@@ -559,7 +612,7 @@ export class DashboardRecommendationsService {
                 queryTitles.push(candidate.originalTitle);
             }
         }
-        const matches = await this.titleMatch.lookUpTitles(queryTitles);
-        return matches && { candidates, matches };
+        const matches = await this.titleMatch.matchTitles(queryTitles);
+        return { candidates, matches };
     }
 }
