@@ -1,0 +1,24 @@
+diff --git a/apps/web-e2e/servir-construite.mjs b/apps/web-e2e/servir-construite.mjs
+--- a/apps/web-e2e/servir-construite.mjs
++++ b/apps/web-e2e/servir-construite.mjs
+@@ -3,7 +3,7 @@
+ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+ import path from 'node:path';
+ 
+-const DIST = 'dist/apps/web-e2e-statique';
++const DIST = 'dist/apps/web-e2e-liste-sans-les-caches';
+ const browser = path.join(DIST, 'browser');
+ const run = (c) => execSync(c, { stdio: 'inherit' });
+ const adresse = (f) =>
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
+@@ -224,7 +224,7 @@
+     });
+     /** The panel's screens: those the bar cannot fit, then its own. */
+     readonly panelTabs = computed(() =>
+-        this.overflowTabs().concat(this.moreTabs())
++        this.moreTabs()
+     );
+     /** Downloads went under "More": its count follows it onto the button. */
+     readonly moreDownloadsCount = computed(() =>

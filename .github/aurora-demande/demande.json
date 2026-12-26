@@ -1,15 +1,15 @@
 {
- "source": "2c56fb25411575d2fac0f5b8a34fc8f899d14c3c",
+ "source": "e3f3b51dc57635e52d55cc5eaaee6f3b42d8eb43",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "228c938855258a623a4fb9f6f7f29959b63b7529",
+ "base": "7c5589bbb294ebf911c2be7b929da74f9b8c6ffd",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1
@@ -17,83 +17,51 @@
  ],
  "fausses": [
   {
-   "id": "demi-heure-sonne",
-   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
+   "id": "liste-sans-les-caches",
+   "e2e": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "direct-actual.png",
-    "direct-diff.png"
-   ],
-   "patch": "demi-heure-sonne.patch",
-   "nom": "LE COMPTE CRÉÉ TROIS SECONDES AVANT LA DEMI-HEURE : la photo de Direct montre l’émission suivante",
+   "machine": 2,
+   "patch": "liste-sans-les-caches.patch",
+   "nom": "« ⋯ » NE LISTE PAS L’ÉCRAN CACHÉ",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-captures.e2e.ts",
-    "de": 143,
-    "a": 144
+    "fichier": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
+    "de": 200,
+    "a": 213
+   }
+  },
+  {
+   "id": "cache-le-mauvais",
+   "e2e": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3,
+   "patch": "cache-le-mauvais.patch",
+   "nom": "LA BARRE CACHE HISTORIQUE, PAS ACCUEIL",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
+    "de": 200,
+    "a": 213
    }
   }
  ],
  "petits": {
   "verts": [
-   "apps/xtream-mock-server/src/app/clock-aligned-epg.spec.ts",
-   "apps/xtream-mock-server/src/app/epg-listings.spec.ts",
-   "apps/xtream-mock-server/src/app/player-api-contract.spec.ts",
-   "apps/xtream-mock-server/src/app/server.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
   ],
   "fausses": [
    {
-    "id": "ancien-calage",
+    "id": "liste-a-l-envers-jest",
     "specs": [
-     "apps/xtream-mock-server/src/app/clock-aligned-epg.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
     ],
-    "tombe": "keeps marketing's third programme on air for a quarter of an hour, asked first at 06:59:59",
+    "tombe": "hides a tab the width cannot fit and lists it under More",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/xtream-mock-server/README.md",
-   "apps/xtream-mock-server/src/app/clock-aligned-epg.spec.ts",
-   "apps/xtream-mock-server/src/app/generators/marketing.generator.ts"
+   "apps/web-e2e/playwright.config.ts",
+   "apps/web-e2e/servir-construite.mjs"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "ligne": 203,
-   "fois": 5,
-   "workers": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "ligne": 203,
-   "fois": 5,
-   "workers": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "ligne": 203,
-   "fois": 5,
-   "workers": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4,
-   "ligne": 203,
-   "fois": 5,
-   "workers": 1
-  }
- ]
+ }
 }
