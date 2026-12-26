@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.html b/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.html
+index ba133f5f2..b4f67711e 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.html
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.html
+@@ -100,7 +100,6 @@
+                 <button
+                     type="button"
+                     class="epg-timeline__livebtn"
+-                    data-return-to-live
+                     (click)="returnToLive.emit()"
+                 >
+                     {{ 'EPG.TIMELINE.RETURN_TO_LIVE' | translate }}

@@ -446,7 +446,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
         });
 
-        it('takes the list asked as the button went down, asked only while a channel plays (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
+        it('takes the list asked as the button went down, asked only while this player is there (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
             const { HlsListAhead } =
                 await import('../web-video-support/hls-list-ahead');
             const asked: string[] = [];
@@ -474,6 +474,15 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             };
             new pLoader(MockHls.DefaultConfig).load(next);
             expect(asked).toEqual([]);
+
+            // A past programme plays, without hls.js: back to live is asked
+            // too (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5).
+            watch({
+                ...TEST_CHANNEL,
+                url: 'https://example.test/timeshift/1.ts',
+            });
+            expect(hlsInstances).toHaveLength(2);
+            expect(press()).toEqual([next.url]);
 
             close();
             expect(press()).toEqual([]);

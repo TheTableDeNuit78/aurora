@@ -1,31 +1,135 @@
 {
- "source": "c94453ddb773ae22c52c2679a67a98507eaa45f2",
+ "source": "073a91b9e7bc9da9df6fe893c0323b7ffb5a3504",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "fausses.cjs"
  ],
- "base": "399c25dc0016a4f750d12f552baff063c4d83f55",
+ "base": "816532d910dea546ab086b6cbb4887114c654375",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-mesure-chaine.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "mesures.png",
-    "details.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "f5-emission-passee-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une émission passée joue : rien n’est demandé (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-passee-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les boutons « revenir au direct » ne sont pas reconnus"
+   },
+   {
+    "id": "f5-emission-passee-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la chaîne de l’émission passée est refusée, comme en direct"
+   },
+   {
+    "id": "f5-emission-passee-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la chaîne qui joue en direct est redemandée"
+   },
+   {
+    "id": "f5-emission-passee-5",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le lecteur ne prend la liste que pendant que hls.js joue (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-passee-6",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le lecteur parti, une liste est encore demandée pour lui"
+   },
+   {
+    "id": "f5-emission-passee-7",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un lecteur parti emporte celui qui est arrivé avant son départ"
+   },
+   {
+    "id": "f5-emission-passee-8",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le bouton « revenir au direct » du lecteur ne se dit plus"
+   },
+   {
+    "id": "f5-emission-passee-9",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le bouton « revenir au direct » de la frise ne se dit plus"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.html",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts"
+  ]
  }
 }

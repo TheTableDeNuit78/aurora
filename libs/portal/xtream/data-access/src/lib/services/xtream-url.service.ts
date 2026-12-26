@@ -491,13 +491,6 @@ export class XtreamUrlService {
             return StreamFormat.M3u8StreamFormat;
         }
 
-        if (
-            ((globalThis as { __f5c?: number }).__f5c ?? 0) > 0 &&
-            allowedFormats.includes(StreamFormat.TsStreamFormat)
-        ) {
-            return StreamFormat.TsStreamFormat;
-        }
-
         if (allowedFormats.includes(StreamFormat.M3u8StreamFormat)) {
             return StreamFormat.M3u8StreamFormat;
         }

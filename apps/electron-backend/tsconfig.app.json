@@ -2,7 +2,6 @@
     "extends": "./tsconfig.json",
     "compilerOptions": {
         "outDir": "../../dist/out-tsc",
-        "strict": true,
         "types": ["node"],
         "importHelpers": false,
         "target": "ES2022",

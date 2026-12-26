@@ -722,7 +722,7 @@ export async function searchContent(
             types as Array<'live' | 'movie' | 'series'>
         ),
     ];
-    const filterConditions: SQL[] = [];
+    const filterConditions = [];
     if (excludeHidden) {
         filterConditions.push(eq(schema.categories.hidden, false));
     }

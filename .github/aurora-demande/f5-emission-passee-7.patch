@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
+index 395e86e69..4547d4be1 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
+@@ -54,7 +54,7 @@ export class HlsListAhead {
+ 
+     /** `player` is gone: MPV, say, would never take the list. */
+     closes(player: object): void {
+-        this.players.delete(player);
++        this.players.clear();
+     }
+ 
+     /** The button is down on the channel at `url`. */

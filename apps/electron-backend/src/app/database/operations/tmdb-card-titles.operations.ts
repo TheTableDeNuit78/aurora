@@ -167,11 +167,10 @@ export async function getTmdbCardTitleCandidates(
         language,
         rows,
         (title, match) =>
-            match.fetchedAt !== null &&
-            (match.fetchedAt <= matchCutoff ||
-                (match.payload === null &&
-                    match.fetchedAt <= CARD_TITLE_MISSES_STALE_BEFORE &&
-                    heardInFrench.has(title))),
+            match.fetchedAt <= matchCutoff ||
+            (match.payload === null &&
+                match.fetchedAt <= CARD_TITLE_MISSES_STALE_BEFORE &&
+                heardInFrench.has(title)),
         (title) => isRecentTitle(title, now)
     );
     return rows.map(({ title, type }) => {

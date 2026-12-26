@@ -45,11 +45,6 @@ export interface ContentMetadataPatch {
     originalTitle?: string;
 }
 
-/** A patch, or a saved favorite's snapshot: `null` for what it never knew. */
-type SavedContentMetadata = {
-    [Key in keyof ContentMetadataPatch]: ContentMetadataPatch[Key] | null;
-};
-
 function readText(value: unknown): string | undefined {
     const text = typeof value === 'string' ? value.trim() : '';
     return text || undefined;
@@ -66,7 +61,7 @@ function readText(value: unknown): string | undefined {
  * raw provider shape.
  */
 export function normalizeContentMetadataPatch(
-    patch: SavedContentMetadata | null | undefined
+    patch: ContentMetadataPatch | null | undefined
 ): ContentMetadataPatch | null {
     if (!patch) {
         return null;

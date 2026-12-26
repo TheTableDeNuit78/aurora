@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
+index 2a6dcec27..2f79e5cfb 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
+@@ -68,7 +68,7 @@ export function askListAhead(direct: DirectNow): void {
+         // The row's star, its version and its programme are buttons too; the
+         // player's « previous channel » names its own.
+         const button = event.target.closest('button');
+-        const back = button?.matches('[data-return-to-live]');
++        const back = button?.matches('[data-return-to-live-non]');
+         if (
+             button &&
+             !back &&

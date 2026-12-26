@@ -117,10 +117,7 @@ export async function matchesWithoutOriginal(
     batch: readonly Pick<TmdbCardTitleCandidate, 'title' | 'type'>[],
     searchedAgain: (
         title: string,
-        match: {
-            readonly payload: string | null;
-            readonly fetchedAt: string | null;
-        }
+        match: { readonly payload: string | null; readonly fetchedAt: string }
     ) => boolean,
     askedAgain: (title: string) => boolean
 ): Promise<Map<string, number>> {
