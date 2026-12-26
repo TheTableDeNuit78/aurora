@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index 58e07d02ee..393aac578f 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -477,7 +477,7 @@ export class DashboardDataService {
+      */
+     readonly watchedVodItems = computed<GlobalRecentItem[]>(() =>
+         withoutForeignLanguageTitles(
+-            this.allGlobalRecentItems(),
++            this.homeGlobalRecentItems(),
+             this.frenchContentOnly(),
+             (item) => item.title,
+             this.isHeardFrench

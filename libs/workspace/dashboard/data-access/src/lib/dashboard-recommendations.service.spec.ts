@@ -137,7 +137,7 @@ describe('DashboardRecommendationsService', () => {
                 {
                     provide: DashboardDataService,
                     useValue: {
-                        globalRecentVodItems: () => recentVod,
+                        watchedVodItems: () => recentVod,
                         globalRecentItems: () => recentAll,
                         globalFavoriteItems: () => favorites,
                         playlists: () => playlists,
@@ -570,6 +570,31 @@ describe('DashboardRecommendationsService', () => {
             expect(enrichMovie).toHaveBeenCalledWith(
                 expect.objectContaining({ title: 'The Matrix' })
             );
+
+            // The copy never reached the disk, or « Vider » was the phone's:
+            // the history still has them, and the Home page shows none
+            // (5-ESSAI-RECOMMANDATIONS-120-A-DEUX-INSTABLE-F3).
+            TestBed.resetTestingModule();
+            localStorage.clear();
+            recentVod = [
+                matrix,
+                { title: 'Inception', type: 'movie', viewed_at: '2026-11-17' },
+            ];
+            const again = createService();
+            await again.load();
+
+            expect(again.seedTitles()).toEqual(['The Matrix']);
+            expect(again.items()).toHaveLength(recTitles.length - 1);
+            expect(again.items().map((item) => item.title)).not.toContain(
+                'Inception'
+            );
+
+            // « Vider » here keeps a copy of what the history still has:
+            // nothing changed for the rail, nothing is looked up again.
+            const lookUps = matchTitles.mock.calls.length;
+            again.keepAsSeeds([matrix]);
+            await again.load();
+            expect(matchTitles).toHaveBeenCalledTimes(lookUps);
         });
 
         it('stay watched: the rail never recommends them', async () => {

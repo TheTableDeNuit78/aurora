@@ -127,6 +127,17 @@ export class PcLibraryTmdbService {
         );
     }
 
+    /** What is already known of it: a card with its own picture asks nothing. */
+    known(title: PcLibraryTmdbTitle): PcLibraryTmdb | null {
+        this.answers();
+        if (!this.tmdb.isEnabled()) return null;
+        const measured = measuredOf(title);
+        const page =
+            this.pages.get(this.idOf(pageOf(title)))?.value ??
+            (measured && this.pages.get(this.idOf(measured))?.value);
+        return page?.shown ?? null;
+    }
+
     /** For a sheet: the title's page, then its episodes, season by season. */
     detail(title: PcLibraryTmdbTitle): Signal<PcLibraryTmdb | null> {
         return computed(() => {
@@ -269,10 +280,11 @@ function pageOf({
 
 /**
  * Another question, asked once the name has found nothing: a length that
- * comes later takes no poster away.
+ * comes later takes no poster away. The number of the `.nfo` tells the film:
+ * its length would only find another.
  */
 function measuredOf(title: PcLibraryTmdbTitle): readonly unknown[] | null {
-    return title.kind === 'film' && title.durationSeconds
+    return title.kind === 'film' && title.durationSeconds && !title.tmdbId
         ? [...pageOf(title), title.durationSeconds]
         : null;
 }

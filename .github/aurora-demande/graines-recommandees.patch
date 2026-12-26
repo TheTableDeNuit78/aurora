@@ -1,0 +1,16 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+index cac8741eac..0b38d37b7f 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+@@ -585,10 +585,7 @@ export class DashboardRecommendationsService {
+             }
+         };
+ 
+-        new Set([
+-            ...this.data.globalRecentItems(),
+-            ...this.data.watchedVodItems(),
+-        ]).forEach(add);
++        this.data.globalRecentItems().forEach(add);
+         this.data.globalFavoriteItems().forEach(add);
+         // Taken out of « Reprendre », still watched.
+         this.visibleKeptSeeds().forEach(add);

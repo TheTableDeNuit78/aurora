@@ -10,9 +10,17 @@
  * So the main process lists the tracks first (`buildAudioRelayProbeArgs`).
  */
 
+/** In pixels. */
+export interface AudioRelayVideoSize {
+    readonly height: number;
+    readonly width: number;
+}
+
 export interface AudioRelayProbe {
     /** The first picture's codec, cover art left aside; null without one. */
     readonly video: string | null;
+    /** That picture's size; absent when ffmpeg gave none. */
+    readonly videoSize?: AudioRelayVideoSize;
     /** Every sound track's codec. */
     readonly audio: readonly string[];
 }
@@ -34,10 +42,19 @@ const COPYABLE_VIDEO = new Set(['h264', 'hevc', 'av1', 'vp9']);
 // `Stream #0:1(eng): Audio: ac3, 48000 Hz…`, `Stream #0:0[0x100]: Video: h264…`
 const STREAM_LINE = /Stream #\d+:\d+\S*: (Video|Audio): ([A-Za-z0-9_]+)/;
 
+// `…: hevc (Main 10) (hvc1 / 0x31637668), yuv420p10le(tv, bt709), 3840x1600 [SAR…`
+const VIDEO_SIZE = /, (\d+)x(\d+)(?=[\s,]|$)/;
+
+function videoSizeOf(line: string): AudioRelayVideoSize | undefined {
+    const [, width, height] = (VIDEO_SIZE.exec(line) ?? []).map(Number);
+    return width > 0 && height > 0 ? { height, width } : undefined;
+}
+
 /** The tracks ffmpeg printed, or null when it never opened the source. */
 export function parseAudioRelayProbe(stderr: string): AudioRelayProbe | null {
     if (!/Input #0/.test(stderr)) return null;
     let video: string | null = null;
+    let videoSize: AudioRelayVideoSize | undefined;
     const audio: string[] = [];
     for (const line of stderr.split(/\r?\n/)) {
         const match = STREAM_LINE.exec(line);
@@ -47,9 +64,10 @@ export function parseAudioRelayProbe(stderr: string): AudioRelayProbe | null {
             audio.push(codec);
         } else if (video === null && !line.includes('(attached pic)')) {
             video = codec;
+            videoSize = videoSizeOf(line);
         }
     }
-    return { video, audio };
+    return { video, audio, ...(videoSize ? { videoSize } : {}) };
 }
 
 // `  Duration: 01:58:20.04, start: 0.000000, bitrate: 4012 kb/s`

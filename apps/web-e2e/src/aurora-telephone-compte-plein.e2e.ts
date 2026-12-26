@@ -1010,6 +1010,114 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 await expect(page).toHaveURL(/\/downloads\/files\/dune$/);
                 await expect(lire).toContainText('Reprendre');
             });
+
+            await test.step('un film du disque, mieux chez son fournisseur : son bouton, sur une ligne, ouvre la fiche du fournisseur', async () => {
+                // Hugo, 25 déc. 2026, #2998 : « me proposer sur ceux quej'ai
+                // dl si meilleurs qualite dans l'app ».
+                await page.route(
+                    (url) =>
+                        url.origin === AURORA_STORAGE_BACKEND_URL &&
+                        url.searchParams.get('action') === 'get_vod_info',
+                    async (route) => {
+                        const response = await route.fetch();
+                        const body = await response.json();
+                        const { info } = body?.payload ?? body;
+                        info.video = { width: 3840, height: 1600 };
+                        await route.fulfill({ response, json: body });
+                    }
+                );
+                // Il ne cherche que dans le catalogue que son PC lui a envoyé.
+                await page.evaluate(
+                    (garde) =>
+                        new Promise<void>((resolve, reject) => {
+                            const ouvre = indexedDB.open('aurora-catalog', 1);
+                            ouvre.onupgradeneeded = () =>
+                                ouvre.result.createObjectStore('catalogs');
+                            ouvre.onerror = () => reject(ouvre.error);
+                            ouvre.onsuccess = () => {
+                                const ecrit = ouvre.result.transaction(
+                                    'catalogs',
+                                    'readwrite'
+                                );
+                                ecrit.onerror = () => reject(ecrit.error);
+                                ecrit.oncomplete = () => {
+                                    ouvre.result.close();
+                                    resolve();
+                                };
+                                ecrit.objectStore('catalogs').put(
+                                    {
+                                        version: 'v-mieux',
+                                        type: 'movie',
+                                        categories: [
+                                            {
+                                                id: 1,
+                                                name: 'Films',
+                                                xtream_id: garde.categoryId,
+                                                fr: 1,
+                                            },
+                                        ],
+                                        items: [
+                                            {
+                                                id: 11,
+                                                category_id: 1,
+                                                title: 'FR - Le Phare du bout (2019)',
+                                                xtream_id: garde.xtreamId,
+                                                fr: 1,
+                                            },
+                                        ],
+                                    },
+                                    `${garde.compte}:movie`
+                                );
+                            };
+                        }),
+                    { categoryId, compte: PORTAIL.id, xtreamId }
+                );
+                lePc.disque = [
+                    {
+                        ...unFichier,
+                        id: 'hd',
+                        kind: 'film',
+                        // Commencé : son « ⋯ » a une ligne, donc sa place.
+                        place: {
+                            at: 1,
+                            durationSeconds: 6000,
+                            positionSeconds: 1200,
+                        },
+                        title: 'Le Phare du bout',
+                        videoSize: { height: 536, width: 1280 },
+                        year: 2019,
+                    },
+                ];
+                await page.goto('/workspace/downloads/files/hd');
+                const mieux = page.locator('[data-testid="pc-library-better"]');
+                await expect(mieux).toHaveText(
+                    /^\s*En 4K chez ton fournisseur\s*$/,
+                    { timeout: 30_000 }
+                );
+                await nomEntier(mieux);
+                await expect(
+                    page.locator('[data-testid="pc-library-quality"]')
+                ).toHaveText('720p');
+                // Une seule rangée : « Vu », « ⋯ », lui, sur une ligne (16 px).
+                const hauts: number[] = [];
+                for (const bouton of ['watched', 'more', 'better']) {
+                    const place = await page
+                        .locator(`[data-testid="pc-library-${bouton}"]`)
+                        .boundingBox();
+                    hauts.push(place?.y ?? NaN);
+                }
+                expect(Math.max(...hauts) - Math.min(...hauts)).toBeLessThan(5);
+                expect(
+                    (await mieux.locator('.play-btn__label').boundingBox())
+                        ?.height
+                ).toBe(16);
+                await image('mes-fichiers-fiche-mieux.png');
+                await mieux.tap();
+                await expect(page).toHaveURL(new RegExp(`${fiche}$`));
+                await expect(
+                    page.locator('[data-testid="vod-primary-action"]')
+                ).toBeVisible({ timeout: 20_000 });
+            });
             expect(auFournisseur).toEqual([]);
         } finally {
             await page.context().close();

@@ -1,285 +1,234 @@
 diff --git a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
-index 862eb5392..a5b1c9d7e 100644
+index c2781f271..a5b1c9d7e 100644
 --- a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
 +++ b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
-@@ -6,7 +6,6 @@ import {
-     expect,
-     goToDashboard,
-     launchElectronApp,
--    type LaunchedElectronApp,
-     openGlobalRecent,
-     openSettings,
-     openSettingsSection,
-@@ -56,184 +55,6 @@ async function fetchCatalogMovies(
-     return (await response.json()) as CatalogMovie[];
- }
+@@ -28,9 +28,10 @@ import {
+ //
+ // Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas faire
+ // disparaitre la 4eme categorie ». The recommendations rail is seeded by the
+-// history, and « Vider » hides its titles from the Home page only (C137 b,
+-// Hugo, 25 Nov 2026 at 15:52): they stay in the History, and stay seeds,
+-// across a relaunch too.
++// titles « Reprendre » shows, which « Vider » takes off the Home page; the
++// titles it takes out stay seeds, across a relaunch too. And they stay in the
++// History (C137 b, Hugo, 25 Nov 2026 at 15:52: « Vider » hides from the Home
++// page only).
+ //
+ // TMDB is the fixture server's fictional one (`/tmdb/3`, the marketing
+ // catalog's own titles and years), with each movie's recommendations added
+@@ -217,8 +218,8 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+         await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });
+         await page.getByTestId('dashboard-cleared-toast-close').click();
+         await expect(toast).toHaveCount(0);
+-        // Had the emptied row taken seeds away, the rail would load again:
+-        // time for it to settle before judging it.
++        // The emptied row starts a new load of the rail: let it settle
++        // before judging the rail.
+         await page.waitForTimeout(3_000);
+         await expect(recommended).toHaveCount(1);
+         await expect(recommendedCards).toHaveCount(shownBefore);
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
+index d2471e89b..a456609e2 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
+@@ -4294,9 +4294,6 @@ describe('DashboardDataService', () => {
+             let history: ReturnType<typeof row>[];
+             const titles = () =>
+                 service.globalRecentItems().map((item) => item.title);
+-            /** What seeds « Parce que tu as regardé… ». */
+-            const watched = () =>
+-                service.watchedVodItems().map((item) => item.title);
  
--// PROBE (window 3, 26 Dec 2026), never delivered: why the rail is missing.
--type ProbeState = typeof globalThis & { probeMatches: string[] };
--type ProbeWindow = Window & { probeRows?: string[] };
--
--const probe = {
--    origin: 0,
--    hookedAt: 0,
--    routedAt: 0,
--    homeAt: 0,
--    tmdb: [] as { at: number; told: string }[],
--    consoleLines: [] as string[],
--};
--
--const sinceOrigin = () => Math.round(Date.now() - probe.origin);
--
--async function probeLaunch(app: LaunchedElectronApp): Promise<void> {
--    const page = app.mainWindow;
--    probe.homeAt = 0;
--    probe.tmdb = [];
--    probe.consoleLines = [];
--    probe.origin = await page.evaluate(() => performance.timeOrigin);
--    await app.electronApp.evaluate(({ ipcMain }, origin) => {
--        type Handler = (...args: unknown[]) => Promise<unknown>;
--        const original = (
--            ipcMain as typeof ipcMain & {
--                _invokeHandlers: Map<string, Handler>;
--            }
--        )._invokeHandlers.get('DB_MATCH_TITLES')!;
--        const told: string[] = [];
--        (globalThis as ProbeState).probeMatches = told;
--        ipcMain.removeHandler('DB_MATCH_TITLES');
--        ipcMain.handle('DB_MATCH_TITLES', async (event, titles: string[]) => {
--            const from = Date.now();
--            const say = (what: string) =>
--                told.push(
--                    `${Math.round(from - origin)}+${Date.now() - from} ${titles.length}>${what}`
--                );
--            try {
--                const rows = (await original(event, titles)) as unknown[];
--                say(String(rows.length));
--                return rows;
--            } catch (error) {
--                say(`FAILED ${String(error).slice(0, 160)}`);
--                throw error;
--            }
--        });
--    }, probe.origin);
--    await page.evaluate(() => {
--        const told: string[] = [];
--        (window as ProbeWindow).probeRows = told;
--        const ids: Record<string, string> = {
--            rail: 'dashboard-tmdb-recommendations-rail',
--            skeleton: 'dashboard-tmdb-recommendations-rail-skeleton',
--            resume: 'dashboard-continue-watching-rail',
--        };
--        const there: Record<string, boolean> = {};
--        const look = () => {
--            for (const [name, id] of Object.entries(ids)) {
--                const now =
--                    document.querySelector(`[data-test-id="${id}"]`) !== null;
--                if (now === (there[name] ?? false)) continue;
--                there[name] = now;
--                told.push(
--                    `${Math.round(performance.now())} ${now ? '+' : '-'}${name}`
--                );
--            }
--        };
--        look();
--        new MutationObserver(look).observe(document.documentElement, {
--            childList: true,
--            subtree: true,
--        });
--    });
--    probe.hookedAt = sinceOrigin();
--    page.on('console', (message) => {
--        const text = message.text();
--        if (
--            (message.type() === 'warning' || message.type() === 'error') &&
--            !/Failed to load resource|NG0956|TMDB trending|XtreamPlatforms/.test(
--                text
--            )
--        ) {
--            probe.consoleLines.push(`${sinceOrigin()} ${text.slice(0, 160)}`);
--        }
--    });
--}
--
--async function readProbe(
--    app: LaunchedElectronApp,
--    when: string
--): Promise<string[]> {
--    const state = await app.mainWindow.evaluate(async (routedAt) => {
--        const frames = () =>
--            (window as unknown as { __rendererFrameCount?: number })
--                .__rendererFrameCount ?? -1;
--        const framesBefore = frames();
--        await new Promise((done) => setTimeout(done, 1000));
--        const drawn = frames() - framesBefore;
--        const odd = (
--            performance.getEntriesByType(
--                'resource'
--            ) as (PerformanceResourceTiming & { responseStatus?: number })[]
--        )
--            .filter(
--                (entry) =>
--                    entry.name.includes('themoviedb') &&
--                    (entry.startTime < routedAt ||
--                        entry.responseStatus !== 200) &&
--                    !/trending|watch.providers/.test(entry.name)
--            )
--            .map(
--                (entry) =>
--                    `${Math.round(entry.startTime)}+${Math.round(entry.duration)} ${entry.responseStatus ?? '?'} ${new URL(entry.name).pathname}`
--            );
--        const recent = await window.electron
--            .dbGetRecentlyViewed()
--            .then((items) => items.map((item) => item.title))
--            .catch((error) => [`FAILED ${String(error).slice(0, 160)}`]);
--        return [
--            `now ${Math.round(performance.now())}, frames in 1 s ${drawn}, ${document.visibilityState}, ${location.href.slice(-20)}, rooms ${document.querySelectorAll('.rails-room').length}`,
--            `rows: ${(window as ProbeWindow).probeRows?.join(' ; ')}`,
--            `TMDB before the route or not 200: ${odd.slice(0, 12).join(' ; ')}`,
--            `recent: ${recent.join(' ; ')}`,
--            `kept seeds: ${localStorage.getItem('aurora:dashboard-kept-seeds')?.length ?? 'none'} letters`,
--        ];
--    }, probe.routedAt);
--    const matches = await app.electronApp.evaluate(() =>
--        (globalThis as ProbeState).probeMatches.slice(-24)
--    );
--    return [
--        `WHEN ${when}: hooked ${probe.hookedAt}, routed ${probe.routedAt}, home ${probe.homeAt}`,
--        ...state,
--        `matches: ${matches.join(' ; ')}`,
--        `TMDB since home: ${probe.tmdb
--            .filter((one) => one.at >= probe.homeAt)
--            .slice(0, 40)
--            .map((one) => one.told)
--            .join(' ; ')}`,
--        `console: ${probe.consoleLines.slice(-10).join(' ; ')}`,
--    ];
--}
--
--/** The form the GitHub report keeps whole (its « direMessage »). */
--function probeError(title: string, lines: readonly string[]): Error {
--    return new Error(
--        [
--            `PROBE ${title}`,
--            '- Expected  -  1',
--            '+ Received  +  1',
--            ...lines.map((line) => line.replace(/\s+/g, ' ').slice(0, 2600)),
--        ].join('\n')
--    );
--}
--
--async function railOrProbe(
--    app: LaunchedElectronApp,
--    when: string
--): Promise<void> {
--    const page = app.mainWindow;
--    const rail = page.locator(`[data-test-id="${RECOMMENDED}"]`);
--    try {
--        await expect(rail).toHaveCount(1, { timeout: 40_000 });
--    } catch {
--        const lines = await readProbe(app, when);
--        await openSettings(page);
--        await goToDashboard(page);
--        const from = Date.now();
--        const back = await expect(rail)
--            .toHaveCount(1, { timeout: 20_000 })
--            .then(() => `there after ${Date.now() - from}`)
--            .catch(() => 'still missing after 20 s');
--        throw probeError(`MISSING, ${when}`, [
--            `left Home and came back: ${back}`,
--            ...lines,
--        ]);
--    }
--}
--
- async function routeTmdb(
-     page: Page,
-     request: APIRequestContext,
-@@ -242,14 +63,9 @@ async function routeTmdb(
-     await page.route('https://api.themoviedb.org/**', async (route) => {
-         const url = new URL(route.request().url());
-         const path = url.pathname.replace(/^\/3/, '');
--        const at = sinceOrigin();
-         const upstream = await request.get(
-             `${xtreamMockServer}/tmdb/3${path}?${url.searchParams}`
-         );
--        probe.tmdb.push({
--            at,
--            told: `${at}+${sinceOrigin() - at} ${upstream.status()} ${path}${url.searchParams.get('query') ?? ''}`,
--        });
-         if (!upstream.ok()) {
-             return route.fulfill({ status: 404, json: { status_code: 34 } });
-         }
-@@ -268,7 +84,6 @@ async function routeTmdb(
-         }
-         return route.fulfill({ json: body });
-     });
--    probe.routedAt = sinceOrigin();
- }
+             beforeEach(async () => {
+                 history = [...rows];
+@@ -4324,7 +4321,6 @@ describe('DashboardDataService', () => {
  
- async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
-@@ -305,11 +120,8 @@ async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
- test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce que vous avez regardé… », after a relaunch too', async ({
-     dataDir,
-     request,
--}, testInfo) => {
--    test.setTimeout(300_000);
--    // Round 2 tells the same facts when the rail is there.
--    const witness = testInfo.repeatEachIndex === 1;
--    const witnessed: string[] = [];
-+}) => {
-+    test.setTimeout(240_000);
-     await resetMockServers(request, ['xtream']);
-     const vodFixture = await fetchXtreamVodFixture(request, credentials);
-     const catalog = await fetchCatalogMovies(request);
-@@ -319,7 +131,6 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
-     let app = await launchElectronApp(dataDir);
-     try {
-         let page = app.mainWindow;
--        await probeLaunch(app);
-         await routeTmdb(page, request, catalog);
-         await routePlayableStreams(page);
-         await openSettings(page);
-@@ -356,7 +167,6 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+                 expect(titles()).toEqual(['Recent 93', 'Channel One']);
+                 expect(service.globalRecentVodItems()).toEqual([]);
+-                expect(watched()).toEqual(['Recent 91', 'Recent 92']);
+                 expect(
+                     xtreamDataSourceMock.removeRecentItem
+                 ).not.toHaveBeenCalled();
+@@ -4412,8 +4408,6 @@ describe('DashboardDataService', () => {
+                     await restart();
+ 
+                     expect(titles()).toEqual(['Recent 93', 'Channel One']);
+-                    // Hidden here or by the phone, they stay watched.
+-                    expect(watched()).toEqual(['Recent 91', 'Recent 92']);
+                 });
+ 
+                 // The old Aurora's « il revient ici dès que tu le relis ».
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index 58e07d02e..6290bb0cc 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -468,22 +468,6 @@ export class DashboardDataService {
+         )
+     );
+ 
+-    /**
+-     * The films and series watched, those « Vider » took off the Home page
+-     * included, here or on the phone: the history still has them, and they
+-     * go on seeding « Parce que tu as regardé… » (Hugo, 18 Nov 2026 at
+-     * 02:23: « les trucs dans reprendre ne doit pas faire disparaitre la
+-     * 4eme categorie »).
+-     */
+-    readonly watchedVodItems = computed<GlobalRecentItem[]>(() =>
+-        withoutForeignLanguageTitles(
+-            this.allGlobalRecentItems(),
+-            this.frenchContentOnly(),
+-            (item) => item.title,
+-            this.isHeardFrench
+-        ).filter((item) => item.type === 'movie' || item.type === 'series')
+-    );
+-
+     readonly globalRecentLiveItems = computed<GlobalRecentItem[]>(() =>
+         this.globalRecentItems().filter((item) => item.type === 'live')
+     );
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
+index 2382d886e..60ddb33be 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
+@@ -137,7 +137,7 @@ describe('DashboardRecommendationsService', () => {
+                 {
+                     provide: DashboardDataService,
+                     useValue: {
+-                        watchedVodItems: () => recentVod,
++                        globalRecentVodItems: () => recentVod,
+                         globalRecentItems: () => recentAll,
+                         globalFavoriteItems: () => favorites,
+                         playlists: () => playlists,
+@@ -570,31 +570,6 @@ describe('DashboardRecommendationsService', () => {
+             expect(enrichMovie).toHaveBeenCalledWith(
+                 expect.objectContaining({ title: 'The Matrix' })
              );
-         }
+-
+-            // The copy never reached the disk, or « Vider » was the phone's:
+-            // the history still has them, and the Home page shows none
+-            // (5-ESSAI-RECOMMANDATIONS-120-A-DEUX-INSTABLE-F3).
+-            TestBed.resetTestingModule();
+-            localStorage.clear();
+-            recentVod = [
+-                matrix,
+-                { title: 'Inception', type: 'movie', viewed_at: '2026-11-17' },
+-            ];
+-            const again = createService();
+-            await again.load();
+-
+-            expect(again.seedTitles()).toEqual(['The Matrix']);
+-            expect(again.items()).toHaveLength(recTitles.length - 1);
+-            expect(again.items().map((item) => item.title)).not.toContain(
+-                'Inception'
+-            );
+-
+-            // « Vider » here keeps a copy of what the history still has:
+-            // nothing changed for the rail, nothing is looked up again.
+-            const lookUps = matchTitles.mock.calls.length;
+-            again.keepAsSeeds([matrix]);
+-            await again.load();
+-            expect(matchTitles).toHaveBeenCalledTimes(lookUps);
+         });
  
--        probe.homeAt = sinceOrigin();
-         await goToDashboard(page);
-         const resumeRail = page.locator(`[data-test-id="${RESUME}"]`);
-         const recommended = page.locator(`[data-test-id="${RECOMMENDED}"]`);
-@@ -366,8 +176,7 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
-         await expect(
-             page.locator(`[data-test-id="${RESUME}-card"]`)
-         ).toHaveCount(2, { timeout: 20_000 });
--        await railOrProbe(app, 'first visit');
--        if (witness) witnessed.push(...(await readProbe(app, 'first visit')));
-+        await expect(recommended).toHaveCount(1, { timeout: 40_000 });
-         // The cards the window shows come first, the others right after the
-         // row's first image (`dashboard-rail-first-cards.ts`), in the place
-         // `.rail__rest` keeps: counted before, the row told 9 of its 18.
-@@ -424,11 +233,11 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
-         await closeElectronApp(app);
-         app = await launchElectronApp(dataDir);
-         page = app.mainWindow;
--        await probeLaunch(app);
-         await routeTmdb(page, request, catalog);
-         await goToDashboard(page);
--        await railOrProbe(app, 'relaunch');
--        if (witness) witnessed.push(...(await readProbe(app, 'relaunch')));
-+        await expect(
-+            page.locator(`[data-test-id="${RECOMMENDED}"]`)
-+        ).toHaveCount(1, { timeout: 40_000 });
-         await expect(page.locator(`[data-test-id="${RESUME}"]`)).toHaveCount(0);
-         await expect(
-             page.locator(`[data-test-id="${RECOMMENDED}-card"]`)
-@@ -448,9 +257,6 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
-                 })
-             ).toHaveCount(1, { timeout: 20_000 });
-         }
--        if (witness) {
--            throw probeError('WITNESS, the rail is there', witnessed);
--        }
-     } finally {
-         await closeElectronApp(app);
+         it('stay watched: the rail never recommends them', async () => {
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+index cac8741ea..37a1952a7 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+@@ -201,9 +201,7 @@ export class DashboardRecommendationsService {
+      * « Retirer » or « Tout retirer » of « Reprendre » takes titles out of
+      * the history, which seeds this rail, and emptying « Reprendre » made it
+      * go (Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas
+-     * faire disparaitre la 4eme categorie »). The history itself seeds it
+-     * with those only hidden from the Home page (`watchedVodItems`): this
+-     * copy is for those it loses. Called before the removal, it
++     * faire disparaitre la 4eme categorie »). Called before the removal, it
+      * keeps them as seeds, here and across launches: at most `MAX_SEEDS`,
+      * the most recently watched, pushed out by newer history as they would
+      * have been in it. They stay watched too: no card recommends them. A
+@@ -428,14 +426,11 @@ export class DashboardRecommendationsService {
+ 
+     /**
+      * Most recent distinct watched VOD/series usable as TMDB lookups: the
+-     * history's, on the Home page or not, and those taken out of
+-     * « Reprendre » (`keepAsSeeds`). Before, only those the Home page shows:
+-     * « Vider » on the phone took this rail off the PC, and so did a copy
+-     * not yet on the disk when Aurora ended.
++     * history's, and those taken out of « Reprendre » (`keepAsSeeds`).
+      */
+     private selectSeeds(): DashboardTmdbLookupItem[] {
+         return mostRecentSeeds<DashboardKeptSeed>([
+-            ...this.data.watchedVodItems(),
++            ...this.data.globalRecentVodItems(),
+             ...this.visibleKeptSeeds(),
+         ]);
      }
+@@ -585,10 +580,7 @@ export class DashboardRecommendationsService {
+             }
+         };
+ 
+-        new Set([
+-            ...this.data.globalRecentItems(),
+-            ...this.data.watchedVodItems(),
+-        ]).forEach(add);
++        this.data.globalRecentItems().forEach(add);
+         this.data.globalFavoriteItems().forEach(add);
+         // Taken out of « Reprendre », still watched.
+         this.visibleKeptSeeds().forEach(add);
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts
+index ce169df22..20a503142 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts
+@@ -177,8 +177,7 @@ export function isExcludedCandidate(
+  * favoriting a recommended title (or new watch history that does not
+  * change the top seeds) still invalidates the latch and re-filters the
+  * rail; including the catalog means imports and deletions re-run the
+- * matching. A year counts once: a title both in the history and kept by
+- * « Vider » excludes nothing more, and asks for no new matching.
++ * matching.
+  */
+ export function buildLoadKey(
+     seeds: readonly DashboardTmdbLookupItem[],
+@@ -191,7 +190,7 @@ export function buildLoadKey(
+         [...entries]
+             .map(
+                 ([key, years]) =>
+-                    `${key}=${[...new Set(years)]
++                    `${key}=${[...years]
+                         .map((year) => year ?? '?')
+                         .sort()
+                         .join('/')}`
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
+index 703024b69..f999b7d84 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
+@@ -113,7 +113,7 @@ function connect() {
+         data: {
+             globalFavoritesLoaded: () => state.favoritesLoaded(),
+             continueWatchingSettled: () => state.continueWatchingSettled(),
+-            watchedVodItems: () => state.recentVod(),
++            globalRecentVodItems: () => state.recentVod(),
+             globalFavoriteItems: () => [],
+             playlists: () => [],
+         },
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+index e59499f77..5b110f467 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+@@ -91,7 +91,7 @@ export interface DashboardTmdbRailsHost {
+     readonly data: {
+         readonly globalFavoritesLoaded: () => boolean;
+         readonly continueWatchingSettled: () => boolean;
+-        readonly watchedVodItems: () => unknown;
++        readonly globalRecentVodItems: () => unknown;
+         readonly globalFavoriteItems: () => unknown;
+         readonly playlists: () => unknown;
+     };
+@@ -165,7 +165,7 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
+         ) {
+             return;
+         }
+-        host.data.watchedVodItems();
++        host.data.globalRecentVodItems();
+         host.data.globalFavoriteItems();
+         host.data.playlists();
+         // A kept seed heard in French counts once its account is read (C142 a).

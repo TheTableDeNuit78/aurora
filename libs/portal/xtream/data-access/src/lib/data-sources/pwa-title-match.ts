@@ -3,6 +3,7 @@ import {
     normalizeTitleKeys,
     type CatalogTitleMatch,
 } from '@iptvnator/shared/interfaces';
+import type { LanguageCategory } from './french-only-rows';
 
 /**
  * 3R-TEL-ACCUEIL-TMDB-F5 — the phone's side of `DB_MATCH_TITLES`: which
@@ -29,6 +30,7 @@ export interface PwaTitleRow {
     readonly title: string;
     readonly xtreamId: number;
     readonly categoryId: number;
+    readonly categoryName?: string;
 }
 
 /** One account's titles of one type, keyed both ways. */
@@ -55,6 +57,12 @@ interface PwaListedTitle {
     readonly category_id?: unknown;
 }
 
+/** What an index reads of a category: the provider's, as the lists are. */
+type PwaListedCategory = Pick<
+    LanguageCategory,
+    'category_id' | 'category_name'
+>;
+
 /** An index still being built, a part of the list at a time. */
 export interface PwaTitleIndexDraft extends PwaTitleIndex {
     readonly exact: Map<string, PwaTitleRow[]>;
@@ -66,7 +74,8 @@ export function buildPwaTitleIndex(
     playlistId: string,
     playlistName: string,
     type: 'movie' | 'series',
-    items: readonly PwaListedTitle[]
+    items: readonly PwaListedTitle[],
+    categories: readonly PwaListedCategory[] = []
 ): PwaTitleIndexDraft {
     const index: PwaTitleIndexDraft = {
         playlistId,
@@ -75,14 +84,21 @@ export function buildPwaTitleIndex(
         exact: new Map(),
         base: new Map(),
     };
-    addPwaTitles(index, items);
+    addPwaTitles(index, items, categories);
     return index;
 }
 
 export function addPwaTitles(
     { exact, base }: PwaTitleIndexDraft,
-    items: readonly PwaListedTitle[]
+    items: readonly PwaListedTitle[],
+    categories: readonly PwaListedCategory[] = []
 ): void {
+    const names = new Map(
+        categories.map(({ category_id, category_name }) => [
+            Number(category_id),
+            category_name,
+        ])
+    );
     for (const item of items) {
         const xtreamId = Number(item.xtream_id);
         const categoryId = Number(item.category_id);
@@ -94,7 +110,12 @@ export function addPwaTitles(
             continue;
         const keys = normalizeTitleKeys(item.title);
         if (!keys.exact) continue;
-        const row: PwaTitleRow = { title: item.title, xtreamId, categoryId };
+        const row: PwaTitleRow = {
+            title: item.title,
+            xtreamId,
+            categoryId,
+            categoryName: names.get(categoryId),
+        };
         push(exact, keys.exact, row);
         if (keys.base && keys.base !== keys.exact) push(base, keys.base, row);
     }
@@ -139,6 +160,7 @@ export function matchPwaTitles(
                                 ? null
                                 : normalizeTitleKeys(row.title).trailingYear,
                         catalogTitle: row.title,
+                        catalogCategoryName: row.categoryName,
                     });
                 }
             }

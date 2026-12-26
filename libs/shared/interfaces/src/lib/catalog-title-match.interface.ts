@@ -35,4 +35,9 @@ export interface CatalogTitleMatch {
      * language a category names when the title tells none (D1202).
      */
     catalogCategoryId?: number;
+    /**
+     * That category's name: « VOD - FRENCH 4K » says of a film what its own
+     * title often does not.
+     */
+    catalogCategoryName?: string;
 }

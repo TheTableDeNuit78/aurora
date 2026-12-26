@@ -113,7 +113,7 @@ function connect() {
         data: {
             globalFavoritesLoaded: () => state.favoritesLoaded(),
             continueWatchingSettled: () => state.continueWatchingSettled(),
-            globalRecentVodItems: () => state.recentVod(),
+            watchedVodItems: () => state.recentVod(),
             globalFavoriteItems: () => [],
             playlists: () => [],
         },
