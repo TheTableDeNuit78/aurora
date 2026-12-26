@@ -1,17 +1,64 @@
 {
- "source": "95c8e3fdce94f0b717ae24333255f718c61e98d7",
+ "source": "33fb7cd5f175ec5f4d822f1b02bf5e27ebc131ab",
  "lots": [
   "commit",
   "phone-page-scroll.spec.ts",
-  "fiche-boutons-ecran.json"
+  "formes-affiches-ecran.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-1.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "carte.png",
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "carte.png",
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "carte.png",
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "carte.png",
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
+   ]
   }
  ],
  "fausses": [],
@@ -21,17 +68,12 @@
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts"
+   "apps/electron-backend-e2e/src/f8-formes-affiches-1.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches-2.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches-3.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches-4.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches.support.ts",
+   "apps/electron-backend-e2e/src/f8-mesures.support.ts"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 560,
-   "fois": 8,
-   "workers": 2
-  }
- ]
+ }
 }
