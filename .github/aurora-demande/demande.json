@@ -1,77 +1,21 @@
 {
- "source": "dc70cabceec2776a2ba954172a2e84c73bf6273a",
+ "source": "816532d910dea546ab086b6cbb4887114c654375",
  "lots": [
   "commit",
-  "jest.json",
-  "ecran.json"
+  "check-speed-locks.test.mjs"
  ],
- "base": "c845f6537eeae30a464e56ef94f0ee2d2a8f42b2",
+ "base": "dc70cabceec2776a2ba954172a2e84c73bf6273a",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "id": "lignes-gardees",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "patch": "lignes-gardees.patch",
-   "nom": "L'HISTORIQUE S'OUVRE SUR LES LIGNES GARDÉES AU RETOUR : la cause du rouge, remise",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts",
-    "de": 164,
-    "a": 169
-   }
-  },
-  {
-   "id": "historique-sans-gris",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "patch": "historique-sans-gris.patch",
-   "nom": "L'HISTORIQUE S'OUVRE SANS SES LIGNES GRISES : le défaut que l'essai garde",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts",
-    "de": 164,
-    "a": 169
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts"
+   "tools/aurora-speed/listes-ceilings-f3.json",
+   "tools/aurora-speed/telechargement-ceilings-f4.json"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "ligne": 24,
-   "fois": 10,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "ligne": 24,
-   "fois": 10,
-   "workers": 2
-  }
- ]
+ }
 }
