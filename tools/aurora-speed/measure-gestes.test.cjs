@@ -23,7 +23,7 @@ const GRID_PROBES = {
     pages: require('./measure-pages.cjs').etapeDansLaPage,
 };
 /** Those that say what moved last, too. */
-const NAMING = ['gestes', 'direct-guide'];
+const NAMING = ['gestes', 'listes', 'direct-guide'];
 /** Every probe that says when the page last moved: the same watch, written in each (a function sent to the page brings nothing with it). */
 const PROBES = {
     ...GRID_PROBES,
@@ -84,6 +84,7 @@ function ownClock(window) {
  * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
  * `slow` ms, as the layout of a change does.
  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
+ * A picture of `later` marked `data-loads` is there 20 ms after it comes: asked for 60 ms after the click, received at 290.
  */
 async function play(
     top,
@@ -156,6 +157,11 @@ async function play(
             };
         };
         pictures(window);
+        // Nor any list of what the network gave.
+        window.performance.setResourceTimingBufferSize = () => undefined;
+        window.performance.getEntriesByName = () => [
+            { startTime: clicked + 60, responseEnd: clicked + 290 },
+        ];
         const style = window.getComputedStyle.bind(window);
         window.getComputedStyle = (element) => {
             const { visibility, display, opacity } = style(element);
@@ -177,6 +183,14 @@ async function play(
                         into.append(what);
                     }
                     window.document.body.insertAdjacentHTML('beforeend', later);
+                    for (const picture of window.document.querySelectorAll(
+                        '[data-loads]'
+                    ))
+                        setTimeout(
+                            () =>
+                                picture.dispatchEvent(new window.Event('load')),
+                            20
+                        );
                     came = window.performance.now() - clicked;
                     dirty = slow > 0;
                 }, 250);
@@ -554,6 +568,12 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
                         ).join(''),
                         probe,
                     })),
+                picture:
+                    name === 'listes' &&
+                    (await play(300, {
+                        later: '<img class="poster" src="http://iptv.example/ACCOUNT/SECRET/1.jpg" data-loads>',
+                        probe,
+                    })),
                 spacer: await play(300, { gone: '.grid-list__spacer', probe }),
                 words: await play(300, {
                     comes,
@@ -590,6 +610,17 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
             const last = named(grid.many);
             assert.equal(last.length, 12, heard);
             assert.equal(last.at(-1), '+ i.c13.n dans body', heard);
+            // Four sheets of films ended late, and nothing told the app from the network (26 Dec 2026). Never the address: a provider's holds the account.
+            if (grid.picture) {
+                const [came, loaded] = named(grid.picture);
+                assert.equal(came, '+ img.poster dans body', heard);
+                assert.match(
+                    loaded,
+                    /^image img\.poster dans body \[autre serveur, demandée à 6\d, reçue à 29\d\]$/,
+                    heard
+                );
+                assert.doesNotMatch(heard, /ACCOUNT|SECRET|iptv\.example/);
+            }
         }
         if (grid) {
             // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
@@ -915,7 +946,7 @@ test('what the page does as soon as the handle is taken counts too: its first fr
     assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
 });
 
-test('no ceiling of this probe reads « complet », which the short wait no longer says; none of the TV guide waits for the provider', () => {
+test('no ceiling of this probe reads « complet », which the short wait no longer says; one alone of the TV guide waits for the provider', () => {
     const at = (name) => path.join(__dirname, name);
     const files = new Set(
         fs
@@ -944,7 +975,8 @@ test('no ceiling of this probe reads « complet », which the short wait no long
         assert.ok(!measures.includes('complet'), name);
 
     // The TV guide: wherever the provider may answer, the time judged is that of the rows this PC knows, and the probe takes it. Looking for a
-    // programme reads this PC's own.
+    // programme reads this PC's own. « guide-arret » alone waits for the provider: the rows it stops on are known to nobody else. Its ceiling
+    // leaves room above the worst pass, far under the 2.4 s of the hidden rows asked for first.
     const { SUITE } = require('./measure-direct-guide.cjs');
     const { verrous } = JSON.parse(
         fs.readFileSync(at('direct-guide-ceilings-f5.json'), 'utf8')

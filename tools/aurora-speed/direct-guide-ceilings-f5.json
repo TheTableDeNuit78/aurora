@@ -508,6 +508,17 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
+            "nom": "Guide TV, arrêter la molette, les chaînes que ton PC ne connaît pas",
+            "ligne": 85,
+            "ecran": "guide-arret",
+            "tour": 2,
+            "mesure": "contenu",
+            "reduitMax": 1256,
+            "normalMax": 1204,
+            "mesure_du": "73f97395e, 26 déc. 2026 à 09:58, guide importé : normal 943 (934–1184), sans animations 982 (957–1236)",
+            "raison": "le temps de la réponse du fournisseur, les lignes montrées demandées avant les cachées ; posé à la mesure plus un sixième (Hugo #386, 23 déc. 2026), ou au pire passage plus 20 ms quand il la dépasse : un fournisseur un peu plus lent ne doit pas la faire tomber"
+        },
+        {
             "nom": "Guide TV, ouvrir un résultat de la recherche",
             "ligne": 87,
             "ecran": "guide-resultat-ouvrir",
