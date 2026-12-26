@@ -5,6 +5,11 @@ import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { paintPostersAhead } from './poster-paint-ahead';
 import {
+    keepPostersPainted,
+    LATE_LIST_LOOKS,
+    POSTERS_STILL_MS,
+} from './poster-places';
+import {
     warmBarPages,
     warmPlayerChunk,
     warmPlayerPicture,
@@ -195,11 +200,12 @@ describe('warmPlayerChunk', () => {
 
         // 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8 (Hugo, 26 Dec 2026).
         it('gets the drawing programs of the posters ready at rest, after the intro, on the PC only', async () => {
-            const paint = jest.fn(async (_: Document) => undefined);
-            const code = jest.fn(async () => ({ paintPostersAhead: paint }));
+            const paint = jest.fn(async (..._: unknown[]) => undefined);
+            const zone = { runOutsideAngular: jest.fn() };
+            const code = jest.fn(async () => ({ keepPostersPainted: paint }));
             const posters = (intro: Promise<unknown> | null = null) =>
                 warm((router, doc, schedule) =>
-                    warmPosterPaint(router, doc, intro, schedule, code)
+                    warmPosterPaint(router, doc, intro, zone, schedule, code)
                 );
             expect(posters()).toHaveLength(0);
 
@@ -217,9 +223,11 @@ describe('warmPlayerChunk', () => {
 
             scheduled[0]();
             await new Promise((resolve) => setTimeout(resolve, 0));
-            expect(paint.mock.calls).toEqual([[document]]);
+            expect(paint.mock.calls).toEqual([
+                [document, expect.any(Subject), zone],
+            ]);
             expect(shell()).toMatch(
-                /\n {8}warmPosterPaint\(\s+router,\s+inject\(DOCUMENT\),\s+inject\(STARTUP_INTRO_FINISHED, \{ optional: true \}\)\s+\);/
+                /\n {8}warmPosterPaint\(\s+router,\s+inject\(DOCUMENT\),\s+inject\(STARTUP_INTRO_FINISHED, \{ optional: true \}\),\s+inject\(NgZone\)\s+\);/
             );
         });
     });
@@ -237,24 +245,72 @@ describe('warmPlayerChunk', () => {
                 .filter(Boolean);
             const strokes = box.querySelectorAll('path[fill="none"][stroke]');
             const hidden = box.getAttribute('aria-hidden');
-            seen.push([names.join('+'), box.inert, hidden, strokes.length]);
+            const at = Array.from(
+                box.querySelectorAll<HTMLElement>('[data-name]'),
+                ({ style }) =>
+                    [style.left, style.top, style.width, style.height].join(' ')
+            );
+            const wheel = box.style.getPropertyValue('pointer-events');
+            seen.push([
+                names.join('+'),
+                box.inert,
+                hidden,
+                strokes.length,
+                at,
+                wheel,
+            ]);
         };
         // Six strokes beside the card: under six, Chromium paints the box
         // with other programs than the list's (poster-paint-ahead.ts).
-        const drawn = (name: string) => [name, true, 'true', 6];
+        // One card in each place, to the hundredth of a pixel; the box covers
+        // the whole window, and lets the wheel through.
+        const drawn = (name: string) => [
+            `${name}+${name}`,
+            true,
+            'true',
+            6,
+            [
+                '340px 210.5px 158.2px 237.3px',
+                '514.2px 210.5px 158.2px 237.3px',
+            ],
+            'none',
+        ];
         const idle = jest.fn(async () => undefined);
         const before = document.body.childElementCount;
 
         // One that fails takes no other with it.
         const broken = () => Promise.reject(new Error('no picture'));
         const three = [paint('a'), broken, paint('b')];
-        await paintPostersAhead(document, three, idle, picture);
+        const places = [340, 514.2].map((left) => ({
+            left,
+            top: 210.5,
+            width: 158.2,
+            height: 237.3,
+        }));
+        const draw = (
+            paints: Parameters<typeof paintPostersAhead>[3],
+            each: () => Promise<void>,
+            stopped?: () => boolean
+        ) => paintPostersAhead(document, places, stopped, paints, idle, each);
+        await draw(three, picture);
         // Two pictures each: laid out, then painted.
         expect(seen).toEqual([drawn('a'), drawn('a'), drawn('b'), drawn('b')]);
         expect(idle).toHaveBeenCalledTimes(2);
         expect(document.body.childElementCount).toBe(before);
 
-        await paintPostersAhead(document, [paint('a')], idle, broken);
+        await draw([paint('a')], broken);
+        expect(document.body.childElementCount).toBe(before);
+
+        // The list moves: what comes next is left for later, and the box goes
+        // without another idle moment; or before the first, nothing is drawn.
+        seen.length = 0;
+        idle.mockClear();
+        await draw([paint('a'), paint('b')], picture, () => seen.length > 0);
+        expect(seen).toEqual([drawn('a'), drawn('a')]);
+        expect(idle).toHaveBeenCalledTimes(1);
+        const moves = () => idle.mock.calls.length > 1;
+        await draw([paint('c')], picture, moves);
+        expect(seen).toHaveLength(2);
         expect(document.body.childElementCount).toBe(before);
 
         // The real list, read in its own bytes: a card in wait, then lossy
@@ -265,33 +321,255 @@ describe('warmPlayerChunk', () => {
         const read = async () => {
             const box = document.body.lastElementChild;
             const src = box?.querySelector('img')?.src;
+            const opacity = box?.querySelector('img')?.style.opacity;
+            const seenAt = opacity === '1' ? '' : ` at ${opacity}`;
             const word = box?.querySelector(
                 'span[style*="opacity"] > span + span'
             )
                 ? 'two half seen'
-                : box?.querySelector('span')?.textContent;
+                : box?.querySelector('span[style*="height: 5px"] > span')
+                  ? 'how far'
+                  : box?.querySelector('span')?.textContent;
             const bytes = Buffer.from(src?.split(',')[1] ?? '', 'base64');
             const at = bytes.indexOf('VP8 ');
             const side = (from: number) =>
                 bytes.readUInt16LE(at + from) & 0x3fff;
             const profile = bytes.includes('ICCP') ? ' with a profile' : '';
             posters.add(
-                src ? `${side(14)}x${side(16)}${profile}` : word || 'none yet'
+                src
+                    ? `${side(14)}x${side(16)}${profile}${seenAt}`
+                    : word || 'none yet'
             );
         };
         // jsdom decodes no picture.
         const decode = async () => undefined;
         Object.assign(HTMLImageElement.prototype, { decode });
-        await paintPostersAhead(document, undefined, idle, read);
+        await draw(undefined, read);
         Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
         expect([...posters]).toEqual([
+            '342x513',
             'none yet',
             '342x456',
             '342x453',
             '342x456 with a profile',
             'HDR',
             'two half seen',
+            '342x513 with a profile',
+            '342x513 at 0.55',
+            'how far',
         ]);
+    });
+
+    // Each column cuts its posters to the pixel in its own way.
+    describe('the places of the posters', () => {
+        const { innerWidth } = window;
+        afterEach(() => {
+            Object.assign(window, { innerWidth });
+            document.body.replaceChildren();
+            Reflect.deleteProperty(globalThis, 'ResizeObserver');
+            jest.useRealTimers();
+        });
+
+        it('draws the posters where the cards are once they are still, and there at the next launch', async () => {
+            jest.useFakeTimers();
+            localStorage.clear();
+            let resized: () => void = () => undefined;
+            // As a real one, it tells once at first, whatever the size.
+            const observe = jest.fn((_: Element) => {
+                setTimeout(() => resized(), 16);
+            });
+            const disconnect = jest.fn();
+            Object.assign(globalThis, {
+                ResizeObserver: class {
+                    observe = observe;
+                    disconnect = disconnect;
+                    constructor(told: () => void) {
+                        resized = told;
+                    }
+                },
+            });
+            // The showcase leaves no card on screen in this window (768 px). Two
+            // columns: the mouse is on the second film, 4 px higher than its row,
+            // and the third one is a row lower. In a category of one film, one.
+            let films = 1;
+            let width = 158.2;
+            const listAt = (at: () => object[]) => {
+                const list = document.createElement('app-grid-list');
+                list.className = 'grid-list--aurora';
+                const card = '<i class="card-thumbnail-container"></i>';
+                list.innerHTML = `<div class="grid-list__grid">${card.repeat(3)}</div>`;
+                list.querySelectorAll('i').forEach((one, n) => {
+                    one.getBoundingClientRect = () => at()[n] as DOMRect;
+                });
+                const grid = list.firstElementChild as HTMLElement;
+                grid.getBoundingClientRect = () =>
+                    ({ width: 2 * width + 16, height: 300 * films }) as DOMRect;
+                return list;
+            };
+            let top = 790.5;
+            const places = () =>
+                [0, 1, 2].map((n) => ({
+                    left: 340 + (n % 2) * (width + 16),
+                    top: top + [0, -4, 281.3][n],
+                    width: n < films ? width : 0,
+                    height: width * 1.5,
+                }));
+            // Each column at both roundings of its height: a lower row is cut
+            // another way.
+            const onScreen = (second = 298.5) =>
+                [40.484375, 40.484375, second, second]
+                    .map((at, n) => ({ ...places()[n % 2], top: at }))
+                    .filter((one) => one.width > 0);
+            const paint = jest.fn<
+                Promise<void>,
+                Parameters<typeof paintPostersAhead>
+            >(async () => undefined);
+            /** The next painting lasts until it is told. */
+            const held = () => {
+                let done: () => void = () => undefined;
+                paint.mockImplementationOnce(
+                    () => new Promise<void>((resolve) => (done = resolve))
+                );
+                return () => done();
+            };
+            let events = new Subject<unknown>();
+            const launch = (
+                zone: Parameters<typeof keepPostersPainted>[2] = {
+                    runOutsideAngular: (run) => run(),
+                }
+            ) => {
+                events = new Subject<unknown>();
+                keepPostersPainted(document, events, zone, paint);
+            };
+            const open = () =>
+                events.next(new NavigationEnd(2, '/films', '/films'));
+            const wait = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+            const drawn = () => paint.mock.calls.map((call) => call[1]);
+            const move = (kind: string) =>
+                document.dispatchEvent(new Event(kind));
+            // Beside the shell, the list drawn ahead (`rehearseGrid`): not his.
+            const shell = document.createElement('app-workspace-shell');
+            const ahead = listAt(() =>
+                [8, 128, 248].map((left) => ({
+                    left,
+                    top: 9,
+                    width: 112,
+                    height: 168,
+                }))
+            );
+            document.body.append(shell, ahead);
+
+            // All of it outside Angular: each turn of the wheel would check the
+            // whole page again. A zone that runs nothing: nothing is heard.
+            const heard = jest.spyOn(document, 'addEventListener');
+            launch({ runOutsideAngular: jest.fn() });
+            open();
+            expect(heard).not.toHaveBeenCalled();
+            expect(jest.getTimerCount()).toBe(0);
+            expect(paint).not.toHaveBeenCalled();
+            heard.mockRestore();
+
+            // The wheel may be turning at the launch: still first. Nothing known
+            // yet: anywhere. A wheel at Home stops it: once still, it starts again.
+            let done = held();
+            launch();
+            await wait(1);
+            move('wheel');
+            await wait(POSTERS_STILL_MS - 1);
+            expect(paint).not.toHaveBeenCalled();
+            await wait(1);
+            expect(drawn()).toEqual([undefined]);
+            move('wheel');
+            expect(paint.mock.calls[0][2]?.()).toBe(true);
+            done();
+            await wait(POSTERS_STILL_MS);
+            expect(drawn()).toEqual([undefined, undefined]);
+            // Home has no list: looked for, then left.
+            await wait(POSTERS_STILL_MS * LATE_LIST_LOOKS);
+            expect(jest.getTimerCount()).toBe(0);
+
+            // Films open, its list after its categories: once still, the wheel
+            // first.
+            open();
+            await wait(POSTERS_STILL_MS * 2.5);
+            shell.append(listAt(places));
+            move('wheel');
+            await wait(POSTERS_STILL_MS - 1);
+            expect(paint).toHaveBeenCalledTimes(2);
+            done = held();
+            await wait(1);
+            expect(drawn().slice(2)).toEqual([onScreen()]);
+            const grid = shell.querySelector('.grid-list__grid');
+            expect(observe.mock.calls).toEqual([[grid]]);
+            // What the observer tells at first is no news: it stops nothing.
+            await wait(16);
+            expect(paint.mock.calls[2][2]?.()).toBe(false);
+            done();
+
+            // A second column comes: both.
+            films = 3;
+            open();
+            await wait(POSTERS_STILL_MS);
+            expect(drawn().slice(3)).toEqual([onScreen()]);
+            expect(onScreen()).toHaveLength(4);
+
+            // Its rows moved, or one film again: every program is there.
+            move('scroll');
+            top = 12.5;
+            open();
+            await wait(POSTERS_STILL_MS);
+            films = 1;
+            open();
+            await wait(POSTERS_STILL_MS);
+            expect(paint).toHaveBeenCalledTimes(4);
+            films = 3;
+
+            // Other columns, and the wheel while they are drawn: stopped, then
+            // drawn again once still.
+            width = 171.4;
+            done = held();
+            resized();
+            await wait(POSTERS_STILL_MS);
+            const stopped = paint.mock.calls[4][2];
+            expect(stopped?.()).toBe(false);
+            move('wheel');
+            expect(stopped?.()).toBe(true);
+            done();
+            await wait(POSTERS_STILL_MS);
+            const last = onScreen(318.5);
+            expect(drawn().slice(4)).toEqual([last, last]);
+
+            // The column dragged back: every program is there. Then dragged again,
+            // a category of one film: its column alone.
+            width = 158.2;
+            resized();
+            await wait(POSTERS_STILL_MS);
+            expect(paint).toHaveBeenCalledTimes(6);
+            films = 1;
+            width = 180.4;
+            resized();
+            await wait(POSTERS_STILL_MS);
+            expect(drawn().slice(6)).toEqual([onScreen(331.5)]);
+
+            // Films left: its list is not held in memory.
+            expect(disconnect).toHaveBeenCalledTimes(1);
+            shell.replaceChildren();
+            open();
+            await wait(POSTERS_STILL_MS);
+            expect(disconnect).toHaveBeenCalledTimes(2);
+
+            // The next launch, at Home: there, where the last full row was.
+            // Another window: anywhere.
+            films = 3;
+            width = 158.2;
+            launch();
+            await wait(POSTERS_STILL_MS);
+            expect(drawn().slice(7)).toEqual([onScreen()]);
+            Object.assign(window, { innerWidth: innerWidth + 1 });
+            launch();
+            await wait(POSTERS_STILL_MS);
+            expect(drawn().slice(8)).toEqual([undefined]);
+        });
     });
 
     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse

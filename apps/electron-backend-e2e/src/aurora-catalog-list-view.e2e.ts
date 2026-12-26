@@ -161,6 +161,78 @@ async function sortKeepsPosters(
     await expect.poll(ownPosters, { timeout: 30_000 }).toEqual([]);
 }
 
+// ---------------------------------------------------------------------------
+// 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8 (26 Dec 2026): at rest, the posters of
+// Films are drawn ahead over the whole page, too faint to see, where the real
+// cards are (`poster-places.ts`). A copy of the last drawing is kept on the
+// page, as if it never ended: the wheel must still move the list.
+// ---------------------------------------------------------------------------
+
+const DRAWING = 'body > div[aria-hidden="true"][style*="z-index: 2147483647"]';
+const KEPT_DRAWING = 'body > [data-kept-drawing]';
+
+/** From now on, the page keeps a copy of each drawing at the cards' places. */
+async function keepLastDrawing(page: Page): Promise<void> {
+    await page.evaluate((drawing) => {
+        let kept: Element | undefined;
+        new MutationObserver((changes) => {
+            for (const { addedNodes } of changes)
+                for (const node of Array.from(addedNodes)) {
+                    if (!(node instanceof HTMLElement) || node === kept)
+                        continue;
+                    // One card alone: drawn anywhere, no list was seen yet.
+                    const cards = node.querySelectorAll(':scope > div').length;
+                    if (!node.matches(drawing) || cards < 2) continue;
+                    kept?.remove();
+                    kept = node.cloneNode(true) as HTMLElement;
+                    kept.setAttribute('data-kept-drawing', '');
+                    document.body.append(kept);
+                }
+        }).observe(document.body, { childList: true });
+    }, DRAWING);
+}
+
+/** Where the columns are, to the hundredth of a pixel. */
+const columns = (cards: Locator): Promise<string[]> =>
+    cards.evaluateAll((list) => {
+        const places = list.map((card) => {
+            const { left, width } = card.getBoundingClientRect();
+            return `${left.toFixed(2)}+${width.toFixed(2)}`;
+        });
+        return Array.from(new Set(places));
+    });
+
+async function wheelGoesThroughTheDrawing(
+    page: Page,
+    cards: Locator
+): Promise<void> {
+    const drawn = page.locator(`${KEPT_DRAWING} > div`);
+    const real = cards.locator('.card-thumbnail-container');
+    await expect
+        .poll(
+            async () => {
+                const [ahead, list] = [
+                    (await columns(drawn)).join(),
+                    (await columns(real)).join(),
+                ];
+                return ahead && ahead === list ? 'the same' : [ahead, list];
+            },
+            { timeout: 60_000 }
+        )
+        .toBe('the same');
+    const top = () =>
+        cards
+            .first()
+            .evaluate((card) => Math.round(card.getBoundingClientRect().top));
+    const before = await top();
+    await page.mouse.move(800, 850);
+    await page.mouse.wheel(0, 300);
+    await expect(page.locator(KEPT_DRAWING)).toBeAttached();
+    await expect.poll(top).toBeLessThan(before - 100);
+    await page.mouse.wheel(0, -900);
+    await expect.poll(top).toBe(before);
+}
+
 test.describe('The list view of Films and Series (C61 2 B)', () => {
     test('lays Films out in rows from the pill, Series apart, a row opening its film; no sort leaves a poster behind (#10)', async ({
         dataDir,
@@ -176,6 +248,7 @@ test.describe('The list view of Films and Series (C61 2 B)', () => {
             await page.setViewportSize({ width: 1600, height: 900 });
             await addXtreamPortal(page);
             await waitForXtreamWorkspaceReady(page);
+            await keepLastDrawing(page);
             await page.getByTestId('bar-tab-movies').click();
             await expect(page).toHaveURL(/\/vod/);
 
@@ -184,6 +257,7 @@ test.describe('The list view of Films and Series (C61 2 B)', () => {
             );
             const cards = grid.locator('mat-card');
             await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+            await wheelGoesThroughTheDrawing(page, cards);
             const pillGrid = page.getByTestId('catalog-view-grid');
             const pillList = page.getByTestId('catalog-view-list');
             await expect(pillGrid).toHaveAttribute('aria-pressed', 'true');
