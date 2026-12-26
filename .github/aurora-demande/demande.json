@@ -1,44 +1,63 @@
 {
- "source": "e663d7b38e6bffa280de8bea6384bd4841336619",
+ "source": "a18872aeb8ce00233afe3c48ced074e6151295ff",
  "lots": [
   "commit",
-  "check-speed-locks.test.mjs",
-  "fausses-places.cjs"
+  "fausses-haut.cjs"
  ],
- "base": "ce40df02f6455417df82f41c6787fb5d9f056693",
+ "base": "e663d7b38e6bffa280de8bea6384bd4841336619",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
   ],
   "fausses": [
    {
-    "id": "places-1",
+    "id": "tuile-par-le-haut-1",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
     ],
-    "tombe": "window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured",
-    "dit": "la rangée des favoris n’est plus jouée par la sonde rangée, sa limite reste"
+    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
+    "dit": "la tuile glisse de nouveau"
    },
    {
-    "id": "places-2",
+    "id": "tuile-par-le-haut-2",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
     ],
-    "tombe": "window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured",
-    "dit": "la liste des chaînes n’est plus jouée par la sonde rangée, sa limite reste"
+    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
+    "dit": "la montée de toute carte revient"
+   },
+   {
+    "id": "tuile-par-le-haut-3",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
+    ],
+    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
+    "dit": "la ligne du téléphone monte sous le doigt"
+   },
+   {
+    "id": "tuile-par-le-haut-4",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
+    ],
+    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
+    "dit": "au repos, la tuile n’a plus de place : elle saute"
+   },
+   {
+    "id": "tuile-par-le-haut-5",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
+    ],
+    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
+    "dit": "sans animations, la tuile monte quand même"
    }
   ],
   "formes": [
-   "tools/aurora-speed/gestures-f4/gestes-lecture/dans-la-page.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-lecture/serveur.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-lecture/sonde.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs",
-   "tools/aurora-speed/places-ceilings-f4.json",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss"
   ]
  }
 }

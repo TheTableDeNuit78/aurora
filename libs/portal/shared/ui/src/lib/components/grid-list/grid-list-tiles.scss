@@ -57,13 +57,19 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         color: var(--app-on-surface, #eeeef2);
         text-align: start;
         contain-intrinsic-size: auto 78px;
+        // Lifted by its place, never by `transform`: a tile that slides is
+        // painted apart from its list, and the graphics card prepared those
+        // drawings under the mouse, once after each launch
+        // (5-DIRECT-1RE-TUILE-SOULEVEE-190MS-F8: a picture held 156 to 194 ms).
+        top: 0;
         transition:
             background-color 130ms $ease,
-            transform 220ms $ease;
+            top 220ms $ease;
 
         &#{at-rest.hover('.mat-mdc-card')} {
+            top: -2px;
             background: var(--app-card-hover-bg, #24242e);
-            transform: translateY(-2px);
+            transform: none;
             box-shadow: none;
         }
 
@@ -71,7 +77,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
             transition: none;
 
             &#{at-rest.hover('.mat-mdc-card')} {
-                transform: none;
+                top: 0;
             }
         }
     }
