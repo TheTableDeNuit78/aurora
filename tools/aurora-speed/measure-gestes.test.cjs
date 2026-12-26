@@ -39,7 +39,8 @@ const PROBES = {
  * another one and `later` comes; what the probe says of it; `forced`, the places it asked for in the middle of the page's work, each
  * of which makes the page lay itself out once more;
  * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
- * `slow` ms, as the layout of a change does.
+ * `slow` ms on the page's own clock, as the layout of a change does: a real wait held the other probes back, 150 ms for the sixth (GitHub, 25 and
+ * 26 Dec 2026).
  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
  */
 async function play(
@@ -68,6 +69,9 @@ async function play(
         window.innerHeight = 681;
         window.innerWidth = 1264;
         window.__noteSonde = noted;
+        let late = 0;
+        const now = window.performance.now.bind(window.performance);
+        window.performance.now = () => now() + late;
         window.MessageChannel = class extends MessageChannel {
             constructor() {
                 super();
@@ -105,8 +109,7 @@ async function play(
             if (watching) forced++;
             if (dirty) {
                 dirty = false;
-                const laidOut = performance.now() + slow;
-                while (performance.now() < laidOut);
+                late += slow;
             }
             const at = { card: top, below: 5000 }[this.className] ?? 10;
             return {

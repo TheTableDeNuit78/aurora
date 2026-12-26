@@ -255,10 +255,40 @@ index 2bf41a27a..4d24f5a76 100644
                  ? r.contenu
                  : null;
 diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
-index 8628a1f04..a4fd84a54 100644
+index 309fea2f0..a4fd84a54 100644
 --- a/tools/aurora-speed/measure-gestes.test.cjs
 +++ b/tools/aurora-speed/measure-gestes.test.cjs
-@@ -881,7 +881,7 @@ test('what the page does as soon as the handle is taken counts too: its first fr
+@@ -39,8 +39,7 @@ const PROBES = {
+  * another one and `later` comes; what the probe says of it; `forced`, the places it asked for in the middle of the page's work, each
+  * of which makes the page lay itself out once more;
+  * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
+- * `slow` ms on the page's own clock, as the layout of a change does: a real wait held the other probes back, 150 ms for the sixth (GitHub, 25 and
+- * 26 Dec 2026).
++ * `slow` ms, as the layout of a change does.
+  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
+  */
+ async function play(
+@@ -69,9 +68,6 @@ async function play(
+         window.innerHeight = 681;
+         window.innerWidth = 1264;
+         window.__noteSonde = noted;
+-        let late = 0;
+-        const now = window.performance.now.bind(window.performance);
+-        window.performance.now = () => now() + late;
+         window.MessageChannel = class extends MessageChannel {
+             constructor() {
+                 super();
+@@ -109,7 +105,8 @@ async function play(
+             if (watching) forced++;
+             if (dirty) {
+                 dirty = false;
+-                late += slow;
++                const laidOut = performance.now() + slow;
++                while (performance.now() < laidOut);
+             }
+             const at = { card: top, below: 5000 }[this.className] ?? 10;
+             return {
+@@ -884,7 +881,7 @@ test('what the page does as soon as the handle is taken counts too: its first fr
      assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
  });
  
@@ -267,7 +297,7 @@ index 8628a1f04..a4fd84a54 100644
      const at = (name) => path.join(__dirname, name);
      const files = new Set(
          fs
-@@ -908,34 +908,6 @@ test('no ceiling of this probe reads « complet », which the short wait no long
+@@ -911,34 +908,6 @@ test('no ceiling of this probe reads « complet », which the short wait no long
      assert.ok(read.length > 0);
      for (const [name, measures] of read)
          assert.ok(!measures.includes('complet'), name);
@@ -302,7 +332,7 @@ index 8628a1f04..a4fd84a54 100644
  });
  
  test('the TV guide scrolled far at once: timed when the rows read on this PC have their programmes, never on those already in memory; by the wheel, from its last step until no row on screen waits', async () => {
-@@ -1168,23 +1140,6 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
+@@ -1171,23 +1140,6 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
          // Not one known row on screen: no time at all, never the provider's.
          top = 800;
          assert.equal((await jump(page, choose, known)).duPC, null);
