@@ -1,12 +1,8 @@
 @let streamUrl = activeStreamUrl();
 
-@if (columnDrawn()) {
+@if (showLiveChannelSidebar()) {
     <div
         class="sidebar"
-        [attr.data-ahead]="showLiveChannelSidebar() ? null : ''"
-        [style.position]="showLiveChannelSidebar() ? null : 'absolute'"
-        [style.inset]="showLiveChannelSidebar() ? null : '0 auto 0 0'"
-        [style.opacity]="showLiveChannelSidebar() ? null : '0'"
         [class.sidebar-collapsed]="isSidebarCollapsed()"
         [class.sidebar--guide-hidden]="guide.isOpen()"
         [attr.inert]="isSidebarCollapsed() || guide.isOpen() ? '' : null"
@@ -333,14 +329,24 @@
                         </div>
                         <!-- The old toolbar, right of the column (T12 D4); the
                          column folded, it stays whole over the tiles. -->
-                        <app-live-showcase-toolbar
-                            class="live-showcase-toolbar"
-                            [count]="liveRootItemCount()"
-                            [sortMode]="liveChannelSortMode()"
-                            (sortModeChange)="setLiveChannelSortMode($event)"
-                            [view]="liveView.view()"
-                            (viewChange)="liveView.set($event)"
-                        />
+                        @if (liveShowcase.toolbar()) {
+                            <app-live-showcase-toolbar
+                                class="live-showcase-toolbar"
+                                [count]="liveRootItemCount()"
+                                [sortMode]="liveChannelSortMode()"
+                                (sortModeChange)="
+                                    setLiveChannelSortMode($event)
+                                "
+                                [view]="liveView.view()"
+                                (viewChange)="liveView.set($event)"
+                            />
+                        } @else {
+                            <!-- Under an account notice there is no toolbar:
+                             the field still heads the tiles (C70 A). -->
+                            <app-live-list-search
+                                class="live-root-list-search"
+                            />
+                        }
                     </ng-template>
                     <!-- On a phone held upright the head scrolls with the
                      channels, inside the grid (`direct.html`; Hugo, 8 Dec
@@ -385,7 +391,6 @@
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
                         [tilesPassing]="liveTileEpg.onPassing"
-                        [tileAboutToOpen]="liveTileEpg.onAboutToOpen"
                         [seenQuality]="seenQualityText"
                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
                         (itemClicked)="onLiveRootItemClick($event)"

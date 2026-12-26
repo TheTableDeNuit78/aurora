@@ -91,9 +91,9 @@ export function registerOldPageFinishCases({
         for (const rule of [
             'scrollbar-color: auto; scrollbar-width: auto;',
             '&::-webkit-scrollbar-track { margin-top: $top; }',
-            'border: 3px solid transparent; border-radius: 8px; @include thumb(var(--app-scroll-thumb, #75757f));',
-            '&:hover { border-width: 2px; @include thumb(var(--app-muted-color, #9494a4)); }',
-            '&:active { border-width: 2px; @include thumb( var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff)) ); }',
+            'border: 3px solid transparent; border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); background-clip: content-box;',
+            '&:hover { border-width: 2px; background-color: var(--app-muted-color, #9494a4); }',
+            '&:active { border-width: 2px; background-color: var( --app-iris-focus-ring, var(--app-selection-color, #7c5cff) ); }',
         ])
             expect(scrollbar).toContain(rule);
     });

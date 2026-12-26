@@ -3,7 +3,6 @@ import {
     DestroyRef,
     effect,
     inject,
-    Injector,
     signal,
     untracked,
 } from '@angular/core';
@@ -16,7 +15,6 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     EpgQueueService,
     type LiveLineRow,
-    XtreamFullEpgService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -65,13 +63,6 @@ export interface LiveTileEpg {
      * (5-DIRECT-TUILES-PROGRAMME-300-MS-F6).
      */
     readonly onPassing: (items: readonly Record<string, unknown>[]) => void;
-    /**
-     * The tile about to be opened (the grid's `tileAboutToOpen`): what this PC
-     * has of its programmes is read before its click, the provider never
-     * asked, as the list does for its rows: the guide is there in the player's
-     * first image (5-DIRECT-OUVRIR-UNE-CHAINE-DES-TUILES-F4).
-     */
-    readonly onAboutToOpen: (item: Record<string, unknown>) => void;
 }
 
 /** The tiles the queue can ask for: a provider stream id, a positive integer. */
@@ -116,7 +107,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
     const preferences = inject(EpgPreferencesService);
     const runtime = inject(RuntimeCapabilitiesService);
     const destroyRef = inject(DestroyRef);
-    const injector = inject(Injector);
     const logger = createLogger('XtreamLiveTileEpg');
 
     const enabled = computed(
@@ -364,19 +354,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
         onPassing(items) {
             onScreen = tileChannels(items, lenderOf);
             thisPcGuide.follow();
-        },
-        onAboutToOpen(item) {
-            const account = playlist();
-            const [channel] = tileChannels([item], lenderOf);
-            if (!isOn() || !account || !channel) return;
-            const { streamId, epgChannelId } = epgQueueEntryFor(
-                channel,
-                account.id,
-                channel.lender
-            );
-            void injector
-                .get(XtreamFullEpgService)
-                .readAhead(account.id, streamId, epgChannelId);
         },
     };
 }

@@ -1,5 +1,6 @@
 import {
     ipcMain,
+    utilityProcess,
     type BrowserWindow,
     type IpcMainInvokeEvent,
     type UtilityProcess,
@@ -21,7 +22,6 @@ import { AURORA_TITLE_LISTS_PATH } from '@iptvnator/shared/interfaces/aurora-syn
 import { hostedAudioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { readHostedAccessCode } from './hosted-access-code';
-import { askedPage } from './hosted-asked-page';
 import {
     mirrorDeviceId,
     playlists,
@@ -47,12 +47,7 @@ import { hostedCatalogPush } from './hosted-catalog-push';
 import { hostedRecentPush } from './hosted-recent-push';
 import { createHostedTv } from './hosted-tv-relay';
 import { workerCategoryRelay } from './hosted-categories-relay';
-import { hostedServerDataDir } from './hosted-server-paths';
-import {
-    dropPreparedServer,
-    hostedServerProcess,
-    prepareServerProcess,
-} from './hosted-server-process';
+import { hostedServerDataDir, hostedServerPaths } from './hosted-server-paths';
 import { hostedServerStatus } from './hosted-server-status';
 import { hostedTmdbKey, registerHostedTmdbKey } from './hosted-tmdb-key';
 import { hostedPcFilm, registerHostedPcFilm } from './hosted-pc-film';
@@ -91,15 +86,10 @@ let sweep: ReturnType<typeof setInterval> | undefined;
 let stopHomeHiddenWatch: (() => void) | undefined;
 
 let mirrorWindow: () => BrowserWindow | null = () => null;
-/**
- * The page of the main window, where the Home page keeps its marks; fallen, it
- * refuses what it was asked instead of never answering.
- */
+/** The page of the main window, where the Home page keeps its marks. */
 const mainPage = () => {
     const window = mirrorWindow();
-    return window && !window.isDestroyed()
-        ? askedPage(window.webContents)
-        : null;
+    return window && !window.isDestroyed() ? window.webContents : null;
 };
 
 /** The PC's way into its own server, while it runs. */
@@ -250,9 +240,24 @@ async function start(lanAddress: string): Promise<void> {
     const lanHost = hostedLanAddressFor(lanAddress, privateAddresses());
     let failure: HostedServerStatus['error'] = 'startup';
     try {
+        const { entry, assets } = hostedServerPaths();
         // 3R-TEL-CODE6: 6 digits, the same at every start.
         const code = readHostedAccessCode(hostedServerDataDir());
-        const process = hostedServerProcess(code, lanHost);
+        const process = utilityProcess.fork(entry, [], {
+            env: {
+                ...globalThis.process.env,
+                IPTVNATOR_STORAGE: 'server',
+                IPTVNATOR_DATA_DIR: hostedServerDataDir(),
+                // The E2E data root would take precedence over the hosted directory.
+                IPTVNATOR_E2E_DATA_DIR: '',
+                IPTVNATOR_ACCESS_TOKEN: code,
+                IPTVNATOR_HOSTED_ASSETS: assets,
+                IPTVNATOR_HOSTED_LAN: lanHost,
+                PORT: String(PORT),
+            },
+            stdio: 'ignore',
+            serviceName: 'IPTVnator Hosted Server',
+        });
         child = process;
         // C329 a: the phone's sound relay; closed when the server exits.
         // Idea 137: with what is downloaded here, asked the same way, and
@@ -396,7 +401,6 @@ export function restoreHostedServer(): Promise<HostedServerStatus> {
 }
 
 export function stopHostedServerOnQuit(): void {
-    dropPreparedServer();
     child?.kill();
 }
 
@@ -414,15 +418,6 @@ export function registerHostedServerEvents(
     ipcMain.handle(HOSTED_SERVER_CONTROL, (event, command: unknown) => {
         checkSender(event);
         if (command === 'status') return status();
-        // 5-REGLAGES-DEMARRER-SERVEUR-314MS-F8: « Démarrer » is about to be
-        // clicked.
-        if (command === 'prepare') {
-            if (!child && status().state !== 'unavailable')
-                prepareServerProcess(
-                    readHostedAccessCode(hostedServerDataDir())
-                );
-            return status();
-        }
         // « C’est fait »: not a transition, the server keeps running.
         if (command === 'forget-previous-address') {
             store.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');

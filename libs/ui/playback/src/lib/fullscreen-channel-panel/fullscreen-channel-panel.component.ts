@@ -20,7 +20,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { onEscapeUnderTooltip } from '@iptvnator/services';
 import { takePhoneBack } from '@iptvnator/shared/interfaces';
 import { TranslatePipe } from '@ngx-translate/core';
-import { afterTheImage, OnTouchPipe } from '@iptvnator/pipes';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
 import {
@@ -179,22 +179,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
                 return;
             }
             untracked(() => this.resetSession());
-        });
-        // 5-EPISODES-PLEIN-ECRAN-BATIS-AU-REPOS-F4: a season's rows were all
-        // built at the first press of `C` (107 ms to its image, 91 of them in
-        // one block). Their panel is stamped at rest, still out of sight; a
-        // live host's list waits for its opening, as before.
-        effect((onCleanup) => {
-            const view: Window | null = this.host.ownerDocument.defaultView;
-            if (
-                !view ||
-                this.kind !== 'episodes' ||
-                !this.active() ||
-                this.state.mounted()
-            ) {
-                return;
-            }
-            onCleanup(afterTheImage(view, () => this.state.mounted.set(true)));
         });
         // The phone app's Back closes the panel, not the full screen.
         effect((onCleanup) => {

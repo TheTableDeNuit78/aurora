@@ -45,8 +45,7 @@ export type ChannelPanelOpener = 'pointer' | 'keyboard';
 export class FullscreenChannelPanelState {
     readonly open = signal(false);
     /**
-     * True from the first open until fullscreen ends — for a list of episodes,
-     * from just before: it is built at rest. The host template stays
+     * True from the first open until fullscreen ends. The host template stays
      * mounted while the panel is merely closed so the list keeps its scroll
      * position and search text between two openings of the same session.
      */

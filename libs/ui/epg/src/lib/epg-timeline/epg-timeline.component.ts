@@ -32,7 +32,6 @@ import {
 } from '../epg-date';
 import { EpgItemDialogAction } from '../epg-item-description/epg-item-description.component';
 import { epgListen } from '../epg-listen';
-import { midnightPasses } from '../epg-midnight';
 import type {
     EpgProgramActivationEvent,
     EpgProgramPress,
@@ -240,10 +239,9 @@ export class EpgTimelineComponent {
     readonly nowLabel = computed(() => formatClockTime(this.nowMs()));
 
     readonly viewDate = computed(() => parseEpgDateKey(this.viewDayKey()));
-    readonly isViewToday = computed(() => {
-        this.nowMs();
-        return this.viewDayKey() === getTodayEpgDateKey();
-    });
+    readonly isViewToday = computed(
+        () => this.viewDayKey() === getTodayEpgDateKey()
+    );
 
     readonly renderState = computed<RenderState>(() => {
         if (this.loading()) {
@@ -314,11 +312,7 @@ export class EpgTimelineComponent {
 
     constructor() {
         effect((onCleanup) => {
-            const tick = () => {
-                if (midnightPasses(this.nowMs, this.isViewToday))
-                    this.scroll.goOnToToday();
-            };
-            onCleanup(onWallClock(30_000, tick));
+            onCleanup(onWallClock(30_000, () => this.nowMs.set(Date.now())));
         });
 
         // Auto-focus the current programme whenever a channel's EPG (re)loads
@@ -421,7 +415,11 @@ export class EpgTimelineComponent {
                         type: result,
                     });
                 } else if (result === 'timeshift') {
-                    this.onWatch(block);
+                    this.selectedKey.set(block.key);
+                    this.programActivated.emit({
+                        program: block.program,
+                        type: 'timeshift',
+                    });
                 }
             });
     }

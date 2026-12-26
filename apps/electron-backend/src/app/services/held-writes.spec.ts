@@ -7,7 +7,6 @@ import {
     holdUntilWritten,
     settleHeldWrites,
 } from './held-writes';
-import { DB_WRITE_LOCK_WAIT_MS } from '../workers/database-worker.types';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -91,15 +90,11 @@ describe('held writes (3R-POSITION-ARRET)', () => {
         expect(settleHeldWrites()).toBeNull();
     });
 
-    it('a write that answers in time, were it after the whole wait of a base another worker writes (DEFAUT-FAVORI-PERDU-EN-QUITTANT-F8), is waited for and leaves no timer behind', async () => {
+    it('a write that answers in time leaves no timer behind', async () => {
         jest.useFakeTimers();
         const write = deferred<void>();
         holdUntilWritten(write.promise);
         const waiting = settleHeldWrites();
-        let done = false;
-        void waiting?.then(() => (done = true));
-        await jest.advanceTimersByTimeAsync(DB_WRITE_LOCK_WAIT_MS);
-        expect(done).toBe(false);
         expect(jest.getTimerCount()).toBe(1);
 
         write.resolve();

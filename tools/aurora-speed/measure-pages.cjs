@@ -22,9 +22,6 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const T = (id) => `[data-test-id="${id}"]`;
 
 // ecran, ce qui se clique, ce qui doit se voir, et ce qui ne doit plus se voir (un squelette)
-// « sousLeBord » : dessiné sous le bas de la fenêtre compte aussi, comme dans measure.cjs (5-SONDE-FILMS-AFFICHES-SOUS-LE-BORD-F5). Dans une
-// fenêtre de 681 px, la vitrine de Films pousse la première affiche dessous, et « Reprendre » la première ligne de l'Historique (la 7, 26 déc.
-// 2026) : la sonde les attendait 15 s, puis n'avait plus d'affiche à cliquer. La page ne défile pas.
 const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
 const ECRANS = {
     favoris: {
@@ -35,7 +32,6 @@ const ECRANS = {
         cible: onglet('history'),
         contenu: '.hist-day .hist-row, .hist-empty__title',
         sans: '.hist-list--skeleton',
-        sousLeBord: true,
     },
     telechargements: {
         cible: onglet('downloads'),
@@ -54,7 +50,6 @@ const ECRANS = {
     films: {
         cible: onglet('movies'),
         contenu: 'app-grid-list mat-card:not(.grid-card--tile)',
-        sousLeBord: true,
     }, // sans les tuiles du Direct d'où l'on vient (vues à 4 ms, 10:27)
     direct: { cible: onglet('live'), contenu: '.channel-tile-name' },
     guide: { cible: T('xtream-epg-guide'), contenu: '.epg-guide-row__block' },
@@ -67,7 +62,6 @@ const ECRANS = {
     fiche: {
         cible: 'app-grid-list mat-card',
         contenu: 'app-content-hero .details__title',
-        sousLeBord: true,
     },
     acteur: { cible: '.person', contenu: 'app-actor-view h1' },
 };
@@ -83,15 +77,15 @@ async function connecter() {
     throw new Error(`CDP ${port} jamais prêt (60 s)`);
 }
 
-function etapeDansLaPage({ ecran, cible, entree, contenu, sans, sousLeBord }) {
-    const vis = (e, dessous = false) => {
+function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
+    const vis = (e) => {
         if (!e || !e.isConnected) return false;
         const r = e.getBoundingClientRect();
         if (
             r.width <= 0 ||
             r.height <= 0 ||
             r.bottom <= 0 ||
-            (!dessous && r.top >= innerHeight) ||
+            r.top >= innerHeight ||
             r.right <= 0 ||
             r.left >= innerWidth
         )
@@ -107,8 +101,7 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans, sousLeBord }) {
         }
         return true;
     };
-    const voir = (sel) =>
-        [...document.querySelectorAll(sel)].find((e) => vis(e, sousLeBord));
+    const voir = (sel) => [...document.querySelectorAll(sel)].find(vis);
     const element = entree ? document.querySelector(entree) : voir(cible);
     if (!element)
         return Promise.resolve({

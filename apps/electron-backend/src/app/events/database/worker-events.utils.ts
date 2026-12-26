@@ -2,7 +2,7 @@ import { ipcMain } from 'electron';
 import { getDatabase } from '../../database/connection';
 import { databaseWorkerClient } from '../../services/database-worker-client';
 import { askAWorkerOfItsOwn } from '../../services/database-worker-of-its-own';
-import { HELD_AT_QUIT, holdUntilWritten } from '../../services/held-writes';
+import { holdUntilWritten } from '../../services/held-writes';
 import type {
     DbOperationEvent,
     DbOwnWorkerOperation,
@@ -50,7 +50,9 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
         ...args: TArgs
     ) => void,
     /** Told once the worker answered (not when it threw). */
-    afterRequest?: () => void
+    afterRequest?: () => void,
+    /** Quitting waits for this write (`held-writes.ts`): a resume point. */
+    heldAtQuit = false
 ): void {
     const run = async (event: Electron.IpcMainInvokeEvent, args: TArgs) => {
         try {
@@ -69,7 +71,7 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
     };
     ipcMain.handle(channel, (event, ...args: TArgs) => {
         const answer = run(event, args);
-        return HELD_AT_QUIT.has(channel) ? holdUntilWritten(answer) : answer;
+        return heldAtQuit ? holdUntilWritten(answer) : answer;
     });
 }
 
