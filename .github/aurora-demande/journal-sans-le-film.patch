@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/xtream-selected-catalog-refresh.service.ts b/libs/services/src/lib/xtream-selected-catalog-refresh.service.ts
+--- a/libs/services/src/lib/xtream-selected-catalog-refresh.service.ts
++++ b/libs/services/src/lib/xtream-selected-catalog-refresh.service.ts
+@@ -135,7 +135,7 @@
+                 this.db,
+                 playlist._id,
+                 [...XTREAM_CONTENT_TYPES],
+-                prepared.archivedHistory
++                []
+             );
+             historyPrepared = true;
+             if (beforeReplace)

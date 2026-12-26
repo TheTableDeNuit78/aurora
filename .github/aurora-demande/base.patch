@@ -1,37 +1,137 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-index 16b50a15c..847600d44 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-@@ -78,11 +78,7 @@ function rowsOf(grid: Element): { height: number; nodes: Element[] }[] {
-         rows.push({ height, nodes: cards });
-         cards = [];
-     };
--    // From card to card, as the grid reads them (`gridCards`): each place asked
--    // reads every card, and `children` is a proxy in jsdom, half the time of a
--    // whole list read.
--    let child = grid.firstElementChild;
--    for (; child; child = child.nextElementSibling) {
-+    for (const child of Array.from(grid.children)) {
-         if (child.tagName === 'MAT-CARD') {
-             cards.push(child);
-             if (cards.length === layout.columns) close();
-@@ -335,9 +331,7 @@ describe('GridListComponent, the rows near the screen', () => {
+diff --git a/apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts b/apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts
+index 3ab4cfbad..e9a95b88a 100644
+--- a/apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts
+@@ -119,17 +119,6 @@ for (const { failCleanup, legacy, failCompletion } of [
+         let app = await launchElectronApp(dataDir);
+         let page = app.mainWindow;
+         const title = 'Interrupted selective write';
+-        // A refused catalog leaves its reason in the page's console only: it is
+-        // told with the check that falls.
+-        const said: string[] = [];
+-        const hear = (heard: typeof page) =>
+-            heard.on('console', (message) => {
+-                if (message.type() === 'error')
+-                    said.push(message.text().slice(0, 300));
+-            });
+-        const why = (more: object = {}) =>
+-            JSON.stringify({ ...more, failures: recorder.failures, said });
+-        hear(page);
+         try {
+             await addXtreamPortal(page, {
+                 name: title,
+@@ -265,8 +254,6 @@ for (const { failCleanup, legacy, failCompletion } of [
+             const dialog = await openSourceEditor(page, title);
+             expect(catalogActions(recorder.actions)).toEqual([]);
+             recorder.actions.length = 0;
+-            recorder.failures.length = 0;
+-            said.length = 0;
+             await dialog
+                 .getByTestId('xtream-load-movie')
+                 .getByRole('checkbox')
+@@ -294,8 +281,7 @@ for (const { failCleanup, legacy, failCompletion } of [
+                 await page.evaluate(
+                     (id) => !!localStorage.getItem(`xtream-restore-${id}`),
+                     id
+-                ),
+-                why()
++                )
+             ).toBe(true);
+             // Disarm the fault before asserting, including on the red regression run.
+             expect(await faultAndCount(app, dataDir, id, false)).toBe(
+@@ -371,29 +357,6 @@ for (const { failCleanup, legacy, failCompletion } of [
+             );
+             app = await restartElectronApp(app, dataDir);
+             page = app.mainWindow;
+-            hear(page);
+-            // The retry below owes the history to these two; the older shape
+-            // carries it in the page's own restore, without a native journal.
+-            const back = await page.evaluate(
+-                async ({ id, xtreamId }) => ({
+-                    parked: !!localStorage.getItem(`xtream-restore-${id}`),
+-                    journal: (
+-                        JSON.parse(
+-                            (await window.electron.dbGetAppState(
+-                                `xtream-history-recovery:${id}`
+-                            )) || '{}'
+-                        ).recentlyViewed ?? []
+-                    ).some(
+-                        (row: { xtreamId: number }) => row.xtreamId === xtreamId
+-                    ),
+-                    keys: localStorage.length,
+-                }),
+-                { id, xtreamId: Number(target.stream_id) }
+-            );
+-            expect(
+-                { parked: back.parked, journal: back.journal },
+-                why({ keys: back.keys })
+-            ).toEqual({ parked: true, journal: !legacy });
+             await openSources(page);
+             if (failCompletion) {
+                 await faultAndCount(app, dataDir, id, true, false, true, false);
+@@ -515,8 +478,7 @@ for (const { failCleanup, legacy, failCompletion } of [
+                             (row) => row.xtream_id === xtreamId
+                         ),
+                     { id, xtreamId: Number(target.stream_id) }
+-                ),
+-                why()
++                )
+             ).toBe(true);
+             const history = await page.evaluate(
+                 (id) => window.electron.dbGetRecentItems(id, { all: true }),
+diff --git a/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts b/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts
+index c937b4a8e..445718d1e 100644
+--- a/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts
++++ b/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts
+@@ -47,9 +47,6 @@ export async function leaveMoviesUnfinished(page: Page, playlistId: string) {
+ /** Observe real main-process API requests without recording credentials. */
+ export async function recordCatalogRequests() {
+     const actions: string[] = [];
+-    // What this server could not answer: the app only says that the catalog is
+-    // not valid, the reason is known here.
+-    const failures: string[] = [];
+     const userAgents = new Map<string, string>();
+     const responses = new Map<string, unknown>();
+     let heldAction: string | null = null;
+@@ -57,14 +54,13 @@ export async function recordCatalogRequests() {
+     let heldResponse: Promise<void> = Promise.resolve();
+     let releaseResponse: (() => void) | undefined;
+     const server = createServer(async (request, response) => {
+-        let action: string | null = null;
+         try {
+             const incoming = new URL(request.url ?? '/', xtreamMockServer);
+             // Only path/query may come from the client, never the destination.
+             const url = new URL(xtreamMockServer);
+             url.pathname = incoming.pathname;
+             url.search = incoming.search;
+-            action = url.searchParams.get('action');
++            const action = url.searchParams.get('action');
+             if (action) {
+                 actions.push(action);
+                 userAgents.set(action, request.headers['user-agent'] ?? '');
+@@ -86,15 +82,11 @@ export async function recordCatalogRequests() {
+                 return;
+             }
+             const upstream = await fetch(url);
+-            const body = await upstream.text();
+-            if (!upstream.ok) failures.push(`${action}: ${upstream.status}`);
+             response.writeHead(upstream.status, {
+                 'Content-Type': 'application/json',
+             });
+-            response.end(body);
+-        } catch (error) {
+-            const cause = error instanceof Error ? error.cause : undefined;
+-            failures.push(`${action}: ${String(cause ?? error)}`);
++            response.end(await upstream.text());
++        } catch {
+             response.writeHead(502).end();
+         }
      });
- 
-     it('draws the rows near the screen only, the page as tall as with every card', async () => {
--        // Enough for rows gone on both sides of title 120: the first test pays
--        // for the file's start too, and it took 15 s on a busy machine.
--        const list = movies(160, 10_000);
-+        const list = movies(300, 10_000);
-         await create(list);
-         TestBed.tick();
-         // The lock on the cause: for its first picture, the row on screen.
-@@ -363,7 +357,7 @@ describe('GridListComponent, the rows near the screen', () => {
-         // The lock on the cause: never the whole list in the page.
-         expect(cards().length).toBeLessThan(45);
-         expect(spacers()).toBe(2);
--        expect(total()).toBe(trueTop(160) - GAP);
-+        expect(total()).toBe(trueTop(300) - GAP);
-         // Every title where it is with every card drawn.
-         expect(topOf(120)).toBe(LINE);
-         expect(topOf(124) - topOf(120)).toBe(trueTop(124) - trueTop(120));
+@@ -106,7 +98,6 @@ export async function recordCatalogRequests() {
+         throw new Error('No local mock port');
+     return {
+         actions,
+-        failures,
+         userAgents,
+         respond(action: string, body: unknown) {
+             responses.set(action, body);

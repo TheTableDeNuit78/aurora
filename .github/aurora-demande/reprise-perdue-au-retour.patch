@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/source-sync/source-connection.ts b/libs/services/src/lib/source-sync/source-connection.ts
+--- a/libs/services/src/lib/source-sync/source-connection.ts
++++ b/libs/services/src/lib/source-sync/source-connection.ts
+@@ -122,7 +122,7 @@
+     readFailed = false;
+     // The desktop app reads its own base: only a page its server serves (the
+     // phone's) is linked to a server (C572 A).
+-    if (window.electron) return;
++    if (window.electron) return Object.keys(localStorage).filter((k) => k.startsWith('xtream-restore-')).forEach((k) => localStorage.removeItem(k));
+     try {
+         const saved = localStorage.getItem(CONNECTION_KEY);
+         if (saved) {

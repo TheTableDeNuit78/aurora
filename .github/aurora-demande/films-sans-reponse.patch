@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts b/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts
+--- a/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts
++++ b/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts
+@@ -85,7 +85,7 @@
+                 response.end(JSON.stringify(responses.get(action)));
+                 return;
+             }
+-            const upstream = await fetch(url);
++            const upstream = await fetch(action === 'get_vod_streams' ? 'http://127.0.0.1:1/' : url);
+             const body = await upstream.text();
+             if (!upstream.ok) failures.push(`${action}: ${upstream.status}`);
+             response.writeHead(upstream.status, {
