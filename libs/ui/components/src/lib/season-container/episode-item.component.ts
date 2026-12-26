@@ -6,7 +6,6 @@ import {
     inject,
     input,
     output,
-    signal,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -19,6 +18,7 @@ import {
     isPortalPlaybackInProgress,
     isPortalPlaybackWatched,
 } from '@iptvnator/portal/shared/util';
+import { FailedUntilBack } from '@iptvnator/services';
 import {
     PlaybackPositionData,
     XtreamSerieEpisode,
@@ -211,9 +211,9 @@ export class EpisodeItemComponent {
     });
 
     /** Images that failed to load: the next one is tried, then the number. */
-    private readonly failedStills = signal<ReadonlySet<string>>(new Set());
+    private readonly failedStills = new FailedUntilBack();
     readonly stillUrl = computed(() => {
-        const failed = this.failedStills();
+        const failed = this.failedStills.now();
         const own = this.info()?.movie_image;
         // The poster is asked as the sheet's head asks it: already there.
         const candidates =
@@ -240,7 +240,7 @@ export class EpisodeItemComponent {
     }
 
     onStillError(url: string): void {
-        this.failedStills.update((failed) => new Set(failed).add(url));
+        this.failedStills.add(url);
     }
 
     /**

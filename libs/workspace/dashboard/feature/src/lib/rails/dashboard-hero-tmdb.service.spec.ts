@@ -333,6 +333,33 @@ describe('DashboardHeroTmdbService', () => {
         expect(enrichTv).toHaveBeenCalledTimes(2);
     });
 
+    // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: « nothing » heard
+    // during a cut was TMDB's answer until the app was closed.
+    it('asks again, the network back, for a title its absence left with nothing', async () => {
+        const onLine = jest.spyOn(navigator, 'onLine', 'get');
+        const network = (there: boolean) => {
+            onLine.mockReturnValue(there);
+            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+            TestBed.tick();
+        };
+        enrichTv.mockResolvedValueOnce(null);
+        const service = createService();
+        const boys = { title: 'The Boys', type: 'series' } as const;
+        const key = service.keyFor(boys);
+
+        network(false);
+        await expect(service.getExtras(boys)).resolves.toBeNull();
+        expect(service.keyFor(boys)).toBe(key);
+
+        network(true);
+        expect(service.keyFor(boys)).not.toBe(key);
+        const extras = await service.getExtras(boys);
+        expect(extras?.rating).toBe('7.4');
+        await service.getExtras(boys);
+        expect(enrichTv).toHaveBeenCalledTimes(2);
+        onLine.mockRestore();
+    });
+
     describe('stalker items', () => {
         it('queries with the year, original title and id the detail view used', async () => {
             // Without these the search runs on the title alone, and the

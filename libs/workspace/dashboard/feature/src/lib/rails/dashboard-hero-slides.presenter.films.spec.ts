@@ -294,6 +294,43 @@ describe('DashboardHeroSlidesPresenter', () => {
                 ]);
             });
 
+            // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: Films' showcase
+            // stayed empty, the Internet back.
+            it('decodes again, the network back, the images its absence broke', async () => {
+                const onLine = jest.spyOn(navigator, 'onLine', 'get');
+                const network = (there: boolean) => {
+                    onLine.mockReturnValue(there);
+                    window.dispatchEvent(
+                        new Event(there ? 'online' : 'offline')
+                    );
+                    TestBed.tick();
+                };
+                const { done, failed } = pending();
+                const urls = [1, 2].map((id) => wide(id).backdrop_url ?? '');
+                const presenter = create(
+                    1024,
+                    filmsOwn(added([wide(1), wide(2)])),
+                    true
+                );
+                TestBed.tick();
+
+                network(false);
+                for (const url of urls) failed[url]();
+                await settle();
+                TestBed.tick();
+                expect(presenter.slides()).toEqual([]);
+                expect(decodeImage).toHaveBeenCalledTimes(2);
+
+                network(true);
+                expect(decodeImage).toHaveBeenCalledTimes(4);
+                for (const url of urls) done[url]();
+                await settle();
+                expect(
+                    presenter.slides().map((slide) => slide.backdropUrl)
+                ).toEqual(urls);
+                onLine.mockRestore();
+            });
+
             // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: the row grew by one
             // thumbnail at each image, and jumped (22 Dec 2026).
             it('keeps in the thumbnails’ row the place of each title whose image is on its way', async () => {

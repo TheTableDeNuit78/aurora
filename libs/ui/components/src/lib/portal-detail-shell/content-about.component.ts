@@ -5,9 +5,9 @@ import {
     computed,
     inject,
     input,
-    signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
+import { FailedUntilBack } from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
 import { PosterTwins } from '../content-hero/poster-twins.service';
 
@@ -85,19 +85,19 @@ export class ContentAboutComponent {
 
     private readonly twins = inject(PosterTwins);
     // Keyed by URL so a different poster gets its own load attempt.
-    private readonly failedPosters = signal<ReadonlySet<string>>(new Set());
+    private readonly failedPosters = new FailedUntilBack();
     /**
      * Asked as the sheet's head asked it (5-AFFICHES-TAILLE-A-PROPOS-F8): the
      * same picture, already there while the film starts.
      */
     protected readonly visiblePosterUrl = computed(() => {
-        const failed = this.failedPosters();
+        const failed = this.failedPosters.now();
         return this.twins
             .cardAddresses(this.posterUrl())
             .find((url) => !failed.has(url));
     });
 
     protected posterFailed(url: string): void {
-        this.failedPosters.update((failed) => new Set(failed).add(url));
+        this.failedPosters.add(url);
     }
 }

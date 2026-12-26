@@ -6,7 +6,6 @@ import {
     inject,
     input,
     output,
-    signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
@@ -14,6 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
+    FailedUntilBack,
     formatByteAmount,
     injectDateLocale,
     injectTranslationTick,
@@ -78,7 +78,7 @@ export class DownloadLibraryComponent {
     readonly canRelocate = input(false);
     readonly relocateMany = output<readonly DownloadItem[]>();
     /** The addresses that failed: the next picture is tried. */
-    readonly failedArtwork = signal<ReadonlySet<string>>(new Set());
+    private readonly failedArtwork = new FailedUntilBack();
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();
     private readonly language = computed(() => {
@@ -155,14 +155,14 @@ export class DownloadLibraryComponent {
     }
 
     protected artworkUrl(entity: DownloadLibraryEntity): string | undefined {
-        return libraryArtwork(entity, this.failedArtwork());
+        return libraryArtwork(entity, this.failedArtwork.now());
     }
 
     protected markArtworkFailed(url: string, event: Event): void {
-        if (this.failedArtwork().has(url)) {
+        if (this.failedArtwork.has(url)) {
             return;
         }
-        this.failedArtwork.update((failed) => new Set(failed).add(url));
+        this.failedArtwork.add(url);
         (event.target as HTMLImageElement | null)?.removeAttribute('src');
     }
 
