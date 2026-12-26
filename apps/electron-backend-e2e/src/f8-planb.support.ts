@@ -50,10 +50,6 @@ const TOURS = 4;
 
 /** A box and all it holds: its style, then its own boxes. */
 type Boite = readonly [css: string, ...dedans: Boite[]];
-const DEUX: readonly Boite[] = [
-    ['position:absolute;inset:0;background:#f0902c'],
-    ['position:absolute;inset:12px;background:#6a5cff'],
-];
 /** What a whole window draws and no poster does, one program or two each. */
 const DESSINS: Readonly<Record<string, Boite>> = {
     // The window's own halo (`--app-shell-gradient`), smaller.
@@ -66,29 +62,19 @@ const DESSINS: Readonly<Record<string, Boite>> = {
         'height:120px;background:#2a2440;mask-image:linear-gradient(180deg,transparent,#000 40px)',
     ],
     // A provider's logo, larger than its cell (`.channel-tile-logo`): shrunk as
-    // it is drawn. Alone, half seen, then against the cell's round corner.
+    // it is drawn. Alone, then against the cell's round corner.
     'un logo réduit': [
         'width:44px;height:44px',
         ['logo;display:block;width:44px;height:44px'],
-    ],
-    'un logo réduit, pâle': [
-        'width:44px;height:44px',
-        ['logo;display:block;width:44px;height:44px;opacity:.5'],
     ],
     'un logo réduit, au coin': [
         'width:44px;height:44px;border-radius:12px;overflow:hidden',
         ['logo;display:block;width:34px;height:34px'],
     ],
-    // A group against a round corner, and short of the other sides: over the
-    // whole frame, the cut goes into the drawing itself, another program.
-    'un groupe au coin': [
-        'position:relative;height:120px;overflow:hidden;border-radius:14px',
-        ['position:absolute;inset:0 30px 30px 0;opacity:.5', ...DEUX],
-    ],
-    // The same, round at the top only: a card the page's foot cuts.
-    'un groupe au coin, carré en bas': [
-        'position:relative;height:120px;overflow:hidden;border-radius:14px 14px 0 0',
-        ['position:absolute;inset:0 30px 30px 0;opacity:.5', ...DEUX],
+    // The same, round at the top only: a cell cut by the foot of its page.
+    'un logo réduit, au coin, carré en bas': [
+        'width:44px;height:44px;border-radius:12px 12px 0 0;overflow:hidden',
+        ['logo;display:block;width:34px;height:34px'],
     ],
 };
 

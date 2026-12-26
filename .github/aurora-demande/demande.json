@@ -1,5 +1,5 @@
 {
- "source": "b20b751c74011fa16e8e20f4b035d3b2c1efdfb6",
+ "source": "ce8fdf3b9a88ea07e4dc527fe79be45383a683a7",
  "lots": [
   "commit",
   "phone-page-scroll.spec.ts",
@@ -26,18 +26,6 @@
    "images": [
     "tuiles.png",
     "textes.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-tuiles-page.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "page-texte.png",
-    "page-1.png",
-    "page-15.png",
-    "page-avance.png"
    ]
   }
  ],
