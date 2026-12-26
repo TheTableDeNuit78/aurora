@@ -15,7 +15,10 @@ import {
                 tabindex="0"
                 appSheetPrefetch
                 [sheetPrefetchOff]="off()"
-                (sheetPrefetch)="asked.push({ card, urgent: $event.urgent })"
+                (sheetPrefetch)="
+                    asked.push({ card, urgent: $event.urgent });
+                    still.push($event.still)
+                "
                 (keydown.enter)="opened.push(wait.lastPress())"
             ></div>
         }
@@ -34,6 +37,7 @@ class HostComponent {
     readonly cards = signal(['a', 'b']);
     readonly off = signal(false);
     readonly asked: { card: string; urgent: boolean }[] = [];
+    readonly still: (true | undefined)[] = [];
     readonly wait = inject(SheetPrefetchWait);
     /** `lastPress()` as the card's own Enter handler sees it. */
     readonly opened: number[] = [];
@@ -143,6 +147,24 @@ describe('SheetPrefetchDirective (C145 d2)', () => {
         cards[0].dispatchEvent(pointer('pointerenter'));
         jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
         expect(host.asked).toHaveLength(2);
+        cards[0].dispatchEvent(pointer('pointerleave'));
+
+        // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: a showcase that turns
+        // brings its next button under a pointer that did not move.
+        host.still.length = 0;
+        for (const [card, screenX, screenY] of [
+            [1, 7, 5],
+            [0, 7, 5],
+            [1, 8, 5],
+            [0, 8, 6],
+        ]) {
+            cards[card].dispatchEvent(
+                Object.assign(pointer('pointerenter'), { screenX, screenY })
+            );
+            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
+            cards[card].dispatchEvent(pointer('pointerleave'));
+        }
+        expect(host.still).toEqual([undefined, true, undefined, undefined]);
     });
 
     it('asks at once, urgent, when the main button goes down', () => {

@@ -14,7 +14,9 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import type { SheetOpening } from '@iptvnator/portal/shared/util';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
+import { playsTitle } from './dashboard-hero-actions';
 import { heroPhoneIndexAt, heroPhonePill } from './dashboard-hero-phone.utils';
 import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
@@ -23,9 +25,10 @@ import type { DashboardHeroSlide } from './dashboard-hero.utils';
 const SCROLL_REST_MS = 120;
 
 /** A link of a card asked ahead, as the PC's buttons ask it (`prefetchLink`). */
-export interface DashboardHeroPhonePrefetch {
-    readonly link: readonly string[];
+export interface DashboardHeroPhonePrefetch extends SheetOpening {
     readonly urgent: boolean;
+    /** Its touch starts the title (« Lire »), never its page alone. */
+    readonly plays?: boolean;
 }
 
 /**
@@ -74,6 +77,7 @@ export class DashboardHeroPhoneComponent {
     readonly prefetched = output<DashboardHeroPhonePrefetch>();
 
     readonly pillOf = heroPhonePill;
+    readonly playsTitle = playsTitle;
 
     /**
      * The shown title's bar is filled, running or standing still. About to

@@ -12,6 +12,7 @@ import {
     type FullscreenEpisodePanelSeason,
     type FullscreenPanelEpisodeLike,
     type FullscreenPanelSeasonLoadState,
+    playingEpisodeOverview,
 } from '../fullscreen-episode-panel/fullscreen-episode-panel.util';
 
 export type SeasonLoadStates = Readonly<
@@ -44,6 +45,9 @@ export interface PortalInlinePlayerEpisodePanelHost extends FullscreenChannelPan
     readonly seasons: Signal<FullscreenEpisodePanelSeason[]>;
     /** The playing episode's id, or null while no episode plays inline. */
     readonly playingEpisodeId: Signal<number | null>;
+    /** The playing episode's summary; a string, so a moving position does
+     * not rebuild the player's title. */
+    readonly playingOverview: Signal<string>;
 }
 
 /**
@@ -56,6 +60,10 @@ export interface PortalInlinePlayerEpisodePanelHost extends FullscreenChannelPan
  * `panelTemplate` is null — every affordance disappears — while no episode
  * plays inline (a movie never gets the panel), while the host supplied no
  * seasons, or when the user opted out of the fullscreen panel.
+ *
+ * `seasons` builds a row for every episode of the series: only the stamped
+ * panel reads it. Read in the click that starts an episode, it kept the
+ * video from being asked for (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4).
  */
 export function createEpisodePanelHost(
     inputs: EpisodePanelHostInputs
@@ -78,14 +86,20 @@ export function createEpisodePanelHost(
             seriesProviderName: inputs.seriesProviderName?.() ?? null,
         })
     );
+    const hasSeasons = computed(
+        () => Object.keys(inputs.seriesEpisodes() ?? {}).length > 0
+    );
 
     return {
         seasons,
         playingEpisodeId,
+        playingOverview: computed(() =>
+            playingEpisodeOverview(inputs.seriesEpisodes(), playingEpisodeId())
+        ),
         panelTemplate: computed(() =>
             !inputs.panelEnabled() ||
             playingEpisodeId() === null ||
-            seasons().length === 0
+            !hasSeasons()
                 ? null
                 : (inputs.template() ?? null)
         ),
