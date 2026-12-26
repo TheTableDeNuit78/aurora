@@ -1,8 +1,8 @@
 {
- "source": "ddafb2671581712312460e3e033fbf1f3456ec70",
+ "source": "00989cda59b0c19e2a3491d77c60eaf8b543778f",
  "lots": [
   "commit",
-  "autre.json"
+  "date.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
@@ -25,7 +25,7 @@
   ],
   "fausses": [
    {
-    "id": "autre-supprime-ligne",
+    "id": "date-supprime-ligne",
     "specs": [
      "libs/shared/database/src/lib/backup-restore-items.spec.ts"
     ],
@@ -33,7 +33,7 @@
     "dit": ""
    },
    {
-    "id": "autre-supprime-lue",
+    "id": "date-supprime-lue",
     "specs": [
      "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
@@ -41,7 +41,7 @@
     "dit": ""
    },
    {
-    "id": "autre-pas-rendue",
+    "id": "date-pas-rendue",
     "specs": [
      "libs/shared/database/src/lib/backup-restore-items.spec.ts"
     ],
@@ -49,7 +49,7 @@
     "dit": ""
    },
    {
-    "id": "autre-sans-date",
+    "id": "date-maintenant",
     "specs": [
      "libs/shared/database/src/lib/backup-restore-items.spec.ts"
     ],
@@ -57,7 +57,39 @@
     "dit": ""
    },
    {
-    "id": "autre-pas-oubliee",
+    "id": "date-pas-comparee",
+    "specs": [
+     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
+    ],
+    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
+    "dit": ""
+   },
+   {
+    "id": "date-remplacee-repart",
+    "specs": [
+     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
+    ],
+    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
+    "dit": ""
+   },
+   {
+    "id": "date-jamais-envoyee",
+    "specs": [
+     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
+    ],
+    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
+    "dit": ""
+   },
+   {
+    "id": "date-deux-fois",
+    "specs": [
+     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
+    ],
+    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
+    "dit": ""
+   },
+   {
+    "id": "date-pas-oubliee",
     "specs": [
      "libs/shared/database/src/lib/backup-restore-items.spec.ts"
     ],

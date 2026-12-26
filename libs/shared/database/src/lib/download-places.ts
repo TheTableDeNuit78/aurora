@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { BACKUP_KEY_SEPARATOR, BACKUP_OUTBOX_TABLE } from './backup-outbox';
 
 /**
  * DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3: the place of a downloaded
@@ -23,7 +24,7 @@ const KEEP_SQL = `
     ON CONFLICT (key) DO UPDATE
     SET value = excluded.value, updated_at = excluded.updated_at`;
 
-/** The newest of the two stays: an older backup never takes the place back. */
+/** One title downloaded twice: the newest of its two places. */
 const GIVE_BACK_SQL = `
     INSERT INTO playback_positions (
         playlist_id, content_xtream_id, content_type,
@@ -45,10 +46,19 @@ const GIVE_BACK_SQL = `
     WHERE julianday(excluded.updated_at) >
         COALESCE(julianday(playback_positions.updated_at), 0)`;
 
+const GIVEN_BACK_SQL = `
+    SELECT content_type AS type, content_xtream_id AS xtreamId,
+        COALESCE(CAST(strftime('%s', updated_at) AS INTEGER), 0) * 1000 AS at
+    FROM playback_positions WHERE playlist_id = ?`;
+
 const FORGET_SQL = `
     DELETE FROM app_state WHERE key IN (
         SELECT '${DOWNLOAD_PLACE_PREFIX}' || id FROM downloads WHERE playlist_id = ?
     )`;
+
+const MARK_SQL = `
+    INSERT OR REPLACE INTO ${BACKUP_OUTBOX_TABLE} (kind, item_key, op, changed_at)
+    VALUES ('position', ?, 'put', ?)`;
 
 /** Before the account's row goes: its positions go with it. */
 export function keepAccountPlaces(
@@ -58,11 +68,36 @@ export function keepAccountPlaces(
     sqliteDb.prepare(KEEP_SQL).run(accountId);
 }
 
-/** Once the account is back, with the positions its backup had. */
+/**
+ * The account's row just written, before any position of the backup. Gives
+ * each place's key in the backup and when it was really watched (ms, by this
+ * PC's clock): dated « now », it would win over a newer one of another device
+ * that is only read afterwards.
+ */
 export function giveBackAccountPlaces(
     sqliteDb: Database.Database,
     accountId: string
-): void {
+): Map<string, number> {
     sqliteDb.prepare(GIVE_BACK_SQL).run(accountId);
     sqliteDb.prepare(FORGET_SQL).run(accountId);
+    const rows = sqliteDb.prepare(GIVEN_BACK_SQL).all(accountId) as {
+        type: string;
+        xtreamId: number;
+        at: number;
+    }[];
+    return new Map(
+        rows.map((row): [string, number] => [
+            [accountId, row.type, row.xtreamId].join(BACKUP_KEY_SEPARATOR),
+            row.at,
+        ])
+    );
+}
+
+/** Those the backup had nothing newer for: they leave, with their own date. */
+export function markPlacesGivenBack(
+    sqliteDb: Database.Database,
+    places: ReadonlyMap<string, number>
+): void {
+    const mark = sqliteDb.prepare(MARK_SQL);
+    for (const [key, at] of places) mark.run(key, at);
 }

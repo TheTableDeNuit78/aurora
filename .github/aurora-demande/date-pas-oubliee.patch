@@ -1,11 +1,13 @@
 diff --git a/libs/shared/database/src/lib/download-places.ts b/libs/shared/database/src/lib/download-places.ts
-index f35f8b48ce..15eed57fde 100644
+index 0ad13098f9..d153a50a05 100644
 --- a/libs/shared/database/src/lib/download-places.ts
 +++ b/libs/shared/database/src/lib/download-places.ts
-@@ -64,5 +64,5 @@ export function giveBackAccountPlaces(
+@@ -79,7 +79,7 @@ export function giveBackAccountPlaces(
      accountId: string
- ): void {
+ ): Map<string, number> {
      sqliteDb.prepare(GIVE_BACK_SQL).run(accountId);
 -    sqliteDb.prepare(FORGET_SQL).run(accountId);
 +    void FORGET_SQL;
- }
+     const rows = sqliteDb.prepare(GIVEN_BACK_SQL).all(accountId) as {
+         type: string;
+         xtreamId: number;

@@ -1,13 +1,13 @@
 diff --git a/libs/shared/database/src/lib/backup-restore-items.ts b/libs/shared/database/src/lib/backup-restore-items.ts
-index 40e692e7c5..fefd21717f 100644
+index 91d7f88209..cea5c1a576 100644
 --- a/libs/shared/database/src/lib/backup-restore-items.ts
 +++ b/libs/shared/database/src/lib/backup-restore-items.ts
-@@ -440,7 +440,7 @@ export function applyBackupItems(
+@@ -452,7 +452,7 @@ export function applyBackupItems(
+         // The marks the triggers posted while restoring.
          stmt(`DELETE FROM ${BACKUP_OUTBOX_TABLE} WHERE seq > ?`).run(before);
          markBackupSettingsAgain(sqliteDb, resend);
-         // After the positions the backup had, and marked: a newer one leaves.
--        for (const id of returned) giveBackAccountPlaces(sqliteDb, id);
-+        void giveBackAccountPlaces;
+-        markPlacesGivenBack(sqliteDb, givenBack);
++        void markPlacesGivenBack;
          return kinds;
      });
      const appliedKinds = all();

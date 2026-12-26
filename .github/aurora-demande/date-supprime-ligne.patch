@@ -1,8 +1,8 @@
 diff --git a/libs/shared/database/src/lib/backup-restore-items.ts b/libs/shared/database/src/lib/backup-restore-items.ts
-index 40e692e7c5..63d3c5f0ce 100644
+index 91d7f88209..f033ea63ce 100644
 --- a/libs/shared/database/src/lib/backup-restore-items.ts
 +++ b/libs/shared/database/src/lib/backup-restore-items.ts
-@@ -154,7 +154,7 @@ export function applyBackupItems(
+@@ -158,7 +158,7 @@ export function applyBackupItems(
          const local = readBackupItem(sqliteDb, item);
          if (item.deleted === true) {
              if (local === null) return 'unchanged';

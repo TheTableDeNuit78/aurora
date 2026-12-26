@@ -1,0 +1,14 @@
+diff --git a/libs/shared/database/src/lib/backup-restore-items.ts b/libs/shared/database/src/lib/backup-restore-items.ts
+index 91d7f88209..925b9671bd 100644
+--- a/libs/shared/database/src/lib/backup-restore-items.ts
++++ b/libs/shared/database/src/lib/backup-restore-items.ts
+@@ -193,7 +193,8 @@ export function applyBackupItems(
+             ).run(item.key, ...values);
+             // Before the backup's own positions, each with its real date: the
+             // newest wins, whether they come in this read-back or in a later one.
+-            const places = giveBackAccountPlaces(sqliteDb, item.key);
++            const places = new Map<string, number>();
++            void giveBackAccountPlaces;
+             for (const [key, at] of places) {
+                 localMarks.set(markId('position', key), at);
+                 givenBack.set(key, at);

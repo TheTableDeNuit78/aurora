@@ -1,8 +1,8 @@
 diff --git a/libs/shared/database/src/lib/download-places.ts b/libs/shared/database/src/lib/download-places.ts
-index f35f8b48ce..f661574fd9 100644
+index 0ad13098f9..6df5c4ff08 100644
 --- a/libs/shared/database/src/lib/download-places.ts
 +++ b/libs/shared/database/src/lib/download-places.ts
-@@ -42,8 +42,7 @@ const GIVE_BACK_SQL = `
+@@ -43,8 +43,7 @@ const GIVE_BACK_SQL = `
      SET position_seconds = excluded.position_seconds,
          duration_seconds = COALESCE(excluded.duration_seconds, duration_seconds),
          updated_at = excluded.updated_at
@@ -10,5 +10,5 @@ index f35f8b48ce..f661574fd9 100644
 -        COALESCE(julianday(playback_positions.updated_at), 0)`;
 +    WHERE julianday(excluded.updated_at) > 0`;
  
- const FORGET_SQL = `
-     DELETE FROM app_state WHERE key IN (
+ const GIVEN_BACK_SQL = `
+     SELECT content_type AS type, content_xtream_id AS xtreamId,

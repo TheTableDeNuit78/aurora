@@ -25,7 +25,11 @@ import {
     sameColumns,
     type Bindable,
 } from './backup-restore-columns';
-import { giveBackAccountPlaces, keepAccountPlaces } from './download-places';
+import {
+    giveBackAccountPlaces,
+    keepAccountPlaces,
+    markPlacesGivenBack,
+} from './download-places';
 
 /**
  * 3R-FIREBASE: the backup read back at start-up, applied to the base.
@@ -130,8 +134,8 @@ export function applyBackupItems(
     let resend: string[] = [];
     /** T3: what this PC had before this read-back wrote anything. */
     let settingsBefore: BackupSettingsBefore = { app: false, names: new Set() };
-    /** The accounts written back: what their downloads kept goes back too. */
-    const returned: string[] = [];
+    /** The downloads' places given back with an account, still this PC's own. */
+    const givenBack = new Map<string, number>();
 
     const accountExists = (id: string): boolean =>
         stmt('SELECT 1 FROM playlists WHERE id = ?').get(id) !== undefined;
@@ -187,7 +191,13 @@ export function applyBackupItems(
             stmt(
                 `INSERT INTO playlists (${columns.join(', ')}) VALUES (${marks.join(', ')})`
             ).run(item.key, ...values);
-            returned.push(item.key);
+            // Before the backup's own positions, each with its real date: the
+            // newest wins, whether they come in this read-back or in a later one.
+            const places = giveBackAccountPlaces(sqliteDb, item.key);
+            for (const [key, at] of places) {
+                localMarks.set(markId('position', key), at);
+                givenBack.set(key, at);
+            }
         }
         return 'applied';
     };
@@ -433,14 +443,16 @@ export function applyBackupItems(
             }
             result[outcome] += 1;
             if (outcome === 'applied') applied.push(item);
+            // The backup's place is newer, or the same: ours does not leave.
+            const taken = outcome === 'applied' || outcome === 'unchanged';
+            if (taken && item.kind === 'position') givenBack.delete(item.key);
         }
         // In this transaction: a failure undoes the whole read-back.
         const kinds = afterBackupApply(sqliteDb, applied);
         // The marks the triggers posted while restoring.
         stmt(`DELETE FROM ${BACKUP_OUTBOX_TABLE} WHERE seq > ?`).run(before);
         markBackupSettingsAgain(sqliteDb, resend);
-        // After the positions the backup had, and marked: a newer one leaves.
-        for (const id of returned) giveBackAccountPlaces(sqliteDb, id);
+        markPlacesGivenBack(sqliteDb, givenBack);
         return kinds;
     });
     const appliedKinds = all();

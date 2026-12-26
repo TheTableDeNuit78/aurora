@@ -233,10 +233,10 @@ index 56a0012c5..eb8969e5c 100644
  export * from './lib/playback-cuts-file';
 -export { DOWNLOAD_PLACE_PREFIX } from './lib/download-places';
 diff --git a/libs/shared/database/src/lib/backup-restore-items.spec.ts b/libs/shared/database/src/lib/backup-restore-items.spec.ts
-index c0d7954d5..0eeb411db 100644
+index ce34bb258..0eeb411db 100644
 --- a/libs/shared/database/src/lib/backup-restore-items.spec.ts
 +++ b/libs/shared/database/src/lib/backup-restore-items.spec.ts
-@@ -291,21 +291,10 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
+@@ -291,36 +291,10 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
          expect(out['marks']).toEqual([]);
      });
  
@@ -246,39 +246,71 @@ index c0d7954d5..0eeb411db 100644
              const pc = open();
              seed(pc);
 -            const other = key('p1', 'vod', '102');
--            pc.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('p1', 102, 'vod', 900, '2026-11-30 21:00:00')");
--            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
+-            const removed = key('p1', 'vod', '103');
+-            pc.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('p1', 102, 'vod', 900, '2026-11-30 21:00:00'), ('p1', 103, 'vod', 700, '2026-11-30 21:00:00')");
+-            // « Aliens » twice.
+-            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (6, 'p1', 103, 'vod', 'Alien 3', 'http://srv.example/103'), (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102'), (9, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
 -            pc.exec('DELETE FROM backup_outbox');
 -            const kept = () => pc.prepare("SELECT key, value, updated_at FROM app_state WHERE key LIKE 'download-place:%' ORDER BY key").raw().all();
--            // The backup's own: an older place, then a newer one.
+-            // Minutes from now on; the base writes them to the second.
+-            const minute = (n) => Math.floor(later / 1000) * 1000 + n * 60000;
+-            const date = (n) => new Date(minute(n)).toISOString().slice(0, 19).replace('T', ' ');
+-            const minutes = (ms) => (ms - minute(0)) / 60000;
+-            const account = remoteOf(pc, 'account', K.account, later + 20);
+-            // The backup's own: an older place, a newer one, one removed.
 -            const back = [
--                remoteOf(pc, 'account', K.account, later + 20),
+-                account,
 -                remoteOf(pc, 'position', K.position, later - 20),
--                remoteOf(pc, 'position', other, later + 30, { position_seconds: 3000, updated_at: '2026-12-02 21:00:00' }),
+-                remoteOf(pc, 'position', other, minute(2), { position_seconds: 3000, updated_at: date(2) }),
+-                gone('position', removed, minute(2)),
 -            ];
+-            const watch = (id, positionSeconds, at) =>
+-                pc.prepare('UPDATE app_state SET value = ?, updated_at = ? WHERE key = ?').run(JSON.stringify({ durationSeconds: 7000, positionSeconds }), at, 'download-place:' + id);
+-            const places = () =>
+-                pc.prepare('SELECT content_xtream_id, position_seconds, duration_seconds, updated_at FROM playback_positions ORDER BY content_xtream_id').raw().all()
+-                    .map(([id, position, duration, at]) => [id, position, duration, minutes(Date.parse(at.replace(' ', 'T') + 'Z'))]);
+-            const sent = () =>
+-                outbox.readBackupMarks(pc, 100).map((mark) => [mark.kind, mark.key.split(outbox.BACKUP_KEY_SEPARATOR)[2], mark.op, minutes(mark.changedAt)]).sort();
              const remote = [
                  remoteOf(pc, 'favorite', K.favorite, later - 10, { title: 'Old' }),
                  gone('recent', K.recent, later - 5),
-@@ -318,13 +307,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
+@@ -333,25 +307,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
              out.marks = marks(pc);
              out.again = restore.applyBackupItems(pc, remote);
              out.marksAgain = marks(pc);
 -            out.kept = kept();
 -            // Watched further while the account was gone.
--            pc.prepare("UPDATE app_state SET value = ?, updated_at = '2026-12-01 21:00:00' WHERE key = 'download-place:7'").run(JSON.stringify({ durationSeconds: 7000, positionSeconds: 5000 }));
+-            watch(7, 5000, date(1));
 -            out.returned = restore.applyBackupItems(pc, back);
--            out.places = pc.prepare('SELECT content_xtream_id, position_seconds, duration_seconds, updated_at FROM playback_positions ORDER BY content_xtream_id').raw().all();
+-            out.places = places();
 -            out.keptAfter = kept();
--            out.sent = marks(pc).map((mark) => [mark.kind, mark.key === K.position, mark.op]);
+-            out.sent = sent();
+-            // Deleted again, then back alone, as when listening: its places come later.
+-            restore.applyBackupItems(pc, [gone('account', K.account, minute(3))]);
+-            watch(9, 100, date(0));
+-            out.alone = restore.applyBackupItems(pc, [{ ...account, at: minute(4) }]);
+-            out.placesAlone = places();
+-            out.sentAlone = sent();
+-            out.then = restore.applyBackupItems(pc, [
+-                remoteOf(pc, 'position', K.position, minute(5), { position_seconds: 6000, updated_at: date(5) }),
+-                remoteOf(pc, 'position', other, minute(1), { position_seconds: 2500, updated_at: date(1) }),
+-            ]);
+-            out.placesThen = places();
+-            out.sentThen = sent();
          `);
          expect(out['result']).toEqual({
              ...NONE,
-@@ -332,26 +314,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
+@@ -359,50 +314,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
              ignored: 2,
              waiting: 1,
          });
 -        // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3.
 -        expect(out['kept']).toEqual([
+-            [
+-                'download-place:6',
+-                '{"durationSeconds":null,"positionSeconds":700}',
+-                '2026-11-30 21:00:00',
+-            ],
 -            [
 -                'download-place:7',
 -                '{"durationSeconds":7000,"positionSeconds":1200}',
@@ -289,19 +321,38 @@ index c0d7954d5..0eeb411db 100644
 -                '{"durationSeconds":null,"positionSeconds":900}',
 -                '2026-11-30 21:00:00',
 -            ],
+-            [
+-                'download-place:9',
+-                '{"durationSeconds":null,"positionSeconds":900}',
+-                '2026-11-30 21:00:00',
+-            ],
 -        ]);
--        expect(out['returned']).toEqual({ ...NONE, applied: 3 });
+-        expect(out['returned']).toEqual({ ...NONE, applied: 3, kept: 1 });
 -        expect(out['places']).toEqual([
--            [101, 5000, 7000, '2026-12-01 21:00:00'],
--            [102, 3000, null, '2026-12-02 21:00:00'],
+-            [101, 5000, 7000, 1],
+-            [102, 3000, null, 2],
 -        ]);
 -        expect(out['keptAfter']).toEqual([]);
--        expect(out['sent']).toEqual([['position', true, 'put']]);
+-        expect(out['sent']).toEqual([['position', '101', 'put', 1]]);
+-        // The account alone: its places are back at once, not dated « now »…
+-        expect(out['alone']).toEqual({ ...NONE, applied: 1 });
+-        expect(out['placesAlone']).toEqual(out['places']);
+-        expect(out['sentAlone']).toEqual([
+-            ['position', '101', 'put', 1],
+-            ['position', '102', 'put', 2],
+-        ]);
+-        // …so the newest wins afterwards, whichever device watched last.
+-        expect(out['then']).toEqual({ ...NONE, applied: 1, kept: 1 });
+-        expect(out['placesThen']).toEqual([
+-            [101, 6000, 7000, 5],
+-            [102, 3000, null, 2],
+-        ]);
+-        expect(out['sentThen']).toEqual([['position', '102', 'put', 2]]);
          expect(out['rows']).toEqual({
              account: null,
              favorite: null,
 diff --git a/libs/shared/database/src/lib/backup-restore-items.ts b/libs/shared/database/src/lib/backup-restore-items.ts
-index 40e692e7c..ac5370235 100644
+index 91d7f8820..ac5370235 100644
 --- a/libs/shared/database/src/lib/backup-restore-items.ts
 +++ b/libs/shared/database/src/lib/backup-restore-items.ts
 @@ -1,10 +1,7 @@
@@ -316,24 +367,28 @@ index 40e692e7c..ac5370235 100644
  import type { BackupSettingsBefore } from './backup-kind-setting';
  import { afterBackupApply, backupKindModule } from './backup-kinds';
  import {
-@@ -25,7 +22,6 @@ import {
+@@ -25,11 +22,6 @@ import {
      sameColumns,
      type Bindable,
  } from './backup-restore-columns';
--import { giveBackAccountPlaces, keepAccountPlaces } from './download-places';
+-import {
+-    giveBackAccountPlaces,
+-    keepAccountPlaces,
+-    markPlacesGivenBack,
+-} from './download-places';
  
  /**
   * 3R-FIREBASE: the backup read back at start-up, applied to the base.
-@@ -130,8 +126,6 @@ export function applyBackupItems(
+@@ -134,8 +126,6 @@ export function applyBackupItems(
      let resend: string[] = [];
      /** T3: what this PC had before this read-back wrote anything. */
      let settingsBefore: BackupSettingsBefore = { app: false, names: new Set() };
--    /** The accounts written back: what their downloads kept goes back too. */
--    const returned: string[] = [];
+-    /** The downloads' places given back with an account, still this PC's own. */
+-    const givenBack = new Map<string, number>();
  
      const accountExists = (id: string): boolean =>
          stmt('SELECT 1 FROM playlists WHERE id = ?').get(id) !== undefined;
-@@ -154,7 +148,6 @@ export function applyBackupItems(
+@@ -158,7 +148,6 @@ export function applyBackupItems(
          const local = readBackupItem(sqliteDb, item);
          if (item.deleted === true) {
              if (local === null) return 'unchanged';
@@ -341,20 +396,34 @@ index 40e692e7c..ac5370235 100644
              stmt('DELETE FROM playlists WHERE id = ?').run(item.key);
              return 'applied';
          }
-@@ -187,7 +180,6 @@ export function applyBackupItems(
+@@ -191,13 +180,6 @@ export function applyBackupItems(
              stmt(
                  `INSERT INTO playlists (${columns.join(', ')}) VALUES (${marks.join(', ')})`
              ).run(item.key, ...values);
--            returned.push(item.key);
+-            // Before the backup's own positions, each with its real date: the
+-            // newest wins, whether they come in this read-back or in a later one.
+-            const places = giveBackAccountPlaces(sqliteDb, item.key);
+-            for (const [key, at] of places) {
+-                localMarks.set(markId('position', key), at);
+-                givenBack.set(key, at);
+-            }
          }
          return 'applied';
      };
-@@ -439,8 +431,6 @@ export function applyBackupItems(
+@@ -443,16 +425,12 @@ export function applyBackupItems(
+             }
+             result[outcome] += 1;
+             if (outcome === 'applied') applied.push(item);
+-            // The backup's place is newer, or the same: ours does not leave.
+-            const taken = outcome === 'applied' || outcome === 'unchanged';
+-            if (taken && item.kind === 'position') givenBack.delete(item.key);
+         }
+         // In this transaction: a failure undoes the whole read-back.
+         const kinds = afterBackupApply(sqliteDb, applied);
          // The marks the triggers posted while restoring.
          stmt(`DELETE FROM ${BACKUP_OUTBOX_TABLE} WHERE seq > ?`).run(before);
          markBackupSettingsAgain(sqliteDb, resend);
--        // After the positions the backup had, and marked: a newer one leaves.
--        for (const id of returned) giveBackAccountPlaces(sqliteDb, id);
+-        markPlacesGivenBack(sqliteDb, givenBack);
          return kinds;
      });
      const appliedKinds = all();
