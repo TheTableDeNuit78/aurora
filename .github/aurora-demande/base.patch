@@ -1,156 +1,169 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts
-index 9eb72cd01..08b811051 100644
---- a/apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts
-@@ -199,38 +199,6 @@ async function openBlackHarbor(
-     return playlistId;
- }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+index 62ee453d5..507a4f379 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+@@ -3,13 +3,11 @@ import { join } from 'node:path';
+ import type { Injector } from '@angular/core';
+ import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
+ import { Subject } from 'rxjs';
+-import { paintPostersAhead } from './poster-paint-ahead';
+ import {
+     warmBarPages,
+     warmPlayerChunk,
+     warmPlayerPicture,
+     warmPlayerSound,
+-    warmPosterPaint,
+ } from './warm-player-chunk';
  
--/** What the sheet's glides left behind, collected now. */
--async function collectGarbage(page: Page): Promise<void> {
--    const session = await page.context().newCDPSession(page);
--    await session.send('HeapProfiler.collectGarbage');
--    await session.detach();
+ describe('warmPlayerChunk', () => {
+@@ -192,70 +190,6 @@ describe('warmPlayerChunk', () => {
+             expect(warm()).toHaveLength(0);
+             expect(warmPicture()).toHaveLength(0);
+         });
+-
+-        // 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8 (Hugo, 26 Dec 2026).
+-        it('gets the drawing programs of the posters ready at rest, after the intro, on the PC only', async () => {
+-            const paint = jest.fn(async (_: Document) => undefined);
+-            const code = jest.fn(async () => ({ paintPostersAhead: paint }));
+-            const posters = (intro: Promise<unknown> | null = null) =>
+-                warm((router, doc, schedule) =>
+-                    warmPosterPaint(router, doc, intro, schedule, code)
+-                );
+-            expect(posters()).toHaveLength(0);
+-
+-            Object.assign(window, { electron: {} });
+-            let gone: () => void = () => undefined;
+-            const intro = new Promise<void>((resolve) => (gone = resolve));
+-            const scheduled = posters(intro);
+-            await Promise.resolve();
+-            expect(scheduled).toHaveLength(0);
+-            gone();
+-            await intro;
+-            expect(scheduled).toHaveLength(1);
+-            // Its code too waits for that rest: nothing more at startup.
+-            expect(code).not.toHaveBeenCalled();
+-
+-            scheduled[0]();
+-            await new Promise((resolve) => setTimeout(resolve, 0));
+-            expect(paint.mock.calls).toEqual([[document]]);
+-            expect(shell()).toMatch(
+-                /\n {8}warmPosterPaint\(\s+router,\s+inject\(DOCUMENT\),\s+inject\(STARTUP_INTRO_FINISHED, \{ optional: true \}\)\s+\);/
+-            );
+-        });
+-    });
+-
+-    it('draws one poster at a time, out of reach, and leaves nothing behind, even after a failure', async () => {
+-        // What each picture found: judged after, a failure here is swallowed.
+-        const seen: unknown[] = [];
+-        const paint = (name: string) => (frame: HTMLElement) => {
+-            frame.dataset['name'] = name;
+-        };
+-        const picture = async () => {
+-            const box = document.body.lastElementChild as HTMLElement;
+-            const names = Array.from(box.children)
+-                .map((child) => (child as HTMLElement).dataset['name'])
+-                .filter(Boolean);
+-            const strokes = box.querySelectorAll('path[fill="none"][stroke]');
+-            const hidden = box.getAttribute('aria-hidden');
+-            seen.push([names.join('+'), box.inert, hidden, strokes.length]);
+-        };
+-        // Six strokes beside the card: under six, Chromium paints the box
+-        // with other programs than the list's (poster-paint-ahead.ts).
+-        const drawn = (name: string) => [name, true, 'true', 6];
+-        const idle = jest.fn(async () => undefined);
+-        const before = document.body.childElementCount;
+-
+-        // One that fails takes no other with it.
+-        const broken = () => Promise.reject(new Error('no picture'));
+-        const three = [paint('a'), broken, paint('b')];
+-        await paintPostersAhead(document, three, idle, picture);
+-        // Two pictures each: laid out, then painted.
+-        expect(seen).toEqual([drawn('a'), drawn('a'), drawn('b'), drawn('b')]);
+-        expect(idle).toHaveBeenCalledTimes(2);
+-        expect(document.body.childElementCount).toBe(before);
+-
+-        await paintPostersAhead(document, [paint('a')], idle, broken);
+-        expect(document.body.childElementCount).toBe(before);
+     });
+ 
+     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index 59f95c026..cb0173ac7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -71,49 +71,13 @@ export function warmPlayerPicture(
+ ): void {
+     const black = () =>
+         Object.assign(doc.createElement('video'), { muted: true });
+-    warmMedia(
+-        black,
+-        BLACK_PICTURE,
+-        'loadeddata',
+-        router,
+-        afterIntro(intro, schedule)
+-    );
 -}
 -
 -/**
-- * The parts of the sheet's head left hidden once it is back. A part lost to
-- * its glide shows first: read after the head has opened (300 ms) and glided
-- * (200 ms), never before.
+- * 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8: the drawing programs that the first
+- * wheel down Films asked the graphics card for, 35 ms each, asked for at rest
+- * (`poster-paint-ahead.ts`, read from the disk then: nothing at startup).
 - */
--const hiddenParts = (page: Page) =>
--    page.evaluate(async () => {
--        await new Promise((done) => setTimeout(done, 900));
--        const sheet = document.querySelector('.shell__hero');
--        const parts = Array.from(
--            sheet?.querySelectorAll('.details > *, .poster') ?? []
--        );
--        if (!sheet || parts.length === 0) return ['no sheet'];
--        const gliding = sheet
--            .getAnimations({ subtree: true })
--            .some(
--                ({ id, playState }) =>
--                    id === 'aurora-head-glide' && playState === 'running'
--            );
--        if (gliding) return ['still gliding'];
--        return parts
--            .filter((part) => getComputedStyle(part).visibility === 'hidden')
--            .map((part) => part.className);
--    });
--
- /** « Continue » pressed on its sheet. */
- async function resumeBlackHarbor(page: Page): Promise<void> {
-     const primary = page.locator('[data-testid="vod-primary-action"]');
-@@ -326,10 +294,6 @@ test.describe('Aurora: a film its server serves without Range', () => {
-             ).toBeGreaterThanOrEqual(before);
- 
-             // Watched from its start, not from 1:00: the 1:00 stays saved.
--            // 26 Dec 2026: the sheet came back at times without its buttons
--            // nor its credits. Chromium lost them once the glides played
--            // under the player were collected: now, so that it is each time.
--            await collectGarbage(page);
-             await page.keyboard.press('Escape');
-             await expect(page.locator('app-web-player-view')).toHaveCount(0, {
-                 timeout: 20_000,
-@@ -339,9 +303,6 @@ test.describe('Aurora: a film its server serves without Range', () => {
-                     timeout: 10_000,
-                 })
-                 .toBe(RESUME_SECONDS);
--            await expect
--                .poll(() => hiddenParts(page), { timeout: 10_000 })
--                .toEqual([]);
- 
-             // The same film, from a server that serves it in pieces.
-             url = pieces.url;
-diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-index 806187ab3..340a5f664 100644
---- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-+++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-@@ -594,24 +594,6 @@ $title-leading: 1.1;
-     }
- }
- 
--// ============================================================================
--// Folded under its player (`.shell__hero--collapsed`, portal-detail-shell)
--// ============================================================================
--
--// The shell hides the whole head once it is folded, 300 ms in; each part that
--// glides (`head-glide.ts`) says it too, by its name, at the same time. Handed
--// down alone, the way back changed `visibility` in the part's style but not
--// in the copy its glides start from: a glide played as the player closed put
--// the old « hidden » back, for good — the buttons, the credits (26 Dec 2026).
--// A rule that names the part has its whole style worked out again.
--:host-context(.shell__hero--collapsed) {
--    .details > *,
--    .poster {
--        visibility: hidden;
--        transition: visibility 0s linear 300ms;
--    }
+-export function warmPosterPaint(
+-    router: Pick<Router, 'events' | 'navigated'>,
+-    doc: Document,
+-    intro: Promise<unknown> | null,
+-    schedule: (run: () => void) => void = afterSettling,
+-    load: () => Promise<{
+-        paintPostersAhead: (doc: Document) => Promise<void>;
+-    }> = () => import('./poster-paint-ahead')
+-): void {
+-    // The PC only: a phone's browser paints its own way.
+-    if (!window.electron) return;
+-    warmPlayerChunk(
+-        router,
+-        async () => (await load()).paintPostersAhead(doc),
+-        afterIntro(intro, schedule)
+-    );
 -}
 -
- // ============================================================================
- // Narrow details column (beside the categories panel, phones)
- // ============================================================================
-@@ -696,14 +678,6 @@ $title-leading: 1.1;
-         transition: none;
-     }
+-/** The card draws each image of the startup intro: its end, then that rest. */
+-function afterIntro(
+-    intro: Promise<unknown> | null,
+-    schedule: (run: () => void) => void
+-): (run: () => void) => void {
+-    return (run) => {
++    const afterIntro = (run: () => void) => {
+         const rest = () => schedule(run);
+         // An intro that failed never holds it.
+         if (intro) void intro.then(rest, rest);
+         else rest();
+     };
++    warmMedia(black, BLACK_PICTURE, 'loadeddata', router, afterIntro);
+ }
  
--    // The shell folds at once too.
--    :host-context(.shell__hero--collapsed) {
--        .details > *,
--        .poster {
--            transition: none;
--        }
--    }
--
-     // C145 d3: swapped at once, as before — 1 ms, so it still ends and goes.
-     .poster__leaving--gone {
-         animation-duration: 1ms;
-diff --git a/libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts b/libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts
-index d1ca2039b..f787036e3 100644
---- a/libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts
-+++ b/libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts
-@@ -1,4 +1,3 @@
--import { readFileSync } from 'node:fs';
- import { createRequire } from 'node:module';
- import { resolve } from 'node:path';
- 
-@@ -84,38 +83,3 @@ describe('ContentHeroComponent — under the top bar (C263 a)', () => {
-         ]);
-     });
- });
--
--// 26 Dec 2026: the player left, a film's sheet came back at times without its
--// buttons nor its credits. Hidden by its parent alone, a part kept « hidden »
--// in the copy its glides start from; the rule must name every part that
--// glides (`content-hero.component.ts`: the poster, the details' children).
--describe('ContentHeroComponent — folded under its player', () => {
--    const parts = ['.details > *', '.poster'].map(
--        (part) => `:host-context(.shell__hero--collapsed) ${part}`
--    );
--
--    it('hides each gliding part by its own name, when the shell hides the head', () => {
--        const shell = readFileSync(
--            resolve(
--                ROOT,
--                'libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss'
--            ),
--            'utf8'
+ /** The PC only: on a phone, the browser plays by itself. */
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 72ea3f8cd..5af0ebc66 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -47,7 +47,6 @@ import {
+     warmPlayerChunk,
+     warmPlayerPicture,
+     warmPlayerSound,
+-    warmPosterPaint,
+ } from './warm-player-chunk';
+ import { warmSheetSymbols } from './warm-symbol-font';
+ import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
+@@ -247,11 +246,6 @@ export class WorkspaceShellComponent {
+             inject(DOCUMENT),
+             inject(STARTUP_INTRO_FINISHED, { optional: true })
+         );
+-        warmPosterPaint(
+-            router,
+-            inject(DOCUMENT),
+-            inject(STARTUP_INTRO_FINISHED, { optional: true })
 -        );
--        const when = /&--collapsed \{[^}]*?(visibility 0s linear \d+ms);/.exec(
--            shell
--        )?.[1];
--        expect(when).toBeDefined();
--        for (const part of parts)
--            expect(declarations(part)).toContain(
--                `visibility: hidden; transition: ${when};`
--            );
--    });
--
--    it('hides them at once when the system asks for less motion', () => {
--        const calm = css.slice(css.indexOf('@media (prefers-reduced-motion'));
--        for (const part of parts) expect(calm).toContain(part);
--        for (const part of parts)
--            expect(declarations(part)).toMatch(/transition: none;$/);
--    });
--});
+ 
+         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
+         // router puts the new page in at once, but this shell's own layout —

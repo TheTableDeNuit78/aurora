@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import type { Injector } from '@angular/core';
 import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
 import { Subject } from 'rxjs';
+import { paintPostersAhead } from './poster-paint-ahead';
 import {
     warmBarPages,
     warmPlayerChunk,
     warmPlayerPicture,
     warmPlayerSound,
+    warmPosterPaint,
 } from './warm-player-chunk';
 
 describe('warmPlayerChunk', () => {
@@ -190,6 +192,70 @@ describe('warmPlayerChunk', () => {
             expect(warm()).toHaveLength(0);
             expect(warmPicture()).toHaveLength(0);
         });
+
+        // 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8 (Hugo, 26 Dec 2026).
+        it('gets the drawing programs of the posters ready at rest, after the intro, on the PC only', async () => {
+            const paint = jest.fn(async (_: Document) => undefined);
+            const code = jest.fn(async () => ({ paintPostersAhead: paint }));
+            const posters = (intro: Promise<unknown> | null = null) =>
+                warm((router, doc, schedule) =>
+                    warmPosterPaint(router, doc, intro, schedule, code)
+                );
+            expect(posters()).toHaveLength(0);
+
+            Object.assign(window, { electron: {} });
+            let gone: () => void = () => undefined;
+            const intro = new Promise<void>((resolve) => (gone = resolve));
+            const scheduled = posters(intro);
+            await Promise.resolve();
+            expect(scheduled).toHaveLength(0);
+            gone();
+            await intro;
+            expect(scheduled).toHaveLength(1);
+            // Its code too waits for that rest: nothing more at startup.
+            expect(code).not.toHaveBeenCalled();
+
+            scheduled[0]();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(paint.mock.calls).toEqual([[document]]);
+            expect(shell()).toMatch(
+                /\n {8}warmPosterPaint\(\s+router,\s+inject\(DOCUMENT\),\s+inject\(STARTUP_INTRO_FINISHED, \{ optional: true \}\)\s+\);/
+            );
+        });
+    });
+
+    it('draws one poster at a time, out of reach, and leaves nothing behind, even after a failure', async () => {
+        // What each picture found: judged after, a failure here is swallowed.
+        const seen: unknown[] = [];
+        const paint = (name: string) => (frame: HTMLElement) => {
+            frame.dataset['name'] = name;
+        };
+        const picture = async () => {
+            const box = document.body.lastElementChild as HTMLElement;
+            const names = Array.from(box.children)
+                .map((child) => (child as HTMLElement).dataset['name'])
+                .filter(Boolean);
+            const strokes = box.querySelectorAll('path[fill="none"][stroke]');
+            const hidden = box.getAttribute('aria-hidden');
+            seen.push([names.join('+'), box.inert, hidden, strokes.length]);
+        };
+        // Six strokes beside the card: under six, Chromium paints the box
+        // with other programs than the list's (poster-paint-ahead.ts).
+        const drawn = (name: string) => [name, true, 'true', 6];
+        const idle = jest.fn(async () => undefined);
+        const before = document.body.childElementCount;
+
+        // One that fails takes no other with it.
+        const broken = () => Promise.reject(new Error('no picture'));
+        const three = [paint('a'), broken, paint('b')];
+        await paintPostersAhead(document, three, idle, picture);
+        // Two pictures each: laid out, then painted.
+        expect(seen).toEqual([drawn('a'), drawn('a'), drawn('b'), drawn('b')]);
+        expect(idle).toHaveBeenCalledTimes(2);
+        expect(document.body.childElementCount).toBe(before);
+
+        await paintPostersAhead(document, [paint('a')], idle, broken);
+        expect(document.body.childElementCount).toBe(before);
     });
 
     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
