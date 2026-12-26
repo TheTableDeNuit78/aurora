@@ -1,4 +1,5 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { join } from 'node:path';
+import { app, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import type {
     AudioRelayAudioTrack,
     AudioRelayFilmTracks,
@@ -12,6 +13,7 @@ import {
     AudioRelayServer,
 } from '../services/audio-relay/audio-relay.server';
 import { resolveBundledFfmpeg } from '../services/audio-relay/audio-relay-binary';
+import { AudioRelayFilms } from '../services/audio-relay/audio-relay-films';
 import { reachSource } from '../services/audio-relay/audio-relay-reach';
 import { RelaySources } from '../services/audio-relay/audio-relay-source';
 import { HostedAudioRelay } from '../services/audio-relay/hosted-audio-relay';
@@ -40,7 +42,16 @@ export const audioRelay = new AudioRelayServer({
     endsWhenCut: true,
     // 5-REPRISE-RELAYEE-TROIS-DEMANDES-F3: a film's table is read once.
     sources: new RelaySources(),
+    // 5-REPRISE-RELAYEE-PISTES-RELUES-F4: nor its tracks at each resume.
+    films: new AudioRelayFilms(() =>
+        join(app.getPath('userData'), 'relay-films')
+    ),
 });
+
+/** « Mes fichiers »: read from this PC, under another address each time. */
+function isOnThisPc(url: string): boolean {
+    return /^(?:localhost|127\.|\[::1\])/.test(new URL(url).hostname);
+}
 
 function text(value: unknown): string | null {
     return typeof value === 'string' ? value : null;
@@ -132,21 +143,19 @@ export async function openAudioRelay(
 ): Promise<AudioRelayOpenResult> {
     const checked = await relaySource(payload);
     if (!checked) return { ok: false, reason: 'invalid-url' };
-    // DEFAUT-CHAINE-SON-AC3-F7: listed first, a channel would take a second
-    // connection of its account; it has no length nor choice to tell.
-    if (payload.live === true) {
-        const live = await relay.open(checked, owner, { live: true });
-        return live
-            ? { ok: true, token: live.token, url: live.url }
-            : { ok: false, reason: 'unavailable' };
-    }
     // C367 C: `true` only — anything else keeps the picture copied.
     const convertVideo = payload.convertVideo === true;
     const source = convertVideo ? { ...checked, convertVideo: true } : checked;
     // A silent film shows no track either: nothing to give it, and a
     // picture the MP4 cannot carry would turn it black — unless the relay
     // converts it, a picture alone being something to give then.
-    const inspection = await relay.inspectDetails(source);
+    // 5-REPRISE-RELAYEE-PISTES-RELUES-F4: a resume of a film relayed before.
+    // From 0 it is listed: what is kept would play before a provider that lets
+    // nobody in is heard of.
+    const keeps = !isOnThisPc(checked.url);
+    const resumes = keeps && Number(payload.startSeconds) > 0;
+    const kept = resumes ? await relay.recall(source) : null;
+    const inspection = kept ?? (await relay.inspectDetails(source));
     const verdict = inspection.verdict;
     // 3R-DBZ-NAL-3-OCTETS: `true` only, and an H.264 picture by the listing
     // (unread: the provider's scan is trusted) — `h264_mp4toannexb` takes
@@ -173,11 +182,13 @@ export async function openAudioRelay(
         { subtitleTracks: null, ...subtitles }
     );
     if (!opened) return { ok: false, reason: 'unavailable' };
+    if (keeps) relay.remember(opened.token, inspection);
     const duration = inspection.durationSeconds;
     return {
         ok: true,
         token: opened.token,
         url: opened.url,
+        ...(kept ? { fromKept: true as const } : {}),
         // A relay opened before the file loaded has no other length (C329 a).
         ...(typeof duration === 'number' &&
         Number.isFinite(duration) &&

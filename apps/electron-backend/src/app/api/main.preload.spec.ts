@@ -208,16 +208,6 @@ describe('main preload DB IPC contract', () => {
             }
         );
 
-        const channel = {
-            url: 'http://panel.example/live/u/p/7.ts',
-            live: true,
-        };
-        await api.openAudioRelay?.(channel);
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'AUDIO_RELAY_OPEN',
-            channel
-        );
-
         await api.closeAudioRelay?.('token-1');
         expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
             'AUDIO_RELAY_CLOSE',

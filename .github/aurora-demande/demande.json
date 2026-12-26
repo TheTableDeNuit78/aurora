@@ -1,269 +1,103 @@
 {
- "source": "d8b5cc27f189f9909677969b8fe524bfa0001e03",
+ "source": "f26d549f45b21ed2ade9be35846f99e877ddface",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "ecran.json"
+  "check-speed-locks.test.mjs",
+  "measure-gestes.test.cjs",
+  "run-speed-locks.test.cjs",
+  "fausses.cjs"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "66de3a3a8eef48e8dafc5f4766a22d5ec9e25364",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "app-d-avant",
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "L’APP D’AVANT : la chaîne joue sans son",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-    "de": 106,
-    "a": 108
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "ac3-remede-1",
+    "id": "tours-1",
     "specs": [
-     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "opens and closes the audio relay, passing only the source and its headers",
-    "dit": "le pont ne dit plus que c’est une chaîne"
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "SPEED_ROUNDS ignoré : deux tours quoi qu’on demande"
    },
    {
-    "id": "ac3-remede-2",
+    "id": "tours-2",
     "specs": [
-     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "opens a channel without listing it",
-    "dit": "la chaîne est listée d’abord : une deuxième connexion du compte"
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "un nombre faux pris quand même"
    },
    {
-    "id": "ac3-remede-3",
+    "id": "tours-3",
     "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "gives a channel back as the MPEG-TS the page may read",
-    "dit": "l’adresse de la chaîne, donc le mot de passe, va au journal"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus jamais lus par le juge"
    },
    {
-    "id": "ac3-remede-4",
+    "id": "tours-4",
     "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "gives a channel back as the MPEG-TS the page may read",
-    "dit": "l’ancien ffmpeg garde la place quand la chaîne repart"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus comptés au 1er tour, à froid"
    },
    {
-    "id": "ac3-remede-5",
+    "id": "tours-5",
     "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "gives a channel back as the MPEG-TS the page may read",
-    "dit": "une chaîne qui ne s’ouvre pas répond 200, vide"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "le 2e tour raté, remplacé en silence par les suivants"
    },
    {
-    "id": "ac3-remede-6",
+    "id": "tours-6",
     "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "gives a channel back as the MPEG-TS the page may read",
-    "dit": "la page n’a pas le droit de lire la réponse"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "jugé sur une ou deux valeurs sans le dire"
    },
    {
-    "id": "ac3-remede-7",
+    "id": "tours-7",
     "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "gives a channel back as the MPEG-TS the page may read",
-    "dit": "ffmpeg reprend la place tout seul après une coupure"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "trop peu de valeurs, et la commande sort juste"
    },
    {
-    "id": "ac3-remede-8",
+    "id": "tours-8",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "sends ",
-    "dit": "le son perdu n’est pas vu : la chaîne reste muette (l’app d’avant)"
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu garde trois lancements quand les plafonds demandent quatre tours"
    },
    {
-    "id": "ac3-remede-9",
+    "id": "tours-9",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "sends ",
-    "dit": "une chaîne qu’on entend passe au relais"
-   },
-   {
-    "id": "ac3-remede-10",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "sends ",
-    "dit": "le son à l’européenne n’est pas reconnu : la chaîne reste muette"
-   },
-   {
-    "id": "ac3-remede-11",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "sends ",
-    "dit": "une chaîne sans aucun son passe au relais pour rien"
-   },
-   {
-    "id": "ac3-remede-12",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "plays as before, mute, when its relay gives nothing twice",
-    "dit": "un premier refus du relais arrête la chaîne européenne"
-   },
-   {
-    "id": "ac3-remede-13",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "goes on from its relay once its connection is over",
-    "dit": "le relais est lu avant que la première connexion soit finie"
-   },
-   {
-    "id": "ac3-remede-14",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "goes on from its relay once its connection is over",
-    "dit": "le relais n’est jamais fermé"
-   },
-   {
-    "id": "ac3-remede-15",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "goes on from its relay once its connection is over",
-    "dit": "un relais ouvert trop tard reste ouvert"
-   },
-   {
-    "id": "ac3-remede-16",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "starts from its relay the next time",
-    "dit": "la chaîne connue rejoue muette à chaque fois"
-   },
-   {
-    "id": "ac3-remede-17",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "starts from its relay the next time",
-    "dit": "la vraie réponse du fournisseur n’est plus demandée"
-   },
-   {
-    "id": "ac3-remede-18",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "plays as before, mute, when its relay gives nothing twice",
-    "dit": "une chaîne que le relais ne lit pas y retourne sans fin"
-   },
-   {
-    "id": "ac3-remede-19",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "cut while its relay plays, then refused there twice",
-    "dit": "après une coupure, le relais refusé est redemandé sans fin, le vrai refus jamais dit"
-   },
-   {
-    "id": "ac3-remede-20",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "cut while its relay plays, then refused there twice",
-    "dit": "une simple panne d’internet laisse la chaîne muette"
-   },
-   {
-    "id": "ac3-remede-21",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "cut while its relay plays, then refused there twice",
-    "dit": "une coupure compte comme un refus du relais"
-   },
-   {
-    "id": "ac3-remede-22",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "plays as before, mute, when its relay gives nothing twice",
-    "dit": "un relais fini sans image est redemandé sans fin"
-   },
-   {
-    "id": "ac3-remede-23",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "plays as before, mute, when its relay gives nothing twice",
-    "dit": "deux paroles du même moteur comptent pour deux refus"
-   },
-   {
-    "id": "ac3-remede-24",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "silent behind its relay, is read at its own address",
-    "dit": "un relais muet : la chaîne est rouverte sans demander sa place"
-   },
-   {
-    "id": "ac3-remede-25",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "silent behind its relay, is read at its own address",
-    "dit": "une chaîne connue au relais muet y retourne à chaque « Réessayer »"
-   },
-   {
-    "id": "ac3-remede-26",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "stays as it is, mute, when this PC has no ffmpeg",
-    "dit": "sans ffmpeg, la chaîne est coupée pour rien"
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu ne dit pas les tours à la sonde"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-live-format.fixture.ts",
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
-   "apps/electron-backend/src/app/events/audio-relay.events.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
-   "libs/shared/interfaces/src/lib/vod-source.interface.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts"
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.cjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

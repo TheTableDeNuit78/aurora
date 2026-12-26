@@ -228,7 +228,16 @@ export class CatalogTitleMatchService {
         return hasWorker() || (local !== null && local.isAvailable());
     }
 
+    /** The rows found; a lookup that failed answers none too. */
     async matchTitles(titles: string[]): Promise<CatalogTitleMatch[]> {
+        return (await this.lookUpTitles(titles)) ?? [];
+    }
+
+    /**
+     * As `matchTitles`, but `null` when the library could not be read: that
+     * says nothing of what it holds, and the caller may ask again.
+     */
+    async lookUpTitles(titles: string[]): Promise<CatalogTitleMatch[] | null> {
         if (!this.isAvailable || titles.length === 0) {
             return [];
         }
@@ -246,9 +255,8 @@ export class CatalogTitleMatchService {
             try {
                 return await local.match(unique);
             } catch (error) {
-                // As the worker's: an empty answer is a failed lookup.
                 console.warn('Title matching on this device failed:', error);
-                return [];
+                return null;
             }
         }
         const matches: CatalogTitleMatch[] = [];
@@ -264,10 +272,9 @@ export class CatalogTitleMatchService {
                     ))
                 );
             } catch (error) {
-                // All or nothing, as with one request: callers treat an
-                // empty answer as a failed lookup they may run again.
+                // All or nothing, as with one request.
                 console.warn('Cross-playlist title matching failed:', error);
-                return [];
+                return null;
             }
         }
         return matches;

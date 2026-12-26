@@ -362,23 +362,6 @@ export function buildAudioRelayArgs(
 }
 
 /**
- * DEFAUT-CHAINE-SON-AC3-F7: a channel from now on, as MPEG-TS for mpegts.js,
- * its picture copied, its first sound in AAC. Its tracks known after 1 s of
- * it at most, not 5: the picture waits for that. Cut, it ends
- * (`endsWhenCut`): the page asks for the place before it opens it again.
- */
-export function buildAudioRelayLiveArgs(source: AudioRelaySource): string[] {
-    return [
-        '-analyzeduration',
-        '1000000',
-        ...relayInputArgs(source, 0, false, 'copy', true),
-        '-f',
-        'mpegts',
-        'pipe:1',
-    ];
-}
-
-/**
  * The same film as MPEG-TS, for a DLNA TV (`audio-relay-ts.ts`): a TV can
  * start reading it at any byte. Its clock is shifted by `startSeconds`, so
  * the TV reads the film's own time after a jump (16:01 on the Edenwood:

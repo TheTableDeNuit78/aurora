@@ -4294,6 +4294,9 @@ describe('DashboardDataService', () => {
             let history: ReturnType<typeof row>[];
             const titles = () =>
                 service.globalRecentItems().map((item) => item.title);
+            /** What seeds « Parce que tu as regardé… ». */
+            const watched = () =>
+                service.watchedVodItems().map((item) => item.title);
 
             beforeEach(async () => {
                 history = [...rows];
@@ -4321,6 +4324,7 @@ describe('DashboardDataService', () => {
 
                 expect(titles()).toEqual(['Recent 93', 'Channel One']);
                 expect(service.globalRecentVodItems()).toEqual([]);
+                expect(watched()).toEqual(['Recent 91', 'Recent 92']);
                 expect(
                     xtreamDataSourceMock.removeRecentItem
                 ).not.toHaveBeenCalled();
@@ -4408,6 +4412,8 @@ describe('DashboardDataService', () => {
                     await restart();
 
                     expect(titles()).toEqual(['Recent 93', 'Channel One']);
+                    // Hidden here or by the phone, they stay watched.
+                    expect(watched()).toEqual(['Recent 91', 'Recent 92']);
                 });
 
                 // The old Aurora's « il revient ici dès que tu le relis ».
