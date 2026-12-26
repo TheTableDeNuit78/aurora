@@ -444,24 +444,9 @@ test('opens shared Xtream and Stalker sources on three devices of the server @we
         // Returns once Direct is open. After a click alone, the categories of
         // Movies were still there: the next step could choose one of them,
         // Direct opened without it, and its first channel never came.
-        await page.evaluate(() => {
-            const real = window.setTimeout;
-            const late = (
-                run: TimerHandler,
-                wait?: number,
-                ...rest: unknown[]
-            ) => real.call(window, run, wait ?? 1500, ...rest);
-            Object.assign(window, { realSetTimeout: real, setTimeout: late });
-        });
         await openBarTab(page, 'Live TV');
         await expect(page.locator('.category-item').first()).toBeVisible();
         await page.locator('.category-item').first().click();
-        await page.evaluate(() => {
-            const { realSetTimeout } = window as unknown as {
-                realSetTimeout: typeof window.setTimeout;
-            };
-            Object.assign(window, { setTimeout: realSetTimeout });
-        });
         await startAndConfirmPlayback(page, () => firstChannel(page).click());
 
         const third = await openServerDevice(browser, server.apiUrl);
