@@ -135,9 +135,17 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
     });
 
     it('says again, in order, what the film said before its player listened', async () => {
-        const events = ['loadstart', 'loadedmetadata', 'canplay'];
-        ahead.ask(film());
+        const events = [
+            'loadstart',
+            'loadedmetadata',
+            'seeking',
+            'seeked',
+            'canplay',
+        ];
+        ahead.ask(film({ startTime: 1601 }));
         for (const event of events) elements[0].dispatchEvent(new Event(event));
+        // Where it resumes, by itself.
+        expect(elements[0].currentTime).toBe(1601);
         const video = taken(EPISODE);
         const heard: string[] = [];
         for (const event of events)
@@ -149,7 +157,7 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
         // Its own events from here on, each once.
         video?.dispatchEvent(new Event('canplay'));
         await Promise.resolve();
-        expect(heard).toHaveLength(4);
+        expect(heard).toHaveLength(events.length + 1);
     });
 
     it('says nothing of a film its player replaced at once', async () => {
@@ -200,6 +208,12 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
         jest.advanceTimersByTime(FILM_KEPT_MS);
         expect(loaded).toHaveLength(7);
         expect(stopped).toHaveLength(3);
+
+        // The same episode from another second: asked again, from there.
+        ahead.ask(film());
+        ahead.ask(film({ startTime: 90 }));
+        expect(loaded.slice(7)).toStrictEqual([EPISODE, undefined, EPISODE]);
+        expect(stopped).toHaveLength(4);
     });
 
     it.each<[string, Partial<ResolvedPortalPlayback>]>([

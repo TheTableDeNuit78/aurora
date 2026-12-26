@@ -1,204 +1,34 @@
 {
- "source": "a5cc3f73154726f24767f2f4b91386c7c8366bd2",
+ "source": "72acee054223d1a1dc1fb17e289fc538493b8e51",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "e2e.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "9b2a35bff24d5e872f9a79c9108f6a889de34ff2",
+ "base": "4f80e67e297e08f06c6bd23f45b7e88c0ed3484e",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "e2e": "apps/web-e2e/src/f4-mesure-episode.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/inline-player-layout.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "images": []
+   "images": [
+    "mesures-60.png",
+    "trace-60.png",
+    "mesures-60-sans-dev.png",
+    "trace-60-sans-dev.png",
+    "mesures-900.png",
+    "trace-900.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
    "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "film-avance-1",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "gives the place back, and says it: another film clicked, another one played, or no player at all",
-    "dit": "jamais prise, elle garde la place du compte"
-   },
-   {
-    "id": "film-avance-2",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "leaves a film refused before its player to be asked again",
-    "dit": "vidée sans être rechargée : Chromium garde la connexion"
-   },
-   {
-    "id": "film-avance-3",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "leaves a film refused before its player to be asked again",
-    "dit": "refusée, le lecteur la prend quand même"
-   },
-   {
-    "id": "film-avance-4",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "gives the player the film asked in the click, asked once, dressed as its own element",
-    "dit": "sans les attributs de la balise d'Angular"
-   },
-   {
-    "id": "film-avance-5",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "asks for nothing while this app reads: a player, the small one included, or a download",
-    "dit": "demandée pendant qu'un autre film lit : deux connexions"
-   },
-   {
-    "id": "film-avance-6",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "asks for nothing while this app reads: a player, the small one included, or a download",
-    "dit": "demandée pendant un téléchargement"
-   },
-   {
-    "id": "film-avance-7",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "waits for no header at the first film of the session, once prepared",
-    "dit": "demandée sans ses en-têtes"
-   },
-   {
-    "id": "film-avance-8",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "leaves to the sound relay a film it takes before its file loads",
-    "dit": "demandée pour rien : le relais du son la prend"
-   },
-   {
-    "id": "film-avance-9",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "leaves to its player a film whose sounds the element does not list",
-    "dit": "demandée alors que seul son lecteur sait quel son il faut (le téléphone)"
-   },
-   {
-    "id": "film-avance-10",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
-    ],
-    "tombe": "plays the film asked in the click in its own element: asked once, at its second, let go once closed",
-    "dit": "le lecteur vide la balise du clic"
-   },
-   {
-    "id": "film-avance-11",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
-    ],
-    "tombe": "plays the film asked in the click in its own element: asked once, at its second, let go once closed",
-    "dit": "le lecteur la redemande : deux demandes pour un lancement"
-   },
-   {
-    "id": "film-avance-12",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
-    ],
-    "tombe": "plays the film asked in the click in its own element: asked once, at its second, let go once closed",
-    "dit": "ce qu'elle a dit avant son lecteur est perdu : pas de reprise à sa seconde"
-   },
-   {
-    "id": "film-avance-13",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
-    ],
-    "tombe": "plays the film asked in the click in its own element: asked once, at its second, let go once closed",
-    "dit": "l'ancien code : le lecteur garde sa propre balise"
-   },
-   {
-    "id": "film-avance-14",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
-    ],
-    "tombe": "plays the film asked in the click in its own element: asked once, at its second, let go once closed",
-    "dit": "l'avis « lent » regarde la balise ôtée"
-   },
-   {
-    "id": "film-avance-15",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts"
-    ],
-    "tombe": "leaves the last word to a playback that came while it was prepared",
-    "dit": "la réponse de la préparation efface l'en-tête d'une lecture venue après"
-   },
-   {
-    "id": "film-avance-16",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
-    ],
-    "tombe": "starts the episode once on « Lancer quand même », without asking again",
-    "dit": "l'ancien code : la fiche ne demande rien dans le clic"
-   }
-  ],
-  "formes": [
-   "apps/web-e2e/src/xtream-series-playback.e2e.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts",
-   "libs/ui/playback/src/index.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.html",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts",
-   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

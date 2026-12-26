@@ -950,7 +950,9 @@ describe('HtmlVideoPlayerComponent', () => {
         const url = 'https://stream.example/series/s01e04.mp4';
         const elements: HTMLMediaElement[] = [];
         const loaded: (string | undefined)[] = [];
-        const played: HTMLMediaElement[] = [];
+        /** The element played, and the second it was at. */
+        const played: [HTMLMediaElement, number][] = [];
+        const jumps: number[] = [];
         jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
             function (this: HTMLMediaElement) {
                 elements.push(this);
@@ -959,7 +961,7 @@ describe('HtmlVideoPlayerComponent', () => {
         );
         jest.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(
             async function (this: HTMLMediaElement) {
-                played.push(this);
+                played.push([this, this.currentTime]);
             }
         );
         Object.defineProperty(window, 'electron', {
@@ -970,9 +972,13 @@ describe('HtmlVideoPlayerComponent', () => {
         ahead.prepare();
         await new Promise((answered) => setTimeout(answered));
 
-        ahead.ask({ streamUrl: url, title: 'Episode 4' });
+        ahead.ask({ streamUrl: url, title: 'Episode 4', startTime: 1601 });
         expect(loaded).toEqual([url]);
         const [asked] = elements;
+        Object.defineProperty(asked, 'currentTime', {
+            get: () => jumps[jumps.length - 1] ?? 0,
+            set: (second: number) => void jumps.push(second),
+        });
         // Said while the page was still being drawn.
         asked.dispatchEvent(new Event('loadedmetadata'));
 
@@ -992,11 +998,14 @@ describe('HtmlVideoPlayerComponent', () => {
         expect(notice.video()).toBe(asked);
         // Neither emptied nor asked again: one request.
         expect(loaded).toEqual([url]);
+        // Never a moment of its start.
         expect(played).toHaveLength(1);
-        expect(played[0]).toBe(asked);
+        expect(played[0][0]).toBe(asked);
+        expect(played[0][1]).toBe(1601);
 
+        // Heard again by the player, which finds it there: one jump.
         await Promise.resolve();
-        expect(asked.currentTime).toBe(1601);
+        expect(jumps).toEqual([1601]);
 
         opened.destroy();
         expect(loaded).toStrictEqual([url, undefined]);

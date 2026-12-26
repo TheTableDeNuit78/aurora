@@ -25,11 +25,13 @@ import {
 /** A click that opened no player: its film is dropped, its place with it. */
 export const FILM_KEPT_MS = 3_000;
 
-/** What a film says while it opens, which its player listens to. */
+/** What a film says while it opens, its resume's jump too, for its player. */
 const OPENING_EVENTS = [
     'loadstart',
     'durationchange',
     'loadedmetadata',
+    'seeking',
+    'seeked',
     'loadeddata',
     'canplay',
     'canplaythrough',
@@ -37,6 +39,8 @@ const OPENING_EVENTS = [
 
 interface FilmAsked {
     readonly url: string;
+    /** The second it resumes at; 0: its start. */
+    readonly start: number;
     readonly video: HTMLVideoElement;
     /** Said before its player was there, in order. */
     readonly said: string[];
@@ -71,16 +75,23 @@ export class FilmAhead {
 
     /** The film of this click, asked before anything is drawn. */
     ask(playback: ResolvedPortalPlayback): void {
-        const url = playback.streamUrl;
+        if ((globalThis as { __f4e?: number }).__f4e === 0) return;
+        const { streamUrl: url, startTime: start = 0 } = playback;
         // Clicked twice while its player loads: on its way already.
-        if (this.asked?.url === url) return;
+        if (this.asked?.url === url && this.asked.start === start) return;
         this.giveBack();
         if (!this.canAsk(playback)) return;
         const video = document.createElement('video');
         if (mayStartInRelay(playback, video)) return;
 
         const said: string[] = [];
-        const hear = (event: Event): void => void said.push(event.type);
+        // At its second before its player plays it: no moment of its start is
+        // heard, and the bytes of that second come first.
+        const hear = ({ type }: Event): void => {
+            said.push(type);
+            if (type === 'loadedmetadata' && start > 0)
+                video.currentTime = start;
+        };
         // Refused: it took no place.
         const fail = (): void => void this.drop();
         const timer = setTimeout(() => this.giveBack(), FILM_KEPT_MS);
@@ -89,6 +100,7 @@ export class FilmAhead {
         video.addEventListener('error', fail, true);
         this.asked = {
             url,
+            start,
             video,
             said,
             leave: () => {
