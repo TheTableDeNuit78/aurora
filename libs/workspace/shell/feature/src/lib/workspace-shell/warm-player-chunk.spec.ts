@@ -505,8 +505,9 @@ describe('warmPlayerChunk', () => {
             await wait(16);
             expect(paint.mock.calls[2][2]?.()).toBe(false);
             done();
+            await wait(0);
 
-            // A second column comes: both.
+            // Its column is drawn, then a second one comes beside it: both.
             films = 3;
             open();
             await wait(POSTERS_STILL_MS);
