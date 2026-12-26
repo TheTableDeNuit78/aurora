@@ -304,7 +304,6 @@ export class LiveStreamLayoutComponent
     readonly categories = this.xtreamStore.getCategoriesBySelectedType;
     readonly categoryItemCounts = this.xtreamStore.getCategoryItemCounts;
     readonly epgItems = this.xtreamStore.epgItems;
-    readonly currentEpgItem = this.xtreamStore.currentEpgItem;
     readonly isSelectedTypeContentLoading = injectHeldAside(() =>
         this.xtreamStore.selectedTypeContentLoading()
     );
@@ -370,6 +369,12 @@ export class LiveStreamLayoutComponent
     // leaves them to the eye again: never the PC's list on the left.
     readonly showLiveChannelSidebar = computed(
         () => !!this.activeStreamUrl() && !this.phonePlayer()
+    );
+    private readonly columnAhead = signal(false);
+    readonly columnDrawn = computed(
+        () =>
+            this.showLiveChannelSidebar() ||
+            (this.columnAhead() && !this.phonePlayer())
     );
     private readonly pendingAutoOpenLiveItemId =
         this.liveAutoOpenState.pendingItemId;
@@ -450,9 +455,21 @@ export class LiveStreamLayoutComponent
     private readonly livePageLead = viewChild('livePageLead', {
         read: ElementRef<HTMLElement>,
     });
+    /**
+     * The programme on air at the page's clock: the store's own
+     * `currentEpgItem` keeps the one that has ended until the guide is read
+     * again, and the panel's header went on naming it
+     * (DEFAUT-PANNEAU-EMISSION-FINIE-F2).
+     */
+    private readonly programmeOnAir = computed(() =>
+        findCurrentEpgItem(
+            this.epgItems(),
+            epgProviderClockMs(this.currentTimeMs(), this.epgOffsetMinutes())
+        )
+    );
     readonly liveEpgPanelSummary = computed(() =>
         this.toLiveEpgPanelSummary(
-            this.activeCatchupProgram() ?? this.currentEpgItem()
+            this.activeCatchupProgram() ?? this.programmeOnAir()
         )
     );
     readonly liveEpgPanelSummaryLabelKey = computed(() =>
@@ -755,13 +772,29 @@ export class LiveStreamLayoutComponent
                 !this.livePanels.isCategoriesRailFolded() &&
                 (this.phone() || !this.isSidebarCollapsed())
         ),
-        tiles: this.liveTilesShown,
         lead: this.livePageLead,
     });
 
     constructor() {
         // The first channel's place, asked before its click — one clicked on
         // the Accueil too, as Direct opens for it; nothing while one plays.
+        const direct = this.hostElement.nativeElement as HTMLElement;
+        direct.style.position = 'relative';
+        direct.addEventListener(
+            'pointerover',
+            (event: PointerEvent) => {
+                if (
+                    event.target instanceof Element &&
+                    event.target.closest(
+                        'app-grid-list.live-all-items-grid mat-card'
+                    )
+                )
+                    this.columnAhead.set(
+                        (globalThis as { __f5c?: number }).__f5c === 1
+                    );
+            },
+            { passive: true }
+        );
         askPlaceAhead({
             playlist: this.xtreamStore.currentPlaylist,
             startable: signal(true),

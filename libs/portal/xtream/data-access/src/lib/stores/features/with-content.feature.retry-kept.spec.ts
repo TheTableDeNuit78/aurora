@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { PortalStatusType } from '../../xtream-state';
+import { RETURN_COUNTS_FOR_MS } from './ask-catalog-after-return';
 import {
     createContentTestProviders,
     createContentTestStore,
@@ -447,6 +448,93 @@ describe('withContent retry of a load that failed after some types', () => {
             online();
             await new Promise((resolve) => setTimeout(resolve, 0));
             expect(checkPortalStatusMock).toHaveBeenCalledTimes(3);
+        });
+
+        // DEFAUT-CATALOGUE-RETOUR-RESEAU-UNE-FOIS-F1: one ask, and that one
+        // lost, « injoignable » stayed until a click.
+        it('asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone', async () => {
+            jest.useFakeTimers();
+            const onLine = jest.spyOn(navigator, 'onLine', 'get');
+            let back = 0;
+            const askedAt: number[] = [];
+            const answer = (
+                status: PortalStatusType | Promise<PortalStatusType>
+            ) =>
+                checkPortalStatusMock.mockImplementation(() => {
+                    askedAt.push(Date.now() - back);
+                    return Promise.resolve(status);
+                });
+            const blink = () => {
+                onLine.mockReturnValue(false);
+                window.dispatchEvent(new Event('offline'));
+                onLine.mockReturnValue(true);
+                askedAt.length = 0;
+                back = Date.now();
+                online();
+            };
+            try {
+                // The first load is under way at the return: it fails after.
+                answer('unavailable');
+                blink();
+                await jest.advanceTimersByTimeAsync(500);
+                expect(askedAt).toEqual([]);
+                store.setContentInitBlockReason('unavailable');
+                TestBed.tick();
+                // A box that restarts: its Internet comes minutes later.
+                await jest.advanceTimersByTimeAsync(2 * RETURN_COUNTS_FOR_MS);
+                expect(askedAt).toEqual([
+                    1_500,
+                    3_500,
+                    ...Array.from({ length: 21 }, (_, k) => 7_500 + k * 15_000),
+                ]);
+                expect(store.contentInitBlockReason()).toBe('unavailable');
+
+                // One at a time, however slow the answer. It answers, and a
+                // list fails: three more downloads, not one every 15 s.
+                const slow = createDeferred<PortalStatusType>();
+                answer(slow.promise);
+                blink();
+                await jest.advanceTimersByTimeAsync(0);
+                store.setContentInitBlockReason('error');
+                TestBed.tick();
+                await jest.advanceTimersByTimeAsync(10_000);
+                expect(askedAt).toEqual([0]);
+                slow.resolve('active');
+                await jest.advanceTimersByTimeAsync(60_000);
+                expect(askedAt).toEqual([0, 11_000, 13_000, 17_000]);
+                expect(store.contentInitBlockReason()).toBe('error');
+
+                // Asked at the return, lost; the next one is answered.
+                answer('unavailable');
+                blink();
+                await jest.advanceTimersByTimeAsync(0);
+                expect(askedAt).toEqual([0]);
+                answer('active');
+                seriesFails = false;
+                await jest.advanceTimersByTimeAsync(RETURN_COUNTS_FOR_MS);
+                expect(askedAt).toEqual([0, 1_000]);
+                expect(store.contentInitBlockReason()).toBeNull();
+                expect(store.vodStreams()).toEqual(MOVIES);
+                expect(store.serialStreams()).toEqual(SERIES);
+
+                // Long after the return, it falls: that is not the network.
+                await jest.advanceTimersByTimeAsync(1);
+                answer('unavailable');
+                store.setContentInitBlockReason('unavailable');
+                TestBed.tick();
+                await jest.advanceTimersByTimeAsync(20_000);
+                expect(askedAt).toEqual([0, 1_000]);
+
+                // The store gone, the ask that waited goes with it.
+                blink();
+                await jest.advanceTimersByTimeAsync(0);
+                TestBed.resetTestingModule();
+                await jest.advanceTimersByTimeAsync(20_000);
+                expect(askedAt).toEqual([0]);
+            } finally {
+                onLine.mockRestore();
+                jest.useRealTimers();
+            }
         });
 
         it('asks nothing while nothing failed', async () => {

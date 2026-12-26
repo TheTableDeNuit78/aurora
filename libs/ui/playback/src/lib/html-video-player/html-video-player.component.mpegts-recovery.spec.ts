@@ -2,6 +2,7 @@ import {
     TEST_CHANNEL,
     cleanupSharedControlsTests,
     configureSharedControlsTests,
+    mpegTsCreatePlayer,
     mpegTsInstances,
     mpegTsIsSupported,
     renderSharedControls,
@@ -9,6 +10,7 @@ import {
 } from './html-video-player.component.shared-controls.spec-fixtures';
 
 import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
+import { forgetSoundlessFilms } from './html-video-audio-relay-sound';
 
 /**
  * H26-5-1b — Hugo, 26 nov. 2026 à 23:48 : « quand je regarde un direct j'ai
@@ -199,6 +201,288 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
         jest.advanceTimersByTime(120_000);
         expect(issues).toHaveLength(2);
         expect(JSON.stringify(issues)).not.toContain('ConnectingTimeout');
+    });
+
+    // DEFAUT-CHAINE-SON-AC3-F7: Chromium takes the track, has no decoder for
+    // it, and plays the picture alone, without an error.
+    describe('a channel whose sound the browser drops', () => {
+        const RELAY = 'http://127.0.0.1:5000/audio-relay/tok';
+        const status = 'HttpStatusCodeInvalid';
+        const badGateway = { code: 502, msg: 'Bad Gateway' };
+        const settle = () => jest.advanceTimersByTimeAsync(1);
+        const last = () => mpegTsInstances[mpegTsInstances.length - 1];
+        /** European broadcasts, the language first: no media info is told. */
+        const PRIVATE: Readonly<Record<string, readonly number[]>> = {
+            'a DVB ac-3': [0x0a, 4, 0x66, 0x72, 0x65, 0, 0x6a, 1, 0],
+            'a DVB ec-3': [0x0a, 4, 0x66, 0x72, 0x65, 0, 0x7a, 1, 0],
+            'a registered ac-3': [0x05, 4, 0x41, 0x43, 0x2d, 0x33],
+            'no sound, a teletext': [0x56, 5, 0x66, 0x72, 0x65, 9, 0],
+        };
+        const addresses = () =>
+            (mpegTsCreatePlayer.mock.calls as unknown[][]).map(
+                ([source]) => (source as { url: string }).url
+            );
+
+        /** A channel starts, then its picture moves for `seconds`. */
+        async function moves(
+            video: HTMLVideoElement,
+            engine: (typeof mpegTsInstances)[number],
+            { codec = 'ac-3', seconds = 0.6, sound = 0 } = {}
+        ) {
+            const at = (value: number) => {
+                const state = {
+                    currentTime: value,
+                    played: { length: 1, start: () => 0, end: () => value },
+                    webkitAudioDecodedByteCount: sound,
+                    webkitVideoDecodedByteCount: 9_000,
+                };
+                for (const [name, now] of Object.entries(state))
+                    Object.defineProperty(video, name, {
+                        configurable: true,
+                        writable: true,
+                        value: now,
+                    });
+                video.dispatchEvent(new Event('timeupdate'));
+            };
+            if (codec in PRIVATE)
+                engine.emit('pes_private_data_descriptor', {
+                    descriptor: new Uint8Array(PRIVATE[codec]),
+                });
+            else
+                engine.emit('media_info', {
+                    hasAudio: true,
+                    audioCodec: codec,
+                });
+            at(0);
+            at(seconds);
+            await settle();
+        }
+
+        /** A new source, on the same element, has played nothing yet. */
+        const newSource = (video: HTMLVideoElement) =>
+            Object.defineProperty(video, 'played', {
+                configurable: true,
+                writable: true,
+                value: { length: 0 },
+            });
+
+        async function opens(
+            answer: object = { ok: true, token: 'tok', url: RELAY },
+            channel: Parameters<typeof moves>[2] = {}
+        ) {
+            const relay = {
+                setUserAgent: jest.fn().mockResolvedValue(true),
+                openAudioRelay: jest.fn(async (_payload: object) => answer),
+                closeAudioRelay: jest.fn(async (_token: string) => undefined),
+            };
+            Object.defineProperty(window, 'electron', {
+                configurable: true,
+                value: relay,
+            });
+            const played = playLive();
+            const video = played.component.videoPlayer.nativeElement;
+            await moves(video, played.engine, channel);
+            newSource(video);
+            return { ...played, relay, video };
+        }
+
+        afterEach(() => forgetSoundlessFilms());
+
+        it.each([
+            ['ac-3', 0.6, 0, true],
+            ['ec-3', 0.6, 0, true],
+            ['ac-3', 3.1, 512, false],
+            ['mp3', 0.6, 0, false],
+            ['mp3', 3.1, 0, true],
+            ['a DVB ac-3', 0.6, 0, true],
+            ['a DVB ec-3', 0.6, 0, true],
+            ['a registered ac-3', 0.6, 0, true],
+            ['no sound, a teletext', 60, 0, false],
+        ])(
+            'sends %s to its relay after %s s of picture and %s bytes of sound: %s',
+            async (codec, seconds, sound, sent) => {
+                await opens(undefined, { codec, seconds, sound });
+                expect(addresses()).toEqual(
+                    sent ? [LIVE_TS.url, RELAY] : [LIVE_TS.url]
+                );
+            }
+        );
+
+        it('goes on from its relay once its connection is over; cut, it asks the same one; left, it closes it, even opened too late', async () => {
+            const { component, engine, issues, relay, video } = await opens();
+            expect(relay.openAudioRelay).toHaveBeenCalledWith(
+                expect.objectContaining({ url: LIVE_TS.url, live: true })
+            );
+            expect(engine.destroy.mock.invocationCallOrder[0]).toBeLessThan(
+                mpegTsInstances[1].load.mock.invocationCallOrder[0]
+            );
+
+            // Its relay is not asked for another relay, whatever it counts.
+            await moves(video, mpegTsInstances[1], { seconds: 5 });
+            const cut = ['UnrecoverableEarlyEof', cutInfo];
+            mpegTsInstances[1].emit('error', 'NetworkError', ...cut);
+            await jest.advanceTimersByTimeAsync(2_000);
+            expect(addresses()).toEqual([LIVE_TS.url, RELAY, RELAY]);
+            expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
+            expect(issues).toEqual([]);
+
+            expect(relay.closeAudioRelay).not.toHaveBeenCalled();
+            component.playChannel({ ...LIVE_TS, url: `${LIVE_TS.url}?2` });
+            expect(relay.closeAudioRelay.mock.calls).toEqual([['tok']]);
+
+            // Mute too, and left while its relay still opens.
+            let opened!: (answer: object) => void;
+            relay.openAudioRelay.mockReturnValueOnce(
+                new Promise<object>((resolve) => (opened = resolve))
+            );
+            await moves(video, mpegTsInstances[3]);
+            component.playChannel({ ...LIVE_TS, url: `${LIVE_TS.url}?3` });
+            opened({ ok: true, token: 'late', url: RELAY });
+            await settle();
+            expect(relay.closeAudioRelay.mock.calls).toEqual([
+                ['tok'],
+                ['late'],
+            ]);
+            expect(addresses().slice(3)).toEqual([
+                `${LIVE_TS.url}?2`,
+                `${LIVE_TS.url}?3`,
+            ]);
+        });
+
+        it('starts from its relay the next time; the provider that gives it nothing is asked for its own answer', async () => {
+            const { component, issues } = await opens();
+            component.playChannel(LIVE_TS);
+            await settle();
+            expect(addresses()).toEqual([LIVE_TS.url, RELAY, RELAY]);
+
+            mpegTsInstances[2].emit(
+                'error',
+                'NetworkError',
+                status,
+                badGateway
+            );
+            await settle();
+            expect(addresses().slice(3)).toEqual([LIVE_TS.url]);
+            expect(issues).toEqual([]);
+            mpegTsInstances[3].emit('error', 'NetworkError', status, {
+                code: 403,
+                msg: 'Forbidden',
+            });
+            expect(issues).toEqual([
+                expect.objectContaining({ httpStatus: 403 }),
+            ]);
+        });
+
+        it.each([
+            ['refused', ['error', 'NetworkError', status, badGateway]],
+            ['over, without a picture', ['loading_complete']],
+        ] as const)(
+            'plays as before, mute, when its relay gives nothing twice (%s), and is not sent there again',
+            async (_how, [event, ...args]) => {
+                // mpegts.js never told that it plays: asked again all the same.
+                const { issues, relay, video } = await opens(undefined, {
+                    codec: 'a DVB ac-3',
+                });
+                last().emit(event, ...args);
+                // What a stopped engine still says is no second try.
+                last().emit('error', 'NetworkError', status, badGateway);
+                await jest.advanceTimersByTimeAsync(30_000);
+                expect(addresses()).toEqual([LIVE_TS.url, RELAY, RELAY]);
+                last().emit(event, ...args);
+                await settle();
+                await moves(video, last());
+                expect(addresses().slice(3)).toEqual([LIVE_TS.url]);
+                expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
+                expect(relay.closeAudioRelay.mock.calls).toEqual([['tok']]);
+                expect(issues).toEqual([]);
+            }
+        );
+
+        it('cut while its relay plays, then refused there twice, is asked at its own address: back to the relay once it plays, else its provider has the last word', async () => {
+            const { issues, relay, video } = await opens();
+            const cutThenRefused = async () => {
+                await moves(video, last());
+                const cut = ['UnrecoverableEarlyEof', cutInfo];
+                last().emit('error', 'NetworkError', ...cut);
+                newSource(video);
+                for (let times = 0; times < 2; times++) {
+                    await jest.advanceTimersByTimeAsync(20_000);
+                    last().emit('error', 'NetworkError', status, badGateway);
+                }
+                await settle();
+            };
+            const asked = [RELAY, RELAY, RELAY, LIVE_TS.url];
+            await cutThenRefused();
+            expect(addresses()).toEqual([LIVE_TS.url, ...asked]);
+
+            // Only the line was down.
+            await moves(video, last());
+            expect(relay.openAudioRelay).toHaveBeenCalledTimes(2);
+            await cutThenRefused();
+            expect(addresses().slice(5)).toEqual(asked);
+            expect(issues).toEqual([]);
+
+            for (let tries = 0; tries < 8 && !issues.length; tries++) {
+                last().emit('error', 'NetworkError', status, {
+                    code: 403,
+                    msg: 'Forbidden',
+                });
+                await jest.advanceTimersByTimeAsync(20_000);
+            }
+            expect(issues).toEqual([
+                expect.objectContaining({ httpStatus: 403 }),
+            ]);
+            expect(addresses().slice(9)).not.toContain(RELAY);
+        });
+
+        it('silent behind its relay, is read at its own address, its place asked for; known already, once it is started again', async () => {
+            const { component, fixture, issues, video } = await opens();
+            const ask = jest.fn(async () => 'free');
+            fixture.componentRef.setInput('askPlace', ask);
+            const SILENT = { ...LIVE_TS, url: `${LIVE_TS.url}?2` };
+            component.playChannel(SILENT);
+            await moves(video, last());
+            Object.defineProperties(video, {
+                paused: { configurable: true, get: () => false },
+                readyState: { configurable: true, get: () => 2 },
+            });
+            /** Until `count` engines more were started, or a failure shown. */
+            const waits = async (count: number) => {
+                const until = mpegTsInstances.length + count;
+                for (let s = 0; s < 90 && !issues.length; s++) {
+                    if (mpegTsInstances.length >= until) return;
+                    await jest.advanceTimersByTimeAsync(1_000);
+                }
+            };
+            await waits(2);
+            expect(addresses().slice(2)).toEqual([
+                SILENT.url,
+                RELAY,
+                RELAY,
+                SILENT.url,
+            ]);
+            expect(ask).toHaveBeenCalledTimes(2);
+            expect(issues).toEqual([]);
+
+            newSource(video);
+            component.playChannel(SILENT);
+            await waits(1);
+            await waits(1);
+            expect(issues).toHaveLength(1);
+            component.playChannel(SILENT);
+            await settle();
+            expect(addresses().slice(6)).toEqual([RELAY, SILENT.url]);
+        });
+
+        it('stays as it is, mute, when this PC has no ffmpeg', async () => {
+            const { engine, issues } = await opens({
+                ok: false,
+                reason: 'unavailable',
+            });
+            expect(mpegTsInstances).toHaveLength(1);
+            expect(engine.destroy).not.toHaveBeenCalled();
+            expect(issues).toEqual([]);
+        });
     });
 
     // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: it played, then its
