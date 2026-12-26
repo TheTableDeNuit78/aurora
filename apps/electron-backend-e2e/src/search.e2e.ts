@@ -29,7 +29,6 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { liftedCard } from './card-hover.helpers';
-import { wheelOnce } from './list-place.helpers';
 import { openBarTab } from './workspace-bar.helpers';
 
 type XtreamCategory = {
@@ -1705,14 +1704,27 @@ function searchResultsPlace(page: Page) {
 
 /** Goes down the results with the wheel, past the first 20, and stops. */
 async function wheelDownResults(page: Page) {
-    const results = page.locator('app-search-results .results-container');
-    await results.hover();
+    await page.locator('app-search-results .results-container').hover();
+    await expect
+        .poll(
+            async () => {
+                await page.mouse.wheel(0, 700);
+                return (await searchResultsPlace(page)).index;
+            },
+            { intervals: [150], timeout: 30_000 }
+        )
+        .toBeGreaterThan(20);
     let place = await searchResultsPlace(page);
-    await expect(async () => {
-        await wheelOnce(results, 700);
-        place = await searchResultsPlace(page);
-        expect(place.index).toBeGreaterThan(20);
-    }).toPass({ timeout: 30_000 });
+    await expect
+        .poll(
+            async () => {
+                const before = place;
+                place = await searchResultsPlace(page);
+                return place.index >= 0 && place.scrollTop === before.scrollTop;
+            },
+            { intervals: [300] }
+        )
+        .toBe(true);
     return place;
 }
 

@@ -7,8 +7,7 @@
 
 // ─── Tailwind CSS ─────────────────────────────────────────────────────────────
 // Preflight is disabled in tailwind.config.js to avoid conflicts with
-// Angular Material: `base` only brings the variables some utilities read, and
-// only to them (`optimizeUniversalDefaults`, same file).
+// Angular Material. Only components + utilities are loaded.
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -568,11 +567,6 @@ body.dark-theme {
 //   - smooth scrolling off.
 // 0.001ms, not none: `animationend` and `transitionend` still fire for the
 // code that waits on them. Delays stay: a hover delay is not a motion.
-//
-// 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3: that duration alone gave every element
-// « transition: all 0.001ms », and each change of style started one. An element
-// that names no transition has none any more; without !important, one that names
-// its own keeps it, and its `transitionend`.
 // Guarded by apps/web-e2e/src/aurora-reduced-motion.e2e.ts.
 @media (prefers-reduced-motion: reduce) {
     *,
@@ -580,7 +574,6 @@ body.dark-theme {
     *::after {
         animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;
-        transition-property: none;
         transition-duration: 0.001ms !important;
         scroll-behavior: auto !important;
     }

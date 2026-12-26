@@ -185,7 +185,12 @@
                     variant="secondary"
                     icon="download"
                     [label]="
-                        downloadKey() | translate: { size: downloadSize() }
+                        (isAddingDownload()
+                            ? 'DOWNLOADS.MOVIE_ADDING'
+                            : downloadSize() && !toPc.available()
+                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
+                              : toPc.startKey()
+                        ) | translate: { size: downloadSize() }
                     "
                     [tooltip]="
                         toPc.available()
@@ -218,23 +223,6 @@
             [pressedState]="isFavorite()"
             testId="vod-favorite-toggle"
             (pressed)="toggleFavorite()"
-        />
-        <!-- Idea 122: his own lists, « À voir plus tard » among them. -->
-        <app-detail-action-button
-            variant="secondary"
-            [label]="'TITLE_LISTS.BAR' | translate"
-            [ariaLabel]="
-                (titleLists.listed()
-                    ? 'TITLE_LISTS.CHANGE_LISTS'
-                    : 'TITLE_LISTS.ADD'
-                ) | translate
-            "
-            [icon]="titleLists.listed() ? 'bookmark' : 'bookmark_border'"
-            tone="favorite"
-            [active]="titleLists.listed()"
-            [pressedState]="titleLists.listed()"
-            testId="vod-lists"
-            (pressed)="titleLists.press()"
         />
         <app-detail-action-button
             variant="secondary"

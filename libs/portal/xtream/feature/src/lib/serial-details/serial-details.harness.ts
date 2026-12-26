@@ -104,8 +104,6 @@ export function createSerialDetailsStubs() {
         detailsErrorStatus: signal<number | null>(null),
         detailsErrorCode: signal<string | null>(null),
         currentPlaylist: signal(initialPlaylist),
-        /** How many times the store was emptied under the sheet. */
-        selectionResets: signal(0),
         /** The catalog and its playlist: the head drawn from the list (C141 a). */
         serialStreams: signal<readonly object[]>([]),
         serialStreamsPlaylistId: signal<string | null>(null),
@@ -147,7 +145,6 @@ export function resetSerialDetailsStubs(stubs: SerialDetailsStubs): void {
     stubs.detailsErrorStatus.set(null);
     stubs.detailsErrorCode.set(null);
     stubs.currentPlaylist.set(initialPlaylist);
-    stubs.selectionResets.set(0);
     stubs.serialStreams.set([]);
     stubs.serialStreamsPlaylistId.set(null);
     stubs.fetchSerialDetailsWithMetadata.mockClear();
@@ -213,7 +210,6 @@ export async function configureSerialDetailsTestBed(
                     detailsErrorStatus: stubs.detailsErrorStatus,
                     detailsErrorCode: stubs.detailsErrorCode,
                     currentPlaylist: stubs.currentPlaylist,
-                    selectionResets: stubs.selectionResets,
                     fetchSerialDetailsWithMetadata:
                         stubs.fetchSerialDetailsWithMetadata,
                     cancelDetailsRequest: stubs.cancelDetailsRequest,

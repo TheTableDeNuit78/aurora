@@ -1,4 +1,3 @@
-import type { AuroraOthersSeenAgo } from './aurora-others-seen';
 import type { AuroraPlayingFilm, AuroraPhoneFilm } from './aurora-playing-film';
 
 /**
@@ -36,11 +35,6 @@ export interface AuroraPlayingReport {
      * refused them. Absent: each holds one, or an older phone.
      */
     lost?: string[];
-    /**
-     * The accounts this device saw somebody else on this evening, itself
-     * (`aurora-others-seen.ts`). Absent: nobody, or an older phone.
-     */
-    seen?: AuroraOthersSeenAgo[];
     /**
      * Idea 174, the other way: the film or episode its player holds open,
      * read or not, for its PC's Home. Absent: none, or an older phone.
@@ -84,12 +78,6 @@ export interface AuroraPlayingState {
      */
     pcLost?: AuroraPlayingStop[];
     /**
-     * The accounts somebody else was seen on this evening, by a phone or, for
-     * a phone, by the PC (`aurora-others-seen.ts`). Absent: nobody, or an
-     * older server.
-     */
-    othersSeen?: AuroraOthersSeenAgo[];
-    /**
      * Idea 174: the film or episode the PC plays now, for its phone's Home
      * (« Sur ton PC »); never to the PC itself. Absent: none, or an older
      * server.
@@ -113,8 +101,6 @@ export const AURORA_ELSEWHERE_PLAYING_GLOBAL = '__auroraElsewherePlaying';
 export const AURORA_ELSEWHERE_STOPPED_GLOBAL = '__auroraElsewhereStopped';
 /** Of what the phone reads, what holds no place (`lost`), same event. */
 export const AURORA_ELSEWHERE_LOST_GLOBAL = '__auroraElsewhereLost';
-/** Who the phone saw on an account, `{ username, at }` (the PC's clock), same event. */
-export const AURORA_ELSEWHERE_SEEN_GLOBAL = '__auroraElsewhereSeen';
 
 /** A stop as the page keeps it: when, on the PC's clock. */
 export interface AuroraElsewhereStop {

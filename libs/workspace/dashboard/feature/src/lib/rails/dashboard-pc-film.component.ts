@@ -1,7 +1,10 @@
+import { DOCUMENT } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
+    ElementRef,
     inject,
     signal,
 } from '@angular/core';
@@ -21,7 +24,9 @@ import {
     PhoneFilmService,
 } from '@iptvnator/services';
 import type { AuroraPlayingFilm } from '@iptvnator/shared/interfaces/aurora-playing-film';
-import { keepReadFromPc } from './dashboard-pc-reads';
+
+/** Between two reads of what the PC plays, while the page is in front. */
+const READ_EVERY_MS = 15_000;
 
 const ON_THE_PC = {
     icon: 'desktop_windows',
@@ -114,10 +119,43 @@ export class DashboardPcFilmComponent {
     constructor() {
         // On the PC, its server says it: nothing to ask.
         if (!this.pc.available) return;
-        keepReadFromPc({
-            read: async () => this.busy() || (await this.pc.refresh()),
-            onChecked: this.pc.onChecked,
+        const page = inject(DOCUMENT);
+        const host: HTMLElement = inject(ElementRef).nativeElement;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let heard = false;
+        let over = false;
+        const read = async () => {
+            clearTimeout(timer);
+            heard = this.busy() || (await this.pc.refresh());
+            if (over) return;
+            clearTimeout(timer);
+            timer = setTimeout(next, READ_EVERY_MS);
+        };
+        const next = () => {
+            // Hidden, nothing is read: its return reads at once. Kept aside
+            // under another page, it waits.
+            if (page.visibilityState === 'hidden') return;
+            if (host.isConnected) void read();
+            else timer = setTimeout(next, READ_EVERY_MS);
+        };
+        const back = () => {
+            if (page.visibilityState !== 'visible') return;
+            clearTimeout(timer);
+            next();
+        };
+        page.addEventListener('visibilitychange', back);
+        // The Home may open before the PC's server is checked: read as soon as
+        // it is, so the card comes with the page and never pushes it later.
+        const stopChecked = this.pc.onChecked(() => {
+            if (!heard) back();
         });
+        inject(DestroyRef).onDestroy(() => {
+            over = true;
+            clearTimeout(timer);
+            stopChecked();
+            page.removeEventListener('visibilitychange', back);
+        });
+        void read();
     }
 
     /** « Continuer ici »: closed over there, then its sheet plays it here. */

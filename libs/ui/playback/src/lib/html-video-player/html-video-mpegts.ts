@@ -2,10 +2,8 @@ import mpegts from 'mpegts.js';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
 import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
-import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
-import { SilentStream } from '../web-video-support/silent-stream';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
 
 export interface HtmlVideoMpegTsConfig {
@@ -18,17 +16,10 @@ export interface HtmlVideoMpegTsConfig {
     readonly onReconnecting?: () => void;
     /** The question before each restart, read when a channel starts. */
     readonly askPlace?: () => AskPlaceBeforeRestart | null;
-    /** Another version may follow a channel that sends nothing. */
-    readonly anotherVersion?: () => boolean;
     /** Somebody paused what was playing ({@link PausedCut}). */
     readonly paused: () => boolean;
-    /**
-     * A channel gives its place up: cut in pause, until « Lecture »; closed by
-     * us because it sent nothing any more (`silent`), until it opens again.
-     */
-    readonly onHeld?: (why?: 'silent') => void;
-    /** An empty answer the element will never say itself. */
-    readonly onAnsweredEmpty?: () => void;
+    /** Cut in pause, a channel gives its place up until « Lecture ». */
+    readonly onHeld?: () => void;
 }
 
 /** What a stream the provider closed for good tells the panel. */
@@ -37,21 +28,6 @@ const CLOSED_FOR_GOOD = {
     details: 'UnrecoverableEarlyEof',
     info: { code: -1, msg: 'The provider closed the stream' },
 };
-
-/** What mpegts.js never says of a stream open and silent. */
-const NOTHING_RECEIVED = {
-    type: 'NetworkError',
-    details: 'ConnectingTimeout',
-    info: { code: -1, msg: 'Nothing received' },
-};
-
-/**
- * 5-TS-DEMANDE-DES-LE-DEPART-F5: how long the element has to say an empty
- * answer itself. Asked for at once, that answer can end before the element's
- * media source is open: mpegts.js then has nothing to end, and the element
- * waits for ever without an error. Its own error takes a few ms.
- */
-const EMPTY_ANSWER_SAID_MS = 50;
 
 /**
  * The HTML5 player's mpegts.js engine for a raw `.ts` stream. mpegts.js
@@ -63,13 +39,8 @@ export class HtmlVideoMpegTs {
     /** The engine playing now; null between channels. */
     player: mpegts.Player | null = null;
     private recovery: MpegTsLiveRecovery | null = null;
-    private longPause: LongPause | null = null;
-    private silence: SilentStream | null = null;
-    /** See {@link hasShown}. */
-    private shown = false;
     /** See {@link answeredEmpty}. */
     private endedEmpty = false;
-    private emptyTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(private readonly config: HtmlVideoMpegTsConfig) {}
 
@@ -86,7 +57,6 @@ export class HtmlVideoMpegTs {
     /** Plays `url`; `beforeLoad` runs between media attachment and loading. */
     start(url: string, beforeLoad?: () => void): void {
         this.stop();
-        this.shown = false;
         this.recovery = new MpegTsLiveRecovery({
             isLive: () => this.config.isLive(),
             restart: () => {
@@ -94,47 +64,26 @@ export class HtmlVideoMpegTs {
                 this.startEngine(url);
             },
             secondsPlayed: () => secondsPlayed(this.config.video()),
-            quietMs: () => this.silence?.quietMs ?? 0,
             onReconnecting: () => this.config.onReconnecting?.(),
             askPlace: this.config.askPlace?.(),
             pausedCut: new PausedCut(this.config),
         });
-        this.longPause = new LongPause(this.config.video(), () =>
-            this.recovery?.rest(
-                () => this.player?.unload(),
-                () =>
-                    emitMpegTsPlaybackError(
-                        url,
-                        CLOSED_FOR_GOOD,
-                        this.config.emitPlaybackIssue,
-                        this.player?.mediaInfo
-                    )
-            )
-        );
         this.startEngine(url, beforeLoad);
     }
 
     /** Another source, or none: the engine goes and no restart waits. */
     stop(): void {
-        this.longPause?.stop();
-        this.longPause = null;
         this.recovery?.dispose();
         this.recovery = null;
         this.destroyEngine();
     }
 
     private startEngine(url: string, beforeLoad?: () => void): void {
-        const engine = mpegts.createPlayer(
-            {
-                type: 'mpegts',
-                isLive: this.config.isLive(),
-                url: url,
-            },
-            // Asked for at once: by default, it waits until the element has
-            // opened its media source, once the page is drawn. What comes
-            // before is kept for it (5-TS-DEMANDE-DES-LE-DEPART-F5).
-            { deferLoadAfterSourceOpen: false }
-        );
+        const engine = mpegts.createPlayer({
+            type: 'mpegts',
+            isLive: this.config.isLive(),
+            url: url,
+        });
         this.player = engine;
         let parsed = false;
         engine.attachMediaElement(this.config.video());
@@ -152,22 +101,15 @@ export class HtmlVideoMpegTs {
                 this.config.emitPlaybackIssue,
                 engine.mediaInfo
             );
-        const failed = (type: string, details: string, info: unknown): void => {
-            if (!current()) return;
-            this.silence?.stop();
-            const failNow = () => fail({ type, details, info });
-            if (!this.recovery?.handleError(type, details, info, failNow))
-                failNow();
-        };
-        engine.on(mpegts.Events.ERROR, failed);
-        if (this.config.isLive())
-            this.watchSilence(engine, () => {
-                const { type, details, info } = NOTHING_RECEIVED;
-                if (this.hasShown()) return failed(type, details, info);
-                // Its headers, never a picture: another version may have one.
-                this.silence?.stop();
-                fail(NOTHING_RECEIVED);
-            });
+        engine.on(
+            mpegts.Events.ERROR,
+            (type: string, details: string, info: unknown): void => {
+                if (!current()) return;
+                const failNow = () => fail({ type, details, info });
+                if (!this.recovery?.handleError(type, details, info, failNow))
+                    failNow();
+            }
+        );
         engine.on(mpegts.Events.MEDIA_INFO, () => {
             if (!current()) return;
             parsed = true;
@@ -175,69 +117,18 @@ export class HtmlVideoMpegTs {
         });
         engine.on(mpegts.Events.LOADING_COMPLETE, () => {
             if (!current()) return;
-            this.silence?.stop();
             // Complete: a 2xx read to its end (a refusal is an ERROR).
             this.endedEmpty = !parsed;
-            if (this.endedEmpty) this.sayIfSilent();
             this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
         });
         engine.load();
         this.config.play();
     }
 
-    /** One per engine: a channel started again may stay silent too. */
-    private watchSilence(engine: mpegts.Player, failed: () => void): void {
-        let received = 0;
-        // Told every 600 ms: 0 once nothing comes any more.
-        engine.on(
-            mpegts.Events.STATISTICS_INFO,
-            ({ speed }: { speed?: number }) => {
-                received += speed ?? 0;
-            }
-        );
-        this.silence = new SilentStream({
-            video: this.config.video(),
-            received: () => received,
-            soon: () => this.hasShown() || !!this.config.anotherVersion?.(),
-            silent: () => {
-                // Closed already, after a long pause: its restart waits.
-                if (this.recovery?.inCharge) return;
-                engine.unload();
-                // It paused the video as well: the restart would wait for
-                // « Lecture », as after a pause of his ({@link PausedCut}).
-                if (this.hasShown()) this.config.play();
-                this.config.onHeld?.('silent');
-                failed();
-            },
-        });
-    }
-
-    /**
-     * A picture of the channel came, on this engine or one before it: what the
-     * element says it played goes with each engine.
-     */
-    private hasShown(): boolean {
-        this.shown ||= secondsPlayed(this.config.video()) > 0;
-        return this.shown;
-    }
-
-    /** Said only of an element without an error that received nothing. */
-    private sayIfSilent(): void {
-        this.emptyTimer = setTimeout(() => {
-            const video = this.config.video();
-            if (!video.error && !video.readyState)
-                this.config.onAnsweredEmpty?.();
-        }, EMPTY_ANSWER_SAID_MS);
-    }
-
     private destroyEngine(): void {
-        this.hasShown();
         const player = this.player;
         this.player = null;
-        this.silence?.stop();
-        this.silence = null;
         this.endedEmpty = false;
-        clearTimeout(this.emptyTimer);
         if (!player) {
             return;
         }

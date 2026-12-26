@@ -11,7 +11,6 @@ import {
     ElementRef,
     inject,
     input,
-    NgZone,
     output,
     signal,
 } from '@angular/core';
@@ -19,10 +18,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { TranslatePipe } from '@ngx-translate/core';
-import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
 import { stripCategoryLabel } from '@iptvnator/shared/interfaces';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
-import { keepListEndInWindow } from './category-list-room';
 import { groupCategoriesByPrefix } from './category-prefix-groups';
 import { WorkspaceContextErrorViewComponent } from './workspace-context-error-view.component';
 
@@ -159,23 +156,6 @@ export class WorkspaceContextCategoryViewComponent {
     );
 
     constructor() {
-        // The showcase the column starts below gives its height after the
-        // column's first render: back on Films from another screen, the row
-        // was judged with the column at the top, then went under the window's
-        // foot with it. It is judged again as that height comes, until the
-        // list is touched or the page left (a sheet's Back finds it as it was).
-        const layout = inject(CatalogShowcaseLayoutService);
-        let following = false;
-        let revealedLead = 0;
-        const measureRoom = keepListEndInWindow({
-            list: this.hostEl.nativeElement,
-            zone: inject(NgZone),
-            destroyRef: inject(DestroyRef),
-            touched: () => {
-                following = false;
-            },
-        });
-
         // Keep the selected category in view, but only when it is not
         // already: a plain effect can read the DOM before the new selection
         // has rendered (so it centres the PREVIOUS category, often deep in
@@ -189,8 +169,6 @@ export class WorkspaceContextCategoryViewComponent {
             // Track the rows too: while they are still loading there is no
             // selected row to reveal, and their arrival must retry.
             this.items();
-            const inPage = this.showcase() && !this.phone();
-            const lead = inPage ? layout.leadHeight() : 0;
             if (selectedCategory == null) {
                 this.scrollPosition.cancel();
                 // A cleared selection must not leave its reveal behind:
@@ -199,9 +177,7 @@ export class WorkspaceContextCategoryViewComponent {
                 revealedSelection = undefined;
                 return;
             }
-            const again = selectedCategory === revealedSelection;
-            if (again && !lead && revealedLead) following = false;
-            if (again && (!following || lead === revealedLead)) {
+            if (selectedCategory === revealedSelection) {
                 return;
             }
             this.scrollPosition.cancel();
@@ -218,45 +194,32 @@ export class WorkspaceContextCategoryViewComponent {
             }
 
             revealedSelection = selectedCategory;
-            revealedLead = lead;
-            following = true;
-            if (lead) measureRoom();
 
             const containerRect = container.getBoundingClientRect();
             const selectedRect = selected.getBoundingClientRect();
-            // What shows of the list stops at the window's foot; a window too
-            // low for one line of it keeps the list's own, for when it rises.
-            const inWindow = window.innerHeight - containerRect.top;
-            const shown =
-                lead && inWindow >= selectedRect.height
-                    ? Math.min(containerRect.height, inWindow)
-                    : containerRect.height;
             if (
                 selectedRect.top >= containerRect.top &&
-                selectedRect.bottom <= containerRect.top + shown
+                selectedRect.bottom <= containerRect.bottom
             ) {
                 // Fully visible — but an earlier reveal may still be
                 // smooth-scrolling towards the previous selection; stop
-                // it here so it cannot carry this row out of view. Its own
-                // reveal goes on to its end.
-                if (!again) this.scrollPosition.preserve(container);
+                // it here so it cannot carry this row out of view.
+                this.scrollPosition.preserve(container);
                 return;
             }
 
             const targetTop =
                 container.scrollTop +
                 (selectedRect.top - containerRect.top) -
-                shown / 2 +
+                container.clientHeight / 2 +
                 selectedRect.height / 2;
             const maxScrollTop = Math.max(
                 0,
                 container.scrollHeight - container.clientHeight
             );
 
-            // At once while the showcase's height is still to come, or as it
-            // comes: a slide under way would end where it was first aimed.
             container.scrollTo({
-                behavior: again || (inPage && !lead) ? 'instant' : 'smooth',
+                behavior: 'smooth',
                 top: Math.min(maxScrollTop, Math.max(0, targetTop)),
             });
         });

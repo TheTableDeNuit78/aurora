@@ -16,24 +16,6 @@ export interface TmdbCollection {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** « - Saga », « – Collection », « : saga »: the word set apart at the end. */
-const CLOSING_SAGA_WORD = /(?:\s+[-–—]|\s*:)\s*(?:saga|collection)$/iu;
-
-/**
- * The saga's name as the row's title writes it. TMDB's French names close on
- * their own « - Saga » (« Star Wars - Saga », « Pagnol - Souvenirs d'enfance -
- * Saga »), and the title already says « Saga — »: seen twice in the exe on
- * 23 Nov 2026, as the old sheet wrote it too (MovieDetailPage.tsx:644). The
- * word leaves when a dash or a colon sets it apart, « Collection » alike for
- * the English title; a name of its own (« Harbor Saga »), or one that is only
- * the word, stays whole. `null`: no name.
- */
-export function sagaNameShown(name: string | null | undefined): string | null {
-    const whole = name?.trim();
-    if (!whole) return null;
-    return whole.replace(CLOSING_SAGA_WORD, '').trim() || whole;
-}
-
 export function readTmdbCollection(
     response: TmdbCollectionResponse,
     fallbackName?: string | null
@@ -47,10 +29,6 @@ export function readTmdbCollection(
             recommendation: {
                 tmdbId: part.id,
                 title: (part.title ?? part.original_title ?? '').trim(),
-                // A provider often names a film in its original language.
-                ...(part.original_title && part.original_title !== part.title
-                    ? { originalTitle: part.original_title }
-                    : {}),
                 year: extractYear(part.release_date),
                 posterUrl: tmdbPosterUrl(part.poster_path),
             },

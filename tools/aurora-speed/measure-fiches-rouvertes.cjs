@@ -4,30 +4,17 @@
 //   « barreTard », « boutonTard », « saisonTard »  de la 1re image de la fiche à la 1re où ce repère dit la bonne place, pour de bon ;
 //   « barreTrompeur », « boutonTrompeur », « saisonTrompeur »  les ms où ce repère, DESSINÉ, dit une autre place : ce que les plafonds tiennent, à 0 ;
 //   « contenu »   le plus long des trois retards ;   « fausses »   les images peintes avec un repère encore faux ou pas dessiné, au pire.
-//   « figee »     la plus longue image figée, une fois la fiche à l'écran. Tenue pour « serie-muette » : ses saisons ont 300 épisodes, dont les lignes
-//                 venaient toutes d'un bloc (la 6, 25 déc. 2026, 5-FICHE-SERIE-LONGUE-SAISON-D-UN-BLOC-F6). Aucune si la saison n'est pas bâtie entière.
 // Le retard ne tient rien : il compte aussi le temps où la fiche n'a pas encore ses boutons (30 à 60 ms) et sa liste d'épisodes, bâtie exprès après
 // elle, sous le bas de l'écran (270 à 460 ms). Il est le même avant et après ces corrections (24 déc. 2026, 10:10).
 // Les corrections tenues : d613d79a78 (le film joué ici), ccae3bd99e (la série commencée, sa saison à la 1re image).
 // En tête de chaque passage, une fiche JAMAIS ouverte chez un fournisseur qui se tait (5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1) : la 1re demande de
 // chaque fiche attend 1,6 s, la suivante non. « contenu » : du clic à la fiche entière, sa pastille grise partie. Ce que le plafond tient : l'app
 // redemande au lieu d'attendre (ask-again-while-silent.ts). En tête, parce que l'app ne connaît pas encore ce serveur : elle attend toujours le
-// même temps (UNKNOWN_SERVER_WAIT_MS) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
-// Puis « serie-lente » (la 3, 25 déc. 2026, 5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3) : un fournisseur qui met 600 ms à dire chaque série, comme le vrai.
-// Trois séries survolées jusqu'au bout, puis une survolée 0,3 s et cliquée à la souris. « contenu » : du clic à la tête de sa fiche. Elle ne peut pas être
-// entière à temps, l'app le sait par les trois d'avant et n'attend plus (xtream-sheets-ahead-habits.ts) ; avant, la grille restait 150 ms pour rien.
-//   FICHES_ROUVERTES_SUITE=lente : ce geste, avec le témoin, et les muettes d'abord : sans elles, il ouvrirait la 1re fiche du lancement, code compris.
-// Et, tout à la fin, « serie-premiere » (la 8, 25 déc. 2026, 5-SERIE-SURVOLEE-TROIS-PREMIERES-ATTENDENT-F3) : la page relancée, la 1re série survolée. L'app
-// sait par le lancement d'avant que ce fournisseur est trop lent (localStorage) ; avant, elle l'avait oublié et la grille restait 150 ms de plus.
-// « serie-lente » ne le verrait pas : elle en survole trois avant la sienne. Dans la même suite.
+// même temps (400 ms) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
 // Un geste de plus (la 4, 24 déc. 2026, 5-FICHES-SAISON-OUVERTE-AVANT-F4), « serie-suivante » : la saison 1 marquée vue, la fiche se rouvre de la grille sur
 // la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
 // (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
 //   FICHES_ROUVERTES_SUITE=saison : ce geste seul, avec le témoin.
-// Puis « serie-neuve » (la 6, 25 déc. 2026, 5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6) : une série JAMAIS ouverte, dont le fournisseur dit le numéro
-// TMDB. « imageTard » et « resumeTard » de sa première ligne : la page de ce numéro part dès sa réponse ; avant, l'app cherchait d'abord le titre, et la
-// page attendait cette recherche. TMDB met ici deux secondes à répondre, la souris reste trois : une réponse a le temps d'arriver, deux à la suite non.
-//   FICHES_ROUVERTES_SUITE=neuve : les fiches jamais ouvertes seules (les deux muettes, puis ce geste), avec le témoin.
 // Et, en dernier, « film-annonce » (la 2, 24 déc. 2026, 5-BANDE-ANNONCE-DES-LE-SURVOL-F3) : la souris posée sur « Bande-annonce », puis le clic.
 // « contenu » : du clic à la vidéo qui joue, chez un faux YouTube aux temps fixes (fiches-rouvertes-annonce.cjs). L'app charge le lecteur dès le
 // survol ; avant, rien n'était demandé avant le clic.   FICHES_ROUVERTES_SUITE=annonce : ce geste seul, avec le témoin.
@@ -104,7 +91,8 @@ const SERIE = [
         lire: 'largeur',
     },
 ];
-const PREMIERE_LIGNE = [
+const SAISON_SUIVANTE = [
+    { nom: 'saison', sel: SAISON, lire: 'texte' },
     { nom: 'image', sel: `${LIGNE} .episode-item__thumb img`, lire: 'src' },
     {
         nom: 'resume',
@@ -112,15 +100,10 @@ const PREMIERE_LIGNE = [
         lire: 'texte',
     },
 ];
-const SAISON_SUIVANTE = [
-    { nom: 'saison', sel: SAISON, lire: 'texte' },
-    ...PREMIERE_LIGNE,
-];
 /**
  * `place` : celle que la fiche doit montrer à la fin ; `saison` : la deuxième, où l'épisode a été joué ; `fin` : ce que d'autres repères
  * doivent dire à la fin ; `survol` : la souris reste posée sur la carte plus longtemps que TMDB ne met à répondre ;
- * `calme` : la fiche est finie quand plus rien n'y bouge depuis ce temps, plus long que deux réponses de TMDB à la suite ;
- * `tmdb` : ce que TMDB met à répondre pendant ce geste (DELAI sinon).
+ * `calme` : la fiche est finie quand plus rien n'y bouge depuis ce temps, plus long que deux réponses de TMDB à la suite.
  */
 const GESTES = [
     { geste: 'film-accueil', marques: FILM, place: PLACES.un },
@@ -135,14 +118,6 @@ const GESTES = [
         survol: 2 * DELAI,
         calme: 3 * DELAI,
     },
-    {
-        geste: 'serie-neuve',
-        marques: PREMIERE_LIGNE,
-        fin: { image: /\/mesure-s1e1\.jpg$/, resume: /de la saison 1\.$/ },
-        tmdb: 2 * DELAI,
-        survol: 3 * DELAI,
-        calme: 5 * DELAI,
-    },
 ];
 
 /** Le silence du vrai fournisseur, mesuré : 1 595 ms avant le premier octet, une demande sur vingt. */
@@ -152,40 +127,11 @@ const GRISE = [
 ];
 const MUETTES = [
     { geste: 'film-muet', onglets: 'movies' },
-    { geste: 'serie-muette', onglets: 'series', saison: 300 },
+    { geste: 'serie-muette', onglets: 'series' },
 ];
-const MUETS = MUETTES.map((m) => m.geste);
-/**
- * Les parties qui se jouent seules, et les écrans que chacune passe. Chaque passage le dit au juge (check-speed-locks.mjs, « partie ») : un geste
- * qu'on n'a pas demandé n'est pas un geste raté ; un geste de la partie jamais venu tombe toujours (la 2, 25 déc. 2026, 5-FICHE-MUETTE-SEULE-ROUGE-FAUX-F2).
- */
-const PARTIES = {
-    muettes: MUETS,
-    lente: [...MUETS, 'serie-lente', 'serie-premiere'],
-    saison: ['serie-suivante'],
-    neuve: [...MUETS, 'serie-neuve'],
-    annonce: ['film-annonce'],
-};
 
-/** La partie demandée par ces variables ; null : la mesure entière. */
-function partieDe(env) {
-    const nom =
-        env.MESURE_MUETTES_SEULES === '1'
-            ? 'muettes'
-            : env.FICHES_ROUVERTES_SUITE;
-    if (!nom) return null;
-    if (!Object.hasOwn(PARTIES, nom))
-        throw new Error(
-            `partie inconnue : « ${nom} » (${Object.keys(PARTIES).join(', ')})`
-        );
-    return { nom, ecrans: [TEMOIN.geste, ...PARTIES[nom]] };
-}
-
-/**
- * `tues` : les demandes de cette fiche que le faux fournisseur a laissées sans réponse. Aucune : elle était déjà là, rien n'est mesuré.
- * `lignes` : celles que la fiche a bâties à la fin, pour `saison` épisodes. Moins, et son image figée ne dirait rien : elle ne compte pas.
- */
-function jugerMuette(r, tues, lignes = 0, saison = 0) {
+/** `tues` : les demandes de cette fiche que le faux fournisseur a laissées sans réponse. Aucune : elle était déjà là, rien n'est mesuré. */
+function jugerMuette(r, tues) {
     if (r.erreur) return r;
     const { suite, valeur, tard } = r.marques.grise;
     const erreur = !tues
@@ -195,44 +141,7 @@ function jugerMuette(r, tues, lignes = 0, saison = 0) {
           : valeur !== null
             ? 'la fiche est restée grise'
             : null;
-    return erreur
-        ? { ...r, erreur }
-        : {
-              ...r,
-              contenu: r.fiche + tard,
-              lignes,
-              figee: lignes < saison ? undefined : r.figee,
-          };
-}
-
-/** Ce que le vrai fournisseur met à dire une série, demandé sans l'app : 603 ms au milieu, 587 au plus vite (25 déc. 2026). */
-const LENT = 600;
-/** Survolées jusqu'à leur fiche entière : en dessous de trois, l'app attend encore 150 ms. Les autres gestes prennent les huit premières. */
-const CONNUES = [8, 9, 10];
-/** Celle de « serie-lente », puis celle de « serie-premiere » : aucun autre geste ne les survole. */
-const [LENTE, PREMIERE] = [11, 12];
-/** Où l'app garde, d'un lancement à l'autre, le temps que met chaque compte à dire une fiche (xtream-sheets-ahead-habits.ts). */
-const HABITUDES = 'aurora-sheets-ahead-habits';
-const SURVOL_LONG = 1400;
-/** Plus que les 150 ms d'où part la demande, bien moins que les 600 où la fiche redeviendrait attendue. */
-const SURVOL_COURT = 300;
-/** Au-delà de 600 (150 avant la demande, puis 450), l'app attend la fiche, à raison : un PC chargé donnerait un rouge faux. */
-const SURVOL_MAX = 500;
-
-/**
- * `demandees` : les fiches demandées entre l'arrivée de la souris et le clic. Aucune : rien n'était à attendre, et rien n'est mesuré.
- * `survol` : les ms entre l'arrivée de la souris et le clic.
- */
-function jugerLente(r, demandees, survol) {
-    if (r.erreur) return r;
-    if (!demandees)
-        return { ...r, erreur: 'la série n’a pas été demandée au survol' };
-    if (survol > SURVOL_MAX)
-        return {
-            ...r,
-            erreur: `cliquée trop tard, ${survol} ms après l’arrivée de la souris : l’app attendrait sa fiche, à raison`,
-        };
-    return { ...r, contenu: r.fiche };
+    return erreur ? { ...r, erreur } : { ...r, contenu: r.fiche + tard };
 }
 
 /** Ce que la fiche montre à la fin doit être la place laissée : sinon la mesure compare deux choses fausses. */
@@ -417,41 +326,6 @@ const fournisseur = async (demande) =>
         )
     ).json();
 
-/** L'app entière, son intro finie, puis ses premiers travaux. */
-async function attendreLApp(page, calme = 4000) {
-    await page.waitForFunction(
-        (s) =>
-            !('partie' in document.documentElement.dataset) &&
-            document.querySelector(s) &&
-            !document.querySelector('.aurora-intro'),
-        '[data-test-id="bar-brand"]',
-        { timeout: 60000 }
-    );
-    await pause(calme);
-}
-
-const habitudesDe = (page) =>
-    page.evaluate((cle) => localStorage.getItem(cle), HABITUDES);
-
-/**
- * La page repart de zéro, comme à un lancement, et l'appareil dit `habitudes` ; null : rien, comme une app qui les oublie en fermant.
- * location.reload(), jamais page.reload() : celui-ci cherche un fichier à l'adresse de la route (renderer-reload-fallback.ts rattrape l'autre).
- */
-async function relancer(page, habitudes, calme) {
-    await page.evaluate(
-        ({ cle, valeur }) => {
-            if (valeur === null) localStorage.removeItem(cle);
-            else localStorage.setItem(cle, valeur);
-            // La page qui s'en va est encore là un instant : elle ne compte pas pour la neuve.
-            document.documentElement.dataset.partie = '';
-        },
-        { cle: HABITUDES, valeur: habitudes }
-    );
-    // Elle s'en va pendant la demande : ce n'est pas une erreur.
-    await page.evaluate(() => window.location.reload()).catch(() => undefined);
-    await attendreLApp(page, calme);
-}
-
 async function etapes(page, sortie, noter, garder, suite) {
     const image = (nom) =>
         page
@@ -479,7 +353,7 @@ async function etapes(page, sortie, noter, garder, suite) {
         await carte.hover({ timeout: 10000 }).catch(() => undefined);
         await pause(g.survol ?? 300);
         // Lu juste avant le clic : après lui, on ne saurait plus ce que le survol avait déjà fait.
-        const { attendu = titre, ...enPlus } = await dire();
+        const enPlus = dire();
         let r = await page
             .evaluate(rouvrirDansLaPage, {
                 geste,
@@ -495,8 +369,8 @@ async function etapes(page, sortie, noter, garder, suite) {
             }));
         if (!r.erreur) {
             const vu = await titreDe(page);
-            if (!memeTitre(vu, attendu))
-                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(vu) || 'aucun titre'} », attendu « ${titreNet(attendu)} »`;
+            if (!memeTitre(vu, titre))
+                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(vu) || 'aucun titre'} », attendu « ${titreNet(titre)} »`;
         }
         r = resumer(juger(g, r));
         noter({ ...r, tour, ...enPlus });
@@ -504,7 +378,7 @@ async function etapes(page, sortie, noter, garder, suite) {
         if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
     };
     /** Un clic sec sur une carte jamais touchée, la souris au coin : ni survol, ni fiche gardée. */
-    const muette = async ({ geste, onglets, saison }, tour) => {
+    const muette = async ({ geste, onglets }, tour) => {
         garder();
         await aller(page, ACCUEIL, '.rails-page');
         await page.mouse.move(2, 2);
@@ -523,84 +397,10 @@ async function etapes(page, sortie, noter, garder, suite) {
                 ecran: geste,
                 erreur: String(x.message).split('\n')[0].slice(0, 200),
             }));
-        r = jugerMuette(
-            r,
-            (await fournisseur('muet=0')).tues - tues,
-            await page.locator(LIGNE).count(),
-            saison
-        );
+        r = jugerMuette(r, (await fournisseur('muet=0')).tues - tues);
         noter({ ...r, tour });
         if (tour === 1 || r.erreur) await image(geste);
         if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
-    };
-    /** Une série survolée puis cliquée à la souris, chez un fournisseur trop lent pour que sa fiche soit entière à temps. */
-    const lente = async (geste, connues, n) => {
-        garder();
-        await aller(page, ACCUEIL, '.rails-page');
-        await page.mouse.move(2, 2);
-        await aller(page, onglet('series'), CARTE);
-        const tmdb = await brancherTmdb(page, 0);
-        await fournisseur(`lent=${LENT}`);
-        const survoler = async (n, ms) => {
-            // Au coin d'abord : la grille qui défile lui glisserait une autre carte dessous.
-            await page.mouse.move(2, 2);
-            const carte = page.locator(CARTE).nth(n);
-            await carte.scrollIntoViewIfNeeded({ timeout: 10000 });
-            await pause(400);
-            const { fiches } = await fournisseur('');
-            // Le haut de l'affiche : le bas porte ses boutons.
-            const { width } = await carte.boundingBox();
-            await carte.hover({
-                position: { x: width / 2, y: 40 },
-                timeout: 10000,
-            });
-            const arrivee = Date.now();
-            await pause(ms);
-            const vu = await fournisseur('');
-            return { arrivee, demandees: vu.fiches - fiches, serie: vu.serie };
-        };
-        try {
-            for (const connue of connues)
-                if (!(await survoler(connue, SURVOL_LONG)).demandees)
-                    throw new Error(
-                        `${geste} : la série ${connue} n’a pas été demandée au survol, l’app n’en connaît pas trois`
-                    );
-            const mesure = page
-                .evaluate(rouvrirDansLaPage, {
-                    geste,
-                    sur: CARTE,
-                    n,
-                    fiche: FICHE,
-                    marques: [],
-                    // Le temps que le fournisseur la dise : son titre prouve que c'est la bonne.
-                    calme: 2 * LENT,
-                    vraiClic: true,
-                })
-                .catch((x) => ({
-                    ecran: geste,
-                    erreur: String(x.message).split('\n')[0].slice(0, 200),
-                }));
-            const { arrivee, demandees, serie } = await survoler(
-                n,
-                SURVOL_COURT
-            );
-            await page.mouse.down();
-            await page.mouse.up();
-            const survol = Date.now() - arrivee;
-            const r = jugerLente(await mesure, demandees, survol);
-            // Lue avant le clic : une carte sous la souris a pu demander la sienne depuis.
-            const attendu = `Série de mesure ${serie}`;
-            const titre = await titreDe(page);
-            if (!r.erreur && !memeTitre(titre, attendu))
-                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(titre) || 'aucun titre'} », attendu « ${attendu} »`;
-            noter({ ...r, tour: 1, survol });
-            await image(geste);
-            if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
-        } finally {
-            await page.mouse.move(2, 2);
-            await fournisseur('lent=0');
-            await tmdb.debrancher();
-        }
     };
     const jouerPuisFermer = async (bouton, seconde) => {
         garder();
@@ -631,35 +431,6 @@ async function etapes(page, sortie, noter, garder, suite) {
                 demandeeAuSurvol: tmdb.demandees.includes(2),
             }));
         } finally {
-            await tmdb.debrancher();
-        }
-    };
-
-    /** Une série que personne n'a encore touchée, dont le fournisseur dit le numéro TMDB : sa page a-t-elle attendu la recherche du titre ? */
-    const serieNeuve = async (tour) => {
-        garder();
-        const geste = 'serie-neuve';
-        // Le geste d'avant a laissé la souris sur une carte : au retour de la grille, elle en demanderait une autre.
-        await page.mouse.move(2, 2);
-        await aller(page, onglet('series'), CARTE);
-        const tmdb = await brancherTmdb(
-            page,
-            GESTES.find((g) => g.geste === geste).tmdb
-        );
-        await fournisseur('numero=1');
-        try {
-            // Les gestes d'avant ont pris les six premières séries.
-            await rouvrir(geste, tour, CARTE, tour + 5, null, async () => ({
-                // Jamais ouverte, elle n'a dit son titre à personne : celui de la série que le survol vient de demander au fournisseur.
-                attendu: `Série de mesure ${(await fournisseur('')).serie}`,
-                demandeeAuSurvol: tmdb.demandees.includes(1),
-            }));
-            if (!tmdb.demandees.includes(1))
-                throw new Error(
-                    'serie-neuve : la saison 1 n’a pas été demandée à TMDB, la fiche était déjà connue : rien n’est mesuré'
-                );
-        } finally {
-            await fournisseur('numero=0');
             await tmdb.debrancher();
         }
     };
@@ -702,22 +473,15 @@ async function etapes(page, sortie, noter, garder, suite) {
         }
     };
 
-    // Un passage arrêté en route a pu le laisser muet, lent, avec une bande-annonce ou des numéros : le même sert les trois.
-    await fournisseur('muet=0&lent=0&annonce=0&numero=0');
+    // Un passage arrêté en route a pu le laisser muet, ou avec une bande-annonce : le même sert les trois.
+    await fournisseur('muet=0&annonce=0');
     const seules = process.env.MESURE_MUETTES_SEULES === '1';
-    if (!suite || suite === 'neuve' || suite === 'lente')
+    if (!suite)
         for (const tour of [1, 2]) {
             if (seules) await temoin(tour);
             for (const m of MUETTES) await muette(m, tour);
         }
     if (seules) return garder();
-    // Après les muettes : elles veulent un serveur dont l'app ne connaît pas encore le temps.
-    let habitudes = null;
-    if (!suite || suite === 'lente') {
-        await lente('serie-lente', CONNUES, LENTE);
-        // Les gestes d'après trouvent un fournisseur rapide : l'app attendrait de nouveau, à raison.
-        habitudes = await habitudesDe(page);
-    }
     for (const tour of [1, 2]) {
         await temoin(tour);
         if (suite) continue;
@@ -757,40 +521,17 @@ async function etapes(page, sortie, noter, garder, suite) {
             await rouvrir(`${sorte}-grille`, tour, CARTE, n, titre);
         }
     }
-    for (const [nom, jouer] of [
-        ['saison', saisonSuivante],
-        ['neuve', serieNeuve],
-        ['annonce', annonce],
-    ])
-        if (!suite || suite === nom)
-            for (const tour of [1, 2]) await jouer(tour);
-    // En dernier : après elle, tout geste serait « la première fois ». Rien ne la suit : ratée, elle le dit, et le reste du passage est gardé.
-    if (!suite || suite === 'lente')
-        try {
-            await relancer(page, habitudes);
-            await lente('serie-premiere', [], PREMIERE);
-        } catch (x) {
-            noter({
-                ecran: 'serie-premiere',
-                tour: 1,
-                erreur: String(x.message).split('\n')[0].slice(0, 240),
-            });
-        }
+    if (suite !== 'annonce')
+        for (const tour of [1, 2]) await saisonSuivante(tour);
+    if (suite !== 'saison') for (const tour of [1, 2]) await annonce(tour);
     garder();
 }
 
 async function mesurer(port, sortie, sansAnimations) {
     const base = `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/`;
-    const partie = partieDe(process.env);
     const nav = await connecter(port);
     const resultat = { port, debut: new Date().toISOString(), etapes: [] };
-    if (partie) resultat.partie = partie;
     const noter = (r) => {
-        // Joué sans être dans la liste, son verrou serait dit « pas demandé » : la liste est à refaire.
-        if (partie && !partie.ecrans.includes(r.ecran))
-            throw new Error(
-                `« ${r.ecran} » n’est pas dans la partie « ${partie.nom} »`
-            );
         resultat.etapes.push(r);
         console.log(JSON.stringify(r));
     };
@@ -820,7 +561,14 @@ async function mesurer(port, sortie, sansAnimations) {
                 dehors++;
         });
         await cdp.send('Network.enable');
-        await attendreLApp(page);
+        await page.waitForFunction(
+            (s) =>
+                document.querySelector(s) &&
+                !document.querySelector('.aurora-intro'),
+            '[data-test-id="bar-brand"]',
+            { timeout: 60000 }
+        );
+        await pause(4000);
         resultat.vue = await page.evaluate(() => ({
             largeur: innerWidth,
             hauteur: innerHeight,
@@ -862,18 +610,13 @@ async function mesurer(port, sortie, sansAnimations) {
 
 module.exports = {
     GESTES,
-    HABITUDES,
-    PARTIES,
     PLACES,
     attenduDe,
     juger,
-    jugerLente,
     jugerMuette,
     memeTitre,
     numeroDansLaRangee,
-    partieDe,
     rangDe,
-    relancer,
     resumer,
     titreNet,
 };

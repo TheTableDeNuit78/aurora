@@ -824,36 +824,15 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
     });
 
     it('hands focus to the floating restore handle at player-only and back to show-categories on expand', async () => {
-        // The shortcut, as the page hears it, then the level it asks for. The
-        // panels still slide when focus lands: a tooltip opened then stayed
-        // over the picture, where its button had been (24 Dec 2026).
-        const tooltip = () => document.querySelector('.mat-mdc-tooltip-panel');
-        const pressCtrlB = () =>
-            document.body.dispatchEvent(
-                new KeyboardEvent('keydown', {
-                    key: 'b',
-                    ctrlKey: true,
-                    bubbles: true,
-                })
-            );
         playChannel();
         service.hideCategories('portal');
         fixture.detectChanges();
         (document.activeElement as HTMLElement | null)?.blur();
 
-        pressCtrlB();
         service.collapse('portal');
         fixture.detectChanges();
         await new Promise<void>((resolve) => queueMicrotask(() => resolve()));
-        const restore = query('.sidebar-restore');
-        expect(document.activeElement).toBe(restore);
-        expect(tooltip()).toBeNull();
-
-        // Reached with the keyboard, the same button still says what it does.
-        restore?.blur();
-        pressCtrlB();
-        restore?.focus();
-        expect(tooltip()).not.toBeNull();
+        expect(document.activeElement).toBe(query('.sidebar-restore'));
 
         // The handle is removed with the expand, so focus is lost again.
         service.expand('portal');
@@ -862,7 +841,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         expect(document.activeElement).toBe(
             query('[data-test-id="live-show-categories"]')
         );
-        expect(tooltip()).toBeNull();
     });
 
     it('hands focus to show-categories when the first category selection folds the rail on the live root', async () => {

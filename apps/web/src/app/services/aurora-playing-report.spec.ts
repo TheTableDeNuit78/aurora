@@ -2,7 +2,6 @@ import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     AURORA_PLAYING_DEVICE_PATTERN,
-    type AuroraOthersSeen,
     type AuroraPlayingReport,
     type SourceServerRequest,
     type SourceServerResponse,
@@ -48,7 +47,6 @@ function setup(
     const sent: string[][] = [];
     const lost: (string[] | undefined)[] = [];
     const films: (AuroraPlayingFilm | undefined)[] = [];
-    const seen: AuroraPlayingReport['seen'][] = [];
     const request = jest.fn(
         async (
             sentRequest: SourceServerRequest
@@ -61,7 +59,6 @@ function setup(
             expect(report.device).toBe('phone-1');
             sent.push(report.urls);
             lost.push(report.lost);
-            seen.push(report.seen);
             films.push(report.film);
             return options.answer ? options.answer(report) : { status: 200 };
         }
@@ -86,7 +83,6 @@ function setup(
     const playingNow = signal<readonly string[]>([]);
     const withoutPlaceNow = signal<readonly string[]>([]);
     const filmNow = signal<AuroraPlayingFilm | null>(null);
-    const seenHere = signal<readonly AuroraOthersSeen[]>([]);
     let instance: string | null = options.joined === false ? null : 'pc-1';
     const stop = startAuroraPlayingReport(win as unknown as Window, {
         storage: localStorage,
@@ -95,7 +91,6 @@ function setup(
         playingNow,
         withoutPlaceNow,
         filmNow,
-        seenHere,
         injector: TestBed.inject(Injector),
     });
     return {
@@ -103,8 +98,6 @@ function setup(
         lost,
         films,
         filmNow,
-        seen,
-        seenHere,
         later: () => later,
         request,
         win,
@@ -198,29 +191,6 @@ describe('startAuroraPlayingReport (T3, step 5: « le téléphone lit »)', () =
         // The film stays among what it reads: the PC's downloads still wait.
         expect(phone.sent).toEqual(Array(4).fill([TV, FILM]));
         expect(phone.lost).toEqual([undefined, [FILM], [FILM], undefined]);
-    });
-
-    // DEFAUT-PARENT-COUPE-SIX-MINUTES (24 Dec 2026): the PC did not know
-    // whom his phone saw on the account, and could cut them.
-    it('says whom it saw on the account, playing or not: at once, by how long ago at each time', async () => {
-        jest.spyOn(Date, 'now').mockReturnValue(100_000);
-        try {
-            const phone = setup();
-            await settle();
-            phone.seenHere.set([{ username: 'u', at: 95_000 }]);
-            await settle();
-            jest.mocked(Date.now).mockReturnValue(101_000);
-            phone.playingNow.set([TV]);
-            await settle();
-            expect(phone.sent).toEqual([[], [], [TV]]);
-            expect(phone.seen).toEqual([
-                undefined,
-                [{ username: 'u', agoMs: 5_000 }],
-                [{ username: 'u', agoMs: 6_000 }],
-            ]);
-        } finally {
-            jest.restoreAllMocks();
-        }
     });
 
     it('keeps the server rules: web addresses only, four at most', async () => {
@@ -349,7 +319,6 @@ describe('startAuroraPlayingReport (T3, step 5: « le téléphone lit »)', () =
                 playingNow: signal<readonly string[]>([TV]),
                 withoutPlaceNow: signal<readonly string[]>([]),
                 filmNow: signal<AuroraPlayingFilm | null>(null),
-                seenHere: signal<readonly AuroraOthersSeen[]>([]),
                 injector: TestBed.inject(Injector),
             }
         );

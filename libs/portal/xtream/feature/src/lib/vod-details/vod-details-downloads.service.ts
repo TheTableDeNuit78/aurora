@@ -188,20 +188,6 @@ export class VodDetailsDownloadsService {
     });
 
     /**
-     * What its button says. One that failed goes on from where it stopped,
-     * here as from the phone: « Réessayer », without the whole film's size.
-     */
-    readonly startKey = computed(() => {
-        if (this.isAdding()) return 'DOWNLOADS.MOVIE_ADDING';
-        if (this.toPc.available()) return this.toPc.startKey();
-        if (this.activeDownload()?.status === 'failed')
-            return 'DOWNLOADS.RETRY';
-        return this.sizeText()
-            ? 'DOWNLOADS.DOWNLOAD_ABOUT'
-            : 'DOWNLOADS.DOWNLOAD';
-    });
-
-    /**
      * Waiting its turn, not yet downloading: the old « Dans la file »
      * (MovieDetailPage.tsx:535), where the ring's label said « En cours »;
      * from the click on « Reprendre » too, before the engine has answered.

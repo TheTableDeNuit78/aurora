@@ -604,7 +604,7 @@ describe('LiveStreamLayoutComponent', () => {
     // DEFAUT-CHAINE-PAS-SURLIGNEE-APRES-AGRANDIR (24 Dec 2026): the page the
     // mini-player keeps aside, out of the document, while Films empties the
     // selection both share; « Agrandir » brings the very same page back.
-    it('comes back from Films on the channel playing, in the category and at the tiles it was left at', () => {
+    it('comes back from Films on the channel playing, in the category it was left in', () => {
         const channel = { ...sampleChannel, category_id: '1' };
         const next = { ...channel, xtream_id: 102, name: 'Channel 102' };
         xtreamStore.setSelectedItem.mockImplementation((item: unknown) =>
@@ -612,19 +612,6 @@ describe('LiveStreamLayoutComponent', () => {
         );
         xtreamStore.setSelectedCategory.mockImplementation(
             (id: number | null) => selectedCategoryId.set(id)
-        );
-        // The phone's tiles, further down than the store starts a list at
-        // (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR).
-        const tiles = [101, 102, 103].map((id) => ({
-            ...channel,
-            xtream_id: id,
-        }));
-        xtreamStore.loadMoreContent.mockImplementation(() =>
-            paginatedContent.update((now) => tiles.slice(0, now.length + 1))
-        );
-        const toTop = jest.spyOn(
-            component as unknown as { scrollLiveTilesToTop(): void },
-            'scrollLiveTilesToTop'
         );
         const page: HTMLElement = fixture.nativeElement;
         const place = page.parentElement;
@@ -639,13 +626,7 @@ describe('LiveStreamLayoutComponent', () => {
             fixture.detectChanges();
             selectedContentType.set('vod');
             selectedCategoryId.set(44);
-            paginatedContent.set([{ xtream_id: 900, name: 'A film' }]);
-            hasMoreContent.set(true);
-            selectedTypeContentLoading.set(true);
             arrive('/workspace/xtreams/playlist-1/vod');
-            expect(component.liveRootItems()).toEqual(tiles);
-            expect(component.liveRootHasMore()).toBe(false);
-            expect(component.isSelectedTypeContentLoading()).toBe(false);
         };
         const enlarge = () => {
             place?.append(page);
@@ -653,12 +634,9 @@ describe('LiveStreamLayoutComponent', () => {
             // The route's session, after the router: Direct, no category.
             selectedContentType.set('live');
             selectedCategoryId.set(null);
-            paginatedContent.set(tiles.slice(0, 1));
-            selectedTypeContentLoading.set(false);
             fixture.detectChanges();
         };
         try {
-            paginatedContent.set(tiles);
             liveStreams.set([channel, next]);
             selectedCategoryId.set(1);
             selectedItem.set(channel);
@@ -679,24 +657,19 @@ describe('LiveStreamLayoutComponent', () => {
             expect(selectedCategoryId()).toBe(1);
             expect(component.controlledArchiveDays()).toBe(3);
             expect(component.canZap()).toBe(true);
-            expect(component.liveRootItems()).toEqual(tiles);
 
             // « Tous les éléments », chosen in Direct, stays his choice, on
             // the spot and through the next detour.
             selectedCategoryId.set(null);
             fixture.detectChanges();
             expect(selectedCategoryId()).toBeNull();
-            toTop.mockClear();
             leaveForFilms();
             enlarge();
             expect(selectedCategoryId()).toBeNull();
             expect(selectedItem()).toEqual(channel);
-            expect(component.liveRootItems()).toEqual(tiles);
-            expect(toTop).not.toHaveBeenCalled();
 
             // Stopped: nothing to put back.
             component['stopInlinePlayback']();
-            paginatedContent.set(tiles);
             fixture.detectChanges();
             leaveForFilms();
             enlarge();
@@ -704,16 +677,12 @@ describe('LiveStreamLayoutComponent', () => {
         } finally {
             xtreamStore.setSelectedItem.mockReset();
             xtreamStore.setSelectedCategory.mockReset();
-            xtreamStore.loadMoreContent.mockReset();
         }
     });
 
     it('shows embedded playback after selecting a channel from live root search results', () => {
-        // Its name holds the word, as every tile of that grid's: the word
-        // finds the channel, so its category opens.
         const searchResultChannel = {
             ...sampleChannel,
-            name: 'World News',
             category_id: '7',
         };
         selectedCategoryId.set(null);

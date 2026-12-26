@@ -79,7 +79,6 @@ async function start(): Promise<void> {
         pcStops: pcStops.stops,
         pcPlaying: pcStops.playing,
         pcLost: pcStops.lost,
-        pcSeen: pcStops.seen,
         pcFilm: pcFilm.film,
         stopping: stopping.signal,
     });

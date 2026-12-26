@@ -20,11 +20,9 @@ import {
 import { of, Subject } from 'rxjs';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
 import {
-    type HiddenTitle,
     hiddenTitleKeysOf,
     SearchFilters,
     XtreamContentItem,
-    XtreamHiddenTitlesService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -604,28 +602,15 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     page.querySelector('[data-test-id="search-on-tv"]')
                 ).toBeNull();
 
-                // Then never at each letter, and never before the titles: once
-                // they answer, at once when the typing has paused meanwhile.
+                // Then never at each letter, and never before the titles.
                 type(page, 'koh lanta');
                 await pause(page);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 answer(page, []);
-                expect(await pause(page, 0)).toEqual(KOH_LANTA);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
-
-                // 5-RECHERCHE-TELE-ATTENTE-APRES-LES-TITRES-F6: the pause runs
-                // from the last letter. Counted from the titles' answer, the
-                // group came after their time and then the pause.
-                type(page, 'koh');
-                answer(page, []);
                 await pause(page, TYPING_PAUSE_MS - 1);
-                type(page, 'koh l');
-                await pause(page, 100);
-                answer(page, []);
-                await pause(page, TYPING_PAUSE_MS - 101);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
+                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 expect(await pause(page, 1)).toEqual(KOH_LANTA);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(3);
+                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
 
                 // An answer come after the next letters' is no longer theirs.
                 let late: (hits: unknown[]) => void = () => undefined;
@@ -650,30 +635,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                         .querySelector('[data-test-id="search-near"]')
                         ?.textContent?.trim()
                 ).toBe('PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO');
-            });
-
-            it('opens on no channel hidden by hand where « Sans ce que tu as caché » is ticked (C704 A)', async () => {
-                const page = open(TERM);
-                const hiding = TestBed.inject(XtreamHiddenTitlesService);
-                type(page, 'koh');
-                answer(page, []);
-                expect(await pause(page)).toEqual(KOH_LANTA);
-                const hiddenOnes = ['TF1 FHD', 'W9'].map((name) =>
-                    hiding.hide('live', name)
-                );
-                try {
-                    // Unticked, the search answers all that is typed.
-                    fixture.detectChanges();
-                    expect(onTv(page)).toEqual(KOH_LANTA);
-                    fixture.componentInstance.excludeHidden.set(true);
-                    fixture.detectChanges();
-                    expect(await pause(page)).toEqual([]);
-                    hiding.unhide(hiddenOnes[1] as HiddenTitle);
-                    fixture.detectChanges();
-                    expect(onTv(page)).toEqual([KOH_LANTA[1]]);
-                } finally {
-                    hiding.unhideAll('live');
-                }
             });
 
             it('reads the guide at once when the page opens on what was found before: Back from the channel finds the group there', async () => {
@@ -763,14 +724,9 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
 
                 type(page, 'koh');
                 answer(page, []);
-                await pause(page);
-                dbSearchProgrammes.mockClear();
                 fixture.componentInstance.excludeHidden.set(true);
                 fixture.detectChanges();
-                // Its titles are asked again too, and go first.
-                await pause(page, TYPING_PAUSE_MS - 1);
-                expect(dbSearchProgrammes).not.toHaveBeenCalled();
-                await pause(page, 1);
+                await pause(page);
                 expect(dbSearchProgrammes).toHaveBeenLastCalledWith(
                     expect.objectContaining({
                         term: 'koh',

@@ -7,9 +7,7 @@
         [posterUrl]="posterUrl()"
         [backdropUrl]="backdropUrl()"
         [backLabel]="'DOWNLOADS.OFFLINE_DETAIL.BACK' | translate"
-        [playbackActive]="!!player.playback()"
         (backClicked)="goBack()"
-        (closePlayerRequested)="player.close()"
     >
         <ng-template appDetailTags>
             <app-meta-chip class="offline-detail__available">
@@ -20,11 +18,6 @@
                 <app-meta-chip data-test-id="offline-file-size">{{
                     'DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE_NAMED'
                         | translate: { size }
-                }}</app-meta-chip>
-            }
-            @if (filmQuality.quality(); as quality) {
-                <app-meta-chip data-test-id="offline-quality">{{
-                    quality
                 }}</app-meta-chip>
             }
             @if (heading().language; as language) {
@@ -145,19 +138,13 @@
                         )
                     "
                 />
-                <!-- Last: it comes later, and moves no button. -->
-                <app-pc-library-better-button
-                    [film]="offlineDetail.item.id"
-                    [quality]="filmQuality.quality()"
-                    [wanted]="filmQuality.wanted()"
-                />
             }
         </ng-template>
 
         @if (player.playback(); as playback) {
             <app-portal-inline-player
                 detail-player
-                [playbackSessionKey]="player.sessionKey()"
+                [playbackSessionKey]="playback.streamUrl"
                 [playback]="playback"
                 [overview]="description() ?? null"
                 [episodeMetadata]="player.episodeMetadata()"
@@ -480,11 +467,6 @@
             </section>
         }
         <div detail-extras>
-            @if (offlineDetail.kind === 'movie') {
-                <app-pc-library-saga-row
-                    [filmKey]="'aurora-' + offlineDetail.item.id"
-                />
-            }
             <!-- No actor page offline: the people stay plain entries -->
             <app-cast-crew-row
                 [cast]="castMembers()"

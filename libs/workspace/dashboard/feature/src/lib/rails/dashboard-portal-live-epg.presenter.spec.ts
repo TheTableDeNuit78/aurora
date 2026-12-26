@@ -177,47 +177,4 @@ describe('DashboardPortalLiveEpgPresenter', () => {
         expect(presenter.programFor('xtream::p::1')).toBe(program);
         expect(presenter.programFor('xtream::p::2')).toBeNull();
     });
-
-    // DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR: the root service keeps its
-    // answers while the Accueil is closed.
-    it('opens without the programmes that ended meanwhile, and keeps one that ends on screen until the next is late', () => {
-        jest.useFakeTimers();
-        try {
-            const key = 'xtream::p::1';
-            const minutes = (count: number) => count * 60_000;
-            const endsIn = (ms: number) => {
-                const stop = new Date(Date.now() + ms).toISOString();
-                const program = { title: 'Kept', stop } as EpgProgram;
-                programs.set(new Map([[key, program]]));
-                return program;
-            };
-
-            // Its line waits for the next programme from the first picture.
-            endsIn(-1);
-            expect(presenter.programFor(key)).toBeUndefined();
-            expect(presenter.isPending(key)).toBe(true);
-
-            // On air by the guide's corrected clock.
-            offsetMinutes.set(60);
-            expect(presenter.programFor(key)).toBeDefined();
-            offsetMinutes.set(0);
-
-            const onAir = endsIn(minutes(1));
-            presenter.connect(signal([xtreamLive(1)]));
-            presenter.setVisibleCards('recent', [
-                { id: 'r1', liveEpgSourceKey: key },
-            ] as never);
-            TestBed.tick();
-            jest.advanceTimersByTime(minutes(3));
-            expect(presenter.programFor(key)).toBe(onAir);
-            expect(presenter.isPending(key)).toBe(false);
-
-            // Nothing came: a hidden window keeps the page open for hours.
-            jest.advanceTimersByTime(minutes(4));
-            expect(presenter.programFor(key)).toBeUndefined();
-            expect(presenter.isPending(key)).toBe(true);
-        } finally {
-            jest.useRealTimers();
-        }
-    });
 });

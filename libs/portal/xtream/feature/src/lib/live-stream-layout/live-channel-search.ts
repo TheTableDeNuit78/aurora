@@ -28,38 +28,6 @@ export const searchLiveChannels = <T extends LiveChannelSearchText>(
     term: string
 ): readonly T[] => liveChannelSearch(channels, term) as readonly T[];
 
-/** A channel's row, and where the provider files it. */
-interface FiledLiveChannel extends LiveChannelSearchText {
-    readonly xtream_id: number;
-    readonly category_id?: string | number | null;
-}
-
-/**
- * `category`, where a click on `line` goes, unless `word` finds none of the
- * channel's `rows` there: then one where it does, the line's own first.
- * `version`, the one chosen by then, shows in `category` wherever it is filed.
- * Null, nowhere to go, when it finds none of them at all.
- */
-export function categoryUnderWord(
-    word: string,
-    rows: readonly FiledLiveChannel[],
-    category: number,
-    line: FiledLiveChannel,
-    version: FiledLiveChannel
-): number | null {
-    if (!word.trim()) return category;
-    const found = searchLiveChannels(rows, word);
-    if (found.length === 0) return null;
-    const filed = found.map((row) => Number(row.category_id));
-    if (
-        filed.includes(category) ||
-        found.some((row) => row.xtream_id === version.xtream_id)
-    )
-        return category;
-    const own = Number(line.category_id);
-    return filed.includes(own) ? own : filed[0];
-}
-
 /**
  * Folds a channel list ahead, while the page is idle; handed a `computed`, it
  * is only worked out then.

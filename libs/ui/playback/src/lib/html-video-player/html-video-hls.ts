@@ -1,46 +1,17 @@
-import Hls, {
-    ErrorDetails,
-    ErrorTypes,
-    type ErrorData,
-    type ManifestParsedData,
-} from 'hls.js';
+import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
 import {
     HLS_LIVE_FIRST_PIECE,
     showFirstPieceAsItComes,
 } from '../web-video-support/hls-live-first-piece';
-import type { HlsListAhead } from '../web-video-support/hls-list-ahead';
-import {
-    HLS_LIVE_HELD,
-    jumpWhatTheListDropped,
-} from '../web-video-support/hls-live-held';
+import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
 import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
-import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
-import { hlsReceived, SilentStream } from '../web-video-support/silent-stream';
 import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
 import {
     emitFatalHlsPlaybackError,
     emitUnsupportedHlsManifestCodecs,
 } from './html-video-player-diagnostics';
-
-/** A channel left in pause, whose account does not answer at « Lecture ». */
-const LEFT_IN_PAUSE: ErrorData = {
-    type: ErrorTypes.NETWORK_ERROR,
-    details: ErrorDetails.LEVEL_LOAD_TIMEOUT,
-    fatal: true,
-    error: new Error('Left in pause'),
-};
-
-/** A channel that receives nothing any more ({@link SilentStream}). */
-const nothingReceived = (listed: boolean): ErrorData => ({
-    type: ErrorTypes.NETWORK_ERROR,
-    details: listed
-        ? ErrorDetails.FRAG_LOAD_TIMEOUT
-        : ErrorDetails.MANIFEST_LOAD_TIMEOUT,
-    fatal: true,
-    error: new Error('Nothing received'),
-});
 
 /**
  * The HTML5 player's hls.js engine: an HLS manifest, or a raw `.ts` stream
@@ -52,19 +23,14 @@ export class HtmlVideoHls {
     /** The engine playing now; null between channels. */
     player: Hls | null = null;
     private recovery: HlsFatalRecovery | null = null;
-    private longPause: LongPause | null = null;
-    private silence: SilentStream | null = null;
-    private stopJumping: (() => void) | null = null;
 
     /**
      * What both live engines ask of the player is the same; `handover` hands
-     * the worker that cuts a channel up to the next channel, `ahead` a
-     * channel's list asked as the button went down on it.
+     * the worker that cuts a channel up to the next channel.
      */
     constructor(
         private readonly config: HtmlVideoMpegTsConfig,
-        private readonly handover: HlsWorkerHandover,
-        private readonly ahead: HlsListAhead
+        private readonly handover: HlsWorkerHandover
     ) {}
 
     /**
@@ -74,15 +40,8 @@ export class HtmlVideoHls {
     start(url: string, beforeLoad: (hls: Hls) => void): void {
         const isLive = this.config.isLive();
         const hls = this.handover.start(
-            isLive
-                ? {
-                      ...HLS_LIVE_HELD,
-                      ...HLS_LIVE_FIRST_PIECE,
-                      pLoader: this.ahead.loader(),
-                  }
-                : {}
+            isLive ? { ...HLS_LIVE_HELD, ...HLS_LIVE_FIRST_PIECE } : {}
         );
-        if (isLive) this.ahead.plays(this, Hls.DefaultConfig);
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
             url,
@@ -92,12 +51,6 @@ export class HtmlVideoHls {
             askPlace: this.config.askPlace?.(),
             pausedCut: new PausedCut(this.config),
         });
-        this.longPause = new LongPause(this.config.video(), () =>
-            this.recovery?.rest(LEFT_IN_PAUSE, () =>
-                this.fail(url, LEFT_IN_PAUSE)
-            )
-        );
-        if (isLive) this.silence = this.watchSilence(hls, url);
         // A replaced engine's late events are not the channel's.
         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
             if (this.player !== hls) return;
@@ -108,10 +61,7 @@ export class HtmlVideoHls {
             this.handleError(url, data);
         });
         hls.attachMedia(this.config.video());
-        if (isLive) {
-            showFirstPieceAsItComes(hls, this.config.video());
-            this.stopJumping = jumpWhatTheListDropped(hls, this.config.video());
-        }
+        if (isLive) showFirstPieceAsItComes(hls, this.config.video());
         beforeLoad(hls);
         hls.loadSource(url);
         this.config.play();
@@ -119,15 +69,8 @@ export class HtmlVideoHls {
 
     /** Another source, or none: the engine goes and no reload waits. */
     stop(): void {
-        this.silence?.stop();
-        this.silence = null;
-        this.stopJumping?.();
-        this.stopJumping = null;
-        this.longPause?.stop();
-        this.longPause = null;
         this.recovery?.dispose();
         this.recovery = null;
-        this.ahead.stopped(this);
         const hls = this.player;
         this.player = null;
         if (hls) this.handover.leave(hls);
@@ -136,29 +79,6 @@ export class HtmlVideoHls {
     /** Something else than a channel plays: the worker ends too. */
     release(): void {
         this.handover.release();
-    }
-
-    /** Silent, hls.js stops as at a fatal error: one that played reloads. */
-    private watchSilence(hls: Hls, url: string): SilentStream {
-        let listed = false;
-        let played = false;
-        hls.on(Hls.Events.MANIFEST_PARSED, () => (listed = true));
-        hls.on(Hls.Events.FRAG_BUFFERED, () => (played = true));
-        return new SilentStream({
-            video: this.config.video(),
-            received: hlsReceived(hls),
-            soon: () => played || !!this.config.anotherVersion?.(),
-            silent: () => {
-                const { recovery } = this;
-                // Stopped already, after a cut: its reload waits.
-                if (!recovery || recovery.inCharge) return;
-                const data = nothingReceived(listed);
-                const fail = (): void => this.fail(url, data);
-                hls.stopLoad();
-                this.config.onHeld?.('silent');
-                if (!recovery.handleSilence(data, fail)) fail();
-            },
-        });
     }
 
     private handleManifestParsed(url: string, data: ManifestParsedData): void {
@@ -170,18 +90,13 @@ export class HtmlVideoHls {
     }
 
     private handleError(url: string, data: ErrorData): void {
-        const fail = (): void => this.fail(url, data);
+        const fail = (): void =>
+            emitFatalHlsPlaybackError(
+                url,
+                data,
+                this.config.emitPlaybackIssue,
+                this.player?.levels ?? []
+            );
         if (!this.recovery?.handle(data, fail)) fail();
-    }
-
-    private fail(url: string, data: ErrorData): void {
-        // hls.js lets go of a silent piece every 10 s, and goes on.
-        if (data.fatal) this.silence?.stop();
-        emitFatalHlsPlaybackError(
-            url,
-            data,
-            this.config.emitPlaybackIssue,
-            this.player?.levels ?? []
-        );
     }
 }

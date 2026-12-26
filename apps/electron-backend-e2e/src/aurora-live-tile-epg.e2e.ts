@@ -106,11 +106,6 @@ test.describe("Aurora: the programme on air under Direct's tiles", () => {
             );
             await expect.poll(barWidth).toBeGreaterThan(0);
             await field.clear();
-            // The tiles are asked for one after the other: this one told, two
-            // turns later at least, « Archive Cinema » has its answer too.
-            await expect(
-                tileOf('Overflow Live 2').locator('.channel-tile-now-title')
-            ).toHaveText(/\S/, { timeout: 20_000 });
 
             // A category: its tiles, each with what the guide has for it.
             await clickCategoryByNameExact(page, fixture.categoryName);
@@ -144,15 +139,6 @@ test.describe("Aurora: the programme on air under Direct's tiles", () => {
             await page.screenshot({
                 path: test.info().outputPath('direct-tuiles-emission.png'),
             });
-            // DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR (25 Dec 2026): a guide
-            // that stopped days ago has nothing for its channel either — its
-            // last programme stayed there, days after its end.
-            const stopped = tileOf('Archive Cinema');
-            await expect(stopped).toBeVisible();
-            await expect(
-                stopped.locator('.channel-tile-now-title')
-            ).toHaveCount(0);
-            await expect(stopped.locator('.channel-tile-bar')).toHaveCount(0);
 
             // The Favourites, opened twice: the second time, the tile
             // says it from its first picture. It came empty, then filled.

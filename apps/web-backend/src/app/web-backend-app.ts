@@ -19,7 +19,6 @@ import {
     normalizeXtreamServerUrl,
     describeXtreamConnectionFailure,
     type AuroraElsewhereStop,
-    type AuroraOthersSeen,
     type ParsedPlaylist,
 } from '@iptvnator/shared/interfaces';
 import type { AuroraPlayingFilm } from '@iptvnator/shared/interfaces/aurora-playing-film';
@@ -102,8 +101,6 @@ export interface WebBackendAppOptions {
     readonly pcPlaying?: () => readonly string[];
     /** 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, sent with them. */
     readonly pcLost?: () => readonly AuroraElsewhereStop[];
-    /** Who the PC saw on an account this evening, sent with them. */
-    readonly pcSeen?: () => readonly AuroraOthersSeen[];
     /** Idea 174: the film the PC plays now, for its phone's Home. */
     readonly pcFilm?: () => AuroraPlayingFilm | null;
     /** The server stops: the requests it keeps open end at once. */
@@ -183,7 +180,6 @@ export function createWebBackendApp(
         pcStops: options.pcStops,
         pcPlaying: options.pcPlaying,
         pcLost: options.pcLost,
-        pcSeen: options.pcSeen,
         pcFilm: options.pcFilm,
         stopping: options.stopping,
     });

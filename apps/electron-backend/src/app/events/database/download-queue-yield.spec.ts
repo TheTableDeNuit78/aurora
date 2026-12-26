@@ -90,8 +90,6 @@ async function loadRuntime(options: {
     leaves?: (url: string) => void;
     /** How many rows a write found; without it, the database says nothing. */
     found?: (row: Record<string, unknown>) => number;
-    /** The address a row has by now; without it, no row can be read. */
-    addressOf?: (id: number) => string;
 }) {
     jest.resetModules();
     const set = jest.fn<{ where: jest.Mock }, [Record<string, unknown>]>(
@@ -102,23 +100,7 @@ async function loadRuntime(options: {
             }),
         })
     );
-    const { addressOf } = options;
-    const dialect = new SQLiteSyncDialect();
-    const db = {
-        ...(addressOf && {
-            select: jest.fn(() => ({
-                from: jest.fn(() => ({
-                    where: jest.fn((rows: SQL) => ({
-                        limit: jest.fn(async () => {
-                            const [id] = dialect.sqlToQuery(rows).params;
-                            return [{ url: addressOf(Number(id)) }];
-                        }),
-                    })),
-                })),
-            })),
-        }),
-        update: jest.fn(() => ({ set })),
-    };
+    const db = { update: jest.fn(() => ({ set })) };
     const partialSizes = new Map<string, number>();
     const streams: PassThrough[] = [];
     const isAccountAsk = (url: string) => url.includes('/player_api.php');
@@ -601,62 +583,6 @@ describe('a download and whoever is on its account', () => {
         streams[0].end(Buffer.alloc(100, 1));
         await waitUntil(() => !runtime.hasRuntimeDownload(42));
         expect(told).toEqual([film(42).url, 'its end']);
-    });
-
-    // DEFAUT-TELECHARGEMENT-EN-FILE-ANCIENNE-ADRESSE: a season may wait for
-    // hours, each episode with the address it had at his click.
-    it('he changes his account: the waiting ones ask the new one, and what stops keeps no validator of the former', async () => {
-        let account = 'panel.example/movie/u/p';
-        const at = (id: number) => `http://${account}/${id}.mkv`;
-        const left: string[] = [];
-        const stopped: unknown[] = [];
-        let coming = 0;
-        const { partialSizes, runtime, urls } = await loadRuntime({
-            headers: RESUMABLE,
-            queueOrder: async () => [42, 43, 44],
-            addressOf: at,
-            leaves: (url) => left.push(url),
-            refuses: (url) => {
-                if (!url.endsWith('/44.mkv')) return null;
-                // Changed again while its server answers.
-                account = 'last.example/movie/u/r';
-                return 458;
-            },
-            writes: ({ resumeValidator, status }) => {
-                if (status === 'paused' || status === 'failed')
-                    stopped.push([status, resumeValidator]);
-                else if (resumeValidator === RESUMABLE.etag) coming += 1;
-            },
-        });
-        partialSizes.set('/downloads/film-44.mp4', 25);
-        runtime.enqueueDownload(film(42));
-        runtime.enqueueDownload(film(43));
-        await waitUntil(() => coming === 1);
-
-        account = 'new.example/movie/u/q';
-        // Begun earlier, asked again since: its validator is the new address's.
-        runtime.enqueueDownload({
-            ...film(44),
-            url: at(44),
-            filePath: '/downloads/film-44.mp4',
-            resumeValidator: RESUMABLE.etag,
-            totalBytes: 100,
-        });
-        const asked = [film(42).url, at(43), at(44)];
-        await runtime.pauseDownload(42);
-        await waitUntil(() => coming === 2);
-        await runtime.pauseDownload(43);
-        await waitUntil(() => !runtime.hasRuntimeDownload(44));
-
-        expect(urls()).toEqual(asked);
-        expect(stopped).toEqual([
-            ['paused', null],
-            // The account did not change under this one.
-            ['paused', RESUMABLE.etag],
-            ['failed', null],
-        ]);
-        // Each place is left on the account that had it.
-        expect(left).toEqual(asked);
     });
 });
 

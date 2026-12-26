@@ -29,8 +29,7 @@ type AccountAnswer = Awaited<ReturnType<typeof readAccountUserInfo>>;
  * nobody. When he left the film cut, no panel asks any more: one read — no
  * place taken — settles it, or he would be asked for three hours about nobody.
  * That read leaves out what is his ({@link his}): « Réessayer » asks nothing,
- * so the one place counted is most often his film, playing again. Somebody
- * still there is sure, and said to his other devices.
+ * so the one place counted is most often his film, playing again.
  */
 @Injectable({ providedIn: 'root' })
 export class AccountOthersService {
@@ -54,7 +53,7 @@ export class AccountOthersService {
         if (since === null) return;
         const delay = since + DOUBT_ASKED_AGAIN_MS - Date.now();
         // Still counted that long after the cut: not his dead connection.
-        if (delay <= 0) return this.seen.somebody(account);
+        if (delay <= 0) return;
         const { username } = account;
         // Cut again since: the wait starts over.
         clearTimeout(this.timers.get(username));
@@ -69,10 +68,8 @@ export class AccountOthersService {
                     this.anywhere.refreshElsewhereStops(),
                 ]);
                 const count = counted(userInfo);
-                if (count === null) return;
-                if (count > this.his(account).length)
-                    this.seen.somebody(account);
-                else this.seen.nobody(account);
+                if (count !== null && count <= this.his(account).length)
+                    this.seen.nobody(account);
             }, delay)
         );
     }

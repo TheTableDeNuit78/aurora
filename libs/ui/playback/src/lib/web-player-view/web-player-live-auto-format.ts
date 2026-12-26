@@ -15,11 +15,7 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 
-/**
- * One source-format attempt per TS address in a mounted logical live session,
- * never an engine switch. The other versions of a channel, tried under the
- * same tile, each have their own (DEFAUT-CHAINE-MUETTE-SANS-RELEVE).
- */
+/** One source-format attempt per mounted logical live session, never an engine switch. */
 export class WebPlayerLiveAutoFormat {
     private callback?: AfterRenderRef;
     private destroyed = false;
@@ -41,32 +37,25 @@ export class WebPlayerLiveAutoFormat {
         void this.deps.autoEnabled();
         return Symbol();
     });
-    // On its own, so that a metadata refresh leaves the running TS alone.
-    private readonly ts = computed(() => this.deps.playback()?.liveAutoTsUrl);
     private readonly state = linkedSignal({
-        source: () => ({
-            key: this.deps.sessionKey(),
-            origin: this.origin(),
-            ts: this.ts(),
-        }),
+        source: () => ({ key: this.deps.sessionKey(), origin: this.origin() }),
         computation: (
             source,
             previous?: {
-                source: { key: string; origin: symbol; ts?: string };
+                source: { key: string; origin: symbol };
                 value: {
-                    tried: readonly string[];
+                    attempted: boolean;
                     started: boolean;
                     pending: boolean;
                     useTs: boolean;
                 };
             }
         ) => ({
-            tried:
-                previous?.source.key === source.key ? previous.value.tried : [],
-            started:
+            attempted:
                 previous?.source.key === source.key &&
-                previous.source.ts === source.ts &&
-                previous.value.started,
+                !!previous.value.attempted,
+            started:
+                previous?.source.key === source.key && !!previous.value.started,
             pending: false,
             useTs: false,
         }),
@@ -106,10 +95,10 @@ export class WebPlayerLiveAutoFormat {
         if (
             this.destroyed ||
             !this.deps.autoEnabled() ||
+            state.attempted ||
             state.started ||
             !this.deps.sessionKey() ||
             !source?.liveAutoTsUrl ||
-            state.tried.includes(source.liveAutoTsUrl) ||
             source.isLive !== true ||
             source.contentInfo ||
             source.drm ||
@@ -124,11 +113,7 @@ export class WebPlayerLiveAutoFormat {
                 !['manifest', 'level', 'segment'].includes(issue.hls.stage))
         )
             return false;
-        this.state.set({
-            ...state,
-            tried: [...state.tried, source.liveAutoTsUrl],
-            pending: true,
-        });
+        this.state.set({ ...state, attempted: true, pending: true });
         const origin = this.origin();
         const key = this.deps.sessionKey();
         const intent = this.intent();

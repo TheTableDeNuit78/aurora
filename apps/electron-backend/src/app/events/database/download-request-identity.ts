@@ -1,13 +1,9 @@
 import { and, eq, isNull, or } from 'drizzle-orm';
-import { basename, dirname, relative } from 'node:path';
 import type {
     CatchupDownloadMetadata,
     ElectronBridgeEpisodeIdentityScope,
 } from '@iptvnator/shared/interfaces';
 import * as schema from '../../database/schema';
-import { getDownloadFileAvailabilityWithTimeoutAsync } from './download-file-availability';
-import { getPartialDownloadPath } from './download-file-path';
-import { isDownloadMediaFile } from './download-media-file';
 import type { DownloadsDatabase } from './download-task';
 
 type DownloadRow = typeof schema.downloads.$inferSelect;
@@ -207,45 +203,4 @@ export async function resolveExistingDownloadIdentity(
     }
 
     return { kind: DOWNLOAD_IDENTITY_KIND.NONE };
-}
-
-function fileNamedBy(url: string): string {
-    return basename(new URL(url).pathname);
-}
-
-/**
- * The file a failed download began, for its sheet's « Download » to go on with
- * it like Retry, instead of erasing it. Null to start over: another file is
- * another version, chosen by him, and a canceled download keeps nothing. Only
- * the end of the address names the file; the server, the name and the password
- * before it change with his account, and the film stays the same.
- *
- * An unplugged disk says « missing » too. In the folder asked for, the disk is
- * not even asked: starting over would need that same disk, and a file really
- * gone is written again under its name. In another folder, only « missing »
- * starts over there; a disk asleep keeps its film.
- */
-export async function findBegunFile(
-    item: DownloadRow,
-    url: string,
-    directory: string
-): Promise<string | null> {
-    const { filePath } = item;
-    if (
-        item.status !== 'failed' ||
-        item.contentType === 'catchup' ||
-        fileNamedBy(item.url) !== fileNamedBy(url) ||
-        !filePath ||
-        !isDownloadMediaFile(filePath)
-    ) {
-        return null;
-    }
-    if (relative(directory, dirname(filePath)) === '') {
-        return filePath;
-    }
-    const partial = await getDownloadFileAvailabilityWithTimeoutAsync({
-        filePath: getPartialDownloadPath(filePath),
-        status: 'completed',
-    });
-    return partial === 'missing' ? null : filePath;
 }

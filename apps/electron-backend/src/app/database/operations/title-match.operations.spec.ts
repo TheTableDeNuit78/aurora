@@ -44,7 +44,6 @@ const matrixRow = {
     type: 'movie',
     categoryRowId: 70,
     categoryXtreamId: 7,
-    categoryName: 'VOD - FRENCH 4K',
     playlistId: 'playlist-1',
     playlistName: 'My Portal',
 };
@@ -64,7 +63,6 @@ describe('title-match.operations', () => {
                 trailingYear: null,
                 catalogTitle: 'The Matrix [4K]',
                 catalogCategoryId: 70,
-                catalogCategoryName: 'VOD - FRENCH 4K',
             },
         ]);
     });
@@ -81,12 +79,10 @@ describe('title-match.operations', () => {
                     categoryRowId: 888,
                 },
             ],
-            [{ ...matrixRow, title: 'FR - Ballerina (2025) HQ' }],
         ]);
 
-        const matches = await matchTitles(db, ['Claws', 'Ballerina']);
-        expect(matches).toHaveLength(2);
-        expect(matches[1].catalogTitle).toBe('FR - Ballerina (2025) HQ');
+        const matches = await matchTitles(db, ['Claws']);
+        expect(matches).toHaveLength(1);
         expect(matches[0].catalogTitle).toBe('FR - Claws (2017) (US)');
         expect(matches[0].catalogCategoryId).toBe(888);
         expect(matches[0].categoryId).toBe(7);

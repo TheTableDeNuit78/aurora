@@ -56,7 +56,7 @@ function barLook(page: Page): Promise<BarLook> {
         });
 }
 
-/** The bar's look once two readings agree. */
+/** The bar's look once its 220ms transitions have settled. */
 async function settledBarLook(page: Page): Promise<BarLook> {
     let last = '';
     await expect

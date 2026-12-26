@@ -20,7 +20,5 @@ export const eachRowItsLine = (
     starredOf: (row) => row,
     rowsOf: (row) => [row],
     lineOf: (row) => row,
-    homeOf: (row) => row,
-    searchFor: () => undefined,
     ...over,
 });

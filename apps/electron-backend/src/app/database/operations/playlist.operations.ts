@@ -29,10 +29,6 @@ import type {
 import { setConditionalCatalogState } from './xtream-catalog-state';
 import { deleteExplicitCategoryVisibility } from './category-visibility';
 import {
-    moveDownloadAddresses,
-    readDownloadAccount,
-} from './download-account-address';
-import {
     noteHeardFrenchWrite,
     noteLanguageExceptionsWrite,
 } from '../content-language-filter';
@@ -173,7 +169,6 @@ export async function upsertAppPlaylist(
     }
 
     const write = async () => {
-        const before = await readDownloadAccount(db, row.id, row);
         await db
             .insert(schema.playlists)
             .values(row)
@@ -181,7 +176,6 @@ export async function upsertAppPlaylist(
                 target: schema.playlists.id,
                 set: playlistConflictUpdate(row, playlist),
             });
-        await moveDownloadAddresses(db, row.id, before, row);
     };
     if (capturePhase) {
         await capturePhase.captureAsync(
@@ -487,7 +481,6 @@ export async function updatePlaylist(
         columns.serverUrl === undefined
             ? sql`${schema.playlists.payload}`
             : serverTimezoneInvalidation(columns.serverUrl);
-    const before = await readDownloadAccount(db, playlistId, columns);
     await db
         .update(schema.playlists)
         .set({
@@ -501,7 +494,6 @@ export async function updatePlaylist(
                   : { payload }),
         })
         .where(eq(schema.playlists.id, playlistId));
-    await moveDownloadAddresses(db, playlistId, before, columns);
 
     return { success: true };
 }

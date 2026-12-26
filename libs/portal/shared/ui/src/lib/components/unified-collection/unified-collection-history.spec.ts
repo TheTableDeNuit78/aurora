@@ -46,15 +46,12 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
-function mount(list?: string): void {
+function mount(): void {
     TestBed.runInInjectionContext(() =>
         setupCollectionViewStateSync({
             history: new CollectionViewStateHistory(),
             selectedContentType: signal('movie'),
             scope: signal('all'),
-            ...(list
-                ? { list: { opened: signal({ id: list }), open: jest.fn() } }
-                : {}),
         })
     );
 }
@@ -69,45 +66,6 @@ test('saves only validated context for this document on pagehide', () => {
             collectionViewState: { selectedContentType: 'movie', scope: 'all' },
         })
     );
-});
-
-// Idea 122: one of his own lists, open on Favourites.
-test('keeps the list open through a reload', () => {
-    mount('potes');
-    // The entry is written by an effect.
-    TestBed.tick();
-    window.dispatchEvent(new Event('pagehide'));
-    expect(storage.setItem).toHaveBeenCalledWith(
-        COLLECTION_RELOAD_STATE_KEY,
-        JSON.stringify({
-            href: window.location.href,
-            collectionViewState: {
-                selectedContentType: 'movie',
-                scope: 'all',
-                list: 'potes',
-            },
-        })
-    );
-});
-
-test('opens the list of the entry the browser comes back to, none where it has none', () => {
-    const open = jest.fn();
-    const sync = TestBed.runInInjectionContext(() =>
-        setupCollectionViewStateSync({
-            history: new CollectionViewStateHistory(),
-            selectedContentType: signal('movie'),
-            scope: signal('all'),
-            list: { opened: signal<{ id: string } | null>(null), open },
-        })
-    );
-    for (const list of ['potes', 3, undefined]) {
-        window.history.replaceState(
-            { collectionViewState: { scope: 'all', list } },
-            ''
-        );
-        sync.restore();
-    }
-    expect(open.mock.calls).toEqual([['potes'], [null], [null]]);
 });
 
 test('keeps reload usable when storage writes fail', () => {

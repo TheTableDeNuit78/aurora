@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { DashboardHeroPhoneComponent } from './dashboard-hero-phone.component';
 import { heroPhoneIndexAt } from './dashboard-hero-phone.utils';
@@ -201,7 +201,6 @@ describe('DashboardHeroPhoneComponent', () => {
             fixture.componentRef.setInput('bars', {
                 waiting: [1, 2],
                 order: [0],
-                ahead: [],
             });
             fixture.detectChanges();
 
@@ -320,7 +319,7 @@ describe('DashboardHeroComponent on a phone held upright', () => {
             render(phone);
             const [first, second, third] = slides();
             slides.set([second]);
-            thumbnails.set({ waiting: [0, 2], order: [1], ahead: [] });
+            thumbnails.set({ waiting: [0, 2], order: [1] });
             fixture.detectChanges();
             const places = () =>
                 [...host.querySelectorAll<HTMLElement>(`${row} > *`)].map(
@@ -356,101 +355,6 @@ describe('DashboardHeroComponent on a phone held upright', () => {
             expect(pauseShown()).toBe(true);
         }
     );
-
-    // 5-SERIES-BOUGE-ENCORE-450MS-F8: each thumbnail came with its slide, one
-    // after the other for half a second after a click (25 Dec 2026).
-    it('draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then', () => {
-        render(false);
-        TestBed.inject(TranslateService).setTranslation('en', {
-            WORKSPACE: {
-                DASHBOARD: { HERO_SLIDE_POSITION: '{{index}} / {{count}}' },
-            },
-        });
-        TestBed.inject(TranslateService).use('en');
-        const [first, second, third] = slides();
-        const ahead = (place: number, { id, title }: DashboardHeroSlide) => ({
-            place,
-            id,
-            title,
-            picture: `https://image.tmdb.org/t/p/original/${id}.jpg`,
-        });
-        slides.set([second]);
-        thumbnails.set({
-            waiting: [0, 2],
-            order: [1],
-            ahead: [ahead(0, first), ahead(2, third)],
-        });
-        fixture.detectChanges();
-        const row = () => [
-            ...host.querySelectorAll<HTMLElement>('.hero__dots > *'),
-        ];
-        const buttons = row();
-        const same = () =>
-            row().length === 3 &&
-            row().every((button, index) => button === buttons[index]);
-        const current = () =>
-            buttons.findIndex((button) => button.hasAttribute('aria-current'));
-        const awaited = () =>
-            buttons.flatMap((button, index) =>
-                button.classList.contains('hero__dot--wanted') ? [index] : []
-            );
-        const said = () =>
-            host
-                .querySelector('[data-test-id=dashboard-hero-announcement]')
-                ?.textContent?.replace(/\s+/g, ' ')
-                .trim();
-
-        expect(buttons.map((button) => button.tagName)).toEqual(
-            Array.from({ length: 3 }, () => 'BUTTON')
-        );
-        expect(
-            buttons.map((button) => [
-                button.querySelector('.hero__nom')?.textContent,
-                button.querySelector('img')?.getAttribute('src') ?? null,
-            ])
-        ).toEqual([
-            ['First', 'https://image.tmdb.org/t/p/w300/a.jpg'],
-            ['Second', null],
-            ['Third', 'https://image.tmdb.org/t/p/w300/c.jpg'],
-        ]);
-        expect(current()).toBe(1);
-        expect(said()).toBe('2 / 3 Second');
-        expect(
-            host.querySelector('[data-test-id=dashboard-hero-pause]')?.classList
-        ).not.toContain('hero__pause--waiting');
-
-        // Its wide image not decoded yet: the title on screen stays, the
-        // click is seen.
-        expect(awaited()).toEqual([]);
-        buttons[2].click();
-        fixture.detectChanges();
-        expect(current()).toBe(1);
-        expect(awaited()).toEqual([2]);
-        slides.set([second, third]);
-        thumbnails.set({
-            waiting: [0],
-            order: [1, 2],
-            ahead: [ahead(0, first)],
-        });
-        fixture.detectChanges();
-        expect(current()).toBe(2);
-        expect(said()).toBe('3 / 3 Third');
-        expect(awaited()).toEqual([]);
-        expect(same()).toBe(true);
-
-        // Another click since: the one kept is forgotten.
-        buttons[0].click();
-        fixture.detectChanges();
-        expect(awaited()).toEqual([0]);
-        buttons[1].click();
-        fixture.detectChanges();
-        expect(awaited()).toEqual([]);
-        slides.set([first, second, third]);
-        thumbnails.set(HERO_THUMBNAILS_ALL_SHOWN);
-        fixture.detectChanges();
-        expect(current()).toBe(1);
-        expect(same()).toBe(true);
-    });
 
     // 3R-TEL-FILMS-SAUT-IMPORT-F5: while the titles load, a phone's skeleton
     // stands where its cards will come — their box, the next one at the

@@ -119,9 +119,7 @@ module.exports = [
         geste: 'historique-tout',
         ligne: 119,
         sur: '.hist-chip[data-pill="all"]',
-        // Les cartes « Reprendre » remplissent la fenêtre (681 px) : les lignes du jour sont dessous (vu à blanc, 25 déc. 2026).
         vu: '.hist-row',
-        sousLeBord: true,
     },
 
     // 121 : trier les chaînes. De A à Z hors du temps mesuré, puis de Z à A : la 1re change forcément. Jamais un clic sur une chaîne.
@@ -345,7 +343,6 @@ module.exports = [
     // 143 : les noms courts des titres, basculés puis annulés : rien ne se garde.
     {
         va: T('settings-section-general'),
-        defiler: true,
         jusqua: T('strip-country-prefix-toggle'),
     },
     {

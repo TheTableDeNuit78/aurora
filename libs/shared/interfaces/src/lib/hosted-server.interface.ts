@@ -4,11 +4,8 @@ import type {
     AuroraPcDownloadResult,
 } from './aurora-pc-downloads';
 import type { AuroraPcFilm } from './aurora-pc-films';
-import type { PcLibraryPlaceSaid } from './aurora-pc-library';
-import type { AuroraOthersSeen } from './aurora-others-seen';
 import type { AuroraPlayingFilm } from './aurora-playing-film';
 import type { AuroraElsewhereStop } from './aurora-playing';
-import type { PcLibraryContents } from './pc-library';
 import type { SourceDefinition } from './source-sync.interface';
 import type {
     AudioRelayFilmTracks,
@@ -103,8 +100,7 @@ export type HostedServerWorkerMessage =
  * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC), or its own
  * stops (C407 D: the whole list each time, oldest first), with what its
  * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2: absent,
- * they read nothing), who it saw on an account this evening
- * (`aurora-others-seen.ts`: absent, nobody) and the places lost a moment ago
+ * they read nothing) and the places lost a moment ago
  * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: absent, none); or the film it plays
  * (idea 174; null: none).
  */
@@ -116,7 +112,6 @@ export type HostedServerParentMessage =
           pcStops: AuroraElsewhereStop[];
           pcPlaying?: string[];
           pcLost?: AuroraElsewhereStop[];
-          pcSeen?: AuroraOthersSeen[];
       }
     | { pcFilm: AuroraPlayingFilm | null };
 
@@ -138,16 +133,7 @@ export type HostedAudioRelayRequest =
     | { id: number; kind: 'film'; film: number }
     /** Idea 143: what the PC downloads, then its phone's press on it. */
     | { id: number; kind: 'downloads' }
-    | { id: number; kind: 'download'; asked: AuroraPcDownloadAsk }
-    /** « Mes fichiers »: what the PC's disks hold, one opened, one left. */
-    | { id: number; kind: 'library' }
-    | { id: number; kind: 'library-file'; file: string }
-    | {
-          id: number;
-          kind: 'library-place';
-          file: string;
-          place: PcLibraryPlaceSaid;
-      };
+    | { id: number; kind: 'download'; asked: AuroraPcDownloadAsk };
 
 export type HostedAudioRelayAnswer =
     | { id: number; kind: 'open'; result: AudioRelayOpenResult }
@@ -170,12 +156,7 @@ export type HostedAudioRelayAnswer =
           kind: 'downloads';
           downloads: readonly AuroraPcDownload[] | null;
       }
-    | { id: number; kind: 'download'; result: AuroraPcDownloadResult }
-    /** Null: the PC could not read them. Its pictures: on the PC alone. */
-    | { id: number; kind: 'library'; contents: PcLibraryContents | null }
-    /** Its address on the PC alone. Null: gone since, or no such file. */
-    | { id: number; kind: 'library-file'; url: string | null }
-    | { id: number; kind: 'library-place'; saved: boolean };
+    | { id: number; kind: 'download'; result: AuroraPcDownloadResult };
 
 /**
  * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »): the phone's

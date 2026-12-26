@@ -59,23 +59,12 @@ export interface XtreamLiveLines {
     rowsOf<T extends LiveLineRow>(row: T): readonly T[];
     /** The version the channel's line shows; `row` with the setting off. */
     lineOf<T extends LiveLineRow>(row: T): T;
-    /**
-     * For the version chosen in the menu, the one its line shows before any
-     * choice: its category is the channel's, wherever the provider files the
-     * version. Any other row is its own.
-     */
-    homeOf<T extends LiveLineRow>(row: T): T;
-    /** A word typed over a list of Direct: its lines say what it finds. */
-    searchFor(word: string): void;
 }
 
 export interface XtreamLiveLinesHow {
     /** The stream open, whose line shows it: the store's by default. */
     readonly open?: number | null;
-    /**
-     * `rows` are what a search found: no version it did not find shows, but
-     * the one chosen since its word was typed.
-     */
+    /** `rows` are what a search found: no version it did not find shows. */
     readonly searched?: boolean;
 }
 
@@ -92,31 +81,19 @@ const NO_ROWS: readonly LiveLineRow[] = [];
  * Direct's lines for the store (an injection context). `account`: the
  * channels Direct shows, whatever the category — a category hidden, or
  * another language left out, lends no version. The very list « Tout » shows:
- * its channels are read once for both. `withHidden`: the same with the
- * channels he hid, read for one of them only — it plays on, or opens from the
- * Favorites, with its versions and its sister's guide (C704 A).
+ * its channels are read once for both.
  */
 export function injectLiveLines(
     store: LineStore,
-    account: () => XtreamSelectionItem[],
-    withHidden: () => XtreamSelectionItem[]
+    account: () => XtreamSelectionItem[]
 ) {
     const versions = inject(XtreamLiveVersionsService);
     const { oneLine } = versions;
-    const shownRows = computed(
-        () => account() as unknown as readonly LiveLineRow[]
-    );
-    /** The list that has `channel`: he hides all its versions, or none. */
-    const listOf = (channel: string): readonly LiveLineRow[] => {
-        const rows = shownRows();
-        return !channel || liveChannelRows(rows, channel).length > 0
-            ? rows
-            : (withHidden() as unknown as readonly LiveLineRow[]);
-    };
+    const all = computed(() => account() as unknown as readonly LiveLineRow[]);
     const chosen = computed(() => {
         const rows = new Map<string, LiveLineRow>();
         for (const [channel, name] of versions.chosen()) {
-            const row = liveChannelVersions(listOf(channel), channel).find(
+            const row = liveChannelVersions(all(), channel).find(
                 (own) => liveTwinKeyOf(own) === name
             );
             if (row) rows.set(channel, row);
@@ -133,7 +110,7 @@ export function injectLiveLines(
     function lined<T extends LiveLineRow>(
         rows: readonly T[],
         open: number | null,
-        searched: boolean
+        elsewhere: boolean
     ): readonly T[] {
         if (rows.length === 0) return rows;
         if (!oneLine()) return groupLiveTwins(rows);
@@ -142,27 +119,23 @@ export function injectLiveLines(
             chosen: chosen() as ReadonlyMap<string, T>,
             starred: versions.starred(),
         };
-        return liveLines(rows, wishes, searched ? versions.picked() : true);
+        return liveLines(rows, wishes, elsewhere);
     }
 
     function rowsOf<T extends LiveLineRow>(row: T): readonly T[] {
         if (!oneLine()) return [row];
-        const channel = liveChannelKey(row);
-        const own = liveChannelRows(listOf(channel), channel);
+        const own = liveChannelRows(all(), liveChannelKey(row));
         return own.length > 0 ? (own as readonly T[]) : [row];
     }
 
     /** The channel's versions, one row per name; none with the setting off. */
-    const versionsOf = (row: LiveLineRow): readonly LiveLineRow[] => {
-        if (!oneLine()) return NO_ROWS;
-        const channel = liveChannelKey(row);
-        return liveChannelVersions(listOf(channel), channel);
-    };
+    const versionsOf = (row: LiveLineRow): readonly LiveLineRow[] =>
+        oneLine() ? liveChannelVersions(all(), liveChannelKey(row)) : NO_ROWS;
 
     const lines: XtreamLiveLines = {
         oneLine,
         linesOf: (rows, { open = openId(), searched = false } = {}) =>
-            lined(rows, open, searched),
+            lined(rows, open, !searched),
         optionsOf(row) {
             const own = versionsOf(row);
             return own.length > 1
@@ -173,8 +146,7 @@ export function injectLiveLines(
             versionsOf(row).length > 1 ? liveVersionQuality(row) : null,
         guideLenderOf(row) {
             if (!oneLine() || liveGuideIdOf(row)) return null;
-            const channel = liveChannelKey(row);
-            return liveGuideLender(listOf(channel), channel);
+            return liveGuideLender(all(), liveChannelKey(row));
         },
         starredOf<T extends LiveLineRow>(row: T): T {
             const starred = versions.starred();
@@ -187,23 +159,7 @@ export function injectLiveLines(
             );
         },
         rowsOf,
-        lineOf: (row) => lined(rowsOf(row), openId(), false)[0],
-        homeOf<T extends LiveLineRow>(row: T): T {
-            const wanted = oneLine() && chosen().get(liveChannelKey(row));
-            if (!wanted || wanted.xtream_id !== row.xtream_id) return row;
-            // Not the star's: he puts it on the version he has just chosen.
-            const anyone = {
-                open: null,
-                chosen: new Map<string, T>(),
-                starred: new Set<number>(),
-            };
-            return liveLines(rowsOf(row), anyone, true)[0];
-        },
-        // A word typed in Films is none of Direct's.
-        searchFor(word) {
-            if (store.selectedContentType() === 'live')
-                versions.searchFor(word);
-        },
+        lineOf: (row) => lined(rowsOf(row), openId(), true)[0],
     };
 
     /**
@@ -219,7 +175,7 @@ export function injectLiveLines(
                 lined(
                     rows() as unknown as readonly LiveLineRow[],
                     openId(),
-                    searched()
+                    !searched()
                 ) as unknown as XtreamSelectionItem[],
             { equal: sameLiveLines }
         );
@@ -227,38 +183,6 @@ export function injectLiveLines(
     return {
         lines,
         shown,
-        /**
-         * The titles a category files. In Direct, with the version chosen of
-         * a channel beside its own when another category files that one: its
-         * line shows it, a word typed over the category finds it.
-         */
-        filedIn(
-            rows: XtreamSelectionItem[],
-            categoryId: number
-        ): XtreamSelectionItem[] {
-            const own = rows.filter(
-                (item) => Number(item.category_id) === categoryId
-            );
-            if (store.selectedContentType() !== 'live' || !oneLine())
-                return own;
-            const channels = own as unknown as readonly LiveLineRow[];
-            const lent = new Map<LiveLineRow, LiveLineRow>();
-            for (const [channel, version] of chosen()) {
-                const here = liveChannelRows(channels, channel);
-                const name = liveTwinKeyOf(version);
-                // Its name filed here too: this category's own row says it.
-                const said = here.some((row) => liveTwinKeyOf(row) === name);
-                if (here.length > 0 && !said) lent.set(here[0], version);
-            }
-            if (lent.size === 0) return own;
-            const filed: LiveLineRow[] = [];
-            for (const row of channels) {
-                filed.push(row);
-                const version = lent.get(row);
-                if (version) filed.push(version);
-            }
-            return filed as unknown as XtreamSelectionItem[];
-        },
         /** The open page's titles: Direct's by lines, the others as they are. */
         contentOf(kept: Signal<XtreamSelectionItem[]>) {
             const channels = shown(
