@@ -974,6 +974,11 @@ test(
                 snapshot(copy('profil-copie-gen7'))
             );
             assert.deepEqual(served(3, six), [6, 'profil-copie']);
+            // An exe built to compare says more than its commit (ab-commit.sh).
+            assert.deepEqual(served(9, `${seven} ab-commit`), [
+                7,
+                'profil-copie-gen7',
+            ]);
             assert.deepEqual(served(4, seven, { PASS_ANCIEN: '1' }), [
                 7,
                 'profil-copie-gen7',

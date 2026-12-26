@@ -45,8 +45,8 @@ done
 # A control that can give nothing more stops there (window 6, 26 Dec 2026, 5-MESURE-RIEN-ECRIT-CONTINUE-F6; Hugo at 01:32: « le but est de moins
 # perdre de temps possible »): pass.sh writes what each launch gave in $SPEED_SUITE, banc what each bench gave. He plays in two different parts in a row, or nothing measured in
 # two different parts in a row (the app does not open: a minute a pass, for some forty parts) — one part alone that measures nothing is its own
-# probe's trouble, and a game closed at once refuses two passes within seconds (it is kept a minute): the others go on. The parts already judged
-# keep their word: code 4, never 5, which rejeu-apres-exe.sh throws away whole (window 5's review, 26 Dec 2026). The ones left out are said at the end.
+# probe's trouble: the others go on. A game closed at once is kept a minute, long enough to refuse two parts: the control stops there too, and
+# the parts left out are played again after the next exe. The parts already judged keep their word: code 4, never 5, which rejeu-apres-exe.sh throws away whole (window 5's review, 26 Dec 2026). The ones left out are said at the end.
 ARRET="" PAS_JOUEES=""
 arret() {
     local a="" b=""

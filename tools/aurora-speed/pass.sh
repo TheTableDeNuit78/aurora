@@ -122,7 +122,10 @@ fi
 # every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
 COPIE_DE=$MAIN/.aurora/profil-copie
 DITE=""
-COMMIT_EXE=$(cat "$E_DIR/resources/aurora-commit.txt" 2>/dev/null | tr -d '\r\n ')
+# Its first word only (window 6, 26 Dec 2026): an exe built to compare says « f46732bb56 ab-commit » (ab-commit.sh), and the two words glued
+# together were no commit: the copy at 6 served an exe of generation 7, every pass thrown away.
+COMMIT_EXE=""
+read -r COMMIT_EXE _ < <(cat "$E_DIR/resources/aurora-commit.txt" 2>/dev/null | tr -d '\r')
 if [ -n "$COMMIT_EXE" ]; then
     GEN_EXE=$(git -C "$MAIN" show "$COMMIT_EXE:libs/shared/database/src/lib/schema-generation.ts" 2>/dev/null | sed -n 's/^export const SCHEMA_GENERATION = \([0-9][0-9]*\).*/\1/p')
     if [ -n "$GEN_EXE" ] && [ "$(node "$HERE/schema-generation.cjs" "$COPIE_DE" 2>/dev/null)" != "$GEN_EXE" ] &&

@@ -715,6 +715,8 @@ describe('XtreamEvents expected outcomes', () => {
                 'ECONNABORTED',
                 'timeout of 30000ms exceeded',
             ],
+            // DEFAUT-FICHE-COUPURE-FRANCHE-PC-F1.
+            ['a connection cut', 'ECONNRESET', 'read ECONNRESET'],
         ])(
             'says so where Electron reads it (%s), without the address — its fields as before',
             async (_label, code, message) => {
@@ -746,9 +748,9 @@ describe('XtreamEvents expected outcomes', () => {
 
         it.each([
             [
-                'a reset — live hosts do that too',
-                Object.assign(new Error('socket hang up'), {
-                    code: 'ECONNRESET',
+                'a certificate out of date',
+                Object.assign(new Error('certificate has expired'), {
+                    code: 'CERT_HAS_EXPIRED',
                 }),
                 false,
                 500,
