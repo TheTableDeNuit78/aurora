@@ -153,7 +153,6 @@
                 "DELETING_FAVORITES": "Suppression des favoris…",
                 "DELETING_RECENT": "Suppression des éléments récemment consultés…",
                 "DELETING_PROGRESS": "Suppression de la progression de lecture…",
-                "DELETING_DOWNLOADS": "Suppression des téléchargements…",
                 "DELETING_CONTENT": "Suppression du contenu en cache…",
                 "DELETING_CATEGORIES": "Suppression des catégories…",
                 "DELETING_PLAYLIST": "Suppression de l'enregistrement de la source…"
@@ -699,8 +698,6 @@
             "CONSEQUENCE_FAVORITES_ONE": "Les favoris enregistrés pour cette source",
             "CONSEQUENCE_RECENTLY_VIEWED": "L’historique de ce que tu as regardé",
             "CONSEQUENCE_PLAYBACK": "Les positions de lecture enregistrées",
-            "CONSEQUENCE_DOWNLOADS": "Les entrées d’historique de téléchargement liées à ces sources",
-            "CONSEQUENCE_DOWNLOADS_ONE": "Les entrées d’historique de téléchargement liées à cette source",
             "CONSEQUENCE_XTREAM_CACHE": "Les catégories Xtream importées et le contenu mis en cache localement",
             "BACKUP_HINT": "Utilise d’abord Exporter si tu veux une sauvegarde restaurable avant la suppression.",
             "CONFIRM": "Tout supprimer"

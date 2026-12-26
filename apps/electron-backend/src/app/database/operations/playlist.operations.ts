@@ -789,6 +789,11 @@ export async function setAppState(
     return { success: true };
 }
 
+/**
+ * Removes every account and what hangs on it. The downloads stay, as when a
+ * single account is removed: their files are still on the disk, and their
+ * rows are the only way back to them.
+ */
 export async function deleteAllPlaylists(
     db: AppDatabase,
     control?: OperationControl
@@ -805,10 +810,6 @@ export async function deleteAllPlaylists(
         {
             phase: 'deleting-playback-positions',
             execute: () => db.delete(schema.playbackPositions),
-        },
-        {
-            phase: 'deleting-downloads',
-            execute: () => db.delete(schema.downloads),
         },
         {
             phase: 'deleting-content',

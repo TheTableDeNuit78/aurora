@@ -1,5 +1,11 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TmdbEnrichmentService } from '@iptvnator/services';
+import {
+    TmdbEnrichmentService,
+    tellTmdbTitleChoice,
+    tmdbMatchTitleKey,
+    type TmdbMatchChoice,
+} from '@iptvnator/services';
 import {
     DashboardHeroTmdbItem,
     DashboardHeroTmdbService,
@@ -59,13 +65,20 @@ describe('DashboardHeroTmdbService', () => {
     let language: jest.Mock;
     let enrichMovie: jest.Mock;
     let enrichTv: jest.Mock;
+    let getDetailsForMatch: jest.Mock;
 
     function createService(): DashboardHeroTmdbService {
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: TmdbEnrichmentService,
-                    useValue: { isEnabled, language, enrichMovie, enrichTv },
+                    useValue: {
+                        isEnabled,
+                        language,
+                        enrichMovie,
+                        enrichTv,
+                        getDetailsForMatch,
+                    },
                 },
             ],
         });
@@ -77,6 +90,7 @@ describe('DashboardHeroTmdbService', () => {
         language = jest.fn().mockReturnValue('en-US');
         enrichMovie = jest.fn().mockResolvedValue(null);
         enrichTv = jest.fn().mockResolvedValue(tvDetails);
+        getDetailsForMatch = jest.fn().mockResolvedValue(null);
     });
 
     it('returns null when TMDB is disabled or the item is live', async () => {
@@ -166,6 +180,45 @@ describe('DashboardHeroTmdbService', () => {
         expect(service.keyFor(item)).not.toBe(englishKey);
         await service.getExtras(item);
         expect(enrichTv).toHaveBeenCalledTimes(2);
+    });
+
+    // DEFAUT-VITRINE-CHOIX-TMDB-F2: the showcase kept the wrong show's image,
+    // plot and rating once he had put it right on its sheet.
+    it('follows his choice on the sheet at once, and « Automatique » back', async () => {
+        const choose = (choice: TmdbMatchChoice | null) => {
+            const key = tmdbMatchTitleKey('tv', 'Serial') as string;
+            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+            else localStorage.removeItem(key);
+            tellTmdbTitleChoice({
+                mediaType: 'tv',
+                title: 'Serial',
+                choice,
+            });
+        };
+        const service = createService();
+        const item: DashboardHeroTmdbItem = { title: 'Serial', type: 'series' };
+        const key = computed(() => service.keyFor(item));
+        const automatic = key();
+        await service.getExtras(item);
+
+        getDetailsForMatch.mockResolvedValue({
+            ...tvDetails,
+            backdrop_path: '/his.jpg',
+        });
+        choose({ mode: 'manual', tmdbId: 76479, title: 'Serial' });
+        expect(key()).not.toBe(automatic);
+        const his = await service.getExtras(item);
+        expect(his?.backdropUrl).toContain('/his.jpg');
+        expect(getDetailsForMatch).toHaveBeenCalledWith('tv', 76479);
+
+        choose({ mode: 'provider' });
+        await expect(service.getExtras(item)).resolves.toBeNull();
+
+        choose(null);
+        expect(key()).toBe(automatic);
+        const back = await service.getExtras(item);
+        expect(back?.backdropUrl).toContain('/serial.jpg');
+        expect(enrichTv).toHaveBeenCalledTimes(1);
     });
 
     it('reports a missing overview and year as null', async () => {

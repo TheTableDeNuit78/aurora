@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+index eb8520393..e2b276e66 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+@@ -576,7 +576,7 @@ export class DashboardRecommendationsService {
+             const year = trustedReleaseYear(item);
+             // The row's own facts, never his choice on the sheet: it corrects
+             // the lookup, not which film he watched.
+-            const [primary] = automaticDashboardTmdbAttempts(item);
++            const [primary] = buildDashboardTmdbAttempts(item);
+             // The resolved media type REPLACES the routing one rather
+             // than joining it: a Stalker embedded-VOD series routes as
+             // 'movie' on positive series evidence, and keeping that key

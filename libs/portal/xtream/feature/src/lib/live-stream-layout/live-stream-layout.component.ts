@@ -301,7 +301,6 @@ export class LiveStreamLayoutComponent
     readonly categories = this.xtreamStore.getCategoriesBySelectedType;
     readonly categoryItemCounts = this.xtreamStore.getCategoryItemCounts;
     readonly epgItems = this.xtreamStore.epgItems;
-    readonly currentEpgItem = this.xtreamStore.currentEpgItem;
     readonly isSelectedTypeContentLoading = injectHeldAside(() =>
         this.xtreamStore.selectedTypeContentLoading()
     );
@@ -447,9 +446,21 @@ export class LiveStreamLayoutComponent
     private readonly livePageLead = viewChild('livePageLead', {
         read: ElementRef<HTMLElement>,
     });
+    /**
+     * The programme on air at the page's clock: the store's own
+     * `currentEpgItem` keeps the one that has ended until the guide is read
+     * again, and the panel's header went on naming it
+     * (DEFAUT-PANNEAU-EMISSION-FINIE-F2).
+     */
+    private readonly programmeOnAir = computed(() =>
+        findCurrentEpgItem(
+            this.epgItems(),
+            epgProviderClockMs(this.currentTimeMs(), this.epgOffsetMinutes())
+        )
+    );
     readonly liveEpgPanelSummary = computed(() =>
         this.toLiveEpgPanelSummary(
-            this.activeCatchupProgram() ?? this.currentEpgItem()
+            this.activeCatchupProgram() ?? this.programmeOnAir()
         )
     );
     readonly liveEpgPanelSummaryLabelKey = computed(() =>

@@ -1,71 +1,30 @@
 {
- "source": "a50f57a769eede6e99a485261578eaaac5d4db30",
+ "source": "a246cfaa19265d699986e61f7cfd7098730db276",
  "lots": [
   "commit",
-  "petits.json",
-  "e2e.json"
+  "fausses.cjs"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "212d12fd2382405e9c9ceda73bb76b6ab20fa5cc",
  "copie": null,
  "verts": [],
- "fausses": [
-  {
-   "id": "bande-ecart-8",
-   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la page 8 px sous la bande, pour de bon",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-    "de": 189,
-    "a": 204
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "delai-minuteur-reset",
+    "id": "dejavus-1",
     "specs": [
-     "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
     ],
-    "tombe": "settles an active delay when observations reset",
-    "dit": "à la remise à zéro, le minuteur du délai n’est pas annulé"
-   },
-   {
-    "id": "delai-minuteur-abandon",
-    "specs": [
-     "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
-    ],
-    "tombe": "aborts an active delay without later dispatch or response lifecycle",
-    "dit": "à l’abandon, le minuteur du délai n’est pas annulé"
-   },
-   {
-    "id": "delai-reset-sans-409",
-    "specs": [
-     "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
-    ],
-    "tombe": "settles an active delay when observations reset",
-    "dit": "la remise à zéro répond 200 à la demande retenue"
+    "tombe": "excludes a watched item through its stored original title, whatever he chose on its sheet",
+    "dit": "le choix fait sur la fiche ôte encore le titre d’origine des « déjà vus »"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 79,
-   "fois": 20,
-   "workers": 2,
-   "machine": 1
-  }
- ]
+ }
 }

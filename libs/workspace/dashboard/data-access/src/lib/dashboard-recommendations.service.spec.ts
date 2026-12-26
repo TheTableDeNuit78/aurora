@@ -4,6 +4,9 @@ import {
     CatalogTitleMatchService,
     TmdbEnrichmentService,
     announceContentLanguageChange,
+    tellTmdbTitleChoice,
+    tmdbMatchTitleKey,
+    type TmdbMatchChoice,
 } from '@iptvnator/services';
 import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
 import { hiddenTitleKeysOf } from '@iptvnator/portal/xtream/data-access';
@@ -18,6 +21,7 @@ interface ActivityStub {
     source?: string;
     stalker_item?: unknown;
     title: string;
+    original_title?: string;
     type: string;
     viewed_at?: string;
 }
@@ -75,6 +79,7 @@ describe('DashboardRecommendationsService', () => {
     let isEnabled: jest.Mock;
     let enrichMovie: jest.Mock;
     let enrichTv: jest.Mock;
+    let getDetailsForMatch: jest.Mock;
     let matchTitles: jest.Mock;
     let recentVod: ActivityStub[];
     let recentAll: ActivityStub[];
@@ -113,6 +118,14 @@ describe('DashboardRecommendationsService', () => {
         );
     }
 
+    /** « Choisir dans TMDB » on a film's sheet; null: « Automatique ». */
+    function choose(title: string, choice: TmdbMatchChoice | null): void {
+        const key = tmdbMatchTitleKey('movie', title) as string;
+        if (choice) localStorage.setItem(key, JSON.stringify(choice));
+        else localStorage.removeItem(key);
+        tellTmdbTitleChoice({ mediaType: 'movie', title, choice });
+    }
+
     function createService(
         options: { matchingAvailable?: boolean } = {}
     ): DashboardRecommendationsService {
@@ -124,6 +137,7 @@ describe('DashboardRecommendationsService', () => {
                         isEnabled,
                         enrichMovie,
                         enrichTv,
+                        getDetailsForMatch,
                         language: () => tmdbLanguage,
                     },
                 },
@@ -161,6 +175,7 @@ describe('DashboardRecommendationsService', () => {
             },
         });
         enrichTv = jest.fn().mockResolvedValue(null);
+        getDetailsForMatch = jest.fn().mockResolvedValue(null);
         matchTitles = jest
             .fn()
             .mockImplementation(async (titles: string[]) =>
@@ -175,6 +190,8 @@ describe('DashboardRecommendationsService', () => {
         gone.set(new Set());
         hidden.set(hiddenTitleKeysOf([]));
         localStorage.clear();
+        // Read again: no choice of the test before.
+        choose('The Matrix', null);
     });
 
     it('does not retry an Xtream movie seed as a series', async () => {
@@ -222,6 +239,36 @@ describe('DashboardRecommendationsService', () => {
         expect(service.items()[0].match.playlistName).toBe('My Portal');
         expect(service.seedTitles()).toEqual(['The Matrix']);
         expect(service.loading()).toBe(false);
+    });
+
+    // DEFAUT-VITRINE-CHOIX-TMDB-F2
+    it('follows the film he chose by hand for a seed, and leaves out one kept to the provider', async () => {
+        const service = createService();
+        await service.load();
+        expect(service.items()[0].title).toBe('Inception');
+
+        getDetailsForMatch.mockResolvedValue({
+            recommendations: {
+                results: recTitles
+                    .slice(1)
+                    .map((title, i) => rec(101 + i, title)),
+            },
+        });
+        choose('The Matrix', {
+            mode: 'manual',
+            tmdbId: 604,
+            title: 'Matrix Reloaded',
+        });
+        await service.load();
+        expect(getDetailsForMatch).toHaveBeenCalledWith('movie', 604);
+        expect(service.items().map((item) => item.title)).toEqual(
+            recTitles.slice(1)
+        );
+
+        choose('The Matrix', { mode: 'provider' });
+        await service.load();
+        expect(service.items()).toEqual([]);
+        expect(enrichMovie).toHaveBeenCalledTimes(1);
     });
 
     it('hides the rail below the minimum match count without latching', async () => {
@@ -403,7 +450,7 @@ describe('DashboardRecommendationsService', () => {
         expect(hunt?.match.xtreamId).toBe(2012);
     });
 
-    it('excludes a watched Stalker item through its stored original title', async () => {
+    it('excludes a watched item through its stored original title, whatever he chose on its sheet', async () => {
         // Watched entry stored in the original language; the app now
         // requests TMDB in another one, so the candidate is translated.
         enrichMovie.mockResolvedValue({
@@ -435,6 +482,36 @@ describe('DashboardRecommendationsService', () => {
         expect(service.items().map((item) => item.title)).not.toContain(
             'Inception'
         );
+
+        // DEFAUT-VITRINE-CHOIX-TMDB-F2: an Xtream row, its film left to the
+        // provider, then put right by hand.
+        enrichMovie.mockResolvedValue({
+            recommendations: {
+                results: recTitles.map((title, i) => rec(100 + i, title)),
+            },
+        });
+        recentAll = [
+            ...recentVod,
+            {
+                title: 'Origine',
+                original_title: 'Inception',
+                type: 'movie',
+                source: 'xtream',
+            },
+        ];
+        const choices: TmdbMatchChoice[] = [
+            { mode: 'provider' },
+            { mode: 'manual', tmdbId: 604, title: 'Matrix Reloaded' },
+        ];
+        for (const choice of choices) {
+            choose('Origine', choice);
+            TestBed.resetTestingModule();
+            const next = createService();
+            await next.load();
+            expect(next.items().map((item) => item.title)).toEqual(
+                recTitles.slice(1)
+            );
+        }
     });
 
     it('does not let a watched film exclude the same-named show', async () => {
@@ -572,20 +649,30 @@ describe('DashboardRecommendationsService', () => {
             );
         });
 
-        it('stay watched: the rail never recommends them', async () => {
+        it('stay watched: the rail never recommends them, nor one left to its provider, which takes no seed its place', async () => {
             recentVod = [];
             recentAll = [];
-            const service = createService();
-            service.keepAsSeeds([
+            // DEFAUT-VITRINE-CHOIX-TMDB-F2: « Données du fournisseur ».
+            choose('Tenet', { mode: 'provider' });
+            createService().keepAsSeeds([
                 matrix,
                 { title: 'Inception', type: 'movie', viewed_at: '2026-11-17' },
+                { title: 'Heat', type: 'movie', viewed_at: '2026-11-16' },
+                { title: 'Tenet', type: 'movie', viewed_at: '2026-11-19' },
             ]);
+            TestBed.resetTestingModule();
+            const service = createService();
 
             await service.load();
 
             const titles = service.items().map((item) => item.title);
             expect(titles).not.toContain('Inception');
+            expect(titles).not.toContain('Tenet');
             expect(titles).toContain('Interstellar');
+            const looked = enrichMovie.mock.calls.map(
+                ([query]: [{ title: string }]) => query.title
+            );
+            expect(looked).toEqual(['The Matrix', 'Inception', 'Heat']);
         });
 
         it('are three at most, the most recently watched, and a channel is none', () => {
