@@ -1,38 +1,25 @@
 {
- "source": "3cbb396843ba38218c426d46ebf84280f5aacf61",
+ "source": "262fd146663afd1f35b155ebc4de7ed5c14a2ad6",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "jest.json",
+  "ecran.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "pause-place-1",
-    "specs": [
-     "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts"
-    ],
-    "tombe": "writes the second of a pause at once: Aurora may be killed during it",
-    "dit": "la pause attend encore la fermeture (l’app d’avant)"
-   },
-   {
-    "id": "pause-place-2",
-    "specs": [
-     "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts"
-    ],
-    "tombe": "writes the second of a pause at once: Aurora may be killed during it",
-    "dit": "chaque pas fait en pause écrit, sans limite"
-   }
-  ],
-  "formes": [
-   "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts",
-   "libs/portal/shared/util/src/lib/inline-playback-position-writer.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
