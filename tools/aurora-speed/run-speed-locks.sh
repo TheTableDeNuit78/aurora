@@ -56,6 +56,9 @@ arret() {
     case "$a|$b" in
         joue\ *\|joue\ *) ARRET="Hugo joue" ;;
         rien\ *\|rien\ *) ARRET="rien mesuré dans deux parties de suite, l'app ne s'ouvre pas ou la sonde tombe (voir $OUT/*/rien-1.txt)" ;;
+        # each pass played twice, then thrown away: the same waste (window 2's review, 26 Dec 2026)
+        ecran\ *\|ecran\ *) ARRET="écran éteint dans deux parties de suite" ;;
+        internet\ *\|internet\ *) ARRET="internet coupé dans deux parties de suite" ;;
     esac
     [ -n "$ARRET" ]
 }

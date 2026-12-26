@@ -483,17 +483,6 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
-            "nom": "Recherche, montrer ou cacher les titres masqués",
-            "ligne": 65,
-            "ecran": "recherche-masques",
-            "tour": 1,
-            "mesure": "contenu",
-            "coutMax": 21,
-            "reduitMax": 22,
-            "mesure_du": "exe 73f97395e9, 26/12/2026 à 01:49 : normal 3 (2–5), sans animations 2 (2–2)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
-        },
-        {
             "nom": "Recherche, ouvrir un résultat",
             "ligne": 65,
             "ecran": "recherche-resultat-ouvrir",

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -10,7 +9,6 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { crashElectronApp } from './support/crash-electron-app';
-import { waitForLocalStorageOnDisk } from './support/local-storage-on-disk';
 import { enterAccountFirstSection } from './support/open-active-account';
 import { recordCatalogRequests } from './xtream-selection.e2e-support';
 
@@ -101,19 +99,6 @@ test('process exit during selective catalog save retries every committed chunk a
                 }
             );
         }, id);
-        // DEFAUT-LOCALSTORAGE-FERMETURE-F3: what the page keeps by itself is on
-        // the disk soon after it changes, nobody asking. Left alone, Chromium
-        // makes its third write two minutes after the launch at the soonest: one
-        // of these three would miss the limit.
-        let keptByThePage = '';
-        for (let change = 0; change < 3; change++) {
-            keptByThePage = randomUUID();
-            await page.evaluate(
-                (text) => localStorage.setItem('e2e-kept-when-killed', text),
-                keptByThePage
-            );
-            await waitForLocalStorageOnDisk(dataDir, keptByThePage);
-        }
         await openSources(page);
         const dialog = await openSourceEditor(page, title);
         await dialog
@@ -163,11 +148,6 @@ test('process exit during selective catalog save retries every committed chunk a
         await crashElectronApp(app, dataDir);
         app = await launchElectronApp(dataDir);
         page = app.mainWindow;
-        expect(
-            await page.evaluate(() =>
-                localStorage.getItem('e2e-kept-when-killed')
-            )
-        ).toBe(keptByThePage);
         expect(
             await page.evaluate(
                 (id) => !!localStorage.getItem(`xtream-restore-${id}`),

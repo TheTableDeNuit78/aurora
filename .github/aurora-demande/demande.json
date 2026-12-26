@@ -1,0 +1,41 @@
+{
+ "source": "011fc4ba40451dfe401823d2c18452e52f0bc52a",
+ "lots": [
+  "commit",
+  "run-speed-locks.test.cjs",
+  "fausses-github.cjs"
+ ],
+ "base": "a3cd55338c91b0d31ad6a6a6be78d67aa977b46f",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ],
+  "fausses": [
+   {
+    "id": "suite-ecran-1",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "nothing measured in two parts in a row, or he plays: the control stops there and names what it left out; one part alone: the others go on",
+    "dit": "l’écran éteint n’arrête rien"
+   },
+   {
+    "id": "suite-ecran-2",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "nothing measured in two parts in a row, or he plays: the control stops there and names what it left out; one part alone: the others go on",
+    "dit": "Internet coupé n’arrête rien"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/pass.sh",
+   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ]
+ }
+}

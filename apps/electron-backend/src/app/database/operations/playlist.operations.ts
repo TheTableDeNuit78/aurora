@@ -32,7 +32,6 @@ import {
     moveDownloadAddresses,
     readDownloadAccount,
 } from './download-account-address';
-import { keepDownloadPlaces } from './download-place.operations';
 import {
     noteHeardFrenchWrite,
     noteLanguageExceptionsWrite,
@@ -648,15 +647,13 @@ async function deleteCollectedPlaylistRows(
             continue;
         }
         await checkpointOperation(control);
-        const changes = await db.transaction((tx) => {
-            if (stage.table === schema.playbackPositions) {
-                keepDownloadPlaces(db, playlistId);
-            }
-            return tx
-                .delete(stage.table)
-                .where(eq(stage.table.playlistId, playlistId))
-                .run().changes;
-        });
+        const changes = await db.transaction(
+            (tx) =>
+                tx
+                    .delete(stage.table)
+                    .where(eq(stage.table.playlistId, playlistId))
+                    .run().changes
+        );
         // The content cascade has already taken the history of the titles
         // deleted above, and rows added since the count go too: a finished
         // stage reports its whole share, never past 100 % nor stuck below.
@@ -827,7 +824,6 @@ export async function deleteAllPlaylists(
         },
     ] as const;
 
-    keepDownloadPlaces(db);
     let current = 0;
     const total = deleteStages.length;
 
