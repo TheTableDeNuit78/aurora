@@ -1,0 +1,15 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
+index ac36426133..338e1ea2bc 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
+@@ -146,8 +146,8 @@ export class DashboardTrendingService {
+                           matchQueryTitles(entries)
+                       )
+                     : null;
+-            if (matches) {
+-                this.loaded.set({ entries, matches });
++            if (entries.length > 0) {
++                this.loaded.set({ entries, matches: matches ?? [] });
+                 this.loadedRevision = revision;
+                 read = true;
+             }

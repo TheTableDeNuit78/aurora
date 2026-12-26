@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/catalog-title-match.service.ts b/libs/services/src/lib/catalog-title-match.service.ts
+index 5ac1e659ed..9f4b4f7174 100644
+--- a/libs/services/src/lib/catalog-title-match.service.ts
++++ b/libs/services/src/lib/catalog-title-match.service.ts
+@@ -256,7 +256,7 @@ export class CatalogTitleMatchService {
+                 return await local.match(unique);
+             } catch (error) {
+                 console.warn('Title matching on this device failed:', error);
+-                return null;
++                return [];
+             }
+         }
+         const matches: CatalogTitleMatch[] = [];

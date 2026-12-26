@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
+index ac36426133..a45e53e6a6 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
+@@ -134,7 +134,7 @@ export class DashboardTrendingService {
+         if (this.loadedRevision === revision || !this.isAvailable) {
+             return;
+         }
+-        this.loading.set(!retry);
++        this.loading.set(true);
+ 
+         let read = false;
+         try {

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+index bec04a58b7..e8c84c9d95 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+@@ -138,7 +138,7 @@ export function shouldLoadTmdbRail(
+ /** When a rail whose load failed is asked again, the Home still open. */
+ const TMDB_RAIL_RETRY_MS: readonly number[] = [2_000, 10_000, 60_000];
+ /** Then, as long as the device says it has no network. */
+-const TMDB_RAIL_OFFLINE_RETRY_MS = 60_000;
++const TMDB_RAIL_OFFLINE_RETRY_MS = 3_600_000;
+ 
+ /**
+  * A rail's load, asked again by itself when it failed: a connection not back

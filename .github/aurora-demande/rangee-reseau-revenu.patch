@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+index bec04a58b7..66fb719ea9 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+@@ -172,7 +172,7 @@ function injectTmdbRailLoad(load: LoadTmdbRail): () => void {
+         clearTimeout(timer);
+     });
+     effect(() => {
+-        if (!network.online() || !failed) return;
++        if (!network.online() || !failed || tries > 0) return;
+         tries = 0;
+         untracked(() => void ask(true));
+     });

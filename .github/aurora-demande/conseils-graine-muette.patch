@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+index bbeaf9e2b4..4b32ea484d 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+@@ -268,7 +268,7 @@ export class DashboardRecommendationsService {
+                 // hold the others, so it is no verdict either.
+                 read =
+                     matched.length >= MIN_RECOMMENDATION_MATCHES ||
+-                    perSeed.every((seed) => seed.resolved);
++                    perSeed.length > 0;
+                 if (matched.length >= MIN_RECOMMENDATION_MATCHES) {
+                     this.loaded.set(load);
+                     this.seedOrder.set(perSeed.map((seed) => seed.seedTitle));

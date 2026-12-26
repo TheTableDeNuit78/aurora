@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+index bbeaf9e2b4..a7a31f5be9 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
+@@ -185,7 +185,7 @@ export class DashboardRecommendationsService {
+             // a seed/exclusion set that just went stale. Who asks now (the
+             // Home left, then opened again) gets that run's answer.
+             this.rerunQueued = true;
+-            return this.running;
++            return Promise.resolve();
+         }
+         this.running = this.loadUntilCurrent(retry);
+         return this.running;

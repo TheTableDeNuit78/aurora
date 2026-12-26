@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+index bec04a58b7..72b62bcf46 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+@@ -162,7 +162,7 @@ function injectTmdbRailLoad(load: LoadTmdbRail): () => void {
+         const wait =
+             TMDB_RAIL_RETRY_MS[tries] ??
+             (online ? undefined : TMDB_RAIL_OFFLINE_RETRY_MS);
+-        if (wait === undefined) return;
++        if (wait === undefined || wait > 0) return;
+         tries++;
+         clearTimeout(timer);
+         timer = setTimeout(() => void ask(true), wait);
