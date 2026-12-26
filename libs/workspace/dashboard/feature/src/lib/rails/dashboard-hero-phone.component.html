@@ -86,6 +86,7 @@
                             prefetched.emit({
                                 link: primary.link,
                                 urgent: $event.urgent,
+                                plays: playsTitle(primary) && !$event.still,
                             })
                         "
                     >

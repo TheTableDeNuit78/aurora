@@ -352,5 +352,49 @@ test.describe('@telephone le grand titre sur le PC', () => {
         ).toHaveCount(1);
         await expect(page.locator('lib-dashboard-hero-phone')).toHaveCount(0);
         await expect(page.locator('.hero-phone__card')).toHaveCount(0);
+
+        // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5 : la souris posée sur
+        // « Lire », sans clic, demande déjà combien de places prend le compte ;
+        // sa fiche, qui lance en arrivant, n'attend plus la réponse.
+        const places: string[] = [];
+        page.on('request', (demande) => {
+            const adresse = new URL(demande.url());
+            if (
+                adresse.pathname.endsWith('/xtream') &&
+                adresse.searchParams.get('action') === 'get_account_info'
+            )
+                places.push(adresse.href);
+        });
+        const vitrine = page.locator('lib-dashboard-hero');
+        const lire = vitrine.getByTestId('dashboard-hero-primary-action');
+        await expect(lire).toContainText('Lire');
+        await lire.hover();
+        await expect.poll(() => places.length).toBe(1);
+
+        // La vitrine tourne toutes les 6 s, même sous une souris laissée là,
+        // et la réponse ne vaut que 10 s : le « Lire » du titre suivant arrive
+        // sous la souris, qui n'a pas bougé, et rien ne se redemande.
+        const premier = (await lire.getAttribute('href')) ?? '';
+        await page.evaluate(() => {
+            const vraie = Date.now.bind(Date);
+            Date.now = () => vraie() + 11_000;
+        });
+        await vitrine
+            .locator('[data-test-id="dashboard-hero-dot"]:not([aria-current])')
+            .last()
+            .evaluate((bouton: HTMLElement) => bouton.click());
+        await expect(lire).not.toHaveAttribute('href', premier);
+        await expect(lire).toContainText('Lire');
+        await expect
+            .poll(() => lire.evaluate((bouton) => bouton.matches(':hover')))
+            .toBe(true);
+        // eslint-disable-next-line playwright/no-wait-for-timeout -- la souris posée 0,15 s demande : le temps de voir qu'elle ne l'a pas fait
+        await page.waitForTimeout(600);
+        expect(places).toHaveLength(1);
+
+        // Appuyé, « Lire » redemande : la réponse d'avant était bien trop vieille.
+        await page.mouse.down();
+        await expect.poll(() => places.length).toBe(2);
+        await expect(page).toHaveURL(/\/workspace\/dashboard$/);
     });
 });

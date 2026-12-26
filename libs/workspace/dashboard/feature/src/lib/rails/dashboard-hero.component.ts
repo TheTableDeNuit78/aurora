@@ -15,6 +15,7 @@ import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+    PORTAL_PLACE_AHEAD,
     PORTAL_SHEET_PREFETCH,
     sheetTargetOfLink,
 } from '@iptvnator/portal/shared/util';
@@ -28,6 +29,7 @@ import {
     touchPhone,
     WorkspaceBarOverlayService,
 } from '@iptvnator/workspace/shell/util';
+import { playsTitle } from './dashboard-hero-actions';
 import {
     isOnArt,
     sharpPosterUrl,
@@ -131,15 +133,23 @@ export class DashboardHeroComponent {
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
         optional: true,
     });
+    private readonly askPlace = inject(PORTAL_PLACE_AHEAD, { optional: true });
+    readonly playsTitle = playsTitle;
 
     /**
      * C145 d2: the sheet a button of the showcase opens — every one opens
      * the title's sheet, « Lire » plays it there — asked ahead once the
-     * pointer rests on it (`urgent` once pressed).
+     * pointer rests on it (`urgent` once pressed); for one that `plays`,
+     * the places of its account too.
      */
-    prefetchLink(link: readonly string[], urgent: boolean): void {
-        const target = this.sheetPrefetch && sheetTargetOfLink(link);
+    prefetchLink(
+        link: readonly string[],
+        urgent: boolean,
+        plays?: boolean
+    ): void {
+        const target = sheetTargetOfLink(link);
         if (target) this.sheetPrefetch?.prefetch(target, urgent);
+        if (plays && target?.playlistId) this.askPlace?.(target.playlistId);
     }
 
     /**

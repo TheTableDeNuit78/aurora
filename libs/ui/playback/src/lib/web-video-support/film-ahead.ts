@@ -75,7 +75,6 @@ export class FilmAhead {
 
     /** The film of this click, asked before anything is drawn. */
     ask(playback: ResolvedPortalPlayback): void {
-        if ((globalThis as { __f5f?: number }).__f5f === 0) return;
         const { streamUrl: url, startTime: start = 0 } = playback;
         // Clicked twice while its player loads: on its way already.
         if (this.asked?.url === url && this.asked.start === start) return;

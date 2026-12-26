@@ -15,6 +15,7 @@ import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
+import { playsTitle } from './dashboard-hero-actions';
 import { heroPhoneIndexAt, heroPhonePill } from './dashboard-hero-phone.utils';
 import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
@@ -26,6 +27,8 @@ const SCROLL_REST_MS = 120;
 export interface DashboardHeroPhonePrefetch {
     readonly link: readonly string[];
     readonly urgent: boolean;
+    /** Its touch starts the title (« Lire »), never its page alone. */
+    readonly plays?: boolean;
 }
 
 /**
@@ -74,6 +77,7 @@ export class DashboardHeroPhoneComponent {
     readonly prefetched = output<DashboardHeroPhonePrefetch>();
 
     readonly pillOf = heroPhonePill;
+    readonly playsTitle = playsTitle;
 
     /**
      * The shown title's bar is filled, running or standing still. About to

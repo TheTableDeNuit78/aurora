@@ -33,7 +33,9 @@
                 (rotationEnded)="onRotationTick()"
                 (favoriteToggled)="presenter.toggleFavorite($event)"
                 (imageFailed)="presenter.markImageFailed($event)"
-                (prefetched)="prefetchLink($event.link, $event.urgent)"
+                (prefetched)="
+                    prefetchLink($event.link, $event.urgent, $event.plays)
+                "
             />
         } @else {
             <!-- Every slide's backdrop stays mounted so switching crossfades
@@ -382,7 +384,11 @@
                             [state]="primary.state ?? {}"
                             appSheetPrefetch
                             (sheetPrefetch)="
-                                prefetchLink(primary.link, $event.urgent)
+                                prefetchLink(
+                                    primary.link,
+                                    $event.urgent,
+                                    playsTitle(primary) && !$event.still
+                                )
                             "
                         >
                             <mat-icon

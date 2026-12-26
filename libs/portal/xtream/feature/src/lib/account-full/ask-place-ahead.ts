@@ -3,9 +3,13 @@ import {
     effect,
     ElementRef,
     inject,
+    type Injector,
     type Signal,
     untracked,
 } from '@angular/core';
+import { PHONE_CALM } from '@iptvnator/services';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { toXtreamPlaylistData } from '../xtream-route-playlist';
 import {
     AccountFullCheckService,
     type AccountFullPlaylist,
@@ -64,4 +68,20 @@ export function askPlaceAhead(place: PagePlace): void {
         page.removeEventListener('pointerover', reached);
         page.removeEventListener('focusin', reached);
     });
+}
+
+/**
+ * 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: the same for a button that starts
+ * a title from outside its fiche (`PORTAL_PLACE_AHEAD`). As for the fiche it
+ * prepares, a phone hot or short of battery asks nothing before the click.
+ */
+export function askPlaceAheadOf(
+    injector: Injector,
+    playlist: PlaylistMeta | undefined
+): void {
+    if ((globalThis as { __f5p?: number }).__f5p === 0) return;
+    if (injector.get(PHONE_CALM)()) return;
+    injector
+        .get(AccountFullCheckService)
+        .askAhead(toXtreamPlaylistData(playlist ?? null));
 }

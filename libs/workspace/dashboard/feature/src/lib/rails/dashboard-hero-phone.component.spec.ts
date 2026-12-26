@@ -153,6 +153,22 @@ describe('DashboardHeroPhoneComponent', () => {
         expect(navigate.mock.calls[0][1]).toMatchObject({
             state: { fav: true },
         });
+
+        // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: its button alone says
+        // that it starts the title.
+        const asked = jest.fn();
+        fixture.componentInstance.prefetched.subscribe(asked);
+        for (const selector of ['.hero-phone__open', '.hero-phone__primary'])
+            cards[0].querySelector(selector)?.dispatchEvent(
+                Object.assign(new Event('pointerdown'), {
+                    button: 0,
+                    isPrimary: true,
+                })
+            );
+        expect(asked.mock.calls.map(([{ plays }]) => plays)).toEqual([
+            undefined,
+            true,
+        ]);
     });
 
     it('finds the card whose left edge is nearest to where the track rests', () => {

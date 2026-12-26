@@ -14,13 +14,17 @@ import {
 // UNE MESURE JETABLE, jamais commitée (la 5, 26 déc. 2026) : lancer un film à
 // froid, une page neuve par lancement, depuis la vitrine de l'Accueil et depuis
 // sa fiche. Quand la vidéo est-elle demandée, et quand son image vient-elle ?
-const FACONS = ['demandé par le lecteur', 'demandé avant son lecteur'];
-const DEPUIS = ['la vitrine', 'la fiche'] as const;
-const CAS = [
-    { nom: 'film', dev: true },
-    { nom: 'film-sans-dev', dev: false },
-];
-const CHACUN = 7;
+const FACONS = ['la place demandée au clic', 'la place demandée au survol'];
+// « la fiche » est ôtée : l'adresse où finit une fiche ouverte par la vitrine
+// (/workspace/global-favorites) ne la rouvre pas, 60 s perdues à chaque tour.
+const DEPUIS = ['la vitrine'] as const;
+// À 11:19 les deux cas, sept tours chacun, ont été coupés à 15 min chacun : un
+// seul cas, le plus proche de l'exe, et un temps compté.
+const CAS = [{ nom: 'film-sans-dev', dev: false }];
+const CHACUN = 9;
+/** Plus aucun tour neuf (deux lancements) après ce temps ; quatre au moins. */
+const ASSEZ = 510_000;
+const AU_MOINS = 4;
 // Chaque réponse du film attend, comme chez un fournisseur loin d'ici : à 15 ms,
 // la page qui se dessine cache ce que la demande gagne (la 4, 10:46).
 const LOIN = 150;
@@ -42,8 +46,8 @@ const milieu = (l: number[]) =>
 
 /** Dans la page : prête à dater, en ms après le clic, chaque étape du film. */
 function armer(facon: number): void {
-    const g = globalThis as { __f5f?: number; __f5r?: Promise<Releve> };
-    g.__f5f = facon;
+    const g = globalThis as { __f5p?: number; __f5r?: Promise<Releve> };
+    g.__f5p = facon;
     performance.clearResourceTimings();
     performance.setResourceTimingBufferSize(2000);
     g.__f5r = new Promise<Releve>((fin, rate) => {
@@ -133,6 +137,9 @@ async function lancer(
     bouton: Locator,
     facon: number
 ): Promise<Releve> {
+    await page.evaluate((f) => {
+        (globalThis as { __f5p?: number }).__f5p = f;
+    }, facon);
     await bouton.hover();
     await pause(700);
     await page.evaluate(armer, facon);
@@ -313,6 +320,14 @@ for (const { nom, dev } of CAS)
                 await route.fallback();
             }
         );
+        // Ses places, comme chez un fournisseur loin d'ici.
+        await page.route('**/localhost:3000/xtream**', async (route) => {
+            const action = new URL(route.request().url()).searchParams.get(
+                'action'
+            );
+            if (action === 'get_account_info') await pause(LOIN);
+            await route.fallback();
+        });
         await addXtreamPortal(page, COMPTE);
 
         // Quatre films en favoris : sans eux, l'Accueil n'a pas de vitrine (la
@@ -391,8 +406,14 @@ for (const { nom, dev } of CAS)
             // Le premier, pas compté : il donne l'adresse de la fiche.
             await lancer(page, await neuve(0), 1);
             fiche = page.url();
-            for (let i = 0; i < CHACUN; i++)
-                for (let k = 0; k < 2 * FACONS.length; k++) {
+            const debut = Date.now();
+            let tours = 0;
+            for (
+                let i = 0;
+                i < CHACUN && Date.now() - debut < ASSEZ;
+                i++, tours++
+            )
+                for (let k = 0; k < DEPUIS.length * FACONS.length; k++) {
                     const d = k >> 1;
                     const v = (i + k) % FACONS.length;
                     try {
@@ -413,7 +434,7 @@ for (const { nom, dev } of CAS)
                 ).padEnd(26);
             lignes.push(
                 `=== UN FILM À FROID, ${nom}, une page neuve par lancement, le fournisseur à ${LOIN} ms ; ms après le clic : milieu, le plus court, le plus long ; ${FACONS.join(' | ')}`,
-                `la fiche : ${new URL(fiche).pathname}`
+                `la fiche : ${new URL(fiche).pathname} ; ${tours} tours, ${((Date.now() - debut) / 1000 / FACONS.length / Math.max(1, tours)).toFixed(1)} s par lancement`
             );
             DEPUIS.forEach((d, rang) => {
                 const par = releves[rang];
@@ -444,8 +465,9 @@ for (const { nom, dev } of CAS)
                     ...(await trace(page, await neuve(0), v))
                 );
             expect(rates).toEqual([]);
+            expect(tours).toBeGreaterThanOrEqual(AU_MOINS);
             expect(releves.map((d) => d.map((x) => x.length))).toEqual(
-                DEPUIS.map(() => FACONS.map(() => CHACUN))
+                DEPUIS.map(() => FACONS.map(() => tours))
             );
         } finally {
             lignes.push(...rates.map((x) => `RATÉ : ${x}`));
