@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
+index 16d2c99..aacd8e7 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
+@@ -13,7 +13,7 @@
+ // (DEFAUT-CHAINE-COUPEE-ARRETER-SUR-PAUSE-F8). A mini-player, its round alone,
+ // raises nothing.
+ :host(.web-player-reconnecting--channel) {
+-    --raise: var(--player-reconnecting-raise, min(0px, 50% - 230px));
++    --raise: 0px;
+ }
+ 
+ // The shared controls' round (`.player-controls__waiting`), at its place. A

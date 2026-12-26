@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index e0a161ae3..ecaf62c51 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -264,7 +264,6 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+     // a cut its round alone.
+     #{$mini} > app-web-player-view {
+         --player-reconnecting-words: none;
+-        --player-reconnecting-raise: 0px;
+ 
+         display: block;
+         width: 100%;

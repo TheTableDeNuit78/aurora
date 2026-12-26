@@ -1,250 +1,178 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts
-index 500457cd6..f6d2f884a 100644
---- a/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts
-@@ -66,15 +66,6 @@ const streamOf = (video: Locator) =>
- /** What the player shows on the picture for a key: « 95% » for the volume. */
- const shown = (page: Page) => page.locator('.player-controls__feedback span');
+diff --git a/apps/web-e2e/src/hls-live-recovery.e2e.ts b/apps/web-e2e/src/hls-live-recovery.e2e.ts
+index 8f8c4b835..16d74ac84 100644
+--- a/apps/web-e2e/src/hls-live-recovery.e2e.ts
++++ b/apps/web-e2e/src/hls-live-recovery.e2e.ts
+@@ -371,41 +371,6 @@ test('@web a live channel whose playlist is refused: for a few seconds while it
+         expect(said, 'the channel says it is down').toBe(true);
+         await expect(cut).toContainText('La chaîne est coupée, je réessaie');
  
--/** What the list of channels draws for the keyboard: its ring, twice. */
--const listRing = (page: Page) =>
--    page.locator('#live-channels').evaluate((list) => ({
--        focused: list.matches(':focus-visible'),
--        outline: getComputedStyle(list).outlineStyle,
--        frame: getComputedStyle(list.parentElement as Element, '::after')
--            .outlineStyle,
--    }));
+-        // DEFAUT-CHAINE-COUPEE-ARRETER-SUR-PAUSE-F8: in a low player, the
+-        // round and the words go up and leave « Arrêter » its room (12px
+-        // under them, 34px tall) over the dock; in a tall one, nothing moves.
+-        const size = page.viewportSize();
+-        const places = () =>
+-            cut.evaluate((panel) => {
+-                const box = (selector: string) =>
+-                    (
+-                        document.querySelector(selector) as Element
+-                    ).getBoundingClientRect();
+-                const player = panel.getBoundingClientRect();
+-                const round = box('.web-player-reconnecting__round');
+-                const words = box('.web-player-reconnecting__text');
+-                return {
+-                    height: player.height,
+-                    aboveRound: round.top - player.top,
+-                    offMiddle: Math.round(
+-                        round.top + round.bottom - player.top - player.bottom
+-                    ),
+-                    underRound: Math.round(words.top - round.bottom),
+-                    underWords: box('.player-controls__bar').top - words.bottom,
+-                };
+-            });
+-        const tall = await places();
+-        expect(tall).toMatchObject({ offMiddle: 0, underRound: 16 });
+-        await page.setViewportSize({ width: 1264, height: 400 });
+-        await expect
+-            .poll(async () => (await places()).height)
+-            .toBeLessThan(330);
+-        const low = await places();
+-        expect(low.underRound).toBe(16);
+-        expect(low.aboveRound).toBeGreaterThanOrEqual(4);
+-        expect(low.underWords).toBeGreaterThanOrEqual(46);
+-        if (size) await page.setViewportSize(size);
 -
- const inFullscreen = (page: Page) =>
-     page.evaluate(() => document.fullscreenElement !== null);
+         // Its engine's thirty tries last over 3 min: only for the pictures.
+         if (process.env['CAPTURE_DIR']) {
+             test.setTimeout(1_080_000);
+@@ -418,14 +383,10 @@ test('@web a live channel whose playlist is refused: for a few seconds while it
+             await expect(back).toHaveCount(1);
+             await expect(back).toBeHidden();
+             await pictureForCase(page, 'IDEE-46-chaine-attendue');
++            const size = page.viewportSize();
+             await page.setViewportSize({ width: 390, height: 844 });
+             await pictureForCase(page, 'IDEE-46-chaine-attendue-telephone');
+             await expect(stop).toBeInViewport({ ratio: 1 });
+-            await page.setViewportSize({ width: 1264, height: 400 });
+-            await pictureForCase(
+-                page,
+-                'DEFAUT-CHAINE-COUPEE-ARRETER-SUR-PAUSE-F8'
+-            );
+             if (size) await page.setViewportSize(size);
+         }
  
-@@ -222,23 +213,6 @@ test.describe('Aurora: the player of Direct (C151, ideas 34 and 10)', () => {
-                 await expect(playingTitle(page)).toHaveText('FR - TF1 FHD', {
-                     timeout: 30_000,
-                 });
--                await page.screenshot({
--                    path: testInfo.outputPath('liste-apres-retour.png'),
--                });
--                // DEFAUT-LISTE-CADRE-MAUVE-APRES-RETOUR-F8: the list clicked
--                // into keeps the keyboard, and ⌫ ringed the whole of it. Its
--                // own keys still do.
--                await expect
--                    .poll(() => listRing(page))
--                    .toEqual({ focused: true, outline: 'none', frame: 'none' });
--                await page.keyboard.press('ArrowDown');
--                await expect
--                    .poll(() => listRing(page))
--                    .toEqual({
--                        focused: true,
--                        outline: 'solid',
--                        frame: 'solid',
--                    });
-                 await page.keyboard.press('Backspace');
-                 await expect(playingTitle(page)).toHaveText('FR - FRANCE 2', {
-                     timeout: 30_000,
-diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index 9e72311af..b3d14ded0 100644
---- a/apps/web/src/styles.scss
-+++ b/apps/web/src/styles.scss
-@@ -550,12 +550,6 @@ body.dark-theme {
-     @include focus-ring.focus-ring-declarations($offset: -2px);
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts
+index df8af3b57..d16dcd36d 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts
+@@ -330,10 +330,9 @@ describe('a channel or a film cut while it plays: its sheets (IDEE-46)', () => {
+                 '.live-player-phone.player-shell--phone.live-player-phone--mini > app-web-player-view',
+         };
+         for (const [sheet, picture] of Object.entries(MINIS)) {
+-            const mini = bodyOf(rulesOf(sheet), picture);
+-            expect(mini).toContain('--player-reconnecting-words: none;');
+-            // Raised as in a low player, its round would leave the picture.
+-            expect(mini).toContain('--player-reconnecting-raise: 0px;');
++            expect(bodyOf(rulesOf(sheet), picture)).toContain(
++                '--player-reconnecting-words: none;'
++            );
+         }
+         const cut = rulesOf(
+             'web-player-view/web-player-reconnecting.component.scss'
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index e0a161ae3..ecaf62c51 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -264,7 +264,6 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+     // a cut its round alone.
+     #{$mini} > app-web-player-view {
+         --player-reconnecting-words: none;
+-        --player-reconnecting-raise: 0px;
+ 
+         display: block;
+         width: 100%;
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/_mini-desktop-box.scss b/libs/ui/playback/src/lib/portal-inline-player/_mini-desktop-box.scss
+index 2225c5cf9..529ddb4bf 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/_mini-desktop-box.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/_mini-desktop-box.scss
+@@ -48,7 +48,6 @@ $row: 56px;
+ @mixin picture {
+     --player-captions-floor: 74px;
+     --player-reconnecting-words: none;
+-    --player-reconnecting-raise: 0px;
+ 
+     position: absolute;
+     inset: 0 0 $row 0;
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss
+index fb3dcb7df..572f97b7d 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss
+@@ -24,7 +24,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+     // a cut its round alone.
+     :host(.portal-inline-player--mini) .player-shell__viewport {
+         --player-reconnecting-words: none;
+-        --player-reconnecting-raise: 0px;
+ 
+         pointer-events: none;
+     }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
+index 16d2c9955..0767ba084 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
+@@ -7,21 +7,12 @@
+     pointer-events: none;
  }
  
--// Clicked into, not reached by a key: no ring at a key that is not the
--// list's own, ⌫ for the previous channel (`channel-scroll-focus.directive.ts`).
--.channel-scroll-focus--pointer:focus-visible {
--    outline: none;
+-// « Arrêter » ends 118px under the middle: in a low player (a small window, a
+-// phone turned) it fell on the dock's own buttons. The three go up together,
+-// from the first word on, to leave the dock its 104px and 8 more
+-// (DEFAUT-CHAINE-COUPEE-ARRETER-SUR-PAUSE-F8). A mini-player, its round alone,
+-// raises nothing.
+-:host(.web-player-reconnecting--channel) {
+-    --raise: var(--player-reconnecting-raise, min(0px, 50% - 230px));
 -}
 -
- // That outline is painted under whatever the rows put on a layer: the whole of
- // a virtual list (its wrapper is positioned), the channel that plays and the
- // logos elsewhere. The box around the list draws the same ring over them, at
-@@ -583,12 +577,6 @@ body.dark-theme {
-         pointer-events: none;
-         @include focus-ring.focus-ring-declarations($offset: -2px);
-     }
--
--    .channel-scroll-frame:has(
--            > .channel-scroll-focus--pointer:focus-visible
--        )::after {
--        outline: none;
--    }
- }
+ // The shared controls' round (`.player-controls__waiting`), at its place. A
+ // mini-player shows it alone (`--player-reconnecting-words: none`): the words
+ // fell on its title, « Arrêter » out of its picture.
+ .web-player-reconnecting__round {
+     position: absolute;
+-    inset: calc(2 * var(--raise, 0px)) 0 0;
++    inset: 0;
+     margin: auto;
+     border-radius: 50%;
+     background: rgba(0, 0, 0, 0.55);
+@@ -31,7 +22,7 @@
+ .web-player-reconnecting__text {
+     display: var(--player-reconnecting-words, block);
+     position: absolute;
+-    top: calc(50% + 40px + var(--raise, 0px));
++    top: calc(50% + 40px);
+     left: 50%;
+     margin: 0;
+     padding: 6px 14px;
+@@ -51,7 +42,7 @@
  
- // When Windows turns its animations off (prefers-reduced-motion), nothing in
-diff --git a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts
-index 7fb723d99..01fb98254 100644
---- a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts
-+++ b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts
-@@ -58,23 +58,6 @@ describe('Channel scroll focus', () => {
-         element.dispatchEvent(event);
-         return event;
-     };
--    const matches = Element.prototype.matches;
--    /** Chromium's: any focus shows as the keyboard's once a key came last. */
--    const lastInput = (input: 'key' | 'press') =>
--        jest.spyOn(Element.prototype, 'matches').mockImplementation(function (
--            this: Element,
--            selector: string
--        ) {
--            return selector === ':focus-visible'
--                ? input === 'key' && this === document.activeElement
--                : matches.call(this, selector);
--        });
--    const ringed = (list: HTMLElement, shown: ComponentFixture<unknown>) => {
--        shown.detectChanges();
--        return !list.classList.contains('channel-scroll-focus--pointer');
--    };
--
--    afterEach(() => jest.restoreAllMocks());
- 
-     beforeEach(() => {
-         fixture = TestBed.createComponent(Host);
-@@ -127,15 +110,11 @@ describe('Channel scroll focus', () => {
-             list.detectChanges();
-             const owner: HTMLElement = list.nativeElement.firstElementChild;
-             const row = owner.querySelector('.channel-list-item')!;
--            lastInput('press');
-             row.querySelector<HTMLElement>('.favorite-button')!.focus();
--            lastInput('key');
-             row.remove();
-             if (fate !== 'dropped') owner.append(row);
-             await new Promise((resolve) => setTimeout(resolve));
-             expect(document.activeElement).toBe(owner);
--            // Pressed, not reached by a key: the list it leaves is not ringed.
--            expect(ringed(owner, list)).toBe(false);
-         }
-     );
- 
-@@ -174,11 +153,9 @@ describe('Channel scroll focus', () => {
-         const click = jest.fn();
-         pane.addEventListener('click', click);
-         pane.scrollTop = 400;
--        lastInput('key');
-         category.focus();
-         expect(key(category, 'ArrowRight').defaultPrevented).toBe(true);
-         expect(document.activeElement).toBe(pane);
--        expect(ringed(pane, fixture)).toBe(true);
-         expect(pane.scrollTop).toBe(400);
-         expect(key(pane, 'ArrowLeft').defaultPrevented).toBe(true);
-         expect(document.activeElement).toBe(category);
-@@ -206,27 +183,12 @@ describe('Channel scroll focus', () => {
-         expect(document.activeElement).toBe(category);
-     });
- 
--    // The ring: DEFAUT-LISTE-CADRE-MAUVE-APRES-RETOUR-F8.
--    it('keeps pointer selection in the scroll owner, ringed by its own keys only, but preserves keyboard activation and row actions', () => {
--        const press = () =>
--            action.dispatchEvent(
--                new MouseEvent('click', { bubbles: true, detail: 1 })
--            );
--        lastInput('press');
-+    it('keeps pointer selection in the scroll owner but preserves keyboard activation and row actions', () => {
-         action.focus();
--        press();
-+        action.dispatchEvent(
-+            new MouseEvent('click', { bubbles: true, detail: 1 })
-+        );
-         expect(document.activeElement).toBe(pane);
--        lastInput('key');
--        key(pane, 'Backspace');
--        expect(ringed(pane, fixture)).toBe(false);
--        // The window left, then back: the list hears its focus again.
--        pane.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
--        pane.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
--        expect(ringed(pane, fixture)).toBe(false);
--        key(pane, 'ArrowDown');
--        expect(ringed(pane, fixture)).toBe(true);
--        press();
--        expect(ringed(pane, fixture)).toBe(false);
-         action.focus();
-         action.click();
-         expect(document.activeElement).toBe(action);
-diff --git a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
-index 5d03d45a5..82ed1237a 100644
---- a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
-+++ b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
-@@ -1,11 +1,5 @@
- import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
--import {
--    DestroyRef,
--    Directive,
--    ElementRef,
--    inject,
--    signal,
--} from '@angular/core';
-+import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
- import { keepScrollThroughDetour } from './detour-scroll';
- 
- const HIDDEN_PANE = '[inert], .sidebar-collapsed, .context-panel--collapsed';
-@@ -85,7 +79,6 @@ export function focusLiveChannels(event: KeyboardEvent): void {
-         tabindex: '0',
-         role: 'region',
-         class: 'channel-scroll-focus',
--        '[class.channel-scroll-focus--pointer]': 'pointerFocus()',
-         '(click)': 'onClick($event)',
-         '(keydown)': 'onKeydown($event)',
-         '(focusin)': 'onFocusIn($event)',
-@@ -99,15 +92,6 @@ export class ChannelScrollFocusDirective {
-         index: number;
-         main: HTMLElement | null;
-     } | null = null;
--    /**
--     * The focus in the list came from a press. The list keeps it for its
--     * arrows, and at the next key, whichever (⌫, M), Chromium would ring the
--     * whole list: only a key of the list itself does
--     * (DEFAUT-LISTE-CADRE-MAUVE-APRES-RETOUR-F8; #2170 for a sheet).
--     */
--    protected readonly pointerFocus = signal(false);
--    /** The window comes back, or a lost row hands its focus on: as before. */
--    private keepsVerdict = false;
-     /** Null for the lists that draw every row (Favorites, Stalker). */
-     private readonly rows = inject(CdkVirtualScrollViewport, {
-         optional: true,
-@@ -145,10 +129,6 @@ export class ChannelScrollFocusDirective {
- 
-     onFocusIn(event: FocusEvent): void {
-         const element = event.target as HTMLElement;
--        if (!this.keepsVerdict) {
--            this.pointerFocus.set(!element.matches(':focus-visible'));
--        }
--        this.keepsVerdict = false;
-         const row = element.closest('.channel-list-item');
-         this.focused = row
-             ? {
-@@ -164,8 +144,6 @@ export class ChannelScrollFocusDirective {
-     }
- 
-     onFocusOut(event: FocusEvent): void {
--        // Still the active element: the window lost the focus, not the list.
--        this.keepsVerdict = event.target === document.activeElement;
-         if (
-             event.relatedTarget instanceof Node &&
-             !this.host.nativeElement.contains(event.relatedTarget)
-@@ -191,9 +169,7 @@ export class ChannelScrollFocusDirective {
-         if (document.activeElement !== document.body) return;
-         const pane = this.host.nativeElement;
-         if (pane.isConnected && !pane.closest(HIDDEN_PANE)) {
--            this.keepsVerdict = true;
-             this.successorOf(saved).focus({ preventScroll: true });
--            this.keepsVerdict = false;
-         } else if (saved.main?.isConnected && !saved.main.closest('[inert]')) {
-             saved.main.focus({ preventScroll: true });
-         }
-@@ -222,8 +198,6 @@ export class ChannelScrollFocusDirective {
-         )
-             return;
-         this.host.nativeElement.focus({ preventScroll: true });
--        // Already focused, it hears no focus event.
--        this.pointerFocus.set(true);
-     }
- 
-     onKeydown(event: KeyboardEvent): void {
-@@ -253,7 +227,6 @@ export class ChannelScrollFocusDirective {
-             // PageUp/PageDown and Shift+Space. Only silence global player keys.
-             event.stopPropagation();
-             pane.focus({ preventScroll: true });
--            this.pointerFocus.set(false);
-         }
-     }
- }
+     display: var(--player-reconnecting-words, block);
+     position: absolute;
+-    top: calc(50% + 84px + var(--raise, 0px));
++    top: calc(50% + 84px);
+     left: 50%;
+     padding: 6px 18px;
+     border: 1px solid rgba(255, 255, 255, 0.4);
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts
+index 83cc0f53d..ae9d3f362 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts
+@@ -46,11 +46,7 @@ import { TranslateModule } from '@ngx-translate/core';
+     styleUrl: './web-player-reconnecting.component.scss',
+     changeDetection: ChangeDetectionStrategy.OnPush,
+     imports: [MatProgressSpinnerModule, TranslateModule],
+-    host: {
+-        role: 'status',
+-        'data-test-id': 'player-reconnecting',
+-        '[class.web-player-reconnecting--channel]': 'channelDown()',
+-    },
++    host: { role: 'status', 'data-test-id': 'player-reconnecting' },
+ })
+ export class WebPlayerReconnectingComponent {
+     /** A channel, not a film: its own words. */
