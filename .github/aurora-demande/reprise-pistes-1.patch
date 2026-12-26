@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts
+index 5cbe4ff5a..8af8c528a 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts
+@@ -174,7 +174,7 @@ export class RelayFilmMemory {
+     /** The listing of a film relayed before, its two ends back in memory. */
+     async recall(url: string): Promise<AudioRelayInspection | null> {
+         const film = await this.films?.read(url);
+-        if (!film || !this.sources) return null;
++        if (!film || !this.sources || film.ends) return null;
+         this.sources.restore(url, film.ends);
+         return film.inspection;
+     }
