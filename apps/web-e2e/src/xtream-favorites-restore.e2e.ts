@@ -53,6 +53,26 @@ async function freshPortal(page: Page, playlistPath: string): Promise<void> {
     await expect(page.locator('.category-item').first()).toBeVisible();
 }
 
+/** The star answers at the click; its write follows. A page left in between
+ * keeps the favorites of before the click. */
+async function savedFavorites(
+    page: Page,
+    playlistId: string,
+    count: number
+): Promise<void> {
+    await expect
+        .poll(() =>
+            page.evaluate(
+                (id) =>
+                    JSON.parse(
+                        localStorage.getItem('xtream-favorites') ?? '{}'
+                    )[id]?.length,
+                playlistId
+            )
+        )
+        .toBe(count);
+}
+
 test('@xtream @collections a replaced provider entry never takes the place of the saved one: from Recent, unwatched, by its detail, and listed in two categories', async ({
     page,
     request,
@@ -142,6 +162,7 @@ test('@xtream @collections a replaced provider entry never takes the place of th
         await original.hover();
         await original.locator('.favorite-button').click();
         await expect(original).toHaveCount(0);
+        await savedFavorites(page, playlistId, 0);
         await page.goto('/workspace/global-recent');
         await page.reload();
         await showRecentKind(page, 'live');
@@ -149,6 +170,7 @@ test('@xtream @collections a replaced provider entry never takes the place of th
         await recent.hover();
         await heart.click();
         await expect(heart).toHaveAttribute('aria-pressed', 'true');
+        await savedFavorites(page, playlistId, 1);
         await page.goto('/workspace/global-favorites');
         await page.locator('.fav-pill[data-pill="live"]').click();
         await expect(
@@ -230,6 +252,7 @@ test('@xtream @collections a replaced provider entry never takes the place of th
         await original.hover();
         await original.locator('.favorite-button').click();
         await expect(original).toHaveCount(0);
+        await savedFavorites(page, playlistId, 0);
         await page.goto(`${playlistPath}/live`);
         await page
             .locator(`[data-category-id="${channel.category_id}"]`)
@@ -245,6 +268,7 @@ test('@xtream @collections a replaced provider entry never takes the place of th
         await expect(star).toHaveAttribute('aria-pressed', 'false');
         await star.click();
         await expect(star).toHaveAttribute('aria-pressed', 'true');
+        await savedFavorites(page, playlistId, 1);
         const replacement = page
             .locator('app-channel-list-item')
             .filter({ hasText: 'Unwatched replacement channel' });
@@ -467,10 +491,11 @@ test('@xtream @collections a replaced provider entry never takes the place of th
             page.getByText('Duplicate category listing', { exact: true })
         ).toBeVisible();
         await openBarTab(page, 'Global favorites');
-        const card = page.getByRole('button', {
-            name: savedTitle,
-            exact: true,
-        });
+        // One film listed twice, under two names: the card says the one of
+        // the list read last, not always the one saved above.
+        const named = (name: string) =>
+            page.getByRole('button', { name, exact: true });
+        const card = named(movie.name).or(named('Duplicate category listing'));
         await expect(card).not.toHaveAttribute('aria-disabled', 'true');
         await card.click();
         await expect(page.locator('app-content-hero')).toBeVisible();
@@ -610,6 +635,7 @@ test('@xtream @collections saved favorites keep their identity: cold details, co
                 await expect(remove).toBeVisible();
                 await remove.click();
                 await expect(remove).not.toBeVisible();
+                await savedFavorites(page, playlistId, 0);
             }
             const heart = page.getByRole('button', {
                 name: 'Add to favorites',
@@ -623,6 +649,7 @@ test('@xtream @collections saved favorites keep their identity: cold details, co
                     exact: true,
                 })
             ).toBeVisible();
+            await savedFavorites(page, playlistId, 1);
             await page.reload();
             const saved = await page.evaluate(
                 (id) => ({
@@ -1182,19 +1209,7 @@ test('@xtream @collections saved favorites keep their identity: cold details, co
                     })
                     .click();
                 await expect(card).toHaveCount(0);
-                // The row leaves at the click; its write follows.
-                await expect
-                    .poll(() =>
-                        page.evaluate(
-                            (id) =>
-                                JSON.parse(
-                                    localStorage.getItem('xtream-favorites') ??
-                                        '{}'
-                                )[id],
-                            playlistId
-                        )
-                    )
-                    .toEqual([]);
+                await savedFavorites(page, playlistId, 0);
             }
         });
     }

@@ -159,8 +159,12 @@ whose probe verified them, **HD+** keeps sources whose quality tag reads
 1080p or better, and the language chip (a filter chip with a chevron that
 opens a radio menu) offers the languages actually present in the list. Two of these encode a decision worth writing down:
 
-- "Available" is strict: only `probe.status === 'ok'` passes. An unchecked
-  source must never pass a filter with that name — and because checks are
+- "Available" lists the copies whose probe is `ok`, plus the ones being
+  checked, which say so themselves. When NOT ONE copy is `ok`, the copies
+  without an answer (`unknown`, `idle`) stay listed under a line saying their
+  availability is not confirmed: a server that cuts every check still plays
+  its films, and an empty list would claim the opposite. A `fail` never
+  passes. Nothing more is asked of the provider for it. Because checks are
   lazy, activating the filter while NO source anywhere has a verdict runs
   check-all itself rather than filtering against nothing.
 - "HD+" reads the quality tag whether stated (`api`) or guessed (`parsed`).

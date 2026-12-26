@@ -156,6 +156,12 @@
         }
     </div>
 
+    @if (unconfirmed()) {
+        <p class="sources-menu__unconfirmed" role="status">
+            {{ 'PORTALS.MULTI_SOURCE.NOT_CONFIRMED' | translate }}
+        </p>
+    }
+
     <div class="sources-menu__list">
         @for (group of groups(); track group.key) {
             <div class="sources-menu__group">

@@ -210,10 +210,14 @@ function lignesFrancaises(element: HTMLVideoElement): string[] {
 }
 
 /** Touche un bouton des commandes, montrées d'un toucher sur l'image (loin
- * du milieu, où se tient le bouton lecture) si elles sont cachées. */
+ * du milieu, où se tient le bouton lecture) si elles sont cachées. Cachées,
+ * elles sont transparentes : `isVisible` les dit encore là, et le bouton ne
+ * se touchait plus jamais (à deux essais à la fois, une fois sur trois). */
 async function toucherCommande(page: Page, bouton: Locator): Promise<void> {
+    const barre = page.locator('.player-controls__bar');
     await expect(async () => {
-        if (!(await bouton.isVisible())) {
+        const classes = (await barre.getAttribute('class')) ?? '';
+        if (!classes.includes('player-controls__bar--visible')) {
             const b = await video(page).boundingBox();
             if (b)
                 await page.touchscreen.tap(

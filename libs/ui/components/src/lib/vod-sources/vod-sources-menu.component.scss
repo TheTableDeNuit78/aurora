@@ -240,6 +240,16 @@
     white-space: nowrap;
 }
 
+// « Available » without one yes: why these copies are listed all the same.
+.sources-menu__unconfirmed {
+    flex: none;
+    margin: 0;
+    padding: 0 10px 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--app-eyebrow-color);
+}
+
 // The language filter: a `filter-chip` at the row's end that opens the
 // language menu, on while a language is picked.
 .sources-menu__lang {
