@@ -444,7 +444,7 @@ export async function withApp(
 function table(
     launches: Record<Tree, Step[][]>,
     gestures: string[],
-    time: 'contenu' | 'complet'
+    time: 'contenu' | 'complet' | 'apresImage'
 ): string {
     const cell = (steps: Step[], gesture: string) =>
         [1, 2]
@@ -631,7 +631,7 @@ export async function compareGestures(
             `machine ${machine}`,
             `tours ${suite.tours ?? 'ensemble'}`,
         ].join(' ; ');
-        for (const time of ['contenu', 'complet'] as const)
+        for (const time of ['contenu', 'complet', 'apresImage'] as const)
             announce(
                 `AB ${name} ${machine} ${time}`,
                 `${head}\n${table(launches, gestures, time)}`

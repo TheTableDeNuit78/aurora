@@ -127,41 +127,15 @@ describe('Xtream cached catalog status strip', () => {
     // Measured in the e2e (18 Nov 2026): "Recently added" heads its page
     // with a strip of its own while the content gate's shows too; leaving
     // it, its strip went and took Films' layout out from under the other.
-    it('keeps Films below the bar while another strip still shows, each height given while its strip is there', () => {
+    it('keeps Films below the bar while another strip still shows', () => {
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
-        // jsdom has no ResizeObserver: one that reports when told to.
-        const original = globalThis.ResizeObserver;
-        const measures = new Map<Element, () => void>();
-        globalThis.ResizeObserver = class {
-            constructor(private readonly measured: () => void) {}
-            observe(target: Element) {
-                measures.set(target, this.measured);
-            }
-            unobserve() {
-                return undefined;
-            }
-            disconnect() {
-                return undefined;
-            }
-        } as unknown as typeof ResizeObserver;
-        try {
-            const other = TestBed.createComponent(
-                XtreamCachedOfflineNoticeComponent
-            );
-            other.detectChanges();
-            expect(layout.noticeAbove()).toBe(true);
-            // The column goes under it (the shell's own specs).
-            const band: HTMLElement =
-                other.nativeElement.querySelector('[role="status"]');
-            band.getBoundingClientRect = () => ({ height: 48.7 }) as DOMRect;
-            measures.get(band)?.();
-            expect(layout.noticeHeight()).toBe(48.7);
+        const other = TestBed.createComponent(
+            XtreamCachedOfflineNoticeComponent
+        );
+        other.detectChanges();
+        expect(layout.noticeAbove()).toBe(true);
 
-            other.destroy();
-            expect(layout.noticeHeight()).toBe(0);
-        } finally {
-            globalThis.ResizeObserver = original;
-        }
+        other.destroy();
         expect(strip()).not.toBeNull();
         expect(layout.noticeAbove()).toBe(true);
 

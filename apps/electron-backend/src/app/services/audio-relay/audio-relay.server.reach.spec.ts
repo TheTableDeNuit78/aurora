@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { get, type IncomingMessage } from 'node:http';
+import { get } from 'node:http';
 import { PassThrough } from 'node:stream';
 import type { RelayReach } from './audio-relay-reach';
 import {
@@ -20,10 +20,7 @@ class FakeProcess extends EventEmitter implements RelayProcess {
     exited = false;
 
     /** `slowExit`: as a real ffmpeg, it is gone some time after kill(). */
-    constructor(
-        private readonly slowExit = false,
-        readonly args: string[] = []
-    ) {
+    constructor(private readonly slowExit = false) {
         super();
     }
 
@@ -56,8 +53,8 @@ function setup(options: { slowExit?: boolean } = {}) {
     const answers: ((reach: RelayReach) => void)[] = [];
     const asked: string[] = [];
     const warnings: string[] = [];
-    const spawnProcess: SpawnRelayProcess = (_binary, args) => {
-        const child = new FakeProcess(options.slowExit, args);
+    const spawnProcess: SpawnRelayProcess = () => {
+        const child = new FakeProcess(options.slowExit);
         processes.push(child);
         spawned.push(child);
         return child;
@@ -101,7 +98,7 @@ const waitFor = async (check: () => boolean) => {
 
 const SOURCE = { url: 'http://panel.example:8080/movie/u/p/42.mkv' };
 
-describe('AudioRelayServer — the source that lets no connection in, and a channel', () => {
+describe('AudioRelayServer — the source that lets no connection in', () => {
     let current: AudioRelayServer | null = null;
     afterEach(() => {
         for (const child of spawned.splice(0)) child.exit();
@@ -219,52 +216,6 @@ describe('AudioRelayServer — the source that lets no connection in, and a chan
         processes[0].emit('close', 0);
         await expect(stream.body).resolves.toBe('fragment');
         expect(warnings).toEqual([]);
-    });
-
-    // DEFAUT-CHAINE-SON-AC3-F7: a channel whose sound Chromium refuses.
-    it('gives a channel back as the MPEG-TS the page may read, one ffmpeg at a time, and tells a failure without its address', async () => {
-        const { server, processes, warnings } = setup();
-        current = server;
-        const url = 'http://panel.example/live/u/p/7.ts';
-        const opened = await server.open({ url }, 1, { live: true });
-        const ask = () =>
-            new Promise<IncomingMessage>((resolve, reject) => {
-                get(`${opened?.url}`, { agent: false }, (answer) => {
-                    answer.resume();
-                    resolve(answer);
-                }).on('error', reject);
-            });
-        const readable = {
-            'access-control-allow-origin': '*',
-            'content-type': 'video/mp2t',
-        };
-
-        const playing = ask();
-        await waitFor(() => processes.length === 1);
-        const { args } = processes[0];
-        // Before `-i`: how long the source is read before its picture leaves.
-        expect(args.slice(0, 2)).toEqual(['-analyzeduration', '1000000']);
-        expect(args[args.indexOf('-c:v') + 1]).toBe('copy');
-        expect(args[args.indexOf('-c:a') + 1]).toBe('aac');
-        expect(args.slice(-3)).toEqual(['-f', 'mpegts', 'pipe:1']);
-        // Alone, it would take the place a parent has just got.
-        expect(args).not.toContain('-reconnect');
-        processes[0].stdout.write('ts');
-        const answer = await playing;
-        expect(answer.statusCode).toBe(200);
-        expect(answer.headers).toMatchObject(readable);
-
-        // Started again after a cut: the older one lets go of its place first.
-        const again = ask();
-        await waitFor(() => processes.length === 2);
-        expect(processes[0].killed).toBe(true);
-        processes[1].stderr.write(`Error opening input file ${url}.`);
-        processes[1].exit(1);
-        const refused = await again;
-        expect(refused.statusCode).toBe(502);
-        expect(refused.headers).toMatchObject(readable);
-        expect(warnings).toHaveLength(1);
-        expect(warnings[0]).not.toContain('/u/p/');
     });
 
     it('a reach that fails says nothing: ffmpeg answers as before', async () => {

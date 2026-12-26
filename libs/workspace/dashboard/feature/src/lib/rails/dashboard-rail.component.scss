@@ -1,7 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../../../ui/styles/focus-ring';
 @use '../../../../../../ui/styles/hover-at-rest' as at-rest;
-@use '../../../../../../ui/styles/page-scrollbar';
 // Everything that sets the rail's height comes from the geometry partial,
 // which the loading skeleton (`lib-dashboard-rail-skeleton`) shares.
 @use 'dashboard-rail-geometry' as geometry;
@@ -115,16 +114,17 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
         min-width: 56px;
         border: 3px solid transparent;
         border-radius: 8px;
-        @include page-scrollbar.thumb(var(--app-scroll-thumb, #75757f));
+        background-color: var(--app-scroll-thumb, #75757f);
+        background-clip: content-box;
 
         &:hover {
             border-width: 2px;
-            @include page-scrollbar.thumb(var(--app-muted-color, #9494a4));
+            background-color: var(--app-muted-color, #9494a4);
         }
 
         &:active {
             border-width: 2px;
-            @include page-scrollbar.thumb($iris);
+            background-color: $iris;
         }
     }
 }

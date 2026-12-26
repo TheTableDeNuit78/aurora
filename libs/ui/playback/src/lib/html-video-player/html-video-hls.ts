@@ -65,9 +65,7 @@ export class HtmlVideoHls {
         private readonly config: HtmlVideoMpegTsConfig,
         private readonly handover: HlsWorkerHandover,
         private readonly ahead: HlsListAhead
-    ) {
-        ahead.opens(this, Hls.DefaultConfig);
-    }
+    ) {}
 
     /**
      * Plays `url`, the engine before it stopped; `beforeLoad` runs between
@@ -84,6 +82,7 @@ export class HtmlVideoHls {
                   }
                 : {}
         );
+        if (isLive) this.ahead.plays(this, Hls.DefaultConfig);
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
             url,
@@ -128,15 +127,10 @@ export class HtmlVideoHls {
         this.longPause = null;
         this.recovery?.dispose();
         this.recovery = null;
+        this.ahead.stopped(this);
         const hls = this.player;
         this.player = null;
         if (hls) this.handover.leave(hls);
-    }
-
-    /** The player itself goes. */
-    destroy(): void {
-        this.stop();
-        this.ahead.closes(this);
     }
 
     /** Something else than a channel plays: the worker ends too. */

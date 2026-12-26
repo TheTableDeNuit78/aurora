@@ -75,9 +75,8 @@ export class EpgGuideDialogController {
         const program = item.block.program;
         // Idea 17: on air, « Revoir depuis le début » beside « Regarder »,
         // when the host can both tell and play it.
-        const catchUp = this.host.catchUp();
+        const catchUp = when === 'now' ? this.host.catchUp() : undefined;
         const startOver =
-            when === 'now' &&
             !!catchUp?.startOver &&
             (catchUp.canStartOver?.(channel, program) ?? false);
         this.openForChannel(
@@ -94,9 +93,6 @@ export class EpgGuideDialogController {
                           : null,
                 archiveUnavailableNote: when === 'past' && !item.canCatchUp,
                 startOver,
-                ahead:
-                    catchUp?.ahead &&
-                    ((event) => catchUp.ahead?.(event, channel, program)),
             },
             channel
         ).subscribe((result: EpgGuideDialogAction | undefined) => {

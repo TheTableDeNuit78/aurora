@@ -41,14 +41,13 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
 
     let service: StreamResolverService;
     let playlistsService: { getPlaylistById: jest.Mock };
-    let xtreamUrl: { resolveCatchupUrl: jest.Mock; startCatchup: jest.Mock };
+    let xtreamUrl: { resolveCatchupUrl: jest.Mock };
     let dbGetAppPlaylist: jest.Mock;
     const originalElectron = window.electron;
 
     beforeEach(() => {
         playlistsService = { getPlaylistById: jest.fn(() => of(undefined)) };
         xtreamUrl = {
-            startCatchup: jest.fn().mockResolvedValue({ url: 'replay' }),
             resolveCatchupUrl: jest
                 .fn()
                 .mockResolvedValue(
@@ -125,14 +124,6 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
             'Europe/London'
         );
         expect(url).toContain('/2026-09-06:20-30/');
-
-        // To play it: the same programme, on the same clock.
-        await expect(
-            service.startXtreamCatchup(item, 1_788_723_000, 1_788_726_600)
-        ).resolves.toEqual({ url: 'replay' });
-        expect(xtreamUrl.startCatchup.mock.calls).toEqual(
-            xtreamUrl.resolveCatchupUrl.mock.calls
-        );
     });
 
     it('reads the same timezone from the IndexedDB row in the PWA', async () => {
@@ -164,9 +155,5 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
             service.resolveXtreamCatchupUrl(item, 1_788_723_000, 1_788_726_600)
         ).resolves.toBeNull();
         expect(xtreamUrl.resolveCatchupUrl).not.toHaveBeenCalled();
-        await expect(
-            service.startXtreamCatchup(item, 1_788_723_000, 1_788_726_600)
-        ).resolves.toBeNull();
-        expect(xtreamUrl.startCatchup).not.toHaveBeenCalled();
     });
 });

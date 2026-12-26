@@ -55,15 +55,6 @@ export interface EpgGuideCatchUp {
         program: EpgProgram,
         displayed: readonly EpgGuideChannel[]
     ): void;
-    /**
-     * The button goes down on one of the two: the click is told once it is
-     * released, and what it plays can be asked for before.
-     */
-    ahead?(
-        event: PointerEvent,
-        channel: EpgGuideChannel,
-        program: EpgProgram
-    ): void;
 }
 
 /**

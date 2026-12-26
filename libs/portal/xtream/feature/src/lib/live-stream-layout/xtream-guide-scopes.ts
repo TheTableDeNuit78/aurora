@@ -7,7 +7,6 @@ import {
     sinkStreamingPlatforms,
 } from '@iptvnator/portal/xtream/data-access';
 import type { EpgGuideScope } from '@iptvnator/ui/epg';
-import type { TranslateService } from '@ngx-translate/core';
 import { xtreamCategoryKey } from './xtream-live-channel-navigation.service';
 
 /** What the guide reads of a live category. */
@@ -46,25 +45,4 @@ export function xtreamGuideGroupScopes(
         label: xtreamGuideCategoryName(category),
         kind: 'group',
     }));
-}
-
-/** All its channels, his favorites, then its categories. */
-export function xtreamGuideScopes(
-    translate: Pick<TranslateService, 'instant'>,
-    categories: readonly XtreamGuideCategory[],
-    sortMode: PortalCategorySortMode
-): EpgGuideScope[] {
-    return [
-        {
-            id: 'all',
-            label: translate.instant('CHANNELS.ALL_CHANNELS'),
-            kind: 'all',
-        },
-        {
-            id: 'favorites',
-            label: translate.instant('CHANNELS.FAVORITES'),
-            kind: 'favorites',
-        },
-        ...xtreamGuideGroupScopes(categories, sortMode),
-    ];
 }

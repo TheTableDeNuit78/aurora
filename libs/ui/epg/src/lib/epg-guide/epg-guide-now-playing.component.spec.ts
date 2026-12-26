@@ -492,9 +492,8 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         const { component, host, fixture, sheet } = playing();
         component.setTallSheet(true);
         const seen: unknown[] = [];
-        const ahead = jest.fn();
         sheet
-            .open(picked(-15, 75, { startOver: true, ahead }), [])
+            .open(picked(-15, 75, { startOver: true }), [])
             .subscribe((action) => seen.push(action));
         fixture.detectChanges();
         const buttons = () =>
@@ -508,14 +507,6 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
             'EPG.GUIDE.CLOSE_DETAILS WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE',
         ]);
         expect(buttons()[1].dataset['testid']).toBe('start-over');
-        // Told as the button goes down on it, never on the two others
-        // (5-EMISSION-PASSEE-DEMARRE-F5).
-        const presses = buttons().map((button) => {
-            const press = new MouseEvent('pointerdown', { bubbles: true });
-            button.dispatchEvent(press);
-            return press;
-        });
-        expect(ahead.mock.calls).toEqual([[presses[1]]]);
         buttons()[1].click();
         expect(seen).toEqual(['start-over']);
 
@@ -528,9 +519,8 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         const { component, host, fixture, sheet } = playing();
         component.setTallSheet(true);
         const seen: unknown[] = [];
-        const ahead = jest.fn();
         sheet
-            .open(picked(-180, -120, { primaryAction: 'timeshift', ahead }), [])
+            .open(picked(-180, -120, { primaryAction: 'timeshift' }), [])
             .subscribe((action) => seen.push(action));
         fixture.detectChanges();
         const first = () =>
@@ -543,9 +533,6 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         expect(
             Array.from(host.querySelectorAll('.now-playing__tag')).map(text)
         ).toEqual(['Débat']);
-        const press = new MouseEvent('pointerdown', { bubbles: true });
-        first().dispatchEvent(press);
-        expect(ahead.mock.calls).toEqual([[press]]);
         first().click();
         expect(seen).toEqual(['timeshift']);
 
