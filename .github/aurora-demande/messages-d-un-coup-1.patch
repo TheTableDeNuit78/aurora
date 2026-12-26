@@ -1,0 +1,15 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 1b1d56036..9ded9fc19 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -378,9 +378,7 @@ body.dark-theme {
+ // panel once more: at 0s, the next image already shows the end that Material's
+ // `forwards` holds, nothing.
+ .cdk-overlay-pane .mat-mdc-menu-panel.mat-menu-panel-exit-animation,
+-.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit,
+-.cdk-overlay-pane
+-    .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit {
++.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit {
+     animation-duration: 0s;
+     animation-delay: 0s;
+ }

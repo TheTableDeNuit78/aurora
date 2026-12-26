@@ -1,20 +1,156 @@
 {
- "source": "622f746af42a5c8bcc272266cfcd9fd762372aaf",
+ "source": "8c8d69941e10174104e3e6c5a95c1a1b94dbb489",
  "lots": [
   "commit",
-  "check-speed-locks.test.mjs"
+  "fausses.cjs",
+  "fausses.cjs"
  ],
- "base": "9a6efb2843704c46b1350b45269dd5ad4d79edd5",
+ "base": "622f746af42a5c8bcc272266cfcd9fd762372aaf",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "films-dessins-au-repos-1",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
+    "dit": "le téléphone les dessine aussi"
+   },
+   {
+    "id": "films-dessins-au-repos-2",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
+    "dit": "l’intro n’est plus attendue"
+   },
+   {
+    "id": "films-dessins-au-repos-3",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
+    "dit": "son code est lu du disque dès l’ouverture"
+   },
+   {
+    "id": "films-dessins-au-repos-4",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
+    "dit": "l’app ne le demande plus"
+   },
+   {
+    "id": "films-dessins-au-repos-5",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "la boîte reste dans la page"
+   },
+   {
+    "id": "films-dessins-au-repos-6",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "un dessin raté arrête les suivants"
+   },
+   {
+    "id": "films-dessins-au-repos-7",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "les dessins sont posés ensemble"
+   },
+   {
+    "id": "films-dessins-au-repos-8",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "cinq tracés : l’autre peintre"
+   },
+   {
+    "id": "films-dessins-au-repos-9",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "une seule image chacun : mis en page, jamais peint"
+   },
+   {
+    "id": "films-dessins-au-repos-10",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "l’affiche impaire n’est plus dans la liste"
+   },
+   {
+    "id": "films-dessins-au-repos-11",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "l’affiche à profil n’est plus dans la liste"
+   },
+   {
+    "id": "films-dessins-au-repos-12",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "l’étiquette HDR n’est plus dans la liste"
+   },
+   {
+    "id": "films-dessins-au-repos-13",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
+    "dit": "le groupe à demi transparent n’est plus dans la liste"
+   },
+   {
+    "id": "messages-d-un-coup-1",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
+    "dit": "le message repart en fondu"
+   },
+   {
+    "id": "messages-d-un-coup-2",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
+    "dit": "Material n’ôterait le message qu’au bout de 200 ms"
+   },
+   {
+    "id": "messages-d-un-coup-3",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
+    "dit": "le message dessiné une fois de trop"
+   }
+  ],
   "formes": [
-   "tools/aurora-speed/gestes-3-ceilings-f1.json"
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "apps/web/src/styles.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
   ]
  }
 }

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+index 4b05a61cd..760628204 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+@@ -98,7 +98,7 @@ const PAINTS: readonly Paint[] = [
+     waiting,
+     poster(CUT_POSTER),
+     poster(ODD_POSTER),
+-    poster(PROFILE_POSTER),
++    poster(CUT_POSTER),
+     hdrTag,
+     halfSeen,
+ ];

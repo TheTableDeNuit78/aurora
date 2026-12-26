@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+index 4b05a61cd..354bed9ed 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+@@ -135,7 +135,7 @@ export async function paintPostersAhead(
+             frame.style.cssText = FRAME;
+             await paint(frame);
+             await idle();
+-            box.replaceChildren(frame, strokes(doc));
++            box.append(frame, strokes(doc));
+             doc.body.append(box);
+             await picture();
+             await picture();

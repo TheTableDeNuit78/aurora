@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index 59f95c026..02072b063 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -99,7 +99,7 @@ export function warmPosterPaint(
+     warmPlayerChunk(
+         router,
+         async () => (await load()).paintPostersAhead(doc),
+-        afterIntro(intro, schedule)
++        schedule
+     );
+ }
+ 
