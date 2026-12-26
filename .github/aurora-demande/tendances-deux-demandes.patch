@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
+index ac36426133..3939aba05a 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
+@@ -105,7 +105,8 @@ export class DashboardTrendingService {
+     load(retry = false): Promise<void | 'failed'> {
+         // Asked while it runs (the Home left, then opened again): the same
+         // answer, so the page now open knows when it failed.
+-        this.running ??= this.loadUntilCurrent(retry);
++        if (this.running) return Promise.resolve();
++        this.running = this.loadUntilCurrent(retry);
+         return this.running;
+     }
+ 

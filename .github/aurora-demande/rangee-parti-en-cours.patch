@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+index ab26f68b8e..1af524caeb 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
+@@ -154,7 +154,7 @@ function injectTmdbRailLoad(load: LoadTmdbRail): () => void {
+     const ask = async (retry: boolean): Promise<void> => {
+         clearTimeout(timer);
+         failed = (await load(retry)) === 'failed';
+-        if (!failed || left) return;
++        if (!failed) return;
+         const online = network.check();
+         const wait =
+             TMDB_RAIL_RETRY_MS[tries] ??

@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/catalog-title-match.service.ts b/libs/services/src/lib/catalog-title-match.service.ts
+index 5ac1e659ed..a8987327f8 100644
+--- a/libs/services/src/lib/catalog-title-match.service.ts
++++ b/libs/services/src/lib/catalog-title-match.service.ts
+@@ -274,7 +274,7 @@ export class CatalogTitleMatchService {
+             } catch (error) {
+                 // All or nothing, as with one request.
+                 console.warn('Cross-playlist title matching failed:', error);
+-                return null;
++                return [];
+             }
+         }
+         return matches;

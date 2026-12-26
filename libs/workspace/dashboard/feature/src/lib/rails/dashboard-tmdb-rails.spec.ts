@@ -4,7 +4,10 @@ import {
     signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { announceContentLanguageChange } from '@iptvnator/services';
+import {
+    announceContentLanguageChange,
+    NetworkStatusService,
+} from '@iptvnator/services';
 import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import {
@@ -102,8 +105,9 @@ function connect() {
         /** TMDB and the title matching (the phone's: its PC's relay). */
         available: signal(true),
     };
-    const trendingLoad = jest.fn(() => Promise.resolve());
-    const recommendationsLoad = jest.fn(() => Promise.resolve());
+    const answers = (): Promise<void | 'failed'> => Promise.resolve();
+    const trendingLoad = jest.fn(answers);
+    const recommendationsLoad = jest.fn(answers);
     const host: DashboardTmdbRailsHost = {
         dashboardRails: () => ({
             tmdbTrending: state.trending(),
@@ -235,6 +239,76 @@ describe('connectDashboardTmdbRails', () => {
 
         expect(trendingLoad).toHaveBeenCalledTimes(1);
         expect(recommendationsLoad).toHaveBeenCalledTimes(1);
+    });
+
+    // 5-ESSAI-RECOMMANDATIONS-120-A-DEUX-INSTABLE-F3: before, a rail whose
+    // load failed stayed away until the next visit to the Home.
+    it('asks a rail that failed again, a few times, then when the network is back, and never once he left', async () => {
+        jest.useFakeTimers();
+        const online = signal(true);
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: NetworkStatusService,
+                    useValue: { online, check: () => online() },
+                },
+            ],
+        });
+        try {
+            const { state, trendingLoad, recommendationsLoad, injector } =
+                connect();
+            trendingLoad.mockResolvedValueOnce('failed');
+            recommendationsLoad.mockResolvedValue('failed');
+            state.favoritesLoaded.set(true);
+            state.continueWatchingSettled.set(true);
+            TestBed.tick();
+
+            await jest.advanceTimersByTimeAsync(2_000);
+            // Asked again quietly: a retry draws no waiting row.
+            expect(recommendationsLoad.mock.calls).toEqual([[false], [true]]);
+            expect(trendingLoad).toHaveBeenCalledTimes(2);
+            await jest.advanceTimersByTimeAsync(10_000);
+            expect(recommendationsLoad).toHaveBeenCalledTimes(3);
+            await jest.advanceTimersByTimeAsync(600_000);
+            expect(recommendationsLoad).toHaveBeenCalledTimes(4);
+
+            online.set(false);
+            TestBed.tick();
+            await jest.advanceTimersByTimeAsync(600_000);
+            expect(recommendationsLoad).toHaveBeenCalledTimes(4);
+            online.set(true);
+            TestBed.tick();
+            await jest.advanceTimersByTimeAsync(0);
+            expect(recommendationsLoad).toHaveBeenCalledTimes(5);
+
+            // Still no network after the last try: every minute, as Chromium
+            // can miss « online ».
+            online.set(false);
+            TestBed.tick();
+            await jest.advanceTimersByTimeAsync(72_000);
+            expect(recommendationsLoad).toHaveBeenCalledTimes(8);
+            await jest.advanceTimersByTimeAsync(120_000);
+            expect(recommendationsLoad).toHaveBeenCalledTimes(10);
+            // The one that answered is left alone throughout.
+            expect(trendingLoad).toHaveBeenCalledTimes(2);
+
+            // Left with one row loading and the other about to be asked.
+            let tell!: (answer: 'failed') => void;
+            trendingLoad.mockReturnValueOnce(
+                new Promise((done) => (tell = done))
+            );
+            announceContentLanguageChange();
+            TestBed.tick();
+            await jest.advanceTimersByTimeAsync(0);
+            expect(recommendationsLoad).toHaveBeenCalledTimes(11);
+            injector.destroy();
+            tell('failed');
+            await jest.advanceTimersByTimeAsync(600_000);
+            expect(recommendationsLoad).toHaveBeenCalledTimes(11);
+            expect(trendingLoad).toHaveBeenCalledTimes(3);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });
 
