@@ -8,7 +8,6 @@ import {
     untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import {
     clearPlayOnArrival,
     createInlinePlaybackPositionWriter,
@@ -16,11 +15,7 @@ import {
     portalStartSeconds,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
-import {
-    type DownloadItem,
-    DownloadsService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { DownloadsService, SettingsStore } from '@iptvnator/services';
 import type {
     PlayerContentInfo,
     ResolvedPortalPlayback,
@@ -30,7 +25,6 @@ import {
     type SeriesEpisodeMetadata,
     formatSeriesEpisodeLabel,
 } from '@iptvnator/ui/playback';
-import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import type { OfflineDetailItem } from './download-offline-detail.presentation';
 import type {
     DownloadOfflineEpisode,
@@ -52,7 +46,6 @@ interface OfflinePlaybackInputs {
 export class DownloadOfflinePlaybackService {
     private readonly downloads = inject(DownloadsService);
     private readonly settings = inject(SettingsStore);
-    private readonly catalogue = inject(DownloadLibraryNavigationService);
     private readonly positions = inject(PORTAL_PLAYBACK_POSITIONS, {
         optional: true,
     });
@@ -62,11 +55,6 @@ export class DownloadOfflinePlaybackService {
 
     readonly playback = signal<ResolvedPortalPlayback | null>(null);
     private readonly playing = signal<OfflineDetailItem | null>(null);
-    /** From the click alone: another key mid-film would lose the choices. */
-    readonly sessionKey = computed(() => {
-        const item = this.playing();
-        return item ? sessionKeyOf(item) : '';
-    });
     private readonly writer = createInlinePlaybackPositionWriter({
         playback: this.playback,
         save: (playlistId, position) =>
@@ -129,13 +117,11 @@ export class DownloadOfflinePlaybackService {
         item: OfflineDetailItem
     ): Promise<{ success: boolean; error?: string }> {
         const start = ++this.starts;
-        const contentInfo = contentInfoOf(item);
-        // Read while the file opens: the film never waits for it alone.
-        const sheet = contentInfo && this.sheetUrlOf(item);
         const opened = await this.downloads.openDownloadHere(
             item.filePath ?? ''
         );
         if (!opened.url) return { error: opened.error, success: false };
+        const contentInfo = contentInfoOf(item);
         const saved =
             contentInfo &&
             (await this.positions
@@ -145,7 +131,6 @@ export class DownloadOfflinePlaybackService {
                     contentInfo.contentType
                 )
                 .catch(() => null));
-        const sheetUrl = await sheet;
         if (start !== this.starts) return { success: true };
         // The one being replaced keeps where it was left.
         this.writer.flush();
@@ -153,7 +138,6 @@ export class DownloadOfflinePlaybackService {
         this.playing.set(item);
         this.playback.set({
             localFile: item.filePath,
-            sheetUrl,
             streamUrl: opened.url,
             title: this.inputs?.title() || item.title,
             thumbnail: this.inputs?.posterUrl() ?? null,
@@ -164,18 +148,6 @@ export class DownloadOfflinePlaybackService {
                 : {}),
         });
         return { success: true };
-    }
-
-    /**
-     * Idea 174: its sheet in the catalogue, where the phone that takes the
-     * film goes on; this page is the PC's alone. A Stalker sheet needs more
-     * than its address: null, its film stays here.
-     */
-    private async sheetUrlOf(item: OfflineDetailItem): Promise<string | null> {
-        const target = await this.catalogue
-            .resolveProviderTarget(item as DownloadItem)
-            .catch(() => null);
-        return target?.link[1] === 'xtreams' ? target.link.join('/') : null;
     }
 
     /** A function of its own: the player's `hearTime` is handed it. */
@@ -221,27 +193,6 @@ function follows(
         after.episodeNumber === before.episodeNumber + 1;
     if (!next) return null;
     return wantsAfter ? after : before;
-}
-
-/**
- * The player keeps what he chose (the sound, the subtitles, the speed, the
- * format) under it: the key of the title's sheet on its account, so a choice
- * made on either serves both, and the next episode. The file's address would
- * lose it: each file has its own, another at each launch.
- */
-function sessionKeyOf(item: OfflineDetailItem): string {
-    const own = { contentId: item.xtreamId, sourceId: item.playlistId };
-    return createPlaybackSessionKey(
-        item.contentType === 'episode'
-            ? {
-                  ...own,
-                  kind: 'episode',
-                  episodeNumber: item.episodeNumber,
-                  seasonNumber: item.seasonNumber,
-                  seriesId: item.seriesXtreamId,
-              }
-            : { ...own, kind: 'vod' }
-    );
 }
 
 /** A replay keeps no position: none is written for it online either. */

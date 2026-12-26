@@ -68,10 +68,8 @@ const TEST_TRANSLATIONS = {
             REFUSED: 'Your provider refuses it',
             NOT_FOUND: 'Your provider did not find it',
             NOT_A_FILM: 'Your provider sent a page',
-            ANOTHER_FILE: 'Your provider sent another file',
             UNREACHABLE: 'Your provider does not answer',
             ACCOUNT_IN_USE: 'Your account is in use',
-            GAME_RUNNING: 'You are playing',
             ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
@@ -872,10 +870,6 @@ describe('DownloadQueueComponent', () => {
             'DOWNLOAD_NOT_A_FILM: The provider answered with a page',
             'Your provider sent a page',
         ],
-        [
-            'DOWNLOAD_ANOTHER_FILE: The provider answered with another file',
-            'Your provider sent another file',
-        ],
         // Refused before its first byte: axios's own message.
         ['Request failed with status code 503', 'Your provider refuses it'],
         [
@@ -984,10 +978,6 @@ describe('DownloadQueueComponent', () => {
         expect(
             shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
         ).toEqual({ text: 'Your account is in use', waiting: true });
-        // Idea 148.
-        expect(
-            shown('queued', 'DOWNLOAD_WAITS_FOR_GAME: A game is running')
-        ).toEqual({ text: 'You are playing', waiting: true });
         expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
             text: 'Your provider refuses it',
             waiting: false,

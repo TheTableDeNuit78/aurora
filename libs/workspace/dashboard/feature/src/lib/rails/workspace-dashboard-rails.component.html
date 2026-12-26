@@ -22,11 +22,6 @@
             <lib-dashboard-hero />
         }
 
-        <!-- Idea 174: the film the PC plays, on its phone; the one the phone
-             plays, on its PC. A phone held upright shows it above the showcase
-             (its .scss). -->
-        <lib-dashboard-pc-film />
-
         <!-- 4-2: an Xtream account's provider that does not answer, or says
              the subscription is over, as Films says it — under the
              showcase, above the first row. Without any network it would
@@ -177,18 +172,6 @@
                     [items]="pcFilmCards()"
                     [totalCount]="pcFilmCards().length"
                     testId="dashboard-pc-films-rail"
-                />
-            }
-
-            <!-- « Mes fichiers » (Hugo, 25 Dec 2026 at 16:49): on the phone, the
-                 films and series of its PC's disks, under what it downloaded. -->
-            @if (pcLibraryCards().length > 0) {
-                <lib-dashboard-rail
-                    [label]="'WORKSPACE.DASHBOARD.PC_LIBRARY' | translate"
-                    [items]="pcLibraryCards()"
-                    [totalCount]="pcLibraryCards().length"
-                    [seeAllLink]="pcLibraryLink"
-                    testId="dashboard-pc-library-rail"
                 />
             }
         </ng-template>
@@ -358,24 +341,20 @@
         </ng-template>
 
         @for (rail of railOrder(); track rail) {
-            @if (roomBelow(rail); as room) {
-                <div class="rails-room" [style.height.px]="room"></div>
-            } @else {
-                <ng-container
-                    [ngTemplateOutlet]="
-                        {
-                            continueWatching,
-                            recentlyWatchedLive,
-                            upcomingEpisodes,
-                            liveFavorites,
-                            favoriteMoviesAndSeries,
-                            xtreamRecentlyAdded,
-                            tmdbRecommendations,
-                            tmdbTrending,
-                        }[rail]
-                    "
-                />
-            }
+            <ng-container
+                [ngTemplateOutlet]="
+                    {
+                        continueWatching,
+                        recentlyWatchedLive,
+                        upcomingEpisodes,
+                        liveFavorites,
+                        favoriteMoviesAndSeries,
+                        xtreamRecentlyAdded,
+                        tmdbRecommendations,
+                        tmdbTrending,
+                    }[rail]
+                "
+            />
         }
     }
 </section>

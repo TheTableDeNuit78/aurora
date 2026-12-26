@@ -20,7 +20,7 @@ AVANT=${4:-}
 [ -f "$EXE/resources/app.asar" ] || { echo "pas d'exe ici : $EXE"; exit 2; }
 mkdir -p "$OUT"
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
+if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
 [ -d "$MAIN/.outils/ms-playwright" ] && export PLAYWRIGHT_BROWSERS_PATH="$MAIN/.outils/ms-playwright"
 echo "la page servie au téléphone : $(date +%T) ; $ROUNDS tours ; exe : $EXE"
 # node is a Windows program: every path it gets is written C:/… (`pwd` gives /c/…).

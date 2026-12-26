@@ -33,17 +33,6 @@ describe('the live tiles, as the old ones', () => {
         expect(bar).toMatch(/background: rgba\(238, 238, 242, 0\.1\);/);
     });
 
-    // 5-MOLETTE-TUILES-DU-DIRECT-F3: on its first way down,
-    // Direct lost twice as many pictures with the dots beating.
-    it('beats three times when the page opens, no more once its list has moved', () => {
-        expect(rule('.channel-tile-live-dot')).toMatch(
-            /animation: channel-tile-pulse 1\.6s ease-in-out 3;/
-        );
-        expect(scss).toMatch(
-            /\n:host-context\(\.has-scrolled\)\.grid-list--tiles \.channel-tile-live-dot \{\n\s*animation: none;\n\}/
-        );
-    });
-
     // 5-DIRECT-F5: Direct draws what the window holds before its first
     // picture; a size changed here alone would leave a hole at its bottom.
     it('counts the first screen with the sizes of the sheets', () => {

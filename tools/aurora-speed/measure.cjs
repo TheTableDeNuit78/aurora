@@ -15,8 +15,6 @@
 //     kept by the app from an earlier opening. The whole one draws more: its ms are not the head's (check-speed-locks.mjs, « fiche »).
 // "demarrage.avantLaPage" (window 1, 24 Dec 2026, 5-LANCEMENT-AVANT-LA-PAGE-SANS-CHIFFRE-F1): what the main process held before opening its
 // page, that no time of the page can see (before-page.cjs); null when it cannot be read.
-// "demarrage.duProgramme" (window 4, 25 Dec 2026, 5-LANCEMENT-AVANT-ELECTRON-SANS-CHIFFRE-F4): from the program's start to its page, the
-// program's own code read and run included, that "avantLaPage" cannot see; null when it cannot be read.
 // "Visible" means no ancestor hidden or under 5 % opacity, so a fade that starts from 0 counts until it shows.
 // Over 15 s: null.
 // Then three sheets opened as Hugo opens them (window 4, 27 Nov 2026, H26 4-2 and 4-9): the pointer 1 s on a card never opened
@@ -35,11 +33,8 @@
 // before it, so its categories and channels are read at the click unless the home page read them —, Movies, then Live again (the witness).
 // MESURE_HORS_ACCUEIL=1 (window 4, 24 Dec 2026, 5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4): the tours of « Series first », but after the
 // catalog changed while another page than Home was open: Favorites opened, the catalog's number raised in the pass's copy (no provider
-// asked), 4 s, then Series — read again at the click unless the app read it ahead there. "prepare": that number, before and after, and
-// ("apresLecture", window 8, 25 Dec 2026) after three titles read by number, which must leave it as it is.
+// asked), 4 s, then Series — read again at the click unless the app read it ahead there. "prepare": that number, before and after.
 // MESURE_DEMARRAGE_SEUL=1 (window 1, 24 Dec 2026): the launch and nothing else, "etapes" left empty — about 10 s a pass.
-// MESURE_SERVEUR_TELEPHONE=1 (window 4, 25 Dec 2026, 5-LANCEMENT-SERVEUR-TELEPHONE-SANS-ATTENDRE-F4): this launch has the phone's server on
-// (phone-server-on.cjs). Every time read, the exe is held until it answers, 30 s at most; mute, the pass is not written: it measured nothing.
 // MESURE_CODE=1 (window 4, 27 Nov 2026, 4-R5): the "fiche" tours also list the scripts asked from the click to the address
 // ("codeAvantAdresse") and to the content ("codeAvantContenu"), read from CDP's Network domain (code-du-clic.cjs), and every
 // script asked in the 1.5 s after the click ("codeApresClic": what the listening heard, so that an empty list before the address
@@ -47,12 +42,7 @@
 // Usage: node measure.cjs <port> <out.json> [--sans-animations]   (--sans-animations: prefers-reduced-motion, every fade off)
 const fs = require('fs');
 const { chromium } = require('@playwright/test');
-const {
-    beforePage,
-    fromProgram,
-    portFile,
-    programStart,
-} = require('./before-page.cjs');
+const { beforePage, portFile } = require('./before-page.cjs');
 const { codeEntre } = require('./code-du-clic.cjs');
 const { ECRANS } = require('./measure-pages.cjs');
 const CODE_APRES_CLIC_MS = 1500;
@@ -572,18 +562,6 @@ async function changerLeCatalogueHorsAccueil(page) {
             `le numéro du catalogue n'a pas monté : ${JSON.stringify(prepare)}`
         );
     await pause(AVANCE_MS);
-    // La lecture par numéros que l'app fait après une mise à jour (« X nouveaux films ») et à chaque visite de Nouveautés : comptée comme un
-    // changement, elle jetait ce qui venait d'être lu d'avance (la 8, 25 déc. 2026, 5-NUMERO-DU-CATALOGUE-LECTURE-COMPTEE-F4). Les titres
-    // d'aucun compte : rien n'est trouvé, rien n'est écrit, rien n'est demandé au fournisseur.
-    prepare.apresLecture = await page.evaluate(async () => {
-        await window.electron.dbGetContentByXtreamIds(
-            [1, 2, 3],
-            'aurora-mesure',
-            'movie'
-        );
-        return window.electron.dbGetCatalogRevision();
-    });
-    await pause(1000);
     return prepare;
 }
 
@@ -609,8 +587,10 @@ async function changerLeCatalogueHorsAccueil(page) {
         vue: await page.evaluate(vueDansLaPage),
         etapes: [],
     };
-    const origine = await page.evaluate(() => performance.timeOrigin);
-    resultat.demarrage.avantLaPage = beforePage(origine, portFile());
+    resultat.demarrage.avantLaPage = beforePage(
+        await page.evaluate(() => performance.timeOrigin),
+        portFile()
+    );
     console.log('vue', JSON.stringify(resultat.vue));
     const demarrageSeul = process.env.MESURE_DEMARRAGE_SEUL === '1';
     if (!demarrageSeul) await pause(2000);
@@ -711,15 +691,6 @@ async function changerLeCatalogueHorsAccueil(page) {
         if (k < tours.length - 1) await pause(2000);
     }
     resultat.fin = new Date().toISOString();
-    // Demandé en dernier, l'exe encore ouvert : la réponse prend une demi-seconde, qu'aucun tour ne doit porter.
-    resultat.demarrage.duProgramme = fromProgram(origine, programStart());
-    if (process.env.MESURE_SERVEUR_TELEPHONE === '1') {
-        const { ADDRESS, answers } = require('./phone-server-on.cjs');
-        if (!(await answers(ADDRESS, 30_000)))
-            throw new Error(
-                'le serveur du téléphone ne répond pas : ce lancement a été mesuré sans lui'
-            );
-    }
     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
     console.log('démarrage', JSON.stringify(resultat.demarrage));
     const cdp = await nav.newBrowserCDPSession();

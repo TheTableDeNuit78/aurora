@@ -51,18 +51,17 @@ describe('matchPwaTitles', () => {
         ).toEqual([]);
     });
 
-    it('puts the exact rows before the year-stripped ones, the « HQ » copies last', () => {
+    it('puts the exact rows before the year-stripped ones', () => {
         const matches = matchPwaTitles(
             ['Dune'],
             [
                 films([
-                    ['FR - Dune (2021) HQ', 3],
                     ['Dune 2021', 1],
                     ['Dune', 2],
                 ]),
             ]
         );
-        expect(matches.map((m) => m.xtreamId)).toEqual([2, 1, 3]);
+        expect(matches.map((m) => m.xtreamId)).toEqual([2, 1]);
     });
 
     it('answers a short title the PC would skip (« Up »)', () => {

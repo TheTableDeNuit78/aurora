@@ -4,10 +4,8 @@ import {
     DEFAULT_PLAYER_CAPABILITIES,
     DEFAULT_SPEED_PRESETS,
 } from './player-controls-defaults';
-import { readPictureBars } from './picture-enlarged';
 import {
     applyPictureFormat,
-    pictureFormatName,
     pictureRatioOf,
     supportedPictureFormats,
 } from './picture-format';
@@ -127,8 +125,6 @@ export class WebVideoControlsAdapter implements PlayerController {
     private bindingGeneration = 0;
     /** One of `pictureFormats`; a new player starts with the whole picture. */
     private pictureFormat = 'no';
-    /** The last format set or measure asked: an older measure is dropped. */
-    private pictureAsk = 0;
     private readonly pictureFormats = supportedPictureFormats();
     /**
      * 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53: « ne pas
@@ -274,7 +270,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             qualityAutoEnabled: this.opts.isAutoQualityEnabled?.() ?? true,
             playbackSpeed: video?.playbackRate ?? 1,
             speedPresets: DEFAULT_SPEED_PRESETS,
-            aspectRatio: pictureFormatName(this.pictureFormat),
+            aspectRatio: this.pictureFormat,
             aspectPresets: this.pictureFormats,
             ...(pictureRatio ? { pictureRatio } : {}),
             pictureInPictureActive: pictureInPicture.active,
@@ -377,24 +373,15 @@ export class WebVideoControlsAdapter implements PlayerController {
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
         setAspectRatio: (value) => {
-            const name = pictureFormatName(value);
             if (
                 !this.video ||
-                !this.pictureFormats.some((format) => format.value === name)
+                !this.pictureFormats.some((format) => format.value === value)
             ) {
                 return;
             }
-            this.pictureAsk += 1;
             this.pictureFormat = value;
             this.drawPicture(this.video);
             this.refresh();
-        },
-        measurePictureBars: async () => {
-            const ask = (this.pictureAsk += 1);
-            const bars = this.video
-                ? await readPictureBars(this.video)
-                : 'keep';
-            return ask === this.pictureAsk ? bars : 'keep';
         },
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
         goToLive: (behindSeconds) => {
@@ -453,7 +440,6 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.detachFn?.();
         this.detachFn = null;
         this.pictureFormat = 'no';
-        this.pictureAsk += 1;
         if (previousVideo) {
             applyPictureFormat(previousVideo, 'no');
         }

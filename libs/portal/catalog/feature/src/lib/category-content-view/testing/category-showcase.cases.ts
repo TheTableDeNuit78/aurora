@@ -53,7 +53,6 @@ export function registerShowcaseCases({
     catalog,
     playlist,
     isPaginatedContentLoading,
-    hasMore,
     queryParamMap$,
 }: {
     getFixture(): ComponentFixture<CategoryContentViewComponent>;
@@ -69,7 +68,6 @@ export function registerShowcaseCases({
         Parameters<typeof registerOldPageFinishCases>[0]['catalog'];
     playlist: WritableSignal<{ id: string } | null>;
     isPaginatedContentLoading: WritableSignal<boolean>;
-    hasMore: WritableSignal<boolean>;
     queryParamMap$: ReplaySubject<ParamMap> | ReplaySubject<unknown>;
 }) {
     const now = Math.floor(Date.now() / 1000);
@@ -162,17 +160,6 @@ export function registerShowcaseCases({
                 expect(query('[data-test-id="catalog-featured"]')).toBeNull();
                 expect(loader).toHaveBeenCalledTimes(1);
                 expect(auroraCards()).toBe(true);
-
-                // The page goes on as far as the categories column needs
-                // (`category-showcase.scss`) once its titles are all there:
-                // before, the next ones are asked for near the page's end.
-                const ended = 'category-content-grid--ended';
-                hasMore.set(true);
-                await render();
-                expect(query('app-grid-list')?.classList).not.toContain(ended);
-                hasMore.set(false);
-                await render();
-                expect(query('app-grid-list')?.classList).toContain(ended);
             });
 
             // C68 A: the star on each card, the facade's, made by the page.

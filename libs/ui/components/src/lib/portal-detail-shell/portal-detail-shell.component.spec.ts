@@ -131,46 +131,6 @@ describe('PortalDetailShellComponent', () => {
         expect(shell.classList).not.toContain('shell-host--pointer-focus');
     });
 
-    // DEFAUT-TEL-FICHE-LISERE-VIOLET: on a phone, a page reloaded on its sheet
-    // drew the ring around it until the first touch, and kept it when that
-    // touch came while the sheet still waited for its data.
-    it.each([
-        { opened: 'by a page load, nothing touched', input: null, ring: false },
-        {
-            opened: 'by a page load, touched while it waited',
-            input: new Event('touchstart'),
-            ring: false,
-        },
-        {
-            opened: 'by a key',
-            input: new KeyboardEvent('keydown', { key: 'Enter' }),
-            ring: true,
-        },
-    ])('rings a sheet opened $opened: $ring', async ({ input, ring }) => {
-        fixture.destroy();
-        const matches = Element.prototype.matches;
-        const spy = jest
-            .spyOn(Element.prototype, 'matches')
-            .mockImplementation(function (this: Element, selector: string) {
-                return selector === ':focus-visible'
-                    ? this === document.activeElement
-                    : matches.call(this, selector);
-            });
-        if (input) document.dispatchEvent(input);
-        try {
-            fixture = TestBed.createComponent(HostComponent);
-            fixture.detectChanges();
-            await fixture.whenStable();
-            const shell = requiredQuery('app-portal-detail-shell');
-            expect(document.activeElement).toBe(shell);
-            expect(shell.classList.contains('shell-host--pointer-focus')).toBe(
-                !ring
-            );
-        } finally {
-            spy.mockRestore();
-        }
-    });
-
     it('switches an already keyboard-focused shell to pointer focus on a primary press', () => {
         const shell = requiredQuery('app-portal-detail-shell');
         jest.spyOn(shell, 'matches').mockImplementation(
@@ -180,8 +140,6 @@ describe('PortalDetailShellComponent', () => {
             shell.dispatchEvent(new MouseEvent('pointerdown', { button }));
             fixture.detectChanges();
         };
-        // Tab lands on it (the page load's own focus draws no ring).
-        shell.dispatchEvent(new FocusEvent('focus'));
 
         requiredQuery('.play-btn').focus();
         pressPointer(0);

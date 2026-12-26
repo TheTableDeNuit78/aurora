@@ -74,45 +74,6 @@
     @include language.frame;
 }
 
-// Where a film he has no file of is: the badge of an actor's page
-// (`.actor-card__badge`), on the poster, so that it moves nothing when it
-// comes. It holds in the phone's 112px.
-.similar-card__where {
-    position: absolute;
-    top: 6px;
-    left: 6px;
-    box-sizing: border-box;
-    max-width: calc(100% - 12px);
-    padding: 3px 7px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgba(14, 14, 18, 0.82);
-    color: #c9c9d2;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-
-    &--offered {
-        color: #b3a1ff;
-    }
-}
-
-// Nothing to open: dimmed as on an actor's page (`.actor-card--off`).
-.similar-card--out {
-    cursor: default;
-
-    .similar-card__poster {
-        filter: saturate(0.35) brightness(0.72);
-    }
-
-    .similar-card__title,
-    &:hover .similar-card__title {
-        color: var(--app-muted-color, #6b7384);
-    }
-}
-
 // `.mediaTitle`: 13px / 1.35, two lines at most.
 .similar-card__title {
     display: -webkit-box;

@@ -8,13 +8,11 @@ import {
     EPG_GUIDE_SPANS,
     EPG_GUIDE_ZOOM_DEFAULT,
     EPG_GUIDE_ZOOM_MIN,
-    guideBlocksCutLeft,
     guideBlocksCutRight,
     guideNowBadgeCentrePx,
     guideNowBadgeCoversTick,
     guideNowLeftPx,
     guideTrackWidthPx,
-    guideWordsHeld,
     guideXForMs,
     guideZoomForSpan,
 } from './epg-guide-layout.util';
@@ -253,66 +251,6 @@ describe('guideBlocksCutRight', () => {
 
     it('names none while the lane is not measured', () => {
         expect(guideBlocksCutRight(row, 0)).toEqual([]);
-    });
-
-    // guide-tv.html:289, « ‹ 20:00 – 20:45 »: the same on the left.
-    it('at the left edge: the one begun before it, never one that starts there or is over', () => {
-        expect(guideBlocksCutLeft(row, 200, 900)).toEqual(['cut']);
-        expect(guideBlocksCutLeft(row, 102, 900)).toEqual([]);
-        expect(guideBlocksCutLeft(row, 298, 900)).toEqual([]);
-        expect(guideBlocksCutLeft(row, 200, 0)).toEqual([]);
-    });
-
-    // Its words: 12px in the lane, from the chip's start (102) or, centred,
-    // from its middle (200).
-    it('holds the words of that one 12px in the lane, and of no other', () => {
-        const held = (start: number, density: 'comfortable' | 'compact') => [
-            ...guideWordsHeld(row, start, 0, density),
-        ];
-        expect(held(200, 'comfortable')).toEqual([['cut', { start: 110 }]]);
-        expect(held(200, 'compact')).toEqual([['cut', { start: 12 }]]);
-        // Barely begun: its words start at 112, and go 8px further.
-        expect(held(108, 'comfortable')).toEqual([['cut', { start: 18 }]]);
-        expect(held(298, 'comfortable')).toEqual([['after', { start: 8 }]]);
-        expect(held(90, 'comfortable')).toEqual([['before', { start: 100 }]]);
-    });
-
-    // 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8 (seen in the app on 25 Dec 2026
-    // at 13:07, 6TER): a long programme whose middle is out of the lane showed
-    // no title in compact rows, which centre it.
-    it('holds the words of compact rows before the lane end too, never past their chip start', () => {
-        const held = (
-            start: number,
-            end: number,
-            density: 'comfortable' | 'compact' = 'compact',
-            blocks = row
-        ) => [...guideWordsHeld(blocks, start, end, density)];
-        // The lane ends at 140: from its middle (200), « cut » goes back to
-        // 128, but no further than its first letter (102 + 9).
-        expect(held(0, 140)).toEqual([
-            ['before', { start: -38, end: 78 }],
-            ['cut', { start: -89, end: -72 }],
-        ]);
-        // Across both edges: its middle (1500) past the end, then before the
-        // start.
-        const long = [block('long', -1000, 5000)];
-        expect(held(0, 1000, 'compact', long)).toEqual([
-            ['long', { start: -1488, end: -512 }],
-        ]);
-        expect(held(2000, 3000, 'compact', long)).toEqual([
-            ['long', { start: 512, end: 1488 }],
-        ]);
-        // « after » (302) from the moment it shows, not before.
-        expect(held(110, 302).map(([key]) => key)).toEqual(['cut']);
-        expect(held(110, 310)).toEqual([
-            ['cut', { start: -78, end: 98 }],
-            ['after', { start: -39, end: -52 }],
-        ]);
-        // Comfortable rows start their words at the chip's: always in view,
-        // nothing to hold at the end (« cut » crosses it).
-        expect(held(0, 140, 'comfortable')).toEqual([
-            ['before', { start: 10 }],
-        ]);
     });
 });
 

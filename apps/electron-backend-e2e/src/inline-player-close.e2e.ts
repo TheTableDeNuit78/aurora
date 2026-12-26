@@ -42,19 +42,6 @@ test('closes the inline player once its header has faded under a still mouse', a
         const page = app.mainWindow;
         await addXtreamPortal(page);
         await waitForXtreamWorkspaceReady(page);
-        // The process that plays sound is there before the first film, which
-        // no longer waits for it (5-FILM-1ER-LANCE-PLUS-LENT-F7).
-        await expect
-            .poll(
-                () =>
-                    app.electronApp.evaluate(({ app: main }) =>
-                        main
-                            .getAppMetrics()
-                            .map(({ serviceName }) => serviceName)
-                    ),
-                { timeout: 20_000 }
-            )
-            .toContain('audio.mojom.AudioService');
         await page.getByRole('link', { name: 'Movies', exact: true }).click();
         await clickCategoryByNameExact(page, vodFixture.categoryName);
         await clickGridListCardByTitle(page, movieTitle);

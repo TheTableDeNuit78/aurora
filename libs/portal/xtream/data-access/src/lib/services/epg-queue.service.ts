@@ -9,9 +9,8 @@ import {
     EpgSourceSettingsService,
     SettingsStore,
 } from '@iptvnator/services';
-import { hasRunOut, KeptEpgAnswers } from './epg-kept-answers';
+import { KeptEpgAnswers } from './epg-kept-answers';
 import {
-    askedFirst,
     type EpgQueueEntry,
     programmeOf,
     programmesOnThisPc,
@@ -69,18 +68,15 @@ export class EpgQueueService implements OnDestroy {
     );
     /**
      * A source's programmes are in: « nothing on this channel », answered or
-     * on its way, may be wrong now, and so may a guide that has stopped. The
-     * programmes on or to come stay.
+     * on its way, may be wrong now. The programmes known stay.
      */
     private readonly importSubscription = this.sources.imported$.subscribe(
         () => {
-            const offsetMinutes = this.epgOffsetMinutes();
             for (const id of new Set([
                 ...this.answers.streamIds(),
                 ...this.inFlight,
             ])) {
-                const items = this.answers.last(id) ?? [];
-                if (hasRunOut(items, offsetMinutes)) this.invalidate(id);
+                if (!this.answers.last(id)?.length) this.invalidate(id);
             }
         }
     );
@@ -92,12 +88,7 @@ export class EpgQueueService implements OnDestroy {
     private readonly inFlight = new Set<number>();
     /** Bumped by invalidate() so a stale in-flight result is discarded. */
     private readonly invalidationEpoch = new Map<number, number>();
-    /**
-     * The version asked in a stream's place (`EpgQueueEntry.guideStreamId`).
-     * Never pruned: a row that shows its old answer again (`recall`) is asked
-     * for without its entry, and its own version has no guide.
-     */
-    private readonly guideStreams = new Map<number, number>();
+    private readonly epgChannelByStreamId = new Map<number, string>();
     private readonly xmltvPreviewByStreamId = new Map<number, EpgItem>();
     /**
      * Shown from this PC's guide, or from the answer before, the provider's
@@ -204,6 +195,7 @@ export class EpgQueueService implements OnDestroy {
     invalidate(streamId: number): void {
         this.answers.forget(streamId);
         this.failureTimestamps.delete(streamId);
+        this.epgChannelByStreamId.delete(streamId);
         this.xmltvPreviewByStreamId.delete(streamId);
         this.awaitingProvider.delete(streamId);
         this.inFlight.delete(streamId);
@@ -365,15 +357,13 @@ export class EpgQueueService implements OnDestroy {
             }
         }
 
-        for (const { streamId } of shown) this.awaitingProvider.add(streamId);
-        // Each one asked before a row that waits keeps it empty 0.2 s more
-        // (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
-        this.queue = askedFirst(ids, normalized, this.awaitingProvider);
+        this.queue = [...ids];
 
         // The provider is asked two channels at a time, 0.2 s apart; what
         // is known of all of them is here now
         // (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
         for (const preview of shown) {
+            this.awaitingProvider.add(preview.streamId);
             this.epgResult$.next(preview);
         }
 
@@ -386,9 +376,10 @@ export class EpgQueueService implements OnDestroy {
         entry: EpgQueueEntry,
         programmes: ReadonlyMap<string, EpgItem>
     ): void {
-        const { streamId, guideStreamId } = entry;
-        if (guideStreamId) this.guideStreams.set(streamId, guideStreamId);
-        else this.guideStreams.delete(streamId);
+        const { streamId } = entry;
+        const id = entry.epgChannelId?.trim();
+        if (id) this.epgChannelByStreamId.set(streamId, id);
+        else this.epgChannelByStreamId.delete(streamId);
         const item = programmeOf(entry, programmes);
         if (item) this.xmltvPreviewByStreamId.set(streamId, item);
         else this.xmltvPreviewByStreamId.delete(streamId);
@@ -420,7 +411,7 @@ export class EpgQueueService implements OnDestroy {
     }
 
     private pruneEphemeralMaps(visibleIds: Set<number>): void {
-        for (const id of [...this.xmltvPreviewByStreamId.keys()]) {
+        for (const id of [...this.epgChannelByStreamId.keys()]) {
             // getCached() honors TTL: a too old answer keeps no preview alive.
             // Those waiting for their provider stand in for an empty answer.
             if (
@@ -428,6 +419,7 @@ export class EpgQueueService implements OnDestroy {
                 !this.awaitingProvider.has(id) &&
                 this.getCached(id) === null
             ) {
+                this.epgChannelByStreamId.delete(id);
                 this.xmltvPreviewByStreamId.delete(id);
             }
         }
@@ -471,7 +463,7 @@ export class EpgQueueService implements OnDestroy {
         const offsetMinutes = this.epgOffsetMinutes();
         const outcome = await this.requestPreviewWindow(
             credentials,
-            this.guideStreams.get(streamId) ?? streamId,
+            streamId,
             offsetMinutes
         );
         try {
@@ -503,13 +495,13 @@ export class EpgQueueService implements OnDestroy {
                 return;
             }
 
-            // Run out, this PC's guide stands in, as in Favorites.
-            const { items } = outcome;
+            if (outcome.items.length > 0) {
+                this.recordSuccess(streamId, outcome.items);
+                return;
+            }
+
             const xmltv = this.xmltvPreviewByStreamId.get(streamId);
-            this.recordSuccess(
-                streamId,
-                xmltv && hasRunOut(items, offsetMinutes) ? [xmltv] : items
-            );
+            this.recordSuccess(streamId, xmltv ? [xmltv] : []);
         } finally {
             // Only release the in-flight marker if this request still owns it.
             // When invalidate() cleared it mid-flight, a later re-enqueue may

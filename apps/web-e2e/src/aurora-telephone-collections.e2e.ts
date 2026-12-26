@@ -193,9 +193,6 @@ test.describe('@telephone Historique et Favoris, téléphone tenu debout', () =>
                 )
             ).toBe(6);
             expect(Math.round(etoile.y - affiche.y)).toBe(6);
-            await page.screenshot({
-                path: test.info().outputPath('tel-favoris-etoile.png'),
-            });
         });
     });
 });

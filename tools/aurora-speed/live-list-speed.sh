@@ -35,7 +35,7 @@ mkdir -p "$OUT"
 # `joue` (window 1, 27 Nov 2026): a game guarded less than 60 s ago, or no two reads in full that say "jeu":false (a full-power note
 # and an incomplete read tell nothing) → he plays; the essay's twin, same rule: apps/electron-backend-e2e/src/hugo-plays.cjs.
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
+if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
 # The build of a run again (3O-MESURES-VITESSE-RACCOURCIES-F3, window 3, 22 Dec 2026): « machine chargée » asks for this script
 # again, and it built the same code twice, 1 min 41. `code`: the commit's tree and the packages installed, nothing when a file is
 # changed or git cannot tell; `built`: every file of the two builds, its size and its date. The build is skipped only when both
@@ -76,7 +76,7 @@ essay() {
 verdict() {
     [ "$2" = 0 ] || return 1
     grep -q '"verdict": "machine chargée"' "$1" && return 3
-    grep -q '"verdict": "Hugo joue"' "$1" && { echo "Hugo a joué pendant la mesure, ou personne ne pouvait le dire : jetée"; return 6; }
+    grep -q '"verdict": "Hugo joue"' "$1" && { echo "Hugo a joué pendant la mesure : jetée"; return 6; }
     return 0
 }
 # The last line told is a « verdict : » one, whatever is measured: the alert after a new exe reads that line alone

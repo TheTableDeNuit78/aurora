@@ -8,7 +8,6 @@ export * from './controls-sounds-heard';
 export * from './controls-title-memory';
 export * from './controls-help-subtitles';
 export * from './preferred-language';
-export * from './player-live-versions';
 export * from './player-start-over';
 export * from './controls-waiting-round';
 export * from './player-coming-film.component';

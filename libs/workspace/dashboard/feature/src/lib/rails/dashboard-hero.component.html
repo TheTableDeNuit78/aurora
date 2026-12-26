@@ -58,30 +58,16 @@
                     >
                         <span class="hero__backdrop-fallback"></span>
                         @if (slide.backdropUrl; as backdropUrl) {
-                            <!-- Films and Series opened again: the first
-                             title's image as the last visit drew it, nothing
-                             to decode (dashboard-hero-still.ts). -->
-                            @if (slide.still; as still) {
-                                <div
-                                    class="hero__backdrop-image"
-                                    [libDashboardHeroStill]="still"
-                                ></div>
-                            } @else {
-                                <img
-                                    class="hero__backdrop-image"
-                                    [src]="backdropUrl"
-                                    alt=""
-                                    decoding="async"
-                                    [attr.loading]="
-                                        $index === activeIndex()
-                                            ? 'eager'
-                                            : 'lazy'
-                                    "
-                                    (error)="
-                                        presenter.markImageFailed(backdropUrl)
-                                    "
-                                />
-                            }
+                            <img
+                                class="hero__backdrop-image"
+                                [src]="backdropUrl"
+                                alt=""
+                                decoding="async"
+                                [attr.loading]="
+                                    $index === activeIndex() ? 'eager' : 'lazy'
+                                "
+                                (error)="presenter.markImageFailed(backdropUrl)"
+                            />
                             <!-- C261: the title's second image (Films and Series),
                              over the first with its framing and its slow zoom,
                              faded in at half time. The image only once
@@ -495,10 +481,7 @@
             {{
                 'WORKSPACE.DASHBOARD.HERO_SLIDE_POSITION'
                     | translate
-                        : {
-                              index: thumbnails.position(),
-                              count: thumbnails.count(),
-                          }
+                        : { index: activeIndex() + 1, count: slides().length }
             }}
             {{ active.title }}
         </p>
@@ -506,7 +489,8 @@
         <!-- A place per title from the first one shown, the pause's too,
              unseen until there is a second title to turn to: nothing moves
              when the others' images come in. -->
-        @if (!phone() && thumbnails.count() > 1) {
+        @let row = presenter.thumbnails();
+        @if (!phone() && slides().length + row.waiting.length > 1) {
             <div
                 class="hero__controls"
                 [class.hero__controls--still]="reducedMotion()"
@@ -515,9 +499,7 @@
                     <button
                         type="button"
                         class="hero__pause"
-                        [class.hero__pause--waiting]="
-                            thumbnails.all().length < 2
-                        "
+                        [class.hero__pause--waiting]="!canRotate()"
                         data-test-id="dashboard-hero-pause"
                         [attr.aria-pressed]="userPaused()"
                         [attr.aria-label]="
@@ -547,52 +529,43 @@
                         'WORKSPACE.DASHBOARD.HERO_THUMBNAILS_LABEL' | translate
                     "
                 >
-                    <!-- One button from the title's image known to its
-                         slide shown: made again, it would blink. -->
-                    @for (thumbnail of thumbnails.all(); track thumbnail.id) {
+                    @for (slide of slides(); track slide.id) {
                         <button
                             type="button"
                             class="hero__dot"
                             data-test-id="dashboard-hero-dot"
-                            [style.order]="
-                                thumbnails.empty().length
-                                    ? thumbnail.place
-                                    : null
-                            "
-                            [class.hero__dot--active]="
-                                $index === thumbnails.active()
-                            "
-                            [class.hero__dot--wanted]="
-                                thumbnail.id === thumbnails.awaited()
-                            "
+                            [style.order]="row.order[$index]"
+                            [class.hero__dot--active]="$index === activeIndex()"
                             [attr.aria-current]="
-                                $index === thumbnails.active() ? 'true' : null
+                                $index === activeIndex() ? 'true' : null
                             "
                             [attr.aria-label]="
                                 'WORKSPACE.DASHBOARD.HERO_SHOW_SLIDE'
                                     | translate
                                         : {
-                                              index: thumbnail.place + 1,
-                                              count: thumbnails.count(),
-                                              title: thumbnail.title,
+                                              index: $index + 1,
+                                              count: $count,
+                                              title: slide.title,
                                           }
                             "
-                            [attr.tabindex]="
-                                $index === thumbnails.active() ? 0 : -1
-                            "
-                            (click)="thumbnails.pick(thumbnail)"
-                            (keydown)="thumbnails.onKeydown($event, $index)"
+                            [attr.tabindex]="$index === activeIndex() ? 0 : -1"
+                            (click)="show($index)"
+                            (keydown)="onDotKeydown($event, $index)"
                         >
                             <!-- The old showcase's thumbnail: the title's
                                  picture, its rail, its name. -->
                             <span
                                 class="hero__vignette"
-                                [class.hero__vignette--logo]="thumbnail.logo"
+                                [class.hero__vignette--logo]="
+                                    slide.contentType === 'live'
+                                "
                             >
-                                @if (thumbnail.picture; as picture) {
+                                @if (slide.backdropUrl; as picture) {
                                     <img
                                         [libHeroVignette]="picture"
-                                        [libHeroVignetteWide]="thumbnail.wide"
+                                        [libHeroVignetteWide]="
+                                            slide.backdropSource === 'backdrop'
+                                        "
                                         alt=""
                                         decoding="async"
                                         loading="lazy"
@@ -609,11 +582,11 @@
                                 ></span>
                             </span>
                             <span class="hero__nom" aria-hidden="true">{{
-                                thumbnail.title
+                                slide.title
                             }}</span>
                         </button>
                     }
-                    @for (place of thumbnails.empty(); track place) {
+                    @for (place of row.waiting; track place) {
                         <span
                             class="hero__dot hero__dot--waiting"
                             aria-hidden="true"

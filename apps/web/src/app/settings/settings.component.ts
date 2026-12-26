@@ -25,7 +25,6 @@ import {
     MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
     type MatSlideToggleDefaultOptions,
 } from '@angular/material/slide-toggle';
-import { onceDrawn } from '@iptvnator/workspace/shell/util';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -219,7 +218,6 @@ export class SettingsComponent
     readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
     readonly supportsPortalConnectivityGuard =
         this.runtime.supportsPortalConnectivityGuard;
-    readonly supportsWaitDuringGames = this.runtime.supportsWaitDuringGames;
 
     /** Settings form object */
     readonly settingsForm = this.form.form;
@@ -438,10 +436,6 @@ export class SettingsComponent
         }
 
         if (choice === 'discard') {
-            // The question off the screen first: the page that comes is built
-            // in one go, and the click seemed unheard all that time
-            // (5-REGLAGES-QUESTION-PARTIE-D-ABORD-F8).
-            await new Promise<void>((drawn) => onceDrawn(window, drawn));
             this.discardChanges();
             return true;
         }

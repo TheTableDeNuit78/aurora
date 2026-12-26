@@ -145,14 +145,13 @@
     <cdk-virtual-scroll-viewport
         #viewport
         class="epg-guide__viewport"
-        [class.is-sliding]="view.sliding()"
         role="grid"
         [attr.tabindex]="rows().length ? null : 0"
         [attr.aria-label]="'EPG.GUIDE.TITLE' | translate"
         [attr.aria-rowcount]="rows().length"
         [itemSize]="rowHeightPx()"
-        [minBufferPx]="nearRows() ? rowHeightPx() * 6 : 0"
-        [maxBufferPx]="nearRows() ? rowHeightPx() * 12 : 0"
+        [minBufferPx]="rowHeightPx() * 6"
+        [maxBufferPx]="rowHeightPx() * 12"
     >
         <app-epg-guide-row
             *cdkVirtualFor="
@@ -175,10 +174,7 @@
             [focusedBlock]="focusedBlockFor(index)"
             [tabbable]="tabbableRow() === index"
             [visibleStart]="view.scrollLeft"
-            [restStart]="view.restLeft"
-            [restEnd]="view.restEndPx"
             [visibleEnd]="view.visibleEndPx"
-            [shown]="shown"
             [style.height.px]="rowHeightPx()"
             (focusRequested)="focusCell(index, $event)"
             (channelActivated)="pointerRow(channel)"

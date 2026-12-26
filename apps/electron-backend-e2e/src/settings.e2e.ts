@@ -1027,22 +1027,16 @@ function isMainWindowFullScreen(app: LaunchedElectronApp): Promise<boolean> {
  * `isFullScreen()` turns true before the window's last resize, so a test that
  * stopped there closed on a page still at its old size, or halfway: what it
  * left on screen depended on timing (C530, 12 Dec 2026). Fullscreen is
- * reached once the page itself covers the screen, but for the one pixel of
- * height Chromium takes off while another app is in front
- * (`OnBackgroundFullscreen`), as when two tests run at once.
+ * reached once the page itself covers the screen.
  */
 async function expectPageToFillScreen(page: Page): Promise<void> {
     await expect
         .poll(
             () =>
-                page.evaluate(() => {
-                    const { innerWidth, innerHeight, screen } = window;
-                    const short = screen.height - innerHeight;
-                    return {
-                        width: screen.width - innerWidth,
-                        height: short === 1 ? 0 : short,
-                    };
-                }),
+                page.evaluate(() => ({
+                    width: window.innerWidth - window.screen.width,
+                    height: window.innerHeight - window.screen.height,
+                })),
             { timeout: 10_000 }
         )
         .toEqual({ width: 0, height: 0 });

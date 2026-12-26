@@ -37,8 +37,6 @@ export class StubHtmlVideoPlayerComponent {
     readonly placeAwaited = input(false);
     /** 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: before the engine's tries. */
     readonly askPlace = input<(() => Promise<unknown>) | null>(null);
-    /** DEFAUT-CHAINE-MUETTE-SANS-RELEVE: asked of a channel that is silent. */
-    readonly anotherVersion = input<(() => boolean) | null>(null);
     /** Handed as a function; `startTime()` is what it answers now. */
     readonly startsAt = input<() => number>(() => 0, { alias: 'startTime' });
     readonly startTime = (): number => this.startsAt()();
@@ -51,8 +49,8 @@ export class StubHtmlVideoPlayerComponent {
     readonly playbackIssue = output<PlaybackDiagnostic | null>();
     readonly playbackStarted = output<void>();
     readonly playbackReconnecting = output<void>();
-    /** The phone app, hidden, closed the channel (3.19); or it is silent. */
-    readonly connectionLetGo = output<'silent' | void>();
+    /** APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel. */
+    readonly connectionLetGo = output<void>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();

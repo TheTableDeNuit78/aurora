@@ -101,9 +101,6 @@ export class ContentCardComponent {
     /** Tooltip text for the remove button; empty means the generic "Remove" */
     readonly removeTooltip = input<string>('');
 
-    /** What the Aurora card's Remove takes off: a star, or a bookmark. */
-    readonly removeIcon = input<'star' | 'bookmark'>('star');
-
     /** Whether to show placeholder when no poster */
     readonly showPlaceholder = input<boolean>(true);
 

@@ -76,17 +76,76 @@ describe('UpNextRailComponent (S2-8)', () => {
         });
     }
 
+    it('lists the episodes before the playing one above it', () => {
+        fixture.componentRef.setInput('items', items(5, 2));
+        fixture.detectChanges();
+
+        expect(rows().map((row) => row.getAttribute('aria-current'))).toEqual([
+            null,
+            null,
+            'true',
+            null,
+            null,
+        ]);
+        expect(rows()[0].textContent).toContain('S01E01');
+    });
+
+    it('opens on the playing row, centred, once per episode — a progress update never moves the list', () => {
+        fixture.componentRef.setInput('items', items(12, 0));
+        fixture.detectChanges();
+        layOut();
+        expect(list().scrollTop).toBe(0);
+
+        // Playback moves to the 9th episode: out of the 0..240 view.
+        fixture.componentRef.setInput('items', items(12, 8));
+        fixture.detectChanges();
+        // 8 * 80 - 240 / 2 + 80 / 2
+        expect(list().scrollTop).toBe(560);
+
+        // The user scrolls back up to the first episodes; the same episode's
+        // progress rebuilds the items without dragging them back.
+        list().scrollTop = 0;
+        const progressed = items(12, 8).map((item) =>
+            item.isPlaying ? { ...item, progressPercent: 40 } : item
+        );
+        fixture.componentRef.setInput('items', progressed);
+        fixture.detectChanges();
+        expect(list().scrollTop).toBe(0);
+    });
+
+    it('leaves the list where it is when the playing row is already in view', () => {
+        fixture.componentRef.setInput('items', items(12, 0));
+        fixture.detectChanges();
+        layOut();
+
+        fixture.componentRef.setInput('items', items(12, 1));
+        fixture.detectChanges();
+
+        expect(list().scrollTop).toBe(0);
+    });
+
+    it('still ignores a click on the playing row, and plays an earlier one', () => {
+        const selected: UpNextRailItem[] = [];
+        fixture.componentInstance.episodeSelected.subscribe((item) =>
+            selected.push(item)
+        );
+        fixture.componentRef.setInput('items', items(4, 2));
+        fixture.detectChanges();
+
+        rows()[2].click();
+        rows()[0].click();
+
+        expect(selected.map((item) => item.label)).toEqual(['S01E01']);
+    });
+
     // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7 — the lock of the cause: a click on
     // an episode built the rows of its whole season before its first image.
     // jsdom's window is 768 px high: 70% of it shows 7 rows.
-    // First in this file, on purpose: Angular's own frame is number 1 there.
     describe('the rows it builds first', () => {
         let frames: Map<number, FrameRequestCallback>;
 
         beforeEach(() => {
-            // Angular asks for a frame before these are faked and calls it off
-            // in the first change detection: ours must never have its number.
-            let asked = 1_000_000;
+            let asked = 0;
             frames = new Map();
             jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
                 (callback) => {
@@ -207,68 +266,6 @@ describe('UpNextRailComponent (S2-8)', () => {
             open(300, 149);
             expect(built()).toEqual([1, 300]);
         });
-    });
-
-    it('lists the episodes before the playing one above it', () => {
-        fixture.componentRef.setInput('items', items(5, 2));
-        fixture.detectChanges();
-
-        expect(rows().map((row) => row.getAttribute('aria-current'))).toEqual([
-            null,
-            null,
-            'true',
-            null,
-            null,
-        ]);
-        expect(rows()[0].textContent).toContain('S01E01');
-    });
-
-    it('opens on the playing row, centred, once per episode — a progress update never moves the list', () => {
-        fixture.componentRef.setInput('items', items(12, 0));
-        fixture.detectChanges();
-        layOut();
-        expect(list().scrollTop).toBe(0);
-
-        // Playback moves to the 9th episode: out of the 0..240 view.
-        fixture.componentRef.setInput('items', items(12, 8));
-        fixture.detectChanges();
-        // 8 * 80 - 240 / 2 + 80 / 2
-        expect(list().scrollTop).toBe(560);
-
-        // The user scrolls back up to the first episodes; the same episode's
-        // progress rebuilds the items without dragging them back.
-        list().scrollTop = 0;
-        const progressed = items(12, 8).map((item) =>
-            item.isPlaying ? { ...item, progressPercent: 40 } : item
-        );
-        fixture.componentRef.setInput('items', progressed);
-        fixture.detectChanges();
-        expect(list().scrollTop).toBe(0);
-    });
-
-    it('leaves the list where it is when the playing row is already in view', () => {
-        fixture.componentRef.setInput('items', items(12, 0));
-        fixture.detectChanges();
-        layOut();
-
-        fixture.componentRef.setInput('items', items(12, 1));
-        fixture.detectChanges();
-
-        expect(list().scrollTop).toBe(0);
-    });
-
-    it('still ignores a click on the playing row, and plays an earlier one', () => {
-        const selected: UpNextRailItem[] = [];
-        fixture.componentInstance.episodeSelected.subscribe((item) =>
-            selected.push(item)
-        );
-        fixture.componentRef.setInput('items', items(4, 2));
-        fixture.detectChanges();
-
-        rows()[2].click();
-        rows()[0].click();
-
-        expect(selected.map((item) => item.label)).toEqual(['S01E01']);
     });
 
     // 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the rows of the

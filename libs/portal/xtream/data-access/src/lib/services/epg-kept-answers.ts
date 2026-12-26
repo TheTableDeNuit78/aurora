@@ -1,7 +1,6 @@
 import {
     type EpgItem,
     hasEpgItemOnAirAtProviderClock,
-    windowEpgItemsAtProviderClock,
 } from '@iptvnator/shared/interfaces';
 
 /** Past this many answers, those too old to be one go, the oldest first. */
@@ -16,17 +15,6 @@ interface KeptAnswer {
 
 function isOld({ heardAt }: KeptAnswer): boolean {
     return Date.now() - heardAt > GOOD_FOR_MS;
-}
-
-/**
- * Nothing in it is on or to come: a guide that has stopped says no more than
- * an empty one (DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR).
- */
-export function hasRunOut(
-    items: readonly EpgItem[],
-    offsetMinutes: number
-): boolean {
-    return !windowEpgItemsAtProviderClock(items, offsetMinutes, 1).length;
 }
 
 /**

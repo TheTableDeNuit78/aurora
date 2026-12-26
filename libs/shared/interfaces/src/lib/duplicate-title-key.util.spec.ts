@@ -32,9 +32,6 @@ describe('duplicateTitleKey', () => {
         // Seasons list other episodes; prefixes are other dubs.
         apart('The Boys s04', 'The Boys s05');
         apart('FR - Dune (2021)', 'PL - Dune (2021)');
-        // A marked copy keeps its own line, the poor one above all.
-        apart('Dune (2021) HQ', 'Dune (2021)');
-        apart('Dune (2021) HQ', 'Dune (2021) LQ');
     });
 
     it('gives no key to a title too bare to merge', () => {
@@ -73,7 +70,6 @@ describe('filmCopyOf', () => {
             ['Dune (2021)', 'Dune (2021) VOSTFR'],
             ['Dune (2021) VF', 'Dune (2021) VOSTFR'],
             ['Dune (2021)', 'Dune (2021) MULTI'],
-            ['Dune (2021)', 'Dune (2021) HQ'],
             ['Dune (2021) (ES)', 'Dune (2021) (IT)'],
             ['Dune (2021)', "Dune (2021) (Director's Cut)"],
         ]) {

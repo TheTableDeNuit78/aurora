@@ -165,7 +165,6 @@
                 [startingIds]="liveStartingIds()"
                 (playClicked)="onLiveTileClick($event)"
                 (playbackRequested)="onLiveTileClick($event)"
-                (versionChosen)="chooseLiveVersion($event)"
             />
         </div>
     </div>
@@ -200,7 +199,6 @@
              is left (4b-1): the programme on air, as the guide's sheet. -->
         <div
             class="video-player"
-            [class.video-player--docking]="guide.opening()"
             [appLivePlayerPhone]="streamUrl"
             [livePlayerTitle]="activePlayback()?.title ?? ''"
             [livePlayerProgramme]="guideNowPlayingProgram()"
@@ -223,7 +221,6 @@
                 [playback]="activePlayback()"
                 [timelineSegments]="catchupTimelineSegments()"
                 [accountInUse]="accountInUse()"
-                [anotherVersion]="anotherVersion"
                 (playbackStarted)="onInlinePlaybackStarted($event)"
                 (playbackFailed)="onInlinePlaybackFailed($event)"
                 (playbackReconnecting)="onInlinePlaybackReconnecting()"
@@ -251,15 +248,14 @@
         @if (!phonePlayer()) {
             <ng-container *ngTemplateOutlet="liveVersions" />
         }
-        <!-- 5-GUIDE-ROUVRIR-PLEIN-F5: closed, it leaves the page and stays built. -->
-        <app-epg-guide
-            *appEpgGuideKept="guide.isOpen(); for: guide.keptFor(); let shown"
-            class="epg-guide-host"
-            tabindex="-1"
-            [arrival]="guide.arrival()"
-            [shown]="shown"
-            (close)="guide.close()"
-        />
+        @if (guide.isOpen()) {
+            <app-epg-guide
+                class="epg-guide-host"
+                tabindex="-1"
+                [arrival]="guide.arrival()"
+                (close)="guide.close()"
+            />
+        }
         @if (supportsProviderEpg && !guide.isOpen() && !phonePlayer()) {
             <div
                 class="epg epg--inline"
@@ -323,7 +319,7 @@
                             "
                         >
                             <app-live-page-header
-                                [channels]="liveHeaderChannels()"
+                                [channels]="liveRootChannels()"
                                 [favorites]="liveFavoriteCount()"
                             />
                         </div>
@@ -379,15 +375,8 @@
                         [countryScope]="liveRootChannels()"
                         [countryLanguage]="liveLanguage()"
                         [categoryNames]="liveCategoryNames()"
-                        [favoriteIds]="channelVersions.starredIds()"
-                        (favoriteToggled)="channelVersions.toggleStar($event)"
-                        [channelVersion]="channelVersions.qualityOf"
-                        (versionMenuRequested)="
-                            versionMenu.open($any($event.item), $event.button)
-                        "
-                        (cardMenuRequested)="
-                            channelHiding.openMenu($event, channelMenu)
-                        "
+                        [favoriteIds]="liveRootFavorites.ids()"
+                        (favoriteToggled)="liveRootFavorites.toggle($event)"
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
                         [tilesPassing]="liveTileEpg.onPassing"
@@ -404,15 +393,6 @@
                             </ng-container>
                         }
                     </app-grid-list>
-                    <app-live-version-menu
-                        #versionMenu
-                        (chosen)="chooseLiveVersion($event)"
-                    />
-                    <app-channel-context-menu
-                        #channelMenu
-                        [showHide]="true"
-                        (hideChannel)="channelHiding.hideAsked()"
-                    />
                 </div>
             }
         } @else if (isSidebarCollapsed()) {
@@ -526,13 +506,6 @@
         "
         (playbackRequested)="
             onLiveTileClick($event, fullscreenList.filteredChannels())
-        "
-        (versionChosen)="
-            chooseLiveVersion(
-                $event,
-                undefined,
-                fullscreenList.filteredChannels()
-            )
         "
     />
 </ng-template>

@@ -1,33 +1,43 @@
 {
- "source": "e66b0293e61966686c2eb70fea2c2b8a1848ddf8",
+ "source": "3c4e52bd7b5ac517ebf7b60ec031ec05aa69c3ce",
  "lots": [
   "commit",
-  "jest.json",
-  "preuve-ecran.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
- "base": "9559d7743d1a3ef00f8fcf6afc8bccb7630e3908",
+ "base": "437f7b2a2be959540405411cf779719bcdc3404f",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-vrai-anime-1.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-vrai-anime-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-vrai-anime-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/services/src/lib/xtream-selected-catalog-refresh.service.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs",
-   "apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs",
-   "apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs",
-   "apps/electron-backend-e2e/src/e2e-main-loader.cjs",
-   "apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs",
-   "apps/electron-backend-e2e/src/electron-test-fixtures.ts",
-   "apps/electron-backend-e2e/src/source-sync.e2e.ts"
-  ]
+  "formes": []
  }
 }

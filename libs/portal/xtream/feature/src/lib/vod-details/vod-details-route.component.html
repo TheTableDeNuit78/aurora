@@ -97,49 +97,35 @@
                     (sheetPrefetch)="multiSource.askPinnedAhead()"
                     (pressed)="playFromProviderSource(playableItem)"
                 />
-            } @else if (toPc.isUnderWay()) {
-                <!-- On the phone (idea 143), its PC's download: a round with
-                         its name, as the row's others; the chip beside the
-                         year says how far it is. Paused, it says « Vers le
-                         PC » again: « Reprendre » is already the big button's
-                         word for a film half watched. -->
-                @let pausedOnPc = toPc.row()?.status === 'paused';
-                <app-detail-action-button
-                    variant="secondary"
-                    [icon]="pausedOnPc ? 'download' : 'pause'"
-                    [label]="
-                        (pausedOnPc
-                            ? 'DOWNLOADS.TO_PC_SHORT'
-                            : 'DOWNLOADS.PAUSE'
-                        ) | translate
-                    "
-                    [disabled]="toPc.isAsking()"
-                    testId="vod-download-progress"
-                    (pressed)="toPc.press()"
-                />
-            } @else if (isDownloading()) {
+            } @else if (isDownloading() || toPc.isUnderWay()) {
                 <!-- Covers downloading, queued and paused: the ring holds
                          the real percent, spins when the size is unknown, and
                          pauses behind a resume glyph; a film still waiting
                          its turn says the old « Dans la file » (4.3,
-                         MovieDetailPage.tsx:534-537). -->
+                         MovieDetailPage.tsx:534-537). On the phone (idea
+                         143) it is its PC's: a press pauses it, the chip
+                         beside the year says how far it is. -->
                 @let downloadLabel =
                     isPausedDownload()
                         ? ('DOWNLOADS.RESUME' | translate)
-                        : isQueuedDownload()
-                          ? ('DOWNLOADS.MOVIE_IN_QUEUE' | translate)
-                          : downloadPercent() !== null
-                            ? ('DOWNLOADS.DOWNLOADING_PERCENT'
-                              | translate: { percent: downloadPercent() })
-                            : ('DOWNLOADS.STATUS.DOWNLOADING' | translate);
+                        : toPc.row()
+                          ? ('DOWNLOADS.PAUSE' | translate)
+                          : isQueuedDownload()
+                            ? ('DOWNLOADS.MOVIE_IN_QUEUE' | translate)
+                            : downloadPercent() !== null
+                              ? ('DOWNLOADS.DOWNLOADING_PERCENT'
+                                | translate: { percent: downloadPercent() })
+                              : ('DOWNLOADS.STATUS.DOWNLOADING' | translate);
                 <app-detail-icon-button
                     class="icon-action-btn--progress"
                     [label]="downloadLabel"
                     testId="vod-download-progress"
                     (pressed)="
-                        isPausedDownload()
-                            ? resumePausedDownload()
-                            : promptCancelDownload()
+                        toPc.row()
+                            ? toPc.press()
+                            : isPausedDownload()
+                              ? resumePausedDownload()
+                              : promptCancelDownload()
                     "
                 >
                     <span glyph class="download-glyph">
@@ -174,6 +160,11 @@
                                 class="download-glyph__center"
                                 svgIcon="play_arrow"
                             />
+                        } @else if (toPc.row()) {
+                            <mat-icon
+                                class="download-glyph__center"
+                                svgIcon="pause"
+                            />
                         }
                     </span>
                 </app-detail-icon-button>
@@ -185,12 +176,12 @@
                     variant="secondary"
                     icon="download"
                     [label]="
-                        downloadKey() | translate: { size: downloadSize() }
-                    "
-                    [tooltip]="
-                        toPc.available()
-                            ? ('DOWNLOADS.TO_PC' | translate)
-                            : null
+                        (isAddingDownload()
+                            ? 'DOWNLOADS.MOVIE_ADDING'
+                            : downloadSize() && !toPc.available()
+                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
+                              : toPc.startKey()
+                        ) | translate: { size: downloadSize() }
                     "
                     [disabled]="previewing || isAddingDownload()"
                     testId="vod-download-start"
@@ -218,23 +209,6 @@
             [pressedState]="isFavorite()"
             testId="vod-favorite-toggle"
             (pressed)="toggleFavorite()"
-        />
-        <!-- Idea 122: his own lists, « À voir plus tard » among them. -->
-        <app-detail-action-button
-            variant="secondary"
-            [label]="'TITLE_LISTS.BAR' | translate"
-            [ariaLabel]="
-                (titleLists.listed()
-                    ? 'TITLE_LISTS.CHANGE_LISTS'
-                    : 'TITLE_LISTS.ADD'
-                ) | translate
-            "
-            [icon]="titleLists.listed() ? 'bookmark' : 'bookmark_border'"
-            tone="favorite"
-            [active]="titleLists.listed()"
-            [pressedState]="titleLists.listed()"
-            testId="vod-lists"
-            (pressed)="titleLists.press()"
         />
         <app-detail-action-button
             variant="secondary"

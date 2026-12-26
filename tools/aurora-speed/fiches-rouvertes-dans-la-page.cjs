@@ -8,19 +8,8 @@
  * (requestAnimationFrame, puis un message : la page vient de se peindre), jamais à chaque changement du DOM, qu'un œil ne verrait pas.
  * Rend, par marque : « valeur » (la dernière), « tard » (ms entre la 1re image de la fiche et la 1re où la valeur est la dernière, pour de bon),
  * « fausses » (les images peintes de la fiche avec une autre valeur), « suite » ([ms, valeur] à chaque changement).
- * Et « figee » : la plus longue attente entre deux images peintes, une fois la fiche à l'écran : une page qui bâtit cent lignes d'un bloc ne répond plus.
- * vraiClic : la sonde clique à la souris (l'app ne tient une carte pour pressée que par elle) ; ici, on l'attend, et tout se compte depuis lui.
  */
-function rouvrirDansLaPage({
-    geste,
-    sur,
-    n,
-    fiche,
-    marques,
-    calme,
-    delai,
-    vraiClic,
-}) {
+function rouvrirDansLaPage({ geste, sur, n, fiche, marques, calme, delai }) {
     const vis = (e) => {
         if (!e || !e.isConnected) return false;
         const r = e.getBoundingClientRect();
@@ -63,8 +52,6 @@ function rouvrirDansLaPage({
         let images = 0;
         let ouverte = null;
         let bouge = 0;
-        let peinte = null;
-        let figee = 0;
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const finir = (erreur) => {
@@ -72,7 +59,6 @@ function rouvrirDansLaPage({
                 ecran: geste,
                 fiche: ouverte === null ? null : Math.round(ouverte),
                 images,
-                figee: Math.round(figee),
                 marques: {},
             };
             marques.forEach((m, i) => {
@@ -94,8 +80,6 @@ function rouvrirDansLaPage({
             if (ouverte === null && premier(fiche)) ouverte = bouge = t;
             if (ouverte !== null) {
                 images++;
-                if (peinte !== null) figee = Math.max(figee, t - peinte);
-                peinte = t;
                 marques.forEach((m, i) => {
                     const valeur = valeurDe(m);
                     const s = suites[i];
@@ -122,20 +106,6 @@ function rouvrirDansLaPage({
                 };
                 canal.port2.postMessage(0);
             });
-        if (vraiClic) {
-            setTimeout(
-                () => t0 || finir('aucun clic n’est venu'),
-                delai ?? 15000
-            );
-            return document.addEventListener(
-                'click',
-                (e) => {
-                    t0 = e.timeStamp;
-                    image();
-                },
-                { capture: true, once: true }
-            );
-        }
         t0 = performance.now();
         element.click();
         image();

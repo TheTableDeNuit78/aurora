@@ -14,7 +14,6 @@ import type {
 } from './xtream-content-selection';
 import type { FirebaseBackupPasswordBridge } from './firebase-backup-password.interface';
 import type { FirebaseBackupFileBridge } from './firebase-backup-file.interface';
-import type { PcLibraryBridge, PcLibraryVideoSize } from './pc-library';
 import type {
     KeptXtreamDetailAnswer,
     XtreamDetailAnswerWrite,
@@ -272,21 +271,6 @@ export interface XtreamCatalogUpdateOutcome {
 export interface ElectronBridgeDialogFilter {
     name: string;
     extensions: string[];
-}
-
-/** Idea 3: where the picture is in its window, in shares of its size. */
-export interface ElectronBridgePicturePlace {
-    left: number;
-    top: number;
-    right: number;
-    bottom: number;
-}
-
-/** Idea 3: a photo of it, four bytes a pixel, the colours first. */
-export interface ElectronBridgePictureStill {
-    data: Uint8Array;
-    width: number;
-    height: number;
 }
 
 export interface ElectronBridgeWindowState {
@@ -904,10 +888,7 @@ export interface FirebaseBackupAnswer {
 }
 
 export interface ElectronBridgeApi
-    extends
-        FirebaseBackupPasswordBridge,
-        FirebaseBackupFileBridge,
-        PcLibraryBridge {
+    extends FirebaseBackupPasswordBridge, FirebaseBackupFileBridge {
     onAppMenuAction: (
         callback: (action: ElectronBridgeAppMenuAction) => void
     ) => () => void;
@@ -964,32 +945,15 @@ export interface ElectronBridgeApi
      * left out when they read nothing), and the places it knows lost a
      * moment ago (left out without any). `playing` holds the download that
      * runs too: `players`, said with one, is the players' alone — no download
-     * takes their place (idea 146). `seen`: the accounts the page saw
-     * somebody else on this evening, left out without any. Answers the
-     * downloads the provider cut a moment ago, and when
-     * (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+     * takes their place (idea 146). Answers the downloads the provider cut a
+     * moment ago, and when (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
      */
     hostedServerPcStops?: (
         stops: import('./aurora-playing').AuroraElsewhereStop[],
         playing?: string[],
         lost?: import('./aurora-playing').AuroraElsewhereStop[],
-        players?: string[],
-        seen?: readonly import('./aurora-others-seen').AuroraOthersSeen[]
+        players?: string[]
     ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
-    /**
-     * Idea 174: the film or episode the PC's player plays (null: none), kept
-     * in memory by the main process for its server's phone.
-     */
-    hostedServerPcFilm?: (
-        film: import('./aurora-playing-film').AuroraPlayingFilm | null
-    ) => Promise<void>;
-    /**
-     * Idea 174, the other way: this phone closes its player and gives its
-     * film (null: it plays none any more). Null: the phone does not answer.
-     */
-    hostedServerTakePhoneFilm?: (device: string) => Promise<{
-        film: import('./phone-app-film').PhoneAppFilm | null;
-    } | null>;
     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
     onHostedMirrorIncoming?: (
         callback: (
@@ -1041,11 +1005,6 @@ export interface ElectronBridgeApi
      */
     databaseCheckRunning?: () => Promise<boolean>;
     /**
-     * Idea 148 — resolves once he plays no game, at once when he does not;
-     * `true` when it had to wait.
-     */
-    whenGameOver?: () => Promise<boolean>;
-    /**
      * 4b-1 b — the pin of the mini out of the app: its little window kept
      * over the other windows (`true`) or let go behind them. Resolves with
      * the state the little window is in (`false` when there is none).
@@ -1057,13 +1016,6 @@ export interface ElectronBridgeApi
      * Returns the unsubscribe.
      */
     onMiniFloatPointer?: (callback: (over: boolean) => void) => () => void;
-    /**
-     * Idea 3: a photo of the calling page at that place, for the black bars
-     * of a film it shows but may not read; null when there is none.
-     */
-    photographPicture?: (
-        place: ElectronBridgePicturePlace
-    ) => Promise<ElectronBridgePictureStill | null>;
     /**
      * Platform Back gestures the window receives, forwarded from the main
      * process. Subscribe-only: the renderer runs the workspace Back (or
@@ -1918,13 +1870,6 @@ export interface ElectronBridgeApi
     downloadsOpenFileHere?: (
         filePath: string
     ) => Promise<ElectronBridgeErrorResult & { url?: string }>;
-    /**
-     * The size of a downloaded film's picture, read in its file; `null` when
-     * it could not be. Older preloads lack it.
-     */
-    downloadsVideoSize?: (
-        filePath: string
-    ) => Promise<PcLibraryVideoSize | null>;
     downloadsClearCompleted: (
         playlistId?: string
     ) => Promise<DownloadRecoveryResult>;

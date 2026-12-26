@@ -105,11 +105,8 @@ test.describe('Electron Sources View', () => {
             await waitForXtreamCatalog(page);
             await openSources(page);
             dialog = await openSourceEditor(page, title);
-            const password = dialog.locator('[formControlName="password"]');
-            await password.fill('');
-            // « Save » is off on an untouched form too: it does not prove this.
-            await expect(password).toHaveValue('');
-            await password.blur();
+            await dialog.locator('[formControlName="password"]').fill('');
+            await dialog.locator('[formControlName="password"]').blur();
             await expect(
                 dialog.getByRole('button', { name: /HTTPS/i })
             ).toHaveCount(0);
@@ -120,7 +117,9 @@ test.describe('Electron Sources View', () => {
             await expect(dialog.locator('mat-error')).toHaveText(
                 'Enter a password.'
             );
-            await password.fill('live-fallback');
+            await dialog
+                .locator('[formControlName="password"]')
+                .fill('live-fallback');
             // Closing an edit must not persist its changes.
             await updateSourceDialog(dialog, {
                 title: 'Discard this edit',

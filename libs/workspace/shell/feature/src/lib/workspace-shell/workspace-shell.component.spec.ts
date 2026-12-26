@@ -63,7 +63,6 @@ class MockWorkspaceShellRailComponent {
     readonly overShowcase = input(false);
     readonly tabs = input<unknown[]>([]);
     readonly activeTab = input<string | null>(null);
-    readonly openingTab = input<string | null>(null);
     readonly moreLinks = input<unknown[]>([]);
     readonly downloadsCount = input(0);
     readonly isSettingsRoute = input(false);
@@ -184,14 +183,12 @@ class MockWorkspaceShellImportOverlayComponent {}
 class MockWorkspaceShellBottomBarComponent {
     readonly tabs = input<unknown[]>([]);
     readonly activeTab = input<string | null>(null);
-    readonly openingTab = input<string | null>(null);
     readonly tabSelected = output<string>();
 }
 
 class MockWorkspaceBarService {
     readonly tabs = signal([]);
     readonly activeTab = signal(null);
-    readonly openingTab = signal<string | null>(null);
     readonly moreLinks = signal([]);
     readonly pageBack = signal<unknown>(null);
     readonly phoneTitle = signal<string | null>(null);
@@ -353,11 +350,6 @@ describe('WorkspaceShellComponent', () => {
         const header = child(fixture, MockWorkspaceShellHeaderComponent);
         const rail = child(fixture, MockWorkspaceShellRailComponent);
         expect(header.phoneTitle()).toBeNull();
-        // The tab just clicked reaches the bar before its page is open.
-        bar.openingTab.set('movies');
-        fixture.detectChanges();
-        expect(rail.openingTab()).toBe('movies');
-        expect(rail.activeTab()).toBeNull();
         expect(rail.pageTitled()).toBe(false);
         expect(header.showContextDrawerToggle()).toBe(true);
 
@@ -734,9 +726,9 @@ describe('WorkspaceShellComponent', () => {
             expect(rail.overContent()).toBe(false);
 
             const scroller = document.createElement('div');
-            const content: HTMLElement =
-                fixture.nativeElement.querySelector('.workspace-content');
-            content.appendChild(scroller);
+            fixture.nativeElement
+                .querySelector('.workspace-content')
+                .appendChild(scroller);
             define(scroller, 'scrollHeight', 1000);
             define(scroller, 'clientHeight', 500);
             const scrollTo = (top: number) => {
@@ -748,14 +740,6 @@ describe('WorkspaceShellComponent', () => {
             expect(rail.overContent()).toBe(true);
             scrollTo(0);
             expect(rail.overContent()).toBe(false);
-
-            // The mark a page's box keeps never stays on the shell's own, which
-            // the next page gets too: Direct's red dots would no longer beat
-            // (5-POINTS-ROUGES-ETEINTS-APRES-UN-DEFILEMENT-F3).
-            content.dispatchEvent(new Event('scroll'));
-            expect(content.className).toContain('is-scrolling');
-            expect(content.className).not.toContain('has-scrolled');
-            expect(scroller.className).toContain('has-scrolled');
 
             // Scrolled, then left: the next page starts clear.
             scrollTo(200);
@@ -935,10 +919,6 @@ describe('WorkspaceShellComponent', () => {
         const lead = (element: HTMLElement): string =>
             element.style.getPropertyValue('--catalog-lead-height');
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
-        // Never resized: the pages' own fallback, there before any page.
-        expect(shell().style.getPropertyValue('--catalog-column-width')).toBe(
-            '260px'
-        );
 
         layout.active.set(true);
         facade.showContextPanel.set(true);
@@ -987,7 +967,6 @@ describe('WorkspaceShellComponent', () => {
                 measures.clear();
             }
         } as unknown as typeof ResizeObserver;
-        localStorage.setItem('catalog-categories-width', '900');
         try {
             const facade = new MockWorkspaceShellFacade();
             const fixture = await renderShell(facade);
@@ -1000,11 +979,6 @@ describe('WorkspaceShellComponent', () => {
                     .querySelector('.workspace-shell')
                     .style.getPropertyValue('--catalog-column-width');
             Object.defineProperty(column, 'offsetWidth', { value: 312 });
-
-            // The kept width, within the column's limits, before any page:
-            // its first measure restyled the whole app for the same value
-            // (5-CATALOGUE-1ER-CLIC-APP-RESTYLEE-F7).
-            expect(width()).toBe('640px');
 
             layout.active.set(true);
             fixture.detectChanges();
@@ -1026,7 +1000,6 @@ describe('WorkspaceShellComponent', () => {
             fixture.detectChanges();
             expect(width()).toBe('');
         } finally {
-            localStorage.removeItem('catalog-categories-width');
             networkOnline.set(true);
             globalThis.ResizeObserver = original;
         }
