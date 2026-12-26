@@ -28,15 +28,6 @@ import {
 const CLASSIFICATION_UPGRADE_RETRY_MS = 5 * 60 * 1000;
 const CLASSIFICATION_RETRY_LIMIT = 300;
 
-/** SONDE, jetable. */
-const say = (what: string): void => {
-    const page = globalThis as unknown as { auroraSonde?: string[] };
-    page.auroraSonde = [
-        ...(page.auroraSonde ?? []),
-        `${Date.now()} app : ${what}`,
-    ];
-};
-
 export class TmdbMetadataClient {
     private readonly classificationRetryAfter = new Map<string, number>();
     /** The detail pages being read or asked now, shared by whoever asks. */
@@ -126,10 +117,7 @@ export class TmdbMetadataClient {
             const show = await own;
             sure = show !== null;
             return show ?? (await searched);
-        } catch (error) {
-            say(
-                `TMDB a raté pour « ${query.title} » : ${String(error).slice(0, 200)}`
-            );
+        } catch {
             this.report(`TMDB ${mediaType} enrichment failed.`);
             return null;
         }
@@ -142,7 +130,6 @@ export class TmdbMetadataClient {
         sure: () => boolean
     ): Promise<TmdbDetails | null> {
         const searchedId = await this.searchId(mediaType, query);
-        say(`« ${query.title} » : numéro ${searchedId}`);
         if (searchedId === null || sure()) return null;
         if (mediaType === 'tv') query.onShowMatched?.(searchedId);
         return this.getDetails(mediaType, searchedId);

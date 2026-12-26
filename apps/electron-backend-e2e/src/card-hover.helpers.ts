@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import sharp from 'sharp';
 
 /** The brightest point of a box as it is drawn, 0 to 255: a light text's ink. */
@@ -97,10 +97,39 @@ export function hoveredCard(
 }
 
 /**
+ * Until a list wears the mark of a list on its way no longer, and what the
+ * mouse then lit on its cards has come to its end.
+ */
+async function atRest(list: Locator): Promise<void> {
+    await expect
+        .poll(
+            () =>
+                list.evaluate(
+                    (element) =>
+                        element.classList.contains('is-scrolling') ||
+                        element
+                            .getAnimations({ subtree: true })
+                            .some((motion) => motion instanceof CSSTransition)
+                ),
+            {
+                message: 'the list on its way, or its cards in motion',
+                intervals: [20],
+                timeout: 10_000,
+            }
+        )
+        .toBe(false);
+}
+
+/**
  * The wheel over a list, the mouse where it was: what it set in motion on the
  * cards (`parts`) that passed under it, how seen the `veil` of the one under
  * it was, how far the list went; then, the list at rest, that veil again, and
  * what the mouse moves on `next`, the next card it is put on.
+ *
+ * On a slow machine the list may rest between two notches: the card under the
+ * mouse then lights up, as it must, and part of that may be told once the next
+ * notch has set the list off again. Or it sets off only later. Such a go tells
+ * nothing, another is made.
  */
 export async function motionsUnderTheWheel(
     list: Locator,
@@ -117,6 +146,8 @@ export async function motionsUnderTheWheel(
             now: new Set<string>(),
             /** Kept as the list comes to rest: the card then lights up. */
             onTheWay: null as string[] | null,
+            /** How many times the list set off: once, unless it rested. */
+            starts: 0,
         };
         element.addEventListener('transitionrun', (event) => {
             const part = event.target as Element;
@@ -125,19 +156,13 @@ export async function motionsUnderTheWheel(
                 seen.now.add(`${part.classList[0]} ${propertyName}`);
             }
         });
-        const moving = () => element.classList.contains('is-scrolling');
+        const marked = () => element.classList.contains('is-scrolling');
+        let moving = marked();
         new MutationObserver(() => {
-            if (!moving()) {
-                seen.onTheWay = [...(seen.onTheWay ?? []), ...seen.now];
-            } else {
-                // Two notches far enough apart, on a slow machine, let the
-                // list rest: its card lights up, as it must, and what that set
-                // in motion is told just after the next notch's mark, in the
-                // same image. What moves under the mark is told an image later.
-                requestAnimationFrame(() => {
-                    if (moving()) seen.now.clear();
-                });
-            }
+            if (marked() === moving) return;
+            moving = !moving;
+            if (moving) seen.starts++;
+            else seen.onTheWay = Array.from(seen.now);
             seen.now.clear();
         }).observe(element, { attributeFilter: ['class'] });
         return seen;
@@ -152,23 +177,36 @@ export async function motionsUnderTheWheel(
             };
         }, veil);
     const looks = [await look()];
-    for (const notch of notches) {
-        await page.mouse.wheel(0, notch);
-        await page.waitForTimeout(40);
-        looks.push(await look());
-    }
-    await list.evaluate(async (element) => {
-        while (element.classList.contains('is-scrolling')) {
-            await new Promise((later) => setTimeout(later, 20));
+    let onTheWay: string[];
+    for (let go = 1; ; go++) {
+        for (const notch of notches) {
+            await page.mouse.wheel(0, notch);
+            await page.waitForTimeout(40);
+            looks.push(await look());
         }
-    });
-    const onTheWay = await motions.evaluate(
-        (seen) => seen.onTheWay ?? Array.from(seen.now)
-    );
-    await page.waitForTimeout(300);
+        await atRest(list);
+        const told = await motions.evaluate((seen) => ({
+            starts: seen.starts,
+            onTheWay: seen.onTheWay,
+        }));
+        if (told.starts === 1 && told.onTheWay) {
+            onTheWay = told.onTheWay;
+            break;
+        }
+        if (go === 10) {
+            throw new Error(
+                `the list never went in one go, ten times (it set off ${told.starts} times the last one)`
+            );
+        }
+        await motions.evaluate((seen) => {
+            seen.onTheWay = null;
+            seen.starts = 0;
+        });
+        looks.splice(0, looks.length, await look());
+    }
     const { veil: veilAtRest } = await look();
     await next().hover();
-    await page.waitForTimeout(300);
+    await atRest(list);
     const places = looks.map(({ top }) => top);
     return {
         went: Math.max(...places) - Math.min(...places),
@@ -188,37 +226,77 @@ export async function motionsUnderTheWheel(
 /**
  * A click given while the list is still on its way, kept from the app: did it
  * reach a card? The list then goes back to its place.
+ *
+ * On a slow machine the click may come once the list is at rest again, or its
+ * two halves on two cards: it is given anew, the other way, ten times at most.
  */
 export async function clickOnTheWay(list: Locator, notch: number) {
-    const page = list.page();
+    const { mouse } = list.page();
     const told = await list.evaluateHandle((element) => {
-        const click = { moving: false, card: false };
+        const marked = () => element.classList.contains('is-scrolling');
+        const state = { setOff: false, moving: false, card: false };
+        const kept = new AbortController();
         element.addEventListener(
             'click',
             (event) => {
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                click.moving = element.classList.contains('is-scrolling');
-                click.card = !!(event.target as Element).closest('mat-card');
+                state.moving = marked();
+                state.card = !!(event.target as Element).closest('mat-card');
             },
-            { capture: true, once: true }
+            { capture: true, signal: kept.signal }
         );
-        return click;
+        // Watched from before the wheel: the mark may be gone again when a
+        // question asked after the wheel reaches the page.
+        const watch = new MutationObserver(() => {
+            if (marked()) state.setOff = true;
+        });
+        watch.observe(element, { attributeFilter: ['class'] });
+        const top = element.scrollTop;
+        return {
+            state,
+            forget() {
+                Object.assign(state, {
+                    setOff: false,
+                    moving: false,
+                    card: false,
+                });
+            },
+            /** The list has set off, or two seconds went by. */
+            async setOff() {
+                const from = performance.now();
+                while (!state.setOff && !marked()) {
+                    if (performance.now() - from > 2000) return;
+                    await new Promise((later) => setTimeout(later, 4));
+                }
+            },
+            end() {
+                watch.disconnect();
+                kept.abort();
+                element.scrollTop = top;
+            },
+        };
     });
-    const place = await list.evaluate((element) => element.scrollTop);
-    await page.mouse.wheel(0, notch);
-    await list.evaluate(async (element) => {
-        while (!element.classList.contains('is-scrolling')) {
-            await new Promise((later) => requestAnimationFrame(later));
-        }
-    });
-    await page.mouse.down();
-    await page.mouse.up();
-    await list.evaluate(async (element, top) => {
-        while (element.classList.contains('is-scrolling')) {
-            await new Promise((later) => setTimeout(later, 20));
-        }
-        element.scrollTop = top;
-    }, place);
-    return told.jsonValue();
+    let click = { moving: false, card: false };
+    const again = { atRest: 0, offCard: 0 };
+    for (let go = 0; go < 10 && !(click.moving && click.card); go++) {
+        await told.evaluate((page) => page.forget());
+        await mouse.wheel(0, go % 2 ? -notch : notch);
+        await told.evaluate((page) => page.setOff());
+        await mouse.down();
+        await mouse.up();
+        click = await told.evaluate(({ state: { moving, card } }) => ({
+            moving,
+            card,
+        }));
+        if (!click.moving) again.atRest++;
+        else if (!click.card) again.offCard++;
+    }
+    // A click lost now and then would show here only: a next one is enough.
+    console.log(
+        `[click on the way] ${again.atRest} came at rest, ${again.offCard} on the way but on no card`
+    );
+    await atRest(list);
+    await told.evaluate((page) => page.end());
+    return click;
 }

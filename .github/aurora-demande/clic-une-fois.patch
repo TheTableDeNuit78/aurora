@@ -1,0 +1,16 @@
+diff --git a/apps/electron-backend-e2e/src/card-hover.helpers.ts b/apps/electron-backend-e2e/src/card-hover.helpers.ts
+--- a/apps/electron-backend-e2e/src/card-hover.helpers.ts
++++ b/apps/electron-backend-e2e/src/card-hover.helpers.ts
+@@ -279,9 +279,11 @@ export async function clickOnTheWay(list: Locator, notch: number) {
+     });
+     let click = { moving: false, card: false };
+     const again = { atRest: 0, offCard: 0 };
+-    for (let go = 0; go < 10 && !(click.moving && click.card); go++) {
++    for (let go = 0; go < 1 && !(click.moving && click.card); go++) {
+         await told.evaluate((page) => page.forget());
+         await mouse.wheel(0, go % 2 ? -notch : notch);
++        // ESSAI : la question arrive après la fin de la marque.
++        if (go === 0) await list.page().waitForTimeout(400);
+         await told.evaluate((page) => page.setOff());
+         await mouse.down();
+         await mouse.up();

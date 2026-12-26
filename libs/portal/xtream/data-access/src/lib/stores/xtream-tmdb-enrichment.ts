@@ -46,16 +46,6 @@ interface EnrichableSelectionStore<TItem> extends OpeningSeasonStore {
 
 type SelectionRecord = { readonly [key: string]: unknown };
 
-/** SONDE, jetable. */
-const say = (what: string): void => {
-    const page = globalThis as unknown as { auroraSonde?: string[] };
-    page.auroraSonde = [
-        ...(page.auroraSonde ?? []),
-        `${Date.now()} app : ${what}`,
-    ];
-};
-let sondePasses = 0;
-
 export async function enrichVodSelectionWithTmdb<TItem extends SelectionRecord>(
     store: EnrichableSelectionStore<TItem>,
     enrichment: TmdbEnrichmentService,
@@ -188,12 +178,7 @@ export async function enrichSerialSelectionWithTmdb<
     isCurrentRequest: () => boolean = () => true,
     memory?: XtreamTmdbMergeMemory
 ): Promise<void> {
-    const pass = ++sondePasses;
-    const out = (what: string) =>
-        say(`série ${serialId}, passe ${pass} : ${what}`);
-    out('part');
     if (!enrichment.isEnabled()) {
-        out('ABANDON, TMDB éteint');
         return;
     }
 
@@ -205,10 +190,7 @@ export async function enrichSerialSelectionWithTmdb<
         serialId
     );
     const matches = matchIdentity ? await enrichment.getMatches?.() : null;
-    if (matchIdentity && !matches) {
-        out('ABANDON, les choix de fiche pas chargés');
-        return;
-    }
+    if (matchIdentity && !matches) return;
     if (memory && matches) memory.kept.matches = matches;
     // C204 d: the merge is kept with the choice read under the list name.
     if (memory && matchIdentity) memory.identity = matchIdentity;
@@ -233,17 +215,7 @@ export async function enrichSerialSelectionWithTmdb<
     // The provider's own sheet, even when drawn merged already (C145 d1 bis).
     const info = (memory && selected ? memory.providerInfo : selected?.info) as
         XtreamSerieDetails['info'] | null | undefined;
-    const why = () =>
-        [
-            `demande du moment ${isCurrentRequest()}`,
-            `liste du moment ${store.currentPlaylist?.()?.id === playlistId}`,
-            `choix inchangé ${matchIdentity ? matches?.version(matchIdentity) === version : 'sans choix'}`,
-            `fiche tenue ${String(store.selectedItem()?.['series_id'])}`,
-        ].join(', ');
     if (!selected || !info || Array.isArray(info)) {
-        out(
-            `ABANDON au départ, choisie ${!!selected}, sa fiche ${JSON.stringify(info ?? null).slice(0, 60)}, ${why()}`
-        );
         return;
     }
 
@@ -276,11 +248,8 @@ export async function enrichSerialSelectionWithTmdb<
     if (
         !info.name?.trim() &&
         (!matchIdentity || matches?.read(matchIdentity)?.mode !== 'manual')
-    ) {
-        out('ABANDON, sans nom');
+    )
         return;
-    }
-    out(`cherche « ${info.name} », jour ${info.releaseDate}`);
 
     const details = await enrichment.enrichTv({
         title: info.name ?? '',
@@ -292,21 +261,15 @@ export async function enrichSerialSelectionWithTmdb<
         }),
     });
     if (!details) {
-        out('ABANDON, TMDB sans réponse');
         return;
     }
-    out('TMDB a répondu');
 
     const mergers = await loadTmdbMergers().catch(() => null);
-    if (!mergers) {
-        out('ABANDON, le code qui fond pas chargé');
-        return;
-    }
+    if (!mergers) return;
 
     const current = isCurrent();
     const currentInfo = (current as unknown as XtreamSerieDetails | null)?.info;
     if (!current || !currentInfo || Array.isArray(currentInfo)) {
-        out(`ABANDON à la fin, ${why()}`);
         return;
     }
 
@@ -327,18 +290,12 @@ export async function enrichSerialSelectionWithTmdb<
             merged,
             currentInfo
         );
-        out(
-            toDraw === null
-                ? 'gardé, déjà à l’écran'
-                : `posé, résumé de TMDB ${JSON.stringify(toDraw).includes('TMDB overview')}`
-        );
         if (toDraw === null) return;
         store.setSelectedItem({
             ...current,
             info: toDraw,
         } as unknown as TItem);
     } catch (error) {
-        out(`ABANDON, la fonte a raté : ${String(error).slice(0, 200)}`);
         console.warn('[TMDB] series merge failed:', error);
     }
 }
