@@ -1,0 +1,44 @@
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+index 806187a..340a5f6 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+@@ -594,24 +594,6 @@ $title-leading: 1.1;
+     }
+ }
+ 
+-// ============================================================================
+-// Folded under its player (`.shell__hero--collapsed`, portal-detail-shell)
+-// ============================================================================
+-
+-// The shell hides the whole head once it is folded, 300 ms in; each part that
+-// glides (`head-glide.ts`) says it too, by its name, at the same time. Handed
+-// down alone, the way back changed `visibility` in the part's style but not
+-// in the copy its glides start from: a glide played as the player closed put
+-// the old « hidden » back, for good — the buttons, the credits (26 Dec 2026).
+-// A rule that names the part has its whole style worked out again.
+-:host-context(.shell__hero--collapsed) {
+-    .details > *,
+-    .poster {
+-        visibility: hidden;
+-        transition: visibility 0s linear 300ms;
+-    }
+-}
+-
+ // ============================================================================
+ // Narrow details column (beside the categories panel, phones)
+ // ============================================================================
+@@ -696,14 +678,6 @@ $title-leading: 1.1;
+         transition: none;
+     }
+ 
+-    // The shell folds at once too.
+-    :host-context(.shell__hero--collapsed) {
+-        .details > *,
+-        .poster {
+-            transition: none;
+-        }
+-    }
+-
+     // C145 d3: swapped at once, as before — 1 ms, so it still ends and goes.
+     .poster__leaving--gone {
+         animation-duration: 1ms;

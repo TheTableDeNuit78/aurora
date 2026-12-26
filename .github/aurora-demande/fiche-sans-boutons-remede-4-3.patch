@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+index 806187ab3..18e9c7da0 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+@@ -700,7 +700,7 @@ $title-leading: 1.1;
+     :host-context(.shell__hero--collapsed) {
+         .details > *,
+         .poster {
+-            transition: none;
++            transition: visibility 0s linear 300ms;
+         }
+     }
+ 

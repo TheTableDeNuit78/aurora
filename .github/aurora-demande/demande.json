@@ -1,79 +1,79 @@
 {
- "source": "33fb7cd5f175ec5f4d822f1b02bf5e27ebc131ab",
+ "source": "df96e8b275cbc1d20f9cee3679e99b2da79bc1ac",
  "lots": [
   "commit",
-  "phone-page-scroll.spec.ts",
-  "formes-affiches-ecran.json"
+  "fausses-4.cjs",
+  "fiche-remede-4-ecran.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "carte.png",
-    "textes-1.png",
-    "textes-2.png",
-    "textes-3.png",
-    "textes-4.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "carte.png",
-    "textes-1.png",
-    "textes-2.png",
-    "textes-3.png",
-    "textes-4.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "carte.png",
-    "textes-1.png",
-    "textes-2.png",
-    "textes-3.png",
-    "textes-4.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "carte.png",
-    "textes-1.png",
-    "textes-2.png",
-    "textes-3.png",
-    "textes-4.png"
-   ]
+   "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "fiche-remede-4-sans-la-regle",
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "les morceaux de la fiche ne sont plus nommés : elle revient sans ses boutons",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts",
+    "de": 342,
+    "a": 345
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+   "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "fiche-sans-boutons-remede-4-1",
+    "specs": [
+     "libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts"
+    ],
+    "tombe": "hides each gliding part by its own name, when the shell hides the head",
+    "dit": "l’affiche n’est plus nommée : elle seule reçoit « caché » de son parent"
+   },
+   {
+    "id": "fiche-sans-boutons-remede-4-2",
+    "specs": [
+     "libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts"
+    ],
+    "tombe": "hides each gliding part by its own name, when the shell hides the head",
+    "dit": "les morceaux se cachent avant la fin du repli"
+   },
+   {
+    "id": "fiche-sans-boutons-remede-4-3",
+    "specs": [
+     "libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts"
+    ],
+    "tombe": "hides them at once when the system asks for less motion",
+    "dit": "en mouvement réduit, ils attendent encore 300 ms"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/f8-formes-affiches-1.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-formes-affiches-2.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-formes-affiches-3.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-formes-affiches-4.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-formes-affiches.support.ts",
-   "apps/electron-backend-e2e/src/f8-mesures.support.ts"
+   "apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.component.scss",
+   "libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts"
   ]
- }
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 248,
+   "fois": 8,
+   "workers": 2
+  }
+ ]
 }
