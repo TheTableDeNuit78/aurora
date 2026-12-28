@@ -1,84 +1,32 @@
 {
- "source": "a83e5b0f8699d7cd2bbb3a40ad9adef778934634",
+ "source": "9c99fd7e943f1b545a786c11f71f440a26289b11",
  "lots": [
   "commit",
-  "vitesse.json"
+  "live-start-slow-notice.spec.ts",
+  "son-oreille-e2e.json"
  ],
  "base": "e043c9d908be8c3d3d008f0fc7ab17e84399348a",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "depart-12-a.png",
+    "depart-18-a.png",
+    "depart-12-b.png",
+    "depart-18-b.png"
+   ],
+   "machine": 1
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "vitesse-1",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "a channel run dry goes on at 1x",
-    "dit": "tout évènement ralentit une chaîne"
-   },
-   {
-    "id": "vitesse-2",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "a slower channel keeps its speed",
-    "dit": "une chaîne plus lente repart à 1x"
-   },
-   {
-    "id": "vitesse-3",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "a channel that jumps keeps its speed",
-    "dit": "un saut remet la vitesse à 1x"
-   },
-   {
-    "id": "vitesse-4",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "a film that waits keeps its speed",
-    "dit": "un film qui attend repart à 1x"
-   },
-   {
-    "id": "vitesse-5",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "a channel run dry goes on at 1x",
-    "dit": "vide, la chaîne repart aussi vite"
-   },
-   {
-    "id": "vitesse-6",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
-    ],
-    "tombe": "keeps no speed of a channel, nor gives back one kept before; a programme of its past has it",
-    "dit": "la vitesse d’une chaîne se garde"
-   },
-   {
-    "id": "vitesse-7",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
-    ],
-    "tombe": "keeps no speed of a channel, nor gives back one kept before; a programme of its past has it",
-    "dit": "une vitesse gardée avant revient"
-   }
-  ],
+  "fausses": [],
   "formes": []
  }
 }
