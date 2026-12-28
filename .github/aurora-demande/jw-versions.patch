@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
+index ba4abf6..c72f77f 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
++++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
+@@ -12,6 +12,8 @@
+         </h3>
+         @if (resumeLabel(); as resume) {
+             <span class="sources-menu__hint">{{ resume }}</span>
++        } @else {
++            <span class="sources-menu__hint">matched by title</span>
+         }
+     </div>
+ 

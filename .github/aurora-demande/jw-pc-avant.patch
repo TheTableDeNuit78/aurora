@@ -1,0 +1,59 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
+index 28babcf..ac8fae6 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
+@@ -5,10 +5,9 @@ import type { PortalCatalogPlatforms } from '@iptvnator/portal/shared/util';
+ /**
+  * Idea 65 (Hugo, 22 Dec 2026, #2548): one button per platform under the title
+  * of Films and Series; the one chosen keeps what it has in France and the
+- * provider has too, the most popular first. The data are JustWatch's, through
+- * TMDB: README.md names it, no screen does (Hugo, 28 Dec 2026, #3068).
+- * Nothing without TMDB. A phone held upright has a pill and its sheet instead
+- * (`catalog-phone-sheets.ts`).
++ * provider has too, the most popular first. « JustWatch » beside them is
++ * TMDB's condition for these data. Nothing without TMDB. A phone held upright
++ * has a pill and its sheet instead (`catalog-phone-sheets.ts`).
+  */
+ @Component({
+     selector: 'app-catalog-platforms',
+@@ -44,6 +43,9 @@ import type { PortalCatalogPlatforms } from '@iptvnator/portal/shared/util';
+                         {{ platform.label }}
+                     </button>
+                 }
++                <span class="catalog-platforms__source">{{
++                    'WORKSPACE.PLATFORMS.SOURCE' | translate
++                }}</span>
+             </div>
+         }
+     `,
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss
+index f8ac8dd..9cf436a 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss
+@@ -26,6 +26,14 @@
+     @include toolbar.button;
+ }
+ 
++.catalog-platforms__source {
++    color: var(
++        --app-faint-color,
++        var(--app-muted-color, var(--mat-sys-on-surface-variant))
++    );
++    font-size: 11.5px;
++}
++
+ // A phone held upright has its pill among the tools instead: the shell's
+ // `TOUCH_PHONE_MEDIA`, as in `category-showcase-phone.scss`.
+ @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 37f5d04..6a5c0d6 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -2260,6 +2260,7 @@
+             "LABEL": "Plateformes",
+             "ALL": "Toutes",
+             "PILL": "Plateforme",
++            "SOURCE": "Les plus populaires d’abord · source : JustWatch",
+             "SEARCHING": "Recherche des titres de la plateforme…",
+             "EMPTY": "Rien de {{name}} dans cette liste.",
+             "SHOW_ALL": "Tout afficher",

@@ -1,57 +1,209 @@
 {
- "source": "cdd5b8067070291d3437c72e5bd09edda419177b",
+ "source": "596a6156d041bbcd0e2bbca6dd985d4164dd5fac",
  "lots": [
   "commit",
-  "player-controls.look.spec.ts",
-  "player-controls.palette.spec.ts",
-  "player-controls.component.subtitle-settings.spec.ts",
-  "player-settings-panel.a11y.spec.ts",
+  "petits.json",
   "ecran.json"
  ],
- "base": "d29cd477448531dfd2c7bc2a29741b33d193bc85",
+ "base": "ff06aa932ebde85237d31206bbb1cf1018e8dfc4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "captures": "apres",
    "images": [
-    "gros-Le-lecteur-ses-réglages.png"
-   ]
+    "plateformes-pc-toutes.png",
+    "plateformes-tel-feuille.png"
+   ],
+   "captures": "apres"
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "actor-rows-1280.png"
+   ],
+   "captures": "apres"
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [
   {
-   "id": "ligne-coupee",
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "id": "jw-pc-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 2,
-   "nom": "L'ANCIEN CODE : « Charger un fichier de sous-titres… » finit par « … » à 130 %",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-    "de": 354,
-    "a": 355
-   },
-   "captures": "avant",
+   "machine": 4,
    "images": [
-    "gros-Le-lecteur-ses-réglages.png"
-   ]
+    "plateformes-pc-toutes.png"
+   ],
+   "nom": "L’ANCIEN CODE : la rangée du PC nomme JustWatch",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 1280,
+    "a": 1281
+   },
+   "captures": "avant"
+  },
+  {
+   "id": "jw-tel-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "plateformes-tel-feuille.png"
+   ],
+   "nom": "L’ANCIEN CODE : la feuille du téléphone nomme JustWatch",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 928,
+    "a": 929
+   },
+   "captures": "avant"
+  },
+  {
+   "id": "jw-acteur-avant",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": [
+    "actor-rows-1280.png"
+   ],
+   "nom": "L’ANCIEN CODE : la fiche d’un acteur dit la popularité TMDB",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+    "de": 480,
+    "a": 481
+   },
+   "captures": "avant"
   }
  ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts"
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-only.spec.ts",
+   "apps/web/src/app/french-source-words.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-person.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "jw-rangee",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+    ],
+    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
+    "dit": "la rangée des plateformes nomme encore sa source"
+   },
+   {
+    "id": "jw-feuille",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts"
+    ],
+    "tombe": "opens the platforms, « Toutes » first, and applies the one touched",
+    "dit": "la feuille du téléphone nomme encore sa source"
+   },
+   {
+    "id": "jw-acteur",
+    "specs": [
+     "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts"
+    ],
+    "tombe": "shows what the IPTV has, then every title, best known first",
+    "dit": "la fiche d’un acteur dit encore « les plus connus d’abord »"
+   },
+   {
+    "id": "jw-versions",
+    "specs": [
+     "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
+    ],
+    "tombe": "shows only the title in the header, and the resume label when given",
+    "dit": "le menu des versions dit encore comment elles ont été trouvées"
+   },
+   {
+    "id": "jw-reglages-fr",
+    "specs": [
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
+    ],
+    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
+    "dit": "« (TMDB) » revient dans Réglages, en français"
+   },
+   {
+    "id": "jw-reglages-en",
+    "specs": [
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
+    ],
+    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
+    "dit": "JustWatch revient dans Réglages, en anglais"
+   },
+   {
+    "id": "jw-prochain",
+    "specs": [
+     "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
+    ],
+    "tombe": "reads as the old sheet",
+    "dit": "« selon TMDB » revient sur le prochain épisode"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss"
+   "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts",
+   "libs/services/src/lib/tmdb/tmdb-person.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.html",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.html",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.spec.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts"
   ]
  }
 }

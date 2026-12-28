@@ -135,7 +135,9 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
             };
             if (account && payload.user_info) {
                 payload.user_info.status =
-                    status === 'inactive' ? 'Disabled' : 'Active';
+                    { inactive: 'Disabled', expired: 'Expired' }[
+                        status as string
+                    ] ?? 'Active';
                 payload.user_info.exp_date =
                     status === 'expired' ? '1' : '4102444800';
                 payload.user_info.auth = 1;

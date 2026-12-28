@@ -19,10 +19,22 @@ export interface ListedSound {
     readonly relayed: boolean;
     /** Not even its picture plays. */
     readonly black: boolean;
+    /**
+     * DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: its picture is of an old kind that
+     * hls.js and mpegts.js both leave out without a word: a black channel,
+     * its sound alone. The relay converts it.
+     */
+    readonly oldPicture?: true;
 }
+
+/** A `.ts` that names no stream in that much, over a second of it, never will. */
+const TABLE_WITHIN_BYTES = 1_000_000;
 
 const PACKET = 188;
 const SYNC = 0x47;
+/** MPEG-1, MPEG-2 and MPEG-4 part 2; then H.264 and HEVC, which play. */
+const OLD_PICTURES = [0x01, 0x02, 0x10];
+const PLAYED_PICTURES = [0x1b, 0x24];
 /** The stream types of a piece's table (ISO/IEC 13818-1, ATSC A/53). */
 const PLAYED_SOUNDS = [0x03, 0x04, 0x0f];
 /** AAC, wrapped as some broadcasts do: mpegts.js plays it. */
@@ -90,10 +102,13 @@ function soundOf(section: Uint8Array): ListedSound | null {
     // Longer than its packet, the table may still name one that plays.
     let played = end > section.length;
     let black = false;
+    const pictures = { old: false, played: false };
     let at = 12 + length(section, 10);
     while (at + 5 <= Math.min(end, section.length)) {
         const type = section[at];
         const next = at + 5 + length(section, at + 3);
+        pictures.old ||= OLD_PICTURES.includes(type);
+        pictures.played ||= PLAYED_PICTURES.includes(type);
         played ||= PLAYED_SOUNDS.includes(type);
         black ||= type === EAC3;
         const named = [LATM, AC3, EAC3].includes(type);
@@ -105,7 +120,29 @@ function soundOf(section: Uint8Array): ListedSound | null {
         at = next;
     }
     const mute = dropped && !played;
-    return { mute, relayed: mute && first !== LATM, black };
+    const relayed = mute && first !== LATM;
+    if (pictures.old && !pictures.played)
+        return { mute, relayed: true, black: true, oldPicture: true };
+    return { mute, relayed, black };
+}
+
+/**
+ * Reads the table of a `.ts` in its bytes as they come: `tell` once it is
+ * there. True when there is nothing more to read.
+ */
+export function streamTableTold(
+    tell: (sound: ListedSound) => void
+): (bytes: Uint8Array) => boolean {
+    let kept = new Uint8Array(0);
+    return (bytes) => {
+        const all = new Uint8Array(kept.length + bytes.length);
+        all.set(kept);
+        all.set(bytes, kept.length);
+        kept = all;
+        const sound = listedSound(all);
+        if (sound) tell(sound);
+        return !!sound || all.length > TABLE_WITHIN_BYTES;
+    };
 }
 
 /**

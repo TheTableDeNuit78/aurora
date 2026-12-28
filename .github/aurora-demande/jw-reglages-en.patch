@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 73c7c1d..5bdfa18 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -542,7 +542,7 @@
+         "RESTART_LATER": "Later",
+         "NAV_TMDB": "Metadata",
+         "TMDB": "Metadata",
+-        "TMDB_DESCRIPTION": "Complete movie and series details: plots, cast, ratings and artwork",
++        "TMDB_DESCRIPTION": "Complete movie and series details: plots, cast, ratings and artwork. Platforms come from JustWatch.",
+         "TMDB_ENABLE": "Enable metadata",
+         "TMDB_ENABLE_DESCRIPTION": "Improves plots, cast, ratings and artwork in detail views. When enabled, movie and series titles are sent to TMDB.",
+         "TMDB_API_KEY": "TMDB API key",

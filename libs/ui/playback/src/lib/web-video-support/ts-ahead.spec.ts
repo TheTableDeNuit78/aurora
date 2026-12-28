@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import type { HlsConfig } from 'hls.js';
 import mpegts from 'mpegts.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { HlsListAhead } from './hls-list-ahead';
 import { TS_KEPT_MS, TsAhead } from './ts-ahead';
 
@@ -11,8 +13,60 @@ const OTHER = 'http://tv.example/timeshift/u/p/30/2026-12-25:21-00/2.ts';
 interface Asked {
     readonly url: string;
     readonly cut: () => boolean | undefined;
-    readonly answers: (status: number) => void;
+    readonly answers: (status: number, reads?: Promise<Uint8Array>[]) => void;
 }
+
+/** A track of {@link Source}: what it is given is read a moment later. */
+class Track extends EventTarget {
+    updating = false;
+    read = 0;
+    readonly buffered = { length: 0 };
+
+    appendBuffer({ byteLength }: ArrayBuffer): void {
+        this.updating = true;
+        void Promise.resolve().then(() => {
+            this.updating = false;
+            this.read += byteLength;
+            this.dispatchEvent(new Event('updateend'));
+        });
+    }
+
+    abort(): void {
+        // Nothing is on its way.
+    }
+}
+
+/** As Chromium's: no other track once those there have read their beginning. */
+class Source extends EventTarget {
+    readyState = 'closed';
+    readonly tracks: Record<string, Track> = {};
+
+    addSourceBuffer(type: string): Track {
+        const there = Object.values(this.tracks);
+        if (there.length > 0 && there.every(({ read }) => read > 0))
+            throw new DOMException('no other track', 'QuotaExceededError');
+        return (this.tracks[type.split('/')[0]] = new Track());
+    }
+
+    removeSourceBuffer(): void {
+        // Its player goes with it.
+    }
+
+    endOfStream(): void {
+        // Nothing plays it.
+    }
+
+    opens(): void {
+        this.readyState = 'open';
+        this.dispatchEvent(new Event('sourceopen'));
+    }
+}
+
+const PACKET = 188;
+/** `live.mpegts` cut here: its picture is told, its sound not yet (28 to 103). */
+const PICTURE_ALONE = 60 * PACKET;
+/** Empty packets, past the 64 KB mpegts.js keeps before it reads any. */
+const EMPTY = 400 * PACKET;
 
 /** What mpegts.js takes from the page, which jsdom does not have. */
 const PAGE = {
@@ -51,7 +105,7 @@ describe('TsAhead (5-EMISSION-PASSEE-DEMARRE-F5)', () => {
             asked.push({
                 url,
                 cut: () => signal?.aborted,
-                answers: (status) =>
+                answers: (status, reads = []) =>
                     answer({
                         ok: status === 200,
                         status,
@@ -59,7 +113,10 @@ describe('TsAhead (5-EMISSION-PASSEE-DEMARRE-F5)', () => {
                         headers: { get: () => null },
                         body: {
                             getReader: () => ({
-                                read: async () => ({ done: true }),
+                                read: async () => {
+                                    const value = await reads.shift();
+                                    return { done: !value, value };
+                                },
                             }),
                         },
                     }),
@@ -138,6 +195,51 @@ describe('TsAhead (5-EMISSION-PASSEE-DEMARRE-F5)', () => {
         expect(told).toEqual(['read']);
     });
 
+    // DEFAUT-EMISSION-PASSEE-SANS-SON-A-L-APPUI-F2 (patches/mpegts.js@1.8.2.patch).
+    it('keeps its sound when its picture was read before the video was ready', async () => {
+        const sources: Source[] = [];
+        page['MediaSource'] = class extends Source {
+            constructor() {
+                super();
+                sources.push(this);
+            }
+        };
+        const programme = new Uint8Array(
+            readFileSync(
+                join(
+                    process.cwd(),
+                    'apps/xtream-mock-server/src/fixtures/live.mpegts'
+                )
+            )
+        );
+        const start = new Uint8Array(EMPTY + PICTURE_ALONE).fill(0xff);
+        for (let at = 0; at < EMPTY; at += PACKET)
+            start.set([0x47, 0x1f, 0xff, 0x10], at);
+        start.set(programme.subarray(0, PICTURE_ALONE), EMPTY);
+        let goesOn: (rest: Uint8Array) => void = () => undefined;
+
+        ahead.ask(PROGRAMME);
+        asked[0].answers(200, [
+            Promise.resolve(start),
+            new Promise((give) => (goesOn = give)),
+        ]);
+        const { told } = click(PROGRAMME);
+        await settle();
+        const [source] = sources;
+        source.opens();
+        expect(Object.keys(source.tracks)).toEqual(['video']);
+
+        await settle();
+        goesOn(programme.slice(PICTURE_ALONE));
+        await settle();
+        await settle();
+        const read = Object.entries(source.tracks).map(
+            ([kind, track]) => `${kind} ${track.read > 0 ? 'read' : 'empty'}`
+        );
+        expect(read).toEqual(['video read', 'audio read']);
+        expect(told).toEqual(['read']);
+    });
+
     it.each(['before', 'after'])(
         'asks again, as always, for one refused %s the click: only that answer is the programme’s own',
         async (when) => {
@@ -181,6 +283,52 @@ describe('TsAhead (5-EMISSION-PASSEE-DEMARRE-F5)', () => {
         expect(urls()).toEqual([PROGRAMME]);
         expect(told).toEqual([]);
     });
+
+    // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: the table of a channel's streams is
+    // in its first bytes, and mpegts.js says nothing of what it leaves out.
+    it.each(['asked as the button went down', 'asked by the click'])(
+        'tells the first bytes of a stream %s before mpegts.js has them, then no more',
+        async (how) => {
+            const pieces = [1, 2, 3].map((byte) => Uint8Array.of(byte));
+            const events: unknown[] = [];
+            const answer = {
+                ok: true,
+                body: {
+                    getReader: () => {
+                        const left = [...pieces];
+                        return {
+                            read: async () => {
+                                const value = left.shift();
+                                return { done: !value, value };
+                            },
+                        };
+                    },
+                },
+            };
+            page['fetch'] = async () => answer;
+            if (how === 'asked as the button went down') ahead.ask(PROGRAMME);
+
+            let over!: Promise<void>;
+            /** As mpegts.js does: one reader, read until its end. */
+            const load = () => {
+                over = fetch(PROGRAMME).then(async ({ body }) => {
+                    const reader = body?.getReader();
+                    for (;;) {
+                        const { done, value } = (await reader?.read()) ?? {};
+                        if (done) return;
+                        events.push(value);
+                    }
+                });
+            };
+            ahead.load(PROGRAMME, { load }, (bytes) => {
+                events.push(`told ${bytes[0]}`);
+                return bytes[0] === 2;
+            });
+            await over;
+            const [first, second, third] = pieces;
+            expect(events).toEqual(['told 1', first, 'told 2', second, third]);
+        }
+    );
 
     it('leaves any other request alone, and cuts the one nothing took', () => {
         ahead.ask(PROGRAMME);

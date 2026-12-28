@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 37f5d04..3483c9b 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -541,7 +541,7 @@
+         "RESTART_NOTICE": "{{settings}} s'appliquera après un redémarrage.",
+         "RESTART_LATER": "Plus tard",
+         "NAV_TMDB": "Métadonnées",
+-        "TMDB": "Métadonnées",
++        "TMDB": "Métadonnées (TMDB)",
+         "TMDB_DESCRIPTION": "Compléter les fiches des films et séries : résumés, acteurs, notes et images",
+         "TMDB_ENABLE": "Activer les métadonnées",
+         "TMDB_ENABLE_DESCRIPTION": "Améliore les synopsis, la distribution, les notes et les visuels dans les vues détaillées. Lorsque cette option est activée, les titres des films et séries sont envoyés à TMDB.",

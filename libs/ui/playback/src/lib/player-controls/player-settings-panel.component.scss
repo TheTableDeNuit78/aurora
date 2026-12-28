@@ -444,24 +444,6 @@
     border: 1px solid #3a3a47;
 }
 
-// The phone's large text (up to 130%, `TextSize.java`): the action wraps onto
-// a second line instead of ending in "…". On one line it keeps its 24px.
-// Measured by `apps/web-e2e/src/aurora-telephone-doigt.e2e.ts`.
-@media (hover: none) and (pointer: coarse) {
-    :host(.player-settings--sheet) .player-settings__option--action {
-        height: auto;
-        min-height: 24px;
-        padding-block: 2px;
-        line-height: 1.3;
-        text-align: center;
-    }
-
-    :host(.player-settings--sheet) .player-settings__option--action span {
-        overflow: visible;
-        white-space: normal;
-    }
-}
-
 :host(.player-settings--sheet) .player-settings__seg-item {
     height: 24px;
     font-size: 11.5px;

@@ -1,0 +1,28 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
+index 28babcf..ac8fae6 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
+@@ -5,10 +5,9 @@ import type { PortalCatalogPlatforms } from '@iptvnator/portal/shared/util';
+ /**
+  * Idea 65 (Hugo, 22 Dec 2026, #2548): one button per platform under the title
+  * of Films and Series; the one chosen keeps what it has in France and the
+- * provider has too, the most popular first. The data are JustWatch's, through
+- * TMDB: README.md names it, no screen does (Hugo, 28 Dec 2026, #3068).
+- * Nothing without TMDB. A phone held upright has a pill and its sheet instead
+- * (`catalog-phone-sheets.ts`).
++ * provider has too, the most popular first. « JustWatch » beside them is
++ * TMDB's condition for these data. Nothing without TMDB. A phone held upright
++ * has a pill and its sheet instead (`catalog-phone-sheets.ts`).
+  */
+ @Component({
+     selector: 'app-catalog-platforms',
+@@ -44,6 +43,9 @@ import type { PortalCatalogPlatforms } from '@iptvnator/portal/shared/util';
+                         {{ platform.label }}
+                     </button>
+                 }
++                <span class="catalog-platforms__source">{{
++                    'WORKSPACE.PLATFORMS.SOURCE' | translate
++                }}</span>
+             </div>
+         }
+     `,
