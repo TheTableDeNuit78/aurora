@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts b/apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts
+--- a/apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts
+@@ -66,8 +66,7 @@ export function updatePhoneCatalog(
+                 type,
+                 categories,
+                 titlesInTheBase(db, playlistId, type),
+-                control,
+-                options
++                control
+             );
+             if (type === 'series' && result.applied)
+                 await markSeriesBackdropsFilled(db, playlistId);

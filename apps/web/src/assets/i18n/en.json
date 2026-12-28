@@ -463,6 +463,9 @@
             "WATCHING": "While you watch",
             "SMALL_WINDOW": "Keep playing in a small window",
             "SMALL_WINDOW_HINT": "You leave Aurora during a video: it stays over your other apps.",
+            "WHOLE_LOCK": "A lock that holds the whole phone",
+            "WHOLE_LOCK_ON": "On: with the lock closed, no finger leaves the film. Touch here to switch it off.",
+            "WHOLE_LOCK_OFF": "Off: Android asks you its question every time. Touch here to switch it on, once and for all.",
             "OTHER_PLAYER": "Offer another player",
             "OTHER_PLAYER_HINT": "When a video does not play in Aurora.",
             "PLAYER": "The player to open",
@@ -965,6 +968,32 @@
             "EPISODE": "Your provider is not sending this episode right now",
             "DESCRIPTION": "It answers without sending any picture or sound: another player would get nothing more. You can try again later.",
             "RETRY_HINT": "Try again later: it sends nothing for now"
+        },
+        "REFUSAL": {
+            "EXPIRED": {
+                "TITLE": "Subscription over",
+                "HEADLINE": "Your subscription has come to its end",
+                "DESCRIPTION": "Your provider answers, but this account is past its date: it will send nothing more until your subscription is renewed.",
+                "RETRY_HINT": "Try again once your subscription is renewed"
+            },
+            "CLOSED": {
+                "TITLE": "Account refused",
+                "HEADLINE": "Your provider no longer accepts this account",
+                "DESCRIPTION": "It answers, but says this account is closed, or its password has changed. Check this account in the app, or ask your provider.",
+                "RETRY_HINT": "Try again once your account is accepted again"
+            },
+            "FULL": {
+                "TITLE": "Account full",
+                "HEADLINE": "No free place on your account for now",
+                "DESCRIPTION": "Your provider refuses this playback: somebody is already watching elsewhere with this account. Wait for the other playback to stop, then try again.",
+                "RETRY_HINT": "Try again once the other playback has stopped"
+            },
+            "NETWORK": {
+                "TITLE": "Your provider refuses this network",
+                "HEADLINE": "It worked on Wi-Fi, not on this network",
+                "DESCRIPTION": "Your subscription is in order and a place is free: it is this network your provider refuses, not you. Go back to your usual Wi-Fi to watch.",
+                "RETRY_HINT": "Try again on your usual Wi-Fi"
+            }
         },
         "PC_SILENT": {
             "TITLE": "Your PC stopped answering",

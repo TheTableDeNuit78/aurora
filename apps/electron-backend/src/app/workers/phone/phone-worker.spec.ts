@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +9,9 @@ import {
     getDatabasePath,
     initDatabase,
     SCHEMA_GENERATION,
+    setUpDatabaseSchema,
 } from '@iptvnator/shared/database';
+import * as schema from '@iptvnator/shared/database/schema';
 import {
     databaseChannel,
     PHONE_DATABASE_REQUESTS,
@@ -16,13 +19,20 @@ import {
     type PhoneDatabaseQuestion,
 } from '@iptvnator/shared/interfaces';
 import { buildPhoneWorker } from '../../../../build-phone-worker';
+import type { OperationControl } from '../../database/operations/operation-control';
 import type {
     DbOperationEvent,
     DbWorkerIncomingMessage,
     DbWorkerMessage,
 } from '../database-worker.types';
 import { createParentPortHarness } from '../worker-performance-cancellation.test-helpers';
+import { phoneBaseAsk } from './phone-base-ask';
+import {
+    type AskProviderList,
+    updatePhoneCatalog,
+} from './phone-catalog-update';
 import { readListRows } from './phone-list-reader';
+import { PhoneSqlite } from './phone-sqlite';
 
 /**
  * 4.12: the worker of the phone's page, as build-phone-worker.js makes it, and
@@ -181,22 +191,6 @@ describe("a provider's list, read as it comes", () => {
     const answered = (payload: unknown) =>
         JSON.stringify({ action: 'get_"vod"_streams', payload });
 
-    /** The answer in pieces of `size` bytes, as a network cuts it. */
-    function body(text: string, size = 5) {
-        const bytes = new TextEncoder().encode(text);
-        const seen = { pieces: 0, cancelled: 0, all: bytes.length / size };
-        const reader = {
-            read: async () => {
-                const at = size * seen.pieces;
-                if (at >= bytes.length) return { done: true };
-                seen.pieces++;
-                return { done: false, value: bytes.subarray(at, at + size) };
-            },
-            cancel: async () => void seen.cancelled++,
-        };
-        return { seen, getReader: () => reader };
-    }
-
     async function read(text: string, size?: number) {
         const rows: unknown[] = [];
         for await (const some of readListRows(body(text, size)))
@@ -255,6 +249,186 @@ describe("a provider's list, read as it comes", () => {
         expect(refused.seen.pieces).toBeLessThan(refused.seen.all);
     });
 });
+
+/** The answer in pieces of `size` bytes, as a network cuts it. */
+function body(text: string, size = 5) {
+    const bytes = new TextEncoder().encode(text);
+    const seen = { pieces: 0, cancelled: 0, all: bytes.length / size };
+    const reader = {
+        read: async () => {
+            const at = size * seen.pieces;
+            if (at >= bytes.length) return { done: true };
+            seen.pieces++;
+            return { done: false, value: bytes.subarray(at, at + size) };
+        },
+        cancel: async () => void seen.cancelled++,
+    };
+    return { seen, getReader: () => reader };
+}
+
+/**
+ * 4.13. That the phone follows the PC's rules is checked against the PC itself
+ * (`xtream-catalog-sync.sqlite.spec.ts`); here, what only the phone promises.
+ */
+describe("a provider's catalog, kept up to date on the phone", () => {
+    const FILMS = 12_000;
+    const listed = (payload: unknown) =>
+        JSON.stringify({ action: 'a list', payload });
+    const lists =
+        (titles: string): AskProviderList =>
+        async (list) =>
+            body(list === 'titles' ? titles : listed(CATEGORIES), 65_536);
+
+    let phone: ReturnType<typeof phoneDatabase>;
+    beforeEach(() => (phone = phoneDatabase()));
+    afterEach(() => phone.base.close());
+    const update = (titles: string, control?: OperationControl) =>
+        updatePhoneCatalog(phone.db, 'a', 'movie', lists(titles), control);
+
+    it('never holds more than a few titles at once', async () => {
+        const all = films(FILMS);
+        const list = listed(all);
+        expect(await update(list)).toMatchObject({
+            applied: true,
+            added: FILMS,
+            categoriesAdded: 2,
+        });
+        phone.base.exec(
+            `INSERT INTO favorites (playlist_id, xtream_id, type, title, content_id)
+             SELECT 'a', xtream_id, type, title, id FROM content WHERE xtream_id <= 2`
+        );
+
+        // The next day, a title of his gone and the other under a new number.
+        phone.seen.questions = 0;
+        const next = [
+            { ...all[0], stream_id: FILMS + 1 },
+            ...all.slice(2, -10),
+            ...all
+                .slice(-10)
+                .map((film) => ({ ...film, name: `${film.name} 4K` })),
+            ...films(5, FILMS + 2),
+            // Without a number, it names nothing.
+            { ...all[5], stream_id: 'none' },
+        ];
+        expect(await update(listed(next))).toMatchObject({
+            applied: true,
+            added: 6,
+            removed: 2,
+            updated: 10,
+        });
+        expect(
+            phone.base
+                .prepare('SELECT xtream_id FROM favorites ORDER BY xtream_id')
+                .pluck()
+                .all()
+        ).toEqual([2, FILMS + 1]);
+
+        expect(list.length).toBeGreaterThan(2_000_000);
+        expect(phone.seen.largest).toBeLessThan(150_000);
+        // The titles that did not change are never asked for one by one.
+        expect(phone.seen.questions).toBeLessThan(150);
+    }, 60_000);
+
+    it('changes nothing when the list stops midway, is not one, or is stopped', async () => {
+        await update(listed(films(1000)));
+        // What an app killed during an update left behind.
+        phone.base.exec('CREATE TABLE catalog_waiting (id)');
+        const kept = () =>
+            phone.base.prepare('SELECT * FROM content ORDER BY id').all();
+        const before = kept();
+        const fewer = listed(films(990));
+
+        await expect(update(fewer.slice(0, -40))).rejects.toMatchObject({
+            name: 'ListCutError',
+        });
+        for (const page of ['<html>502</html>', listed({ auth: 0 })])
+            expect(await update(page)).toMatchObject({
+                applied: false,
+                skipped: 'invalid',
+            });
+        let steps = 0;
+        const checkpoint = () => {
+            if (++steps > 2) throw new Error('Stopped');
+        };
+        await expect(update(fewer, { checkpoint })).rejects.toThrow('Stopped');
+        expect(kept()).toEqual(before);
+        expect(phone.waiting()).toEqual([]);
+
+        expect(await update(fewer)).toMatchObject({ removed: 10, added: 0 });
+        expect(phone.waiting()).toEqual([]);
+    });
+
+    it('asks the provider for one list at a time', async () => {
+        const seen: string[] = [];
+        const ask =
+            (name: string, titles: string): AskProviderList =>
+            async (list) => {
+                seen.push(`${name} ${list}`);
+                return lists(titles)(list);
+            };
+        const [cut, next] = await Promise.allSettled([
+            updatePhoneCatalog(
+                phone.db,
+                'a',
+                'movie',
+                ask('cut', '{"action":null,"payload":[')
+            ),
+            updatePhoneCatalog(
+                phone.db,
+                'a',
+                'movie',
+                ask('next', listed(films(3)))
+            ).then((result) => (seen.push('next written'), result)),
+            updatePhoneCatalog(phone.db, 'a', 'live', ask('last', listed([]))),
+        ]);
+        expect(cut).toMatchObject({ reason: { name: 'ListCutError' } });
+        expect(next).toMatchObject({ value: { added: 3 } });
+        expect(seen).toEqual([
+            'cut categories',
+            'cut titles',
+            'next categories',
+            'next titles',
+            'next written',
+            'last categories',
+            'last titles',
+        ]);
+    });
+});
+
+/** The worker's own connection, and how much it carries at once. */
+function phoneDatabase() {
+    const { base, answer } = phoneServer(':memory:');
+    const seen = { questions: 0, largest: 0 };
+    class WaitedRequest {
+        status = 0;
+        responseText = '';
+        open(): void {
+            seen.questions++;
+        }
+        send(question: string): void {
+            [this.status, this.responseText] = answer(question);
+            seen.largest = Math.max(
+                seen.largest,
+                question.length,
+                this.responseText.length
+            );
+        }
+    }
+    const sqlite = new PhoneSqlite(
+        phoneBaseAsk('the worker', WaitedRequest)
+    ) as unknown as Database.Database;
+    setUpDatabaseSchema(sqlite);
+    base.exec(
+        `INSERT INTO playlists (id, name, type) VALUES ('a', 'Account', 'xtream')`
+    );
+    const waiting = () =>
+        base
+            .prepare(
+                `SELECT name FROM sqlite_master WHERE name LIKE 'catalog_%'`
+            )
+            .all();
+    return { db: drizzle(sqlite, { schema }), base, seen, waiting };
+}
 
 const films = (count: number, from = 1) =>
     Array.from({ length: count }, (_, at) => ({

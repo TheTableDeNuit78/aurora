@@ -1,10 +1,11 @@
-import { computed, inject, signal, untracked } from '@angular/core';
+import { computed, inject, Injector, signal, untracked } from '@angular/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { StreamProbeService } from '@iptvnator/services';
+import { StreamProbeService, StreamRefusalService } from '@iptvnator/services';
 import type {
     ResolvedPortalPlayback,
     VodSourceProbeResult,
 } from '@iptvnator/shared/interfaces';
+import { askRefusalReason, isRefusal } from './xtream-refusal-reason';
 
 /**
  * The address of the film or the episode a playback plays on the account
@@ -37,6 +38,12 @@ export function providerSendsNothing(
         : null;
 }
 
+/** A title by its kind and its number: its address holds the password. */
+const titleOf = (playback: ResolvedPortalPlayback | null | undefined) => {
+    const info = playback?.contentInfo;
+    return `${info?.contentType}:${info?.contentXtreamId}`;
+};
+
 /**
  * A film's or a series' page, once its playback failed before its first
  * picture: its provider is asked for the first bytes, once, so the player
@@ -46,6 +53,9 @@ export function providerSendsNothing(
  * (4.29). The answer is the page's: nothing is kept, no card carries a mark, and nothing is ever asked
  * before a failure (Hugo, 18 Dec 2026 at 23:19: « c'est chiant si ça fouille
  * en arrière-plan »).
+ *
+ * A refusal (a 4xx) has its account asked first ({@link askRefusalReason}):
+ * a single message shows, the true one, never « Rien reçu » replaced 2 s later.
  *
  * A failure after frames of the same playback is the network's or the
  * engine's, never the provider's silence: nothing is asked. Frames came once
@@ -57,6 +67,8 @@ export function injectTitleFailureCheck(
 ) {
     const store = inject(XtreamStore);
     const probes = inject(StreamProbeService);
+    const refusals = inject(StreamRefusalService);
+    const injector = inject(Injector);
     const address = computed(() =>
         failedTitleAddress(playback(), store.currentPlaylist()?.id)
     );
@@ -96,10 +108,20 @@ export function injectTitleFailureCheck(
                     },
                     { detectEmptyBody: true }
                 )
-                .then((answer) => {
+                .then(async (answer) => {
+                    const reason = isRefusal(answer.httpStatus)
+                        ? await askRefusalReason(
+                              injector,
+                              account,
+                              titleOf(failing),
+                              answer.httpStatus
+                          )
+                        : null;
                     // « Réessayer » played it meanwhile: the answer is old.
                     if (played && played === untracked(playback)) return;
-                    heard(url, answer);
+                    // Another title failed since: its own reason stays.
+                    if (untracked(address) === url) refusals.tell(url, reason);
+                    if (reason === null) heard(url, answer);
                 });
         },
         playing(time: { readonly currentTime: number }): void {
@@ -112,6 +134,7 @@ export function injectTitleFailureCheck(
             if (time.currentTime === started.at) return;
             played = now;
             silent.set(null);
+            refusals.played(now?.contentInfo?.playlistId ?? '', titleOf(now));
         },
     };
 }

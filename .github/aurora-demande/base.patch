@@ -1,318 +1,1201 @@
-diff --git a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
-index 3da6f15dd..d044cbd32 100644
---- a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
-+++ b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
-@@ -172,18 +172,7 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
-                 key: k(XTREAM, 'live', '7'),
-                 at: 1007,
-                 value: CATEGORY,
--            },
--            {
--                kind: 'pin',
--                key: 'tmdb:603',
--                at: 1008,
--                value: {
--                    playlist_id: XTREAM,
--                    portal_type: 'xtream',
--                    content_id: 501,
--                },
--            },
--            { kind: 'pin', key: 'title:dune:2021', at: 1009, value: null }
-+            }
-         );
-         const from = fake.requests.length;
+diff --git a/apps/electron-backend/src/app/database/operations/favorite-catalog.ts b/apps/electron-backend/src/app/database/operations/favorite-catalog.ts
+index b71edf64b..cdf689e2e 100644
+--- a/apps/electron-backend/src/app/database/operations/favorite-catalog.ts
++++ b/apps/electron-backend/src/app/database/operations/favorite-catalog.ts
+@@ -2,28 +2,25 @@ import { and, eq, sql, type SQL } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import type { AppDatabase } from '../database.types';
  
-@@ -249,23 +238,6 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
-         expect(backup.settings).toEqual([
-             { name: 'app.theme', at: 5, json: '1' },
-         ]);
--        // The sources he pinned on the PC (4.34).
--        expect(backup.pins).toEqual([
--            {
--                segment: hashedSegment('title:dune:2021'),
--                at: 1009,
--                pin: null,
--            },
--            {
--                segment: hashedSegment('tmdb:603'),
--                at: 1008,
--                pin: {
--                    matchKey: 'tmdb:603',
--                    playlistId: XTREAM,
--                    contentId: 501,
--                },
--            },
--        ]);
-         expect(backup.damaged).toBe(0);
+-/**
+- * A covering provider-id lookup per favorite, never a scan of the catalog: the
+- * first row that proves the whole identity, or else the first that fits it. No
+- * ORDER BY may read the favorite here: the phone's SQLite (3.50) refuses it.
+- */
++/** A covering provider-id lookup per favorite, never a scan of the catalog. */
+ export function resolvedFavoriteContentId() {
+-    const proven = sql`(${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
+-            AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)`;
+-    return sql<
+-        number | null
+-    >`(SELECT COALESCE(MIN(candidate.id) FILTER (WHERE ${proven}), MIN(candidate.id))
+-        FROM content candidate
++    return sql<number | null>`(SELECT candidate.id FROM content candidate
+         INNER JOIN categories owner ON owner.id = candidate.category_id
+         WHERE candidate.xtream_id = ${schema.favorites.xtreamId}
+           AND candidate.type = ${schema.favorites.type}
+           AND owner.playlist_id = ${schema.favorites.playlistId}
+-          AND (${schema.favorites.identityConflict} = 0 OR (${proven}))
++          AND (${schema.favorites.identityConflict} = 0 OR (
++            (${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
++            AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)))
+           AND (
+             (${schema.favorites.tmdbId} IS NULL OR candidate.tmdb_id IS NULL
+                 OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
+             AND (${schema.favorites.releaseYear} IS NULL OR candidate.release_year IS NULL
+-                OR ${schema.favorites.releaseYear} = candidate.release_year)))`;
++                OR ${schema.favorites.releaseYear} = candidate.release_year))
++        ORDER BY (
++            (${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
++            AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)
++        ) DESC, candidate.id LIMIT 1)`;
+ }
  
-         // It only reads, and never the titles heard (10 MB for Hugo).
-diff --git a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
-index 18ac4ddcf..42ba4f384 100644
---- a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
-+++ b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
-@@ -160,7 +160,6 @@ const backup = (over: Partial<PhoneBackup> = {}): PhoneBackup => ({
-     accounts: [account(1)],
-     deletedAccounts: new Map(),
-     settings: [],
--    pins: [],
-     damaged: 0,
-     ...over,
- });
-@@ -361,103 +360,6 @@ describe('The phone reads its Firebase backup', () => {
-         expect(favoritesHeld().sort()).toEqual([1, 2]);
-     });
+ /** Missing candidate metadata cannot authorize replacing an already known snapshot. */
+diff --git a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-deletion-scenario.ts b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-deletion-scenario.ts
+index 4d7b0a29b..dc4f4beb9 100644
+--- a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-deletion-scenario.ts
++++ b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-deletion-scenario.ts
+@@ -6,7 +6,7 @@ import type { AppDatabase } from '../../database.types';
+ import { addFavorite } from '../favorites.operations';
+ import type { OperationControl } from '../operation-control';
+ import { deletePlaylist, getAppState } from '../playlist.operations';
+-import { syncXtreamCatalog } from './xtream-catalog-sync-devices';
++import { syncXtreamCatalog } from '../xtream-catalog-sync';
+ import { category, film, importCatalog } from './xtream-catalog-sync-fixtures';
  
--    it('takes the source he pinned for a film on a PC: one pin a film, the latest of both sides (4.34)', async () => {
--        const HOUR = 3_600_000;
--        const film = 'tmdb:603';
--        const pinned = (
--            contentId: number,
--            at: number,
--            playlistId = 'account-1'
--        ): PhoneBackup['pins'][number] => ({
--            segment: `hash of ${film}`,
--            at,
--            pin: { matchKey: film, playlistId, contentId },
--        });
--        const own = (contentId: number, at: number) => ({
--            matchKey: film,
--            contentId,
--            updatedAt: new Date(at).toISOString(),
--        });
--        const second: PhoneBackupAccount = {
--            ...account(2),
--            id: 'account-2',
--            value: { ...account().value, serverUrl: 'http://other.example' },
--        };
--        const accounts = [account(1), second];
--        const say = (pin: PhoneBackup['pins'][number]) =>
--            readBackup.mockResolvedValue(backup({ accounts, pins: [pin] }));
--        const entries = () => held as XtreamPlaylistBackupEntry[];
--        const urlOf = ({ connection }: XtreamPlaylistBackupEntry) =>
--            connection.serverUrl;
--        const pinsHeld = () =>
--            entries().map(({ userState }) => userState.sourcePins);
--        /** The next reading's end, then what each account holds. */
--        const after = async (pin: PhoneBackup['pins'][number]) => {
--            say(pin);
--            const before = entries();
--            const answer = await again(connection);
--            const written = entries();
--            // The import leaves alone an account its file does not name.
--            held = before.map(
--                (entry) =>
--                    written.find((it) => urlOf(it) === urlOf(entry)) ?? entry
--            );
--            return [answer.ok && answer.outcome, ...pinsHeld()];
--        };
--        /** His own choice on the phone, between two readings. */
--        const choose = (
--            place: number,
--            ...sourcePins: ReturnType<typeof own>[]
--        ) => {
--            held = entries().map((entry, i) =>
--                i === place
--                    ? {
--                          ...entry,
--                          userState: { ...entry.userState, sourcePins },
--                      }
--                    : entry
--            );
--        };
+ /** As the worker's pause between two commits: other requests pass first. */
+diff --git a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-history-scenario.ts b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-history-scenario.ts
+index 28bab1fbd..08335e85c 100644
+--- a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-history-scenario.ts
++++ b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-history-scenario.ts
+@@ -5,11 +5,11 @@ import { xtreamHistoryRecoveryKey } from '@iptvnator/shared/interfaces';
+ import type { AppDatabase } from '../../database.types';
+ import { setAppState } from '../playlist.operations';
+ import { clearRecentlyViewed } from '../recently-viewed.operations';
++import { syncXtreamCatalog } from '../xtream-catalog-sync';
+ import {
+     readHistoryRecovery,
+     replayRecoveredHistory,
+ } from '../xtream-history-recovery';
+-import { syncXtreamCatalog } from './xtream-catalog-sync-devices';
+ import {
+     category,
+     film,
+diff --git a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts
+index b4caba6f9..8ae6f3822 100644
+--- a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts
++++ b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts
+@@ -10,10 +10,10 @@ import {
+     setAppState,
+ } from '../playlist.operations';
+ import { clearRecentlyViewed } from '../recently-viewed.operations';
++import { syncXtreamCatalog } from '../xtream-catalog-sync';
+ import { keepXtreamDetailAnswer } from '../xtream-detail-answers.operations';
+ import { goneTitlesKey } from '../xtream-gone-titles';
+ import { replayRecoveredHistory } from '../xtream-history-recovery';
+-import { syncXtreamCatalog } from './xtream-catalog-sync-devices';
+ import {
+     category,
+     film,
+@@ -137,9 +137,8 @@ export async function replaced(db: AppDatabase) {
+         film(35, 1, 'FR - Given (2004)'),
+         film(36, 1, 'FR - Both (2006)'),
+         film(37, 1, 'FR - Both (2006) 4K'),
+-        film(38, 1, 'FR - Second name (2009)'),
+     ]);
+-    for (const id of [10, 12, 13, 16, 17, 18, 26, 32, 34, 36, 38])
++    for (const id of [10, 12, 13, 16, 17, 18, 26, 32, 34, 36])
+         await favor(db, id);
+     for (const id of [10, 11, 14, 18]) await watch(db, id);
+     // Its number named another film already: it is not Taken's favourite.
+@@ -184,9 +183,6 @@ export async function replaced(db: AppDatabase) {
+         film(35, 1, 'FR - Given (2004)'),
+         film(36, 1, 'FR - Both (2006) 4K'),
+         film(37, 1, 'FR - Both (2006)'),
+-        // One number, two names: only the first is written.
+-        film(39, 1, 'FR - First name (2012)'),
+-        film(39, 1, 'FR - Second name (2009)'),
+     ];
+     assert.equal((await sync(db, 'movie', today)).applied, true);
+     assert.deepEqual(
+@@ -203,7 +199,6 @@ export async function replaced(db: AppDatabase) {
+                 32: 'FR - Label (2003) 4K',
+                 35: 'FR - Given (2004)',
+                 37: 'FR - Both (2006)',
+-                38: null,
+             },
+             history: { 15: WATCHED, 18: WATCHED, 20: WATCHED },
+             positions: {
+diff --git a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts
+index e4d4bbfc4..79a0bc88a 100644
+--- a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts
++++ b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts
+@@ -6,10 +6,8 @@ import type { AppDatabase } from '../../database.types';
+ import { updateCategoryVisibility } from '../category.operations';
+ import { addFavorite, getFavorites } from '../favorites.operations';
+ import { getAppState, setAppState } from '../playlist.operations';
+-import {
+-    syncXtreamCatalog,
+-    syncXtreamCatalogAnswers,
+-} from './xtream-catalog-sync-devices';
++import { syncXtreamCatalogAnswers } from '../xtream-catalog-answers';
++import { syncXtreamCatalog } from '../xtream-catalog-sync';
+ import {
+     category,
+     film,
+@@ -24,7 +22,6 @@ import {
+     importPrepares,
+     prepares,
+ } from './xtream-catalog-sync-prepare-scenario';
+-import { same } from './xtream-catalog-sync-same-scenario';
+ import {
+     SERIES_BACKDROP_FILL_DONE,
+     seriesBackdropFillKey,
+@@ -405,7 +402,6 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
+     apart,
+     prepares,
+     importPrepares,
+-    same,
+ };
+ 
+ async function main() {
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.ts
+index c7e480e4b..de39d0d59 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.ts
+@@ -7,19 +7,24 @@ import {
+     type XtreamCategoryInput,
+     type XtreamCategoryValue,
+ } from './category.operations';
++import { toXtreamContentValue } from './content.operations';
+ import { reconcileCompletedFavoriteCatalog } from './favorite-catalog';
+ import {
+     checkpointOperation,
++    chunkValues,
+     type OperationControl,
+ } from './operation-control';
+-import { isNotTitleOfHis, placeKeptCategories } from './titles-of-his';
+ import {
+-    titlesInMemory,
+-    type SyncType,
+-    type XtreamIncomingTitles,
+-} from './xtream-catalog-difference';
++    contentChunkWriter,
++    INSERT_ROWS_PER_STATEMENT,
++    normalizeXtreamContentValues,
++    type XtreamContentValue,
++} from './xtream-content-operation-steps';
++import { isNotTitleOfHis, placeKeptCategories } from './titles-of-his';
+ import { forgetXtreamDetailAnswers } from './xtream-detail-answers.operations';
+ 
++type FirstImportType = 'live' | 'movie' | 'series';
++
+ /**
+  * No import ever ran (no status), or its catalog was emptied before a new one
+  * (`'idle'`, written by `deleteXtreamContent`). The renderer reads both as
+@@ -55,12 +60,12 @@ export interface XtreamFirstImportCounts {
+  * closed in the middle leaves nothing: the type keeps no status, and the next
+  * pass imports it again. Never a half catalog marked done.
+  */
+-export async function importTitlesFirst(
++export async function importXtreamCatalogFirst(
+     db: AppDatabase,
+     playlistId: string,
+-    type: SyncType,
++    type: FirstImportType,
+     categories: XtreamCategoryInput[],
+-    titles: Pick<XtreamIncomingTitles, 'writeAll'>,
++    streams: Array<Record<string, unknown>>,
+     control?: OperationControl
+ ): Promise<XtreamFirstImportCounts | null> {
+     const dbType = type === 'movie' ? 'movies' : type;
+@@ -79,6 +84,8 @@ export async function importTitlesFirst(
+         eq(schema.categories.type, dbType)
+     );
+     await checkpointOperation(control);
++    // As `writeXtreamContentValues`: the full chunks share one statement.
++    const writeChunk = contentChunkWriter(db);
+ 
+     const counts = db.transaction((tx): XtreamFirstImportCounts | null => {
+         const status =
+@@ -126,7 +133,22 @@ export async function importTitlesFirst(
+             .all();
+ 
+         // The rows, as an import writes them; one per category and id.
+-        const added = titles.writeAll(tx, written);
++        const unique = new Map<string, XtreamContentValue>();
++        for (const value of normalizeXtreamContentValues(
++            streams ?? [],
++            type,
++            written,
++            toXtreamContentValue
++        )) {
++            const key = `${value.categoryId}:${value.xtreamId}`;
++            if (!unique.has(key)) unique.set(key, value);
++        }
++        // Each statement far below SQLite's limit, as an import writes them.
++        for (const chunk of chunkValues(
++            [...unique.values()],
++            INSERT_ROWS_PER_STATEMENT
++        ))
++            writeChunk(tx, chunk);
+ 
+         // Done with the rows it says done (as the route's `completed`).
+         const updatedAt = new Date().toISOString();
+@@ -138,7 +160,7 @@ export async function importTitlesFirst(
+             })
+             .run();
+         return {
+-            added,
++            added: unique.size,
+             categoriesAdded: [...incoming.keys()].filter(
+                 (xtreamId) => !before.has(xtreamId)
+             ).length,
+@@ -162,22 +184,3 @@ export async function importTitlesFirst(
+     await reconcileCompletedFavoriteCatalog(db, statusKey, 'completed');
+     return counts;
+ }
 -
--        // Its account did not come: it waits, and is not remembered.
--        say(pinned(501, DAY, 'account-3'));
--        const connection = await connected();
--        expect(pinsHeld()).toEqual([undefined, undefined]);
--        const first = [own(501, DAY)];
--        expect(await after(pinned(501, DAY))).toEqual([
--            'taken',
--            first,
--            undefined,
--        ]);
--        expect(favoritesHeld()).toEqual([1]);
--        expect(await after(pinned(501, DAY))).toEqual([
+-/** From the provider's list whole in memory, as the PC reads it. */
+-export function importXtreamCatalogFirst(
+-    db: AppDatabase,
+-    playlistId: string,
+-    type: SyncType,
+-    categories: XtreamCategoryInput[],
+-    streams: Array<Record<string, unknown>>,
+-    control?: OperationControl
+-): Promise<XtreamFirstImportCounts | null> {
+-    return importTitlesFirst(
+-        db,
+-        playlistId,
+-        type,
+-        categories,
+-        titlesInMemory(db, playlistId, type, streams),
+-        control
+-    );
+-}
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts
+index 4ea32ad45..84c9f81fb 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts
+@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
+  * initialized SQLite database. The scenarios: `testing/xtream-catalog-sync-scenarios.ts`.
+  */
+ describe('Xtream catalog update by difference against initialized SQLite', () => {
+-    const SCENARIOS = [
++    it.each([
+         [
+             'difference',
+             'kept rows keep their ids, favorite, history and resolved columns',
+@@ -55,22 +55,9 @@ describe('Xtream catalog update by difference against initialized SQLite', () =>
+             'importPrepares',
+             "an import and a first import prepare one INSERT for their full chunks, never one per chunk, and write the builder's rows",
+         ],
+-        [
 -            'same',
--            first,
--            undefined,
--        ]);
+-            'the phone, comparing in the base, does what the PC does in memory, on lists drawn at random (4.13)',
+-        ],
+-    ];
+-    // How many statements the PC prepares says nothing of the phone, nor does
+-    // its update beside the clicks: the phone has one worker.
+-    const PHONE_TOO = SCENARIOS.filter(
+-        ([scenario]) => !/prepares|same|apart/i.test(scenario)
+-    );
+-    it.each([
+-        ...SCENARIOS.map(([scenario, what]) => [scenario, 'pc', what]),
+-        ...PHONE_TOO.map(([scenario, what]) => [scenario, 'phone', what]),
+     ])(
+-        '%s, %s: %s',
+-        (scenario, device) => {
++        '%s: %s',
++        (scenario) => {
+             const dataDir = mkdtempSync(join(tmpdir(), 'iptvnator-sync-'));
+             try {
+                 expect(
+@@ -84,7 +71,6 @@ describe('Xtream catalog update by difference against initialized SQLite', () =>
+                                 'testing/xtream-catalog-sync-scenarios.ts'
+                             ),
+                             scenario,
+-                            device,
+                         ],
+                         {
+                             cwd: process.cwd(),
+@@ -94,11 +80,6 @@ describe('Xtream catalog update by difference against initialized SQLite', () =>
+                                 ...process.env,
+                                 ELECTRON_RUN_AS_NODE: '1',
+                                 IPTVNATOR_E2E_DATA_DIR: dataDir,
+-                                // A few rows make several commits.
+-                                ...(scenario === 'same' && {
+-                                    IPTVNATOR_DB_WORKER_ROWS_PER_TRANSACTION:
+-                                        '7',
+-                                }),
+                                 TSX_TSCONFIG_PATH: resolve(
+                                     process.cwd(),
+                                     'tsconfig.base.json'
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
+index 4f822c433..03fffc073 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
+@@ -2,11 +2,14 @@ import { and, eq, inArray } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import type { XtreamCatalogSyncResult } from '@iptvnator/shared/interfaces';
+ import type { AppDatabase } from '../database.types';
++import { CONTENT_ROWS_PER_TRANSACTION } from './catalog-deletion';
+ import { insertCategoriesWithChoices } from './category-visibility';
+ import {
+     normalizeXtreamCategories,
+     type XtreamCategoryInput,
+ } from './category.operations';
++import { contentPatchWriter, type ContentPatch } from './content-patch-writer';
++import { toXtreamContentValue } from './content.operations';
+ import {
+     reconcileCompletedFavoriteCatalog,
+     reconcileFavoriteIdentity,
+@@ -18,12 +21,7 @@ import {
+ } from './operation-control';
+ import { getAppState } from './playlist.operations';
+ import {
+-    titlesInMemory,
+-    type SyncType,
+-    type XtreamIncomingTitles,
+-} from './xtream-catalog-difference';
+-import {
+-    importTitlesFirst,
++    importXtreamCatalogFirst,
+     isNeverImportedStatus,
+ } from './xtream-catalog-first-import';
+ import { emptyResult, newestAddedIds } from './xtream-catalog-sync-result';
+@@ -34,6 +32,13 @@ import {
+     followReplacedTitles,
+     planReplacedTitles,
+ } from './xtream-replaced-titles';
++import {
++    normalizeXtreamContentValues,
++    writeXtreamContentValues,
++    type XtreamContentValue,
++} from './xtream-content-operation-steps';
++
++type SyncType = 'live' | 'movie' | 'series';
+ 
+ /**
+  * R5 (C207 b, Hugo, 29 Nov 2026): the catalog updated by difference, never
+@@ -48,9 +53,129 @@ export const XTREAM_SYNC_MIN_KEPT_SHARE = 0.8;
+ /** Below this many rows, a smaller list is applied as it is. */
+ export const XTREAM_SYNC_SHRINK_FLOOR = 50;
+ 
++/** The columns the provider's lists give, compared and written. */
++const providerColumns = {
++    id: schema.content.id,
++    categoryId: schema.content.categoryId,
++    xtreamId: schema.content.xtreamId,
++    title: schema.content.title,
++    rating: schema.content.rating,
++    added: schema.content.added,
++    posterUrl: schema.content.posterUrl,
++    backdropUrl: schema.content.backdropUrl,
++    epgChannelId: schema.content.epgChannelId,
++    tvArchive: schema.content.tvArchive,
++    tvArchiveDuration: schema.content.tvArchiveDuration,
++    directSource: schema.content.directSource,
++};
++
++type KeptRow = {
++    id: number;
++    categoryId: number;
++    xtreamId: number;
++    title: string;
++    rating: string | null;
++    added: string | null;
++    posterUrl: string | null;
++    backdropUrl: string | null;
++    epgChannelId: string | null;
++    tvArchive: number | null;
++    tvArchiveDuration: number | null;
++    directSource: string | null;
++};
++
+ // Moved out for the file's length (3B-COMPTE-NEUF-PREPARE), still given here.
+ export { emptyResult };
+ 
++/**
++ * What the provider's row changes in the kept one, or null. A new title may
++ * name another work (C145 d1): what was resolved for the old one (its TMDB
++ * id, year, original title and a film's backdrop) is dropped with it, to be
++ * resolved again when its sheet opens.
++ */
++export function xtreamProviderPatch(
++    row: KeptRow,
++    value: XtreamContentValue,
++    type: SyncType
++): ContentPatch | null {
++    const patch: ContentPatch = {};
++    if (row.categoryId !== value.categoryId)
++        patch.categoryId = value.categoryId;
++    if (row.title !== value.title) {
++        patch.title = value.title;
++        patch.tmdbId = null;
++        patch.releaseYear = null;
++        patch.originalTitle = null;
++        if (type === 'movie') patch.backdropUrl = null;
++    }
++    if ((row.rating ?? '') !== value.rating) patch.rating = value.rating;
++    if ((row.added ?? '') !== value.added) patch.added = value.added;
++    if ((row.posterUrl ?? '') !== value.posterUrl)
++        patch.posterUrl = value.posterUrl;
++    // A series' list backdrop (H26 4-8); without one, the account's fill keeps its own.
++    if (
++        type === 'series' &&
++        value.backdropUrl &&
++        row.backdropUrl !== value.backdropUrl
++    )
++        patch.backdropUrl = value.backdropUrl;
++    if (type === 'live') {
++        if (row.epgChannelId !== (value.epgChannelId ?? null))
++            patch.epgChannelId = value.epgChannelId ?? null;
++        if (row.tvArchive !== (value.tvArchive ?? null))
++            patch.tvArchive = value.tvArchive ?? null;
++        if (row.tvArchiveDuration !== (value.tvArchiveDuration ?? null))
++            patch.tvArchiveDuration = value.tvArchiveDuration ?? null;
++        if (row.directSource !== (value.directSource ?? null))
++            patch.directSource = value.directSource ?? null;
++    }
++    return Object.keys(patch).length > 0 ? patch : null;
++}
++
++/**
++ * Pairs the provider's rows with the kept ones: first on their category and
++ * id, then, for what is left, on the id alone (a film moved to another
++ * category keeps its row). A provider id listed twice in one category counts
++ * once, as the import keeps it.
++ */
++export function pairXtreamRows(kept: KeptRow[], values: XtreamContentValue[]) {
++    const keyOf = (categoryId: number, xtreamId: number) =>
++        `${categoryId}:${xtreamId}`;
++    const keptByKey = new Map(
++        kept.map((row) => [keyOf(row.categoryId, row.xtreamId), row])
++    );
++    const incoming = new Map<string, XtreamContentValue>();
++    for (const value of values) {
++        const key = keyOf(value.categoryId, value.xtreamId);
++        if (!incoming.has(key)) incoming.set(key, value);
++    }
++    const pairs: Array<{ row: KeptRow; value: XtreamContentValue }> = [];
++    const unpaired: XtreamContentValue[] = [];
++    for (const [key, value] of incoming) {
++        const row = keptByKey.get(key);
++        if (row) {
++            pairs.push({ row, value });
++            keptByKey.delete(key);
++        } else {
++            unpaired.push(value);
++        }
++    }
++    const leftByXtreamId = new Map<number, KeptRow[]>();
++    for (const row of keptByKey.values()) {
++        const rows = leftByXtreamId.get(row.xtreamId) ?? [];
++        rows.push(row);
++        leftByXtreamId.set(row.xtreamId, rows);
++    }
++    const added: XtreamContentValue[] = [];
++    for (const value of unpaired) {
++        const row = leftByXtreamId.get(value.xtreamId)?.shift();
++        if (row) pairs.push({ row, value });
++        else added.push(value);
++    }
++    const removed = [...leftByXtreamId.values()].flat();
++    return { pairs, added, removed, incomingCount: incoming.size };
++}
++
+ /**
+  * The daily update of one content type of one Xtream account (R5). Nothing is
+  * written when a guard says no: an empty list (as idea 31 for M3U), a catalog
+@@ -68,12 +193,12 @@ export { emptyResult };
+  * one of its own. A first import never is: its single transaction would keep
+  * a star or a position waiting past SQLite's patience.
+  */
+-export async function applyXtreamCatalog(
++export async function syncXtreamCatalog(
+     db: AppDatabase,
+     playlistId: string,
+     type: SyncType,
+     categories: XtreamCategoryInput[],
+-    titles: XtreamIncomingTitles,
++    streams: Array<Record<string, unknown>>,
+     control?: OperationControl,
+     options: { readonly acceptShrunk?: boolean; readonly apart?: boolean } = {}
+ ): Promise<XtreamCatalogSyncResult> {
+@@ -99,27 +224,45 @@ export async function applyXtreamCatalog(
+             )
+         )
+         .all();
++    const kept = db
++        .select(providerColumns)
++        .from(schema.content)
++        .innerJoin(
++            schema.categories,
++            eq(schema.content.categoryId, schema.categories.id)
++        )
++        .where(
++            and(
++                eq(schema.categories.playlistId, playlistId),
++                eq(schema.categories.type, dbType),
++                eq(schema.content.type, type)
++            )
++        )
++        .all() as KeptRow[];
+     // 3B-COMPTE-NEUF-PREPARE: a catalog no import ever filled — an account
+     // restored by its backup, added by the phone, or taken back from a copy
+     // with the titles of his favorites alone — is written whole, here.
+     if (
+         isNeverImportedStatus(status) &&
+-        !(await hasCatalogTitles(db, playlistId, type))
++        (kept.length === 0 || !(await hasCatalogTitles(db, playlistId, type)))
+     ) {
+         // Emptied since `canSyncCatalogApart`: the next update imports it.
+         if (options.apart) return emptyResult('not-imported');
+-        const written = await importTitlesFirst(
++        const written = await importXtreamCatalogFirst(
+             db,
+             playlistId,
+             type,
+             categories,
+-            titles,
++            streams,
+             control
+         );
+         return written
+             ? { ...emptyResult(), ...written }
+             : emptyResult('not-imported');
+     }
++    if (keptCategories.length === 0 || kept.length === 0)
++        return emptyResult('not-imported');
++
+     // In the provider's order; a category listed twice counts once, the first.
+     const incomingCategories = new Map<
+         number,
+@@ -132,27 +275,42 @@ export async function applyXtreamCatalog(
+     ))
+         if (!incomingCategories.has(category.xtreamId))
+             incomingCategories.set(category.xtreamId, category);
++    if (incomingCategories.size === 0 || !streams?.length)
++        return emptyResult('empty');
++
++    // New categories get a stand-in id until they are written.
+     const keptByXtreamId = new Map(
+         keptCategories.map((category) => [category.xtreamId, category])
+     );
+     const newCategories = [...incomingCategories.values()].filter(
+         (category) => !keptByXtreamId.has(category.xtreamId)
+     );
+-    const difference = titles.compare(
+-        [...incomingCategories.keys()].map((xtreamId) => ({
+-            id: keptByXtreamId.get(xtreamId)?.id,
+-            xtreamId,
+-        }))
++    const standIn = new Map(
++        newCategories.map((category, at) => [category.xtreamId, -(at + 1)])
++    );
++    const categoryIds = [...incomingCategories.values()].map((category) => ({
++        id:
++            keptByXtreamId.get(category.xtreamId)?.id ??
++            (standIn.get(category.xtreamId) as number),
++        xtreamId: category.xtreamId,
++    }));
++    const values = normalizeXtreamContentValues(
++        streams,
++        type,
++        categoryIds,
++        toXtreamContentValue
++    );
++    const { pairs, added, removed, incomingCount } = pairXtreamRows(
++        kept,
++        values
+     );
+-    if (!difference) return emptyResult('not-imported');
+-    const { keptCount, incomingCount, removed } = difference;
+-    if (incomingCount === 0) return emptyResult('empty');
+     if (
+-        !options.acceptShrunk &&
+-        keptCount >= XTREAM_SYNC_SHRINK_FLOOR &&
+-        incomingCount < keptCount * XTREAM_SYNC_MIN_KEPT_SHARE
++        incomingCount === 0 ||
++        (!options.acceptShrunk &&
++            kept.length >= XTREAM_SYNC_SHRINK_FLOOR &&
++            incomingCount < kept.length * XTREAM_SYNC_MIN_KEPT_SHARE)
+     )
+-        return emptyResult('shrunk');
++        return emptyResult(incomingCount === 0 ? 'empty' : 'shrunk');
+ 
+     const result = emptyResult();
+     const favoritesOfType = and(
+@@ -163,13 +321,7 @@ export async function applyXtreamCatalog(
+     reconcileFavoriteIdentity(db, favoritesOfType);
+     // Idea 126: his titles the provider now has under another number, while
+     // the kept rows still name them.
+-    const replaced = planReplacedTitles(
+-        db,
+-        playlistId,
+-        type,
+-        difference.kept,
+-        difference.incoming
+-    );
++    const replaced = planReplacedTitles(db, playlistId, type, kept, values);
+ 
+     // 1. Categories: the new ones (their hidden choice kept), then names.
+     if (newCategories.length > 0) {
+@@ -177,7 +329,7 @@ export async function applyXtreamCatalog(
+         db.transaction((tx) =>
+             insertCategoriesWithChoices(tx, playlistId, [...newCategories])
+         );
+-        difference.placeNewCategories(
++        const written = new Map(
+             db
+                 .select({
+                     id: schema.categories.id,
+@@ -195,7 +347,17 @@ export async function applyXtreamCatalog(
+                     )
+                 )
+                 .all()
++                .map((category) => [category.xtreamId, category.id])
++        );
++        const realId = new Map(
++            [...standIn].map(([xtreamId, id]) => [
++                id,
++                written.get(xtreamId) as number,
++            ])
+         );
++        for (const value of values)
++            if (value.categoryId < 0)
++                value.categoryId = realId.get(value.categoryId) as number;
+         result.categoriesAdded = newCategories.length;
+     }
+     const renamed = keptCategories.filter((category) => {
+@@ -247,13 +409,28 @@ export async function applyXtreamCatalog(
+     result.removed = removed.length;
+     if (historyKept > 0) result.historyKept = historyKept;
+ 
+-    // 3. The rows changed: the provider's columns only.
+-    const { updated, renamed: renamedTitles } =
+-        await difference.writeChanged(control);
+-    result.updated = updated;
++    // 3. The rows changed: the provider's columns only, one prepared
++    // statement per set of columns (3R-ACTUALISER-PREPARE-PAR-LIGNE-REGRESSION-F1).
++    const renamedTitles: number[] = [];
++    const patches = pairs.flatMap(({ row, value }) => {
++        const patch = xtreamProviderPatch(row, value, type);
++        if (patch?.title !== undefined) renamedTitles.push(row.xtreamId);
++        return patch ? [{ id: row.id, patch }] : [];
++    });
++    const writePatch = contentPatchWriter(db);
++    for (const chunk of chunkValues(
++        patches,
++        control?.rowsPerTransaction ?? CONTENT_ROWS_PER_TRANSACTION
++    )) {
++        await checkpointOperation(control);
++        db.transaction(() => {
++            for (const { id, patch } of chunk) writePatch(id, patch);
++        });
++    }
++    result.updated = patches.length;
+ 
+     // 4. The new rows, as an import writes them.
+-    const added = await difference.writeAdded(control);
++    if (added.length > 0) await writeXtreamContentValues(db, added, control);
+     result.added = added.length;
+     // The « Nouveautés » page reads them (3R-NOUVEAUTES-ECRAN); a channel never.
+     if (type !== 'live' && added.length > 0)
+@@ -290,24 +467,3 @@ export async function applyXtreamCatalog(
+     );
+     return result;
+ }
 -
--        // Pinned here since: an older word of the PC does not undo it, even
--        // for the other account; a newer one does, and the first lets it go.
--        const mine = [own(777, DAY + 2 * HOUR)];
--        choose(0, ...mine);
--        const older = pinned(502, DAY + HOUR, 'account-2');
--        expect(await after(older)).toEqual(['same', mine, undefined]);
--        const newer = pinned(503, DAY + 3 * HOUR, 'account-2');
--        const theirs = [own(503, DAY + 3 * HOUR)];
--        expect(await after(newer)).toEqual(['taken', [], theirs]);
+-/** From the provider's list whole in memory, as the PC reads it. */
+-export function syncXtreamCatalog(
+-    db: AppDatabase,
+-    playlistId: string,
+-    type: SyncType,
+-    categories: XtreamCategoryInput[],
+-    streams: Array<Record<string, unknown>>,
+-    control?: OperationControl,
+-    options: { readonly acceptShrunk?: boolean; readonly apart?: boolean } = {}
+-): Promise<XtreamCatalogSyncResult> {
+-    return applyXtreamCatalog(
+-        db,
+-        playlistId,
+-        type,
+-        categories,
+-        titlesInMemory(db, playlistId, type, streams),
+-        control,
+-        options
+-    );
+-}
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+index ad815adc6..221a1e666 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+@@ -33,18 +33,11 @@ import {
+  * A film's name must hold its year (94.9 % do): « Heat » alone may be another
+  * film. A series or a channel needs none (0.7 % of his series share a name).
+  */
+-export interface NamedTitle {
++interface NamedTitle {
+     readonly xtreamId: number;
+     readonly title: string;
+ }
+ 
+-/** A list of titles, in memory or in the base: only what is asked is read. */
+-export interface NamedTitles {
+-    all(): Iterable<NamedTitle>;
+-    /** The rows that bear one of these numbers. */
+-    numbered(xtreamIds: ReadonlySet<number>): Iterable<NamedTitle>;
+-}
 -
--        // Taken off here: it stays off, until a PC pins it anew.
--        choose(1);
--        expect(await after(newer)).toEqual(['same', [], []]);
--        const anew = pinned(504, DAY + 4 * HOUR, 'account-2');
--        const last = [own(504, DAY + 4 * HOUR)];
--        expect(await after(anew)).toEqual(['taken', [], last]);
+ export interface ReplacedTitle {
+     readonly from: number;
+     readonly to: number;
+@@ -86,7 +79,7 @@ function hisTitles(
+     db: AppDatabase,
+     playlistId: string,
+     type: CatalogType,
+-    kept: Pick<NamedTitles, 'numbered'>,
++    kept: readonly NamedTitle[],
+     gone: readonly GoneTitle[]
+ ): Map<number, HisTitle> {
+     const titles = new Map<number, HisTitle>(
+@@ -131,10 +124,7 @@ function hisTitles(
+                   .map((row) => row.xtreamId)
+     );
+     const listed = new Set<number>();
+-    const asked = new Set([...titles.keys(), ...watched.keys()]);
+-    for (const xtreamId of begun) if (xtreamId !== null) asked.add(xtreamId);
+-    for (const { xtreamId } of gone) asked.add(xtreamId);
+-    for (const { xtreamId, title } of kept.numbered(asked)) {
++    for (const { xtreamId, title } of kept) {
+         listed.add(xtreamId);
+         if (
+             titles.has(xtreamId) ||
+@@ -163,8 +153,8 @@ export function planReplacedTitles(
+     db: AppDatabase,
+     playlistId: string,
+     type: CatalogType,
+-    kept: Pick<NamedTitles, 'numbered'>,
+-    incoming: NamedTitles
++    kept: readonly NamedTitle[],
++    incoming: readonly NamedTitle[]
+ ): ReplacedTitle[] {
+     const remembered = readGoneTitles(db, playlistId);
+     const others = remembered.filter((title) => title.type !== type);
+@@ -179,7 +169,7 @@ export function planReplacedTitles(
+ 
+     const listed = new Map<number, string>();
+     const sameName = new Set<number>();
+-    for (const { xtreamId, title } of incoming.numbered(new Set(his.keys()))) {
++    for (const { xtreamId, title } of incoming) {
+         const mine = his.get(xtreamId);
+         if (!mine) continue;
+         listed.set(xtreamId, title);
+@@ -193,7 +183,7 @@ export function planReplacedTitles(
+         if (type !== 'movie' || namesItsYear(title))
+             bearers.set(wholeTitleKey(title), new Set());
+     if (bearers.size > 0)
+-        for (const { xtreamId, title } of incoming.all())
++        for (const { xtreamId, title } of incoming)
+             bearers.get(wholeTitleKey(title))?.add(xtreamId);
+     // The name each of those numbers had until now, if it was there already.
+     const alone = new Set(
+@@ -203,8 +193,8 @@ export function planReplacedTitles(
+     );
+     const before = new Map<number, string>();
+     if (alone.size > 0)
+-        for (const { xtreamId, title } of kept.numbered(alone))
+-            before.set(xtreamId, wholeTitleKey(title));
++        for (const { xtreamId, title } of kept)
++            if (alone.has(xtreamId)) before.set(xtreamId, wholeTitleKey(title));
+ 
+     const replaced: ReplacedTitle[] = [];
+     const found: GoneTitle[] = [];
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts b/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
+index 46209e9a4..51f776c96 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
+@@ -1,5 +1,4 @@
+ import Database from 'better-sqlite3';
+-import { drizzle } from 'drizzle-orm/better-sqlite3';
+ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+@@ -9,9 +8,7 @@ import {
+     getDatabasePath,
+     initDatabase,
+     SCHEMA_GENERATION,
+-    setUpDatabaseSchema,
+ } from '@iptvnator/shared/database';
+-import * as schema from '@iptvnator/shared/database/schema';
+ import {
+     databaseChannel,
+     PHONE_DATABASE_REQUESTS,
+@@ -19,20 +16,13 @@ import {
+     type PhoneDatabaseQuestion,
+ } from '@iptvnator/shared/interfaces';
+ import { buildPhoneWorker } from '../../../../build-phone-worker';
+-import type { OperationControl } from '../../database/operations/operation-control';
+ import type {
+     DbOperationEvent,
+     DbWorkerIncomingMessage,
+     DbWorkerMessage,
+ } from '../database-worker.types';
+ import { createParentPortHarness } from '../worker-performance-cancellation.test-helpers';
+-import { phoneBaseAsk } from './phone-base-ask';
+-import {
+-    type AskProviderList,
+-    updatePhoneCatalog,
+-} from './phone-catalog-update';
+ import { readListRows } from './phone-list-reader';
+-import { PhoneSqlite } from './phone-sqlite';
+ 
+ /**
+  * 4.12: the worker of the phone's page, as build-phone-worker.js makes it, and
+@@ -191,6 +181,22 @@ describe("a provider's list, read as it comes", () => {
+     const answered = (payload: unknown) =>
+         JSON.stringify({ action: 'get_"vod"_streams', payload });
+ 
++    /** The answer in pieces of `size` bytes, as a network cuts it. */
++    function body(text: string, size = 5) {
++        const bytes = new TextEncoder().encode(text);
++        const seen = { pieces: 0, cancelled: 0, all: bytes.length / size };
++        const reader = {
++            read: async () => {
++                const at = size * seen.pieces;
++                if (at >= bytes.length) return { done: true };
++                seen.pieces++;
++                return { done: false, value: bytes.subarray(at, at + size) };
++            },
++            cancel: async () => void seen.cancelled++,
++        };
++        return { seen, getReader: () => reader };
++    }
++
+     async function read(text: string, size?: number) {
+         const rows: unknown[] = [];
+         for await (const some of readListRows(body(text, size)))
+@@ -250,186 +256,6 @@ describe("a provider's list, read as it comes", () => {
+     });
+ });
+ 
+-/** The answer in pieces of `size` bytes, as a network cuts it. */
+-function body(text: string, size = 5) {
+-    const bytes = new TextEncoder().encode(text);
+-    const seen = { pieces: 0, cancelled: 0, all: bytes.length / size };
+-    const reader = {
+-        read: async () => {
+-            const at = size * seen.pieces;
+-            if (at >= bytes.length) return { done: true };
+-            seen.pieces++;
+-            return { done: false, value: bytes.subarray(at, at + size) };
+-        },
+-        cancel: async () => void seen.cancelled++,
+-    };
+-    return { seen, getReader: () => reader };
+-}
 -
--        // Taken off on the PC.
--        const off = { ...anew, at: DAY + 5 * HOUR, pin: null };
--        expect(await after(off)).toEqual(['taken', [], []]);
+-/**
+- * 4.13. That the phone follows the PC's rules is checked against the PC itself
+- * (`xtream-catalog-sync.sqlite.spec.ts`); here, what only the phone promises.
+- */
+-describe("a provider's catalog, kept up to date on the phone", () => {
+-    const FILMS = 12_000;
+-    const listed = (payload: unknown) =>
+-        JSON.stringify({ action: 'a list', payload });
+-    const lists =
+-        (titles: string): AskProviderList =>
+-        async (list) =>
+-            body(list === 'titles' ? titles : listed(CATEGORIES), 65_536);
+-
+-    let phone: ReturnType<typeof phoneDatabase>;
+-    beforeEach(() => (phone = phoneDatabase()));
+-    afterEach(() => phone.base.close());
+-    const update = (titles: string, control?: OperationControl) =>
+-        updatePhoneCatalog(phone.db, 'a', 'movie', lists(titles), control);
+-
+-    it('never holds more than a few titles at once', async () => {
+-        const all = films(FILMS);
+-        const list = listed(all);
+-        expect(await update(list)).toMatchObject({
+-            applied: true,
+-            added: FILMS,
+-            categoriesAdded: 2,
+-        });
+-        phone.base.exec(
+-            `INSERT INTO favorites (playlist_id, xtream_id, type, title, content_id)
+-             SELECT 'a', xtream_id, type, title, id FROM content WHERE xtream_id <= 2`
+-        );
+-
+-        // The next day, a title of his gone and the other under a new number.
+-        phone.seen.questions = 0;
+-        const next = [
+-            { ...all[0], stream_id: FILMS + 1 },
+-            ...all.slice(2, -10),
+-            ...all
+-                .slice(-10)
+-                .map((film) => ({ ...film, name: `${film.name} 4K` })),
+-            ...films(5, FILMS + 2),
+-            // Without a number, it names nothing.
+-            { ...all[5], stream_id: 'none' },
+-        ];
+-        expect(await update(listed(next))).toMatchObject({
+-            applied: true,
+-            added: 6,
+-            removed: 2,
+-            updated: 10,
+-        });
+-        expect(
+-            phone.base
+-                .prepare('SELECT xtream_id FROM favorites ORDER BY xtream_id')
+-                .pluck()
+-                .all()
+-        ).toEqual([2, FILMS + 1]);
+-
+-        expect(list.length).toBeGreaterThan(2_000_000);
+-        expect(phone.seen.largest).toBeLessThan(150_000);
+-        // The titles that did not change are never asked for one by one.
+-        expect(phone.seen.questions).toBeLessThan(150);
+-    }, 60_000);
+-
+-    it('changes nothing when the list stops midway, is not one, or is stopped', async () => {
+-        await update(listed(films(1000)));
+-        // What an app killed during an update left behind.
+-        phone.base.exec('CREATE TABLE catalog_waiting (id)');
+-        const kept = () =>
+-            phone.base.prepare('SELECT * FROM content ORDER BY id').all();
+-        const before = kept();
+-        const fewer = listed(films(990));
+-
+-        await expect(update(fewer.slice(0, -40))).rejects.toMatchObject({
+-            name: 'ListCutError',
+-        });
+-        for (const page of ['<html>502</html>', listed({ auth: 0 })])
+-            expect(await update(page)).toMatchObject({
+-                applied: false,
+-                skipped: 'invalid',
+-            });
+-        let steps = 0;
+-        const checkpoint = () => {
+-            if (++steps > 2) throw new Error('Stopped');
+-        };
+-        await expect(update(fewer, { checkpoint })).rejects.toThrow('Stopped');
+-        expect(kept()).toEqual(before);
+-        expect(phone.waiting()).toEqual([]);
+-
+-        expect(await update(fewer)).toMatchObject({ removed: 10, added: 0 });
+-        expect(phone.waiting()).toEqual([]);
 -    });
 -
-     it('remembers nothing of a reading the app could not take whole', async () => {
-         importText.mockResolvedValue(restored({ failed: 1 }));
-         expect(await connect()).toMatchObject({ ok: true, outcome: 'partly' });
-diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
-index bee6f8579..8699f2f8f 100644
---- a/apps/web/src/app/phone-firebase/phone-firebase.ts
-+++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
-@@ -30,12 +30,12 @@ import {
- import { takeBackupLists } from '../backup-lists';
- import { exportAppBackup } from '../settings/backup-file-export';
- import { restoreBackupText } from '../settings/backup-file-import';
-+import { phoneAccounts } from './phone-backup-manifest';
- import {
-     forgetPhoneMemory,
-     keepPhoneMemory,
-     readPhoneMemory,
- } from './phone-backup-memory';
--import { phoneAccountsAndPins } from './phone-backup-pins';
- import { phoneSettings } from './phone-backup-settings';
- import { forgetHeardPlaces, rememberHeardPlaces } from './phone-heard-places';
- 
-@@ -145,8 +145,8 @@ async function takeBackup(
- ): Promise<PhoneFirebaseOutcome> {
-     const before = readPhoneMemory(localStorage, uid);
-     const here = await exportAppBackup(injector.get(EnvironmentInjector));
--    const accounts = await phoneAccountsAndPins(
--        backup,
-+    const accounts = phoneAccounts(
-+        backup.accounts,
-         here.manifest.playlists,
-         before.accounts
-     );
-diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
-index d1e886e09..2ceafb0cb 100644
---- a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
-+++ b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
-@@ -7,7 +7,7 @@
-  *
-  * It only ever reads: no request here writes in Firebase. Never read here: the
-  * titles heard (`heard`, 10 MB: `phone-heard.ts`, on its own) and what is the
-- * PC's own (the EPG links).
-+ * PC's own (the EPG links, the pinned sources).
-  *
-  * The same rules as the PC's read-back (`backup-restore.ts`): a sealed value
-  * must open at its own place and carry the id that place was made from. One
-@@ -77,21 +77,6 @@ export interface PhoneBackupSetting {
-     readonly json: string;
- }
- 
--/** The source pinned for a film on a PC (`backup-kind-pin.ts`, 4.34). */
--export interface PhoneBackupPin {
--    /** Its hashed place: all a deletion says of the film. */
--    readonly segment: string;
--    readonly at: number;
--    /** `null`: taken off on a PC, or pinned there on a list of another kind. */
--    readonly pin: {
--        readonly matchKey: string;
--        /** The account's id on the PC that made it. */
--        readonly playlistId: string;
--        /** The provider's id of the copy, the same on every device. */
--        readonly contentId: number;
--    } | null;
--}
+-    it('asks the provider for one list at a time', async () => {
+-        const seen: string[] = [];
+-        const ask =
+-            (name: string, titles: string): AskProviderList =>
+-            async (list) => {
+-                seen.push(`${name} ${list}`);
+-                return lists(titles)(list);
+-            };
+-        const [cut, next] = await Promise.allSettled([
+-            updatePhoneCatalog(
+-                phone.db,
+-                'a',
+-                'movie',
+-                ask('cut', '{"action":null,"payload":[')
+-            ),
+-            updatePhoneCatalog(
+-                phone.db,
+-                'a',
+-                'movie',
+-                ask('next', listed(films(3)))
+-            ).then((result) => (seen.push('next written'), result)),
+-            updatePhoneCatalog(phone.db, 'a', 'live', ask('last', listed([]))),
+-        ]);
+-        expect(cut).toMatchObject({ reason: { name: 'ListCutError' } });
+-        expect(next).toMatchObject({ value: { added: 3 } });
+-        expect(seen).toEqual([
+-            'cut categories',
+-            'cut titles',
+-            'next categories',
+-            'next titles',
+-            'next written',
+-            'last categories',
+-            'last titles',
+-        ]);
+-    });
+-});
 -
- export interface PhoneBackup {
-     /** The key that opened it: the next reading asks for no password. */
-     readonly key: CryptoKey;
-@@ -99,7 +84,6 @@ export interface PhoneBackup {
-     /** The accounts a PC deleted: their hashed place, and when. */
-     readonly deletedAccounts: ReadonlyMap<string, number>;
-     readonly settings: readonly PhoneBackupSetting[];
--    readonly pins: readonly PhoneBackupPin[];
-     /** The places that could not be read, left out. */
-     readonly damaged: number;
- }
-@@ -113,7 +97,6 @@ export const PHONE_BACKUP_BRANCHES = {
-     recent: 'recent',
-     position: 'positions',
-     category: 'categories',
--    pin: 'pins',
- } as const;
- 
- const CHILD_KINDS: readonly BackupChildKind[] = [
-@@ -139,13 +122,12 @@ export async function readPhoneBackup(
-     if (stored === null) return null;
-     // The sign-in took this password already: the branches come while the key
-     // is drawn, half a second of work for a phone.
--    const [key, accountTree, settingTree, listTree, pinTree, childTrees] =
-+    const [key, accountTree, settingTree, listTree, childTrees] =
-         await Promise.all([
-             provenKey(opener, stored),
-             branch(PHONE_BACKUP_BRANCHES.account),
-             branch(PHONE_BACKUP_BRANCHES.setting),
-             branch(PHONE_BACKUP_BRANCHES['account-lists']),
--            branch(PHONE_BACKUP_BRANCHES.pin),
-             Promise.all(
-                 CHILD_KINDS.map((kind) => branch(PHONE_BACKUP_BRANCHES[kind]))
-             ),
-@@ -190,7 +172,6 @@ export async function readPhoneBackup(
-         if (typeof json === 'string') names.push({ name: id, at, json });
-         else count.damaged += 1;
-     }
--    const pins = await readPins(pinTree, key, count);
-     return {
-         key,
-         accounts: accounts.opened.map(({ segment, id, at, value }) => ({
-@@ -202,7 +183,6 @@ export async function readPhoneBackup(
-         })),
-         deletedAccounts: accounts.deleted,
-         settings: names,
--        pins,
-         damaged: count.damaged + count.refused,
-     };
- }
-@@ -288,42 +268,6 @@ async function openBranch(
-     return { opened, deleted, damaged };
- }
- 
--async function readPins(
--    tree: unknown,
--    key: CryptoKey,
--    count: Count
--): Promise<PhoneBackupPin[]> {
--    const { opened, deleted } = await openBranch(
--        tree,
--        PHONE_BACKUP_BRANCHES.pin,
--        key,
--        count
--    );
--    const pins: PhoneBackupPin[] = [...deleted].map(([segment, at]) => ({
--        segment,
--        at,
--        pin: null,
--    }));
--    for (const { segment, id, at, value } of opened) {
--        const playlistId = value['playlist_id'];
--        const contentId = value['content_id'];
--        if (value['portal_type'] !== 'xtream')
--            pins.push({ segment, at, pin: null });
--        else if (
--            typeof playlistId === 'string' &&
--            typeof contentId === 'number' &&
--            Number.isSafeInteger(contentId)
--        )
--            pins.push({
--                segment,
--                at,
--                pin: { matchKey: id, playlistId, contentId },
--            });
--        else count.damaged += 1;
+-/** The worker's own connection, and how much it carries at once. */
+-function phoneDatabase() {
+-    const { base, answer } = phoneServer(':memory:');
+-    const seen = { questions: 0, largest: 0 };
+-    class WaitedRequest {
+-        status = 0;
+-        responseText = '';
+-        open(): void {
+-            seen.questions++;
+-        }
+-        send(question: string): void {
+-            [this.status, this.responseText] = answer(question);
+-            seen.largest = Math.max(
+-                seen.largest,
+-                question.length,
+-                this.responseText.length
+-            );
+-        }
 -    }
--    return pins;
+-    const sqlite = new PhoneSqlite(
+-        phoneBaseAsk('the worker', WaitedRequest)
+-    ) as unknown as Database.Database;
+-    setUpDatabaseSchema(sqlite);
+-    base.exec(
+-        `INSERT INTO playlists (id, name, type) VALUES ('a', 'Account', 'xtream')`
+-    );
+-    const waiting = () =>
+-        base
+-            .prepare(
+-                `SELECT name FROM sqlite_master WHERE name LIKE 'catalog_%'`
+-            )
+-            .all();
+-    return { db: drizzle(sqlite, { schema }), base, seen, waiting };
 -}
 -
- /** A clear branch, `<branch>/<account>/<type>/<id>`, added to each account's. */
- function readChildren(
-     kind: BackupChildKind,
+ const films = (count: number, from = 1) =>
+     Array.from({ length: count }, (_, at) => ({
+         name: `FR - Synthetic ${from + at} ${at % 3 ? 'é' : 'Été'} (${1990 + (at % 30)})`,
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.html b/apps/web/src/app/settings/settings-phone-app-section.component.html
+index f685abe23..3a6a778b6 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.html
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.html
+@@ -21,25 +21,6 @@
+                     data-test-id="phone-small-window"
+                 />
+             </div>
+-            @if (app.wholeLock !== undefined) {
+-                <button
+-                    type="button"
+-                    class="sync-block__line sync-block__action"
+-                    (click)="tell('lockSettings')"
+-                    data-setting-id="phone-whole-lock"
+-                    data-test-id="phone-whole-lock"
+-                >
+-                    <span class="sync-block__body">
+-                        {{ 'SETTINGS.PHONE_APP.WHOLE_LOCK' | translate }}
+-                        <span class="sync-block__sub">{{
+-                            (app.wholeLock
+-                                ? 'SETTINGS.PHONE_APP.WHOLE_LOCK_ON'
+-                                : 'SETTINGS.PHONE_APP.WHOLE_LOCK_OFF'
+-                            ) | translate
+-                        }}</span>
+-                    </span>
+-                </button>
+-            }
+             <div class="sync-block__line" data-setting-id="phone-other-player">
+                 <div class="sync-block__body">
+                     <h4 class="sync-block__name" id="phone-other-player-name">
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
+index 82aa419f6..b8e0106c0 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
+@@ -111,7 +111,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
+         expect(find('phone-clear-images')).not.toBeNull();
+         expect(lines('phone-log')).toHaveLength(3);
+         expect(find('phone-page-before')).toBeNull();
+-        expect(find('phone-whole-lock')).toBeNull();
+         expect(find('phone-players')).toBeNull();
+         expect(words(host)).toContain('Aucun autre lecteur installé.');
+     });
+@@ -144,17 +143,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
+         expect(told.at(-1)).toEqual(['setApp', 'player', '']);
+     });
+ 
+-    it('says whether the lock holds the whole phone, and leads to Android’s setting', () => {
+-        say('appState', { ...STATE, wholeLock: false });
+-        expect(words(find('phone-whole-lock'))).toMatch(/ Éteint/);
+-        told.length = 0;
+-        find('phone-whole-lock')?.click();
+-        expect(told).toEqual([['lockSettings']]);
+-
+-        say('appState', { ...STATE, wholeLock: true });
+-        expect(words(find('phone-whole-lock'))).toMatch(/ Allumé/);
+-    });
+-
+     it('hands the report and the erasing over, and counts again once the images are gone', () => {
+         jest.useFakeTimers();
+         say('appState', { ...STATE, pageBefore: true });
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.ts b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+index 0eda42c6b..c2fdc89ad 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+@@ -27,8 +27,6 @@ interface PhoneAppState {
+     readonly wifiBytes?: number;
+     readonly mobileBytes?: number;
+     readonly smallWindow: boolean;
+-    /** The lock holds the phone without Android's question; an older app has no such lock. */
+-    readonly wholeLock?: boolean;
+     readonly otherPlayer: boolean;
+     readonly wifiOnly: boolean;
+     readonly webDebug: boolean;
+@@ -133,9 +131,8 @@ export class SettingsPhoneAppSectionComponent {
+     }
+ 
+     /**
+-     * `shareReport`; `pageBefore`, which opens this page again as it was;
+-     * `lockSettings`, the way to Android's settings; and `clearData`, which
+-     * Android's own window confirms.
++     * `shareReport`; `pageBefore`, which opens this page again as it was; and
++     * `clearData`, which Android's own window confirms.
+      */
+     tell(order: string, ...args: unknown[]): void {
+         phoneApp()?.tell(order, ...args);
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index cdac758da..90276b20e 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -463,9 +463,6 @@
+             "WATCHING": "While you watch",
+             "SMALL_WINDOW": "Keep playing in a small window",
+             "SMALL_WINDOW_HINT": "You leave Aurora during a video: it stays over your other apps.",
+-            "WHOLE_LOCK": "A lock that holds the whole phone",
+-            "WHOLE_LOCK_ON": "On: with the lock closed, no finger leaves the film. Touch here to switch it off.",
+-            "WHOLE_LOCK_OFF": "Off: Android asks you its question every time. Touch here to switch it on, once and for all.",
+             "OTHER_PLAYER": "Offer another player",
+             "OTHER_PLAYER_HINT": "When a video does not play in Aurora.",
+             "PLAYER": "The player to open",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 856fb1aba..39ae1c59a 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -463,9 +463,6 @@
+             "WATCHING": "Quand tu regardes",
+             "SMALL_WINDOW": "Continuer dans une petite fenêtre",
+             "SMALL_WINDOW_HINT": "Tu quittes Aurora pendant une vidéo : elle reste par-dessus tes autres apps.",
+-            "WHOLE_LOCK": "Un cadenas qui tient tout le téléphone",
+-            "WHOLE_LOCK_ON": "Allumé : cadenas fermé, aucun doigt ne sort du film. Touche ici pour l’éteindre.",
+-            "WHOLE_LOCK_OFF": "Éteint : Android te pose sa question à chaque fois. Touche ici pour l’allumer, une fois pour toutes.",
+             "OTHER_PLAYER": "Proposer un autre lecteur",
+             "OTHER_PLAYER_HINT": "Quand une vidéo ne se lit pas dans Aurora.",
+             "PLAYER": "Le lecteur à ouvrir",
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-phone.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-phone.ts
+index da18cccc9..24b99fed3 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-phone.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-phone.ts
+@@ -9,13 +9,6 @@ export const PHONE_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
+         keywords: ['small window', 'picture in picture', 'pip'],
+         requires: ['phone-app'],
+     },
+-    {
+-        id: 'phone-whole-lock',
+-        section: 'phone-app',
+-        labelKey: 'SETTINGS.PHONE_APP.WHOLE_LOCK',
+-        keywords: ['lock', 'verrou', 'pin', 'child', 'accessibility'],
+-        requires: ['phone-app'],
+-    },
+     {
+         id: 'phone-other-player',
+         section: 'phone-app',
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+index ef7345d30..2caabe4c6 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+@@ -512,7 +512,7 @@ describe('SettingsSearchService', () => {
+         const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(({ requires }) =>
+             requires?.includes('phone-app')
+         );
+-        expect(inPhoneApp).toHaveLength(10);
++        expect(inPhoneApp).toHaveLength(9);
+         expect(entries.length).toBe(
+             SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
+         );

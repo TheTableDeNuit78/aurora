@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
+@@ -107,7 +107,6 @@ export async function applyXtreamCatalog(
+         !(await hasCatalogTitles(db, playlistId, type))
+     ) {
+         // Emptied since `canSyncCatalogApart`: the next update imports it.
+-        if (options.apart) return emptyResult('not-imported');
+         const written = await importTitlesFirst(
+             db,
+             playlistId,

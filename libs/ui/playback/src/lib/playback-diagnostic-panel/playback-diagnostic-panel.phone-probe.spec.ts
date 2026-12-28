@@ -14,6 +14,7 @@ import {
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
     StreamProbeService,
+    StreamRefusalService,
     type StreamProbeAnswer,
 } from '@iptvnator/services';
 import { PlaybackDiagnosticPanelComponent } from './playback-diagnostic-panel.component';
@@ -40,6 +41,22 @@ const FAILED: PlaybackDiagnostic = {
     audioCodecs: [],
     videoCodecs: [],
 };
+
+/** Why the provider refused it, as its account says (4.29). */
+const REFUSALS = {
+    fr: {
+        expired: 'Abonnement fini',
+        closed: 'Compte refusé',
+        full: 'Compte plein',
+        network: 'Ton fournisseur refuse ce réseau',
+    },
+    en: {
+        expired: 'Subscription over',
+        closed: 'Account refused',
+        full: 'Account full',
+        network: 'Your provider refuses this network',
+    },
+} as const;
 
 interface PhoneProbes {
     /** The phone has no probe of its own, ever. */
@@ -222,6 +239,24 @@ describe('PlaybackDiagnosticPanelComponent on the phone (C510 B)', () => {
                             expect(said()).not.toMatch(/PLAYBACK_DIAGNOSTICS/);
                         }
                 }
+
+                // 4.29: the true reason, in the place of « Rien reçu ».
+                const refusals = TestBed.inject(StreamRefusalService);
+                for (const reason of [
+                    'expired',
+                    'closed',
+                    'full',
+                    'network',
+                ] as const) {
+                    refusals.tell(PLAYBACK.streamUrl, reason);
+                    openPanel({ providerSilent: true });
+                    expect(badge()).toContain(REFUSALS[language][reason]);
+                    expect(said()).not.toMatch(OF_A_BROWSER);
+                    // Its four sentences: none is a key.
+                    expect(said()).not.toMatch(/PLAYBACK_DIAGNOSTICS/);
+                    expect(report().providerRefusal).toBe(reason);
+                }
+                refusals.tell(PLAYBACK.streamUrl, null);
 
                 // Out of the app, the page keeps the words it had.
                 delete page.AuroraPhone;

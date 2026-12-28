@@ -40,6 +40,7 @@ import {
     DownloadsService,
     NetworkStatusService,
     StreamProbeService,
+    StreamRefusalService,
 } from '@iptvnator/services';
 import { PcLibraryService } from '@iptvnator/services/pc-library';
 import {
@@ -63,6 +64,7 @@ import {
     PC_SILENT,
     PROVIDER_SILENT,
     PROVIDER_UNREACHABLE,
+    REFUSAL,
 } from './playback-diagnostic-view.util';
 import {
     missesConnection,
@@ -148,6 +150,16 @@ export class PlaybackDiagnosticPanelComponent {
             !this.downloads.isAvailable() &&
             this.diagnostic().code === PlaybackDiagnosticCode.NetworkError
     );
+
+    private readonly refusals = inject(StreamRefusalService);
+    /**
+     * 4.29: the provider refused this title, and its account, asked after the
+     * failure, says why — the key of its words. Said before « Rien reçu ».
+     */
+    readonly refused = computed(() => {
+        const reason = this.refusals.reasonOf(this.playback().streamUrl);
+        return reason && REFUSAL[reason];
+    });
 
     private readonly probes = inject(StreamProbeService);
     /**
@@ -320,6 +332,7 @@ export class PlaybackDiagnosticPanelComponent {
         const known = {
             silent: this.providerSilent(),
             accountInUse: this.accountInUse(),
+            refusal: this.refusals.reasonOf(this.playback().streamUrl),
             deviceOffline: this.offline(),
             cut: this.cut(),
         };
@@ -400,6 +413,8 @@ export class PlaybackDiagnosticPanelComponent {
                 : `${PLAYBACK_OFFLINE}.HEADLINE`;
         if (this.pcSilent()) return `${PC_SILENT}.HEADLINE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.HEADLINE`;
+        const refused = this.refused();
+        if (refused) return `${refused}.HEADLINE`;
         if (this.providerSilent())
             return this.playback().contentInfo?.contentType === 'episode'
                 ? `${PROVIDER_SILENT}.EPISODE`
@@ -417,6 +432,8 @@ export class PlaybackDiagnosticPanelComponent {
         if (this.offline()) return `${PLAYBACK_OFFLINE}.TITLE`;
         if (this.pcSilent()) return `${PC_SILENT}.TITLE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.TITLE`;
+        const refused = this.refused();
+        if (refused) return `${refused}.TITLE`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.TITLE`;
         if (this.providerUnreachable()) return `${PROVIDER_UNREACHABLE}.TITLE`;
         return namesAccountInUse(issue, this.accountInUse())
@@ -435,6 +452,8 @@ export class PlaybackDiagnosticPanelComponent {
                 : `${PLAYBACK_OFFLINE}.DESCRIPTION`;
         if (this.pcSilent()) return `${PC_SILENT}.DESCRIPTION`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
+        const refused = this.refused();
+        if (refused) return `${refused}.DESCRIPTION`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
         if (this.providerUnreachable())
             return internetWorks()
@@ -461,6 +480,8 @@ export class PlaybackDiagnosticPanelComponent {
             if (this.offline()) return `${PLAYBACK_OFFLINE}.RETRY_HINT`;
             if (this.pcSilent()) return `${PC_SILENT}.RETRY_HINT`;
             if (this.accountFull()) return `${ACCOUNT_FULL}.RETRY_HINT`;
+            const refused = this.refused();
+            if (refused) return `${refused}.RETRY_HINT`;
             if (this.providerSilent()) return `${PROVIDER_SILENT}.RETRY_HINT`;
             if (this.providerUnreachable())
                 return `${PROVIDER_UNREACHABLE}.RETRY_HINT`;

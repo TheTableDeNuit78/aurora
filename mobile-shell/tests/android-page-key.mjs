@@ -159,6 +159,10 @@ try {
         const saved = performance.now();
         const found = await phoneBase.dbSearchContent(whole, 'ete 19999', ['movie']);
         const searched = performance.now();
+        // An older SQLite than the PC's: linking a favorite to its title was refused here alone.
+        await phoneBase.dbAddFavorite(found.find(({ title }) => title === 'Été 19999')?.id, whole);
+        await phoneBase.dbSetAppState(`xtream-import-status:${whole}:movie`, 'completed');
+        const favorites = await phoneBase.dbGetFavorites(whole);
         const leave = phoneBase.onDbOperationEvent(({ status }) => {
             if (status === 'started') void phoneBase.dbCancelOperation('long');
         });
@@ -166,14 +170,15 @@ try {
         leave();
         const counts = [await written(whole), await written(stopped)];
         for (const id of accounts) await phoneBase.dbDeletePlaylist(id);
-        return { found: found.map(({ title }) => title), end, counts, left: await written(whole), ms: { save: Math.round(saved - start), search: Math.round(searched - saved) } };
+        return { found: found.map(({ title }) => title), favorites: favorites.map(({ title, catalog_status }) => [title, catalog_status]), end, counts, left: await written(whole), ms: { save: Math.round(saved - start), search: Math.round(searched - saved) } };
     }, COUNT);
     assert.ok(kept.found.includes('Été 19999'), JSON.stringify(kept));
+    assert.deepEqual(kept.favorites, [['Été 19999', 'present']], JSON.stringify(kept));
     assert.equal(kept.end, 'AbortError', JSON.stringify(kept));
     assert.equal(kept.counts[0], COUNT);
     assert.ok(kept.counts[1] < COUNT, 'An import that was stopped must not go on to its end.');
     assert.equal(kept.left, 0);
-    console.log(`PASS the page writes, finds and stops in the app's database (${COUNT} films in ${kept.ms.save} ms, a search in ${kept.ms.search} ms)`);
+    console.log(`PASS the page writes, finds, keeps a favorite and stops in the app's database (${COUNT} films in ${kept.ms.save} ms, a search in ${kept.ms.search} ms)`);
 
     const film = vorbisFilm();
     assert.equal(lengthSaid(film), -1, 'The film itself must not say it.');

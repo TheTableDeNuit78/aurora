@@ -1,76 +1,130 @@
 {
- "source": "2dd9b96f7f3a966366886532957c9ecb12d9edc5",
+ "source": "782df529db2200420281bb73a4b1232e1540bfe6",
  "lots": [
   "commit",
   "lot.json"
  ],
- "base": "6ea63c06c2d28faf6059b2c5b18a98894252e3d0",
+ "base": "f10afc6e4c654bd56f3b7e96f26fa256d44c3d4a",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+   "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/catalog-deletion.spec.ts",
+   "apps/electron-backend/src/app/database/operations/category-visibility.backup-echo.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/category.operations.performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/category.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-identity-lookup.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-import-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-metadata.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/epg-mapping.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/favorites-durable.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/french-audio-candidates.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playback-position-replacement.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playback-position.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-delete-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-get-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-upsert-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-token-glob.spec.ts",
+   "apps/electron-backend/src/app/database/operations/titles-of-his.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-sheet-source.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-title-copies.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles-recent.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.heard-abroad.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.namesakes.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.posters.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/vod-source-pin.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-state.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync-result.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-category-visibility.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-delete-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-detail-answers.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-explicit-history-proof.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-import-recovery.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-series-backdrop-fill.sqlite.spec.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "f434-1",
+    "id": "dix-1",
     "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
     ],
-    "tombe": "gives everything back from the password alone",
-    "dit": "la branche du PC"
+    "tombe": "an update beside the clicks leaves the base open",
+    "dit": "un premier import à côté des clics"
    },
    {
-    "id": "f434-2",
+    "id": "dix-2",
     "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
     ],
-    "tombe": "gives everything back from the password alone",
-    "dit": "la date d’un choix ôté"
+    "tombe": "an update beside the clicks leaves the base open",
+    "dit": "un clic attend 5 000 lignes au lieu de 1 000"
    },
    {
-    "id": "f434-3",
+    "id": "dix-3",
     "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
     ],
-    "tombe": "takes the source he pinned for a film on a PC",
-    "dit": "ôté ici, il revient"
-   },
-   {
-    "id": "f434-4",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "takes the source he pinned for a film on a PC",
-    "dit": "le choix d’ici, plus récent, perdu"
-   },
-   {
-    "id": "f434-5",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "takes the source he pinned for a film on a PC",
-    "dit": "un film épinglé sur deux comptes"
-   },
-   {
-    "id": "f434-6",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "takes the source he pinned for a film on a PC",
-    "dit": "ôté au PC, il reste ici"
+    "tombe": "« Appliquer quand même » applies a short list",
+    "dit": "« Appliquer quand même » sans effet au téléphone"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-pins.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.ts",
-   "libs/shared/firebase-backup/src/lib/phone/phone-read.ts"
+   "apps/electron-backend/src/app/database/operations/favorite-catalog.ts",
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-deletion-scenario.ts",
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-devices.ts",
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-history-scenario.ts",
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts",
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-same-scenario.ts",
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-waiting-list.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.html",
+   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-phone.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
   ]
  }
 }

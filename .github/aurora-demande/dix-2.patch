@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts
+@@ -314,7 +314,7 @@ async function writePatches(
+     const writePatch = contentPatchWriter(db);
+     for (const chunk of chunkValues(
+         patches,
+-        control?.rowsPerTransaction ?? CONTENT_ROWS_PER_TRANSACTION
++        CONTENT_ROWS_PER_TRANSACTION
+     )) {
+         await checkpointOperation(control);
+         db.transaction(() => {
