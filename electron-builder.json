@@ -67,6 +67,16 @@
             "filter": ["**/*", "!**/*.map"]
         }
     ],
+    "extraFiles": [
+        {
+            "from": "LICENSE.md",
+            "to": "LICENSE.md"
+        },
+        {
+            "from": "tools/packaging/THIRD-PARTY-NOTICES.txt",
+            "to": "THIRD-PARTY-NOTICES.txt"
+        }
+    ],
     "beforePack": "./tools/packaging/electron-before-pack.cjs",
     "afterPack": "./tools/packaging/electron-after-pack.cjs",
     "win": {
