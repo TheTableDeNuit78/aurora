@@ -1,4 +1,3 @@
-import { PHONE_TMDB_BASE } from '@iptvnator/shared/interfaces';
 import { openPhoneCopy } from './phone-copy';
 
 type Rows = Map<IDBValidKey, unknown>;
@@ -223,7 +222,6 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
         bases.bases.set('iptvnator', accounts(ACCOUNT));
         bases.bases.set('ngStorage', settings());
         bases.bases.set('aurora-catalog', settings());
-        bases.bases.set(PHONE_TMDB_BASE, settings());
         localStorage.setItem('theme', 'dark');
     });
 
@@ -244,8 +242,7 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
         empty();
         expect(await open()).toBe(false);
 
-        // The same rows, a date still one; the provider's catalog and TMDB's
-        // sheets left out.
+        // The same rows, a date still one; the provider's catalog left out.
         expect(bases.bases).toEqual(
             new Map([
                 ['iptvnator', accounts(ACCOUNT)],

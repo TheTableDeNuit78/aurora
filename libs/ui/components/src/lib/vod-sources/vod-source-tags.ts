@@ -43,6 +43,7 @@ export const VOD_SOURCE_TAG_KEYS = {
     probeOk: 'PORTALS.MULTI_SOURCE.PROBE_OK',
     probeFail: 'PORTALS.MULTI_SOURCE.PROBE_FAIL',
     probeChecking: 'PORTALS.MULTI_SOURCE.PROBE_CHECKING',
+    probePlaceTaken: 'PORTALS.MULTI_SOURCE.PROBE_PLACE_TAKEN',
     matchByTitle: 'PORTALS.MULTI_SOURCE.MATCH_BY_TITLE',
 } as const;
 
@@ -87,10 +88,12 @@ function fieldTag(
 
 /**
  * `idle` and `unknown` both mean "not checked". Neither may ever be shown as
- * offline, so both produce no probe tag and let the check chip take the slot.
+ * offline, so both produce no probe tag and let the check chip take the slot —
+ * save a copy the app did not open to check, its account in use: it says why,
+ * next to the chip that asks again.
  */
 function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
-    const { status, latencyMs } = source.probe;
+    const { status, latencyMs, placeTaken } = source.probe;
 
     if (status === 'probing') {
         return {
@@ -118,6 +121,14 @@ function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
             tone: 'bad',
             icon: 'close',
             labelKey: VOD_SOURCE_TAG_KEYS.probeFail,
+        };
+    }
+
+    if (placeTaken) {
+        return {
+            id: 'probe',
+            tone: 'warn',
+            labelKey: VOD_SOURCE_TAG_KEYS.probePlaceTaken,
         };
     }
 

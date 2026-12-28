@@ -18,6 +18,7 @@ import {
     StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
+import { FreePlaceService } from '../account-full/free-place.service';
 import {
     vodMultiSourceMovieKey,
     vodMultiSourceSessionKey,
@@ -105,6 +106,7 @@ export class VodMultiSourceHostService {
     private readonly resolver = inject(VodSourceResolverService);
     private readonly pins = inject(VodSourcePinService);
     private readonly probes = inject(StreamProbeService);
+    private readonly places = inject(FreePlaceService);
     private readonly probeCache = inject(VodSourceProbeCacheService);
     private readonly settingsStore = inject(SettingsStore);
 
@@ -396,11 +398,6 @@ export class VodMultiSourceHostService {
         });
     }
 
-    /** `VOD_SOURCE_AHEAD`: a phone's browser has no way to ask a server. */
-    get canCheck(): boolean {
-        return this.probes.isAvailable;
-    }
-
     /**
      * 5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4 (`VOD_SOURCE_AHEAD`): « Play
      * here » reached, its account is asked before the click. Never at the
@@ -507,6 +504,7 @@ export class VodMultiSourceHostService {
                 controller: this.controller,
                 resolver: this.resolver,
                 probes: this.probes,
+                places: this.places,
                 isCurrent: (session) => session === this.sessionToken,
                 session: this.sessionToken,
                 publish: () => this.publish(),

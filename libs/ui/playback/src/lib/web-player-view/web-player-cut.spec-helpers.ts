@@ -36,7 +36,6 @@ import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from '.
 
 export const FILM = 'https://example.com/movie/u/p/42.mkv';
 const page = window as unknown as {
-    AuroraPhone?: { tell: () => void };
     electron?: {
         onFilmRedemand: (
             asked: (url: string, cut: boolean) => Promise<boolean>
@@ -49,9 +48,9 @@ const page = window as unknown as {
 /**
  * The player's view with a film in it, built again before each test of the
  * `describe` that calls it: what its engine and the account say, what he does,
- * and what is on screen. `phone`: in the phone app, without a PC.
+ * and what is on screen.
  */
-export function cutFilmView({ phone = false } = {}) {
+export function cutFilmView() {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
@@ -85,22 +84,18 @@ export function cutFilmView({ phone = false } = {}) {
         zaps.mockReset().mockReturnValue(false);
         forgetsAppPaused.mockClear();
         filmsRested.mockClear();
-        if (phone) page.AuroraPhone = { tell: jest.fn() };
-        appPaused = () => sayPhone('aurora:leave', { playing: [] });
-        page.electron = phone
-            ? undefined
-            : {
-                  filmsRested,
-                  onFilmRedemand: (asked) =>
-                      (redemand = (url, cut = true) => asked(url, cut)),
-                  onWindowHiddenToTray: (heard) => {
-                      appPaused = () => {
-                          heard();
-                          fixture.detectChanges();
-                      };
-                      return forgetsAppPaused;
-                  },
-              };
+        page.electron = {
+            filmsRested,
+            onFilmRedemand: (asked) =>
+                (redemand = (url, cut = true) => asked(url, cut)),
+            onWindowHiddenToTray: (heard) => {
+                appPaused = () => {
+                    heard();
+                    fixture.detectChanges();
+                };
+                return forgetsAppPaused;
+            },
+        };
         await TestBed.configureTestingModule({
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
@@ -119,7 +114,7 @@ export function cutFilmView({ phone = false } = {}) {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { isElectron: !phone },
+                    useValue: { isElectron: true },
                 },
                 {
                     provide: ElectronStreamHeadersService,
@@ -158,7 +153,6 @@ export function cutFilmView({ phone = false } = {}) {
     afterEach(() => {
         fixture.destroy();
         delete page.electron;
-        delete page.AuroraPhone;
         jest.useRealTimers();
         jest.restoreAllMocks();
     });
@@ -176,8 +170,6 @@ export function cutFilmView({ phone = false } = {}) {
         },
         redemand: (url: string, cut?: boolean) => redemand(url, cut),
         after,
-        /** The phone app in sight again, as `phone.js` says it. */
-        appBack: () => sayPhone('aurora:app', { order: 'back', args: [] }),
         appPaused: () => appPaused(),
         ask,
         cut,
@@ -201,11 +193,6 @@ export function cutFilmView({ phone = false } = {}) {
         words,
         zaps,
     };
-
-    function sayPhone(type: string, detail: object): void {
-        window.dispatchEvent(new CustomEvent(type, { detail }));
-        fixture.detectChanges();
-    }
 
     /** What the engine asks before each of its own tries. */
     function engineAsks(): Promise<unknown> | undefined {

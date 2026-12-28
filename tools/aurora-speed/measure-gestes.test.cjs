@@ -621,7 +621,7 @@ test('a list changes by its own words, never by the showcase turning above it; i
     );
 });
 
-test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
+test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor a box nobody sees that leaves the page, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
     // Material's own message: 150 ms after it opens, its words go from one part to the other.
     const comes =
         '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
@@ -634,6 +634,17 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
                     later: '<i class="below"></i>',
                     probe,
                 }),
+                // Drawn, read or laid out ahead, then taken away: Films was told 677 ms, 200 allowed (28 Dec 2026).
+                ahead: await Promise.all(
+                    [
+                        '<div class="ahead" inert></div>',
+                        '<i class="ahead" aria-hidden="true" style="left: -9999px">x</i>',
+                        // The intro: he sees it go, only a voice does not say it.
+                        '<div class="ahead" aria-hidden="true"></div>',
+                    ].map((already) =>
+                        play(300, { already, gone: '.ahead', probe })
+                    )
+                ),
             },
             GRID_PROBES[name] && {
                 many:
@@ -665,13 +676,17 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
             },
         ])
     );
-    for (const [name, { line, below }, grid] of said) {
-        const heard = `${name}: ${JSON.stringify({ line, below, grid })}`;
+    for (const [name, { line, below, ahead }, grid] of said) {
+        const heard = `${name}: ${JSON.stringify({ line, below, ahead, grid })}`;
         assert.ok(line.complet >= line.contenu + 200, heard);
         // Its layout with it: Films' first click ended 20 ms too early without (GitHub, 25 Dec 2026).
         assert.ok(line.complet >= line.came + 29, heard);
         assert.equal(line.cale, undefined, heard);
         assert.equal(below.complet, below.contenu, heard);
+        const [drawn, font, intro] = ahead;
+        assert.equal(drawn.complet, drawn.contenu, heard);
+        assert.equal(font.complet, font.contenu, heard);
+        assert.ok(intro.complet >= intro.contenu + 200, heard);
         if (NAMING.includes(name)) {
             // Closing the TV guide ended 150 ms later than the day before, and nothing said what moved (25 Dec 2026).
             // Node's own list: the page's, equal word for word, is of another world for a strict comparison.

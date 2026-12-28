@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/free-place.service.ts b/libs/portal/xtream/feature/src/lib/account-full/free-place.service.ts
+index f5190c085..7df7bc919 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/free-place.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/free-place.service.ts
+@@ -35,7 +35,7 @@ export class FreePlaceService {
+     whenFree(stream: AccountStream): OpenWhenFree {
+         const account = xtreamAccountOfStream(stream);
+         // A film served outside its account takes no place there.
+-        if (!account) return async (open) => ({ answer: await open() });
++        if (!account) return async () => ({ refused: 'unsaid' });
+         return <T>(open: () => Promise<T>) =>
+             this.inTurn(account, async (): Promise<OpenedWhenFree<T>> => {
+                 const place = await this.place(account);

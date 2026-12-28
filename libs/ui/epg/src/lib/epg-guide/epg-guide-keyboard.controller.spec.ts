@@ -110,11 +110,14 @@ describe('EpgGuideKeyboardController', () => {
         expect(host.jumpNow).toHaveBeenCalledTimes(1);
 
         // Nothing playing: the jump stays on the focused row, and so does
-        // the focus.
+        // the focus, but not on its programme, left at another hour.
         host.activeRow.mockReturnValue(-1);
         controller.focus.set({ row: 4, block: 1 });
         controller.handle(key('n'));
-        expect(controller.focus()).toEqual({ row: 4, block: 1 });
+        expect(controller.focus()).toEqual({ row: 4, block: null });
+        controller.focus.set(null);
+        controller.handle(key('n'));
+        expect(controller.focus()).toBeNull();
     });
 
     it('maps N, PageUp/PageDown and Escape', () => {

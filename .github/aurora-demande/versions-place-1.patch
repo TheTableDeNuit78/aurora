@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/free-place.service.ts b/libs/portal/xtream/feature/src/lib/account-full/free-place.service.ts
+index f5190c085..c388e1e54 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/free-place.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/free-place.service.ts
+@@ -65,7 +65,7 @@ export class FreePlaceService {
+     ): Promise<T> {
+         const key = JSON.stringify([username, password]);
+         const before = this.turns.get(key) ?? Promise.resolve();
+-        const mine = before.then(run, run);
++        const mine = run();
+         this.turns.set(key, mine);
+         const done = () => {
+             if (this.turns.get(key) === mine) this.turns.delete(key);

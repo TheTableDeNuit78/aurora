@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts b/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts
+index cd9e11b50..d42b69016 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts
++++ b/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts
+@@ -130,7 +130,6 @@ export function filterVodSources(
+         ({ probe }) =>
+             probe.status === 'ok' ||
+             probe.status === 'probing' ||
+-            probe.placeTaken === true ||
+             (noneVerified && probe.status !== 'fail')
+     );
+     return {

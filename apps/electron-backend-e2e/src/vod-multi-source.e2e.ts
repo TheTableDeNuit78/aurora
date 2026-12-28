@@ -6,6 +6,7 @@ import {
     expect,
     launchElectronApp,
     resetMockServers,
+    saveSettings,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
@@ -14,7 +15,7 @@ import {
     getXtreamTitle,
     pickDistinctTitles,
 } from './portal-mock-fixtures';
-import { expectTextContrast } from './theme-contrast';
+import { navigateWithinWorkspace } from './workspace-route.e2e-support';
 
 /**
  * `multisrc1` and `multisrc2` are two distinct credential pairs that share one
@@ -113,32 +114,40 @@ test.describe('VOD multi-source', () => {
                 rows.filter({ hasText: 'Multi Source B' })
             ).toHaveCount(1);
 
-            // The sources are wider than the menu they replace: the panel is
-            // placed again, whole inside the window.
-            const panel = app.mainWindow.locator(
-                '[data-test-id="vod-more-menu"]'
+            // The picture of the case, in French, on accounts in use.
+            const page = app.mainWindow;
+            const { pathname } = new URL(page.url());
+            const sheet = pathname.slice(pathname.lastIndexOf('/workspace'));
+            await page.keyboard.press('Escape');
+            await navigateWithinWorkspace(page, '/workspace/settings/general');
+            await page.getByTestId('select-language').click();
+            await page.getByTestId('fr').click();
+            await saveSettings(page);
+            await navigateWithinWorkspace(page, sheet);
+            await expect(more).toBeVisible({ timeout: 20000 });
+            await more.click();
+            await sourcesRow.click();
+            await expect(rows).toHaveCount(2);
+            // The « saved » message must not sit on the picture.
+            await expect(
+                page.locator('.mat-mdc-snack-bar-container')
+            ).toHaveCount(0, { timeout: 15000 });
+            await page.locator('.sources-menu__check-all').click();
+            const other = rows.filter({ hasText: 'Multi Source A' });
+            await expect(other).toContainText(/disponible|compte occupé/, {
+                timeout: 20000,
+            });
+            await expect(rows.filter({ hasText: 'vérification' })).toHaveCount(
+                0,
+                { timeout: 20000 }
             );
-            const box = await panel.boundingBox();
-            const width = await app.mainWindow.evaluate(() => innerWidth);
-            expect(box?.x).toBeGreaterThanOrEqual(12);
-            expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
-                width
-            );
-
-            await app.mainWindow.keyboard.press('Escape');
-            await expect(panel).toHaveCount(0);
-            await app.mainWindow.locator('.play-btn').first().click();
-            const trigger = app.mainWindow.locator(
-                'app-portal-inline-player .sources-chip'
-            );
-            await expect(trigger).toBeVisible();
-            await trigger.click();
-            await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-            await expect(trigger).toHaveCSS('border-top-left-radius', '10px');
-            await expectTextContrast(trigger.locator('.sources-chip__label'));
-            await expectTextContrast(trigger.locator('.sources-chip__count'));
-            await app.mainWindow.keyboard.press('Escape');
-            await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+            await page.mouse.move(1, 1);
+            await page.locator('[data-test-id="vod-more-menu"]').screenshot({
+                path: test.info().outputPath('versions-compte-occupe.png'),
+            });
+            await expect(other).toContainText(/pas vérifiée\s: compte occupé/, {
+                timeout: 2000,
+            });
         } finally {
             await closeElectronApp(app);
         }

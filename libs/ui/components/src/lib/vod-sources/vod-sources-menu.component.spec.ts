@@ -37,6 +37,7 @@ class FakeTranslateLoader implements TranslateLoader {
                     PROBE_OK: 'available',
                     PROBE_FAIL: 'unavailable',
                     PROBE_CHECKING: 'checking',
+                    PROBE_PLACE_TAKEN: 'not checked: account in use',
                     OPEN_SOURCES: 'Show alternative sources',
                     CHECK_ALL: 'check all',
                     FILTER_PLACEHOLDER: 'Filter by playlist',
@@ -79,13 +80,11 @@ function createSource(
 describe('VodSourcesMenuComponent', () => {
     let fixture: ComponentFixture<VodSourcesMenuComponent>;
     const askAhead = jest.fn();
-    const ahead: { askAhead: jest.Mock; canCheck?: boolean } = { askAhead };
 
     beforeEach(async () => {
         askAhead.mockClear();
-        delete ahead.canCheck;
         await TestBed.configureTestingModule({
-            providers: [{ provide: VOD_SOURCE_AHEAD, useValue: ahead }],
+            providers: [{ provide: VOD_SOURCE_AHEAD, useValue: { askAhead } }],
             imports: [
                 VodSourcesMenuComponent,
                 TranslateModule.forRoot({
@@ -187,35 +186,16 @@ describe('VodSourcesMenuComponent', () => {
         ).toBe(0);
         expect(tagTexts().join(' | ')).not.toContain('unavailable');
         expect(checkChip()).not.toBeNull();
-    });
 
-    // A phone's browser cannot ask a server; the PC and the phone app can (4.34).
-    it('offers no check at all where none can be made', () => {
-        const copies = [
-            createSource({ quality: undefined }),
-            createSource({ id: 'playlist-1:xtream:43', contentId: 43 }),
-            createSource({
-                id: 'playlist-2:xtream:7',
-                playlistId: 'playlist-2',
-                probe: { status: 'unknown' },
-            }),
-        ];
-        const checks = /check|available/i;
-        render(copies);
-        expect(fixture.nativeElement.textContent).toMatch(checks);
-
-        ahead.canCheck = false;
-        fixture = TestBed.createComponent(VodSourcesMenuComponent);
-        render(copies);
-        fixture.debugElement
-            .query(By.css('.sources-menu__variants-toggle'))
-            .nativeElement.click();
-        fixture.detectChanges();
+        // Not opened, its account in use: the row says why, and asks again.
+        render([
+            createSource({ probe: { status: 'unknown', placeTaken: true } }),
+        ]);
         expect(
-            fixture.debugElement.queryAll(By.css('.filter-chip')).length
-        ).toBeGreaterThan(1);
-        expect(checkChip()).toBeNull();
-        expect(fixture.nativeElement.textContent).not.toMatch(checks);
+            fixture.debugElement.queryAll(By.css('.source-tag--bad')).length
+        ).toBe(0);
+        expect(tagTexts()).toContain('not checked: account in use');
+        expect(checkChip()).not.toBeNull();
     });
 
     it('renders a successful probe with its latency in seconds', () => {

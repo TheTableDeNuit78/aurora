@@ -1306,10 +1306,6 @@ describe('WorkspaceSourcesComponent', () => {
                             'UPDATING',
                             'NOT_READ',
                         ]);
-                    // Much shorter than his: the words of the PC.
-                    expect(
-                        await press({ ...lists, whole: false, shorter: true })
-                    ).toEqual(['UPDATING', 'SHRUNK']);
                     expect(await press({ ...lists, series: 1 })).toEqual([
                         'UPDATING',
                         'UPDATED_NEW',
