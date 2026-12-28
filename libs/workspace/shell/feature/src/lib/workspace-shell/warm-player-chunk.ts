@@ -174,7 +174,7 @@ export function warmBarPages(
         } = await feature();
         await loadBarPages(barPageLoaders(router.config));
         await drawGridAhead(injector);
-        void drawPlayerAhead;
+        await drawPlayerAhead(injector);
         keepNewTitlesReady(injector);
     };
     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
