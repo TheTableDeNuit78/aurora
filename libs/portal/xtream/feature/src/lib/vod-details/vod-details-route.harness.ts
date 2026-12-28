@@ -158,7 +158,10 @@ export function silenceRouteLogging(): () => void {
 export function provideFilmNotAsked(): Provider {
     return {
         provide: FilmAhead,
-        useValue: { prepare: jest.fn(), ask: jest.fn() },
+        useValue: {
+            prepare: jest.fn(),
+            start: (_: unknown, _stands: unknown, draw: () => void) => draw(),
+        },
     };
 }
 
