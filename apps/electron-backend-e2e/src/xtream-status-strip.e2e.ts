@@ -449,6 +449,40 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
             });
             await expect.poll(slipped).toBeLessThan(1);
         }
+
+        // Opened with no network, the banner is there while the intro still
+        // shrinks the app (`startup-intro.ts`): counted at that size, it left
+        // the categories column over the platforms for good.
+        const appRoot = page.locator('app-root');
+        await appRoot.evaluate((el) => {
+            el.style.transform = 'scale(0.16)';
+        });
+        await page.context().setOffline(true);
+        const counted = () =>
+            page
+                .locator('app-workspace-shell-context-sidebar')
+                .evaluate(
+                    (el) =>
+                        Number.parseFloat(
+                            getComputedStyle(el).getPropertyValue(
+                                '--catalog-notice-height'
+                            )
+                        ) || 0
+                );
+        await expect.poll(counted).toBeGreaterThan(0);
+        await appRoot.evaluate((el) => {
+            el.style.transform = '';
+        });
+        const banner = page.locator('app-workspace-shell-offline-banner');
+        await expect
+            .poll(
+                async () =>
+                    Math.abs(
+                        (await counted()) - (await banner.boundingBox())!.height
+                    ),
+                { message: 'the banner counted whole by the column, in px' }
+            )
+            .toBeLessThan(1);
     } finally {
         await closeElectronApp(app);
         server.closeAllConnections();

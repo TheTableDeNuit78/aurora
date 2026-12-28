@@ -1,3 +1,8 @@
+import {
+    tellTmdbTitleChoice,
+    tmdbMatchTitleKey,
+    type TmdbMatchChoice,
+} from '@iptvnator/services';
 import { seriesCatalogPreview } from './serial-details-preview';
 
 describe('seriesCatalogPreview (C141 a)', () => {
@@ -71,9 +76,22 @@ describe('seriesCatalogPreview (C141 a)', () => {
         ['a blank one first', ['', 'http://p/wide.jpg']],
     ])('shows the backdrop of a list that sends %s', (_, sent) => {
         const rows = [{ series_id: 9, name: 'Shown', backdrop_path: sent }];
-        expect(seriesCatalogPreview(rows, 9)?.info.backdrop_path).toEqual([
-            'http://p/wide.jpg',
-        ]);
+        const shown = () => seriesCatalogPreview(rows, 9)?.info.backdrop_path;
+        expect(shown()).toEqual(['http://p/wide.jpg']);
+
+        // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: gone once he chose another
+        // series; « Données du fournisseur » keeps it, it is the provider's.
+        const choose = (choice: TmdbMatchChoice | null) => {
+            const key = tmdbMatchTitleKey('tv', 'Shown') as string;
+            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+            else localStorage.removeItem(key);
+            tellTmdbTitleChoice({ mediaType: 'tv', title: 'Shown', choice });
+        };
+        choose({ mode: 'manual', tmdbId: 2, title: 'Another' });
+        expect(shown()).toEqual([]);
+        choose({ mode: 'provider' });
+        expect(shown()).toEqual(['http://p/wide.jpg']);
+        choose(null);
     });
 
     it('has no head without a row for this id, nor without a name', () => {

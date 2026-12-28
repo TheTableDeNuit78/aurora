@@ -1,10 +1,7 @@
 import { EnvironmentInjector, inject } from '@angular/core';
-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import type { AskPlaceAhead } from '@iptvnator/portal/shared/util/tokens';
 import type { AskPlaceAfterCut, NotePlaybackCut } from '@iptvnator/services';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { PlaybackCut } from '@iptvnator/shared/interfaces';
-import { Store } from '@ngrx/store';
 
 /**
  * 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B): what the player asks before it
@@ -19,26 +16,6 @@ export function placeAfterCutFactory(): AskPlaceAfterCut {
             await import('@iptvnator/portal/xtream/feature');
         return injector.get(PlaceAfterCutService).ask(stream);
     };
-}
-
-/**
- * 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: the places of an account asked as
- * the pointer rests on « Lire » of a showcase (`PORTAL_PLACE_AHEAD`), as a
- * sheet asks them before its own button is pressed.
- */
-export function placeAheadFactory(): AskPlaceAhead {
-    const injector = inject(EnvironmentInjector);
-    const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
-    return (playlistId) =>
-        void import('@iptvnator/portal/xtream/feature')
-            .then(({ askPlaceAheadOf }) =>
-                askPlaceAheadOf(
-                    injector,
-                    playlists().find(({ _id }) => _id === playlistId)
-                )
-            )
-            // Not loaded: the click asks for itself.
-            .catch(() => undefined);
 }
 
 /**

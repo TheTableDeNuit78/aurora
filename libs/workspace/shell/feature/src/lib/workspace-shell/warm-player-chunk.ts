@@ -1,4 +1,4 @@
-import type { Injector } from '@angular/core';
+import type { Injector, NgZone } from '@angular/core';
 import { NavigationEnd, type Router } from '@angular/router';
 import { filter, take } from 'rxjs';
 import { BLACK_PICTURE } from './black-picture';
@@ -82,23 +82,29 @@ export function warmPlayerPicture(
 
 /**
  * 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8: the drawing programs that the first
- * wheel down Films asked the graphics card for, 35 ms each, asked for at rest
- * (`poster-paint-ahead.ts`, read from the disk then: nothing at startup).
+ * wheel down Films asked the graphics card for, 35 ms each, asked for at rest,
+ * then where the cards are (`poster-places.ts`, read from the disk then:
+ * nothing at startup).
  */
 export function warmPosterPaint(
     router: Pick<Router, 'events' | 'navigated'>,
     doc: Document,
     intro: Promise<unknown> | null,
+    zone: Pick<NgZone, 'runOutsideAngular'>,
     schedule: (run: () => void) => void = afterSettling,
     load: () => Promise<{
-        paintPostersAhead: (doc: Document) => Promise<void>;
-    }> = () => import('./poster-paint-ahead')
+        keepPostersPainted: (
+            doc: Document,
+            events: Router['events'],
+            zone: Pick<NgZone, 'runOutsideAngular'>
+        ) => void;
+    }> = () => import('./poster-places')
 ): void {
     // The PC only: a phone's browser paints its own way.
     if (!window.electron) return;
     warmPlayerChunk(
         router,
-        async () => (await load()).paintPostersAhead(doc),
+        async () => (await load()).keepPostersPainted(doc, router.events, zone),
         afterIntro(intro, schedule)
     );
 }
@@ -146,8 +152,7 @@ type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
  * Then the code of the bar's other pages, which the first click on each read
  * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
  * then, takes them one by one. Then their grid, drawn once (`drawGridAhead`),
- * the player, once too (`drawPlayerAhead`), and the titles of « Nouveautés »
- * (`keepNewTitlesReady`).
+ * and the titles of « Nouveautés » (`keepNewTitlesReady`).
  */
 export function warmBarPages(
     router: Pick<Router, 'config' | 'events' | 'navigated'>,
@@ -157,7 +162,6 @@ export function warmBarPages(
             XtreamFeature,
             | 'barPageLoaders'
             | 'drawGridAhead'
-            | 'drawPlayerAhead'
             | 'keepNewTitlesReady'
             | 'loadBarPages'
         >
@@ -168,13 +172,11 @@ export function warmBarPages(
         const {
             barPageLoaders,
             drawGridAhead,
-            drawPlayerAhead,
             keepNewTitlesReady,
             loadBarPages,
         } = await feature();
         await loadBarPages(barPageLoaders(router.config));
         await drawGridAhead(injector);
-        await drawPlayerAhead(injector);
         keepNewTitlesReady(injector);
     };
     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).

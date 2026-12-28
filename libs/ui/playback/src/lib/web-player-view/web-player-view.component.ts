@@ -184,7 +184,7 @@ export class WebPlayerViewComponent implements OnDestroy {
      * subtree, which used to be the fullscreen exit on every episode switch.
      */
     readonly channel = signal<Channel | undefined>(undefined);
-    /** The player on screen, drawn with this view: see its template. */
+    /** The player on screen: a type alone here, it still loads later. */
     private readonly player = viewChild<HtmlVideoPlayerComponent>('player');
 
     /**
@@ -254,6 +254,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             return true;
         },
         letGo: () => this.player()?.letGoOfCutFilm(),
+        networkBack: () => this.networkBack(),
         giveUp: (issue) => this.recovery.showFailure(issue),
     });
     private readonly cutRestart = this.cuts.film;
@@ -279,7 +280,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         playbackApplicationToken: this.playbackApplicationToken,
         resolvedIsLive: this.resolvedIsLive,
         alternativeSourceCount: () => this.alternativeSources().length,
-        tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
+        liveFormat: this.liveAutoFormat,
         offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
@@ -328,6 +329,7 @@ export class WebPlayerViewComponent implements OnDestroy {
                 // function at each check would be a new input each time.
                 hearTime: (event: PlayerTimeUpdate) =>
                     this.handleTimeUpdate(event, application),
+                playTs: this.recovery.soundUnheard(binding),
             }),
         ];
     });
@@ -343,12 +345,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.playbackDiagnostic,
             this.hasStartedPlayback
         );
-        // Idea 37: the network back restarts what the cut broke, at once.
-        // Not under « Compte plein »: it would cut whoever took the place.
-        whenOnline(() => {
-            if (this.cuts.online()) return;
-            if (!this.accountFull()) this.retryFailedPlayback(true);
-        });
+        whenOnline(() => this.networkBack());
         hearFilm(this.fullscreenSurface, this.cuts, () => [
             this.streamUrl(),
             this.resolvedPlayback().streamUrl,
@@ -473,5 +470,14 @@ export class WebPlayerViewComponent implements OnDestroy {
         if (!this.recovery.canRetry(afterCut)) return false;
         this.retryPlayback();
         return true;
+    }
+
+    /**
+     * Idea 37: the network back restarts what the cut broke, at once. Not
+     * under « Compte plein »: it would cut whoever took the place.
+     */
+    private networkBack(): void {
+        if (this.cuts.online()) return;
+        if (!this.accountFull()) this.retryFailedPlayback(true);
     }
 }

@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    inject,
     input,
     output,
     signal,
@@ -24,13 +25,14 @@ import {
     VodSourceDescriptor,
     VodSourceMatchKind,
 } from '@iptvnator/shared/interfaces';
+import { VOD_SOURCE_AHEAD } from './vod-source-ahead';
 import { VodSourceCopyRowComponent } from './vod-source-copy-row.component';
 import {
     collectLanguagePrefixes,
     EMPTY_VOD_SOURCE_FILTERS,
+    filterVodSources,
     hasActiveVodSourceFilters,
     noChecksRunYet,
-    sourceMatchesFilters,
     type VodSourceFilterState,
 } from './vod-source-filtering.util';
 import { VodSourceRowComponent } from './vod-source-row.component';
@@ -129,13 +131,15 @@ export class VodSourcesMenuComponent {
         );
     });
 
+    private readonly filtered = computed(() =>
+        filterVodSources(this.searchedSources(), this.filters())
+    );
+
     /** Sources surviving search AND chip filters — what the list shows. */
-    readonly visibleSources = computed(() => {
-        const filters = this.filters();
-        return this.searchedSources().filter((source) =>
-            sourceMatchesFilters(source, filters)
-        );
-    });
+    readonly visibleSources = computed(() => this.filtered().sources);
+
+    /** "Available" lists copies no check could settle; the menu says so. */
+    readonly unconfirmed = computed(() => this.filtered().unconfirmed);
 
     readonly visibleCount = computed(() => this.visibleSources().length);
 
@@ -166,14 +170,18 @@ export class VodSourcesMenuComponent {
         });
     }
 
+    protected readonly canCheck =
+        inject(VOD_SOURCE_AHEAD, { optional: true })?.canCheck !== false;
+
     /** Anything still worth probing — drives the "check all" affordance. */
-    readonly uncheckedCount = computed(
-        () =>
-            this.searchedSources().filter(
-                (source) =>
-                    source.probe.status === 'idle' ||
-                    source.probe.status === 'unknown'
-            ).length
+    readonly uncheckedCount = computed(() =>
+        !this.canCheck
+            ? 0
+            : this.searchedSources().filter(
+                  (source) =>
+                      source.probe.status === 'idle' ||
+                      source.probe.status === 'unknown'
+              ).length
     );
 
     readonly matchKindLabelKey = computed(() =>

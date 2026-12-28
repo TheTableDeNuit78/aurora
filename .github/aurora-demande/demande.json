@@ -1,84 +1,15 @@
 {
- "source": "947e24d135a23e2e5f4518db86452c623d9cc948",
+ "source": "38d016f6992d725b7bdd145fd269b2591fdc4e99",
  "lots": [
   "commit",
   "fausses.cjs"
  ],
- "base": "54412d81331df514ef8cdfe9437140ee1ea7649b",
+ "base": "de9a87d5d983b078f98803c96b43e0f604eb6033",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-download-metadata.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-own-selection.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/xtream-series-download.adapter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/sheet-favorite-told.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-primary-action-position.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-subtitles.util.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
@@ -92,6 +23,7 @@
    "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
@@ -112,150 +44,228 @@
    "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/browser-media-type-support.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/french-audio-versions.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/quality-level-labels.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-native-audio-tracks.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-shaka-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.film-audio.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-track-title.spec.ts"
   ],
   "fausses": [
    {
-    "id": "attend-1",
+    "id": "d-revenir-1",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "has its player drawn once its request has left",
-    "dit": "le lecteur dessiné dans le tour qui demande"
+    "tombe": "opens again a channel no jump moves",
+    "dit": "« Revenir au direct » saute encore"
    },
    {
-    "id": "attend-2",
+    "id": "d-revenir-2",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "has its player drawn once its request has left",
-    "dit": "« loadstart » pas écouté"
+    "tombe": "opens again a channel no jump moves",
+    "dit": "« +10 » offert là où rien ne saute"
    },
    {
-    "id": "attend-3",
+    "id": "d-revenir-3",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "has its player drawn once its request has left",
-    "dit": "plus de patience : le lecteur attend pour toujours"
+    "tombe": "opens again a channel no jump moves",
+    "dit": "ce qu’elle garde offert là où rien ne saute"
    },
    {
-    "id": "attend-4",
+    "id": "d-revenir-4",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts"
     ],
-    "tombe": "goes at once when its start no longer stands",
-    "dit": "la page partie, le lecteur dessiné quand même"
+    "tombe": "gives the way to the present of what Android plays now",
+    "dit": "le pont ne sait pas qui joue"
    },
    {
-    "id": "attend-5",
+    "id": "d-revenir-5",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts"
     ],
-    "tombe": "goes at once when its start no longer stands",
-    "dit": "un départ abandonné garde la place"
+    "tombe": "gives the way to the present of what Android plays now",
+    "dit": "plus rien ne joue, la porte reste"
    },
    {
-    "id": "attend-6",
+    "id": "d-revenir-6",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
     ],
-    "tombe": "goes at once when its start no longer stands",
-    "dit": "le film du départ plus neuf lâché"
+    "tombe": "« Revenir au direct » opens it again, at its present",
+    "dit": "refusée un instant, elle s’arrête"
    },
    {
-    "id": "attend-7",
+    "id": "d-revenir-7",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
     ],
-    "tombe": "goes at once when its start no longer stands",
-    "dit": "le film d’un autre clic lâché"
+    "tombe": "in pause, « Revenir au direct » asks for its place and opens it once",
+    "dit": "coupée en pause, elle s’ouvre deux fois"
    },
    {
-    "id": "attend-8",
+    "id": "d-revenir-8",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
     ],
-    "tombe": "goes at once when its start no longer stands",
-    "dit": "deux clics : le premier seul compte"
+    "tombe": "in pause, « Revenir au direct » asks for its place and opens it once",
+    "dit": "sa connexion rendue, elle croit l’avoir"
    },
    {
-    "id": "attend-9",
+    "id": "d-revenir-9",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
     ],
-    "tombe": "draws a player only for the newest start",
-    "dit": "la série : la page partie, le lecteur dessiné"
+    "tombe": "in pause, « Revenir au direct » asks for its place and opens it once",
+    "dit": "arrêtée par Android, elle croit l’avoir"
    },
    {
-    "id": "attend-10",
+    "id": "d-revenir-10",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
     ],
-    "tombe": "draws a player only for the newest start",
-    "dit": "la série : un départ plus vieux dessine"
-   },
-   {
-    "id": "attend-11",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
-    ],
-    "tombe": "draws a player only for the newest start",
-    "dit": "la série : les lignes n’attendent plus dès le clic"
-   },
-   {
-    "id": "attend-12",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
-    ],
-    "tombe": "draws a player only for the newest start",
-    "dit": "la série : la panne d’avant arrête le départ"
-   },
-   {
-    "id": "attend-13",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
-    ],
-    "tombe": "only opens a series it moves to after arriving",
-    "dit": "la série d’après se lance seule"
-   },
-   {
-    "id": "attend-14",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts"
-    ],
-    "tombe": "draws the player once its film is on its way",
-    "dit": "le film : la page partie, le lecteur dessiné"
-   },
-   {
-    "id": "attend-15",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts"
-    ],
-    "tombe": "draws the player once its film is on its way",
-    "dit": "le film : dessiné sans attendre"
-   },
-   {
-    "id": "attend-16",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts"
-    ],
-    "tombe": "draws the player once its film is on its way",
-    "dit": "le film : dit « pas lancé » alors qu’il joue"
+    "tombe": "« Revenir au direct » opens it again, at its present",
+    "dit": "rouverte, elle croit ne pas l’avoir"
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.harness.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video-clock.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.model.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
+   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts"
   ]
  }
 }

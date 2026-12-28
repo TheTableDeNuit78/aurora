@@ -10,6 +10,7 @@ import {
 } from './html-video-player.component.shared-controls.spec-fixtures';
 
 import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
+import { RELAY_CLOSING_MS } from './html-video-audio-relay-bridge';
 import { forgetSoundlessFilms } from './html-video-audio-relay-sound';
 
 /**
@@ -42,11 +43,11 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
         jest.useRealTimers();
     });
 
-    function playLive() {
+    function playLive(channel = LIVE_TS, isLive = true) {
         const rendered = renderSharedControls(
             HtmlVideoPlayerComponent,
             fixtures,
-            { channel: LIVE_TS, isLive: true }
+            { channel, isLive }
         );
         const issues: unknown[] = [];
         rendered.component.playbackIssue.subscribe((issue) => {
@@ -211,6 +212,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
         const badGateway = { code: 502, msg: 'Bad Gateway' };
         const settle = () => jest.advanceTimersByTimeAsync(1);
         const last = () => mpegTsInstances[mpegTsInstances.length - 1];
+        const page = globalThis as { AuroraPhone?: unknown };
         /** European broadcasts, the language first: no media info is told. */
         const PRIVATE: Readonly<Record<string, readonly number[]>> = {
             'a DVB ac-3': [0x0a, 4, 0x66, 0x72, 0x65, 0, 0x6a, 1, 0],
@@ -267,26 +269,35 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             });
 
         async function opens(
-            answer: object = { ok: true, token: 'tok', url: RELAY },
-            channel: Parameters<typeof moves>[2] = {}
+            answer: object | null = { ok: true, token: 'tok', url: RELAY },
+            channel: Parameters<typeof moves>[2] = {},
+            play: () => ReturnType<typeof playLive> = playLive
         ) {
             const relay = {
                 setUserAgent: jest.fn().mockResolvedValue(true),
-                openAudioRelay: jest.fn(async (_payload: object) => answer),
-                closeAudioRelay: jest.fn(async (_token: string) => undefined),
+                openAudioRelay: jest.fn<Promise<object | null>, [object]>(
+                    async () => answer
+                ),
+                closeAudioRelay: jest.fn<Promise<void>, [string]>(
+                    async () => undefined
+                ),
             };
-            Object.defineProperty(window, 'electron', {
-                configurable: true,
-                value: relay,
-            });
-            const played = playLive();
+            if (answer)
+                Object.defineProperty(window, 'electron', {
+                    configurable: true,
+                    value: relay,
+                });
+            const played = play();
             const video = played.component.videoPlayer.nativeElement;
             await moves(video, played.engine, channel);
             newSource(video);
             return { ...played, relay, video };
         }
 
-        afterEach(() => forgetSoundlessFilms());
+        afterEach(() => {
+            forgetSoundlessFilms();
+            delete page.AuroraPhone;
+        });
 
         it.each([
             ['ac-3', 0.6, 0, true],
@@ -326,9 +337,20 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
             expect(issues).toEqual([]);
 
+            // DEFAUT-REPLAY-SON-AC3-F7: its ffmpeg holds the account's one
+            // place until it is over; what follows is asked for after.
             expect(relay.closeAudioRelay).not.toHaveBeenCalled();
+            let over!: () => void;
+            relay.closeAudioRelay.mockReturnValueOnce(
+                new Promise<void>((resolve) => (over = resolve))
+            );
             component.playChannel({ ...LIVE_TS, url: `${LIVE_TS.url}?2` });
             expect(relay.closeAudioRelay.mock.calls).toEqual([['tok']]);
+            await settle();
+            expect(mpegTsInstances).toHaveLength(3);
+            over();
+            await settle();
+            expect(mpegTsInstances).toHaveLength(4);
 
             // Mute too, and left while its relay still opens.
             let opened!: (answer: object) => void;
@@ -347,6 +369,19 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
                 `${LIVE_TS.url}?2`,
                 `${LIVE_TS.url}?3`,
             ]);
+        });
+
+        it('left, its relay is waited for a moment at most; of the sources chosen meanwhile, the last alone is asked for', async () => {
+            const { component, relay } = await opens();
+            relay.closeAudioRelay.mockReturnValue(
+                new Promise<void>(() => undefined)
+            );
+            for (const next of [`${LIVE_TS.url}?2`, `${LIVE_TS.url}?3`])
+                component.playChannel({ ...LIVE_TS, url: next });
+            await jest.advanceTimersByTimeAsync(RELAY_CLOSING_MS - 1);
+            expect(addresses()).toEqual([LIVE_TS.url, RELAY]);
+            await settle();
+            expect(addresses().slice(2)).toEqual([`${LIVE_TS.url}?3`]);
         });
 
         it('starts from its relay the next time; the provider that gives it nothing is asked for its own answer', async () => {
@@ -441,6 +476,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             fixture.componentRef.setInput('askPlace', ask);
             const SILENT = { ...LIVE_TS, url: `${LIVE_TS.url}?2` };
             component.playChannel(SILENT);
+            await settle();
             await moves(video, last());
             Object.defineProperties(video, {
                 paused: { configurable: true, get: () => false },
@@ -482,6 +518,204 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             expect(mpegTsInstances).toHaveLength(1);
             expect(engine.destroy).not.toHaveBeenCalled();
             expect(issues).toEqual([]);
+        });
+
+        // APK-MOBILE.md, 4.24: no relay there, but Android's own player.
+        it.each(['ac-3', 'a DVB ac-3'])(
+            'is read by Android’s player in the phone app (%s), its connection over; the next time, at once',
+            async (codec) => {
+                const tell = jest.fn();
+                page.AuroraPhone = { tell, player: true };
+                const phone = () => {
+                    const played = playLive();
+                    // The only box Android's picture shows through (4.19).
+                    played.fixture.nativeElement.classList.add(
+                        'player-shell--phone'
+                    );
+                    played.component.playChannel(LIVE_TS);
+                    return { ...played, engine: mpegTsInstances[1] };
+                };
+                const { component, engine, issues } = await opens(
+                    null,
+                    { codec },
+                    phone
+                );
+                const opened = () =>
+                    tell.mock.calls
+                        .map(([, order, film], call) => ({ order, film, call }))
+                        .filter(({ order }) => order === 'open');
+                expect(opened()).toHaveLength(1);
+                expect(opened()[0].film).toMatchObject({
+                    url: LIVE_TS.url,
+                    at: 0,
+                });
+                expect(engine.destroy.mock.invocationCallOrder[0]).toBeLessThan(
+                    tell.mock.invocationCallOrder[opened()[0].call]
+                );
+
+                component.playChannel(LIVE_TS);
+                await settle();
+                expect(opened()).toHaveLength(2);
+                expect(addresses()).toEqual([LIVE_TS.url, LIVE_TS.url]);
+                expect(issues).toEqual([]);
+            }
+        );
+
+        // DEFAUT-REPLAY-SON-AC3-F7: no channel, a file. The films' relay
+        // reads it, from its second and with its length.
+        describe('a programme watched again', () => {
+            const REPLAY = {
+                ...TEST_CHANNEL,
+                url: 'https://example.test/timeshift/u/p/60/2026-12-26:12-00/7.ts',
+            };
+            const OPENED = { ok: true, token: 'tok', url: RELAY };
+            const START = 40;
+
+            async function replays(
+                answer: object | null = OPENED,
+                sound: Parameters<typeof moves>[2] = {}
+            ) {
+                const test = await opens(answer, sound, () => {
+                    const played = playLive(REPLAY, false);
+                    const { componentRef, nativeElement } = played.fixture;
+                    // The only box Android's picture shows through (4.19).
+                    nativeElement.classList.add('player-shell--phone');
+                    componentRef.setInput('startTime', () => START);
+                    componentRef.setInput('timelineSegments', [
+                        { startSeconds: 0, endSeconds: 3_600, title: null },
+                    ]);
+                    return played;
+                });
+                const ended = jest.fn();
+                test.component.playbackEnded.subscribe(ended);
+                const source = () => test.video.querySelector('source');
+                return { ...test, ended, source };
+            }
+
+            it.each([
+                ['read by its relay', { durationSeconds: 3_500 }, 3_500],
+                ['its programme says', {}, 3_600],
+            ])(
+                'goes to the films’ relay once its connection is over, with the length %s; the next time, at once',
+                async (_whose, length, durationSeconds) => {
+                    const test = await replays({ ...OPENED, ...length });
+                    const { component, engine, issues, relay, video } = test;
+                    const { mock } = relay.openAudioRelay;
+                    expect(mock.calls).toEqual([
+                        [
+                            expect.objectContaining({
+                                url: REPLAY.url,
+                                startSeconds: START,
+                            }),
+                        ],
+                    ]);
+                    expect(mock.calls[0][0]).not.toHaveProperty('live');
+                    expect(
+                        engine.destroy.mock.invocationCallOrder[0]
+                    ).toBeLessThan(mock.invocationCallOrder[0]);
+                    // Without a length of its own, ffmpeg starts nowhere but
+                    // at 0, whatever it is asked: the bar says so, no jump,
+                    // and the end of what it gives is the end.
+                    const jumps = 'durationSeconds' in length;
+                    const start = jumps ? `${START}&near=1` : 0;
+                    const heard = `${RELAY}?start=${start}`;
+                    expect(test.source()?.getAttribute('src')).toBe(heard);
+
+                    const state = test.adapter.state();
+                    expect(state).toMatchObject({
+                        canSeek: true,
+                        durationSeconds,
+                    });
+                    expect(!state.jumpsBlocked).toBe(jumps);
+                    video.currentTime = 1_800;
+                    video.dispatchEvent(new Event('ended'));
+                    expect(test.ended).toHaveBeenCalledTimes(jumps ? 0 : 1);
+                    expect(issues).toHaveLength(jumps ? 1 : 0);
+
+                    component.playChannel(REPLAY);
+                    await settle();
+                    expect(relay.closeAudioRelay.mock.calls).toEqual([['tok']]);
+                    expect(mock.calls).toHaveLength(2);
+                    expect(test.source()?.getAttribute('src')).toBe(heard);
+                    expect(addresses()).toEqual([REPLAY.url]);
+                }
+            );
+
+            it.each([
+                ['refused', { ok: false, reason: 'unavailable' }],
+                ['broken before its picture', OPENED],
+            ])(
+                'plays as before, mute, when its relay is %s, and is not sent there again',
+                async (_how, answer) => {
+                    const { issues, relay, source, video } =
+                        await replays(answer);
+                    video.currentTime = 0;
+                    source()?.dispatchEvent(new Event('error'));
+                    await settle();
+                    await moves(video, last());
+                    expect(addresses()).toEqual([REPLAY.url, REPLAY.url]);
+                    expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
+                    expect(issues).toEqual([]);
+                }
+            );
+
+            it.each([
+                ['from its second', { durationSeconds: 3_500 }, 600],
+                ['from 0, short of that second', {}, START / 2],
+            ])(
+                'is said to be cut when its relay breaks further on (%s): mpegts.js would start it again',
+                async (_from, length, seconds) => {
+                    const { issues, video } = await replays({
+                        ...OPENED,
+                        ...length,
+                    });
+                    video.currentTime = seconds;
+                    video.dispatchEvent(new Event('error'));
+                    await settle();
+                    expect(issues).toContainEqual(
+                        expect.objectContaining({ code: 'network-error' })
+                    );
+                    expect(addresses()).toEqual([REPLAY.url]);
+                }
+            );
+
+            it.each([
+                ['has a sound that plays', OPENED, { codec: 'mp4a.40.2' }],
+                ['is read by a browser, without a relay', null, {}],
+            ])('stays as it is when it %s', async (_why, answer, sound) => {
+                const { engine, issues, source } = await replays(answer, {
+                    seconds: 4,
+                    ...sound,
+                    sound: answer ? 512 : 0,
+                });
+                expect(engine.destroy).not.toHaveBeenCalled();
+                expect(source()).toBeNull();
+                expect(addresses()).toEqual([REPLAY.url]);
+                expect(issues).toEqual([]);
+            });
+
+            // APK-MOBILE.md, 4.78: no relay there, but Android's own player.
+            it('goes to Android’s player in the phone app, its connection over; the next time, at once', async () => {
+                const tell = jest.fn();
+                page.AuroraPhone = { tell, player: true };
+                const { component, engine, issues } = await replays(null);
+                const opened = () =>
+                    tell.mock.calls
+                        .map(([, order, film], call) => ({ order, film, call }))
+                        .filter(({ order }) => order === 'open');
+                const places = () =>
+                    opened().map(({ film }) => [film.url, film.at]);
+                expect(places()).toEqual([[REPLAY.url, START]]);
+                expect(engine.destroy.mock.invocationCallOrder[0]).toBeLessThan(
+                    tell.mock.invocationCallOrder[opened()[0].call]
+                );
+
+                component.playChannel(REPLAY);
+                await settle();
+                expect(places().slice(1)).toEqual([[REPLAY.url, START]]);
+                expect(addresses()).toEqual([REPLAY.url]);
+                expect(issues).toEqual([]);
+            });
         });
     });
 

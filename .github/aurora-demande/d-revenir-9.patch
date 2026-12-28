@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+index 9ec62b38e..d195e0740 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+@@ -114,7 +114,6 @@ export class PhoneLiveRecovery {
+      */
+     stopped(why: PhoneVideoFailure | null): boolean {
+         this.silence?.stop();
+-        this.connected = false;
+         if (!why) {
+             this.closed();
+             return true;

@@ -91,6 +91,11 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
      * element's own clock is the film's.
      */
     timeline?: () => WebVideoTimeline | null;
+    /**
+     * A channel no jump moves (Android's player, 4.24): what opens it again,
+     * the only way to its present. Null: jumps move it, as in the page.
+     */
+    toPresent?: () => (() => void) | null;
 }
 
 export interface WebVideoTimeline {
@@ -98,11 +103,15 @@ export interface WebVideoTimeline {
     readonly offsetSeconds: number;
     /** The whole film; the element only knows what it was handed. */
     readonly durationSeconds: number;
+    /** Where its resume really started, when not the second asked. */
+    readonly resumedSeconds?: number;
     /**
      * Moves the source to an absolute second of the film; `pointed`: a place
      * chosen on the bar, not a step from here (C658 B).
      */
     seek(seconds: number, pointed?: boolean): void;
+    /** The source can start nowhere else: its jumps go (C491 A). */
+    readonly jumpsBlocked?: boolean;
     /** A burst of jumps holds the element empty until its last restart (C1). */
     readonly restarting?: boolean;
     /** While restarting: whether that restart plays. */
@@ -182,7 +191,8 @@ export class WebVideoControlsAdapter implements PlayerController {
         return {
             ...DEFAULT_PLAYER_CAPABILITIES,
             seek: !isLive,
-            liveBack: isLive && !this.opts.timeline?.(),
+            liveBack:
+                isLive && !this.opts.timeline?.() && !this.opts.toPresent?.(),
             volume: true,
             playbackSpeed: true,
             fullscreen: true,
@@ -236,9 +246,12 @@ export class WebVideoControlsAdapter implements PlayerController {
         // C491 A: a film its server lets jump nowhere would land each jump on
         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
         const jumpsBlocked =
-            canSeek && timeline === null && canJumpNowhere(video);
+            canSeek &&
+            (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
         const liveHeld =
-            isLive && timeline === null ? readLiveHeld(video) : null;
+            isLive && timeline === null && !this.opts.toPresent?.()
+                ? readLiveHeld(video)
+                : null;
 
         return {
             // C1, C2: a burst of jumps holds the element empty until its
@@ -259,6 +272,9 @@ export class WebVideoControlsAdapter implements PlayerController {
             isLive,
             canSeek,
             ...(jumpsBlocked ? { jumpsBlocked } : {}),
+            ...(timeline?.resumedSeconds === undefined
+                ? {}
+                : { resumedSeconds: timeline.resumedSeconds }),
             ...(liveHeld ? { liveHeld } : {}),
             volume: readVideoVolume(video),
             audioTracks,
@@ -398,9 +414,10 @@ export class WebVideoControlsAdapter implements PlayerController {
         },
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
         goToLive: (behindSeconds) => {
-            if (this.video && readVideoIsLive(this.video, this.opts)) {
-                jumpVideoTowardLive(this.video, behindSeconds);
-            }
+            if (!this.video || !readVideoIsLive(this.video, this.opts)) return;
+            const toPresent = this.opts.toPresent?.();
+            if (toPresent) toPresent();
+            else jumpVideoTowardLive(this.video, behindSeconds);
         },
     };
 

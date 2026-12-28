@@ -31,6 +31,35 @@ export interface AudioRelayBridge {
     ) => Promise<AudioRelayFilmTracks | null>;
 }
 
+/** A relay closed is waited for no longer: it takes a few ms. */
+export const RELAY_CLOSING_MS = 300;
+
+let closing: Promise<void> | null = null;
+
+/**
+ * DEFAUT-REPLAY-SON-AC3-F7: until the relay closed last is over; null: none
+ * is closing. Its ffmpeg holds the account's place until then: a stream the
+ * page asked its provider for in the meantime was a second one.
+ */
+export function relayClosing(): Promise<void> | null {
+    return closing;
+}
+
+function followClosing(asked: Promise<void>): Promise<void> {
+    const over: Promise<void> = new Promise<void>((resolve) => {
+        const late = setTimeout(resolve, RELAY_CLOSING_MS);
+        const closed = () => {
+            clearTimeout(late);
+            resolve();
+        };
+        asked.then(closed, closed);
+    }).then(() => {
+        if (closing === over) closing = null;
+    });
+    closing = over;
+    return asked;
+}
+
 /** The Electron bridge, or null on the web build and in older preloads. */
 export function readAudioRelayBridge(): AudioRelayBridge | null {
     const api =
@@ -44,7 +73,7 @@ export function readAudioRelayBridge(): AudioRelayBridge | null {
     }
     const bridge: AudioRelayBridge = {
         openAudioRelay: (payload) => open.call(api, payload),
-        closeAudioRelay: (token) => close.call(api, token),
+        closeAudioRelay: (token) => followClosing(close.call(api, token)),
         startsNear: true,
     };
     const read = api?.readAudioRelaySubtitles;

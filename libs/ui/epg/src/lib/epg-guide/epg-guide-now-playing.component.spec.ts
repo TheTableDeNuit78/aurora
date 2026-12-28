@@ -268,9 +268,23 @@ describe('EpgGuideNowPlayingComponent, Idée 2', () => {
         const next = host.querySelector('.now-playing__logo')!;
         expect(next).not.toBe(logo);
         expect(host.querySelectorAll('.now-playing__logo')).toHaveLength(1);
+        const onLine = jest.spyOn(navigator, 'onLine', 'get');
+        const network = (there: boolean) => {
+            onLine.mockReturnValue(there);
+            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+            TestBed.tick();
+            fixture.detectChanges();
+        };
+        network(false);
         next.dispatchEvent(new Event('error'));
         fixture.detectChanges();
         expect(host.querySelector('.now-playing__logo')).toBeNull();
+        // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7
+        network(true);
+        expect(
+            host.querySelector('.now-playing__logo')?.getAttribute('src')
+        ).toBe('https://logos.example.test/orbit.png');
+        onLine.mockRestore();
         TestBed.resetTestingModule();
         expect(
             render(programme(-20, 63)).host.querySelector('.now-playing__logo')

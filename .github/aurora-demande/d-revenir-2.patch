@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index 8d7eced44..48033e83a 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -192,7 +192,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+             ...DEFAULT_PLAYER_CAPABILITIES,
+             seek: !isLive,
+             liveBack:
+-                isLive && !this.opts.timeline?.() && !this.opts.toPresent?.(),
++                isLive && !this.opts.timeline?.(),
+             volume: true,
+             playbackSpeed: true,
+             fullscreen: true,

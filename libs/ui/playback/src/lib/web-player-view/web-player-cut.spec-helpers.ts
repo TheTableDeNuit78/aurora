@@ -1,4 +1,8 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+    ComponentFixture,
+    DeferBlockBehavior,
+    TestBed,
+} from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslateModule } from '@ngx-translate/core';
@@ -32,6 +36,7 @@ import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from '.
 
 export const FILM = 'https://example.com/movie/u/p/42.mkv';
 const page = window as unknown as {
+    AuroraPhone?: { tell: () => void };
     electron?: {
         onFilmRedemand: (
             asked: (url: string, cut: boolean) => Promise<boolean>
@@ -44,9 +49,9 @@ const page = window as unknown as {
 /**
  * The player's view with a film in it, built again before each test of the
  * `describe` that calls it: what its engine and the account say, what he does,
- * and what is on screen.
+ * and what is on screen. `phone`: in the phone app, without a PC.
  */
-export function cutFilmView() {
+export function cutFilmView({ phone = false } = {}) {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
@@ -77,19 +82,24 @@ export function cutFilmView() {
         ask.mockClear();
         forgetsAppPaused.mockClear();
         filmsRested.mockClear();
-        page.electron = {
-            filmsRested,
-            onFilmRedemand: (asked) =>
-                (redemand = (url, cut = true) => asked(url, cut)),
-            onWindowHiddenToTray: (heard) => {
-                appPaused = () => {
-                    heard();
-                    fixture.detectChanges();
-                };
-                return forgetsAppPaused;
-            },
-        };
+        if (phone) page.AuroraPhone = { tell: jest.fn() };
+        appPaused = () => sayPhone('aurora:leave', { playing: [] });
+        page.electron = phone
+            ? undefined
+            : {
+                  filmsRested,
+                  onFilmRedemand: (asked) =>
+                      (redemand = (url, cut = true) => asked(url, cut)),
+                  onWindowHiddenToTray: (heard) => {
+                      appPaused = () => {
+                          heard();
+                          fixture.detectChanges();
+                      };
+                      return forgetsAppPaused;
+                  },
+              };
         await TestBed.configureTestingModule({
+            deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
                 { provide: ASK_PLACE_AFTER_CUT, useValue: ask },
@@ -103,7 +113,7 @@ export function cutFilmView() {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { isElectron: true },
+                    useValue: { isElectron: !phone },
                 },
                 {
                     provide: ElectronStreamHeadersService,
@@ -142,6 +152,7 @@ export function cutFilmView() {
     afterEach(() => {
         fixture.destroy();
         delete page.electron;
+        delete page.AuroraPhone;
         jest.useRealTimers();
         jest.restoreAllMocks();
     });
@@ -159,6 +170,8 @@ export function cutFilmView() {
         },
         redemand: (url: string, cut?: boolean) => redemand(url, cut),
         after,
+        /** The phone app in sight again, as `phone.js` says it. */
+        appBack: () => sayPhone('aurora:app', { order: 'back', args: [] }),
         appPaused: () => appPaused(),
         ask,
         cut,
@@ -181,6 +194,11 @@ export function cutFilmView() {
         wants,
         words,
     };
+
+    function sayPhone(type: string, detail: object): void {
+        window.dispatchEvent(new CustomEvent(type, { detail }));
+        fixture.detectChanges();
+    }
 
     /** What the engine asks before each of its own tries. */
     function engineAsks(): Promise<unknown> | undefined {

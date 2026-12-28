@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+index 9ec62b38e..25ef0ccc7 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+@@ -132,7 +132,6 @@ export class PhoneLiveRecovery {
+         // At its present: a film's speed, kept by the element, would empty it.
+         video.playbackRate = 1;
+         this.channel.open();
+-        this.connected = true;
+         this.silence = new SilentStream({
+             video,
+             // Said again every second while it loads (`PhoneFilm.tick`).

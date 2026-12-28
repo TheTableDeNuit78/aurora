@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index 8d7eced44..94c01d7bb 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -249,7 +249,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+             canSeek &&
+             (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
+         const liveHeld =
+-            isLive && timeline === null && !this.opts.toPresent?.()
++            isLive && timeline === null
+                 ? readLiveHeld(video)
+                 : null;
+ 

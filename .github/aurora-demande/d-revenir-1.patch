@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index 8d7eced44..f86e4a008 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -416,8 +416,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+         goToLive: (behindSeconds) => {
+             if (!this.video || !readVideoIsLive(this.video, this.opts)) return;
+             const toPresent = this.opts.toPresent?.();
+-            if (toPresent) toPresent();
+-            else jumpVideoTowardLive(this.video, behindSeconds);
++            if (toPresent !== undefined) jumpVideoTowardLive(this.video, behindSeconds);
+         },
+     };
+ 

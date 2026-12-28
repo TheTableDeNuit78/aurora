@@ -1001,9 +1001,11 @@ describe('WorkspaceShellComponent', () => {
     // the page, it was put back a frame after the next one had been drawn.
     it("keeps the column's measured width from one catalogue page to the next, and under an outage, whose banner it goes under", async () => {
         const original = globalThis.ResizeObserver;
-        const measures = new Map<Element, () => void>();
+        const measures = new Map<Element, (entries: object[]) => void>();
         globalThis.ResizeObserver = class {
-            constructor(private readonly measured: () => void) {}
+            constructor(
+                private readonly measured: (entries: object[]) => void
+            ) {}
             observe(target: Element) {
                 measures.set(target, this.measured);
             }
@@ -1035,7 +1037,7 @@ describe('WorkspaceShellComponent', () => {
 
             layout.active.set(true);
             fixture.detectChanges();
-            measures.get(column)?.();
+            measures.get(column)?.([]);
             fixture.detectChanges();
             expect(width()).toBe('312px');
 
@@ -1054,11 +1056,10 @@ describe('WorkspaceShellComponent', () => {
             const banner: HTMLElement = fixture.nativeElement.querySelector(
                 'app-workspace-shell-offline-banner'
             );
-            banner.getBoundingClientRect = () => ({ height: 40.6 }) as DOMRect;
             networkOnline.set(false);
             fixture.detectChanges();
             expect(width()).toBe('312px');
-            measures.get(banner)?.();
+            measures.get(banner)?.([{ borderBoxSize: [{ blockSize: 40.6 }] }]);
             expect(under()).toBe('40.6px');
             fixture.detectChanges();
             expect(under()).toBe('40.6px');

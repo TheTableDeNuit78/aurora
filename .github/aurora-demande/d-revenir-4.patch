@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
+index 03d0b55bb..5d80462e1 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
+@@ -127,7 +127,6 @@ export class WebVideoSourceControlsBridge {
+             return;
+         }
+ 
+-        this.source = source;
+         this.tracks.setSource(source);
+         this.config.adapter.refresh();
+     }
