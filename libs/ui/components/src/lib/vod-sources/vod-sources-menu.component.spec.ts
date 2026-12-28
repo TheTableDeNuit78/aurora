@@ -37,6 +37,8 @@ class FakeTranslateLoader implements TranslateLoader {
                     PROBE_OK: 'available',
                     PROBE_FAIL: 'unavailable',
                     PROBE_CHECKING: 'checking',
+                    PROBE_PLACE_TAKEN: 'account in use',
+                    PROBE_PLACE_TAKEN_TITLE: 'Not checked: try again later',
                     OPEN_SOURCES: 'Show alternative sources',
                     CHECK_ALL: 'check all',
                     FILTER_PLACEHOLDER: 'Filter by playlist',
@@ -184,6 +186,21 @@ describe('VodSourcesMenuComponent', () => {
             fixture.debugElement.queryAll(By.css('.source-tag--bad')).length
         ).toBe(0);
         expect(tagTexts().join(' | ')).not.toContain('unavailable');
+        expect(checkChip()).not.toBeNull();
+
+        // Not opened, its account in use: the row says why, and asks again.
+        render([
+            createSource({ probe: { status: 'unknown', placeTaken: true } }),
+        ]);
+        expect(
+            fixture.debugElement.queryAll(By.css('.source-tag--bad')).length
+        ).toBe(0);
+        expect(tagTexts()).toContain('account in use');
+        expect(
+            fixture.debugElement
+                .query(By.css('.source-tag--warn'))
+                .nativeElement.getAttribute('title')
+        ).toBe('Not checked: try again later');
         expect(checkChip()).not.toBeNull();
     });
 

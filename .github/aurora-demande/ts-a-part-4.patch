@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+index 7a4525ff6..b11463900 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+@@ -242,7 +242,7 @@ export class TsWorker {
+     private rest(): void {
+         clearTimeout(this.timer);
+         if (this.engines.size) return;
+-        this.timer = setTimeout(() => this.end(), TS_WORKER_KEPT_MS);
++        this.timer = setTimeout(() => this.end(), TS_WORKER_KEPT_MS * 100);
+     }
+ 
+     private end(): void {

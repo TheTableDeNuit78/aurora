@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+index 7a4525ff6..d4a2d64dd 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+@@ -252,7 +252,6 @@ export class TsWorker {
+     }
+ 
+     private breaks(): void {
+-        this.broken = true;
+         this.end();
+         const failed = [...this.engines.values()];
+         this.engines.clear();

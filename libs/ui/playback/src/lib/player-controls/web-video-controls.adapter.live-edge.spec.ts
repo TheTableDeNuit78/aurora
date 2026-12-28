@@ -234,6 +234,7 @@ describe('WebVideoControlsAdapter — a channel watched faster than it comes in'
     let adapter: WebVideoControlsAdapter;
     let video: HTMLVideoElement;
     let end: number;
+    let live: boolean;
 
     const ahead = () => end - video.currentTime;
     const say = (type: string) => video.dispatchEvent(new Event(type));
@@ -269,11 +270,12 @@ describe('WebVideoControlsAdapter — a channel watched faster than it comes in'
         // Real ones held 36 to 46 s, on 28 Dec 2026. In 10 s pieces, this
         // one leaves 3.25 s before a piece: a margin of 3 s is not enough.
         end = 138.25;
+        live = true;
         video = createLiveVideo({ currentTime: 100, paused: false });
         Object.defineProperty(video, 'buffered', {
             get: () => ranges([0, end]),
         });
-        adapter.attach(video, { isLive: () => true });
+        adapter.attach(video, { isLive: () => live });
         adapter.commands.setPlaybackSpeed(1.5);
     });
 
@@ -326,7 +328,10 @@ describe('WebVideoControlsAdapter — a channel watched faster than it comes in'
 
         play(12, 100);
         end = video.currentTime + 40;
+        // A film came in between.
+        live = false;
         say('emptied');
+        live = true;
         adapter.commands.setPlaybackSpeed(1.5);
         expect(playUntilSlowed(0.25)).toBeLessThan(2);
     });

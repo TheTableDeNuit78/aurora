@@ -1,161 +1,120 @@
 {
- "source": "586981a4a3dd98a9e8a7c770d9e91d195e21916e",
+ "source": "eff642ebfd84949c6e3249ae90e5e440bf69111e",
  "lots": [
   "commit",
   "lots.cjs"
  ],
- "base": "ba64fbb8dba0609f689145f9c33c0edf95726691",
+ "base": "90c7c14b12a019de9e8e3985b7165181a304451a",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fige-1",
+    "id": "ts-a-part-1",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "never stops when it comes in pieces of 10 s",
-    "dit": "l'ancien code : ralentie seulement une fois vide"
+    "tombe": "reads a stream only so far ahead of its worker",
+    "dit": "la page ne coupe plus sa demande aussitôt"
    },
    {
-    "id": "fige-2",
+    "id": "ts-a-part-2",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "never stops when it comes in pieces of 10 s",
-    "dit": "une marge fixe de 3 s"
+    "tombe": "gives the click the stream asked as the button went down, asked once",
+    "dit": "la demande faite à l'appui n'est pas reprise"
    },
    {
-    "id": "fige-3",
+    "id": "ts-a-part-3",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "catches up nearly to its present when it comes without a break",
-    "dit": "une marge fixe de 12 s"
+    "tombe": "starts one worker as the button goes down",
+    "dit": "un travailleur neuf à chaque chaîne"
    },
    {
-    "id": "fige-4",
+    "id": "ts-a-part-4",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "catches up nearly to its present when it comes without a break",
-    "dit": "plus de seconde de marge"
+    "tombe": "starts one worker as the button goes down",
+    "dit": "le travailleur ne part jamais"
    },
    {
-    "id": "fige-5",
+    "id": "ts-a-part-5",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "slows down while a silence grows longer than any before",
-    "dit": "le silence en cours ne compte pas"
+    "tombe": "starts one worker as the button goes down",
+    "dit": "le travailleur part pendant qu'une chaîne s'en sert"
    },
    {
-    "id": "fige-6",
+    "id": "ts-a-part-6",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "counts neither a pause, nor a jump, nor the channel before",
-    "dit": "une pause compte comme un silence"
+    "tombe": "reads a stream only so far ahead of its worker",
+    "dit": "plus de limite aux morceaux d'avance"
    },
    {
-    "id": "fige-7",
+    "id": "ts-a-part-7",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "counts neither a pause, nor a jump, nor the channel before",
-    "dit": "la fin de la pause compte aussi"
+    "tombe": "tells a stream cut on its way as the browser does",
+    "dit": "le travailleur ne dit plus ce qu'il a pris : la chaîne s'arrête après huit morceaux"
    },
    {
-    "id": "fige-8",
+    "id": "ts-a-part-8",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "counts neither a pause, nor a jump, nor the channel before",
-    "dit": "un saut compte comme un silence"
+    "tombe": "does without it once it broke, and says so to whoever used it",
+    "dit": "le travailleur casse, personne ne le sait"
    },
    {
-    "id": "fige-9",
+    "id": "ts-a-part-9",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "counts neither a pause, nor a jump, nor the channel before",
-    "dit": "la fin du saut compte aussi"
+    "tombe": "does without it once it broke, and says so to whoever used it",
+    "dit": "cassé, il est repris quand même"
    },
    {
-    "id": "fige-10",
+    "id": "ts-a-part-10",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
     ],
-    "tombe": "counts neither a pause, nor a jump, nor the channel before",
-    "dit": "le silence de la chaîne d'avant reste"
+    "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
+    "dit": "le lecteur découpe encore sur la page"
    },
    {
-    "id": "fige-11",
+    "id": "ts-a-part-11",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
     ],
-    "tombe": "counts neither a pause, nor a jump, nor the channel before",
-    "dit": "la chaîne neuve compte depuis celle d'avant"
-   },
-   {
-    "id": "fige-12",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "takes a long outage for no more than 15 s",
-    "dit": "une longue panne compte en entier"
-   },
-   {
-    "id": "fige-13",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "a film that waits keeps its speed",
-    "dit": "un film ralentit aussi"
-   },
-   {
-    "id": "fige-14",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "a channel that jumps keeps its speed",
-    "dit": "un saut remet la vitesse à 1x"
-   },
-   {
-    "id": "fige-15",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "a slower channel keeps its speed",
-    "dit": "une chaîne plus lente repart à 1x"
-   },
-   {
-    "id": "fige-16",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
-    ],
-    "tombe": "a channel run dry goes on at 1x",
-    "dit": "vide sans qu'on l'ait vu venir, elle repart aussi vite"
+    "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
+    "dit": "le travailleur cassé, la chaîne ne repart pas"
    }
   ],
   "formes": [
-   "libs/ui/playback/src/lib/player-controls/live-channel-pace.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts"
+   "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts",
+   "apps/web/project.json",
+   "apps/web/src/assets/ts.worker.js",
+   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-worker.ts",
+   "libs/ui/playback/src/lib/web-video-support/worker-script.ts"
   ]
  }
 }

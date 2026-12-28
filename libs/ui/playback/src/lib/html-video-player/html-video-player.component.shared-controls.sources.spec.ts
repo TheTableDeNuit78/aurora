@@ -465,6 +465,47 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
         });
 
+        it('has a past programme cut up in the worker, and starts it again without one once that broke (C702)', () => {
+            const url = 'https://example.test/timeshift/1.ts';
+            const workers: { onerror?: () => void }[] = [];
+            const page = globalThis as unknown as Record<string, unknown>;
+            page['Worker'] = class {
+                onerror?: () => void;
+                readonly postMessage = jest.fn();
+                readonly terminate = jest.fn();
+                constructor() {
+                    workers.push(this);
+                }
+            };
+            page['MessageChannel'] = class {
+                readonly port1 = {};
+                readonly port2 = {};
+            };
+            try {
+                mpegTsIsSupported.mockReturnValue(true);
+                watch({ ...TEST_CHANNEL, url });
+                const started = () =>
+                    (
+                        mpegTsCreatePlayer.mock.calls as unknown as [
+                            { url: string },
+                            { worker?: object },
+                        ][]
+                    ).map(([source, { worker }]) => [source.url, !!worker]);
+                expect(started()).toEqual([[url, true]]);
+
+                workers[0].onerror?.();
+                expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+                expect(started()).toEqual([
+                    [url, true],
+                    [url, false],
+                ]);
+                expect(workers).toHaveLength(1);
+            } finally {
+                delete page['Worker'];
+                delete page['MessageChannel'];
+            }
+        });
+
         it('takes the list asked as the button went down, asked only while this player is there (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
             const { HlsListAhead } =
                 await import('../web-video-support/hls-list-ahead');

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+index 7a4525ff6..d9370d384 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+@@ -19,7 +19,7 @@ const ENGINE = 'x-ts-engine';
+  * any: a past programme comes far faster than it plays, and would fill the
+  * memory.
+  */
+-const PIECES_AHEAD = 8;
++const PIECES_AHEAD = 800;
+ 
+ /** What mpegts.js says to its worker (`transmuxer.js`). */
+ interface Said {

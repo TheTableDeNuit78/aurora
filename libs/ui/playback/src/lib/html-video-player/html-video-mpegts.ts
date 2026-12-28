@@ -8,6 +8,7 @@ import { PausedCut } from '../web-video-support/paused-cut';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { SilentStream } from '../web-video-support/silent-stream';
 import { TsAhead } from '../web-video-support/ts-ahead';
+import { TsWorker } from '../web-video-support/ts-worker';
 import { relayClosing } from './html-video-audio-relay-bridge';
 import {
     forgetSoundlessFilm,
@@ -97,6 +98,8 @@ export class HtmlVideoMpegTs {
     player: mpegts.Player | null = null;
     /** What the button's press asked for already. */
     private readonly ahead = inject(TsAhead);
+    /** Where mpegts.js cuts the stream up, off the UI thread. */
+    private readonly worker = inject(TsWorker);
     private recovery: MpegTsLiveRecovery | null = null;
     private longPause: LongPause | null = null;
     private silence: SilentStream | null = null;
@@ -284,6 +287,11 @@ export class HtmlVideoMpegTs {
 
     private startEngine(url: string, beforeLoad?: () => void): void {
         this.replacing = false;
+        const worker = this.worker.settings(() => {
+            if (!current()) return;
+            this.destroyEngine();
+            this.startEngine(url);
+        });
         const engine = mpegts.createPlayer(
             {
                 type: 'mpegts',
@@ -293,7 +301,7 @@ export class HtmlVideoMpegTs {
             // Asked for at once: by default, it waits until the element has
             // opened its media source, once the page is drawn. What comes
             // before is kept for it (5-TS-DEMANDE-DES-LE-DEPART-F5).
-            { deferLoadAfterSourceOpen: false }
+            { deferLoadAfterSourceOpen: false, ...worker }
         );
         this.player = engine;
         let parsed = false;

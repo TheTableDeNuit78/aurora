@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index d9bdd3df4..17b4aaf99 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -290,7 +290,6 @@ export class HtmlVideoMpegTs {
+         const worker = this.worker.settings(() => {
+             if (!current()) return;
+             this.destroyEngine();
+-            this.startEngine(url);
+         });
+         const engine = mpegts.createPlayer(
+             {

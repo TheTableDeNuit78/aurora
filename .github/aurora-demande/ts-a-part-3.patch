@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+index 7a4525ff6..f2b8ddfbb 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+@@ -217,7 +217,7 @@ export class TsWorker {
+         const name = `${++this.last}`;
+         const engine = new TsEngineWorker(name, port1, () => {
+             this.engines.delete(engine);
+-            this.rest();
++            this.end();
+         });
+         this.engines.set(engine, failed);
+         worker.postMessage({ engine: name }, [port2]);

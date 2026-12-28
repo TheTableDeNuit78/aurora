@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+index 7a4525ff6..1ede13e2a 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+@@ -72,7 +72,6 @@ export class TsEngineWorker {
+     }
+ 
+     postMessage({ cmd, param }: Said): void {
+-        if (cmd === 'start') this.first = this.ask(this.url);
+         const over = cmd === 'destroy';
+         if (over || cmd === 'stop') this.cutAll();
+         this.port.postMessage({

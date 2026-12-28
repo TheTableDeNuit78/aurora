@@ -29,13 +29,13 @@ export class LiveChannelPace {
     /** Called on each event of the video. */
     follow(event?: Event): void {
         const { video } = this;
-        if (!readVideoIsLive(video, this.options)) {
-            return;
-        }
         if (event?.type === 'emptied') {
-            // Another channel: it comes in its own way.
+            // Another source: a channel comes in its own way.
             this.heldEnd = null;
             this.silenceSeconds = 0;
+        }
+        if (!readVideoIsLive(video, this.options)) {
+            return;
         }
         const aheadSeconds = this.listen(event);
         const dry =

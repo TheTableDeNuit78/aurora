@@ -31,6 +31,11 @@
                         "glob": "hls.worker.js",
                         "input": "node_modules/hls.js/dist",
                         "output": "assets"
+                    },
+                    {
+                        "glob": "mpegts.js",
+                        "input": "node_modules/mpegts.js/dist",
+                        "output": "assets"
                     }
                 ],
                 "styles": [

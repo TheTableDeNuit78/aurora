@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/assets/ts.worker.js b/apps/web/src/assets/ts.worker.js
+index 0d24cfa2b..c6dfb597f 100644
+--- a/apps/web/src/assets/ts.worker.js
++++ b/apps/web/src/assets/ts.worker.js
+@@ -37,7 +37,6 @@ importScripts('mpegts.js');
+                 waits = null;
+                 if (error) return reject(error);
+                 // The page reads only so far ahead of it.
+-                if (bytes) port.postMessage({ msg: 'took', stream });
+                 resolve({ done: !bytes, value: bytes });
+             };
+             const comes = (piece) => {
