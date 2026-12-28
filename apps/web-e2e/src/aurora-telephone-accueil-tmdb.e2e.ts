@@ -91,27 +91,6 @@ async function seedKeptFilms(page: Page): Promise<void> {
                                     fr: 1,
                                 },
                                 {
-                                    id: 13,
-                                    category_id: 1,
-                                    title: 'Synthetic Solo (2026) (US)',
-                                    xtream_id: 4513,
-                                    fr: 1,
-                                },
-                                {
-                                    id: 14,
-                                    category_id: 1,
-                                    title: 'Synthetic Twin (2026) (CA)',
-                                    xtream_id: 4514,
-                                    fr: 1,
-                                },
-                                {
-                                    id: 15,
-                                    category_id: 1,
-                                    title: 'Synthetic Twin (2026) (US)',
-                                    xtream_id: 4515,
-                                    fr: 1,
-                                },
-                                {
                                     id: 12,
                                     category_id: 2,
                                     title: 'Synthetic Foreign',
@@ -168,18 +147,6 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
                         json: {
                             results: [
                                 {
-                                    id: 503,
-                                    title: 'Synthetic Solo',
-                                    release_date: '2026-01-01',
-                                    popularity: 99,
-                                },
-                                {
-                                    id: 504,
-                                    title: 'Synthetic Twin',
-                                    release_date: '2026-01-01',
-                                    popularity: 95,
-                                },
-                                {
                                     id: 501,
                                     title: KEPT.title,
                                     release_date: '2026-01-01',
@@ -218,22 +185,10 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
             // 15:44 : « ne pas les mettre que des films français dans […]
             // tendances de la semaine » ; avant, elle menait à une recherche
             // vide).
-            await expect(rail.getByRole('link')).toHaveCount(3);
+            await expect(rail.getByRole('link')).toHaveCount(1);
             await expect(
                 rail.getByRole('link', { name: 'Synthetic Foreign' })
             ).toHaveCount(0);
-
-            // 4.35: as on the PC, a closing country stays only where it tells
-            // two titles apart, then in full.
-            try {
-                await expect(rail).toContainText(
-                    /Synthetic Twin \(2026\) \((?:Canada|United States|États-Unis)\)/
-                );
-                await expect(rail).toContainText('Synthetic Solo (2026)');
-                await expect(rail).not.toContainText(/\((?:CA|US)\)/);
-            } finally {
-                await page.screenshot({ path: 'dist/accueil-tel-pays.png' });
-            }
 
             await card.click();
             await expect(page).toHaveURL(

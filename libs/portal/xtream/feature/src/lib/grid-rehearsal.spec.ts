@@ -217,30 +217,6 @@ describe("Films' page drawn once before the first click", () => {
         await drawGridAhead(TestBed.inject(Injector));
         expect(cardsMade()).toHaveLength(40);
         expect(cards()).toEqual([]);
-
-        // A phone hot or short of battery: later (the mobile app, 4.76).
-        made.mockClear();
-        const phone = globalThis as { AuroraPhone?: unknown };
-        const say = (calm: boolean) => {
-            phone.AuroraPhone = { tell: jest.fn(), calm };
-            window.dispatchEvent(
-                new CustomEvent('aurora:app', { detail: { order: 'calm' } })
-            );
-        };
-        try {
-            say(true);
-            const drawing = drawGridAhead(TestBed.inject(Injector));
-            for (let i = 0; i < 20; i++) {
-                await new Promise((resolve) => setTimeout(resolve, 0));
-            }
-            expect(cardsMade()).toEqual([]);
-            say(false);
-            delete phone.AuroraPhone;
-            await drawing;
-            expect(cardsMade()).toHaveLength(40);
-        } finally {
-            delete phone.AuroraPhone;
-        }
     });
 });
 

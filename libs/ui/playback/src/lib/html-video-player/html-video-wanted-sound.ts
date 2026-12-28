@@ -94,16 +94,9 @@ export function titleWantedSound(
     return { ...(label === undefined ? {} : { label }), language };
 }
 
-/** The settings' languages, and the sound wanted of the title that plays. */
-export interface PlayerWantedSound {
-    readonly languages: PlayerPreferredLanguages | null;
-    /** Asked when a film opens: the title that plays is known by then. */
-    readonly sound: () => WantedSound | null;
-}
-
-/** What a player reads of the two. An injection context. */
-export function injectWantedSound(): PlayerWantedSound {
+/** {@link titleWantedSound} of the player that injects it, asked each time. */
+export function injectTitleWantedSound(): () => WantedSound | null {
     const title = inject(PLAYER_TITLE_SOURCE, { optional: true });
-    const languages = inject(PLAYER_PREFERRED_LANGUAGES, { optional: true });
-    return { languages, sound: () => titleWantedSound(title, languages) };
+    const preferred = inject(PLAYER_PREFERRED_LANGUAGES, { optional: true });
+    return () => titleWantedSound(title, preferred);
 }

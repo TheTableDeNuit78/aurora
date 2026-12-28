@@ -158,16 +158,6 @@ export function pictureRatioOf(video: HTMLVideoElement): number | undefined {
         : undefined;
 }
 
-/** The shares of the file « enlarged » leaves out on each side. */
-export function pictureCutOf(video: HTMLVideoElement): PictureBars {
-    const share = (name: string) => {
-        const cut = parseFloat(video.style.getPropertyValue(name));
-        const enlarged = video.dataset['pictureFormat'] === 'zoom';
-        return enlarged && Number.isFinite(cut) ? cut / 100 : 0;
-    };
-    return { height: share('--picture-cut'), width: share('--picture-sides') };
-}
-
 /**
  * Tells the sheet which format to draw. The enlarged one also needs how much
  * of the file to leave out: what was measured, else what its size alone gives,

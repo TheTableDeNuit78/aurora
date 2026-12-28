@@ -6,10 +6,8 @@ import type { AppDatabase } from '../../database.types';
 import { updateCategoryVisibility } from '../category.operations';
 import { addFavorite, getFavorites } from '../favorites.operations';
 import { getAppState, setAppState } from '../playlist.operations';
-import {
-    syncXtreamCatalog,
-    syncXtreamCatalogAnswers,
-} from './xtream-catalog-sync-devices';
+import { syncXtreamCatalogAnswers } from '../xtream-catalog-answers';
+import { syncXtreamCatalog } from '../xtream-catalog-sync';
 import {
     category,
     film,
@@ -24,7 +22,6 @@ import {
     importPrepares,
     prepares,
 } from './xtream-catalog-sync-prepare-scenario';
-import { same } from './xtream-catalog-sync-same-scenario';
 import {
     SERIES_BACKDROP_FILL_DONE,
     seriesBackdropFillKey,
@@ -156,20 +153,8 @@ async function guards(db: AppDatabase) {
     await setAppState(db, 'xtream-import-status:p:movie', 'importing');
     assert.equal((await sync(categories, films)).skipped, 'not-imported');
     await setAppState(db, 'xtream-import-status:p:movie', 'completed');
-    // A never imported one is imported whole: see
-    // xtream-catalog-first-import.sqlite.spec.ts. One completed empty is up to
-    // date while the provider lists nothing, then filled (Hugo #3070).
-    await setAppState(db, 'xtream-import-status:p:live', 'completed');
-    const channels = (cats: typeof categories, streams: typeof films) =>
-        syncXtreamCatalog(db, 'p', 'live', cats, streams);
-    const empty = await channels(categories, []);
-    assert.equal(empty.applied, true, 'empty on both sides: up to date');
-    assert.equal(
-        (await channels([], films)).skipped,
-        'empty',
-        'titles with nowhere to go are not a list read'
-    );
-    assert.equal((await channels(categories, films)).added, 60, 'filled');
+    // A never imported one is imported whole, one completed empty is filled:
+    // xtream-catalog-first-import.sqlite.spec.ts.
 }
 
 /** New, renamed and gone categories; a hidden choice stays. */
@@ -410,7 +395,6 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
     apart,
     prepares,
     importPrepares,
-    same,
 };
 
 async function main() {

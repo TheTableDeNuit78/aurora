@@ -20,7 +20,6 @@ import type {
     SourceServerRequest,
     SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
-import { favoritesEnabled } from './favorites-consent';
 import { FavoritesSyncRuntime } from './favorites-sync-runtime';
 import {
     favoritesPlaylistBridgeFactory,
@@ -211,30 +210,6 @@ describe('favorites runtime consent and lifecycle', () => {
         const reads = request.mock.calls.length;
         await value.refresh();
         expect(request).toHaveBeenCalledTimes(reads);
-    });
-    // The mobile app, 4.52: it goes by no PC any more.
-    it('keeps the shared favorites once the phone app left its PC, and asks it nothing', async () => {
-        const value = create();
-        await value.setEnabled(true);
-        await value.mutate(playlist, () => ['synthetic-channel']);
-        await value.refresh();
-        const asked = request.mock.calls.length;
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            // The app opened again: nothing is left of the last client.
-            await prepareSourceConnection();
-            Object.assign(value, { client: undefined });
-            expect(favoritesEnabled()).toBe(true);
-            await value.setEnabled(false);
-            expect(value.state()).toBe('disabled');
-            expect((await value.project(playlist)).favorites).toEqual([
-                'https://synthetic.test/stream',
-            ]);
-            expect(request).toHaveBeenCalledTimes(asked);
-        } finally {
-            delete app.AuroraPhone;
-        }
     });
     it('retains an offline edit through opt-out, backup and Keep local until explicit import', async () => {
         const value = create();

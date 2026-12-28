@@ -351,33 +351,23 @@ try {
             return {
                 seen: Math.round(sight.height),
                 hidden: Math.round(bottom - sight.offsetTop - sight.height),
-                held: document.activeElement?.id === 'synthetic-field',
             };
         });
     const before = await field();
     // An older engine: part of that room is under the page, less than half the field's height.
     const top = hears ? room : room * 0.6;
-    const clear = ({ seen, hidden }) => seen < before.seen - 100 && hidden <= 1;
-    // The phone has just stood up: a touch may be lost, given again then.
-    let read = before;
-    let touches = 0;
-    while (touches < 3 && !clear(read)) {
-        touches++;
-        adb(
-            'shell',
-            'input',
-            'tap',
-            String(Math.round(wide / 2)),
-            String(Math.round(top + (upright.height - 84) * upright.dots))
-        );
-        for (let wait = 0; wait < 16 && !clear(read); wait++) {
-            await delay(250);
-            read = await field();
-        }
-    }
-    const told = `${JSON.stringify(read)}, touched ${touches} time(s)`;
-    assert.ok(clear(read), `The keyboard must not cover the field. ${told}`);
-    console.log(`SEEN the keyboard over the page: ${told}`);
+    adb(
+        'shell',
+        'input',
+        'tap',
+        String(Math.round(wide / 2)),
+        String(Math.round(top + (upright.height - 84) * upright.dots))
+    );
+    await until(
+        field,
+        ({ seen, hidden }) => seen < before.seen - 100 && hidden <= 1,
+        'The keyboard must not cover the field.'
+    );
     await delay(2000);
     assert.ok(
         (await field()).seen < before.seen - 100,
