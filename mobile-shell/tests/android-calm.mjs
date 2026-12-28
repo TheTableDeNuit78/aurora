@@ -167,18 +167,38 @@ try {
         }
         assert.fail(`${message} Last read: ${JSON.stringify(value)}`);
     };
-    const home = { state: 'internet', counted: false, saving: false };
+    const home = {
+        ...{ state: 'internet', counted: false, saving: false },
+        waits: false,
+    };
     await network(home, 'The Wi-Fi leads to the Internet and is free.');
     await page.reload();
     await ready();
     await network(home, 'A page read again must know it too.');
     wifi(false);
-    const outside = { state: 'internet', counted: true, saving: false };
+    const outside = {
+        ...{ state: 'internet', counted: true, saving: false },
+        waits: true,
+    };
     await network(outside, 'The mobile network is counted.');
+    // « Mettre à jour en Wi-Fi seulement », switched off in « L'app », then on again.
+    const wifiOnly = (on) =>
+        page.evaluate(
+            (value) => window.AuroraPhone.tell('wifiOnly', value),
+            on
+        );
+    const free = { ...outside, waits: false };
+    await wifiOnly(false);
+    await network(free, 'Allowed on the mobile network, nothing waits.');
     dataSaver(true);
-    await network({ ...outside, saving: true }, 'Data is being saved.');
+    await network(
+        { ...outside, saving: true },
+        'Data is being saved: it waits, whatever was chosen.'
+    );
     dataSaver(false);
-    await network(outside, 'Data is no longer saved.');
+    await network(free, 'Data is no longer saved.');
+    await wifiOnly(true);
+    await network(outside, 'On the Wi-Fi only: it waits again.');
 
     /** What the app's own server says of a provider: a door of the phone nobody opens. */
     const ask = () =>

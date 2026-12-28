@@ -165,14 +165,15 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
     );
     readonly activeRowIndex = computed(() => {
         const activeId = this.activeChannelId();
-        return this.rows().findIndex((channel) => channel.id === activeId);
+        return activeId === null
+            ? -1
+            : this.rows().findIndex((channel) => channel.id === activeId);
     });
 
     private readonly keyboard = new EpgGuideKeyboardController({
         rowCount: () => this.rows().length,
         blockCount: (row) => this.blocksFor(row).length,
         activeRow: () => this.activeRowIndex(),
-        entryBlock: (row) => this.view.entryBlock(this.blocksFor(row)),
         isBlocked: () => !this.shown() || !!this.dialog.openDialogs.length,
         isOwnedTarget: (target) =>
             guideOwnsTarget(this.hostElement.nativeElement, target),

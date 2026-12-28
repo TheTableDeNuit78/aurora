@@ -101,6 +101,29 @@ test('opens to other apps by its icon alone', () => {
     );
 });
 
+test('the lock: a service only Android reaches, that reads nothing, in a process of its own', () => {
+    const service = declared('service', '.ui.LockService');
+    assert.match(
+        service,
+        /android:permission="android\.permission\.BIND_ACCESSIBILITY_SERVICE"/
+    );
+    for (const tag of [service, declared('service', '.ui.LockDoor')]) {
+        assert.match(tag, /android:exported="false"/);
+        assert.match(tag, /android:process=":lock"/);
+    }
+    const asked = read(`${MAIN}res/xml/lock_service.xml`);
+    assert.match(asked, /android:canRetrieveWindowContent="false"/);
+    assert.doesNotMatch(
+        asked,
+        /accessibilityEventTypes|accessibilityFlags|canRequest|canPerform|canTake|isAccessibilityTool/
+    );
+    // That process starts neither the page's engine nor a second server.
+    assert.match(
+        read(`${MAIN}java/fr/aurora/telephone/ShellApp.java`),
+        /super\.onCreate\(\);\s+(?:\/\/.*\s+)?if \(!getPackageName\(\)\.equals\(getProcessName\(\)\)\) return;\s+Crashes\.watch/
+    );
+});
+
 test('stands upright, floats, and no change of the phone makes the page again', () => {
     const main = declared('activity', '.ui.MainActivity');
     assert.match(main, /android:screenOrientation="portrait"/);

@@ -1,5 +1,6 @@
 import type { Injector } from '@angular/core';
 import type { Route, Routes } from '@angular/router';
+import { oncePhoneRests } from '@iptvnator/services';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { NewTitlesKept } from './new-titles/new-titles-kept';
 import {
@@ -52,6 +53,12 @@ function nextIdle(): Promise<void> {
     });
 }
 
+/** The same, on a phone neither hot nor short of battery (4.76). */
+async function nextRest(): Promise<void> {
+    await new Promise<void>(oncePhoneRests);
+    await nextIdle();
+}
+
 /**
  * 5-PAGES-CODE-AU-REPOS-F3 (23 Dec 2026): the first click on Films, on the
  * Settings or on the Downloads read the page's code from the disk (104, 436
@@ -63,7 +70,7 @@ function nextIdle(): Promise<void> {
  */
 export async function loadBarPages(
     loaders: readonly ComponentLoader[],
-    idle: () => Promise<void> = nextIdle
+    idle: () => Promise<void> = nextRest
 ): Promise<void> {
     for (const load of loaders) {
         await idle();
@@ -83,6 +90,9 @@ export async function loadBarPages(
  */
 export async function drawGridAhead(injector: Injector): Promise<void> {
     if (document.documentElement.classList.contains('tv-shell')) return;
+    // Before its steps, never between them: at a click, it takes its made-up
+    // page away at the next one.
+    await new Promise<void>(oncePhoneRests);
     try {
         const { rehearseGrid } = await import('./grid-rehearsal');
         await rehearseGrid(injector, nextIdle);
@@ -91,21 +101,7 @@ export async function drawGridAhead(injector: Injector): Promise<void> {
     }
 }
 
-/** Then the player, once too (`player-rehearsal.ts`); never on the TV. */
-export async function drawPlayerAhead(
-    injector: Injector,
-    idle: () => Promise<void> = nextIdle
-): Promise<void> {
-    if (document.documentElement.classList.contains('tv-shell')) return;
-    try {
-        const { rehearsePlayer } = await import('./player-rehearsal');
-        await rehearsePlayer(injector, idle);
-    } catch {
-        // The click draws it as before.
-    }
-}
-
 /** « Nouveautés » opens on titles read ahead, the pages' code once there. */
 export function keepNewTitlesReady(injector: Injector): void {
-    injector.get(NewTitlesKept).follow(nextIdle);
+    injector.get(NewTitlesKept).follow(nextRest);
 }

@@ -1,0 +1,148 @@
+{
+ "source": "eae50ceb443ac1c02fbb028385576def5753d63b",
+ "lots": [
+  "commit",
+  "lots.cjs",
+  "ecran.json"
+ ],
+ "base": "549cc9e677d1599d2bc3e20ca13df04d7f1cf735",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "accueil-tel-pays.png"
+   ],
+   "captures": "apres"
+  }
+ ],
+ "fausses": [
+  {
+   "id": "pays-435-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "accueil-tel-pays.png"
+   ],
+   "nom": "L’ANCIEN CODE : l’Accueil du téléphone ne lit pas ses listes gardées, « (CA) » reste tel quel",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
+    "de": 229,
+    "a": 232
+   },
+   "captures": "avant"
+  }
+ ],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/hosted-tmdb.spec.ts",
+   "libs/portal/shared/util/src/lib/account-category-names.service.spec.ts",
+   "libs/portal/shared/util/src/lib/account-title-countries.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "pays-435-1",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": "names every category under the provider",
+    "dit": "« Aussi en français » donnée comme une catégorie"
+   },
+   {
+    "id": "pays-435-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": "answers null while neither its films nor its series are kept",
+    "dit": "rien de gardé : une réponse vide au lieu de null"
+   },
+   {
+    "id": "pays-435-3",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": "keeps a country that tells two listed titles apart",
+    "dit": "le catalogue relu au lieu de l'index gardé"
+   },
+   {
+    "id": "pays-435-4",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": "tells the countries apart again after a write and a removal of films, never for channels",
+    "dit": "une écriture ne dit plus que les listes ont changé"
+   },
+   {
+    "id": "pays-435-5",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": "tells the countries apart again after a write and a removal of films, never for channels",
+    "dit": "une écriture de chaînes compte comme des films"
+   },
+   {
+    "id": "pays-435-6",
+    "specs": [
+     "libs/portal/shared/util/src/lib/account-title-countries.service.spec.ts"
+    ],
+    "tombe": "on a phone, reads the lists it keeps",
+    "dit": "les pays : la réponse vide gardée pour toujours"
+   },
+   {
+    "id": "pays-435-7",
+    "specs": [
+     "libs/portal/shared/util/src/lib/account-category-names.service.spec.ts"
+    ],
+    "tombe": "on a phone, reads the categories it keeps",
+    "dit": "les catégories : la réponse vide gardée pour toujours"
+   },
+   {
+    "id": "pays-435-8",
+    "specs": [
+     "libs/portal/shared/util/src/lib/account-title-countries.service.spec.ts"
+    ],
+    "tombe": "on a phone, reads the lists it keeps",
+    "dit": "la boîte « français seulement » oubliée dans la clé"
+   },
+   {
+    "id": "pays-435-9",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": "in the phone app, matches the provider",
+    "dit": "les listes d'un autre fournisseur gardées pour les siennes"
+   },
+   {
+    "id": "pays-435-10",
+    "specs": [
+     "apps/web/src/app/hosted-tmdb.spec.ts"
+    ],
+    "tombe": "its kept lists tell the countries apart",
+    "dit": "l'app fermée garde les listes"
+   }
+  ],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
+   "apps/web/src/app/hosted-tmdb.spec.ts",
+   "apps/web/src/app/hosted-tmdb.ts",
+   "libs/portal/shared/util/src/index.ts",
+   "libs/portal/shared/util/src/lib/account-category-names.service.spec.ts",
+   "libs/portal/shared/util/src/lib/account-category-names.service.ts",
+   "libs/portal/shared/util/src/lib/account-title-countries.service.spec.ts",
+   "libs/portal/shared/util/src/lib/account-title-countries.service.ts",
+   "libs/portal/shared/util/src/lib/kept-titles.ts",
+   "libs/portal/shared/util/src/tokens.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-cache.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts"
+  ]
+ }
+}

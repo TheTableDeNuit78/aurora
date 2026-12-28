@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/util/src/lib/kept-titles.ts b/libs/portal/shared/util/src/lib/kept-titles.ts
+index accd2ccfe..1500bfb4f 100644
+--- a/libs/portal/shared/util/src/lib/kept-titles.ts
++++ b/libs/portal/shared/util/src/lib/kept-titles.ts
+@@ -42,6 +42,6 @@ export function keptTitles(
+     if (!titles?.available()) return null;
+     return {
+         titles,
+-        listing: `${listing}|${titles.shownUnder()}|${revision()}`,
++        listing: `${listing}|${revision()}`,
+     };
+ }

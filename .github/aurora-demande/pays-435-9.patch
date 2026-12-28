@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts
+index 83f5c491e..d5942c7ef 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts
+@@ -86,7 +86,7 @@ export async function readProviderCategories(
+         request.onsuccess = () => {
+             const head = asHead(request.result);
+             resolve(
+-                head?.source === sourceOf(playlist) ? head.categories : null
++                head ? head.categories : null
+             );
+         };
+     });

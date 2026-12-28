@@ -239,6 +239,14 @@ export class ActorViewComponent {
     readonly showSplit = computed(
         () => this.showAvailabilityFilter() && !this.matchingVisible()
     );
+    /** « les plus connus d'abord (popularité TMDB) » — only when it is so. */
+    readonly sortedByFame = computed(() =>
+        this.items().some(
+            (item) =>
+                typeof item.popularity === 'number' &&
+                Number.isFinite(item.popularity)
+        )
+    );
 
     /** The biography is cut at three lines until it is opened. */
     readonly bioOpen = signal(this.place?.bioOpen ?? false);

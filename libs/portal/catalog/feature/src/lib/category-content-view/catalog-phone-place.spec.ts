@@ -125,6 +125,34 @@ describe('createCatalogPhonePlace', () => {
         expect(restore).toHaveBeenCalledTimes(1);
     });
 
+    // APK-MOBILE.md, 4.46: TMDB gives a platform's titles a hundred at a time.
+    it.each(['enough of them', 'the last of them', 'a refusal'])(
+        'waits for the titles of a platform, up to %s',
+        (end) => {
+            place({ count: 400 });
+            const { catalog, size, shown } = films(100);
+            const more = signal(true);
+            const appendFailed = signal(false);
+            const chosen = signal({ key: 'netflix', label: 'Netflix' });
+            open(
+                Object.assign(catalog, {
+                    platforms: { chosen, more, appendFailed },
+                })
+            );
+            settle();
+            size.set(250);
+            settle();
+            expect(shown()).toBe(250);
+            expect(restore).not.toHaveBeenCalled();
+
+            if (end === 'enough of them') size.set(450);
+            else if (end === 'a refusal') appendFailed.set(true);
+            else more.set(false);
+            settle();
+            expect(restore).toHaveBeenCalledTimes(1);
+        }
+    );
+
     it('leaves another list alone, and the right one once the user has touched it', () => {
         place({ list: 'a|vod|8' });
         const { catalog } = films(1000);

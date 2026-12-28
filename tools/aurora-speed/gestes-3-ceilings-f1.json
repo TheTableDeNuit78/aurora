@@ -26,9 +26,9 @@
             "ecran": "telechargements-chercher",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
+            "coutMax": 21,
             "reduitMax": 24,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 4 (4–5), sans animations 4 (4–5)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 5 (4–6), sans animations 4 (4–4)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -39,7 +39,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 27,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 7 (7–8), sans animations 7 (7–7)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 7 (4–8), sans animations 7 (7–8)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -93,8 +93,8 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 39,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 19 (15–23), sans animations 19 (19–21)",
+            "reduitMax": 42,
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 16 (15–20), sans animations 22 (16–23)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -149,7 +149,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 24,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 4 (1–5), sans animations 4 (4–5)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 4 (4–5), sans animations 4 (4–5)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -180,10 +180,10 @@
             "ecran": "disque-oter",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 34,
-            "reduitMax": 28,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 22 (19–25), sans animations 8 (6–11)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; l'écart des animations passe de 31 à 34 parce que le reste est parti : au total 62 au lieu de 141"
+            "coutMax": 31,
+            "reduitMax": 110,
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 101 (83–108), sans animations 90 (80–99)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Téléchargements, sur le disque, ôter un titre, répondre oui",
@@ -191,10 +191,10 @@
             "ecran": "disque-oter",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 26,
-            "reduitMax": 27,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 13 (10–17), sans animations 7 (7–8)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; l'écart des animations passe de 23 à 26 parce que le reste est parti : au total 53 au lieu de 77"
+            "coutMax": 23,
+            "reduitMax": 54,
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 37 (28–39), sans animations 34 (29–38)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Téléchargements, sur le disque, vérifier les fichiers",
@@ -203,8 +203,8 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 24,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 4 (4–4), sans animations 4 (3–4)",
+            "reduitMax": 27,
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 6 (6–7), sans animations 7 (6–8)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -213,9 +213,9 @@
             "ecran": "disque-affiches",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
-            "reduitMax": 46,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 22 (19–24), sans animations 26 (23–27)",
+            "coutMax": 21,
+            "reduitMax": 47,
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 28 (23–33), sans animations 27 (25–33)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -259,7 +259,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 40,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 19 (17–19), sans animations 20 (13–21)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 20 (16–29), sans animations 20 (13–21)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -323,9 +323,9 @@
             "ecran": "reglages-resultat-ouvrir",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 22,
-            "reduitMax": 32,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 14 (13–18), sans animations 12 (12–15)",
+            "coutMax": 23,
+            "reduitMax": 34,
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 17 (11–17), sans animations 14 (13–16)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -347,7 +347,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 23,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 3 (2–3), sans animations 3 (2–3)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 2 (2–2), sans animations 3 (2–3)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -358,7 +358,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 23,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 3 (3–3), sans animations 3 (2–3)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 2 (1–3), sans animations 3 (3–4)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -369,7 +369,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 21,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 1 (1–1), sans animations 1 (1–1)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 1 (1–1), sans animations 1 (1–1)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -380,7 +380,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 22,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 2 (2–2), sans animations 2 (2–2)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 2 (2–2), sans animations 2 (2–2)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -389,9 +389,9 @@
             "ecran": "apparence-essai-revenir",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
+            "coutMax": 21,
             "reduitMax": 22,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 2 (2–2), sans animations 2 (2–3)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 3 (2–3), sans animations 2 (2–2)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -401,8 +401,8 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 24,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 4 (4–6), sans animations 4 (4–5)",
+            "reduitMax": 25,
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 5 (3–5), sans animations 5 (4–5)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -413,7 +413,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 22,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 2 (2–2), sans animations 2 (2–2)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 2 (2–2), sans animations 2 (2–2)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -435,7 +435,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 23,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 3 (2–3), sans animations 3 (2–3)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 2 (2–3), sans animations 3 (2–3)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -446,7 +446,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 22,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 2 (2–2), sans animations 2 (2–3)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 2 (2–2), sans animations 2 (2–2)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -455,9 +455,9 @@
             "ecran": "guide-source-ajouter",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
+            "coutMax": 21,
             "reduitMax": 23,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 3 (3–4), sans animations 3 (3–4)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 4 (3–5), sans animations 3 (3–3)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -468,7 +468,7 @@
             "mesure": "contenu",
             "coutMax": 21,
             "reduitMax": 21,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 2 (2–2), sans animations 1 (1–2)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 2 (1–2), sans animations 1 (1–1)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -501,7 +501,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 23,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 3 (3–3), sans animations 3 (3–3)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 3 (3–3), sans animations 3 (2–3)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -534,7 +534,7 @@
             "mesure": "contenu",
             "coutMax": 21,
             "reduitMax": 21,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 2 (1–2), sans animations 1 (1–2)",
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 2 (1–2), sans animations 1 (1–1)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -555,19 +555,8 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 40,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 18 (18–22), sans animations 20 (16–22)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
-        },
-        {
-            "nom": "Réglages, démarrer le serveur, la 1re fois",
-            "ligne": 152,
-            "ecran": "serveur-demarrer",
-            "tour": 1,
-            "mesure": "contenu",
-            "coutMax": 65,
-            "reduitMax": 327,
-            "mesure_du": "l'exe aa1bd8b1e9 du 28 déc. 2026, la série de 02:51 (vrai-suite-3-1228-0251) : normal 325 (317–329), sans animations 280 (274–327)",
+            "reduitMax": 42,
+            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 03:41 (vrai-suite-3-1226-0340) : normal 22 (21–23), sans animations 22 (21–22)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]

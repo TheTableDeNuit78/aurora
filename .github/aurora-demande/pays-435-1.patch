@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts
+index 2611dd5f7..941828e1b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts
+@@ -206,7 +206,6 @@ function pcCategories({ categories }: AuroraCatalog): KeptCategory[] {
+         const id = row?.['xtream_id'] ?? row?.['category_id'];
+         const name = row?.['name'] ?? row?.['category_name'];
+         if (id == null || typeof name !== 'string') continue;
+-        if (row['fr'] === PC_CATALOG_FRENCH.alsoInFrench) continue;
+         named.push({ id: String(id), name });
+     }
+     return named;

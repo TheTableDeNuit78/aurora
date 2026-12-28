@@ -50,7 +50,7 @@ describe('ControlsSurface', () => {
         controlsVisible = true;
         canJump = true;
         fullscreen = false;
-        jump = jest.fn();
+        jump = jest.fn((seconds: number) => seconds);
         slide = {
             start: jest.fn(() => true),
             move: jest.fn(),
@@ -377,7 +377,7 @@ describe('ControlsSurface', () => {
                 expect(jump).not.toHaveBeenCalled();
             });
 
-            it('in the middle, and anywhere on a live channel: no wait, fullscreen at the second, never out of it', () => {
+            it('in the middle, and on a side with nothing to jump to: no wait, fullscreen at the second, never out of it', () => {
                 for (const x of [150, 250]) {
                     canJump = x === 150;
                     fullscreen = false;

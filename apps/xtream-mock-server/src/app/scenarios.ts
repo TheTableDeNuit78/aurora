@@ -12,9 +12,8 @@ export interface ScenarioConfig {
     seasonsPerSeries: number;
     episodesPerSeason: number;
     /** 'Active' | 'Disabled' — mirrors real Xtream user status values.
-     *  A past `expiryDate` alone does not expire an account: the app believes
-     *  the status (`overdue` still says 'Active', `expired` says 'Expired'). */
-    accountStatus: 'Active' | 'Disabled' | 'Expired';
+     *  Expired accounts still have status 'Active' but exp_date is in the past. */
+    accountStatus: 'Active' | 'Disabled';
     /** ISO date string for subscription expiry */
     expiryDate: string;
     /**
@@ -442,19 +441,7 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         itemsPerCategory: 10,
         seasonsPerSeries: 2,
         episodesPerSeason: 5,
-        accountStatus: 'Expired',
-        expiryDate: '2020-01-01',
-    },
-    'overdue:overdue': {
-        name: 'overdue',
-        description:
-            'Past its date but still accepted — its catalogue must load',
-        seed: 4004,
-        categoryCount: { live: 4, vod: 4, series: 4 },
-        itemsPerCategory: 10,
-        seasonsPerSeries: 2,
-        episodesPerSeason: 5,
-        accountStatus: 'Active',
+        accountStatus: 'Active', // Active but exp_date is in the past → service treats as expired
         expiryDate: '2020-01-01',
     },
     'inactive:inactive': {

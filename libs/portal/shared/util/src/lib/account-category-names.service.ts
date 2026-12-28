@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import type { ElectronBridgeCategoryRow } from '@iptvnator/shared/interfaces';
+import { keptTitles } from './kept-titles';
 
 /** The titles whose categories are read: films, or series. */
 export type CategoryNamesKind = 'movie' | 'series';
@@ -55,8 +55,8 @@ export class AccountCategoryNamesService {
     /**
      * The names of `account`'s film or series categories, by row id.
      * `listing` names what its lists were read from (a refresh's date): a new
-     * value reads them again. Null where there is no database to read (no
-     * desktop bridge).
+     * value reads them again. Null where there is nothing to read (neither
+     * the PC's database nor lists a phone keeps, 4.35).
      */
     names(
         account: string,
@@ -64,11 +64,16 @@ export class AccountCategoryNamesService {
         kind: CategoryNamesKind
     ): ReadonlyMap<string, string> | null {
         const bridge = window.electron?.dbGetAllCategories;
-        if (!bridge) return null;
+        const phone = !bridge ? keptTitles(listing) : null;
+        const readCategories = bridge
+            ? () => bridge(account, CATEGORY_TYPE[kind])
+            : phone && (() => phone.titles.categories(account, kind));
+        if (!readCategories) return null;
+        const from = phone?.listing ?? listing;
         const key = `${account}\u0000${kind}`;
         const known = this.read().get(key);
-        if (known?.listing !== listing && this.asked.get(key) !== listing) {
-            this.ask(key, listing, () => bridge(account, CATEGORY_TYPE[kind]));
+        if (known?.listing !== from && this.asked.get(key) !== from) {
+            this.ask(key, from, readCategories);
         }
         return known?.names ?? NOT_READ;
     }
@@ -76,12 +81,20 @@ export class AccountCategoryNamesService {
     private ask(
         key: string,
         listing: string,
-        readCategories: () => Promise<ElectronBridgeCategoryRow[]>
+        readCategories: () => Promise<
+            | readonly { readonly id: number | string; readonly name: string }[]
+            | null
+        >
     ): void {
         this.asked.set(key, listing);
         readCategories().then(
             (rows) => {
                 if (this.asked.get(key) !== listing) return;
+                // Nothing kept yet: the next screen asks again.
+                if (rows === null) {
+                    this.asked.delete(key);
+                    return;
+                }
                 const names = new Map<string, string>();
                 for (const row of rows ?? []) {
                     if (row?.name) names.set(String(row.id), row.name);

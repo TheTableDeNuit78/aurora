@@ -114,8 +114,6 @@ export type AccountTimeLeft =
     | { readonly kind: 'unreachable' }
     | { readonly kind: 'disabled' }
     | { readonly kind: 'expired'; readonly since: Date | null }
-    /** Its date gone by, and its provider still accepts it: it plays. */
-    | { readonly kind: 'overdue'; readonly since: Date }
     | { readonly kind: 'no-date' }
     | { readonly kind: 'active'; readonly days: number; readonly ends: Date };
 
@@ -139,7 +137,7 @@ export function accountTimeLeft(
     if (facts.reportedExpired) return { kind: 'expired', since: ends };
     if (!ends || at === null) return { kind: 'no-date' };
     const days = accountDaysLeft(at, nowMs);
-    if (days <= 0) return { kind: 'overdue', since: ends };
+    if (days <= 0) return { kind: 'expired', since: ends };
     return { kind: 'active', days, ends };
 }
 
@@ -160,7 +158,6 @@ export type AccountState = 'ok' | 'ko' | 'neutral';
 export function accountState(left: AccountTimeLeft): AccountState {
     switch (left.kind) {
         case 'active':
-        case 'overdue':
         case 'no-date':
             return 'ok';
         case 'checking':
@@ -175,12 +172,7 @@ export type AccountBigLine =
     | { readonly key: 'MONTHS' | 'DAYS'; readonly count: number }
     | {
           readonly key:
-              | 'CHECKING'
-              | 'UNREACHABLE'
-              | 'DISABLED'
-              | 'EXPIRED'
-              | 'OVERDUE'
-              | 'NO_DATE';
+              'CHECKING' | 'UNREACHABLE' | 'DISABLED' | 'EXPIRED' | 'NO_DATE';
       };
 
 export function accountBigLine(left: AccountTimeLeft): AccountBigLine {
@@ -197,8 +189,6 @@ export function accountBigLine(left: AccountTimeLeft): AccountBigLine {
             return { key: 'DISABLED' };
         case 'expired':
             return { key: 'EXPIRED' };
-        case 'overdue':
-            return { key: 'OVERDUE' };
         case 'no-date':
             return { key: 'NO_DATE' };
     }
@@ -251,10 +241,9 @@ export function accountConnectionsLine(
 }
 
 /**
- * The cards, most urgent first: expired or unusable, then past their date
- * but still accepted, then the fewest days left, then the accounts without a
- * date, then those still being read; the name breaks ties so the order holds
- * from one visit to the next.
+ * The cards, most urgent first: expired or unusable, then the fewest days
+ * left, then the accounts without a date, then those still being read; the
+ * name breaks ties so the order holds from one visit to the next.
  */
 export function compareByUrgency(
     a: { readonly title: string; readonly left: AccountTimeLeft },
@@ -266,14 +255,12 @@ export function compareByUrgency(
             case 'disabled':
             case 'unreachable':
                 return 0;
-            case 'overdue':
-                return 1;
             case 'active':
-                return 2;
+                return 1;
             case 'no-date':
-                return 3;
+                return 2;
             case 'checking':
-                return 4;
+                return 3;
         }
     };
     const byRank = rank(a.left) - rank(b.left);
@@ -285,12 +272,9 @@ export function compareByUrgency(
     return a.title.localeCompare(b.title);
 }
 
-/** A card's days are red under {@link ACCOUNT_URGENT_DAYS}, or past the date. */
+/** A card's days are red under {@link ACCOUNT_URGENT_DAYS}. */
 export function isUrgent(left: AccountTimeLeft): boolean {
-    return (
-        left.kind === 'overdue' ||
-        (left.kind === 'active' && left.days < ACCOUNT_URGENT_DAYS)
-    );
+    return left.kind === 'active' && left.days < ACCOUNT_URGENT_DAYS;
 }
 
 /** Two letters for a card's avatar: « Salon » → « SA », « Mon compte » → « MC ». */
