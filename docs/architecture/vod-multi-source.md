@@ -117,8 +117,8 @@ and so its ranking logic is testable without TestBed.
 ### One picker, two places, two counts
 
 The chip on the action row and the chip in the inline player's now-playing bar
-are the same component, so both are handed the same `matchKind` and the same
-`vodAutoFailover` value and both write the setting back. A copy that rendered
+are the same component, so both are handed the same `vodAutoFailover` value
+and both write the setting back. A copy that rendered
 the toggle off while it was on — and did nothing when flipped — would be worse
 than not offering it.
 
@@ -327,6 +327,18 @@ to the parent shows a muted "same as above" note instead. The fuzzy-match
 warning and the probe verdict are per-copy claims and always render. Each
 copy row keeps its own check and play actions — play switches playback to
 that exact stream and moves the active badge.
+
+### Checks: never a place of the account
+
+A HEAD opens nothing. The ranged GET that follows a refused HEAD opens the film
+for a moment, which takes a place of its account: on a plan of one place it
+would cut whatever plays there. `probeSource` therefore hands
+`StreamProbeService.probe` the `whenFree` of `FreePlaceService`
+(`account-full/`): one opening at a time per account, and only when nothing of
+this app, its phone or its PC reads, downloads or has just let go there, and the
+provider's `active_cons` counts nobody. Otherwise the row stays `unknown` with
+`placeTaken`: its tag says the account is in use (why, on hover), "Available"
+keeps it, and the `check` chip asks again. An account that does not answer opens nothing either.
 
 ### Checks: bounded, remembered
 

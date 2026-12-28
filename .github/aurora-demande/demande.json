@@ -1,72 +1,34 @@
 {
- "source": "2321df24724454c1a6d6e68162558e6c1687ee22",
+ "source": "b281ae8068c9acdd85b790686394fcb7f5761821",
  "lots": [
   "commit",
   "petits.json",
   "ecran.json"
  ],
- "base": "b32f13fa3626aa2a181277e0999daa785177951a",
+ "base": "2cd4d06882bcb4080fed56d57ef73ce1148fa284",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "images": [
-    "rafraichir-tel-films.png",
-    "rafraichir-tel-film-neuf.png",
-    "rafraichir-tel-series.png"
-   ],
-   "captures": "apres"
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "gros-Films-dans-l-app.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
    "images": []
   }
  ],
  "fausses": [
   {
-   "id": "rt-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "id": "age-ecran",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 4,
-   "images": [
-    "rafraichir-tel-films.png"
-   ],
-   "nom": "L’ANCIEN CODE : pas de « Rafraîchir » dans Films au téléphone",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 212,
-    "a": 213
-   },
-   "captures": "avant"
-  },
-  {
-   "id": "rt-ecran-partly",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 5,
+   "machine": 2,
    "images": [],
-   "nom": "une liste ratée sur trois dit « gardé tel quel »",
+   "nom": "L’ANCIEN CODE : l’âge d’un film dit sa source",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 1090,
-    "a": 1091
+    "fichier": "apps/web-e2e/src/age-ratings.e2e.ts",
+    "de": 60,
+    "a": 61
    }
   }
  ],
@@ -76,67 +38,64 @@
    "apps/web/src/app/french-only.spec.ts",
    "apps/web/src/app/french-source-words.spec.ts",
    "apps/web/src/app/french-tu.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "rt-pc",
+    "id": "age-code",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
+     "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts"
     ],
-    "tombe": "in the phone app, asks the provider itself, once, and says it runs",
-    "dit": "au téléphone, l’appui prend le chemin du PC, qui n’y existe pas"
+    "tombe": "changes classification locally and shows nothing",
+    "dit": "l’âge nomme encore TMDB, écrit dans le code"
    },
    {
-    "id": "rt-tenu",
+    "id": "age-texte-fr",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
     ],
-    "tombe": "in the phone app, asks the provider itself, once, and says it runs",
-    "dit": "au téléphone, le bouton ne dit jamais « Maj… »"
+    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
+    "dit": "l’âge dit encore sa source, en français"
    },
    {
-    "id": "rt-cache",
+    "id": "age-texte-en",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts"
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
     ],
-    "tombe": "puts Refresh on the title’s line, out of the row; hides it only where it does nothing",
-    "dit": "le bouton est encore caché au téléphone"
+    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
+    "dit": "l’âge dit encore sa source, en anglais"
    },
    {
-    "id": "rt-partly",
+    "id": "age-note",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts"
     ],
-    "tombe": "a list that fails, or comes empty, leaves the one he had, and is said",
-    "dit": "une liste ratée sur trois n’est pas dite « une partie »"
+    "tombe": "labels a rating without naming its source",
+    "dit": "la note d’une carte nomme encore IMDb"
    },
    {
-    "id": "rt-mot",
+    "id": "age-autre-note",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
     ],
-    "tombe": "says a list not read, nothing new, only series, nothing ticked",
-    "dit": "une partie venue dit « gardé tel quel »"
+    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
+    "dit": "la fiche nomme encore Kinopoisk"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "apps/web-e2e/src/age-ratings.e2e.ts",
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
+   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts"
   ]
  }
 }

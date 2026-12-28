@@ -26,6 +26,8 @@ const MENU = '.catalog-card-menu-panel';
 //   tire : la poignée d'une colonne tirée de tant de px, et le temps est la plus longue image. reseau : l'écran attend une réponse, « complet » ne se lit pas.
 //   ranger : la poignée d'une ligne descendue sur la suivante, puis lâchée ; le temps est la plus longue image, « change » les noms dans leur ordre.
 // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur. defiler : amené au milieu de l'écran d'abord (y aller aussi).
+// pose : la souris arrive dessus et y reste ce temps-là avant le clic, d'où part le temps : un bouton que l'app prépare dès qu'elle y est
+//   (« Démarrer le serveur ») ne se clique jamais autrement à la main.
 // sousLeBord : « vu » compte aussi plus bas que la fenêtre, à 681 px de haut ici : la grille de Films commence sous le bord (la 3, 24 déc.).
 const SUITE_1 = [
     { va: T('bar-brand'), jusqua: '.rails-page img' },
@@ -287,6 +289,7 @@ function gesteDansLaPage({
     tire,
     ranger,
     sousLeBord,
+    pose,
     silence = 800,
 }) {
     const place = (e) => {
@@ -550,6 +553,19 @@ function gesteDansLaPage({
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
+                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
+                if (
+                    m.target === document.body &&
+                    !m.addedNodes.length &&
+                    m.removedNodes.length &&
+                    [...m.removedNodes].every(
+                        (n) =>
+                            n.hasAttribute?.('inert') ||
+                            (n.getAttribute?.('aria-hidden') === 'true' &&
+                                n.style.left === '-9999px')
+                    )
+                )
+                    continue;
                 if (m.type !== 'childList')
                     noter(m.target, m.attributeName ?? 'texte', [], m.target);
                 for (const n of m.addedNodes)
@@ -619,6 +635,24 @@ function gesteDansLaPage({
                     'aria-selected',
                 ],
             });
+        if (pose) {
+            const b = element.getBoundingClientRect();
+            for (const nom of ['pointerover', 'pointerenter'])
+                element.dispatchEvent(
+                    new PointerEvent(nom, {
+                        bubbles: nom === 'pointerover',
+                        pointerType: 'mouse',
+                        clientX: b.left + b.width / 2,
+                        clientY: b.top + b.height / 2,
+                    })
+                );
+            setTimeout(() => {
+                t0 = performance.now();
+                element.click();
+                requestAnimationFrame(tour);
+            }, pose);
+            return;
+        }
         t0 = performance.now();
         if (par === 'menu') {
             const b = element.getBoundingClientRect();

@@ -184,15 +184,38 @@ test.describe('Electron Xtream Responsiveness', () => {
         }
     });
 
-    test('blocks expired and inactive Xtream accounts before import starts', async ({
+    test('blocks expired and inactive Xtream accounts before import starts, never one past its date that the provider accepts', async ({
         dataDir,
         request,
-    }) => {
+    }, testInfo) => {
         await resetMockServers(request, ['xtream']);
 
         const app = await launchElectronApp(dataDir);
 
         try {
+            // DEFAUT-COMPTE-DIT-EXPIRE-MAIS-ACCEPTE-F6: nothing saved yet, as
+            // on a new PC, and the catalogue comes; Comptes tells the date.
+            await addXtreamPortal(app.mainWindow, {
+                name: 'Overdue Xtream Portal',
+                password: 'overdue',
+                username: 'overdue',
+            });
+            await waitForXtreamCatalog(app.mainWindow);
+            await app.mainWindow.screenshot({
+                path: testInfo.outputPath('compte-date-passee-films.png'),
+            });
+            await openSources(app.mainWindow);
+            await expect(app.mainWindow.getByTestId('account-big')).toHaveText(
+                'Past its date.',
+                { timeout: 20000 }
+            );
+            await expect(
+                app.mainWindow.getByTestId('account-state')
+            ).toHaveText('Active');
+            await app.mainWindow.screenshot({
+                path: testInfo.outputPath('compte-date-passee-comptes.png'),
+            });
+
             await addXtreamPortal(app.mainWindow, {
                 name: 'Expired Xtream Portal',
                 password: 'expired',

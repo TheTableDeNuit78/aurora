@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
+index 896384c..2853fd2 100644
+--- a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
++++ b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
+@@ -56,6 +56,7 @@ export class AgeRatingChipComponent {
+                 rating: this.label(),
+             }),
+         ];
++        if (selected.source === 'tmdb') parts.push('Source: TMDB.');
+         if (selected.isCountryFallback) {
+             parts.push(
+                 this.text('PORTALS.DETAIL.AGE_RATING_COUNTRY_FALLBACK', {

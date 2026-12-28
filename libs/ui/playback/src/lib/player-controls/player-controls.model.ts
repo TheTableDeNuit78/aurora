@@ -111,6 +111,8 @@ export interface PlayerUpNextItem {
     showCountdown?: boolean;
     /** Watch progress in percent (0–100); null when never started. */
     progressPercent: number | null;
+    /** The least the PLAYING episode lasts, when something tells it. */
+    playingTitleSeconds?: number;
 }
 
 /**
@@ -129,17 +131,6 @@ export interface PlayerPreset<T> {
     label: string;
 }
 
-/**
- * APK-MOBILE.md, 4.19: how the phone decodes a film Android plays. Missing:
- * nothing to say of it.
- */
-export interface PlayerDecoding {
-    /** The film's sound nothing here reads (« MP2 »): it plays without it. */
-    unheardSound?: string;
-    /** The phone's processor decodes the picture: more battery. */
-    pictureOnProcessor?: boolean;
-}
-
 /** Idea 43: the seconds of a live channel the player holds. */
 export interface PlayerLiveHeld {
     /** Behind the picture, as far back as one can go. */
@@ -148,7 +139,7 @@ export interface PlayerLiveHeld {
     readonly aheadSeconds: number;
 }
 
-export interface PlayerControlsState extends PlayerDecoding {
+export interface PlayerControlsState {
     status: PlayerStatus;
     /** Loading/error text for the player surface; '' when nothing to show. */
     statusMessage: string;

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 334540a..73af340 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1342,7 +1342,7 @@
+         "SERIES_STATUS_PILOT": "Pilote",
+         "EPISODE_RUN_TIME_MINUTES": "{{minutes}} min/ép.",
+         "RATING": "Note",
+-        "KINOPOISK_RATING": "Autre note",
++        "KINOPOISK_RATING": "Note Kinopoisk",
+         "RESUME": "Reprendre",
+         "RESTART": "Recommencer",
+         "RESUME_TOOLTIP_INLINE": "Reprend à {{time}} — le lecteur propose aussi de repartir du début",
