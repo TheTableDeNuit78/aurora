@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-shaka.ts b/libs/ui/playback/src/lib/html-video-player/html-video-shaka.ts
+index d7894d837..36a7759ab 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-shaka.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-shaka.ts
+@@ -25,7 +25,6 @@ export class HtmlVideoShaka {
+             showCaptions: () => this.showCaptions(),
+         });
+         const video = this.config.video();
+-        this.bind(this.session);
+         this.session.start(video, url, drm);
+         if (drm && !drm.supported) {
+             // No source is loaded for unsupported DRM; reset the element so

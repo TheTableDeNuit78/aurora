@@ -270,6 +270,24 @@ describe('openAudioRelay', () => {
             1,
             { live: true }
         );
+        expect(relay.open.mock.calls[0][0]).not.toHaveProperty('convertVideo');
+
+        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: nor one in MPEG-2, converted.
+        await openAudioRelay(
+            {
+                url: 'http://10.0.0.2/live/u/p/8.ts',
+                live: true,
+                convertVideo: true,
+            },
+            1,
+            asServer(relay)
+        );
+        expect(relay.inspectDetails).not.toHaveBeenCalled();
+        expect(relay.open).toHaveBeenLastCalledWith(
+            expect.objectContaining({ convertVideo: true }),
+            1,
+            { live: true }
+        );
     });
 
     it('says unavailable when this build has no ffmpeg', async () => {

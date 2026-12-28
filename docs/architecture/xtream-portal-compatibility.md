@@ -734,8 +734,9 @@ Compatibility rules:
 3. `auth` values `0`, `'0'`, and `false` mark the response inactive.
 4. `exp_date` values `0`, negative numbers, missing values, or invalid values
    are treated as no expiry.
-5. A past positive `exp_date` marks the account expired even when status is
-   active.
+5. The provider's status decides, never the date alone: an account it accepts
+   stays active past its `exp_date`, its catalogue loads, and the date is told
+   as a warning. Only an `Expired` status marks the account expired.
 
 Status probes try account-info-compatible Xtream variants in this order:
 

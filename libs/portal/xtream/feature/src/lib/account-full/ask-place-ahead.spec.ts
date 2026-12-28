@@ -2,11 +2,14 @@ import {
     Component,
     computed,
     CUSTOM_ELEMENTS_SCHEMA,
+    Injector,
     signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { PHONE_CALM } from '@iptvnator/services';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { AccountFullCheckService } from './account-full-check.service';
-import { askPlaceAhead } from './ask-place-ahead';
+import { askPlaceAhead, askPlaceAheadOf } from './ask-place-ahead';
 
 const PLAYLIST = {
     id: 'mine',
@@ -145,5 +148,36 @@ describe('askPlaceAhead (5-LECTEUR-F5)', () => {
         reach('app-channel-list-item b');
         expect(askChannelAhead).toHaveBeenCalledTimes(4);
         expect(askAhead).not.toHaveBeenCalled();
+    });
+
+    // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: « Lire » on a showcase
+    // waited, after its click, for the provider to say its places.
+    it('asks for the account of a button outside its fiche, never a list without one, nor on a phone kept calm', () => {
+        const calm = signal(false);
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: AccountFullCheckService, useValue: { askAhead } },
+                { provide: PHONE_CALM, useValue: calm },
+            ],
+        });
+        const { id, ...account } = PLAYLIST;
+        const mine = { ...account, _id: id, title: 'Mon compte' };
+        const ask = (playlist?: object) =>
+            askPlaceAheadOf(
+                TestBed.inject(Injector),
+                playlist as PlaylistMeta | undefined
+            );
+
+        ask(mine);
+        expect(askAhead.mock.calls).toEqual([
+            [expect.objectContaining(PLAYLIST)],
+        ]);
+        calm.set(true);
+        ask(mine);
+        expect(askAhead).toHaveBeenCalledTimes(1);
+        calm.set(false);
+        ask({ _id: 'm3u', title: 'Une liste' });
+        ask();
+        expect(askAhead.mock.calls.slice(1)).toEqual([[null], [null]]);
     });
 });

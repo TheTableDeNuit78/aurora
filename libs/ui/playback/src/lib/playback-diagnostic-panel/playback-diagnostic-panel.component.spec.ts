@@ -2,6 +2,7 @@ import { CdkCopyToClipboard } from '@angular/cdk/clipboard';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -1051,24 +1052,29 @@ describe('PlaybackDiagnosticPanelComponent', () => {
     });
 
     it('always renders Copy URL, whose click is answered too, and Technical details', () => {
+        // A provider's address carries the account: user name, then password.
+        const streamUrl = 'https://tv.example/movie/user/secret/42.mkv';
+        fixture.componentRef.setInput('playback', { ...PLAYBACK, streamUrl });
         fixture.detectChanges();
 
-        const copy = fixture.nativeElement.querySelector(
-            '[data-test-id="playback-copy-url"]'
-        ) as HTMLButtonElement;
+        const { injector, nativeElement: copy } = fixture.debugElement.query(
+            By.css('[data-test-id="playback-copy-url"]')
+        );
         const details = fixture.nativeElement.querySelector(
             '[data-test-id="playback-diagnostic-details"]'
         ) as HTMLDetailsElement;
 
-        expect(copy).not.toBeNull();
         expect(copy.type).toBe('button');
         expect(copy.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
         );
-        fixture.debugElement
-            .query(By.css('[data-test-id="playback-copy-url"]'))
-            .injector.get(CdkCopyToClipboard)
-            .copied.emit(true);
+        // DEFAUT-BULLE-MONTRE-MOT-DE-PASSE-F8: the bubble says what the
+        // button does; only the clipboard gets the address, whole.
+        const bubble = injector.get(MatTooltip).message;
+        expect(bubble).toBe('PORTALS.COPY_STREAM_URL');
+        const copyUrl = injector.get(CdkCopyToClipboard);
+        expect(copyUrl.text).toBe(streamUrl);
+        copyUrl.copied.emit(true);
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain(
             'PORTALS.STREAM_URL_COPIED'

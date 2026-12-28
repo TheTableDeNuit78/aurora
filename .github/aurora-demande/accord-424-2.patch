@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index 5710d872a..e20249081 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -159,7 +159,7 @@ export class FilmAhead {
+         // Never `autoplay` here: a click that opens no player stays silent.
+         video.preload = 'auto';
+         // As its player asks for it: the phone app reads some for the page.
+-        const address = phoneFilmAddress(url, audioCodec ?? null);
++        const address = phoneFilmAddress(url, audioCodec ? null : null);
+         setNativeVideoSource(video, address, resolveNativeSourceMimeType(url));
+         video.load();
+         return this.asked;

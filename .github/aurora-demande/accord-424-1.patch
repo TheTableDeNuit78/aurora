@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index 5710d872a..c7ab55b8f 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -118,7 +118,7 @@ export class FilmAhead {
+         if (!this.canAsk(playback)) return null;
+         const video = document.createElement('video');
+         const film = { ...playback, url };
+-        if (mayStartInRelay(playback, video) || isAndroidsToOpen(film, video))
++        if (mayStartInRelay(playback, video) || (isAndroidsToOpen(film, video) && !film))
+             return null;
+ 
+         const said: string[] = [];

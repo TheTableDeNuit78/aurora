@@ -10,7 +10,10 @@ import type {
     PlaylistLoaderContext,
 } from 'hls.js';
 
-/** A press that started no channel: its list is dropped, stopped on its way. */
+/**
+ * A press, or a mouse at rest, that started no channel: its list is dropped,
+ * stopped on its way.
+ */
 export const HLS_LIST_KEPT_MS = 3_000;
 
 /** What became of a list, told to whoever plays its channel. */
@@ -62,10 +65,23 @@ export class HlsListAhead {
         return this.players.size > 0;
     }
 
-    /** The button is down on the channel at `url`. */
+    /**
+     * 5-CHAINE-LISTE-DES-LE-SURVOL-F5: the mouse rests on the channel at
+     * `url`. Its list is not kept longer when the mouse comes back to it: at a
+     * click, it would name pieces long gone.
+     */
+    askAtRest(url: string): void {
+        if (this.asked?.url !== url) this.ask(url);
+    }
+
+    /** The button is down on the channel at `url`: its click is coming. */
     ask(url: string): void {
         const [config] = this.players.values();
-        if (!config || this.asked?.url === url) return;
+        if (!config) return;
+        if (this.asked?.url === url) {
+            this.keep();
+            return;
+        }
         this.drop();
         const loader = new config.loader(config);
         const asked: ListAsked = {
@@ -108,7 +124,7 @@ export class HlsListAhead {
             }),
         };
         this.asked = asked;
-        this.timer = setTimeout(() => this.drop(), HLS_LIST_KEPT_MS);
+        this.keep();
     }
 
     /** What hls.js loads a channel's lists with: the one asked, if any. */
@@ -181,6 +197,11 @@ export class HlsListAhead {
         clearTimeout(this.timer);
         this.asked = null;
         return asked;
+    }
+
+    private keep(): void {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.drop(), HLS_LIST_KEPT_MS);
     }
 
     private drop(): void {

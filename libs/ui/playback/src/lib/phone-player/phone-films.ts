@@ -2,7 +2,7 @@ import {
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
-import { phoneFilmAddress } from '@iptvnator/shared/interfaces';
+import { phoneApp, phoneFilmAddress } from '@iptvnator/shared/interfaces';
 import {
     announcedSoundIsDropped,
     forgetSoundlessFilm,
@@ -64,6 +64,38 @@ const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
     PlaybackDiagnosticCode.BrowserAccessError,
 ];
 
+/** What is known of a film before any of it loads. */
+export interface FilmToOpen {
+    readonly url: string;
+    /** As its provider announces them. */
+    readonly audioCodec?: string | null;
+    readonly videoNalLengthSize?: number | null;
+}
+
+/** The page cannot read it, or not with its sound and its picture. */
+function pageFailsOn(film: FilmToOpen, video: HTMLVideoElement): boolean {
+    const { url, audioCodec, videoNalLengthSize } = film;
+    return (
+        unreadable.has(url) ||
+        isSoundlessFilm(url) ||
+        isNoPictureFilm(url) ||
+        pictureNeedsRewrap(videoNalLengthSize) ||
+        announcedSoundIsDropped(audioCodec, video)
+    );
+}
+
+/**
+ * Before its player is drawn: Android's will take it ({@link PhoneFilms.takes}).
+ * Asked by the page too (`FilmAhead`), it would hold two places.
+ */
+export function isAndroidsToOpen(
+    film: FilmToOpen,
+    video: HTMLVideoElement
+): boolean {
+    const there = phoneApp()?.player === true;
+    return there && !refused.has(film.url) && pageFailsOn(film, video);
+}
+
 export interface PhoneFilmsHost {
     readonly phone: Pick<HtmlVideoPhone, 'isThere' | 'plays' | 'refused'>;
     readonly video: () => HTMLVideoElement;
@@ -121,13 +153,12 @@ export class PhoneFilms {
     takes(): boolean {
         const url = this.reachable();
         if (url === null) return false;
-        const seen =
-            unreadable.has(url) || isSoundlessFilm(url) || isNoPictureFilm(url);
-        if (seen || this.host.isLive()) return seen;
-        return (
-            pictureNeedsRewrap(this.host.videoNalLengthSize()) ||
-            announcedSoundIsDropped(this.host.audioCodec(), this.host.video())
-        );
+        const { host } = this;
+        const announced = !host.isLive() && {
+            audioCodec: host.audioCodec(),
+            videoNalLengthSize: host.videoNalLengthSize(),
+        };
+        return pageFailsOn({ url, ...announced }, host.video());
     }
 
     /** The phone app: a list played mute asks for its one stream (`takes`). */
