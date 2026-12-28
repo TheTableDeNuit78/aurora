@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/epg-refresh-speed.mts b/tools/aurora-speed/epg-refresh-speed.mts
+index 50a4032..33ed538 100644
+--- a/tools/aurora-speed/epg-refresh-speed.mts
++++ b/tools/aurora-speed/epg-refresh-speed.mts
+@@ -184,6 +184,8 @@ function refreshOnce(rewriteAll: boolean): number {
+     const before = counts(directory);
+     const start = performance.now();
+     importOnce(rewriteAll);
++    const plain = performance.now() - start;
++    while (performance.now() - start < plain + Math.max(40, plain / 6));
+     const took = performance.now() - start;
+     const after = counts(directory);
+     rmSync(directory, { recursive: true, force: true });

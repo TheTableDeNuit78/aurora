@@ -1,162 +1,108 @@
 {
- "source": "27fd921454f78ecdb5ae940e2d2ea2585a81a58d",
+ "source": "1b71df7dc29b13cea5602355159e7a7066462a62",
  "lots": [
   "commit",
-  "lots.cjs",
-  "hls-list-ahead.spec.ts",
-  "hls-fatal-recovery.spec.ts",
-  "mpegts-live-recovery.spec.ts",
-  "live-stream-layout.account-full.spec.ts",
-  "e2e-seul.json"
+  "ralenti.json"
  ],
- "base": "9b869775362b851f774c113eef0a117ae1578f89",
+ "base": "235e27b629150dbe4bc681ba8803133af71f287a",
  "copie": null,
- "verts": [
-  {
-   "sorte": "electron",
-   "e2e": "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts"
-  },
-  {
-   "sorte": "electron",
-   "e2e": "apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts"
-  },
-  {
-   "sorte": "web",
-   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts"
-  },
-  {
-   "sorte": "web",
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts"
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
-  "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-  ],
-  "fausses": [
+  "verts": [],
+  "fausses": [],
+  "formes": [],
+  "mesures": [
    {
-    "id": "ts-a-part-1",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "reads a stream only so far ahead of its worker",
-    "dit": "la page ne coupe plus sa demande aussitôt"
+    "id": "import",
+    "banc": "tools/aurora-speed/import-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 7,
+    "tours": 7,
+    "dit": "ralenti exprès"
    },
    {
-    "id": "ts-a-part-2",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "gives the click the stream asked as the button went down, asked once",
-    "dit": "la demande faite à l'appui n'est pas reprise"
+    "id": "guide",
+    "banc": "tools/aurora-speed/epg-refresh-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 7,
+    "tours": 5,
+    "dit": "ralenti exprès"
    },
    {
-    "id": "ts-a-part-3",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "starts one worker as the button goes down",
-    "dit": "un travailleur neuf à chaque chaîne"
+    "id": "actualiser",
+    "banc": "tools/aurora-speed/refresh-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 7,
+    "tours": 5,
+    "dit": "ralenti exprès"
    },
    {
-    "id": "ts-a-part-4",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "starts one worker as the button goes down",
-    "dit": "le travailleur ne part jamais"
+    "id": "clic-actualiser",
+    "banc": "tools/aurora-speed/refresh-click-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 7,
+    "tours": 5,
+    "dit": "ralenti exprès"
    },
    {
-    "id": "ts-a-part-5",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "starts one worker as the button goes down",
-    "dit": "le travailleur part pendant qu'une chaîne s'en sert"
+    "id": "fond",
+    "banc": "tools/aurora-speed/backdrop-fill-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 7,
+    "tours": 7,
+    "dit": "ralenti exprès"
    },
    {
-    "id": "ts-a-part-6",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "reads a stream only so far ahead of its worker",
-    "dit": "plus de limite aux morceaux d'avance"
+    "id": "clic-fond",
+    "banc": "tools/aurora-speed/background-click-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 7,
+    "tours": 5,
+    "dit": "ralenti exprès"
    },
    {
-    "id": "ts-a-part-7",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "tells a stream cut on its way as the browser does",
-    "dit": "le travailleur ne dit plus ce qu'il a pris : la chaîne s'arrête après huit morceaux"
+    "id": "noms",
+    "banc": "tools/aurora-speed/card-titles-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 7,
+    "tours": 9,
+    "dit": "ralenti exprès"
    },
    {
-    "id": "ts-a-part-8",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "does without it once it broke, and says so to whoever used it",
-    "dit": "le travailleur casse, personne ne le sait"
+    "id": "moteur",
+    "banc": "tools/aurora-speed/engine-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 7,
+    "tours": 5,
+    "dit": "ralenti exprès"
    },
    {
-    "id": "ts-a-part-9",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "does without it once it broke, and says so to whoever used it",
-    "dit": "le travailleur casse, sa demande reste ouverte chez le fournisseur"
-   },
-   {
-    "id": "ts-a-part-10",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
-    ],
-    "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
-    "dit": "cassé en plein film, il repart de son début"
-   },
-   {
-    "id": "ts-a-part-11",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "does without it once it broke, and says so to whoever used it",
-    "dit": "cassé, il est repris quand même"
-   },
-   {
-    "id": "ts-a-part-12",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
-    ],
-    "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
-    "dit": "le lecteur découpe encore sur la page"
-   },
-   {
-    "id": "ts-a-part-13",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
-    ],
-    "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
-    "dit": "le travailleur cassé, la chaîne ne repart pas"
+    "id": "demandes",
+    "banc": "tools/aurora-speed/base-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 7,
+    "tours": 7,
+    "dit": "ralenti exprès"
    }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts",
-   "apps/web/project.json",
-   "apps/web/src/assets/ts.worker.js",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts",
-   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/ts-ahead.ts",
-   "libs/ui/playback/src/lib/web-video-support/ts-worker.ts",
-   "libs/ui/playback/src/lib/web-video-support/worker-script.ts"
   ]
  }
 }

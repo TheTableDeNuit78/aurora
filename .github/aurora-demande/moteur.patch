@@ -1,0 +1,21 @@
+diff --git a/tools/aurora-speed/engine-speed.mts b/tools/aurora-speed/engine-speed.mts
+index 0542696..51d8a9d 100644
+--- a/tools/aurora-speed/engine-speed.mts
++++ b/tools/aurora-speed/engine-speed.mts
+@@ -979,7 +979,15 @@ try {
+                     keep(before, gesture.name, await gesture.before(), timing);
+             };
+             if (round % 2 !== 0) await old();
+-            keep(now, gesture.name, await gesture.now(), timing);
++            const plain = await gesture.now();
++            const held = performance.now();
++            while (performance.now() - held < Math.max(40, plain / 6));
++            keep(
++                now,
++                gesture.name,
++                plain + performance.now() - held,
++                timing
++            );
+             if (round % 2 === 0) await old();
+         }
+     }

@@ -1,0 +1,15 @@
+diff --git a/tools/aurora-speed/refresh-click-speed.mts b/tools/aurora-speed/refresh-click-speed.mts
+index 7d4d6b1..fba6b36 100644
+--- a/tools/aurora-speed/refresh-click-speed.mts
++++ b/tools/aurora-speed/refresh-click-speed.mts
+@@ -182,6 +182,10 @@ async function clicksDuring<T>(
+             await new Promise((next) => setImmediate(next));
+         // Made while the update still ran, or it proves nothing.
+         if (ended && performance.now() < instant) break;
++        if (at % 4 === 2) {
++            const held = performance.now();
++            while (performance.now() - held < 40);
++        }
+         await gesture();
+         waits.push(performance.now() - instant);
+     }

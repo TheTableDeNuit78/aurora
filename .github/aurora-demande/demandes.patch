@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/base-speed.mts b/tools/aurora-speed/base-speed.mts
+index dc3eacd..16d16a0 100644
+--- a/tools/aurora-speed/base-speed.mts
++++ b/tools/aurora-speed/base-speed.mts
+@@ -318,6 +318,8 @@ async function ask(demand: Demand): Promise<number> {
+     sweep();
+     const start = performance.now();
+     const answer = await ASK[demand]();
++    const plain = performance.now() - start;
++    while (performance.now() - start < plain + Math.max(40, plain / 6));
+     const took = performance.now() - start;
+     const print = JSON.stringify(answer);
+     if (!HOLDS[demand](answer as never))
