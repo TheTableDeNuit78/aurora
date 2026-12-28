@@ -308,8 +308,8 @@ export class XtreamDailyRefreshService {
                     continue;
                 }
                 if (type.skipped === 'shrunk') shrunk.push(type.type);
-                if (type.skipped && type.skipped !== 'not-imported')
-                    read = false;
+                // Whatever the guard, the catalog kept is not up to date.
+                if (type.skipped) read = false;
                 if (
                     type.added +
                         type.updated +

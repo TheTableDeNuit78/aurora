@@ -916,19 +916,16 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
                 animations: 'disabled',
             });
 
-            // La feuille : celles que TMDB dit en France, la boutique ôtée ;
-            // son titre nomme JustWatch, la condition de TMDB.
+            // La feuille : celles que TMDB dit en France, la boutique ôtée.
             const feuille = page.getByTestId('catalog-choice-sheet');
             const lignes = feuille.getByTestId('catalog-choice-row');
             await pastille.tap();
-            await expect(feuille.locator('h2')).toHaveText(
-                'Plateforme (source : JustWatch)'
-            );
             await expect(lignes).toHaveText(['Toutes', 'Netflix', 'Disney+']);
             await page.screenshot({
                 path: test.info().outputPath('plateformes-tel-feuille.png'),
                 animations: 'disabled',
             });
+            await expect(feuille.locator('h2')).toHaveText('Plateforme');
 
             // Netflix : ses titres du compte, la 6e page de TMDB comprise,
             // dans son ordre ; plus de tri à choisir.
@@ -1269,7 +1266,6 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
             await expect(boutons).toHaveText(['Toutes', 'Netflix', 'Disney+'], {
                 timeout: 20_000,
             });
-            await expect(rangee).toContainText('JustWatch');
             await expect(choisi).toHaveText('Toutes');
             await expect(titres.first()).toBeVisible({ timeout: 20_000 });
             await importFini(page);
@@ -1280,6 +1276,10 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
                 path: test.info().outputPath('plateformes-pc-toutes.png'),
                 animations: 'disabled',
             });
+            // Rien que les boutons : aucune source nommée (Hugo, #3068).
+            await expect(rangee).toHaveText(
+                /^\s*Toutes\s*Netflix\s*Disney\+\s*$/
+            );
 
             await boutons.nth(1).click();
             await expect(choisi).toHaveText('Netflix');
