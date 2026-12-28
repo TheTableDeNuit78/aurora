@@ -66,14 +66,13 @@ export const SUITES = [
         connus: [],
     },
     {
-        // Personne ne les jouait : l'un d'eux est resté rouge du 26 au 28 déc. 2026 (5-ESSAIS-DES-SONDES-JAMAIS-JOUES-F2). À blanc le
-        // temps de voir lesquels ne tiennent pas ici, sans notes/ ni .aurora : ce qui tombe se dit, et ne rougit aucun envoi.
+        // Personne ne les jouait : l'un d'eux est resté rouge du 26 au 28 déc. 2026 (5-ESSAIS-DES-SONDES-JAMAIS-JOUES-F2). D'abord à blanc ;
+        // un vrai contrôle depuis que les 309 y sont verts, sans notes/ ni .aurora (run 52228502255, 28 déc.).
         nom: 'les essais des sondes de vitesse',
         dossier: '.',
         commande:
             'node --test --test-concurrency=2 --test-reporter=tap "tools/aurora-speed/*.test.cjs" "tools/aurora-speed/*.test.mjs"',
         connus: [],
-        aBlanc: true,
         // Plusieurs minutes, et rien d'autre à lire que ce dossier : tout envoi qui n'y touche pas les attendait pour rien
         siBouge: 'tools/aurora-speed',
     },
