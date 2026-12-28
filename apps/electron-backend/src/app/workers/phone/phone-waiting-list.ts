@@ -126,11 +126,13 @@ const UNPAIRED = sql.raw('w.id NOT IN (SELECT waiting_id FROM catalog_pairs)');
  * The phone's (4.13): the list waits in the base, where it is compared. Only
  * numbers come back here, and the names of the few titles that are his; on the
  * PC, both lists are whole in memory (`titlesInMemory`), 104 MB for the films.
+ * `listed`: how many titles the provider gave, those left out too.
  */
 export function titlesInTheBase(
     db: AppDatabase,
     playlistId: string,
-    type: SyncType
+    type: SyncType,
+    listed: number
 ): XtreamIncomingTitles {
     /** The account's categories of this type, `g`. */
     const mine = sql`g.playlist_id = ${playlistId} AND g.type = ${
@@ -236,6 +238,7 @@ export function titlesInTheBase(
     });
 
     return {
+        none: listed === 0,
         writeAll: (tx) => {
             const total = count(sql`catalog_waiting`);
             // Their ids follow one another: one kept out took none.
@@ -245,7 +248,6 @@ export function titlesInTheBase(
         },
         compare: () => {
             const keptCount = count(kept);
-            if (keptCount === 0) return null;
             // As `pairXtreamRows`: on the category and the number first…
             db.run(sql`INSERT INTO catalog_pairs (waiting_id, kept_id)
                 SELECT w.id, c.id FROM ${placed}

@@ -83,8 +83,10 @@ function ownClock(window) {
  * of which makes the page lay itself out once more;
  * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
  * `slow` ms, as the layout of a change does.
+ * `rested`: how long the pointer was on the tab when the click came, null if it never came over it.
  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
  * A picture of `later` marked `data-loads` is there 20 ms after it comes: asked for 60 ms after the click, received at 290.
+ * `hand`: what the mouse did, each with its ms since the first.
  */
 async function play(
     top,
@@ -115,13 +117,19 @@ async function play(
         let forced = 0;
         let early = false;
         let clicked = 0;
+        let over = null;
         let came = 0;
         let dirty = false;
-        window.document.addEventListener(
-            'click',
-            () => (clicked = window.performance.now()),
-            true
-        );
+        const hand = [];
+        for (const type of ['pointerenter', 'pointerdown', 'click'])
+            window.document.addEventListener(
+                type,
+                () => {
+                    clicked = window.performance.now();
+                    hand.push([type, clicked]);
+                },
+                true
+            );
         window.MutationObserver = class extends window.MutationObserver {
             observe(...asked) {
                 early ||= !window.document.querySelector('.card');
@@ -167,6 +175,12 @@ async function play(
             const { visibility, display, opacity } = style(element);
             return { visibility, display, opacity: opacity || '1' };
         };
+        window.document
+            .getElementById('films')
+            .addEventListener(
+                'pointerenter',
+                () => (over = window.performance.now())
+            );
         window.document.getElementById('films').onclick = () =>
             window.setTimeout(() => {
                 const card = window.document.createElement('div');
@@ -186,7 +200,7 @@ async function play(
                     for (const picture of window.document.querySelectorAll(
                         '[data-loads]'
                     ))
-                        setTimeout(
+                        window.setTimeout(
                             () =>
                                 picture.dispatchEvent(new window.Event('load')),
                             20
@@ -206,7 +220,14 @@ async function play(
             ...gesture,
         });
         const said = await clock.until(window.eval(`(${probe})(${asked})`));
-        return { ...said, early, forced, came };
+        return {
+            ...said,
+            early,
+            forced,
+            came,
+            rested: over === null ? null : clicked - over,
+            hand: hand.map(([type, at]) => [type, at - hand[0][1]]),
+        };
     } finally {
         window.close();
     }
@@ -272,6 +293,16 @@ test('an effect lower than the window is timed when the gesture says so, never a
     }
     for (const [where, played] of Object.entries(never))
         assert.match((await played).erreur ?? '', /jamais venu/, where);
+
+    // A button the app prepares as soon as the pointer comes: the pointer rests on it first, and only the click starts the time.
+    const { contenu: bare, rested: neverOver } = await come.inside;
+    const { contenu, rested } = await play(300, { pose: 200 });
+    assert.deepEqual([neverOver, rested], [null, 200]);
+    assert.ok(Math.abs(contenu - bare) <= 16, `${contenu} ms, ${bare} bare`);
+    const start = require('./gestes-suite-3.cjs').find(
+        (e) => e.geste === 'serveur-demarrer'
+    );
+    assert.equal(start.pose, 200);
 
     // The seeded M3U list, sorted by name either way, shows other channels first: a gesture that changes nothing never comes.
     const names = require('./gestures-f6/semer.cjs')
@@ -474,16 +505,19 @@ test("a sheet's gestures that follow one another each find their button and thei
     assert.equal(auMilieu, true);
 });
 
-test('a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
+test('a category under the window, or a title the search found there: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
     // How far the column rises before it stops under the bar.
     const LIFT = 386;
-    const bring = async (at, { target = '.category-item', held } = {}) => {
+    const bring = async (
+        at,
+        { target = '.category-item', held, box = 'app-grid-list' } = {}
+    ) => {
         const { window } = new JSDOM(
-            '<nav><i class="category-item"></i></nav><app-grid-list style="overflow-y: auto"></app-grid-list>',
+            `<nav><i class="category-item"></i></nav><${box} class="box" style="overflow-y: auto"><a class="result"></a></${box}>`,
             { runScripts: 'outside-only', pretendToBeVisual: true }
         );
         window.innerHeight = 681;
-        const grid = window.document.querySelector('app-grid-list');
+        const grid = window.document.querySelector('.box');
         const column = window.document.querySelector('nav');
         Object.defineProperties(grid, {
             clientHeight: { value: 681 },
@@ -519,16 +553,19 @@ test('a category under the window: the page scrolls just enough and the column f
     assert.deepEqual(await bring(735, { held: true }), [false, 0, 0]);
     const absent = { target: '.category-group__head' };
     assert.deepEqual(await bring(735, absent), [false, 0, 0]);
+    // The search has no grid: twenty channels first, « nothing to touch » (28 Dec 2026).
+    const found = { target: '.result', box: 'section' };
+    assert.deepEqual(await bring(735, found), [true, 86, 0]);
 });
 
-test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not', async () => {
+test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not; a sheet is rested on and pressed before the click its time starts from', async () => {
     const already =
         '<app-grid-list><div data-test-id="catalog-showcase-lead"><p class="turns">Allen</p></div>' +
         '<p class="goes">Hope</p><p>Dune</p></app-grid-list>';
     const list = { probe: gesteDansLaListe, vu: undefined };
     const changed = { ...list, already, change: 'app-grid-list', egal: true };
     const { compte, vu } = TOUT.find((e) => e.geste === 'films-liste-effacer');
-    const [showcase, card, cleared] = await Promise.all([
+    const [showcase, card, cleared, bare, sheet] = await Promise.all([
         play(10, { ...changed, gone: '.turns' }),
         play(10, { ...changed, gone: '.goes' }),
         play(900, {
@@ -537,14 +574,54 @@ test('a list changes by its own words, never by the showcase turning above it; i
             vu,
             comes: '<app-grid-list><mat-card class="card"></mat-card></app-grid-list>',
         }),
+        play(10, { ...list, vu: '.card' }),
+        play(10, { ...list, vu: '.card', survole: true }),
     ]);
     assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
     assert.ok(card.contenu >= 290, `${card.contenu} ms`);
     assert.equal(cleared.erreur, undefined);
     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
+
+    // The app asks for a sheet as soon as its card is rested on. Clicked bare, it waited for the provider, then for TMDB: 832 ms for a series (28 Dec 2026).
+    assert.deepEqual(bare.hand, [['click', 0]]);
+    assert.deepEqual(sheet.hand, [
+        ['pointerenter', 0],
+        ['pointerdown', 300],
+        ['click', 380],
+    ]);
+    // The app keeps the list 150 ms for a series, until it knows three of the account's: the copied profile knows none, a user's does (28 Dec 2026, 181 ms).
+    const known = { ...list, vu: '.card', survole: true, connues: 4 };
+    const others = '<button>Dune</button>'.repeat(3);
+    const [series, few] = await Promise.all([
+        play(10, { ...known, sur: 'button', already: others }),
+        play(10, { ...known, sur: 'button' }),
+    ]);
+    assert.deepEqual(series.hand, [
+        ['pointerenter', 0],
+        ['pointerenter', 900],
+        ['pointerenter', 1800],
+        ['pointerenter', 4200],
+        ['pointerdown', 4500],
+        ['click', 4580],
+    ]);
+    assert.match(few.erreur, /il en faut trois/);
+    assert.deepEqual(few.hand, []);
+    const { connues } = TOUT.find((e) => e.geste === 'series-fiche-ouvrir');
+    assert.ok(connues >= 3);
+    // Its time starts from the click, the hand's own not in it.
+    for (const { contenu } of [bare, sheet, series])
+        assert.ok(contenu >= 40 && contenu < 100, `${contenu} ms`);
+    const opened = TOUT.filter(
+        ({ par, vu }) => !par && vu?.includes('.details__title')
+    );
+    assert.equal(opened.length, 5);
+    assert.deepEqual(
+        opened.filter(({ survole }) => !survole).map(({ geste }) => geste),
+        []
+    );
 });
 
-test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
+test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor a box nobody sees that leaves the page, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
     // Material's own message: 150 ms after it opens, its words go from one part to the other.
     const comes =
         '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
@@ -557,6 +634,17 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
                     later: '<i class="below"></i>',
                     probe,
                 }),
+                // Drawn, read or laid out ahead, then taken away: Films was told 677 ms, 200 allowed (28 Dec 2026).
+                ahead: await Promise.all(
+                    [
+                        '<div class="ahead" inert></div>',
+                        '<i class="ahead" aria-hidden="true" style="left: -9999px">x</i>',
+                        // The intro: he sees it go, only a voice does not say it.
+                        '<div class="ahead" aria-hidden="true"></div>',
+                    ].map((already) =>
+                        play(300, { already, gone: '.ahead', probe })
+                    )
+                ),
             },
             GRID_PROBES[name] && {
                 many:
@@ -588,13 +676,17 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
             },
         ])
     );
-    for (const [name, { line, below }, grid] of said) {
-        const heard = `${name}: ${JSON.stringify({ line, below, grid })}`;
+    for (const [name, { line, below, ahead }, grid] of said) {
+        const heard = `${name}: ${JSON.stringify({ line, below, ahead, grid })}`;
         assert.ok(line.complet >= line.contenu + 200, heard);
         // Its layout with it: Films' first click ended 20 ms too early without (GitHub, 25 Dec 2026).
         assert.ok(line.complet >= line.came + 29, heard);
         assert.equal(line.cale, undefined, heard);
         assert.equal(below.complet, below.contenu, heard);
+        const [drawn, font, intro] = ahead;
+        assert.equal(drawn.complet, drawn.contenu, heard);
+        assert.equal(font.complet, font.contenu, heard);
+        assert.ok(intro.complet >= intro.contenu + 200, heard);
         if (NAMING.includes(name)) {
             // Closing the TV guide ended 150 ms later than the day before, and nothing said what moved (25 Dec 2026).
             // Node's own list: the page's, equal word for word, is of another world for a strict comparison.

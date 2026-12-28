@@ -54,11 +54,17 @@ export { emptyResult };
 /**
  * The daily update of one content type of one Xtream account (R5). Nothing is
  * written when a guard says no: an empty list (as idea 31 for M3U), a catalog
- * whose import failed, stopped or still runs, or whose import completed with
- * no row (only an import fills those), or a list that keeps less than
+ * whose import failed, stopped or still runs, or a list that keeps less than
  * `XTREAM_SYNC_MIN_KEPT_SHARE` of the rows. Each step can run again: an
  * update cut in the middle finishes on the next one. A catalog never imported
  * and empty is imported whole (`importXtreamCatalogFirst`).
+ *
+ * A catalog can be completed and hold no title: the provider's list was empty
+ * that day, or a deletion of the account stopped once its titles were gone.
+ * The update fills it as soon as the provider lists titles: left alone,
+ * « Rafraîchir » said « est à jour » over an empty page (Hugo, 28 Dec 2026:
+ * « voir sil marche vraiment sur pc sans qu'il me dit oui »). Empty on both
+ * sides, it is up to date.
  *
  * `acceptShrunk` (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »): Hugo clicked
  * « Appliquer quand même » in the refusal of « Rafraîchir »; the short list
@@ -120,6 +126,7 @@ export async function applyXtreamCatalog(
             ? { ...emptyResult(), ...written }
             : emptyResult('not-imported');
     }
+
     // In the provider's order; a category listed twice counts once, the first.
     const incomingCategories = new Map<
         number,
@@ -144,8 +151,8 @@ export async function applyXtreamCatalog(
             xtreamId,
         }))
     );
-    if (!difference) return emptyResult('not-imported');
     const { keptCount, incomingCount, removed } = difference;
+    if (keptCount === 0 && titles.none) return emptyResult();
     if (incomingCount === 0) return emptyResult('empty');
     if (
         !options.acceptShrunk &&

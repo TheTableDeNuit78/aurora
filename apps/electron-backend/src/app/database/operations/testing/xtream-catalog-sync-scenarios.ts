@@ -156,15 +156,20 @@ async function guards(db: AppDatabase) {
     await setAppState(db, 'xtream-import-status:p:movie', 'importing');
     assert.equal((await sync(categories, films)).skipped, 'not-imported');
     await setAppState(db, 'xtream-import-status:p:movie', 'completed');
-    // A never imported one is imported whole (3B-COMPTE-NEUF-PREPARE,
-    // xtream-catalog-first-import.sqlite.spec.ts); an import that completed
-    // with no row is not.
-    await setAppState(db, 'xtream-import-status:p:series', 'completed');
+    // A never imported one is imported whole: see
+    // xtream-catalog-first-import.sqlite.spec.ts. One completed empty is up to
+    // date while the provider lists nothing, then filled (Hugo #3070).
+    await setAppState(db, 'xtream-import-status:p:live', 'completed');
+    const channels = (cats: typeof categories, streams: typeof films) =>
+        syncXtreamCatalog(db, 'p', 'live', cats, streams);
+    const empty = await channels(categories, []);
+    assert.equal(empty.applied, true, 'empty on both sides: up to date');
     assert.equal(
-        (await syncXtreamCatalog(db, 'p', 'series', categories, films)).skipped,
-        'not-imported',
-        'an empty completed catalog is only ever filled by an import'
+        (await channels([], films)).skipped,
+        'empty',
+        'titles with nowhere to go are not a list read'
     );
+    assert.equal((await channels(categories, films)).added, 60, 'filled');
 }
 
 /** New, renamed and gone categories; a hidden choice stays. */

@@ -50,7 +50,7 @@ import {
     gridCardTooltip,
 } from './grid-card-labels';
 import { createGridCardCountries } from './grid-card-countries';
-import { formatGridRating, resolveGridRating } from './grid-card-rating';
+import { resolveGridRating } from './grid-card-rating';
 import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
@@ -418,10 +418,6 @@ export class GridListComponent {
         return gridCardName(title, labels, badge, rating, this.postersOnly());
     }
     protected readonly resolveRating = resolveGridRating;
-    protected readonly ratingLabelKey = (item: GridListItem): string =>
-        formatGridRating(item.rating_imdb)
-            ? 'XTREAM.IMDB_RATING'
-            : 'XTREAM.RATING';
     protected readonly resolvePoster = (
         item: GridListItem
     ): string | undefined =>

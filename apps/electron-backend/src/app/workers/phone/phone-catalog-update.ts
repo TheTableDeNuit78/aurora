@@ -55,7 +55,9 @@ export function updatePhoneCatalog(
 
             openWaitingList(db);
             const keep = waitingListWriter(db, type, categories);
+            let listed = 0;
             for await (const rows of readListRows(await ask('titles'))) {
+                listed += rows.length;
                 keep(rows);
                 await checkpointOperation(control);
             }
@@ -65,7 +67,7 @@ export function updatePhoneCatalog(
                 playlistId,
                 type,
                 categories,
-                titlesInTheBase(db, playlistId, type),
+                titlesInTheBase(db, playlistId, type, listed),
                 control,
                 options
             );

@@ -212,8 +212,13 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             ...TEST_CHANNEL,
             url: 'https://example.test/raw.ts',
         });
+        // Its first bytes name an old picture (DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6).
         expect(ahead.mock.calls).toEqual([
-            ['https://example.test/raw.ts', mpegTsInstances[0]],
+            [
+                'https://example.test/raw.ts',
+                mpegTsInstances[0],
+                expect.any(Function),
+            ],
         ]);
 
         const internals = readHtmlPlayerInternals(component);
@@ -357,8 +362,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         const offsBeforeDestroy = lifecycle
             .slice(0, destroyIndex)
             .filter((event) => event.startsWith('off:'));
-        // 10 of the player, plus the fatal-error recovery's (H26-5-1).
-        expect(offsBeforeDestroy).toHaveLength(11);
+        // 10 of the player, plus the fatal-error recovery's two (H26-5-1).
+        expect(offsBeforeDestroy).toHaveLength(12);
         expect(offsBeforeDestroy).toContain('off:hlsFragBuffered');
         const internals = readHtmlPlayerInternals(component);
         expect(setSource).toHaveBeenCalledTimes(1);
@@ -368,7 +373,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(internals.mpegTs.player).toBeNull();
         expect(hlsInstances).toHaveLength(1);
         expect(mpegTsInstances).toHaveLength(0);
-        expect(hls.off).toHaveBeenCalledTimes(11);
+        expect(hls.off).toHaveBeenCalledTimes(12);
         expect(adapter.state().audioTracks).toEqual([]);
         expect(adapter.state().subtitleTracks).toEqual([]);
     });

@@ -124,9 +124,9 @@ export interface ActorFilmographyEntry {
 }
 
 /**
- * « Les plus connus d'abord (popularité TMDB) » (fiche-acteur.html, frame
- * 2): the most popular first, then the newest; a credit TMDB gives no
- * popularity goes after the others, and equal ones keep their order.
+ * fiche-acteur.html, frame 2: the most popular on TMDB first, then the
+ * newest; a credit TMDB gives no popularity goes after the others, and equal
+ * ones keep their order. The page no longer says so (Hugo, #3068).
  */
 export function sortByFame<
     T extends Pick<ActorFilmographyEntry, 'popularity' | 'year'>,

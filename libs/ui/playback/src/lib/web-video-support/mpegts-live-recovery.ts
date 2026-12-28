@@ -6,7 +6,7 @@ import {
     MEDIA_RECOVERED_AFTER_PLAYED_S,
     MEDIA_RECOVERY_WINDOW_MS,
     REFUSED_SOURCE_MAX_ATTEMPTS,
-} from './hls-fatal-recovery';
+} from './hls-fatal-decision';
 import type { PausedCut } from './paused-cut';
 import {
     PlaceBeforeRestart,

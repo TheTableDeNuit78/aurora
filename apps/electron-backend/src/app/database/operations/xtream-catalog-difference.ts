@@ -54,18 +54,17 @@ export interface XtreamCatalogDifference {
 
 /** Where the provider's titles wait for the update. */
 export interface XtreamIncomingTitles {
+    /** The provider lists no title at all: one of no listed category is one. */
+    readonly none: boolean;
     /** A first import, inside its transaction; how many titles it holds. */
     writeAll(
         tx: Pick<AppDatabase, 'insert' | 'run' | 'get'>,
         written: readonly CategoryPlace[]
     ): number;
-    /**
-     * Null when no row is kept. `listed`: the provider's categories, those not
-     * written yet without an id.
-     */
+    /** `listed`: the provider's categories, those not written yet without an id. */
     compare(
         listed: readonly { id?: number; xtreamId: number }[]
-    ): XtreamCatalogDifference | null;
+    ): XtreamCatalogDifference;
 }
 
 /** The columns the provider's lists give, compared and written. */
@@ -219,6 +218,7 @@ export function titlesInMemory(
             )
         );
     return {
+        none: streams?.length === 0,
         writeAll: (tx, written) => {
             const values = valuesIn(written);
             // The full chunks share one statement (as `writeXtreamContentValues`),
@@ -230,7 +230,6 @@ export function titlesInMemory(
         },
         compare: (listed) => {
             const kept = keptRows(db, playlistId, type);
-            if (kept.length === 0) return null;
             // New categories get a stand-in id until they are written.
             const standIns = new Map<number, number>();
             const places = listed.map(({ id, xtreamId }) => {
