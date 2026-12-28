@@ -1,99 +1,46 @@
 {
- "source": "54412d81331df514ef8cdfe9437140ee1ea7649b",
+ "source": "c5ec9bc1e26989483cb9167c2e6fda2ac9523ba5",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "ecran.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "6d90afc875720f937f157a052747ecbccd58adbf",
+ "base": "54412d81331df514ef8cdfe9437140ee1ea7649b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-live-view.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-vod-actions.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-vod-actions.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-cause-2-1.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-details.png",
+    "sonde-profil-vitrine.png",
+    "sonde-profil-20.png",
+    "sonde-profil-300.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-cause-2-2.e2e.ts",
    "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/inline-player-close.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-title-memory.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-details.png",
+    "sonde-profil-vitrine.png",
+    "sonde-profil-20.png",
+    "sonde-profil-300.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts"
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "place-1",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts"
-    ],
-    "tombe": "draws its player in its very first pass, not a turn later",
-    "dit": "le lecteur attend encore un tour de plus"
-   }
-  ],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
