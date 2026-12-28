@@ -1,5 +1,5 @@
 {
- "source": "35b3ecbdbcb58a38d2584907748faceab0b0e437",
+ "source": "ae82bb19da9419367f5938b53b9d1268e45b0a6f",
  "lots": [
   "commit",
   "jest.json",
@@ -9,117 +9,25 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/compte-date-passee-avant.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [
-    "compte-date-passee-films.png",
-    "compte-date-passee-comptes.png"
+    "compte-avant-films.png",
+    "compte-avant-comptes.png"
    ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-account-clean.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/account-poster.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/server-health.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/sources.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "date-seule-ecran",
-   "e2e": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "blocks expired and inactive Xtream accounts before import starts, never one past its date that the provider accepts",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
-    "de": 203,
-    "a": 204
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/xtream-mock-server/src/app/player-api-contract.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts",
-   "libs/services/src/lib/portal-status.service.spec.ts",
-   "libs/services/src/lib/xtream-connection-test.service.spec.ts",
-   "libs/shared/interfaces/src/lib/source-health.spec.ts",
-   "libs/shared/interfaces/src/lib/xtream-portal.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.spec.ts"
+   "apps/xtream-mock-server/src/app/player-api-contract.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "date-seule-jest",
-    "specs": [
-     "libs/services/src/lib/portal-status.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la date seule rend de nouveau le compte expiré"
-   },
-   {
-    "id": "sante-jours-expire",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts"
-    ],
-    "tombe": "draws the mock-up’s table, the account that goes wrong first",
-    "dit": "Santé des serveurs dit « Expiré » d’un compte accepté"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-account-clean.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "apps/xtream-mock-server/README.md",
+   "apps/electron-backend-e2e/src/compte-date-passee-avant.e2e.ts",
    "apps/xtream-mock-server/src/app/player-api-contract.spec.ts",
-   "apps/xtream-mock-server/src/app/scenarios.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.logic.ts",
-   "libs/portal/shared/data-access/src/lib/source-health-probes.service.ts",
-   "libs/services/src/lib/portal-status.service.spec.ts",
-   "libs/services/src/lib/portal-status.service.ts",
-   "libs/shared/interfaces/src/lib/source-health.spec.ts",
-   "libs/shared/interfaces/src/lib/source-health.ts",
-   "libs/shared/interfaces/src/lib/xtream-portal.utils.spec.ts",
-   "libs/shared/interfaces/src/lib/xtream-portal.utils.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.ts"
+   "apps/xtream-mock-server/src/app/scenarios.ts"
   ]
  }
 }
