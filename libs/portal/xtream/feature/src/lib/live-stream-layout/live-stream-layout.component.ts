@@ -1958,9 +1958,11 @@ export class LiveStreamLayoutComponent
      * replay (the keys
      * keep their 15 s there, as in films and series), with fewer than two
      * channels, or none playing in the list: the key then does what it did.
+     * `quick`: ⌫ goes back to the channel he watched, not to one walked past.
      */
-    zapChannel(direction: PlayerChannelZapDirection): boolean {
+    zapChannel(direction: PlayerChannelZapDirection, quick = false): boolean {
         if (!this.canZap()) return false;
+        this.channelRecall.zapping(quick);
         return this.handleRemoteChannelChange(
             direction === 'next' ? 'down' : 'up'
         );

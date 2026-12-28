@@ -1,182 +1,26 @@
 {
- "source": "ffa34648a872f791bce6b214e1c4b1ac50c54ffa",
+ "source": "388f3657a4716320ce1555db62d7a5166059c60a",
  "lots": [
   "commit",
-  "avance.json",
+  "search-results-slots.spec.ts",
   "e2e.json"
  ],
- "base": "c24761b5467c13dfce49d222a7ee941eacf0f65f",
+ "base": "76972f4b8a300233a5781254de9afca7c6b11900",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-avance-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "resume.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-avance-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "resume.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-avance-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "resume.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-avance-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "resume.png"
-   ]
+   "machine": 1
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-enter.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-status.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.touch.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.cover.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "avance-1",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts"
-    ],
-    "tombe": "never shows the list term in the bar, and opens the account search on Enter, leaving that term alone",
-    "dit": "« Entrée » demande encore elle-même (le remède refusé)"
-   },
-   {
-    "id": "avance-2",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts"
-    ],
-    "tombe": "asks the account’s database once the typing pauses, from three letters, never at each one",
-    "dit": "la pause en cours demande encore après « Entrée » : une question de trop"
-   },
-   {
-    "id": "avance-3",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts"
-    ],
-    "tombe": "asks the account’s database once the typing pauses, from three letters, never at each one",
-    "dit": "un compte Stalker demandé à la base Xtream"
-   },
-   {
-    "id": "avance-4",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts"
-    ],
-    "tombe": "asks the account’s database once the typing pauses, from three letters, never at each one",
-    "dit": "la base demandée à chaque lettre"
-   },
-   {
-    "id": "avance-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "asks as before for hidden left out",
-    "dit": "la réponse sans « Sans ce que tu as caché » prise quand la case est cochée"
-   },
-   {
-    "id": "avance-6",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "asks for the nearest titles too when the question ahead found nothing as typed",
-    "dit": "une réponse vide prise pour finale : plus de titres proches"
-   },
-   {
-    "id": "avance-7",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "shows at once the answer already there, once, and asks nothing more",
-    "dit": "la réponse d’avance resservie quand les listes viennent d’être lues"
-   },
-   {
-    "id": "avance-8",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "asks as before for an answer too old",
-    "dit": "une vieille réponse prise pour neuve"
-   },
-   {
-    "id": "avance-9",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "asks as before for French content only, changed",
-    "dit": "« Seulement le français » changé : l’ancienne réponse revient"
-   },
-   {
-    "id": "avance-10",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "asks with what the page has ticked, from two letters, never on the phone",
-    "dit": "le téléphone demande d’avance, ses listes pas encore lues"
-   },
-   {
-    "id": "avance-11",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "waits for the answer on its way, without a second question",
-    "dit": "la question en route posée une 2e fois"
-   },
-   {
-    "id": "avance-12",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "says it waits once a search lasts, however many letters it took",
-    "dit": "les titres déjà là partent au rond quand la même question repasse et traîne"
-   },
-   {
-    "id": "avance-13",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "says it waits once a search lasts, however many letters it took",
-    "dit": "une question neuve ne dit plus jamais qu’elle attend"
-   }
-  ],
-  "formes": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/search-ahead.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

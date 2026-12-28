@@ -47,6 +47,7 @@ import {
     readVideoDuration,
     readVideoIsLive,
     readVideoVolume,
+    slowDryChannel,
     toggleVideoPlay,
     type WebVideoMetadataOptions,
     WEB_VIDEO_EVENTS,
@@ -419,8 +420,9 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.video = video;
         this.opts = opts;
 
-        const onEvent = () => {
+        const onEvent = (event?: Event) => {
             if (this.video === video && this.bindingGeneration === generation) {
+                slowDryChannel(video, event, opts);
                 this.drawPicture(video);
                 this.refresh();
             }
