@@ -10,7 +10,6 @@ import {
     POSTERS_STILL_MS,
 } from './poster-places';
 import {
-    afterPhoneRests,
     warmBarPages,
     warmPlayerChunk,
     warmPlayerPicture,
@@ -317,10 +316,12 @@ describe('warmPlayerChunk', () => {
         // The real list, read in its own bytes: a card in wait, then lossy
         // posters cut on their sides, one of them of an odd height, one with a
         // colour profile, the HDR tag, and two things half seen. Without one
-        // of them, the first wheel asks for its program again.
+        // of them, the first wheel asks for its program again. Then what the
+        // window draws around the first tile raised in Direct: the same there.
         // jsdom drops `object-view-box`, so who asks for it is noted: the one
         // cut on its four sides, for the posters from elsewhere than TMDB.
         const posters = new Set<string>();
+        const decoded = new Set<unknown>();
         const styled = jest.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
         const cutBothWays = (style?: CSSStyleDeclaration) =>
             styled.mock.calls.some(
@@ -344,20 +345,44 @@ describe('warmPlayerChunk', () => {
                   ? 'how far'
                   : box?.querySelector('span')?.textContent;
             const bytes = Buffer.from(src?.split(',')[1] ?? '', 'base64');
+            // A piece of the window: its own style alone, none of a card's.
+            const frame = (box?.firstElementChild as HTMLElement).style;
+            const piece = /radial-gradient|mask-image/.exec(frame.cssText);
+            const corner = frame.borderRadius && ` in ${frame.borderRadius}`;
+            const at0 = [frame.left, frame.top].every((side) => side === '0px');
+            const inCorner = at0 ? corner : `${corner} at a card's place`;
             const at = bytes.indexOf('VP8 ');
             const side = (from: number) =>
                 bytes.readUInt16LE(at + from) & 0x3fff;
             const profile = bytes.includes('ICCP') ? ' with a profile' : '';
+            // A logo is a PNG with nothing around its colour (tRNS). Read ahead
+            // by `decode()`, it asks for other programs than Direct's do.
+            const early = decoded.has(box?.querySelector('img'));
+            const fit = style?.objectFit === 'contain' ? ' whole' : '';
+            const whole = early ? `${fit} read ahead` : fit;
+            const logo = bytes.includes('tRNS')
+                ? `logo ${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}${whole}${inCorner}`
+                : piece && `${piece[0]}${inCorner}`;
             posters.add(
-                src
-                    ? `${side(14)}x${side(16)}${profile}${cut}${seenAt}`
-                    : word || 'none yet'
+                logo ||
+                    (src
+                        ? `${side(14)}x${side(16)}${profile}${cut}${seenAt}`
+                        : word || 'none yet')
             );
         };
-        // jsdom decodes no picture.
-        const decode = async () => undefined;
+        // jsdom decodes no picture, and loads none.
+        async function decode(this: HTMLImageElement) {
+            decoded.add(this);
+        }
         Object.assign(HTMLImageElement.prototype, { decode });
+        const loads = jest
+            .spyOn(HTMLImageElement.prototype, 'src', 'set')
+            .mockImplementation(function (this: HTMLImageElement, src) {
+                this.setAttribute('src', src);
+                queueMicrotask(() => this.dispatchEvent(new Event('load')));
+            });
         await draw(undefined, read);
+        loads.mockRestore();
         Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
         styled.mockRestore();
         expect([...posters]).toEqual([
@@ -372,6 +397,10 @@ describe('warmPlayerChunk', () => {
             '342x513 with a profile',
             '342x513 at 0.55',
             'how far',
+            'radial-gradient',
+            'mask-image',
+            'logo 100x56 whole in 12px',
+            'logo 100x56 whole in 12px 12px 0 0',
         ]);
     });
 
@@ -591,8 +620,9 @@ describe('warmPlayerChunk', () => {
     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
     // de l'application est réduit »): Films, the Settings and the Downloads
     // read their code from the disk once clicked.
-    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), and
-    // the titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
+    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), the
+    // player, once too (5-FICHE-PREMIER-FILM-OUVERT-120MS-F5), and the titles
+    // of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
     it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
         const events = new Subject<unknown>();
         const scheduled: Array<() => void> = [];
@@ -600,6 +630,7 @@ describe('warmPlayerChunk', () => {
         const loaders = [async () => class {}];
         let loaded: () => void = () => undefined;
         let drawn: () => void = () => undefined;
+        let played: () => void = () => undefined;
         const xtream = {
             barPageLoaders: jest.fn(() => loaders),
             loadBarPages: jest.fn(
@@ -607,6 +638,9 @@ describe('warmPlayerChunk', () => {
             ),
             drawGridAhead: jest.fn(
                 (_: Injector) => new Promise<void>((done) => (drawn = done))
+            ),
+            drawPlayerAhead: jest.fn(
+                (_: Injector) => new Promise<void>((done) => (played = done))
             ),
             keepNewTitlesReady: jest.fn(),
         };
@@ -632,9 +666,14 @@ describe('warmPlayerChunk', () => {
         loaded();
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(xtream.drawGridAhead.mock.calls).toEqual([[injector]]);
-        expect(xtream.keepNewTitlesReady).not.toHaveBeenCalled();
+        expect(xtream.drawPlayerAhead).not.toHaveBeenCalled();
 
         drawn();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(xtream.drawPlayerAhead.mock.calls).toEqual([[injector]]);
+        expect(xtream.keepNewTitlesReady).not.toHaveBeenCalled();
+
+        played();
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(xtream.keepNewTitlesReady).toHaveBeenCalledTimes(1);
         expect(xtream.keepNewTitlesReady.mock.calls[0]).toEqual([injector]);
@@ -647,56 +686,5 @@ describe('warmPlayerChunk', () => {
         expect(shell).toMatch(
             /\n {8}warmBarPages\(router, inject\(Injector\)\);/
         );
-    });
-
-    // The mobile app, 4.76. Without its showcase there, Films would push its
-    // title and its cards down.
-    it('gets nothing ready on a phone hot or short of battery, but the showcase', () => {
-        const phone = globalThis as { AuroraPhone?: unknown };
-        const say = (calm: boolean) => {
-            phone.AuroraPhone = { tell: jest.fn(), calm };
-            window.dispatchEvent(
-                new CustomEvent('aurora:app', { detail: { order: 'calm' } })
-            );
-        };
-        const router = {
-            config: [],
-            events: new Subject<unknown>(),
-            navigated: true,
-        } as unknown as Router;
-        const players = jest.fn(async () => undefined);
-        const showcase = jest.fn(async () => undefined);
-        const feature = jest.fn(() => new Promise<never>(() => undefined));
-        jest.useFakeTimers();
-        try {
-            say(true);
-            warmPlayerChunk(router, players, afterPhoneRests);
-            warmPlayerChunk(router, showcase);
-            warmBarPages(router, {} as Injector, feature);
-            jest.advanceTimersByTime(10_000);
-            expect(showcase).toHaveBeenCalledTimes(1);
-            expect(players).not.toHaveBeenCalled();
-            expect(feature).not.toHaveBeenCalled();
-
-            // Then as after a first screen: a second later.
-            say(false);
-            jest.advanceTimersByTime(999);
-            expect(feature).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(1);
-            expect(players).toHaveBeenCalledTimes(1);
-            expect(feature).toHaveBeenCalledTimes(1);
-        } finally {
-            jest.useRealTimers();
-            delete phone.AuroraPhone;
-        }
-
-        const shell = readFileSync(
-            join(__dirname, 'workspace-shell.component.ts'),
-            'utf8'
-        );
-        expect(shell).toMatch(
-            /\n {8}warmPlayerChunk\(router, undefined, afterPhoneRests\);/
-        );
-        expect(shell).toMatch(/\n {12}warmPlayerChunk\(router, showcase\);/);
     });
 });

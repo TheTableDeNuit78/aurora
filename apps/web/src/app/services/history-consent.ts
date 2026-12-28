@@ -1,11 +1,11 @@
-import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 export interface HistoryConsent {
     enabled: boolean;
     generation: string;
     deviceId: string;
 }
 export const historyConsentKey = () => {
-    const id = sourceProfileId();
+    const id = sourceConnection()?.instanceId;
     return id ? `iptvnator-server:${id}:history-consent-v1` : null;
 };
 export function readHistoryConsent(): HistoryConsent | null {

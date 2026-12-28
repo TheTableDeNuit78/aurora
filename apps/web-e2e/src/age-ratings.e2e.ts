@@ -59,7 +59,7 @@ test('@web @metadata Xtream age classifications: the country kept without TMDB, 
         await expect(ageRating(page)).toHaveText('PG-13 · US');
         await expect(ageRating(page).getByRole('button')).toHaveAttribute(
             'aria-label',
-            /Source: Provider/
+            /^Age classification: PG-13 · US\.(?!.*(Source|TMDB))/
         );
         expect(tmdb.requests()).toBe(0);
     });
@@ -109,7 +109,11 @@ test('@web @metadata Xtream age classifications: the country kept without TMDB, 
             const ratingTooltip = page
                 .locator('.mat-mdc-tooltip-show')
                 .filter({ hasText: 'Age classification:' });
-            await expect(ratingTooltip).toContainText('Source: TMDB');
+            await expect(ratingTooltip).toContainText(
+                'No classification for France'
+            );
+            // No screen names where its data come from (Hugo, #3070).
+            await expect(ratingTooltip).not.toContainText(/Source|TMDB/);
             await button.press('Enter');
             await expect(ratingTooltip).toBeHidden();
             if (type === 'vod') {

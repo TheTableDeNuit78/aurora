@@ -67,9 +67,13 @@ export function extractXtreamCredentialsFromUrl(
     return { username, password };
 }
 
+/**
+ * The provider's word on the account. A date gone by on an account it still
+ * accepts is not « expired »: the catalogue loads and plays; the date is told
+ * apart ({@link resolveXtreamPortalExpiration}), as a warning.
+ */
 export function resolveXtreamPortalStatus(
-    response: XtreamPortalStatusResponseLike | null | undefined,
-    now = new Date()
+    response: XtreamPortalStatusResponseLike | null | undefined
 ): XtreamPortalStatusType {
     const userInfo = response?.user_info;
     if (!userInfo) {
@@ -86,23 +90,14 @@ export function resolveXtreamPortalStatus(
         return 'expired';
     }
 
-    const isActive =
-        normalizedStatus === 'active' ||
-        (auth === true && normalizedStatus.length === 0);
-
-    if (!isActive) {
-        return normalizedStatus ? 'inactive' : 'unavailable';
-    }
-
-    const expirationTimestamp = parseXtreamExpiration(userInfo.exp_date);
     if (
-        expirationTimestamp !== null &&
-        expirationTimestamp * 1000 < now.getTime()
+        normalizedStatus === 'active' ||
+        (auth === true && normalizedStatus.length === 0)
     ) {
-        return 'expired';
+        return 'active';
     }
 
-    return 'active';
+    return normalizedStatus ? 'inactive' : 'unavailable';
 }
 
 /**

@@ -73,11 +73,6 @@ export interface HtmlVideoAudioRelayConfig {
         second: number,
         fromZero?: boolean
     ) => boolean;
-    /**
-     * The film plays without its sound, or its picture. True: the phone app's
-     * own player has it now (`PhoneFilms`), and no relay is to open.
-     */
-    readonly playElsewhere?: (missing: 'sound' | 'picture') => boolean;
 }
 
 export interface ActiveRelay {

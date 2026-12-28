@@ -2,28 +2,25 @@ import { and, eq, sql, type SQL } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 
-/**
- * A covering provider-id lookup per favorite, never a scan of the catalog: the
- * first row that proves the whole identity, or else the first that fits it. No
- * ORDER BY may read the favorite here: the phone's SQLite (3.50) refuses it.
- */
+/** A covering provider-id lookup per favorite, never a scan of the catalog. */
 export function resolvedFavoriteContentId() {
-    const proven = sql`(${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
-            AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)`;
-    return sql<
-        number | null
-    >`(SELECT COALESCE(MIN(candidate.id) FILTER (WHERE ${proven}), MIN(candidate.id))
-        FROM content candidate
+    return sql<number | null>`(SELECT candidate.id FROM content candidate
         INNER JOIN categories owner ON owner.id = candidate.category_id
         WHERE candidate.xtream_id = ${schema.favorites.xtreamId}
           AND candidate.type = ${schema.favorites.type}
           AND owner.playlist_id = ${schema.favorites.playlistId}
-          AND (${schema.favorites.identityConflict} = 0 OR (${proven}))
+          AND (${schema.favorites.identityConflict} = 0 OR (
+            (${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
+            AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)))
           AND (
             (${schema.favorites.tmdbId} IS NULL OR candidate.tmdb_id IS NULL
                 OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
             AND (${schema.favorites.releaseYear} IS NULL OR candidate.release_year IS NULL
-                OR ${schema.favorites.releaseYear} = candidate.release_year)))`;
+                OR ${schema.favorites.releaseYear} = candidate.release_year))
+        ORDER BY (
+            (${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
+            AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)
+        ) DESC, candidate.id LIMIT 1)`;
 }
 
 /** Missing candidate metadata cannot authorize replacing an already known snapshot. */

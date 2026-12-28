@@ -6,16 +6,30 @@ import {
     type Event as RouterEvent,
 } from '@angular/router';
 import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
-import { SettingsStore } from '@iptvnator/services';
+import { DataService, SettingsStore } from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
 import type { Subject } from 'rxjs';
 import { rehearseGrid } from './grid-rehearsal';
-import { drawGridAhead } from './load-bar-pages';
+import { drawGridAhead, drawPlayerAhead } from './load-bar-pages';
+import { rehearsePlayer } from './player-rehearsal';
 
 // 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3: the first page of titles of a session
 // took twice the time of the next ones. It is drawn once at rest instead:
 // nobody may see it, hear it, reach it or wait for it, and nothing of it is
-// left.
+// left. 5-FICHE-PREMIER-FILM-OUVERT-120MS-F5: so is the player, for the first
+// film, with no film in it.
+
+/**
+ * The page, without what the tooltips and the screen reader's voice keep on
+ * it: one empty box each, for the whole app.
+ */
+const page = () =>
+    Array.from(document.body.children).filter(
+        (part) =>
+            !part.matches(
+                '.cdk-describedby-message-container, .cdk-live-announcer-element:empty'
+            )
+    );
 
 describe("Films' page drawn once before the first click", () => {
     const cards = () =>
@@ -23,17 +37,6 @@ describe("Films' page drawn once before the first click", () => {
     /** Which made-up title a card shows. */
     const titleOf = (card?: HTMLElement) =>
         /Aurora \d+/.exec(card?.textContent ?? '')?.[0];
-    /**
-     * The page, without what the tooltips and the screen reader's voice keep
-     * on it: one empty box each, for the whole app.
-     */
-    const page = () =>
-        Array.from(document.body.children).filter(
-            (part) =>
-                !part.matches(
-                    '.cdk-describedby-message-container, .cdk-live-announcer-element:empty'
-                )
-        );
     let made: jest.SpyInstance;
     /** Every card made since the test began, still on the page or not. */
     const cardsMade = () =>
@@ -214,29 +217,173 @@ describe("Films' page drawn once before the first click", () => {
         await drawGridAhead(TestBed.inject(Injector));
         expect(cardsMade()).toHaveLength(40);
         expect(cards()).toEqual([]);
+    });
+});
 
-        // A phone hot or short of battery: later (the mobile app, 4.76).
-        made.mockClear();
-        const phone = globalThis as { AuroraPhone?: unknown };
-        const say = (calm: boolean) => {
-            phone.AuroraPhone = { tell: jest.fn(), calm };
-            window.dispatchEvent(
-                new CustomEvent('aurora:app', { detail: { order: 'calm' } })
+describe('The player drawn once before the first film', () => {
+    const box = () => document.querySelector<HTMLElement>('[data-rehearsal]');
+    let made: jest.SpyInstance;
+    /** Every picture made since the test began, still on the page or not. */
+    const videosMade = () =>
+        made.mock.results
+            .map(({ value }) => value as HTMLElement)
+            .filter(
+                (part): part is HTMLVideoElement => part.localName === 'video'
             );
-        };
-        try {
-            say(true);
-            const drawing = drawGridAhead(TestBed.inject(Injector));
-            for (let i = 0; i < 20; i++) {
-                await new Promise((resolve) => setTimeout(resolve, 0));
+    /** Closed, a player empties its video with one `load()`, no film in it. */
+    let filmsLoaded: string[];
+    let play: jest.SpyInstance;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [TranslateModule.forRoot()],
+            providers: [
+                { provide: SettingsStore, useValue: {} },
+                { provide: DataService, useValue: { sendIpcEvent: jest.fn() } },
+            ],
+        });
+        made = jest.spyOn(document, 'createElement');
+        filmsLoaded = [];
+        jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
+            function (this: HTMLMediaElement) {
+                const film =
+                    this.getAttribute('src') ??
+                    this.querySelector('source')?.getAttribute('src');
+                if (film) filmsLoaded.push(film);
             }
-            expect(cardsMade()).toEqual([]);
-            say(false);
-            delete phone.AuroraPhone;
-            await drawing;
-            expect(cardsMade()).toHaveLength(40);
-        } finally {
-            delete phone.AuroraPhone;
+        );
+        play = jest
+            .spyOn(HTMLMediaElement.prototype, 'play')
+            .mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+        document.documentElement.classList.remove('tv-shell');
+        document
+            .querySelector('app-web-player-view, app-html-video-player')
+            ?.remove();
+    });
+
+    it('draws it with its controls, out of sight and of reach, with no film, and leaves nothing', async () => {
+        const before = page();
+        const app = TestBed.inject(ApplicationRef);
+        const views = app.viewCount;
+        // Kept here and checked after: whatever throws in a step is dropped.
+        const steps: {
+            box: HTMLElement | null;
+            onThePage: boolean;
+            controls: boolean;
+            keyTaken: boolean;
+        }[] = [];
+
+        await rehearsePlayer(TestBed.inject(Injector), async () => {
+            const key = new KeyboardEvent('keydown', {
+                key: ' ',
+                code: 'Space',
+                bubbles: true,
+                cancelable: true,
+            });
+            document.body.dispatchEvent(key);
+            steps.push({
+                box: box(),
+                onThePage: box()?.parentElement === document.body,
+                controls: !!box()?.querySelector('app-player-controls'),
+                keyTaken: key.defaultPrevented,
+            });
+        });
+
+        expect(steps.map(({ box, controls }) => [!!box, controls])).toEqual([
+            [false, false],
+            [true, false],
+            [true, true],
+        ]);
+        for (const { box, onThePage } of steps.slice(1)) {
+            expect(onThePage).toBe(true);
+            expect(box?.hasAttribute('inert')).toBe(true);
+            expect(box?.getAttribute('aria-hidden')).toBe('true');
+            expect(box?.style.visibility).toBe('hidden');
+            expect(box?.style.position).toBe('fixed');
+            // No player of his: nothing that looks for one finds it.
+            expect(
+                box?.matches('app-web-player-view, app-html-video-player')
+            ).toBe(false);
         }
+        // His keys stay his.
+        expect(steps.map(({ keyTaken }) => keyTaken)).toEqual([
+            false,
+            false,
+            false,
+        ]);
+        // No film is asked of anyone.
+        expect(videosMade().length).toBeGreaterThan(0);
+        for (const video of videosMade()) {
+            expect(video.getAttribute('src')).toBeNull();
+            expect(video.querySelector('source')).toBeNull();
+        }
+        expect(filmsLoaded).toEqual([]);
+        expect(play).not.toHaveBeenCalled();
+        expect(page()).toEqual(before);
+        expect(app.viewCount).toBe(views);
+    });
+
+    it.each(['app-web-player-view', 'app-html-video-player'])(
+        'stops as soon as his own player is there (%s)',
+        async (part) => {
+            let moments = 0;
+            await rehearsePlayer(TestBed.inject(Injector), async () => {
+                moments += 1;
+                if (moments === 2) {
+                    document.body.append(document.createElement(part));
+                }
+            });
+
+            expect(moments).toBe(2);
+            expect(box()).toBeNull();
+        }
+    );
+
+    it('leaves the page as soon as he clicks, before what he asked for', async () => {
+        const clicks = TestBed.inject(Router).events as Subject<RouterEvent>;
+        const there: boolean[] = [];
+        await rehearsePlayer(TestBed.inject(Injector), async () => {
+            there.push(!!box());
+            if (there.length === 2) {
+                clicks.next(new NavigationStart(1, '/workspace'));
+                there.push(!!box());
+            }
+        });
+
+        expect(there).toEqual([false, true, false]);
+    });
+
+    it.each([2, 3])(
+        'drops whatever goes wrong at moment %i, its box taken away',
+        async (last) => {
+            const before = page();
+            let moments = 0;
+            const failing = rehearsePlayer(
+                TestBed.inject(Injector),
+                async () => {
+                    moments += 1;
+                    if (moments === last) throw new Error('no idle moment');
+                }
+            );
+
+            await expect(failing).resolves.toBeUndefined();
+            expect(page()).toEqual(before);
+        }
+    );
+
+    it('is asked for at rest on the PC and the phone, never on the TV', async () => {
+        const now = () => Promise.resolve();
+        document.documentElement.classList.add('tv-shell');
+        await drawPlayerAhead(TestBed.inject(Injector), now);
+        expect(videosMade()).toEqual([]);
+
+        document.documentElement.classList.remove('tv-shell');
+        await drawPlayerAhead(TestBed.inject(Injector), now);
+        expect(videosMade().length).toBeGreaterThan(0);
+        expect(box()).toBeNull();
     });
 });

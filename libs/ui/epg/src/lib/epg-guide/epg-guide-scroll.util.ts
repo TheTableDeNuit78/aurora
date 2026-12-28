@@ -85,18 +85,29 @@ export function guideRowNeedsReveal(
 
 /**
  * Target scrollLeft that brings a block into the lane, or `null` when it is
- * already fully visible.
+ * already fully visible — or on air there, begun before the lane: its words are
+ * held at the edge, and going back to its start would take now off the screen
+ * (a film begun an hour ago, at 1 h; 5-GUIDE-FLECHE-DROITE-MINUIT-F2).
  */
 export function guideBlockRevealScrollLeft(
-    block: { readonly leftPx: number; readonly widthPx: number },
+    block: {
+        readonly leftPx: number;
+        readonly widthPx: number;
+        /** How far into it now is, 0–100; 0 when it is not on air. */
+        readonly nowFillPercent?: number;
+    },
     scrollLeft: number,
     clientWidth: number,
     channelColumnPx: number
 ): number | null {
     const visibleWidth = Math.max(0, clientWidth - channelColumnPx);
+    const visibleEnd = scrollLeft + visibleWidth;
     const fitsLeft = block.leftPx >= scrollLeft;
-    const fitsRight = block.leftPx + block.widthPx <= scrollLeft + visibleWidth;
-    if (fitsLeft && fitsRight) {
+    const fitsRight = block.leftPx + block.widthPx <= visibleEnd;
+    const nowPx =
+        block.leftPx + (block.widthPx * (block.nowFillPercent ?? 0)) / 100;
+    const nowHeld = !fitsLeft && nowPx >= scrollLeft && nowPx <= visibleEnd;
+    if ((fitsLeft && fitsRight) || nowHeld) {
         return null;
     }
     return Math.max(0, block.leftPx - REVEAL_PADDING_PX);

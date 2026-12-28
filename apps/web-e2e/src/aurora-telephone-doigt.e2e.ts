@@ -517,23 +517,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
             ],
             ...catalogue('Films', 'vod'),
             ...catalogue('Séries', 'series'),
-            // Seule l'app du téléphone a « Rafraîchir » à droite du titre
-            // (Hugo, 28 déc. 2026, #3070).
-            [
-                'Films dans l’app',
-                async () => {
-                    await page.addInitScript(() => {
-                        Object.assign(window, {
-                            AuroraPhone: { tell: () => undefined },
-                        });
-                    });
-                    await ouvrir(
-                        page,
-                        `${base}/vod`,
-                        '[data-test-id="catalog-refresh"]'
-                    );
-                },
-            ],
         ]);
     });
 

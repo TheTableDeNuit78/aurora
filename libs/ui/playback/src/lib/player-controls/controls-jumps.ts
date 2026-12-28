@@ -65,10 +65,9 @@ export const LIVE_JUMP_MIN_SECONDS = 2;
  * arrows, the media keys and the bar leave it where it is and say why — its
  * timeline stays one, with its time left and end time.
  *
- * Idea 43: a live channel has no timeline, but ±10 s, the arrows and two
- * touches on a side of the picture go back in the minutes the player still
- * holds, and forward again up to the broadcast. The bar, the finger that
- * slides and the media keys leave it alone.
+ * Idea 43: a live channel has no timeline, but ±10 s and the arrows go back
+ * in the minutes the player still holds, and forward again up to the
+ * broadcast. The bar, the finger and the media keys leave it alone.
  */
 export class ControlsJumps {
     /**
@@ -120,25 +119,25 @@ export class ControlsJumps {
 
     /**
      * Jumps `seconds` and says « +10s » — or `total`, once several touches
-     * add up. A live channel jumps as far as it can, and says that. Returns
-     * the seconds it jumped: 0 when nothing did.
+     * add up. A live channel jumps as far as it can, and says that. False
+     * when nothing jumped.
      */
-    by(seconds: number, total = seconds): number {
-        if (this.refuse()) return 0;
+    by(seconds: number, total = seconds): boolean {
+        if (this.refuse()) return false;
         const from = this.deps.state().positionSeconds;
         if (this.canSeek()) {
             this.deps.commands().seekBy(seconds);
             this.deps.jumped(from, seconds);
             this.say(total);
-            return seconds;
+            return true;
         }
         const room = this.room(seconds);
-        if (room === 0) return 0;
+        if (room === 0) return false;
         const step = Math.sign(seconds) * Math.min(Math.abs(seconds), room);
         this.deps.liveLag().jump(() => this.deps.commands().seekBy(step));
         this.deps.jumped(from, step);
-        this.say(total - seconds + step);
-        return step;
+        this.say(step);
+        return true;
     }
 
     /**

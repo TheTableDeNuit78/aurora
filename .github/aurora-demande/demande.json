@@ -1,125 +1,74 @@
 {
- "source": "f4eb72259e70ccad5d3321baaf27204b3d0597b9",
+ "source": "604f664a141f3da41a8033954ce1300ef2091465",
  "lots": [
   "commit",
-  "457.json",
-  "457-e2e.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "ec82ea9c36b3a418e8e480b127487d82e1965da4",
+ "base": "1b71df7dc29b13cea5602355159e7a7066462a62",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f1-course-1.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "captures": "apres",
    "images": [
-    "telephone-liste-bouton.png",
-    "telephone-liste-debout.png",
-    "telephone-liste-couche.png"
+    "sonde-mesures.png"
    ]
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f1-course-2.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "machine": 2
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png"
+   ]
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f1-course-3.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "machine": 3
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png"
+   ]
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f1-course-4.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "machine": 4
-  }
- ],
- "fausses": [
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f1-course-5.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 5,
-   "captures": "avant",
    "images": [
-    "telephone-liste-bouton.png"
-   ],
-   "id": "liste-457-bord",
-   "nom": "au téléphone, le bord gauche ouvre la liste comme avant, sans bouton",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-    "de": 265,
-    "a": 266
-   }
+    "sonde-mesures.png"
+   ]
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f1-course-6.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 6,
-   "id": "liste-457-offre",
-   "nom": "la liste ne se propose jamais : pas de bouton",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-    "de": 277,
-    "a": 278
-   }
+   "images": [
+    "sonde-mesures.png"
+   ]
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/template-translation-keys.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel-state.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-panel-look.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "bord-rendu",
-    "specs": [
-     "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts"
-    ],
-    "tombe": "leaves the left edge to the picture and offers the list to the controls, in full screen only",
-    "dit": "la bande du bord gauche revient au téléphone"
-   },
-   {
-    "id": "offre-jamais",
-    "specs": [
-     "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts"
-    ],
-    "tombe": "leaves the left edge to the picture and offers the list to the controls, in full screen only",
-    "dit": "la liste ne se propose jamais aux commandes"
-   },
-   {
-    "id": "bouton-pas-compte",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts"
-    ],
-    "tombe": "opens the side list that offers itself, first in the corner and counted",
-    "dit": "le titre passe sous le bouton"
-   }
-  ],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.html",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.scss",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-panel-opener.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls-phone.scss",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-shared-controls.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

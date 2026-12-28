@@ -283,7 +283,13 @@ export class XtreamRefreshFlowService {
                     this.offerApplyAnyway(item, reporter, update.shrunk);
                     announce = false;
                 } else if (update.updateDate === undefined) {
-                    this.say('NOT_READ', item, 6000);
+                    // « Gardé tel quel » is said of the whole catalog only
+                    // when none of its lists was read (Hugo #3070).
+                    const partly = update.outcome.types.some(
+                        (type) => type.downloaded && !type.skipped
+                    );
+                    if (partly) this.say('NOT_READ_PARTLY', item, 8000);
+                    else this.say('NOT_READ', item, 6000);
                     announce = false;
                 } else if (!importUnfinished) {
                     // Not « up to date » while a type is still to import;
@@ -328,10 +334,10 @@ export class XtreamRefreshFlowService {
      * The ticked types whose import failed, was stopped or never ran
      * (R5-echoue). The update in place reads only finished catalogs, so
      * « Actualiser » imports these again — on their own since C220 b, the
-     * finished catalogs kept and nothing asked. An import still running is
-     * not: the busy guards above wait for the ones this app runs, and the
-     * next opening of the account reads again a type left « importing » by a
-     * closed app.
+     * finished catalogs kept and nothing asked. A type left « importing » by
+     * an app closed meanwhile is one of them: skipped, « est à jour » was said
+     * over half a catalog. An import running now holds its account busy: the
+     * guards of `refresh` and `runRefresh` leave it alone.
      */
     private async unfinishedTypes(
         item: PlaylistMeta
@@ -344,8 +350,7 @@ export class XtreamRefreshFlowService {
                 item._id,
                 type
             );
-            if (status !== 'completed' && status !== 'importing')
-                unfinished.push(type);
+            if (status !== 'completed') unfinished.push(type);
         }
         return unfinished;
     }

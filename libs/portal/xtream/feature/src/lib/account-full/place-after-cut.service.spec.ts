@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService, StreamProbeService } from '@iptvnator/services';
 import {
     DownloadsJustEndedService,
     OTHERS_SEEN_KEY,
@@ -10,6 +10,7 @@ import {
     SeenThisEveningService,
 } from '@iptvnator/ui/playback';
 import { DOUBT_ASKED_AGAIN_MS } from './account-others.service';
+import { FreePlaceService } from './free-place.service';
 import {
     OTHERS_SEEN_DOUBTS_KEY,
     OthersSeenService,
@@ -55,7 +56,14 @@ describe('PlaceAfterCutService', () => {
                 {
                     provide: PlayingStreamsService,
                     useValue: {
-                        stoppedWithin: () => stopped,
+                        // As the real one: what a probe opened too.
+                        stoppedWithin: (withinMs: number, nowMs: number) => [
+                            ...stopped,
+                            ...TestBed.inject(StreamProbeService).openedWithin(
+                                withinMs,
+                                nowMs
+                            ),
+                        ],
                         placesHeld: () => held,
                         losses: { within: () => losses, mayCount: () => true },
                     },
@@ -384,5 +392,135 @@ describe('PlaceAfterCutService', () => {
     ])('asks nothing for an address without an account: %s', async (url) => {
         await expect(ask({}, url)).resolves.toBe('unknown');
         expect(getAccountInfo).not.toHaveBeenCalled();
+    });
+
+    // DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1: « Vérifier » and
+    // « Disponibles », on a provider of one place whose server refuses the
+    // question that opens nothing (HEAD).
+    describe('FreePlaceService: a version opened to be checked', () => {
+        const version = (n: number) =>
+            `http://x.example:8080/movie/u/p%40ss/${n}.mkv`;
+        const TAKEN = { status: 'unknown', placeTaken: true };
+        const host = window as unknown as { electron?: unknown };
+        /** The films opened (GET), and the most open at once. */
+        let opened: string[];
+        let most: number;
+        /** What the provider counts on the account; the films it lacks. */
+        let active: unknown;
+        let missing: string[];
+
+        beforeEach(() => {
+            opened = [];
+            most = 0;
+            active = '0';
+            missing = [];
+            let open = 0;
+            getAccountInfo.mockImplementation(async () => ({
+                user_info: { active_cons: active, max_connections: '1' },
+            }));
+            host.electron = {
+                probeStreamUrl: async (url: string, method: string) => {
+                    if (method === 'HEAD') return { status: 405, url };
+                    opened.push(url);
+                    most = Math.max(most, ++open);
+                    await new Promise((resolve) => setTimeout(resolve, 5));
+                    open--;
+                    return { status: missing.includes(url) ? 404 : 206, url };
+                },
+            };
+        });
+
+        afterEach(() => {
+            delete host.electron;
+        });
+
+        const check = (streamUrl: string) =>
+            TestBed.inject(StreamProbeService).probe(
+                streamUrl,
+                'HEAD',
+                undefined,
+                undefined,
+                TestBed.inject(FreePlaceService).whenFree({ streamUrl })
+            );
+
+        it('opens it on a free account, and one only of four asked at once', async () => {
+            const answers = await Promise.all(
+                [1, 2, 3, 4].map(version).map(check)
+            );
+            expect(opened).toEqual([version(1)]);
+            expect(answers[0]).toEqual(
+                expect.objectContaining({ status: 'ok' })
+            );
+            // Its place is not given back yet, though the provider says zero.
+            expect(answers.slice(1)).toEqual([TAKEN, TAKEN, TAKEN]);
+        });
+
+        it('opens the next one after a film that did not open, never beside it', async () => {
+            missing = [version(1), version(2)];
+            const answers = await Promise.all(
+                [1, 2, 3].map(version).map(check)
+            );
+            expect(opened).toEqual([version(1), version(2), version(3)]);
+            expect(most).toBe(1);
+            expect(answers.map(({ status }) => status)).toEqual([
+                'fail',
+                'fail',
+                'ok',
+            ]);
+        });
+
+        it.each<[string, () => void]>([
+            ['a film plays here', () => (held = [FILM])],
+            ['a film was just closed', () => (stopped = [FILM])],
+            [
+                'a download runs',
+                () => downloads.set([{ status: 'downloading', url: FILM }]),
+            ],
+            ['a download just ended', () => (ended = [FILM])],
+            ['his phone reads', () => (phoneReads = [FILM])],
+            ['his phone just stopped', () => (elsewhere = [FILM])],
+            [
+                'his PC reads, seen from his phone',
+                () =>
+                    refreshElsewhereStops.mockImplementation(async () => {
+                        pcReads = [FILM];
+                    }),
+            ],
+            ['somebody else is on it', () => (active = '1')],
+            [
+                'he starts a film while the provider answers',
+                () =>
+                    getAccountInfo.mockImplementation(async () => {
+                        held = [FILM];
+                        return { user_info: { active_cons: '0' } };
+                    }),
+            ],
+        ])('never opens it when %s: « account in use »', async (_, given) => {
+            given();
+            await expect(check(version(1))).resolves.toEqual(TAKEN);
+            expect(opened).toEqual([]);
+        });
+
+        it('never opens it on an account that does not answer: only « not checked »', async () => {
+            getAccountInfo.mockRejectedValue(new Error('down'));
+            await expect(check(version(1))).resolves.toEqual({
+                status: 'unknown',
+            });
+            expect(opened).toEqual([]);
+        });
+
+        it('still opens it when nothing says the place is in use', async () => {
+            // Another account's film; a panel that never counts its places.
+            held = [ANOTHER_ACCOUNT];
+            active = undefined;
+            await check(version(1));
+            expect(opened).toEqual([version(1)]);
+
+            // A film served outside its account: no place, nobody asked.
+            getAccountInfo.mockClear();
+            await check('https://cdn.example/films/42.mkv');
+            expect(opened).toHaveLength(2);
+            expect(getAccountInfo).not.toHaveBeenCalled();
+        });
     });
 });
