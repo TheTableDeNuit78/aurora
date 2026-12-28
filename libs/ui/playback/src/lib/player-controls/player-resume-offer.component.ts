@@ -8,8 +8,7 @@ import type { ControlsResume } from './controls-resume';
  * when the player resumed a title (C143 a) — the old player's bandeau, low on
  * the left above the dock, where nothing else of the controls stands. It
  * stays while idle controls fade. On a film its server lets jump nowhere, it
- * says why instead (C491 A: `ControlsResumeKind`); on the phone, first, that
- * nothing there reads its sound.
+ * says why instead (C491 A: `ControlsResumeKind`).
  */
 @Component({
     selector: 'app-player-resume-offer',

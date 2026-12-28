@@ -1,37 +1,27 @@
 {
- "source": "e559e7dbc3e492b76986f9a8e5651e0a9be142d9",
+ "source": "a83e5b0f8699d7cd2bbb3a40ad9adef778934634",
  "lots": [
   "commit",
-  "besoin.json"
+  "web-video-controls.adapter.live-edge.spec.ts"
  ],
- "base": "fb7c6b067873c60c748b9bfb703bcf6c7e447735",
+ "base": "11957ae27840078a97d072d6e23b9d2dd0efafae",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "besoin-1",
-    "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
-    ],
-    "tombe": "says what it asks of the line, for whose fault a stutter is",
-    "dit": "ce qu’Android dit du film n’est pas lu"
-   },
-   {
-    "id": "besoin-2",
-    "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
-    ],
-    "tombe": "says what it asks of the line, for whose fault a stutter is",
-    "dit": "une chaîne attend une fin qu’elle n’a pas"
-   }
-  ],
-  "formes": []
+  "fausses": [],
+  "formes": [
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/measure-listes.cjs",
+   "tools/dependencies/mpegts-clock-restart.test.mjs"
+  ]
  }
 }

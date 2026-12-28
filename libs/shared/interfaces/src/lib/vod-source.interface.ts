@@ -84,6 +84,7 @@ export interface AudioRelayOpenPayload extends StreamProbeHeaders {
      * C367 C: the player saw the film arrive without a single frame decoded
      * (an H.264 Baseline picture Chromium's D3D11 decoder never gives back):
      * the relay converts the picture to H.264 Main too. Absent: copied.
+     * With `live`, a channel in MPEG-2, which no engine of the page reads.
      */
     convertVideo?: boolean;
     /**

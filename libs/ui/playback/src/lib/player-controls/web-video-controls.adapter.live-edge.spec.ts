@@ -107,34 +107,6 @@ describe('WebVideoControlsAdapter — goToLive (idea 10)', () => {
         expect(video.play).not.toHaveBeenCalled();
     });
 
-    // APK-MOBILE.md, 4.24: Android's player jumps nowhere in a channel.
-    it('opens again a channel no jump moves, and offers no jump in it', () => {
-        const toPresent = jest.fn();
-        let opens: (() => void) | null = toPresent;
-        const video = createLiveVideo({
-            currentTime: 40,
-            paused: true,
-            buffered: ranges([0, 72]),
-        });
-        adapter.attach(video, { isLive: () => true, toPresent: () => opens });
-
-        adapter.commands.goToLive?.(30);
-
-        expect(toPresent).toHaveBeenCalledTimes(1);
-        expect(video.currentTime).toBe(40);
-        expect(adapter.capabilities().liveBack).toBe(false);
-        expect(adapter.state().liveHeld).toBeUndefined();
-
-        // The page's own player has it again.
-        opens = null;
-        adapter.refresh();
-        expect(adapter.capabilities().liveBack).toBe(true);
-        expect(adapter.state().liveHeld).toBeDefined();
-        adapter.commands.goToLive?.(30);
-        expect(toPresent).toHaveBeenCalledTimes(1);
-        expect(video.currentTime).toBe(70);
-    });
-
     it('leaves a film alone', () => {
         const video = createLiveVideo({
             currentTime: 40,

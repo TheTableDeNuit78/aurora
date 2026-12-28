@@ -1,4 +1,3 @@
-import { PLAYED_BY_ANDROID } from '../phone-player/phone-video.model';
 import { measurePictureBars, type PictureStill } from './picture-bars';
 import { lightThrough, shadeStops } from './picture-drawn-over';
 import { readPictureBars } from './picture-enlarged';
@@ -618,30 +617,6 @@ describe('the bars of the picture that shows (idea 3)', () => {
         delete (window as { electron?: unknown }).electron;
         expect(await readPictureBars(shownFilm())).toBeNull();
         expect(photograph).not.toHaveBeenCalled();
-    });
-
-    it('in the phone app: a photo of its place too; of a film Android plays, of all of it', async () => {
-        const page = globalThis as { AuroraPhone?: unknown };
-        const video = shownFilm();
-        delete (window as { electron?: unknown }).electron;
-        page.AuroraPhone = { tell: jest.fn(), photograph };
-        try {
-            expectBars(await readPictureBars(video), WHOLE_239);
-            // The element under it is empty, and even enlarged all of it is there.
-            own = stillOf({}, () => 0);
-            PLAYED_BY_ANDROID.add(video);
-            video.dataset['pictureFormat'] = 'zoom';
-            expectBars(await readPictureBars(video), WHOLE_239);
-            expect(photograph.mock.calls).toEqual([
-                [{ left: 0, top: 0.125, right: 1, bottom: 0.875 }],
-                [],
-            ]);
-            // An app older than the page takes none.
-            page.AuroraPhone = { tell: jest.fn() };
-            expect(await readPictureBars(video)).toBeNull();
-        } finally {
-            delete page.AuroraPhone;
-        }
     });
 
     it('reads past the lines the film’s own subtitles show', async () => {

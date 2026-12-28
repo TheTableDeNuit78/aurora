@@ -634,14 +634,13 @@ describe('subtitlePicturePlace — a subtitle that is a picture (idea 17)', () =
         height: number,
         ratio: number,
         fit = 'contain',
-        cut = 0,
-        sides = 0
+        cut = 0
     ): FilmView => ({
         room: { width, height },
         video: { left: 0, top: 0, width, height },
         ratio,
         fit,
-        cut: { height: cut, width: sides },
+        cut,
     });
 
     it.each<
@@ -675,12 +674,6 @@ describe('subtitlePicturePlace — a subtitle that is a picture (idea 17)', () =
             BLURAY,
             view(1280, 720, 16 / 9, 'cover', (1 - 16 / 9 / 2.39) / 2),
             [371.13, 648.3, 537.75, 71.7],
-        ],
-        [
-            'as enlarged as a film without the bars on its sides',
-            BLURAY,
-            view(960, 540, 16 / 9, 'cover', 0, 0.125),
-            [280, 486.67, 400, 53.33],
         ],
         [
             'as stretched as the film',

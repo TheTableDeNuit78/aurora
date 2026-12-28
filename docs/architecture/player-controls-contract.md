@@ -47,12 +47,10 @@ button or status line in the shared controls names a recording.
 ## Diagnostics And Recovery Ownership Boundary
 
 The diagnostic panel publishes a bubbling `iptvnator:playback-issue` DOM event
-after rendering each issue: its bounded `code`, and what the phone app needs to
-hand the video to another player (the `url`, the `title`, and `startTime`, the
-second « Réessayer » starts again from, 0 for a channel). The `url` carries the
-account's password: nothing may log this event. Both shells use format/decode
-codes for their offer of another app without treating network failures as
-unsupported media.
+after rendering each issue, with only its bounded `code` in the detail. It contains
+no stream URL or provider credentials; the TV
+shell uses format/decode codes for its offer of another app without treating
+network failures as unsupported media.
 Delayed native media errors retain the media element, source and load-attempt
 identity. Removal, replacement, a changed source or another `loadstart` discards
 that error before it can offer recovery for a newer playback attempt.

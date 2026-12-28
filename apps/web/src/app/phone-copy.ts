@@ -1,12 +1,13 @@
-import { PHONE_TMDB_BASE, phoneApp } from '@iptvnator/shared/interfaces';
-import { askPhoneApp } from './phone-ask';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 
 /** Written with each copy: the databases there were. Gone, so is the rest. */
 const MARK_KEY = 'aurora.copied';
-/** Asked for again: the provider's catalog (`pwa-catalog-cache.ts`), TMDB's sheets. */
-const LEFT_OUT = ['aurora-catalog', PHONE_TMDB_BASE];
+/** The provider's catalog (`pwa-catalog-cache.ts`): downloaded again. */
+const LEFT_OUT = ['aurora-catalog'];
 /** What one message to the app carries (`TvShellBridge.MAX_LENGTH`). */
 const ROOM = 4_000_000;
+/** The page never waits longer for the app's file. */
+const ANSWER_LIMIT_MS = 3000;
 const DATE_KEY = '$date';
 
 interface CopiedStore {
@@ -81,9 +82,29 @@ function markIn(storage: Storage): string[] | null {
 }
 
 /** The app's copy, or null: none was ever made. No answer is a failure. */
-async function askForCopy(page: Window): Promise<PageCopy | null> {
-    const copy = await askPhoneApp(page, 'copy', 'askCopy');
-    return copy === null ? null : JSON.parse(copy as string, read);
+function askForCopy(page: Window): Promise<PageCopy | null> {
+    return new Promise((resolve, reject) => {
+        const end = () => {
+            clearTimeout(late);
+            page.removeEventListener('aurora:app', heard);
+        };
+        const heard = (event: Event) => {
+            const { order, args } = (event as CustomEvent).detail;
+            if (order !== 'copy') return;
+            end();
+            try {
+                resolve(args[0] === null ? null : JSON.parse(args[0], read));
+            } catch (error) {
+                reject(error);
+            }
+        };
+        const late = setTimeout(() => {
+            end();
+            reject(new Error('The phone app gave no copy.'));
+        }, ANSWER_LIMIT_MS);
+        page.addEventListener('aurora:app', heard);
+        phoneApp()?.tell('askCopy');
+    });
 }
 
 /** Only what is gone: what the page still has is newer. Whether any was. */
