@@ -40,7 +40,7 @@ import {
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
-import { drawnCardPoster, GridPosterArtwork } from './grid-poster-artwork';
+import { GridPosterArtwork, tmdbPosterOf } from './grid-poster-artwork';
 import {
     createGridCardLabelReader,
     gridCardBadge,
@@ -435,13 +435,10 @@ export class GridListComponent {
      * address.
      */
     protected readonly shownPoster = (item: GridListItem) =>
-        drawnCardPoster(
-            this.artwork,
-            this.tmdbPosters,
-            item,
-            this.type(),
+        this.artwork.shown(
             this.resolvePoster(item),
-            this.usesArtworkPlaceholder()
+            this.usesArtworkPlaceholder(),
+            () => tmdbPosterOf(this.tmdbPosters, item, this.type())
         );
     protected readonly hasActiveSearch = computed(
         () => (this.searchTerm() ?? '').trim().length > 0

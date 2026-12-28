@@ -525,11 +525,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             };
             const OPENED = { ok: true, token: 'tok', url: RELAY };
             const START = 40;
-            const page = globalThis as { AuroraPhone?: unknown };
-
-            afterEach(() => {
-                delete page.AuroraPhone;
-            });
 
             async function replays(
                 answer: object | null = OPENED,
@@ -537,9 +532,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             ) {
                 const test = await opens(answer, sound, () => {
                     const played = playLive(REPLAY, false);
-                    const { componentRef, nativeElement } = played.fixture;
-                    // The only box Android's picture shows through (4.19).
-                    nativeElement.classList.add('player-shell--phone');
+                    const { componentRef } = played.fixture;
                     componentRef.setInput('startTime', () => START);
                     componentRef.setInput('timelineSegments', [
                         { startSeconds: 0, endSeconds: 3_600, title: null },
@@ -650,29 +643,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
                 });
                 expect(engine.destroy).not.toHaveBeenCalled();
                 expect(source()).toBeNull();
-                expect(addresses()).toEqual([REPLAY.url]);
-                expect(issues).toEqual([]);
-            });
-
-            // APK-MOBILE.md, 4.78: no relay there, but Android's own player.
-            it('goes to Android’s player in the phone app, its connection over; the next time, at once', async () => {
-                const tell = jest.fn();
-                page.AuroraPhone = { tell, player: true };
-                const { component, engine, issues } = await replays(null);
-                const opened = () =>
-                    tell.mock.calls
-                        .map(([, order, film], call) => ({ order, film, call }))
-                        .filter(({ order }) => order === 'open');
-                const places = () =>
-                    opened().map(({ film }) => [film.url, film.at]);
-                expect(places()).toEqual([[REPLAY.url, START]]);
-                expect(engine.destroy.mock.invocationCallOrder[0]).toBeLessThan(
-                    tell.mock.invocationCallOrder[opened()[0].call]
-                );
-
-                component.playChannel(REPLAY);
-                await settle();
-                expect(places().slice(1)).toEqual([[REPLAY.url, START]]);
                 expect(addresses()).toEqual([REPLAY.url]);
                 expect(issues).toEqual([]);
             });

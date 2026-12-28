@@ -268,25 +268,6 @@ describe('retryable activity disable transition', () => {
         }
     );
 
-    // The mobile app, 4.52: it goes by no PC any more.
-    it('copies the shared progress on the phone once the app left its PC, and asks it nothing', async () => {
-        const f = fixture();
-        f.recover();
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            await prepareSourceConnection();
-            expect(activityEnabled()).toBe(true);
-            const { runtime } = f.makeRuntime();
-            await runtime.setEnabled(false);
-            expect(runtime.enabled()).toBe(false);
-        } finally {
-            delete app.AuroraPhone;
-        }
-        expect(f.rows().map((row) => row.positionSeconds)).toEqual([55]);
-        expect(f.request).not.toHaveBeenCalled();
-    });
-
     it('retries a failed repair without replaying completed history over later local data', async () => {
         const f = fixture();
         f.recover();

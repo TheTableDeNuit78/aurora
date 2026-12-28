@@ -6,7 +6,6 @@ import {
     type Signal,
 } from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import {
     FILM_RESTED,
     type FilmRested,
@@ -37,10 +36,9 @@ export interface WebPlayerCutReturns {
     readonly channelAwaited: Signal<boolean>;
     /**
      * 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: Aurora paused what plays (the PC
-     * locked or asleep, its window hidden), and he started nothing since; or
-     * the phone app is hidden (APK-MOBILE.md, 4.48). Whatever fails or comes
-     * back meanwhile starts nothing by itself: it would speak behind a locked
-     * PC, on the account's only place.
+     * locked or asleep, its window hidden), and he started nothing since.
+     * Whatever fails or comes back meanwhile starts nothing by itself: it
+     * would speak behind a locked PC, on the account's only place.
      */
     readonly hushed: () => boolean;
     take(issue: PlaybackDiagnostic): boolean;
@@ -55,38 +53,12 @@ export interface WebPlayerCutReturns {
     cancel(): void;
 }
 
-export type WebPlayerCutReturnsDeps = WebPlayerCutRestartDeps &
-    WebPlayerLiveReturnDeps & {
-        /** What the network's return starts, said late: it came unseen. */
-        readonly networkBack: () => void;
-    };
-
-/**
- * The phone app is hidden, or its screen off (`phone.js`). Android stops the
- * page's timers, not an answer on its way, nor the network's return: a film
- * started on it is paused at once, its connection open all the same.
- */
-function followPhoneApp(leave: () => void, back: () => void): () => void {
-    const onApp = (event: Event) => {
-        if ((event as CustomEvent).detail?.order === 'back') back();
-    };
-    window.addEventListener('aurora:leave', leave);
-    window.addEventListener('aurora:app', onApp);
-    return () => {
-        window.removeEventListener('aurora:leave', leave);
-        window.removeEventListener('aurora:app', onApp);
-    };
-}
-
 /** Called where the view is built: it holds an `effect`. */
 export function createWebPlayerCutReturns(
-    deps: WebPlayerCutReturnsDeps
+    deps: WebPlayerCutRestartDeps & WebPlayerLiveReturnDeps
 ): WebPlayerCutReturns {
     let paused = false;
-    // The phone app is hidden: a film it was opening may still say « play ».
-    let away = false;
-    let networkMissed = false;
-    const hushed = () => paused || away;
+    const hushed = () => paused;
     const film = new WebPlayerCutRestart(deps, hushed);
     const channel = new WebPlayerLiveReturn(deps, hushed);
     const channelAwaited = computed(() => channel.phase() === 'waiting');
@@ -100,25 +72,12 @@ export function createWebPlayerCutReturns(
     effect(() => {
         if (!reconnecting()) dropHeldPictureInPicture();
     });
-    const unsubscribe = phoneApp()
-        ? followPhoneApp(
-              () => {
-                  away = true;
-                  // « Compte plein » goes on asking once in sight again.
-                  if (!film.accountFull()) film.appPaused();
-                  if (!channel.accountFull()) channel.appPaused();
-              },
-              () => {
-                  away = false;
-                  if (networkMissed) deps.networkBack();
-              }
-          )
-        : window.electron?.onWindowHiddenToTray?.(() => {
-              // First: the failure they may show starts nothing either.
-              paused = true;
-              film.appPaused();
-              channel.appPaused();
-          });
+    const unsubscribe = window.electron?.onWindowHiddenToTray?.(() => {
+        // First: the failure they may show starts nothing either.
+        paused = true;
+        film.appPaused();
+        channel.appPaused();
+    });
     if (unsubscribe) inject(DestroyRef).onDestroy(unsubscribe);
     return {
         film,
@@ -131,11 +90,7 @@ export function createWebPlayerCutReturns(
         channelAwaited,
         hushed,
         take: (issue) => film.take(issue) || channel.take(issue),
-        online: () => {
-            // Said late, it is missed no more.
-            networkMissed = hushed();
-            return networkMissed || channel.online();
-        },
+        online: () => paused || channel.online(),
         resumed: () => {
             paused = false;
             film.resumed();

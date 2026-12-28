@@ -58,7 +58,7 @@ describe('UnifiedCollectionPage — the head of Favourites and the history on a 
             'utf8'
         );
         expect(component).toMatch(
-            /'\.\/unified-collection-page\.component\.scss',[^\]]*'\.\/unified-collection-page-phone\.scss',?\s*\]/
+            /'\.\/unified-collection-page\.component\.scss',\s*'\.\/unified-collection-page-phone\.scss',?\s*\]/
         );
         expect(css.trim().search(PHONE_MEDIA)).toBe(0);
         expect(css.trim().endsWith('}')).toBe(true);

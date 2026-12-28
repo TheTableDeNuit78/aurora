@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/search-ahead.ts b/libs/portal/xtream/data-access/src/lib/stores/features/search-ahead.ts
+index 9fdd00a..85f0a70 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/search-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/search-ahead.ts
+@@ -65,7 +65,7 @@ export class SearchAhead {
+         return (
+             asked !== null &&
+             asked.question === keyOf(question) &&
+-            Date.now() - asked.askedAt < SEARCH_AHEAD_KEPT_MS
++            Date.now() >= asked.askedAt
+         );
+     }
+ }

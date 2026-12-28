@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index 54efdfb..03976e2 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -270,7 +270,6 @@ export function withSearch() {
+                 searchAhead(playlistId: string, term: string): void {
+                     if (localStorage.getItem('f1-comme-avant')) return;
+                     if (
+-                        !runtime.supportsXtreamSqliteDataSource ||
+                         term.length < GLOBAL_SEARCH_MIN_LENGTH
+                     ) {
+                         return;

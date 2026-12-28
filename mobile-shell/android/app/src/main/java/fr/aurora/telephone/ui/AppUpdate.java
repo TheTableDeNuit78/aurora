@@ -185,12 +185,10 @@ final class AppUpdate extends PhonePart {
         }
         nextLookAt = now + LOOK_EVERY_MS;
         Context context = app.getApplicationContext();
-        // A page that does not open is repaired on any network.
-        boolean broken = app.errorShown();
         NET.execute(() -> {
             try {
                 SignedUpdate news = SignedUpdate.read(readNews(context), ownKey(context));
-                if (pages.wants(news) && (broken || !PhoneNetwork.heavyWaits(context))) {
+                if (pages.wants(news)) {
                     try (InputStream page = open(news.pageUrl)) {
                         pages.take(news, page);
                     }

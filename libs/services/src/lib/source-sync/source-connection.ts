@@ -1,5 +1,4 @@
 import {
-    phoneApp,
     SOURCE_SYNC_CAPABILITY,
     type SourceServerConnection,
     type ServerInstanceInfo,
@@ -10,14 +9,6 @@ export const DISABLED_KEY = 'iptvnator:source-server-disabled';
 const INCOMPATIBLE = 'SOURCE_SYNC.INCOMPATIBLE';
 const OFFLINE = 'SOURCE_SYNC.OFFLINE';
 let selected: SourceServerConnection | null = null;
-/**
- * The mobile app, 4.51 and 4.52 (Hugo, 23 Dec 2026 at 03:22: « Je ne veux
- * plus du tout que l'application mobile passe par le PC »): the PC the phone
- * app was linked to. Nothing is asked of it any more, but its name stays the
- * name of what the app keeps (its base, its favourites, its history): under
- * another one, the app would open empty.
- */
-let left: SourceServerConnection | null = null;
 let readFailed = false;
 let verificationEpoch = 0;
 
@@ -27,12 +18,9 @@ export function markSourceConnectionReadFailed(): void {
     readFailed = true;
 }
 export const sourceVerificationEpoch = () => verificationEpoch;
-export const leftSourceConnection = () => left;
-/** Whose local data this page reads: the linked server's, or the PC left. */
-export const sourceProfileId = () => (selected ?? left)?.instanceId;
 export const sourceProfileName = () =>
-    sourceProfileId()
-        ? `iptvnator-server:${sourceProfileId()}`
+    selected
+        ? `iptvnator-server:${selected.instanceId}`
         : readFailed
           ? 'iptvnator-recovery'
           : 'iptvnator';
@@ -125,32 +113,16 @@ export function assertSourceInstance(
     }
 }
 
-/** Unreadable, or a server that never answered: the app keeps its own base. */
-function readLeftConnection(): SourceServerConnection | null {
-    try {
-        const saved = localStorage.getItem(CONNECTION_KEY);
-        const pc = saved ? parseSourceConnection(saved) : null;
-        return pc && !pc.instanceId.startsWith('pending:') ? pc : null;
-    } catch {
-        return null;
-    }
-}
-
 /** Runs before Angular constructs storage or reads the source inventory. */
 export async function prepareSourceConnection(
     runtimeBackendUrl?: string
 ): Promise<void> {
     selected = null;
-    left = null;
     invalidateSourceVerification();
     readFailed = false;
     // The desktop app reads its own base: only a page its server serves (the
     // phone's) is linked to a server (C572 A).
     if (window.electron) return;
-    if (phoneApp()) {
-        left = readLeftConnection();
-        return;
-    }
     try {
         const saved = localStorage.getItem(CONNECTION_KEY);
         if (saved) {

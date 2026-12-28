@@ -9,10 +9,7 @@ import {
     TranslatePipe,
     TranslateService,
 } from '@ngx-translate/core';
-import {
-    CastCrewRowComponent,
-    TrailerDialogService,
-} from '@iptvnator/ui/components';
+import { CastCrewRowComponent } from '@iptvnator/ui/components';
 import { MockPipe } from 'ng-mocks';
 import type { M3uVodDetailComponent as M3uVodDetailComponentType } from './m3u-vod-detail.component';
 
@@ -356,41 +353,6 @@ describe('M3uVodDetailComponent', () => {
         expect(enriched.titleHint()).toBe('Dune');
         expect(enriched.language()).toBe('FR');
         expect(enriched.year()).toBe('2021');
-    });
-
-    // 3.57 (Hugo, 23 Dec 2026 at 13:46: « si on peut avoir un bouton bande
-    // annonce oui »): TMDB's trailer, else YouTube's search for it.
-    it('plays the trailer TMDB knows, or has it looked for', async () => {
-        const show = jest
-            .spyOn(TestBed.inject(TrailerDialogService), 'show')
-            .mockImplementation();
-        await create({ channel: channel({ name: 'FR - Dune (2021)' }) });
-        fixture.componentInstance.openTrailer();
-        expect(show).toHaveBeenLastCalledWith({
-            embedUrl: null,
-            title: 'Dune (2021)',
-            year: '',
-        });
-
-        enrichMovie.mockResolvedValue({
-            id: 42,
-            title: 'Dune',
-            release_date: '2021-09-15',
-            videos: {
-                results: [
-                    { site: 'YouTube', key: 'teaser1', type: 'Teaser' },
-                    { site: 'YouTube', key: 'trailer1', type: 'Trailer' },
-                ],
-            },
-        });
-        fixture.destroy();
-        await create({ channel: channel() });
-        fixture.componentInstance.openTrailer();
-        expect(show).toHaveBeenLastCalledWith({
-            embedUrl: 'https://www.youtube-nocookie.com/embed/trailer1',
-            title: 'Dune',
-            year: '2021',
-        });
     });
 
     it('keeps the provider presentation when TMDB has no match', async () => {
