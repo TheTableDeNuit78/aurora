@@ -297,8 +297,9 @@ describe('warmPlayerChunk', () => {
     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
     // de l'application est réduit »): Films, the Settings and the Downloads
     // read their code from the disk once clicked.
-    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), and
-    // the titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
+    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), the
+    // player, once too (5-FICHE-PREMIER-FILM-OUVERT-120MS-F5), and the titles
+    // of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
     it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
         const events = new Subject<unknown>();
         const scheduled: Array<() => void> = [];
@@ -306,6 +307,7 @@ describe('warmPlayerChunk', () => {
         const loaders = [async () => class {}];
         let loaded: () => void = () => undefined;
         let drawn: () => void = () => undefined;
+        let played: () => void = () => undefined;
         const xtream = {
             barPageLoaders: jest.fn(() => loaders),
             loadBarPages: jest.fn(
@@ -313,6 +315,9 @@ describe('warmPlayerChunk', () => {
             ),
             drawGridAhead: jest.fn(
                 (_: Injector) => new Promise<void>((done) => (drawn = done))
+            ),
+            drawPlayerAhead: jest.fn(
+                (_: Injector) => new Promise<void>((done) => (played = done))
             ),
             keepNewTitlesReady: jest.fn(),
         };
@@ -338,9 +343,14 @@ describe('warmPlayerChunk', () => {
         loaded();
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(xtream.drawGridAhead.mock.calls).toEqual([[injector]]);
-        expect(xtream.keepNewTitlesReady).not.toHaveBeenCalled();
+        expect(xtream.drawPlayerAhead).not.toHaveBeenCalled();
 
         drawn();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(xtream.drawPlayerAhead.mock.calls).toEqual([[injector]]);
+        expect(xtream.keepNewTitlesReady).not.toHaveBeenCalled();
+
+        played();
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(xtream.keepNewTitlesReady).toHaveBeenCalledTimes(1);
         expect(xtream.keepNewTitlesReady.mock.calls[0]).toEqual([injector]);

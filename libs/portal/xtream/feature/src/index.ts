@@ -6,6 +6,7 @@ export * from './lib/live-stream-layout/live-stream-layout.component';
 export {
     barPageLoaders,
     drawGridAhead,
+    drawPlayerAhead,
     keepNewTitlesReady,
     loadBarPages,
 } from './lib/load-bar-pages';
