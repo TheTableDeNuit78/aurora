@@ -1,30 +1,53 @@
 {
- "source": "c18e51e167c7d896e9ff97dcd12e61eaad91baae",
+ "source": "37d5b6604ce39b2bb02229d6e64094125a2c25eb",
  "lots": [
   "commit",
-  "grid-list.visible-items.spec.ts",
-  "e2e-diag.json"
+  "live-list-speed.test.cjs",
+  "son-blanc.json",
+  "liste-blanc.json"
  ],
- "base": "4a778fe772189e7dc66b022169a28734ebd1e4ea",
+ "base": "1b71df7dc29b13cea5602355159e7a7066462a62",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-liste.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 3
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts"
+   "tools/aurora-speed/live-list-speed.test.cjs"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-visible-items.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts"
+  "formes": [],
+  "mesures": [
+   {
+    "id": "son",
+    "banc": "tools/aurora-speed/audio-relay-speed.mts",
+    "cle": "*",
+    "avant": "rien",
+    "attendu": "égal",
+    "fois": 7,
+    "tours": 5,
+    "dit": "à blanc"
+   }
   ]
  }
 }
