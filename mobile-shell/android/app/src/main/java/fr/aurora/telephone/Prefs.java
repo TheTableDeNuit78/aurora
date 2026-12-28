@@ -63,12 +63,9 @@ public class Prefs {
         prefs.edit().putBoolean(KEY_SMALL_WINDOW, value).apply();
     }
 
-    /**
-     * What is heavy and can wait does, on a network paid by the gigabyte (PhoneNetwork.heavyWaits). Off until he
-     * asks (C729, Hugo, 28 Dec 2026 at 15:11: « EN 4g ou 5[G] FAIRE comme le wifi »).
-     */
+    /** What is heavy and can wait does, on a network paid by the gigabyte (PhoneNetwork.heavyWaits). */
     public boolean wifiOnly() {
-        return prefs.getBoolean(KEY_WIFI_ONLY, false);
+        return prefs.getBoolean(KEY_WIFI_ONLY, true);
     }
 
     public void setWifiOnly(boolean value) {

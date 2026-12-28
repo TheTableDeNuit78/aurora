@@ -1,5 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../../../styles/catalog-toolbar' as toolbar;
+@use '../../../../styles/touch-zone';
+@use '../player-controls/phone-notch' as notch;
 @use '../player-controls/player-palette' as palette;
 // Global styles on purpose (ViewEncapsulation.None): the host page's list is
 // stamped into the panel body through an ng-template, so its nodes carry the
@@ -262,6 +264,12 @@
     .fullscreen-channel-panel__hot-zone {
         width: 48px;
     }
+
+    // 48px under the finger, up to the field's end: the close button's own
+    // begins there.
+    .fullscreen-channel-panel__search-clear {
+        @include touch-zone.sides(-11px -6px -11px -16px);
+    }
 }
 
 @container (max-width: 560px) {
@@ -270,6 +278,20 @@
         bottom: 8px;
         left: 8px;
         width: calc(100% - 52px);
+    }
+}
+
+// A phone's lock stands over all the player draws in full screen
+// (`_player-lock.scss`): held upright, on this list's own ✕. It makes way.
+.web-player-view:has(.fullscreen-channel-panel--open)
+    .player-shell__fullscreen-top {
+    visibility: hidden;
+}
+
+// A phone on its side: out of the camera's hole.
+@media (hover: none) and (pointer: coarse) and (max-height: 499px) {
+    .fullscreen-channel-panel {
+        left: notch.clear(left, 16px);
     }
 }
 
