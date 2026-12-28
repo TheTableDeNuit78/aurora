@@ -1,57 +1,33 @@
 {
- "source": "9fade8fb9e46e480b66271e67930dfaf45b2ba20",
+ "source": "ab86663e73c1ef865afacf15e253bf26ff0d9975",
  "lots": [
   "commit",
-  "grid-list.visible-items.spec.ts",
-  "e2e-tuiles.json"
+  "live-list-speed.test.cjs",
+  "liste-joue-ralenti.json"
  ],
- "base": "9b869775362b851f774c113eef0a117ae1578f89",
+ "base": "1b71df7dc29b13cea5602355159e7a7066462a62",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "id": "tuiles-300ms",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "patch": "tuiles-300ms.patch",
-   "nom": "les 300 ms remises : la grille attend le calme après chaque clic sur une catégorie",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
-    "de": 664,
-    "a": 690
-   }
+   "images": []
   },
   {
-   "id": "tuiles-une-image",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
-   "patch": "tuiles-une-image.patch",
-   "nom": "la grille dite une ou deux images plus tard : le programme n’est plus peint avec sa tuile",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
-    "de": 664,
-    "a": 690
-   }
+   "images": [],
+   "machine": 2
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts"
+   "tools/aurora-speed/live-list-speed.test.cjs"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts"
-  ]
+  "formes": []
  }
 }
