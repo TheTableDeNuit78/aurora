@@ -34,6 +34,8 @@ test('an accepted account past its date, as the old code tells it', async ({
         await expect(page.getByTestId('account-big')).toHaveText('Expired.', {
             timeout: 20000,
         });
+        // The page slides in: the first take (run 52209829823) was half way.
+        await page.waitForTimeout(2000);
         await page.screenshot({
             path: testInfo.outputPath('compte-avant-comptes.png'),
         });

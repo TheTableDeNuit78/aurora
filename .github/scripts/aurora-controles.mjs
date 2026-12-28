@@ -65,6 +65,16 @@ export const SUITES = [
         commande: 'node --test --test-reporter=tap "src/*.test.cjs"',
         connus: [],
     },
+    {
+        // Personne ne les jouait : l'un d'eux est resté rouge du 26 au 28 déc. 2026 (5-ESSAIS-DES-SONDES-JAMAIS-JOUES-F2). À blanc le
+        // temps de voir lesquels ne tiennent pas ici, sans notes/ ni .aurora : ce qui tombe se dit, et ne rougit aucun envoi.
+        nom: 'les essais des sondes de vitesse',
+        dossier: '.',
+        commande:
+            'node --test --test-concurrency=2 --test-reporter=tap "tools/aurora-speed/*.test.cjs" "tools/aurora-speed/*.test.mjs"',
+        connus: [],
+        aBlanc: true,
+    },
 ];
 
 // Ce que l'instantané ajoute au commit (instantane.sh). Le reste de .github viendrait du commit lui-même.
@@ -201,6 +211,7 @@ export function jouer(scripts, faire = lancer, dire = console.log, suites = SUIT
         })),
         ...suites.map((s) => ({
             nom: s.nom,
+            aBlanc: s.aBlanc === true,
             faire: () => {
                 const r = faire(s.commande, s.dossier);
                 return { sortie: r.sortie, ...juger(r, s.connus) };
@@ -208,21 +219,31 @@ export function jouer(scripts, faire = lancer, dire = console.log, suites = SUIT
         })),
     ];
     const rouges = [];
+    const aBlanc = [];
     for (const t of travaux) {
         const debut = Date.now();
         const { code, sortie, dit } = t.faire();
-        dire(`${code === 0 ? 'vert ' : 'ROUGE'} ${t.nom} (${Date.now() - debut} ms)${dit ? ` — ${dit}` : ''}`);
-        if (code === 0) continue;
+        const temps = `${Date.now() - debut} ms`;
+        dire(`${code === 0 ? 'vert ' : t.aBlanc ? 'À BLANC, tombe' : 'ROUGE'} ${t.nom} (${temps})${dit ? ` — ${dit}` : ''}`);
+        if (code === 0 && !t.aBlanc) continue;
+        const fin = sortie.trim().split('\n').slice(-25).join('\n') || `code ${code}, aucune sortie`;
+        if (t.aBlanc) {
+            // Vert ou non, il se dit : c'est ce verdict-là qu'on attend pour en faire un vrai contrôle
+            aBlanc.push(t.nom);
+            if (code !== 0) dire(sortie);
+            dire(annotation('notice', `À blanc ${t.nom}`, `${code === 0 ? 'vert' : 'tombe'} en ${temps}, ${dit}${code === 0 ? '' : `\n${fin}`}`.slice(0, 3500)));
+            continue;
+        }
         rouges.push(t.nom);
         dire(sortie);
-        const fin = sortie.trim().split('\n').slice(-25).join('\n') || `code ${code}, aucune sortie`;
         dire(annotation('error', `Contrôle ${t.nom}`, `${dit ? `${dit}\n` : ''}${fin}`.slice(0, 3500)));
     }
+    const juges = travaux.length - aBlanc.length;
     dire(
         annotation(
             'notice',
             'Contrôles',
-            `${travaux.length - rouges.length} vert(s) sur ${travaux.length}${absents.length ? ` ; absents : ${absents.join(', ')}` : ''}`
+            `${juges - rouges.length} vert(s) sur ${juges}${aBlanc.length ? ` ; à blanc : ${aBlanc.join(', ')}` : ''}${absents.length ? ` ; absents : ${absents.join(', ')}` : ''}`
         )
     );
     return rouges.length ? 1 : 0;
