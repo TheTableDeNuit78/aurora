@@ -505,16 +505,19 @@ test("a sheet's gestures that follow one another each find their button and thei
     assert.equal(auMilieu, true);
 });
 
-test('a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
+test('a category under the window, or a title the search found there: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
     // How far the column rises before it stops under the bar.
     const LIFT = 386;
-    const bring = async (at, { target = '.category-item', held } = {}) => {
+    const bring = async (
+        at,
+        { target = '.category-item', held, box = 'app-grid-list' } = {}
+    ) => {
         const { window } = new JSDOM(
-            '<nav><i class="category-item"></i></nav><app-grid-list style="overflow-y: auto"></app-grid-list>',
+            `<nav><i class="category-item"></i></nav><${box} class="box" style="overflow-y: auto"><a class="result"></a></${box}>`,
             { runScripts: 'outside-only', pretendToBeVisual: true }
         );
         window.innerHeight = 681;
-        const grid = window.document.querySelector('app-grid-list');
+        const grid = window.document.querySelector('.box');
         const column = window.document.querySelector('nav');
         Object.defineProperties(grid, {
             clientHeight: { value: 681 },
@@ -550,6 +553,9 @@ test('a category under the window: the page scrolls just enough and the column f
     assert.deepEqual(await bring(735, { held: true }), [false, 0, 0]);
     const absent = { target: '.category-group__head' };
     assert.deepEqual(await bring(735, absent), [false, 0, 0]);
+    // The search has no grid: twenty channels first, « nothing to touch » (28 Dec 2026).
+    const found = { target: '.result', box: 'section' };
+    assert.deepEqual(await bring(735, found), [true, 86, 0]);
 });
 
 test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not; a sheet is rested on and pressed before the click its time starts from', async () => {
@@ -583,8 +589,27 @@ test('a list changes by its own words, never by the showcase turning above it; i
         ['pointerdown', 300],
         ['click', 380],
     ]);
+    // The app keeps the list 150 ms for a series, until it knows three of the account's: the copied profile knows none, a user's does (28 Dec 2026, 181 ms).
+    const known = { ...list, vu: '.card', survole: true, connues: 4 };
+    const others = '<button>Dune</button>'.repeat(3);
+    const [series, few] = await Promise.all([
+        play(10, { ...known, sur: 'button', already: others }),
+        play(10, { ...known, sur: 'button' }),
+    ]);
+    assert.deepEqual(series.hand, [
+        ['pointerenter', 0],
+        ['pointerenter', 900],
+        ['pointerenter', 1800],
+        ['pointerenter', 4200],
+        ['pointerdown', 4500],
+        ['click', 4580],
+    ]);
+    assert.match(few.erreur, /il en faut trois/);
+    assert.deepEqual(few.hand, []);
+    const { connues } = TOUT.find((e) => e.geste === 'series-fiche-ouvrir');
+    assert.ok(connues >= 3);
     // Its time starts from the click, the hand's own not in it.
-    for (const { contenu } of [bare, sheet])
+    for (const { contenu } of [bare, sheet, series])
         assert.ok(contenu >= 40 && contenu < 100, `${contenu} ms`);
     const opened = TOUT.filter(
         ({ par, vu }) => !par && vu?.includes('.details__title')

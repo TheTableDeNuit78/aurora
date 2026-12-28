@@ -1,10 +1,10 @@
 {
- "source": "836169527fbd4fffc2d6dd496f6877a8b9ed1482",
+ "source": "1973a63ba2a83302020f20a58e81dd0866fcf39e",
  "lots": [
   "commit",
   "fausses.cjs"
  ],
- "base": "083c9555d086f8caa717e40df4bcb2d931a0e5d8",
+ "base": "a110b1679670262cbc62365ca4b6952d122c0c5f",
  "copie": null,
  "verts": [],
  "fausses": [],
@@ -201,6 +201,7 @@
   "formes": [
    "apps/electron-backend-e2e/src/aurora-account-clean.e2e.ts",
    "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts",
+   "apps/electron-backend-e2e/src/painted-text.helpers.ts",
    "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
    "apps/electron-backend-e2e/src/xtream-live-format.fixture.ts",
    "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
@@ -283,6 +284,12 @@
    "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts",
    "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts",
    "libs/ui/playback/src/index.ts",
    "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.util.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
@@ -370,10 +377,13 @@
    "tools/aurora-speed/chaine-ceilings-f5.json",
    "tools/aurora-speed/compte-clic-ceilings-f4.json",
    "tools/aurora-speed/compte-reprise-ceilings-f4.json",
+   "tools/aurora-speed/direct-guide-ceilings-f5.json",
    "tools/aurora-speed/fiches-ceilings-f4.json",
    "tools/aurora-speed/gestes-3-ceilings-f1.json",
    "tools/aurora-speed/gestes-5-ceilings-f1.json",
    "tools/aurora-speed/gestes-suite-3.cjs",
+   "tools/aurora-speed/lecture-ceilings-f4.json",
+   "tools/aurora-speed/live-playing-ceilings-f7.json",
    "tools/aurora-speed/main-folder.test.cjs",
    "tools/aurora-speed/measure-chaine.cjs",
    "tools/aurora-speed/measure-defile.test.cjs",
@@ -381,7 +391,8 @@
    "tools/aurora-speed/measure-gestes.test.cjs",
    "tools/aurora-speed/measure-listes.cjs",
    "tools/aurora-speed/places-ceilings-f4.json",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "tools/aurora-speed/run-speed-locks.test.cjs",
+   "tools/dependencies/mpegts-clock-restart.test.mjs"
   ]
  }
 }

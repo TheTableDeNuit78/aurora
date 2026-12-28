@@ -17,4 +17,7 @@ node "$HERE/../../apps/electron-backend/build-phone-worker.js"
 cp "$HERE/../../dist/apps/phone-worker/phone-base.worker.js" "$DEST"/
 # Service worker files are never served by the shell; drop them to keep the APK small.
 rm -f "$DEST"/ngsw-worker.js "$DEST"/ngsw.json "$DEST"/safety-worker.js "$DEST"/worker-basic.min.js
+# Every font comes twice, the .woff2 named first: the phone (Android 14 and newer) opens that one, and
+# never asks for the old .woff copy. 646 KB less; check-apk.mjs refuses an app whose font is missing.
+find "$DEST" -name '*.woff' -delete
 echo "PWA bundled into $DEST ($(du -sh "$DEST" | cut -f1), $(find "$DEST" -type f | wc -l) files)"

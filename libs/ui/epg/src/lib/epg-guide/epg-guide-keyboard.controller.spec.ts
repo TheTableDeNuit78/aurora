@@ -23,6 +23,7 @@ describe('EpgGuideKeyboardController', () => {
             rowCount: jest.fn(() => 5),
             blockCount: jest.fn((_row: number) => 3),
             activeRow: jest.fn(() => 2),
+            entryBlock: jest.fn((_row: number) => 0),
             isBlocked: jest.fn(() => false),
             isOwnedTarget: jest.fn((_target: EventTarget | null) => true),
             play: jest.fn(),
@@ -59,6 +60,24 @@ describe('EpgGuideKeyboardController', () => {
         expect(controller.focus()).toEqual({ row: 2, block: 1 });
         controller.handle(key('ArrowDown'));
         expect(controller.focus()).toEqual({ row: 3, block: null });
+
+        // Entered where the guide says (what is on screen), by either arrow,
+        // then one programme at a time.
+        host.entryBlock.mockReturnValue(1);
+        controller.handle(key('ArrowRight'));
+        expect(host.entryBlock).toHaveBeenLastCalledWith(3);
+        expect(controller.focus()).toEqual({ row: 3, block: 1 });
+        controller.handle(key('ArrowRight'));
+        expect(controller.focus()).toEqual({ row: 3, block: 2 });
+        controller.handle(key('ArrowDown'));
+        controller.handle(key('ArrowLeft'));
+        expect(controller.focus()).toEqual({ row: 4, block: 1 });
+        // No programme at all: the row keeps the focus.
+        host.blockCount.mockReturnValue(0);
+        host.entryBlock.mockReturnValue(-1);
+        controller.focus.set({ row: 4, block: null });
+        controller.handle(key('ArrowRight'));
+        expect(controller.focus()).toEqual({ row: 4, block: null });
     });
 
     it('plays the focused (or active) row on Enter and opens details with I', () => {

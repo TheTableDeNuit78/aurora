@@ -576,16 +576,29 @@ describe('the bars of the picture that shows (idea 3)', () => {
         expect(await asked).toBe('keep');
     });
 
-    it('waits 400 ms for a photo, no longer', async () => {
+    it('waits 400 ms for a photo, 1.5 s for one of a film Android plays, no longer', async () => {
         jest.useFakeTimers();
         photograph.mockReturnValue(new Promise(() => undefined));
-        const heard = jest.fn();
-        const asked = readPictureBars(shownFilm()).then(heard);
-        await jest.advanceTimersByTimeAsync(399);
-        expect(heard).not.toHaveBeenCalled();
-        await jest.advanceTimersByTimeAsync(1);
-        await asked;
-        expect(heard).toHaveBeenCalledWith(null);
+        const page = globalThis as { AuroraPhone?: unknown };
+        page.AuroraPhone = { tell: jest.fn(), photograph };
+        const byAndroid = shownFilm();
+        PLAYED_BY_ANDROID.add(byAndroid);
+        try {
+            for (const [video, patience] of [
+                [shownFilm(), 400],
+                [byAndroid, 1500],
+            ] as const) {
+                const heard = jest.fn();
+                const asked = readPictureBars(video).then(heard);
+                await jest.advanceTimersByTimeAsync(patience - 1);
+                expect(heard).not.toHaveBeenCalled();
+                await jest.advanceTimersByTimeAsync(1);
+                await asked;
+                expect(heard).toHaveBeenCalledWith(null);
+            }
+        } finally {
+            delete page.AuroraPhone;
+        }
     });
 
     it('believes no bars that leave the shape of no film', async () => {
