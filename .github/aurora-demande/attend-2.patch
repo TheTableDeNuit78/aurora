@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-first-rows.ts b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+index e155d9bb1..fea97c4db 100644
+--- a/libs/ui/components/src/lib/season-container/season-first-rows.ts
++++ b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+@@ -153,7 +153,7 @@ export function createSeasonFirstRows(list: {
+                     buildNow(built().length + Math.max(more, ROWS_AN_IMAGE));
+                 }
+             };
+-            const moves = held ? ['scroll', 'resize'] : [];
++            const moves = waiting ? ['scroll', 'resize'] : [];
+             for (const move of moves) {
+                 view.addEventListener(move, buildShown, {
+                     capture: true,

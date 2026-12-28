@@ -1,53 +1,380 @@
 {
- "source": "ec01d19e638cb0bcc2a157149edf60bbaf72b5d4",
+ "source": "cff1bdc2704e3d972d6d03f543e179b9fb0be7ad",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "fausses.cjs",
+  "fausses.cjs",
+  "ecran.json"
  ],
- "base": "bf36386d8d3e8aa46a96b663e787daf6c9cde433",
+ "base": "7dd2df1779b385aef86aad306c08e78db19cba38",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-place-grise-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-profils.png",
-    "sonde-details.png"
-   ]
+   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-place-grise-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-profils.png",
-    "sonde-details.png"
-   ]
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-place-grise-3.e2e.ts",
+   "e2e": "apps/web-e2e/src/inline-player-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-episode-start.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-continue-watching.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-profils.png",
-    "sonde-details.png"
-   ]
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-library-progress.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-captures-electron.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-finish.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-activation.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/episode-on-disk.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/keyboard-focus-ring.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/recent.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/season-watched-toggle.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/series-sheet-waiting-scroll.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-flat-series.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-playback-headers.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-preservation.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts"
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "repete-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "The player drawn once before the first film draws it with its controls, out of sight and of reach, with no film, and leaves nothing",
+    "dit": "la boîte à portée du clavier"
+   },
+   {
+    "id": "repete-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "The player drawn once before the first film draws it with its controls, out of sight and of reach, with no film, and leaves nothing",
+    "dit": "le lecteur jamais jeté"
+   },
+   {
+    "id": "repete-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "The player drawn once before the first film drops whatever goes wrong at moment 2, its box taken away",
+    "dit": "la boîte laissée après une erreur"
+   },
+   {
+    "id": "repete-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "The player drawn once before the first film drops whatever goes wrong at moment 3, its box taken away",
+    "dit": "une erreur qui remonte à l'appelant"
+   },
+   {
+    "id": "repete-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "The player drawn once before the first film stops as soon as his own player is there (app-html-video-player)",
+    "dit": "son lecteur oublié (la page le montre déjà)"
+   },
+   {
+    "id": "repete-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "The player drawn once before the first film leaves the page as soon as he clicks, before what he asked for",
+    "dit": "son clic laisse la boîte"
+   },
+   {
+    "id": "repete-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "The player drawn once before the first film leaves the page as soon as he clicks, before what he asked for",
+    "dit": "son clic n'arrête pas la suite"
+   },
+   {
+    "id": "repete-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "The player drawn once before the first film is asked for at rest on the PC and the phone, never on the TV",
+    "dit": "la télé oubliée"
+   },
+   {
+    "id": "repete-9",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "loads the code of the bar’s pages after the first screen, by their routes",
+    "dit": "l'appel ôté"
+   },
+   {
+    "id": "repete-10",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "loads the code of the bar’s pages after the first screen, by their routes",
+    "dit": "l'appel que la suite n'attend pas"
+   },
+   {
+    "id": "repete-11",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
+    ],
+    "tombe": "asks for nothing more once clicked, nor for an image beside a video",
+    "dit": "la vidéo de la répétition fait sauter une grande image"
+   },
+   {
+    "id": "repete-12",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
+    ],
+    "tombe": "never waits for the player drawn ahead, which plays nothing",
+    "dit": "la vidéo de la répétition retarde les lectures d’avance"
+   },
+   {
+    "id": "attend-1",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "keeps the others for after the first picture of the episode that starts, but those the window comes to show",
+    "dit": "l'ancien code : les autres lignes viennent pendant que l'image se charge"
+   },
+   {
+    "id": "attend-2",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "keeps the others for after the first picture of the episode that starts, but those the window comes to show",
+    "dit": "le défilement ne bâtit rien pendant l’attente"
+   },
+   {
+    "id": "attend-3",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "keeps the others for after the first picture of the episode that starts, but those the window comes to show",
+    "dit": "un défilement ne bâtit que ses lignes, une à une"
+   },
+   {
+    "id": "attend-4",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "keeps the others for after the first picture of the episode that starts, but those the window comes to show",
+    "dit": "un défilement sans rien à montrer bâtit toute la saison"
+   },
+   {
+    "id": "attend-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+    ],
+    "tombe": "never spins for a start that asks nothing: it plays in the same tick, its first picture awaited all the same",
+    "dit": "le départ n'attend aucune image"
+   },
+   {
+    "id": "attend-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+    ],
+    "tombe": "never spins for a start that asks nothing: it plays in the same tick, its first picture awaited all the same",
+    "dit": "l'image arrivée ne relâche rien"
+   },
+   {
+    "id": "attend-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+    ],
+    "tombe": "never spins for a start that asks nothing: it plays in the same tick, its first picture awaited all the same",
+    "dit": "l'image tardive de l'épisode d'avant relâche la liste"
+   },
+   {
+    "id": "attend-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+    ],
+    "tombe": "never spins for a start that asks nothing: it plays in the same tick, its first picture awaited all the same",
+    "dit": "l'échec ne relâche rien"
+   },
+   {
+    "id": "attend-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+    ],
+    "tombe": "never spins for a start that asks nothing: it plays in the same tick, its first picture awaited all the same",
+    "dit": "le lecteur fermé ne relâche rien"
+   },
+   {
+    "id": "attend-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+    ],
+    "tombe": "spins while the sheet asks; « Annuler » stops it",
+    "dit": "« Compte plein » demande : la liste n’attend pas encore"
+   },
+   {
+    "id": "attend-11",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
+    ],
+    "tombe": "spins the row of an episode waiting on « Compte plein », until its player shows the first picture",
+    "dit": "la marque part dès la réponse, sans attendre l’image"
+   },
+   {
+    "id": "attend-12",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
+    ],
+    "tombe": "spins the row of an episode waiting on « Compte plein », until its player shows the first picture",
+    "dit": "la marque ne part pas à la première image"
+   },
+   {
+    "id": "attend-13",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
+    ],
+    "tombe": "spins the row of an episode waiting on « Compte plein », until its player shows the first picture",
+    "dit": "la fiche ne le dit pas à la liste"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/index.ts",
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/load-bar-pages.ts",
+   "libs/portal/xtream/feature/src/lib/player-rehearsal.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-first-rows.ts",
+   "libs/ui/playback/src/index.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts"
+  ]
  }
 }

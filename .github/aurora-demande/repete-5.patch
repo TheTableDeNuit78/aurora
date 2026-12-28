@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+index d09d74c6e..8e1520dbd 100644
+--- a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+@@ -76,7 +76,7 @@ export async function rehearsePlayer(
+         ];
+         for (const step of steps) {
+             await idle();
+-            if (clicked || page.querySelector(HIS_PLAYER)) break;
++            if (clicked || page.querySelector(`${HIS_PLAYER}-x`)) break;
+             step();
+         }
+     } catch {

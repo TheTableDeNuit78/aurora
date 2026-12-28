@@ -293,7 +293,7 @@ describe('The player drawn once before the first film', () => {
         ]);
         for (const { box, onThePage } of steps.slice(1)) {
             expect(onThePage).toBe(true);
-            expect(box?.inert).toBe(true);
+            expect(box?.hasAttribute('inert')).toBe(true);
             expect(box?.getAttribute('aria-hidden')).toBe('true');
             expect(box?.style.visibility).toBe('hidden');
             expect(box?.style.position).toBe('fixed');

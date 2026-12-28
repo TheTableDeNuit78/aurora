@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+index d09d74c6e..a820ab4de 100644
+--- a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+@@ -53,7 +53,7 @@ export async function rehearsePlayer(
+     let clicked = false;
+     const clicks = injector.get(Router).events.subscribe((event) => {
+         if (event instanceof NavigationStart) {
+-            clicked = true;
++            clicked = false;
+             box.remove();
+         }
+     });

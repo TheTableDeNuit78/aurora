@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 231cc195b..1e364f61a 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -96,7 +96,6 @@ export async function drawPlayerAhead(
+     injector: Injector,
+     idle: () => Promise<void> = nextIdle
+ ): Promise<void> {
+-    if (document.documentElement.classList.contains('tv-shell')) return;
+     try {
+         const { rehearsePlayer } = await import('./player-rehearsal');
+         await rehearsePlayer(injector, idle);

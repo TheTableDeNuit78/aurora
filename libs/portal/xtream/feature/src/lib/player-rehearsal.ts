@@ -44,7 +44,7 @@ export async function rehearsePlayer(
     );
     const box = page.createElement('div');
     box.style.cssText = BOX;
-    box.inert = true;
+    box.setAttribute('inert', '');
     box.dataset['rehearsal'] = '';
     box.setAttribute('aria-hidden', 'true');
 

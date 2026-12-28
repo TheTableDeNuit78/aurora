@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+index d09d74c6e..2d0e003dc 100644
+--- a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+@@ -80,7 +80,7 @@ export async function rehearsePlayer(
+             step();
+         }
+     } catch {
+-        // Nobody waits for it.
++        throw new Error('remontée');
+     }
+     clicks.unsubscribe();
+     player?.destroy();

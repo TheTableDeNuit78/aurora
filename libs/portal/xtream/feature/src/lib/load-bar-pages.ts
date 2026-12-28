@@ -89,9 +89,6 @@ export async function drawGridAhead(injector: Injector): Promise<void> {
     } catch {
         // The click draws it as before.
     }
-    (globalThis as { __f4repeter?: unknown }).__f4repeter = (
-        idle: () => Promise<void>
-    ) => drawPlayerAhead(injector, idle);
 }
 
 /** Then the player, once too (`player-rehearsal.ts`); never on the TV. */

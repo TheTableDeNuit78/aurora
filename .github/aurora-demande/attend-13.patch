@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+index 35699b548..0662ef182 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+@@ -181,7 +181,6 @@
+                         inlinePlayback()?.contentInfo?.contentXtreamId ?? null
+                     "
+                     [startingEpisodeId]="startingEpisodeId()"
+-                    [pictureAwaited]="pictureAwaited()"
+                     [seasonDescriptions]="seasonDescriptions()"
+                     [seasonPosters]="seasonPosters()"
+                     [seasonWatchBatchRunning]="seasonWatchBatchRunning()"
