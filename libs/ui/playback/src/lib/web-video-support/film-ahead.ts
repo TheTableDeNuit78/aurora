@@ -95,7 +95,14 @@ export class FilmAhead {
     ): Promise<void> | void {
         const asked = this.ask(playback, stands);
         if (!asked) return draw();
-        return asked.gone.then(() => {
+        // UNE MESURE JETABLE (la 4, 28 déc. 2026) : jamais commitée.
+        const facon = (globalThis as { __f4facon?: string }).__f4facon;
+        if (facon === 'avant') return draw();
+        const partie =
+            facon === 'tour'
+                ? new Promise<void>((resolve) => setTimeout(resolve))
+                : asked.gone;
+        return partie.then(() => {
             if (stands()) return draw();
             if (this.asked === asked && !asked.stands()) this.giveBack();
         });
