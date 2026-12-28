@@ -81,7 +81,9 @@ script (`AuroraReopenSteps`, `AuroraReopenFilm`), refait ses pas elle-même, pui
 Android (`restoreState`), ils seraient autant de pages à relire : Retour serait lent, et couperait le film en petit. Tant qu'aucun
 doigt n'a touché la page, son moteur ne compte pas ces pas-là : elle répond pour eux (« stepsBehind », « stepBack »). Glissée hors
 des récentes, « Forcer l'arrêt », ou fermée deux fois de suite en moins d'une minute : l'Accueil. Trois fois : l'écran d'erreur,
-fait sans la page, qui offre de vider les images et de partager le rapport (`CrashScreen`).
+fait sans la page, qui offre de vider les images et de partager le rapport (`CrashScreen`). Les réglages changés, pas
+enregistrés, ne sont pas dans ce fichier : la page les garde elle-même (`settings-phone-draft.ts`, `localStorage`), et la page des
+Réglages suivante les remet, avec sa barre « Enregistrer » ou « Annuler ».
 
 **Pourquoi l'app s'est fermée se lit dans le diagnostic** (`Crashes`) : sa propre panne, écrite avant qu'Android la ferme (la
 date, la version, l'erreur, sans adresse ni compte), et la raison qu'Android garde de la dernière fermeture. Le rapport ne part
@@ -202,7 +204,7 @@ feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, auc
 page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
 compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé, et si les gros envois attendent (`waits`). Un VPN
 sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()` et `savesData()` (`phone-network.ts`),
-jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre les listes du
+jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; allumé d'origine) fait attendre les listes du
 catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
 demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
 

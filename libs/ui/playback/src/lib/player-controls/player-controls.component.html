@@ -62,6 +62,7 @@
         [class.player-controls__title--panel-open]="
             settings.isOpen() && layout.roomy()
         "
+        [style.--player-corner-buttons]="topChrome.cornerButtons()"
         data-test-id="player-controls-media-title"
     >
         <div class="player-controls__title-primary">
@@ -92,6 +93,21 @@
         (focusin)="chrome.onFocusIn($event)"
         (focusout)="chrome.onFocusOut($event)"
     >
+        <!-- 4.57: a phone's side list, in full screen; the PC has its left
+             edge and the C key. -->
+        @if (topChrome.sideList(); as list) {
+            <button
+                mat-icon-button
+                type="button"
+                class="player-controls__button"
+                data-test-id="player-controls-open-list"
+                (click)="list.open()"
+                [attr.aria-label]="list.labelKey | translate"
+                aria-haspopup="dialog"
+            >
+                <mat-icon svgIcon="format_list_bulleted" />
+            </button>
+        }
         <!-- Idea 34: the old player's « Chaîne précédente (⌫) » button,
              with the name of the channel it goes back to. -->
         @if (previousChannel(); as name) {

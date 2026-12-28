@@ -59,6 +59,12 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         gap: 4px;
     }
 
+    // In full screen the lock stands left of the corner's buttons, 44 px and
+    // 4 px apart like them (`_player-lock.scss`): the title stops before it.
+    :host-context(.player-shell--phone) .player-controls__title {
+        padding-right: calc(72px + 48px * var(--player-corner-buttons, 0));
+    }
+
     // Play: the PC's white round (lecteur.html:132 for its size).
     :host-context(.player-shell--phone) .player-controls__play {
         width: 56px;
@@ -132,6 +138,13 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     :host-context(.player-shell--phone) .player-controls__corner {
         top: notch.clear(top, 16px);
         right: notch.clear(right, 20px);
+    }
+
+    :host-context(.player-shell--phone) .player-controls__title {
+        padding-right: calc(
+            #{notch.clear(right, 20px)} + 52px + 48px *
+                var(--player-corner-buttons, 0)
+        );
     }
 
     // The dock's own edges (`player-controls.component.scss`), wide then

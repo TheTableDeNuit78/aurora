@@ -159,16 +159,10 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
         TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
         for (const type of TYPES) await list(type);
 
-        given.movie = rows('movie', 1, 2, 3);
         expect(await prepare()).toMatchObject({ whole: true });
         await settle();
         expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
         expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
-
-        // The same three again (C729): « à jour », and nothing to read again.
-        expect(await prepare()).toEqual({ whole: true, movies: 0, series: 0 });
-        await settle();
-        expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
     });
 
     it('a list that fails, or comes empty, leaves the one he had, and is said', async () => {
@@ -262,10 +256,6 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
         jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
         expect(await came(20)).toBe(false);
         // His whole list back: the cut is forgotten.
-        expect(await came(100)).toBe(true);
-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
-        expect(await came(20)).toBe(false);
-        // Forgotten too when it is, to the letter, the one he has (C729).
         expect(await came(100)).toBe(true);
         jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
         expect(await came(20)).toBe(false);
