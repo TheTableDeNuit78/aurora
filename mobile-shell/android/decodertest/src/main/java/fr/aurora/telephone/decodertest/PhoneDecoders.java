@@ -6,10 +6,8 @@ import android.media.MediaCodecInfo.CodecCapabilities;
 import android.media.MediaCodecInfo.CodecProfileLevel;
 import android.media.MediaCodecList;
 
-import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
-import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary;
 
@@ -114,18 +112,6 @@ final class PhoneDecoders {
     static boolean refuses(Format picture) {
         return onTenBits(picture)
             && picture(new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos(), H264_10) == Who.NOBODY;
-    }
-
-    /** What a film has of this kind, when nothing here decodes any of it; null: one of them is read, or it has none. */
-    static Format unread(Tracks tracks, @C.TrackType int type) {
-        Format unread = null;
-        for (Tracks.Group group : tracks.getGroups()) {
-            if (group.getType() != type) continue;
-            Format format = group.getTrackFormat(0);
-            if (group.isSupported(/* allowExceedsCapabilities= */ true) && !refuses(format)) return null;
-            if (unread == null) unread = format;
-        }
-        return unread;
     }
 
     private static boolean onTenBits(Format picture) {

@@ -1,17 +1,15 @@
 {
- "source": "e4e67622ca7c33c101ce79c8f682afe24fdb0af5",
+ "source": "a83e5b0f8699d7cd2bbb3a40ad9adef778934634",
  "lots": [
   "commit",
-  "masquees-vitesse.json"
+  "vitesse.json"
  ],
- "base": "7c8f40d58eaeec1dd4d52c48596d78cf863d4324",
+ "base": "e043c9d908be8c3d3d008f0fc7ab17e84399348a",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
    "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
    "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
    "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
@@ -25,31 +23,7 @@
   ],
   "fausses": [
    {
-    "id": "masquees-vitesse-1",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "signs in, reads with the password, and gives it all to the import",
-    "dit": "le téléphone ne prend pas les titres masqués"
-   },
-   {
-    "id": "masquees-vitesse-2",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts"
-    ],
-    "tombe": "reads the list again once a new PC took it from its backup",
-    "dit": "une chaîne masquée ailleurs se jette"
-   },
-   {
-    "id": "masquees-vitesse-3",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts"
-    ],
-    "tombe": "reads the list again once a new PC took it from its backup",
-    "dit": "la liste arrivée ne se voit qu’à l’ouverture d’après"
-   },
-   {
-    "id": "masquees-vitesse-4",
+    "id": "vitesse-1",
     "specs": [
      "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
@@ -57,7 +31,7 @@
     "dit": "tout évènement ralentit une chaîne"
    },
    {
-    "id": "masquees-vitesse-5",
+    "id": "vitesse-2",
     "specs": [
      "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
@@ -65,7 +39,7 @@
     "dit": "une chaîne plus lente repart à 1x"
    },
    {
-    "id": "masquees-vitesse-6",
+    "id": "vitesse-3",
     "specs": [
      "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
@@ -73,7 +47,7 @@
     "dit": "un saut remet la vitesse à 1x"
    },
    {
-    "id": "masquees-vitesse-7",
+    "id": "vitesse-4",
     "specs": [
      "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
@@ -81,7 +55,7 @@
     "dit": "un film qui attend repart à 1x"
    },
    {
-    "id": "masquees-vitesse-8",
+    "id": "vitesse-5",
     "specs": [
      "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
@@ -89,7 +63,7 @@
     "dit": "vide, la chaîne repart aussi vite"
    },
    {
-    "id": "masquees-vitesse-9",
+    "id": "vitesse-6",
     "specs": [
      "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
     ],
@@ -97,7 +71,7 @@
     "dit": "la vitesse d’une chaîne se garde"
    },
    {
-    "id": "masquees-vitesse-10",
+    "id": "vitesse-7",
     "specs": [
      "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
     ],
