@@ -3,6 +3,7 @@ import {
     firstPieceTold,
     type ListedSound,
     listedSound,
+    streamTableTold,
 } from './html-video-list-sound';
 import {
     AAC,
@@ -54,6 +55,40 @@ describe('the sound of a list, by the table of its first piece', () => {
         ['a teletext', [[0x06, 0x56, 1, 0]], HEARD],
     ])('%s', (_, sounds, told) => {
         expect(listedSound(piece(H264, ...sounds))).toEqual(told);
+    });
+
+    // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: neither hls.js nor mpegts.js says a
+    // word of a picture it does not know: black, the sound alone.
+    it.each<[string, readonly [TableStream, ...TableStream[]], boolean]>([
+        ['MPEG-1', [[0x01], [0x03]], true],
+        ['MPEG-2', [[0x02], [0x03]], true],
+        ['MPEG-2, its sound in Dolby', [[0x02], DVB_EAC3], true],
+        ['MPEG-4 part 2', [[0x10], AAC], true],
+        ['MPEG-2 next to H.264', [[0x02], H264, AAC], false],
+        ['HEVC', [[0x24], AAC], false],
+        ['a radio', [AAC], false],
+    ])('an old picture is the relay’s to convert: %s', (_, streams, old) => {
+        const told = listedSound(piece(...streams));
+        expect(told?.oldPicture ?? false).toBe(old);
+        if (old) expect(told).toMatchObject({ relayed: true, black: true });
+    });
+
+    it('is told of a `.ts` as soon as its bytes bring it, once; none waited for past a second', () => {
+        const tell = jest.fn<void, [ListedSound]>();
+        const read = streamTableTold(tell);
+        const bytes = piece([0x02], AAC);
+        expect(read(bytes.subarray(0, 100))).toBe(false);
+        expect(read(bytes.subarray(100, 300))).toBe(false);
+        expect(tell).not.toHaveBeenCalled();
+        expect(read(bytes.subarray(300))).toBe(true);
+        expect(tell.mock.calls).toEqual([
+            [expect.objectContaining({ oldPicture: true })],
+        ]);
+
+        const other = streamTableTold(tell);
+        const half = new Uint8Array(600_000);
+        expect([other(half), other(half)]).toEqual([false, true]);
+        expect(tell).toHaveBeenCalledTimes(1);
     });
 
     it('is found past other packets, bytes lost at its start, and adaptation fields', () => {

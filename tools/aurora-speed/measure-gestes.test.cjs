@@ -83,6 +83,7 @@ function ownClock(window) {
  * of which makes the page lay itself out once more;
  * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
  * `slow` ms, as the layout of a change does.
+ * `rested`: how long the pointer was on the tab when the click came, null if it never came over it.
  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
  * A picture of `later` marked `data-loads` is there 20 ms after it comes: asked for 60 ms after the click, received at 290.
  * `hand`: what the mouse did, each with its ms since the first.
@@ -116,6 +117,7 @@ async function play(
         let forced = 0;
         let early = false;
         let clicked = 0;
+        let over = null;
         let came = 0;
         let dirty = false;
         const hand = [];
@@ -173,6 +175,12 @@ async function play(
             const { visibility, display, opacity } = style(element);
             return { visibility, display, opacity: opacity || '1' };
         };
+        window.document
+            .getElementById('films')
+            .addEventListener(
+                'pointerenter',
+                () => (over = window.performance.now())
+            );
         window.document.getElementById('films').onclick = () =>
             window.setTimeout(() => {
                 const card = window.document.createElement('div');
@@ -217,6 +225,7 @@ async function play(
             early,
             forced,
             came,
+            rested: over === null ? null : clicked - over,
             hand: hand.map(([type, at]) => [type, at - hand[0][1]]),
         };
     } finally {
@@ -284,6 +293,16 @@ test('an effect lower than the window is timed when the gesture says so, never a
     }
     for (const [where, played] of Object.entries(never))
         assert.match((await played).erreur ?? '', /jamais venu/, where);
+
+    // A button the app prepares as soon as the pointer comes: the pointer rests on it first, and only the click starts the time.
+    const { contenu: bare, rested: neverOver } = await come.inside;
+    const { contenu, rested } = await play(300, { pose: 200 });
+    assert.deepEqual([neverOver, rested], [null, 200]);
+    assert.ok(Math.abs(contenu - bare) <= 16, `${contenu} ms, ${bare} bare`);
+    const start = require('./gestes-suite-3.cjs').find(
+        (e) => e.geste === 'serveur-demarrer'
+    );
+    assert.equal(start.pose, 200);
 
     // The seeded M3U list, sorted by name either way, shows other channels first: a gesture that changes nothing never comes.
     const names = require('./gestures-f6/semer.cjs')

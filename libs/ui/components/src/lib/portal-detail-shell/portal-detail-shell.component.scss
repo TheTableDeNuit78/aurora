@@ -101,6 +101,44 @@
     }
 }
 
+// 5-FICHE-REPRENDRE-UNE-SERIE-283MS-ANIMATIONS-F6: under a season of 300
+// episodes each frame of that fold moved every row by a fraction of a pixel,
+// and the browser walked them all again while the video loaded: 66 to 99 ms
+// of the first picture (GitHub run 52216554314). The hero now loses whole
+// steps — 4px, whole on the screen at Windows' 125, 150 and 175 % too — so
+// what follows keeps its own fraction of a pixel, and the rows, in a frame of
+// their own (`translate(0)`, no layer), move as one box. Open, its height is
+// `auto` to the pixel. Without `calc-size` (Firefox, Safari), the fold above.
+@property --shell-hero-open {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 1;
+}
+
+@supports #{'(height: calc-size(auto, size))'} {
+    .shell__hero {
+        height: #{'calc-size(auto, size - round(up, size * (1 - var(--shell-hero-open)), 4px))'};
+        overflow: clip;
+        transition:
+            --shell-hero-open 300ms ease,
+            opacity 250ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
+
+        &--collapsed {
+            --shell-hero-open: 0;
+            grid-template-rows: 1fr;
+            transition:
+                --shell-hero-open 300ms ease,
+                opacity 250ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms,
+                visibility 0s linear 300ms;
+        }
+    }
+}
+
+.shell__episodes,
+.shell__extras {
+    transform: translate(0);
+}
+
 // 3R-FICHE-DEFILE: one pixel at the top of the hero's clear zone, where the
 // title and the summary start (`--detail-under-bar` is the bar and the Back
 // pill it clears). While it is below the bar's foot only the image is under
