@@ -8,6 +8,10 @@ import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import { EpgGuideFocus } from './epg-guide-keyboard.controller';
 import { EPG_GUIDE_ROW_BUFFER } from './epg-guide-layout.util';
 import {
+    persistEpgGuideSize,
+    restoreEpgGuideSize,
+} from './epg-guide-preferences';
+import {
     drawGuideRows,
     guideBlockRevealScrollLeft,
     guideListAt,
@@ -73,6 +77,8 @@ export class EpgGuideViewportController {
     private lanePx = 0;
     /** The list's height when it left the page. */
     private size = 0;
+    /** The first row it waits with, off the page. */
+    private restingStart = -1;
     /** Its first view (`follow`). */
     private arrive: () => void = () => undefined;
     private readonly slide = new EpgGuideSlide(() => this.host);
@@ -91,6 +97,10 @@ export class EpgGuideViewportController {
             if (!viewport) return;
             untracked(() => {
                 this.watch(viewport, destroyRef);
+                if (this.away) {
+                    this.holdResting(viewport, destroyRef);
+                    return;
+                }
                 this.expectFirstRows(viewport.elementRef.nativeElement);
                 const held = this.holdNearRows();
                 this.whenRowsRendered(viewport, destroyRef, () =>
@@ -101,6 +111,26 @@ export class EpgGuideViewportController {
                 );
             });
         });
+    }
+
+    /**
+     * 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: off the page the CDK reads an offset of
+     * 0. It takes the top rows as it starts, and again at its first frame:
+     * each time, before they are drawn, back to those the guide opens on.
+     */
+    private holdResting(
+        viewport: CdkVirtualScrollViewport,
+        destroyRef: DestroyRef
+    ): void {
+        viewport.renderedRangeStream
+            .pipe(
+                filter(
+                    ({ start, end }) =>
+                        this.away && end > start && start !== this.restingStart
+                ),
+                takeUntilDestroyed(destroyRef)
+            )
+            .subscribe(() => queueMicrotask(() => this.drawResting()));
     }
 
     /**
@@ -177,6 +207,21 @@ export class EpgGuideViewportController {
     }
 
     /**
+     * 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: built off the page, before its first
+     * opening, at the size it last closed with: a lane one pixel off moves
+     * every programme at the click. Never opened, the window's stands.
+     */
+    bornAway(): void {
+        this.away = true;
+        const last = restoreEpgGuideSize();
+        this.size = last?.listPx ?? window.innerHeight;
+        this.lanePx =
+            last?.lanePx ??
+            Math.max(0, window.innerWidth - this.host.channelColumnPx());
+        this.host.setLaneWidth(this.lanePx);
+    }
+
+    /**
      * 5-GUIDE-ROUVRIR-PLEIN-F5: the guide left the page and stays built. It
      * waits where it would open, with the rows on screen there and no other:
      * each one costs its styles and its place when it comes back. Its last
@@ -188,7 +233,11 @@ export class EpgGuideViewportController {
         this.pendingFocus = null;
         this.nearRowsDue?.();
         this.nearRowsDue = null;
-        this.size = this.host.viewport()?.getViewportSize() ?? 0;
+        const listPx = this.host.viewport()?.getViewportSize();
+        if (listPx) {
+            this.size = listPx;
+            persistEpgGuideSize({ lanePx: this.lanePx, listPx });
+        }
         this.expectNow(this.lanePx + this.host.channelColumnPx());
         // After the render: with another list, the CDK draws from the offset
         // it reads, which is 0 there. Its buffers stay: changed, they would
@@ -201,7 +250,9 @@ export class EpgGuideViewportController {
         const viewport = this.host.viewport();
         if (!this.away || !viewport || !this.size) return;
         const { range } = guideListAt(this.host, this.openingTop(), this.size);
+        this.restingStart = range.start;
         drawGuideRows(viewport, range, this.host.rowHeightPx());
+        this.host.programs.showAtRest(this.rowsWanted());
     }
 
     /** Back on the page: its first view, as after a new guide's first rows. */

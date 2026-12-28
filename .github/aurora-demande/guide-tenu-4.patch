@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -126,7 +126,7 @@ export class EpgGuideViewportController {
+             .pipe(
+                 filter(
+                     ({ start, end }) =>
+-                        this.away && end > start && start !== this.restingStart
++                        this.away && end > start && this.restingStart < 0
+                 ),
+                 takeUntilDestroyed(destroyRef)
+             )

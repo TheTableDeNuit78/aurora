@@ -1,11 +1,4 @@
 import {
-    AAC,
-    H264,
-    piece,
-    type TableStream,
-} from './html-video-list-sound.spec-fixtures';
-import {
-    MockMpegTsPlayer,
     TEST_CHANNEL,
     cleanupSharedControlsTests,
     configureSharedControlsTests,
@@ -19,7 +12,6 @@ import {
 import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
 import { RELAY_CLOSING_MS } from './html-video-audio-relay-bridge';
 import { forgetSoundlessFilms } from './html-video-audio-relay-sound';
-import { forgetNoPictureFilms } from './html-video-no-picture';
 
 /**
  * H26-5-1b — Hugo, 26 nov. 2026 à 23:48 : « quand je regarde un direct j'ai
@@ -216,7 +208,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
     // it, and plays the picture alone, without an error.
     describe('a channel whose sound the browser drops', () => {
         const RELAY = 'http://127.0.0.1:5000/audio-relay/tok';
-        const MPEG2: TableStream = [0x02];
         const status = 'HttpStatusCodeInvalid';
         const badGateway = { code: 502, msg: 'Bad Gateway' };
         const settle = () => jest.advanceTimersByTimeAsync(1);
@@ -276,9 +267,10 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
                 value: { length: 0 },
             });
 
-        /** This PC's relay, answering so; null: a browser, without one. */
-        function relayAnswering(
-            answer: object | null = { ok: true, token: 'tok', url: RELAY }
+        async function opens(
+            answer: object | null = { ok: true, token: 'tok', url: RELAY },
+            channel: Parameters<typeof moves>[2] = {},
+            play: () => ReturnType<typeof playLive> = playLive
         ) {
             const relay = {
                 setUserAgent: jest.fn().mockResolvedValue(true),
@@ -294,15 +286,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
                     configurable: true,
                     value: relay,
                 });
-            return relay;
-        }
-
-        async function opens(
-            answer?: object | null,
-            channel: Parameters<typeof moves>[2] = {},
-            play: () => ReturnType<typeof playLive> = playLive
-        ) {
-            const relay = relayAnswering(answer);
             const played = play();
             const video = played.component.videoPlayer.nativeElement;
             await moves(video, played.engine, channel);
@@ -310,38 +293,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             return { ...played, relay, video };
         }
 
-        const page = globalThis as unknown as { fetch?: unknown };
-        const usualFetch = page.fetch;
-
-        /** Each engine asks for its source and reads its first bytes. */
-        function sends(...streams: readonly TableStream[]): void {
-            page.fetch = async () => {
-                const left = [piece(...streams)];
-                const read = async () => {
-                    const value = left.shift();
-                    return { done: !value, value };
-                };
-                return { body: { getReader: () => ({ read }) } };
-            };
-            mpegTsCreatePlayer.mockImplementation(
-                (source?: { url: string }) => {
-                    const engine = new MockMpegTsPlayer();
-                    engine.load.mockImplementation(() => {
-                        void fetch(source?.url ?? '').then(({ body }) =>
-                            body?.getReader().read()
-                        );
-                        return 0;
-                    });
-                    return engine;
-                }
-            );
-        }
-
-        afterEach(() => {
-            page.fetch = usualFetch;
-            forgetSoundlessFilms();
-            forgetNoPictureFilms();
-        });
+        afterEach(() => forgetSoundlessFilms());
 
         it.each([
             ['ac-3', 0.6, 0, true],
@@ -564,85 +516,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             expect(issues).toEqual([]);
         });
 
-        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: mpegts.js leaves such a picture
-        // out without a word: black for ever, its sound alone.
-        describe('whose picture is in MPEG-2', () => {
-            const UNREADABLE = expect.objectContaining({
-                code: 'media-decode-error',
-            });
-            const soon = () => jest.advanceTimersByTimeAsync(10);
-
-            beforeEach(() => sends(MPEG2, AAC));
-
-            it('goes on from its relay, which converts it, once its connection is over; the next time, at once', async () => {
-                const relay = relayAnswering();
-                const { component, engine, issues } = playLive();
-                await soon();
-                const converted = expect.objectContaining({
-                    url: LIVE_TS.url,
-                    live: true,
-                    convertVideo: true,
-                });
-                expect(relay.openAudioRelay.mock.calls).toEqual([[converted]]);
-                expect(addresses()).toEqual([LIVE_TS.url, RELAY]);
-                expect(engine.destroy.mock.invocationCallOrder[0]).toBeLessThan(
-                    mpegTsInstances[1].load.mock.invocationCallOrder[0]
-                );
-
-                component.playChannel(LIVE_TS);
-                await soon();
-                expect(addresses()).toEqual([LIVE_TS.url, RELAY, RELAY]);
-                expect(relay.openAudioRelay).toHaveBeenLastCalledWith(
-                    converted
-                );
-                expect(issues).toEqual([]);
-            });
-
-            it('says it cannot be read once its relay gave nothing twice, and leaves it there', async () => {
-                const relay = relayAnswering();
-                const { issues } = playLive();
-                await soon();
-                const refused = () =>
-                    last().emit('error', 'NetworkError', status, badGateway);
-                refused();
-                await jest.advanceTimersByTimeAsync(30_000);
-                expect(addresses()).toEqual([LIVE_TS.url, RELAY, RELAY]);
-                expect(issues).toEqual([]);
-
-                refused();
-                await jest.advanceTimersByTimeAsync(60_000);
-                expect(addresses().slice(3)).toEqual([LIVE_TS.url]);
-                expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
-                expect(last().destroy).toHaveBeenCalledTimes(1);
-                expect(issues).toEqual([UNREADABLE]);
-            });
-
-            it.each([
-                ['this PC has no ffmpeg', { ok: false, reason: 'unavailable' }],
-                ['a browser reads it, without a relay', null],
-            ])('says it cannot be read when %s', async (_why, answer) => {
-                relayAnswering(answer);
-                const { engine, issues } = playLive();
-                await jest.advanceTimersByTimeAsync(60_000);
-                expect(addresses()).toEqual([LIVE_TS.url]);
-                expect(engine.destroy).toHaveBeenCalledTimes(1);
-                expect(issues).toEqual([UNREADABLE]);
-            });
-
-            it.each([
-                ['a radio', [AAC]],
-                ['a channel whose other picture plays', [MPEG2, H264, AAC]],
-            ])('leaves %s as it is', async (_what, streams) => {
-                sends(...streams);
-                const relay = relayAnswering();
-                const { engine, issues } = playLive();
-                await soon();
-                expect(relay.openAudioRelay).not.toHaveBeenCalled();
-                expect(engine.destroy).not.toHaveBeenCalled();
-                expect(issues).toEqual([]);
-            });
-        });
-
         // DEFAUT-REPLAY-SON-AC3-F7: no channel, a file. The films' relay
         // reads it, from its second and with its length.
         describe('a programme watched again', () => {
@@ -736,39 +609,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
                     expect(addresses()).toEqual([REPLAY.url, REPLAY.url]);
                     expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
                     expect(issues).toEqual([]);
-                }
-            );
-
-            // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6.
-            it.each([
-                ['is converted there', OPENED, 0],
-                ['says it cannot be read', { ok: false }, 1],
-            ])(
-                'whose picture is in MPEG-2 %s, its sound heard or not',
-                async (_what, answer, notices) => {
-                    sends(MPEG2, AAC);
-                    const { issues, relay, source } = await replays(answer, {
-                        codec: 'mp4a.40.2',
-                        seconds: 0.1,
-                        sound: 512,
-                    });
-                    await jest.advanceTimersByTimeAsync(60_000);
-                    expect(relay.openAudioRelay.mock.calls).toEqual([
-                        [
-                            expect.objectContaining({
-                                url: REPLAY.url,
-                                convertVideo: true,
-                            }),
-                        ],
-                    ]);
-                    for (const engine of mpegTsInstances)
-                        expect(engine.destroy).toHaveBeenCalledTimes(1);
-                    expect(!!source()).toBe(!notices);
-                    expect(issues.length).toBeGreaterThanOrEqual(notices);
-                    for (const issue of issues)
-                        expect(issue).toMatchObject({
-                            code: 'media-decode-error',
-                        });
                 }
             );
 

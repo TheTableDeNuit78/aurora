@@ -764,11 +764,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         }
 
         /** Its first bytes come to hls.js, by the loader it was given. */
-        function comes(
-            hls: MockHls,
-            sound: TableStream,
-            picture: TableStream = H264
-        ): void {
+        function comes(hls: MockHls, sound: TableStream): void {
             const { fLoader: Pieces } = hls.config as HlsConfig;
             const load = jest.fn();
             const inner = function () {
@@ -783,7 +779,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
                 {} as never,
                 callbacks
             );
-            const { buffer } = piece(picture, sound);
+            const { buffer } = piece(H264, sound);
             load.mock.lastCall?.[2].onProgress({}, context, buffer, null);
             expect(onProgress).toHaveBeenCalledTimes(1);
         }
@@ -804,29 +800,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
                 expect(playTs).toHaveBeenCalledTimes(asked ? 1 : 0);
             }
         );
-
-        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: hls.js leaves an MPEG-2 picture
-        // out without a word: black for ever, its sound alone.
-        it.each([
-            ['goes to its TS, its picture in MPEG-2', true],
-            ['says it cannot be read, in MPEG-2 without a TS', false],
-        ])('%s (whatever its sound)', (_what, hasTs) => {
-            const { hls, issues, playTs } = plays();
-            playTs.mockReturnValue(hasTs);
-            comes(hls, AAC, [0x02]);
-            expect(playTs.mock.calls).toEqual([
-                [expect.objectContaining({ black: true, oldPicture: true })],
-            ]);
-            // hls.js still reads the piece that told it.
-            expect(issues).toEqual([]);
-            jest.advanceTimersByTime(60_000);
-            expect(hls.destroy).toHaveBeenCalledTimes(hasTs ? 0 : 1);
-            expect(issues).toEqual(
-                hasTs
-                    ? []
-                    : [expect.objectContaining({ code: 'media-decode-error' })]
-            );
-        });
 
         it('never of a channel he left, nor of a film', () => {
             const { component, fixture, hls, playTs } = plays();

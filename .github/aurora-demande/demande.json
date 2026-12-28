@@ -1,181 +1,80 @@
 {
- "source": "b8038193b85701cb91106c813b54f642b2666eac",
+ "source": "14f4dcd075386c12069da7a9f1a9c65d033496fb",
  "lots": [
   "commit",
-  "mpeg2.json",
-  "mpeg2-e2e.json"
+  "guide-tenu.json"
  ],
- "base": "35e2a4595ff7e9dc3efda09f2069fb18b3f951cd",
+ "base": "332edb248a710879da77576d2390fbe5000c5124",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "id": "mpeg2-ecran",
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 2,
-   "nom": "une image en MPEG-2 n’est pas reconnue (l’ancien code)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-    "de": 156,
-    "a": 159
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
   ],
   "fausses": [
    {
-    "id": "mpeg2-1",
+    "id": "guide-tenu-1",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
     ],
-    "tombe": "an old picture is the relay’s to convert: MPEG-2, its sound in Dolby",
-    "dit": "une image en MPEG-2 n’est pas reconnue (l’ancien code)"
+    "tombe": "is built off the page once ready: its first opening only puts it there",
+    "dit": "jamais construit d’avance (l’ancien code)"
    },
    {
-    "id": "mpeg2-2",
+    "id": "guide-tenu-2",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
     ],
-    "tombe": "an old picture is the relay’s to convert: MPEG-2 next to H.264",
-    "dit": "une image qui joue à côté est convertie pour rien"
+    "tombe": "is built off the page once ready: its first opening only puts it there",
+    "dit": "construit d’avance, il demande ses programmes au fournisseur"
    },
    {
-    "id": "mpeg2-3",
+    "id": "guide-tenu-3",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
     ],
-    "tombe": "goes on from its relay, which converts it, once its connection is over; the next time, at once",
-    "dit": "le lecteur n’écoute pas ce que disent les premiers octets"
+    "tombe": "is built off the page once ready: its first opening only puts it there",
+    "dit": "construit d’avance, il attend vide"
    },
    {
-    "id": "mpeg2-4",
+    "id": "guide-tenu-4",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
     ],
-    "tombe": "goes on from its relay, which converts it, once its connection is over; the next time, at once",
-    "dit": "le relais n’est pas prié de convertir l’image"
+    "tombe": "is built off the page once ready: its first opening only puts it there",
+    "dit": "remis à sa place une seule fois : le CDK reprend le haut à sa 1re image"
    },
    {
-    "id": "mpeg2-5",
+    "id": "guide-tenu-5",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
     ],
-    "tombe": "says it cannot be read when this PC has no ffmpeg",
-    "dit": "sans FFmpeg, le lecteur reste noir sans un mot"
-   },
-   {
-    "id": "mpeg2-6",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "says it cannot be read once its relay gave nothing twice, and leaves it there",
-    "dit": "le relais est redemandé sans fin"
-   },
-   {
-    "id": "mpeg2-7",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
-    ],
-    "tombe": "says it cannot be read, in MPEG-2 without a TS (whatever its sound)",
-    "dit": "une liste sans .ts reste noire sans un mot"
-   },
-   {
-    "id": "mpeg2-8",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
-    ],
-    "tombe": "goes to the relay, where a picture of an old kind is converted",
-    "dit": "le .ts d’une liste noire est relayé sans être converti"
-   },
-   {
-    "id": "mpeg2-9",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "whose picture is in MPEG-2 is converted there, its sound heard or not",
-    "dit": "une émission passée en MPEG-2 n’est pas convertie"
-   },
-   {
-    "id": "mpeg2-10",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts"
-    ],
-    "tombe": "DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: converts a channel when asked, its interlaced frames made whole; any other keeps its picture",
-    "dit": "une chaîne entrelacée garde ses dents de peigne"
-   },
-   {
-    "id": "mpeg2-11",
-    "specs": [
-     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
-    ],
-    "tombe": "opens a channel without listing it, which would take a second place of its account",
-    "dit": "le programme oublie de convertir une chaîne"
-   },
-   {
-    "id": "mpeg2-12",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "tells the first bytes of a stream asked by the click before mpegts.js has them, then no more",
-    "dit": "tout le flux est relu, pas ses premiers octets seuls"
-   },
-   {
-    "id": "mpeg2-13",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "goes on from its relay, which converts it, once its connection is over; the next time, at once",
-    "dit": "la chaîne est rouverte noire la fois d’après"
+    "tombe": "is built off the page once ready: its first opening only puts it there",
+    "dit": "bâti à la taille de la fenêtre, pas à la sienne"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-live-format.fixture.ts",
-   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
-   "apps/electron-backend/src/app/events/audio-relay.events.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts",
-   "libs/shared/interfaces/src/lib/vod-source.interface.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts",
-   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/ts-ahead.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.directive.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts"
   ]
  }
 }

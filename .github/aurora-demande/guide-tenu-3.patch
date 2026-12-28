@@ -1,0 +1,11 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -252,7 +252,6 @@ export class EpgGuideViewportController {
+         const { range } = guideListAt(this.host, this.openingTop(), this.size);
+         this.restingStart = range.start;
+         drawGuideRows(viewport, range, this.host.rowHeightPx());
+-        this.host.programs.showAtRest(this.rowsWanted());
+     }
+ 
+     /** Back on the page: its first view, as after a new guide's first rows. */

@@ -359,6 +359,14 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         );
     }
 
+    /**
+     * The rows a guide built before its first opening waits with. Once: at
+     * each channel opened in Direct, they would all be worked out again.
+     */
+    holdRows(): void {
+        if (!this.session()) this.scopedRows.set(this.liveRows());
+    }
+
     close(): void {
         this.session()?.abort();
         this.schedules.stop();

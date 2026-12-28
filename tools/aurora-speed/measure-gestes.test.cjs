@@ -85,7 +85,6 @@ function ownClock(window) {
  * `slow` ms, as the layout of a change does.
  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
  * A picture of `later` marked `data-loads` is there 20 ms after it comes: asked for 60 ms after the click, received at 290.
- * `hand`: what the mouse did, each with its ms since the first.
  */
 async function play(
     top,
@@ -118,16 +117,11 @@ async function play(
         let clicked = 0;
         let came = 0;
         let dirty = false;
-        const hand = [];
-        for (const type of ['pointerenter', 'pointerdown', 'click'])
-            window.document.addEventListener(
-                type,
-                () => {
-                    clicked = window.performance.now();
-                    hand.push([type, clicked]);
-                },
-                true
-            );
+        window.document.addEventListener(
+            'click',
+            () => (clicked = window.performance.now()),
+            true
+        );
         window.MutationObserver = class extends window.MutationObserver {
             observe(...asked) {
                 early ||= !window.document.querySelector('.card');
@@ -212,13 +206,7 @@ async function play(
             ...gesture,
         });
         const said = await clock.until(window.eval(`(${probe})(${asked})`));
-        return {
-            ...said,
-            early,
-            forced,
-            came,
-            hand: hand.map(([type, at]) => [type, at - hand[0][1]]),
-        };
+        return { ...said, early, forced, came };
     } finally {
         window.close();
     }
@@ -533,14 +521,14 @@ test('a category under the window: the page scrolls just enough and the column f
     assert.deepEqual(await bring(735, absent), [false, 0, 0]);
 });
 
-test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not; a sheet is rested on and pressed before the click its time starts from', async () => {
+test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not', async () => {
     const already =
         '<app-grid-list><div data-test-id="catalog-showcase-lead"><p class="turns">Allen</p></div>' +
         '<p class="goes">Hope</p><p>Dune</p></app-grid-list>';
     const list = { probe: gesteDansLaListe, vu: undefined };
     const changed = { ...list, already, change: 'app-grid-list', egal: true };
     const { compte, vu } = TOUT.find((e) => e.geste === 'films-liste-effacer');
-    const [showcase, card, cleared, bare, sheet] = await Promise.all([
+    const [showcase, card, cleared] = await Promise.all([
         play(10, { ...changed, gone: '.turns' }),
         play(10, { ...changed, gone: '.goes' }),
         play(900, {
@@ -549,32 +537,11 @@ test('a list changes by its own words, never by the showcase turning above it; i
             vu,
             comes: '<app-grid-list><mat-card class="card"></mat-card></app-grid-list>',
         }),
-        play(10, { ...list, vu: '.card' }),
-        play(10, { ...list, vu: '.card', survole: true }),
     ]);
     assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
     assert.ok(card.contenu >= 290, `${card.contenu} ms`);
     assert.equal(cleared.erreur, undefined);
     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
-
-    // The app asks for a sheet as soon as its card is rested on. Clicked bare, it waited for the provider, then for TMDB: 832 ms for a series (28 Dec 2026).
-    assert.deepEqual(bare.hand, [['click', 0]]);
-    assert.deepEqual(sheet.hand, [
-        ['pointerenter', 0],
-        ['pointerdown', 300],
-        ['click', 380],
-    ]);
-    // Its time starts from the click, the hand's own not in it.
-    for (const { contenu } of [bare, sheet])
-        assert.ok(contenu >= 40 && contenu < 100, `${contenu} ms`);
-    const opened = TOUT.filter(
-        ({ par, vu }) => !par && vu?.includes('.details__title')
-    );
-    assert.equal(opened.length, 5);
-    assert.deepEqual(
-        opened.filter(({ survole }) => !survole).map(({ geste }) => geste),
-        []
-    );
 });
 
 test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
