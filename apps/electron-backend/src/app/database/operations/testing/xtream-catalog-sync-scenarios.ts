@@ -6,10 +6,8 @@ import type { AppDatabase } from '../../database.types';
 import { updateCategoryVisibility } from '../category.operations';
 import { addFavorite, getFavorites } from '../favorites.operations';
 import { getAppState, setAppState } from '../playlist.operations';
-import {
-    syncXtreamCatalog,
-    syncXtreamCatalogAnswers,
-} from './xtream-catalog-sync-devices';
+import { syncXtreamCatalogAnswers } from '../xtream-catalog-answers';
+import { syncXtreamCatalog } from '../xtream-catalog-sync';
 import {
     category,
     film,
@@ -24,7 +22,6 @@ import {
     importPrepares,
     prepares,
 } from './xtream-catalog-sync-prepare-scenario';
-import { same } from './xtream-catalog-sync-same-scenario';
 import {
     SERIES_BACKDROP_FILL_DONE,
     seriesBackdropFillKey,
@@ -156,15 +153,8 @@ async function guards(db: AppDatabase) {
     await setAppState(db, 'xtream-import-status:p:movie', 'importing');
     assert.equal((await sync(categories, films)).skipped, 'not-imported');
     await setAppState(db, 'xtream-import-status:p:movie', 'completed');
-    // A never imported one is imported whole (3B-COMPTE-NEUF-PREPARE,
-    // xtream-catalog-first-import.sqlite.spec.ts); an import that completed
-    // with no row is not.
-    await setAppState(db, 'xtream-import-status:p:series', 'completed');
-    assert.equal(
-        (await syncXtreamCatalog(db, 'p', 'series', categories, films)).skipped,
-        'not-imported',
-        'an empty completed catalog is only ever filled by an import'
-    );
+    // A never imported one is imported whole, one completed empty is filled:
+    // xtream-catalog-first-import.sqlite.spec.ts.
 }
 
 /** New, renamed and gone categories; a hidden choice stays. */
@@ -405,7 +395,6 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
     apart,
     prepares,
     importPrepares,
-    same,
 };
 
 async function main() {

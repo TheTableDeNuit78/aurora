@@ -1,0 +1,12 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts
+index c76c691..a44b756 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts
+@@ -232,7 +232,6 @@ export class PlaylistInfoSaver {
+             this.store.dispatch(
+                 PlaylistActions.updatePlaylistMeta({
+                     playlist: normalizedPlaylist,
+-                    persist: false,
+                 })
+             );
+ 

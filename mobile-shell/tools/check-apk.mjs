@@ -13,7 +13,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import sharp from 'sharp';
@@ -31,11 +31,8 @@ const NOTICES = 'assets/tvshell/THIRD-PARTY-NOTICES.txt';
 const APACHE = 'assets/tvshell/APACHE-2.0.txt';
 const WEB_NOTICES = 'assets/www/3rdpartylicenses.txt';
 
-/**
- * Every file of the app, by its path. An APK is a zip. `weights` takes what
- * each one weighs in it, compressed.
- */
-export function readZip(buffer, weights = new Map()) {
+/** Every file of the app, by its path. An APK is a zip. */
+export function readZip(buffer) {
     const end = buffer.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
     if (end < 0) throw new Error('ce fichier n’est pas une app Android');
     const files = new Map();
@@ -63,10 +60,7 @@ export function readZip(buffer, weights = new Map()) {
                   ? packed
                   : null;
         if (data?.length !== size) throw new Error(`${name} ne se lit pas`);
-        if (!name.endsWith('/')) {
-            files.set(name, data);
-            weights.set(name, packedSize);
-        }
+        if (!name.endsWith('/')) files.set(name, data);
         at =
             nameEnd +
             buffer.readUInt16LE(at + 30) +
@@ -342,30 +336,6 @@ function judgePages(files, apk) {
     };
 }
 
-/**
- * Of each @font-face, the page opens the first font alone: the others are for
- * older engines, and bundle-pwa.sh leaves them out. That one missing, the text
- * would show in another font, and nothing would say it.
- */
-function judgeFonts(files) {
-    const refusals = [];
-    let asked = 0;
-    for (const [path, data] of files) {
-        if (!/^assets\/www\/.+\.(?:css|html)$/.test(path)) continue;
-        const faces = data.toString('utf8').match(/@font-face\s*\{[^}]*\}/g);
-        for (const face of faces ?? []) {
-            const [, first] = /url\(["']?([^"')?#]+)/.exec(face) ?? [];
-            if (!first || /^(?:data|https?):/.test(first)) continue;
-            const font = posix.join(posix.dirname(path), first);
-            asked++;
-            if (!files.has(font)) {
-                refusals.push(`la police ${font} manque : ${path} la demande`);
-            }
-        }
-    }
-    return { refusals, facts: [`polices que la page demande : ${asked}`] };
-}
-
 const isPicture = (data) =>
     /^(\x89PNG|\xff\xd8\xff|GIF8|RIFF[^]{4}WEBP)/.test(
         data.toString('latin1', 0, 12)
@@ -432,38 +402,13 @@ async function judgePictures(files, art) {
     };
 }
 
-/** What tells which part grew, the day the app is over its ceiling. */
-const PARTS = [
-    ['la page', /^assets\/www\//],
-    ['les morceaux natifs', /^lib\//],
-    ['le code', /^[^/]+\.dex$/],
-];
-
-/**
- * Compressed, as the phone downloads them. The rest: its pictures, its texts,
- * its signature, the empty bytes between; all four add up to the app.
- */
-function weigh(weights, total) {
-    const parts = PARTS.map(([part, where]) => {
-        const inside = [...weights].filter(([path]) => where.test(path));
-        return [part, inside.reduce((sum, [, bytes]) => sum + bytes, 0)];
-    });
-    const rest = parts.reduce((left, [, bytes]) => left - bytes, total);
-    const said = [...parts, ['le reste', rest]].map(
-        ([part, bytes]) => `${part} ${bytes}`
-    );
-    return `dedans, compressé, en octets : ${said.join(', ')}`;
-}
-
 /** All of it: what the app holds, and why it is refused (empty: it is not). */
 export async function check({ apk, manifest, rights, art, licence, gradle }) {
-    const weights = new Map();
-    const files = readZip(apk, weights);
+    const files = readZip(apk);
     const read = readManifest(manifest);
     const declared = judgeManifest(read, rights);
     const update = judgeUpdate(read, gradle);
     const pages = judgePages(files, apk);
-    const fonts = judgeFonts(files);
     const pictures = await judgePictures(files, art);
     const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} Mo`;
     const { maxBytes } = rights;
@@ -472,9 +417,7 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
             ...declared.facts,
             ...update.facts,
             `${megabytes(apk.length)} (${apk.length} octets), ${files.size} fichiers, ${maxBytes ? `${megabytes(maxBytes)} au plus` : 'plafond pas encore posé'}`,
-            weigh(weights, apk.length),
             ...pages.facts,
-            ...fonts.facts,
             ...pictures.facts,
         ],
         refusals: [
@@ -483,7 +426,6 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
             ...judgeName(files),
             ...judgeNotices(files, licence, gradle),
             ...pages.refusals,
-            ...fonts.refusals,
             ...pictures.refusals,
             ...(maxBytes && apk.length > maxBytes
                 ? [

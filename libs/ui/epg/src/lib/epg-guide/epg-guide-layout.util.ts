@@ -235,6 +235,35 @@ export function guideBlocksNear(
 }
 
 /**
+ * 5-GUIDE-FLECHE-DROITE-MINUIT-F2 — the programme ← or → enters a row on: the
+ * one on air while the lane shows it, else the first the lane shows whole,
+ * else the first not over before it (the last one, when all are). It was the
+ * day's first or last: in the morning the lane slid all the way back to
+ * midnight, 740 ms, away from the hour looked at. -1 for an empty row.
+ */
+export function guideEntryBlock(
+    blocks: readonly TimelineRenderBlock[],
+    startPx: number,
+    endPx: number
+): number {
+    const endOf = ({ leftPx, widthPx }: TimelineRenderBlock) =>
+        leftPx + widthPx;
+    const onAir = blocks.findIndex(
+        (item) =>
+            item.block.when === 'now' &&
+            item.leftPx < endPx &&
+            endOf(item) > startPx
+    );
+    if (onAir >= 0) return onAir;
+    const whole = blocks.findIndex(
+        (item) => item.leftPx >= startPx && endOf(item) <= endPx
+    );
+    if (whole >= 0) return whole;
+    const next = blocks.findIndex((item) => endOf(item) > startPx);
+    return next >= 0 ? next : blocks.length - 1;
+}
+
+/**
  * The maquette's « ‹ 20:00 – 20:45 » (`guide-tv.html:289`): the programmes
  * begun before the visible lane and still on it, by key. None while the lane is
  * not measured (`visibleEndPx` 0).

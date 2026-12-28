@@ -492,20 +492,11 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsProviderEpg).toBe(false);
     });
 
-    it('offers provider catch-up playback in the desktop app, and in the phone app that has a player of its own', () => {
+    it('offers provider catch-up playback only in the desktop app', () => {
         const service = new RuntimeCapabilitiesService();
-        const app = globalThis as { AuroraPhone?: unknown };
 
         testWindow.electron = undefined;
         expect(service.supportsProviderCatchUp).toBe(false);
-        try {
-            app.AuroraPhone = { tell: jest.fn() };
-            expect(service.supportsProviderCatchUp).toBe(false);
-            app.AuroraPhone = { tell: jest.fn(), player: true };
-            expect(service.supportsProviderCatchUp).toBe(true);
-        } finally {
-            delete app.AuroraPhone;
-        }
 
         testWindow.electron = {};
         expect(service.supportsProviderCatchUp).toBe(true);

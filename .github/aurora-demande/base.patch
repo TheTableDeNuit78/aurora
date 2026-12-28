@@ -1,105 +1,214 @@
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts b/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
-index 7cd32b1b2..086689202 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
-@@ -2,9 +2,6 @@ import {
-     createPlaybackDiagnostic,
-     createPlaybackSourceMetadata,
-     InlinePlaybackPlayer,
--    MpegTsPlaybackEngineDetails,
--    MpegTsPlaybackEngineType,
--    type PlaybackDiagnostic,
-     PlaybackDiagnosticCode,
-     PlaybackDiagnosticSource,
- } from '@iptvnator/playback/util';
-@@ -18,7 +15,6 @@ import {
-     NO_PICTURE_GRACE_MS,
-     NO_PICTURE_POLL_MS,
- } from '../html-video-player/html-video-no-picture';
--import { emitMpegTsPlaybackError } from '../html-video-player/html-video-player-diagnostics';
- import { forgetPhoneFilms, PHONE_FILMS_KEPT, PhoneFilms } from './phone-films';
- 
- const FILM = 'http://provider.test/movie/film.mkv';
-@@ -173,42 +169,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-         }
-     );
- 
--    it('one the page was reading when Chromium refused its sound holds that place itself: Android has it, nothing asked nor said', async () => {
--        const { FormatUnsupported, MediaMseError } =
--            MpegTsPlaybackEngineDetails;
--        const told = jest.fn((issue: PlaybackDiagnostic) =>
--            films.makesUpFor(issue)
--        );
--        const fails = (details: MpegTsPlaybackEngineDetails) =>
--            emitMpegTsPlaybackError(
--                FILM,
--                { type: MpegTsPlaybackEngineType.Media, details, info: {} },
--                told
--            );
--        askPlace.mockResolvedValue('full');
--        play();
--        // No video at all: a server that refuses may answer a page of text.
--        fails(FormatUnsupported);
--        await answered();
--        expect([askPlace, say].map(({ mock }) => mock.calls.length)).toEqual([
--            1, 1,
--        ]);
--        expect(by).toBe('page');
--
--        fails(MediaMseError);
--        expect(told.mock.results.map(({ value }) => value)).toEqual([
--            true,
--            true,
--        ]);
--        // Never inside the engine's own event: it still reads what it got.
--        expect(play).toHaveBeenCalledTimes(1);
--        await answered();
--        expect(play).toHaveBeenLastCalledWith(WANTED);
--        expect(by).toBe('phone');
--        expect(askPlace).toHaveBeenCalledTimes(1);
--        expect(say).toHaveBeenCalledTimes(1);
--    });
--
-     it('something else opened before the account answered: that film is forgotten', async () => {
-         play();
-         films.makesUpFor(UNREADABLE);
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
-index 906b80c1d..1deeaf890 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
-@@ -1,5 +1,4 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-backup-servers.component.spec.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-backup-servers.component.spec.ts
+index 094a57878..5d6cd2ec9 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-backup-servers.component.spec.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-backup-servers.component.spec.ts
+@@ -3,7 +3,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+ import { MatSnackBar } from '@angular/material/snack-bar';
+ import { Store } from '@ngrx/store';
+ import { TranslateModule } from '@ngx-translate/core';
+-import { of, Subject, throwError } from 'rxjs';
++import { of, Subject } from 'rxjs';
+ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+ import { PlaylistActions } from '@iptvnator/m3u-state';
  import {
--    MpegTsPlaybackStage,
-     PlaybackDiagnosticCode,
-     type PlaybackDiagnostic,
- } from '@iptvnator/playback/util';
-@@ -65,13 +64,6 @@ const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
-     PlaybackDiagnosticCode.BrowserAccessError,
- ];
+@@ -52,7 +52,7 @@ describe('PlaylistInfoComponent backup addresses', () => {
+                     useValue: {
+                         getPlaylistById: jest.fn(() => of(playlist)),
+                         getRawPlaylistById: jest.fn(() => of('#EXTM3U\n')),
+-                        updatePlaylistMeta: jest.fn((saved) => of(saved)),
++                        updatePlaylistMeta: jest.fn(),
+                     },
+                 },
+                 {
+@@ -117,43 +117,9 @@ describe('PlaylistInfoComponent backup addresses', () => {
+         );
+         expect(control.valid).toBe(true);
  
--/**
-- * mpegts.js had its media in hand when Chromium refused a track of it (a Dolby
-- * sound): its server refused nothing, and its connection is still open.
-- */
--const wasRead = ({ mpegTs }: PlaybackDiagnostic) =>
--    mpegTs?.stage === MpegTsPlaybackStage.MediaSource;
+-        const { open } = TestBed.inject(MatSnackBar) as unknown as {
+-            open: jest.Mock;
+-        };
+-        const { close } = TestBed.inject(MatDialogRef) as unknown as {
+-            close: jest.Mock;
+-        };
+-        const dispatch = TestBed.inject(Store).dispatch as jest.Mock;
+-        const write = TestBed.inject(PlaylistsService)
+-            .updatePlaylistMeta as jest.Mock;
+-        const says = () => open.mock.calls.map(([message]) => message);
 -
- export interface PhoneFilmsHost {
-     readonly phone: Pick<HtmlVideoPhone, 'isThere' | 'plays' | 'refused'>;
-     readonly video: () => HTMLVideoElement;
-@@ -204,14 +196,11 @@ export class PhoneFilms {
-     /**
-      * Chromium says « not supported » of a connection its server refused, too:
-      * asked for again, the film could take the place of whoever holds it.
--     * Not when the page was reading it: the place its account counts is ours.
-      */
-     private askThenPlay(url: string, issue: PlaybackDiagnostic): void {
-         const at = this.place();
-         this.question?.drop();
--        this.question = new PlaceBeforeRestart(
--            wasRead(issue) ? async () => 'free' : this.host.askPlace()
--        );
-+        this.question = new PlaceBeforeRestart(this.host.askPlace());
-         this.question.before({
-             restart: () => {
-                 unreadable.add(url);
+-        // Refused: said, and the dialog stays, with what he typed.
+-        const consoleError = jest
+-            .spyOn(console, 'error')
+-            .mockImplementation(() => undefined);
+-        write.mockReturnValueOnce(throwError(() => new Error('refused')));
+         await component.saveChanges(component.playlistDetails.value);
+-        consoleError.mockRestore();
+-        expect(says()).toEqual(['HOME.PLAYLISTS.PLAYLIST_UPDATE_FAILED']);
+-        expect(dispatch).not.toHaveBeenCalled();
+-        expect(close).not.toHaveBeenCalled();
+-        open.mockClear();
+-
+-        // Nothing is said before it is written.
+-        const written = new Subject<Playlist>();
+-        write.mockReturnValueOnce(written);
+-        const saving = component.saveChanges(component.playlistDetails.value);
+-        await new Promise((done) => setTimeout(done));
+-        expect(write).toHaveBeenCalledTimes(2);
+-        expect(open).not.toHaveBeenCalled();
+-        expect(close).not.toHaveBeenCalled();
+-        written.next(xtream);
+-        await saving;
+-        expect(says()).toEqual(['HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS']);
+-        expect(close).toHaveBeenCalledTimes(1);
+ 
+-        const saved = dispatch.mock.calls
++        const saved = (TestBed.inject(Store).dispatch as jest.Mock).mock.calls
+             .map(([action]) => action)
+             .find(
+                 (action) =>
+@@ -164,7 +130,6 @@ describe('PlaylistInfoComponent backup addresses', () => {
+             'http://backup-2.example',
+         ]);
+         expect(saved).not.toHaveProperty('backupServerUrlsText');
+-        expect(write).toHaveBeenLastCalledWith(saved);
+     });
+ 
+     // 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the order and the pair
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-epg-sources.component.spec.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-epg-sources.component.spec.ts
+index 4ab31af9c..2817d35f0 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-epg-sources.component.spec.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-epg-sources.component.spec.ts
+@@ -44,10 +44,7 @@ describe('PlaylistInfoComponent playlist EPG source rows', () => {
+                 { provide: MAT_DIALOG_DATA, useValue: data },
+                 {
+                     provide: PlaylistsService,
+-                    useValue: {
+-                        getPlaylistById: jest.fn(() => of(data)),
+-                        updatePlaylistMeta: jest.fn((saved) => of(saved)),
+-                    },
++                    useValue: { getPlaylistById: jest.fn(() => of(data)) },
+                 },
+                 { provide: DatabaseService, useValue: {} },
+                 {
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts
+index c76c69179..2f7f34d02 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts
+@@ -219,20 +219,16 @@ export class PlaylistInfoSaver {
+                               normalizedPlaylist
+                           )
+                 );
+-            } else if (!sharedSource && !resolvedStalkerConnection) {
+-                // Awaited, so that « updated » is said of an account that is
+-                // written, its backup addresses too, and a refusal says so.
+-                await firstValueFrom(
+-                    this.playlistsService.updatePlaylistMeta(normalizedPlaylist)
+-                );
+             }
+ 
+-            // Every owner above wrote it: published without another write.
++            // Awaited owners publish accepted state without another write.
+             // The metadata effect still reconciles saved EPG source changes.
+             this.store.dispatch(
+                 PlaylistActions.updatePlaylistMeta({
+                     playlist: normalizedPlaylist,
+-                    persist: false,
++                    ...(resolvedStalkerConnection || sharedSource
++                        ? { persist: false }
++                        : {}),
+                 })
+             );
+ 
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts
+index 1f2d52459..86527f543 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts
+@@ -85,7 +85,7 @@ describe('PlaylistInfoComponent', () => {
+         playlistsService = {
+             getPlaylistById: jest.fn(),
+             getRawPlaylistById: jest.fn(() => of('#EXTM3U\n')),
+-            updatePlaylistMeta: jest.fn((saved: PlaylistMeta) => of(saved)),
++            updatePlaylistMeta: jest.fn(),
+         };
+         databaseService = {
+             updateXtreamPlaylistDetails: jest.fn(),
+@@ -201,11 +201,6 @@ describe('PlaylistInfoComponent', () => {
+         window.electron = originalElectron;
+     });
+ 
+-    /** Written already: the store takes it without another write. */
+-    function published(playlist: PlaylistMeta) {
+-        return PlaylistActions.updatePlaylistMeta({ playlist, persist: false });
+-    }
+-
+     function createComponent(): void {
+         fixture = TestBed.createComponent(PlaylistInfoComponent);
+         component = fixture.componentInstance;
+@@ -242,7 +237,9 @@ describe('PlaylistInfoComponent', () => {
+         expect(
+             databaseService.updateXtreamPlaylistDetails
+         ).not.toHaveBeenCalled();
+-        expect(store.dispatch).toHaveBeenCalledWith(published(updatedPlaylist));
++        expect(store.dispatch).toHaveBeenCalledWith(
++            PlaylistActions.updatePlaylistMeta({ playlist: updatedPlaylist })
++        );
+         expect(snackBar.open).toHaveBeenCalledWith(
+             'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS',
+             'CLOSE',
+@@ -306,7 +303,6 @@ describe('PlaylistInfoComponent', () => {
+                     username: 'new-user',
+                     password: 'new-pass',
+                 },
+-                persist: false,
+             })
+         );
+     });
+@@ -786,7 +782,11 @@ describe('PlaylistInfoComponent', () => {
+                 stalkerConnectionEditor.applyResolvedConnection
+             ).not.toHaveBeenCalled();
+             expect(store.dispatch).toHaveBeenCalledWith(
+-                published(expect.objectContaining({ title: 'Renamed' }))
++                PlaylistActions.updatePlaylistMeta({
++                    playlist: expect.objectContaining({
++                        title: 'Renamed',
++                    }) as PlaylistMeta,
++                })
+             );
+             const dispatchedPlaylist = store.dispatch.mock.calls[0][0]
+                 .playlist as PlaylistMeta;
+@@ -1018,7 +1018,10 @@ describe('PlaylistInfoComponent', () => {
+                 preserveCurrentMetadata: true,
+             });
+             expect(store.dispatch).toHaveBeenCalledWith(
+-                published(currentPlaylist)
++                PlaylistActions.updatePlaylistMeta({
++                    playlist: currentPlaylist,
++                    persist: false,
++                })
+             );
+             expect(snackBar.open).not.toHaveBeenCalled();
+             expect(dialogRef.close).not.toHaveBeenCalled();
+@@ -1075,7 +1078,10 @@ describe('PlaylistInfoComponent', () => {
+                 preserveCurrentMetadata: true,
+             });
+             expect(store.dispatch).toHaveBeenCalledWith(
+-                published(currentPlaylist)
++                PlaylistActions.updatePlaylistMeta({
++                    playlist: currentPlaylist,
++                    persist: false,
++                })
+             );
+             expect(snackBar.open).not.toHaveBeenCalled();
+             expect(dialogRef.close).not.toHaveBeenCalled();
+@@ -1249,7 +1255,11 @@ describe('PlaylistInfoComponent', () => {
+             );
+ 
+             expect(store.dispatch).toHaveBeenCalledWith(
+-                published(expect.objectContaining({ title: 'Renamed' }))
++                PlaylistActions.updatePlaylistMeta({
++                    playlist: expect.objectContaining({
++                        title: 'Renamed',
++                    }) as PlaylistMeta,
++                })
+             );
+             const dispatchedPlaylist = store.dispatch.mock.calls[0][0]
+                 .playlist as PlaylistMeta;

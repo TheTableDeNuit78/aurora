@@ -1,46 +1,83 @@
 {
- "source": "982babe355e55fc929fb141a6885ae1ffae6411a",
+ "source": "0c753165b3dda4863d6cc2d0615023e71e408900",
  "lots": [
   "commit",
-  "lots-fenetre.cjs"
+  "compte.json"
  ],
- "base": "eae50ceb443ac1c02fbb028385576def5753d63b",
+ "base": "aeee1484a123066ff178f45044f22c08bd3162cd",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+   "libs/m3u-state/src/lib/add-playlist.effect.spec.ts",
+   "libs/m3u-state/src/lib/channel-epg-lookup.util.spec.ts",
+   "libs/m3u-state/src/lib/effects.spec.ts",
+   "libs/m3u-state/src/lib/favorites.effect.spec.ts",
+   "libs/m3u-state/src/lib/load-playlists.effect.spec.ts",
+   "libs/m3u-state/src/lib/playlist-meta.effect.spec.ts",
+   "libs/m3u-state/src/lib/playlist-refresh.effect.spec.ts",
+   "libs/m3u-state/src/lib/playlist-scoped-epg-fetch.util.spec.ts",
+   "libs/m3u-state/src/lib/playlist-update.effect-handler.spec.ts",
+   "libs/m3u-state/src/lib/reducers/channel.reducers.spec.ts",
+   "libs/m3u-state/src/lib/reducers/epg.reducers.spec.ts",
+   "libs/m3u-state/src/lib/reducers/favorites.reducers.spec.ts",
+   "libs/m3u-state/src/lib/reducers/playlist.reducers.spec.ts",
+   "libs/m3u-state/src/lib/selectors.spec.ts",
+   "libs/m3u-state/src/lib/stalker-portals-shown.service.spec.ts",
+   "libs/playlist/shared/ui/src/lib/playlist-refresh-action.service.spec.ts",
+   "libs/playlist/shared/ui/src/lib/playlist-refresh-not-m3u.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-backup-servers.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-epg-sources.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-file-actions.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-password.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.look.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.source-refresh.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.source-sync.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-source-change.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/stalker-playlist-edit.utils.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/recent-playlists.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/source-list-refresh.service.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account-phone.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/source-health/source-cleanup-dialog.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/source-removal/source-removal-toast.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/source-removal/source-removal.service.spec.ts",
+   "libs/playlist/shared/ui/src/lib/source-row/source-row.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.landing.spec.ts",
+   "libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.spec.ts",
+   "libs/playlist/shared/ui/src/lib/url-import/url-xtream-suggestion.spec.ts",
+   "libs/playlist/shared/ui/src/lib/xtream-refresh-flow.new-titles.spec.ts",
+   "libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.spec.ts",
+   "libs/playlist/shared/ui/src/lib/xtream-selection-progress.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fenetre-1",
+    "id": "dit-avant-d-etre-ecrit",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+     "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-backup-servers.component.spec.ts"
     ],
-    "tombe": "one the page was reading when Chromium refused its sound",
-    "dit": "l'ancien code : la place demandée pendant que la page la tient"
+    "tombe": "shows the backup addresses of an Xtream account, one per line, and saves the edited list",
+    "dit": "la page dit « mis à jour » sans attendre l’écriture, et un refus ne se dit pas"
    },
    {
-    "id": "fenetre-2",
+    "id": "ecrit-deux-fois",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+     "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts"
     ],
-    "tombe": "one the page was reading when Chromium refused its sound",
-    "dit": "Android appelé dans l'évènement même du lecteur de la page"
-   },
-   {
-    "id": "fenetre-3",
-    "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
-    ],
-    "tombe": "one the page was reading when Chromium refused its sound",
-    "dit": "une réponse qui n’est pas une vidéo prise pour une vidéo lue"
+    "tombe": "opens on what the app knows, reading nothing, and saves Xtream playlist details through playlist metadata in the browser context",
+    "dit": "le compte s’écrit une 2e fois, sans être attendu"
    }
   ],
   "formes": [
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.ts"
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-backup-servers.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-epg-sources.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts"
   ]
  }
 }

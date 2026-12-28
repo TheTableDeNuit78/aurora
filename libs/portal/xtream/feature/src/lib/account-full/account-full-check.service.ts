@@ -247,25 +247,6 @@ export class AccountFullCheckService {
     }
 
     /**
-     * 4.29: the provider refused a title: what its account says, read once
-     * more, which takes no place. `full`: somebody else fills it — what is
-     * his taken out, the film that just failed included: its player is still
-     * open. Never {@link read}, made for before a start: it would note him as
-     * somebody else for the evening. His PC is asked only when it looks full.
-     */
-    async afterRefusal(playlist: AccountFullPlaylist) {
-        const account = { ...playlist, _id: playlist.id };
-        const userInfo = await readAccountUserInfo(this.api, account);
-        const full = () =>
-            xtreamConnectionState(userInfo, {
-                ...NOTHING_HELD,
-                recentlyReleased: this.others.his(account).length,
-            })?.full === true;
-        if (full()) await this.anywhere.refreshElsewhereStops();
-        return { userInfo, full: full() };
-    }
-
-    /**
      * The account read once: the sheet when someone else holds the place, or
      * the start. A read that does not answer starts, as before. A start its
      * caller dropped (`wanted`) ends there: no sheet on the page he went to,

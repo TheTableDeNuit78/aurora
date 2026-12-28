@@ -112,7 +112,7 @@ export class AccountOthersService {
 }
 
 /** The places it counts; `null`: not said, which reads as zero elsewhere. */
-function counted(userInfo: AccountAnswer): number | null {
+export function counted(userInfo: AccountAnswer): number | null {
     const said = String(userInfo?.active_cons ?? '').trim();
     return /^\d+$/.test(said) ? Number(said) : null;
 }

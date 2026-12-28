@@ -323,7 +323,7 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
         }
     });
 
-    it('a catalog not imported in the worker still lets the day close', async () => {
+    it('a catalog the worker left alone is never said up to date: the day stays open (Hugo #3070)', async () => {
         answer({
             types: [
                 { type: 'live', downloaded: true, ...unchanged },
@@ -340,10 +340,14 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
 
         const result = await service.updateAccount(account);
 
-        expect(result).toEqual(
-            expect.objectContaining({ changed: false, shrunk: [] })
-        );
-        expect(db.updateXtreamPlaylistDetails).toHaveBeenCalledTimes(1);
+        // No `updateDate`: « Rafraîchir » says a list was not read.
+        expect(result).toEqual({
+            status: 'done',
+            outcome: expect.anything(),
+            shrunk: [],
+            changed: false,
+        });
+        expect(db.updateXtreamPlaylistDetails).not.toHaveBeenCalled();
     });
 
     it('waits for a restore, an unreadable one too, and never runs twice for one account', async () => {
