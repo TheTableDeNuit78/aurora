@@ -306,8 +306,9 @@ test('@electron @xtream a click on the channel playing starts nothing again (3R-
                     )
                 )
                 .toBe(spot.brings);
-            // An absence: given its time. Its list is read again every 6 s,
-            // and the third refusal in a row loaded the channel again.
+            // Its list is read again every 6 s, and the third refusal in a row
+            // loaded the channel again.
+            // eslint-disable-next-line playwright/no-wait-for-timeout -- proves that nothing happens: an absence, given its time
             await page.waitForTimeout(15_000);
             const emptied = await page.evaluate(
                 () =>
