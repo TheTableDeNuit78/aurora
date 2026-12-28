@@ -1,5 +1,5 @@
 {
- "source": "606b500a8fd752199f89b12ee22acf794410c941",
+ "source": "f33f8b2354cca0e0de75e67c09e9afa60050b874",
  "lots": [
   "commit",
   "457.json",
@@ -53,8 +53,8 @@
    "nom": "au téléphone, le bord gauche ouvre la liste comme avant, sans bouton",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-    "de": 258,
-    "a": 259
+    "de": 265,
+    "a": 266
    }
   },
   {
@@ -66,8 +66,8 @@
    "nom": "la liste ne se propose jamais : pas de bouton",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-    "de": 270,
-    "a": 271
+    "de": 277,
+    "a": 278
    }
   }
  ],

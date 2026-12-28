@@ -1,5 +1,5 @@
 diff --git a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-index a1b2047ca..78ea3b737 100644
+index 5aee6d2a3..78ea3b737 100644
 --- a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
 @@ -2,7 +2,6 @@ import type { Locator, Page } from '@playwright/test';
@@ -32,7 +32,21 @@ index a1b2047ca..78ea3b737 100644
  
  async function boite(locator: Locator) {
      const b = await locator.boundingBox();
-@@ -150,7 +141,7 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
+@@ -106,13 +97,6 @@ async function toucherEnHaut(page: Page, bouton: Locator): Promise<void> {
+     }).toPass({ timeout: 15_000 });
+ }
+ 
+-/** La liste ouverte et posée : elle glisse du bord, puis se tient à 16 px. */
+-async function listePosee(page: Page): Promise<void> {
+-    await expect(liste(page)).toHaveClass(LISTE_OUVERTE);
+-    await expect.poll(async () => (await boite(liste(page))).x).toBe(16);
+-    await expect(liste(page)).toHaveCSS('opacity', '1');
+-}
+-
+ /** Aucun bouton des commandes, en haut, sous le cadenas. */
+ async function seulDansSonCoin(page: Page): Promise<void> {
+     const c = await boite(cadenas(page));
+@@ -157,7 +141,7 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
          test('dans le coin, sur la ligne de ‹ ; verrouillé : ni commandes ni ‹, la chaîne continue, un toucher montre le rond ; le rond déverrouille ; plein écran : le cadenas et sa couche y sont ; couché : une seule ligne ; « retour » verrouillé montre le rond, déverrouillé il met la chaîne en petit', async ({
              page,
          }) => {
@@ -41,7 +55,7 @@ index a1b2047ca..78ea3b737 100644
              await leDirect(page);
              await jouer(page);
  
-@@ -250,40 +241,6 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
+@@ -257,40 +241,6 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
                  .toBe(true);
              await expect(cadenas(page)).toHaveCount(1);
  
@@ -64,7 +78,7 @@ index a1b2047ca..78ea3b737 100644
 -                expect(t.x + t.width).toBeLessThanOrEqual(c.x);
 -            }).toPass({ timeout: 15_000 });
 -            await toucherEnHaut(page, boutonListe(page));
--            await expect(liste(page)).toHaveClass(LISTE_OUVERTE);
+-            await listePosee(page);
 -            // Ouverte, le cadenas s'efface : debout, il était sur sa croix.
 -            await expect(cadenas(page)).toHaveCount(0);
 -            await page.getByTestId('fullscreen-channel-panel-search').fill('a');
@@ -82,7 +96,7 @@ index a1b2047ca..78ea3b737 100644
              await toucherEnHaut(page, cadenas(page));
              await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
              await expect
-@@ -331,27 +288,6 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
+@@ -338,27 +288,6 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
              ).toBeLessThan(4);
              await seulDansSonCoin(page);
  
@@ -96,7 +110,7 @@ index a1b2047ca..78ea3b737 100644
 -                })
 -            );
 -            await toucherEnHaut(page, boutonListe(page));
--            await expect(liste(page)).toHaveClass(LISTE_OUVERTE);
+-            await listePosee(page);
 -            await image(page, 'telephone-liste-couche.png');
 -            await toucherLaVue(page, 0.8, 0.5);
 -            await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);
