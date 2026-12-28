@@ -1502,19 +1502,6 @@ function runMigrations(sqliteDb: Database.Database): void {
     }
 }
 
-/**
- * The tables and their migrations, on an open and writable connection: by the
- * PC's app unless its base says its schema is whole (schema-whole.ts), and by
- * the phone's worker when its base is not of this generation
- * (phone-worker-connection.ts).
- */
-export function setUpDatabaseSchema(connection: Database.Database): void {
-    createTables(connection);
-    runMigrations(connection);
-    // 4-24 b: last, once the schema is whole.
-    markSchemaGeneration(connection);
-}
-
 export interface DatabaseOptions {
     /** Open database in read-only mode (for agent-backend) */
     readonly?: boolean;
@@ -1600,7 +1587,12 @@ export async function initDatabase(
                         : (connection) => {
                               const ran = setUpSchemaUnlessWhole(
                                   connection,
-                                  () => setUpDatabaseSchema(connection)
+                                  () => {
+                                      createTables(connection);
+                                      runMigrations(connection);
+                                      // 4-24 b: last, once the schema is whole.
+                                      markSchemaGeneration(connection);
+                                  }
                               );
                               if (!ran) tidyHeardFrench(connection);
                           },

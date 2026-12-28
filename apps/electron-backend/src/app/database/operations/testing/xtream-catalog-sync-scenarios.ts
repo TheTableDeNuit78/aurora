@@ -6,10 +6,8 @@ import type { AppDatabase } from '../../database.types';
 import { updateCategoryVisibility } from '../category.operations';
 import { addFavorite, getFavorites } from '../favorites.operations';
 import { getAppState, setAppState } from '../playlist.operations';
-import {
-    syncXtreamCatalog,
-    syncXtreamCatalogAnswers,
-} from './xtream-catalog-sync-devices';
+import { syncXtreamCatalogAnswers } from '../xtream-catalog-answers';
+import { syncXtreamCatalog } from '../xtream-catalog-sync';
 import {
     category,
     film,
@@ -24,7 +22,6 @@ import {
     importPrepares,
     prepares,
 } from './xtream-catalog-sync-prepare-scenario';
-import { same } from './xtream-catalog-sync-same-scenario';
 import {
     SERIES_BACKDROP_FILL_DONE,
     seriesBackdropFillKey,
@@ -405,7 +402,6 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
     apart,
     prepares,
     importPrepares,
-    same,
 };
 
 async function main() {

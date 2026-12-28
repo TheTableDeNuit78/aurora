@@ -1,0 +1,74 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
+index 896384c..c172472 100644
+--- a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
++++ b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
+@@ -51,9 +51,14 @@ export class AgeRatingChipComponent {
+     readonly description = computed(() => {
+         const selected = this.selected();
+         if (!selected) return this.label();
++        const source =
++            selected.source === 'tmdb'
++                ? 'TMDB'
++                : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER');
+         const parts = [
+             this.text('PORTALS.DETAIL.AGE_RATING_DESCRIPTION', {
+                 rating: this.label(),
++                source,
+             }),
+         ];
+         if (selected.isCountryFallback) {
+@@ -62,7 +67,7 @@ export class AgeRatingChipComponent {
+                     country: this.ratings.countryName(this.ratings.country()),
+                     fallback: selected.countryCode
+                         ? this.ratings.countryName(selected.countryCode)
+-                        : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER'),
++                        : source,
+                 })
+             );
+         }
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 334540a..37f5d04 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1342,7 +1342,8 @@
+         "SERIES_STATUS_PILOT": "Pilote",
+         "EPISODE_RUN_TIME_MINUTES": "{{minutes}} min/ép.",
+         "RATING": "Note",
+-        "KINOPOISK_RATING": "Autre note",
++        "IMDB_RATING": "Note IMDb",
++        "KINOPOISK_RATING": "Note Kinopoisk",
+         "RESUME": "Reprendre",
+         "RESTART": "Recommencer",
+         "RESUME_TOOLTIP_INLINE": "Reprend à {{time}} — le lecteur propose aussi de repartir du début",
+@@ -1724,7 +1725,7 @@
+             "HIDDEN_FROM_CONTINUE_WATCHING": "Masqué de « Reprendre »",
+             "AGE_RATING_UNKNOWN": "Âge : aucune donnée",
+             "AGE_RATING_PROVIDER": "Fournisseur",
+-            "AGE_RATING_DESCRIPTION": "Classification par âge : {{rating}}.",
++            "AGE_RATING_DESCRIPTION": "Classification par âge : {{rating}}. Source : {{source}}.",
+             "AGE_RATING_COUNTRY_FALLBACK": "Aucune classification pour {{country}} ; données affichées : {{fallback}}.",
+             "AGE_RATING_MULTIPLE": "Les classifications diffèrent selon les versions.",
+             "NEXT_EPISODE": "Prochain épisode : {{code}}, {{day}}",
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index f1adf0b..73c7c1d 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1342,7 +1342,8 @@
+         "SERIES_STATUS_PILOT": "Pilot",
+         "EPISODE_RUN_TIME_MINUTES": "{{minutes}} min/ep",
+         "RATING": "Rating",
+-        "KINOPOISK_RATING": "Other rating",
++        "IMDB_RATING": "IMDb rating",
++        "KINOPOISK_RATING": "Rating Kinopoisk",
+         "RESUME": "Resume",
+         "RESTART": "Start Over",
+         "RESUME_TOOLTIP_INLINE": "Resumes at {{time}} — the player also offers to start from the beginning",
+@@ -1724,7 +1725,7 @@
+             "HIDDEN_FROM_CONTINUE_WATCHING": "Hidden from Continue Watching",
+             "AGE_RATING_UNKNOWN": "Age: no data",
+             "AGE_RATING_PROVIDER": "Provider",
+-            "AGE_RATING_DESCRIPTION": "Age classification: {{rating}}.",
++            "AGE_RATING_DESCRIPTION": "Age classification: {{rating}}. Source: {{source}}.",
+             "AGE_RATING_COUNTRY_FALLBACK": "No classification for {{country}}; showing {{fallback}}.",
+             "AGE_RATING_MULTIPLE": "Classifications differ between releases.",
+             "NEXT_EPISODE": "Next episode: {{code}}, {{day}}",

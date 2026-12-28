@@ -3,7 +3,6 @@ import {
     createEnvironmentInjector,
     EnvironmentInjector,
     inject,
-    type Injector,
     OnDestroy,
     signal,
     type Type,
@@ -22,11 +21,7 @@ import {
 import { RouterTestingHarness } from '@angular/router/testing';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import { Observable, of } from 'rxjs';
-import {
-    barPageLoaders,
-    keepNewTitlesReady,
-    loadBarPages,
-} from './load-bar-pages';
+import { barPageLoaders, loadBarPages } from './load-bar-pages';
 import {
     createXtreamRoutes,
     warmXtreamSheets,
@@ -410,51 +405,6 @@ describe('createXtreamRoutes', () => {
                 'idle',
                 'last',
             ]);
-        });
-
-        // The mobile app, 4.76: the phone may get hot on the way.
-        it('loads and reads nothing ahead while the phone is hot or short of battery', async () => {
-            const phone = globalThis as { AuroraPhone?: unknown };
-            const say = (calm: boolean) => {
-                phone.AuroraPhone = { tell: jest.fn(), calm };
-                window.dispatchEvent(
-                    new CustomEvent('aurora:app', { detail: { order: 'calm' } })
-                );
-            };
-            const moments = async () => {
-                for (let i = 0; i < 10; i++) {
-                    await new Promise((resolve) => setTimeout(resolve, 0));
-                }
-            };
-            const follow = jest.fn();
-            const steps: string[] = [];
-            try {
-                const loading = loadBarPages([
-                    async () => {
-                        steps.push('films');
-                        say(true);
-                        return class {};
-                    },
-                    async () => {
-                        steps.push('last');
-                        return class {};
-                    },
-                ]);
-                await moments();
-                keepNewTitlesReady({
-                    get: () => ({ follow }),
-                } as unknown as Injector);
-                const [rest] = follow.mock.calls[0] as [() => Promise<void>];
-                const titles = rest().then(() => steps.push('titles'));
-                await moments();
-                expect(steps).toEqual(['films']);
-
-                say(false);
-                await Promise.all([loading, titles]);
-                expect([...steps].sort()).toEqual(['films', 'last', 'titles']);
-            } finally {
-                delete phone.AuroraPhone;
-            }
         });
     });
 

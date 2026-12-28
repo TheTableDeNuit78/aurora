@@ -397,10 +397,12 @@ const SUITE = [
         va: `${T('hosted-server-share-lan')} input:checked`,
         jusqua: T('hosted-server-start'),
     },
+    // Préparé dès que la souris arrive dessus (c0f9d2dc8c) : cliqué sans elle, il mesurait un geste que personne ne fait (248 à 325 ms).
     {
         geste: 'serveur-demarrer',
         neuf: true,
         ligne: 152,
+        pose: 200,
         sur: `.hosted-controls:not(:has(.hosted-warning)) ${T('hosted-server-start')}`,
         vu: T('hosted-server-stop'),
     },

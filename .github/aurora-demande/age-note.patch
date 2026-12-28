@@ -1,0 +1,37 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+index a15c7e8..a5c1700 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+@@ -50,7 +50,7 @@ import {
+     gridCardTooltip,
+ } from './grid-card-labels';
+ import { createGridCardCountries } from './grid-card-countries';
+-import { resolveGridRating } from './grid-card-rating';
++import { formatGridRating, resolveGridRating } from './grid-card-rating';
+ import { createGridChannelTiles } from './grid-channel-tiles';
+ import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
+ import { revealGridCard } from './grid-top-title';
+@@ -418,6 +418,10 @@ export class GridListComponent {
+         return gridCardName(title, labels, badge, rating, this.postersOnly());
+     }
+     protected readonly resolveRating = resolveGridRating;
++    protected readonly ratingLabelKey = (item: GridListItem): string =>
++        formatGridRating(item.rating_imdb)
++            ? 'XTREAM.IMDB_RATING'
++            : 'XTREAM.RATING';
+     protected readonly resolvePoster = (
+         item: GridListItem
+     ): string | undefined =>
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index b1d73ff..762c047 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -954,7 +954,7 @@
+                          page (#5, 20 Nov 2026). -->
+                         <div
+                             class="rating"
+-                            [matTooltip]="'XTREAM.RATING' | translate"
++                            [matTooltip]="ratingLabelKey(i) | translate"
+                         >
+                             <span
+                                 class="mat-icon notranslate mat-icon-no-color"

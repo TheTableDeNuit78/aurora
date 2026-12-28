@@ -150,6 +150,45 @@ describe('XtreamLiveChannelRecall — Direct’s « previous channel »', () => 
         expect(recall.previousName()).toBe('Channel 22');
     });
 
+    // DEFAUT-CHAINE-SUIVANTE-EN-RAFALE-F6: ⌫ gave back the last but one he
+    // walked past, a channel nobody had watched.
+    describe('« suivant » pressed in a row', () => {
+        const press = (quick: boolean, tuned: number) => {
+            recall.zapping(quick);
+            recall.record(channel(tuned));
+        };
+
+        beforeEach(() => {
+            recall.record(channel(1));
+            recall.record(channel(2));
+        });
+
+        it('keeps the way back to the channel he watched', () => {
+            press(false, 3);
+            press(true, 4);
+            press(true, 5);
+            expect(recall.previousName()).toBe('Channel 2');
+
+            // Pressed slowly, each one was watched.
+            press(false, 6);
+            expect(recall.previousName()).toBe('Channel 5');
+        });
+
+        it('round to the channel he watched, keeps the one before it', () => {
+            press(false, 3);
+            press(true, 2);
+            expect(recall.previousName()).toBe('Channel 1');
+            press(true, 3);
+            expect(recall.previousName()).toBe('Channel 2');
+        });
+
+        it('loses nothing while the first start still waits for a place', () => {
+            recall.zapping(false);
+            press(true, 4);
+            expect(recall.previousName()).toBe('Channel 2');
+        });
+    });
+
     it('follows the account Direct shows', () => {
         recall.record(channel(1));
         recall.record(channel(2));

@@ -1,6 +1,5 @@
 import { enrichedCast, fullCast } from '@iptvnator/shared/tmdb/credits';
 import { extractTmdbCertifications } from '@iptvnator/shared/tmdb/certifications';
-import { pickTrailerKey } from '@iptvnator/shared/tmdb/trailer';
 
 import {
     Component,
@@ -20,11 +19,7 @@ import {
     tmdbPosterUrl,
     injectTranslationTick,
 } from '@iptvnator/services';
-import {
-    Channel,
-    ResolvedPortalPlayback,
-    youtubeEmbedUrl,
-} from '@iptvnator/shared/interfaces';
+import { Channel, ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
     AgeRatingChipComponent,
     CastCrewRowComponent,
@@ -36,7 +31,6 @@ import {
     DetailTitleSuffixTemplateDirective,
     MetaChipComponent,
     PortalDetailShellComponent,
-    TrailerDialogService,
     castMembersFromNames,
 } from '@iptvnator/ui/components';
 import { durationChipLabel, sheetHeading } from '@iptvnator/portal/shared/util';
@@ -82,7 +76,6 @@ export class M3uVodDetailComponent {
     private readonly metadata = inject(M3uVodMetadataService);
     private readonly translate = inject(TranslateService);
     private readonly snackBar = inject(MatSnackBar);
-    private readonly trailerDialog = inject(TrailerDialogService);
     /** Read by the worded labels below, so a language switch re-words them. */
     private readonly languageTick = injectTranslationTick();
 
@@ -200,20 +193,6 @@ export class M3uVodDetailComponent {
     readonly castNames = computed(() =>
         this.cast().map((member) => member.name)
     );
-
-    /** TMDB supplies the trailer: an M3U entry carries none. */
-    readonly trailerEmbedUrl = computed(() =>
-        youtubeEmbedUrl(pickTrailerKey(this.tmdb() ?? {}))
-    );
-
-    /** The trailer, or YouTube's search for it. */
-    openTrailer(): void {
-        this.trailerDialog.show({
-            embedUrl: this.trailerEmbedUrl(),
-            title: this.title(),
-            year: this.year(),
-        });
-    }
 
     scrollToCast(): void {
         document

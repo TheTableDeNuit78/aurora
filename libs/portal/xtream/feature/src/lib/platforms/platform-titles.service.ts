@@ -39,7 +39,7 @@ const LAST_PAGE = 500;
 
 /**
  * Idea 65: what TMDB says is on each platform in France (its data comes from
- * JustWatch, which the page names). Every answer is kept a day.
+ * JustWatch, which README.md names). Every answer is kept a day.
  */
 @Injectable({ providedIn: 'root' })
 export class PlatformTitlesService {
