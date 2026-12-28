@@ -26,10 +26,10 @@
             "ecran": "episode-lire",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 67,
-            "reduitMax": 110,
-            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 137 (134–192), sans animations 90 (86–92)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 46 à 67 le 28 déc. 2026 à 05:27 : la vidéo demandée dans le clic ôte 43 ms sans animations et 22 avec elles, donc leur écart monte de 26 à 47 ; la limite du geste entier, elle, descend de 201 à 177"
+            "coutMax": 53,
+            "reduitMax": 109,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 12:12 : normal 122 (118–148), sans animations 89 (87–91)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 46 à 67 le 28 déc. 2026 à 05:27 : la vidéo demandée dans le clic ôte 43 ms sans animations et 22 avec elles, donc leur écart monte de 26 à 47 ; la limite du geste entier, elle, descend de 201 à 177 ; resserrée le 2026-12-28 12:12 (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4) : sans animations 110 → 109, l'écart 67 → 53, en tout 177 → 162"
         },
         {
             "nom": "Fiche, reprendre une série, la 1re fois",
@@ -48,10 +48,10 @@
             "ecran": "serie-reprendre",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 160,
-            "reduitMax": 130,
-            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 247 (223–288), sans animations 110 (108–124)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 148 à 160 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 330 à 290"
+            "coutMax": 68,
+            "reduitMax": 118,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 12:12 : normal 146 (146–158), sans animations 98 (98–121)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 148 à 160 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 330 à 290 ; resserrée le 2026-12-28 12:12 (5-FICHE-REPRENDRE-UNE-SERIE-283MS-ANIMATIONS-F6) : sans animations 130 → 118, l'écart 160 → 68, en tout 290 → 186"
         },
         {
             "nom": "Accueil, lire un film depuis la vitrine",
