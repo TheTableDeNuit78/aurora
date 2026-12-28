@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index cc2917e..6269ef4 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -56,8 +56,8 @@ export async function prepareProviderLists(
+         if (lists === 'shorter') shorter = true;
+         if (!lists || lists === 'shorter') continue;
+         came++;
+-        if (lists === 'same') continue;
+         changed = true;
++        if (lists === 'same') continue;
+         if (before)
+             added[type] = countNew(owner, playlistId, type, lists, before);
+     }

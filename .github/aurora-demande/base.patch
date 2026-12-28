@@ -1,640 +1,351 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-index a1b2047ca..78ea3b737 100644
---- a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-@@ -2,7 +2,6 @@ import type { Locator, Page } from '@playwright/test';
- import { expect, test } from './fixtures';
- import { chainesQuiJouent } from './live-channels-playing.fixture';
- import { configureMockProviderBackend } from './provider-target-route';
--import { tropPetits } from './touch-target.fixture';
- import {
-     addXtreamPortal,
-     interceptXtreamRequests,
-@@ -17,8 +16,6 @@ import {
-  * ‹, la chaîne continue, un toucher montre le rond, le rond déverrouille ; le
-  * « retour » d'Android ne fait que montrer le rond ; en plein écran, le
-  * cadenas et sa couche y entrent. Le PC n'a pas de cadenas.
-- * En plein écran, la liste des chaînes a son bouton dans le même coin (4.57) :
-- * le bord gauche, où elle s'ouvrait sans rien dire, est rendu à l'image.
-  *
-  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-direct-cadenas`
-  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
-@@ -47,12 +44,6 @@ const cadenas = (page: Page) =>
-     page.getByRole('button', { name: 'Verrouiller l’écran', exact: true });
- const rond = (page: Page) =>
-     page.getByRole('button', { name: 'Déverrouiller l’écran', exact: true });
--const liste = (page: Page) => page.getByTestId('fullscreen-channel-panel');
--const boutonListe = (page: Page) =>
--    page.getByRole('button', { name: 'Liste des chaînes', exact: true });
--const LISTE_OUVERTE = /fullscreen-channel-panel--open/;
--const image = (page: Page, nom: string) =>
--    page.screenshot({ path: test.info().outputPath(nom) });
- 
- async function boite(locator: Locator) {
-     const b = await locator.boundingBox();
-@@ -150,7 +141,7 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
-         test('dans le coin, sur la ligne de ‹ ; verrouillé : ni commandes ni ‹, la chaîne continue, un toucher montre le rond ; le rond déverrouille ; plein écran : le cadenas et sa couche y sont ; couché : une seule ligne ; « retour » verrouillé montre le rond, déverrouillé il met la chaîne en petit', async ({
-             page,
-         }) => {
--            test.setTimeout(150_000);
-+            test.setTimeout(90_000);
-             await leDirect(page);
-             await jouer(page);
- 
-@@ -250,40 +241,6 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
-                 .toBe(true);
-             await expect(cadenas(page)).toHaveCount(1);
- 
--            await image(page, 'telephone-liste-bouton.png');
--            // 4.57 : le bord gauche touché n'ouvre plus rien, l'image répond.
--            await expect(liste(page)).toHaveCount(1);
--            await toucherLaVue(page, 0.03, 0.4);
--            await page.waitForTimeout(600);
--            await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);
--            // Le bouton, à droite du cadenas ; le titre s'arrête avant eux.
--            await expect(async () => {
--                if (!(await boutonListe(page).isVisible()))
--                    await toucherLaVue(page, 0.5, 0.15);
--                const [c, l, t] = await Promise.all([
--                    boite(cadenas(page)),
--                    boite(boutonListe(page)),
--                    boite(page.locator('.player-controls__title-primary')),
--                ]);
--                expect(c.x + c.width).toBeLessThanOrEqual(l.x);
--                expect(t.x + t.width).toBeLessThanOrEqual(c.x);
--            }).toPass({ timeout: 15_000 });
--            await toucherEnHaut(page, boutonListe(page));
--            await expect(liste(page)).toHaveClass(LISTE_OUVERTE);
--            // Ouverte, le cadenas s'efface : debout, il était sur sa croix.
--            await expect(cadenas(page)).toHaveCount(0);
--            await page.getByTestId('fullscreen-channel-panel-search').fill('a');
--            await image(page, 'telephone-liste-debout.png');
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+index c109ad025..ea6252468 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+@@ -555,61 +555,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+         document.dispatchEvent(new Event('visibilitychange'));
+         await pass(UNTOUCHED_MS * 2);
+         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+-
+-        // C729 (Hugo, 28 Dec 2026 at 15:11: « si pas de changement pas de
+-        // maj »): the same lists the day after, only their day is written.
+-        const aDayAfter = async (
+-            ...given: Parameters<typeof providerGives>
+-        ) => {
+-            const { savedAt } = fake.records.get(HEAD) as { savedAt: number };
+-            jest.setSystemTime(savedAt + PROVIDER_LISTS_DAY_MS);
+-            const first = fake.records.get(`${HEAD}:0`);
+-            providerGives(...given);
+-            mine.reloadCategories.mockClear();
+-            document.dispatchEvent(new Event('visibilitychange'));
+-            await pass(UNTOUCHED_MS * 2);
+-            expect(apiService.getStreams).toHaveBeenCalledTimes(1);
 -            expect(
--                await tropPetits(page),
--                'la liste, trop petits sous le doigt'
--            ).toEqual([]);
--            await page.getByTestId('fullscreen-channel-panel-close').tap();
--            await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);
--            expect(
--                await page.evaluate(() => !!document.fullscreenElement)
--            ).toBe(true);
+-                (fake.records.get(HEAD) as { savedAt: number }).savedAt
+-            ).toBeGreaterThan(savedAt);
+-            return {
+-                written: fake.records.get(`${HEAD}:0`) !== first,
+-                shown: mine.reloadCategories.mock.calls.length,
+-            };
+-        };
+-        const nothing = { written: false, shown: 0 };
+-        const taken = { written: true, shown: 1 };
+-        expect(await aDayAfter(films(2_000))).toEqual(nothing);
+-        // One value of the last film, one film gone, a category renamed.
+-        const rated = [...films(1_999), { ...films(2_000).pop(), rating: 8 }];
+-        expect(await aDayAfter(rated)).toEqual(taken);
+-        expect(await aDayAfter(rated)).toEqual(nothing);
+-        expect(await aDayAfter(films(1_999))).toEqual(taken);
+-        const renamed = [{ ...FILMS, category_name: 'Cinéma' }];
+-        expect(await aDayAfter(films(1_999), renamed)).toEqual(taken);
+-        expect(await aDayAfter(films(1_999), renamed)).toEqual(nothing);
 -
-             await toucherEnHaut(page, cadenas(page));
-             await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
-             await expect
-@@ -331,27 +288,6 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
-             ).toBeLessThan(4);
-             await seulDansSonCoin(page);
- 
--            // Couché, en plein écran : la liste d'un côté, l'image de
--            // l'autre ; toucher l'image la ferme, sans mettre en pause.
--            await toucherEnHaut(
--                page,
--                dock(page).getByRole('button', {
--                    name: 'Passer en plein écran',
--                    exact: true,
--                })
--            );
--            await toucherEnHaut(page, boutonListe(page));
--            await expect(liste(page)).toHaveClass(LISTE_OUVERTE);
--            await image(page, 'telephone-liste-couche.png');
--            await toucherLaVue(page, 0.8, 0.5);
--            await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);
--            expect(await enPause(page)).toBe(false);
--            await page.evaluate(() => document.exitFullscreen());
--            await expect
--                .poll(() => page.evaluate(() => !!document.fullscreenElement))
--                .toBe(false);
--            await expect(boutonListe(page)).toHaveCount(0);
--
-             await toucherEnHaut(page, cadenas(page));
-             await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
-             await expect(
-diff --git a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.html b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.html
-index 66ff4b208..2ea3a704c 100644
---- a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.html
-+++ b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.html
-@@ -10,38 +10,36 @@
-         ></div>
-     }
- 
--    @if (!byButton) {
--        <!-- Keep the hover target above the scrim until the animated panel covers
--             it. Removing it on open synthesizes a pointerover on the scrim and
--             starts closing before a delayed first fullscreen paint can finish. -->
--        <div
--            #hotZone
--            class="fullscreen-channel-panel__hot-zone"
--            data-test-id="fullscreen-channel-panel-hot-zone"
--            aria-hidden="true"
--            (pointerenter)="onHotZoneEnter($event)"
--            (pointerleave)="onHotZoneLeave()"
--            (pointerdown)="onHotZonePointerDown($event)"
--            (pointerup)="onHotZonePointerUp($event)"
--            (pointercancel)="onHotZoneLeave()"
--        >
--            <!-- Purely visual (the zone itself is the target): a tab that shows
--                 where the list lives while the pointer is moving, and lights up
--                 while it rests on the edge. Keyboard users have C. -->
--            @if (!state.open()) {
--                <div
--                    class="fullscreen-channel-panel__edge-hint"
--                    [class.fullscreen-channel-panel__edge-hint--visible]="
--                        state.hintVisible() || state.hotZoneHover()
--                    "
--                    [class.fullscreen-channel-panel__edge-hint--armed]="
--                        state.hotZoneHover()
--                    "
--                    data-test-id="fullscreen-channel-panel-edge-hint"
--                ></div>
--            }
--        </div>
--    }
-+    <!-- Keep the hover target above the scrim until the animated panel covers
-+         it. Removing it on open synthesizes a pointerover on the scrim and
-+         starts closing before a delayed first fullscreen paint can finish. -->
-+    <div
-+        #hotZone
-+        class="fullscreen-channel-panel__hot-zone"
-+        data-test-id="fullscreen-channel-panel-hot-zone"
-+        aria-hidden="true"
-+        (pointerenter)="onHotZoneEnter($event)"
-+        (pointerleave)="onHotZoneLeave()"
-+        (pointerdown)="onHotZonePointerDown($event)"
-+        (pointerup)="onHotZonePointerUp($event)"
-+        (pointercancel)="onHotZoneLeave()"
-+    >
-+        <!-- Purely visual (the zone itself is the target): a tab that shows
-+             where the list lives while the pointer is moving, and lights up
-+             while it rests on the edge. Keyboard users have C. -->
-+        @if (!state.open()) {
-+            <div
-+                class="fullscreen-channel-panel__edge-hint"
-+                [class.fullscreen-channel-panel__edge-hint--visible]="
-+                    state.hintVisible() || state.hotZoneHover()
-+                "
-+                [class.fullscreen-channel-panel__edge-hint--armed]="
-+                    state.hotZoneHover()
-+                "
-+                data-test-id="fullscreen-channel-panel-edge-hint"
-+            ></div>
-+        }
-+    </div>
- 
-     <aside
-         #panel
-diff --git a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.scss b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.scss
-index 7c1bf97ee..64de5f570 100644
---- a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.scss
-+++ b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.scss
-@@ -1,7 +1,5 @@
- @use '@angular/material' as mat;
- @use '../../../../styles/catalog-toolbar' as toolbar;
--@use '../../../../styles/touch-zone';
--@use '../player-controls/phone-notch' as notch;
- @use '../player-controls/player-palette' as palette;
- // Global styles on purpose (ViewEncapsulation.None): the host page's list is
- // stamped into the panel body through an ng-template, so its nodes carry the
-@@ -264,12 +262,6 @@
-     .fullscreen-channel-panel__hot-zone {
-         width: 48px;
-     }
--
--    // 48px under the finger, up to the field's end: the close button's own
--    // begins there.
--    .fullscreen-channel-panel__search-clear {
--        @include touch-zone.sides(-11px -6px -11px -16px);
--    }
- }
- 
- @container (max-width: 560px) {
-@@ -281,20 +273,6 @@
-     }
- }
- 
--// A phone's lock stands over all the player draws in full screen
--// (`_player-lock.scss`): held upright, on this list's own ✕. It makes way.
--.web-player-view:has(.fullscreen-channel-panel--open)
--    .player-shell__fullscreen-top {
--    visibility: hidden;
--}
--
--// A phone on its side: out of the camera's hole.
--@media (hover: none) and (pointer: coarse) and (max-height: 499px) {
--    .fullscreen-channel-panel {
--        left: notch.clear(left, 16px);
--    }
--}
--
- @media (prefers-reduced-motion: reduce) {
-     .fullscreen-channel-panel,
-     .fullscreen-channel-panel__edge-hint {
-diff --git a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts
-index fa393dc49..426d8c6de 100644
---- a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts
-@@ -25,8 +25,6 @@ import {
-     type FullscreenChannelPanelContext,
-     type FullscreenChannelPanelHost,
- } from './fullscreen-channel-panel.model';
--import { FullscreenPanelOpener } from './fullscreen-panel-opener';
--import { TOUCH_PHONE_QUERY } from '../player-controls/touch-phone';
- 
- @Component({
-     imports: [FullscreenChannelPanelComponent],
-@@ -46,8 +44,6 @@ import { TOUCH_PHONE_QUERY } from '../player-controls/touch-phone';
-             provide: FULLSCREEN_CHANNEL_PANEL,
-             useExisting: forwardRef(() => HostComponent),
-         },
--        // As `WebPlayerViewComponent` does, on a PC too.
--        FullscreenPanelOpener,
-     ],
- })
- class HostComponent implements FullscreenChannelPanelHost {
-@@ -133,8 +129,6 @@ describe('FullscreenChannelPanelComponent', () => {
-     const isOpen = () =>
-         panel()?.classList.contains('fullscreen-channel-panel--open') === true;
-     const edgeHint = () => query('fullscreen-channel-panel-edge-hint');
--    const offer = () =>
--        fixture.debugElement.injector.get(FullscreenPanelOpener).offer();
-     const isHintVisible = () =>
-         edgeHint()?.classList.contains(
-             'fullscreen-channel-panel__edge-hint--visible'
-@@ -312,62 +306,6 @@ describe('FullscreenChannelPanelComponent', () => {
-         jest.advanceTimersByTime(1000);
-         fixture.detectChanges();
-         expect(query('host-list')).toBeNull();
--        // The controls' button is a phone's: a PC has this edge and `C`.
--        expect(offer()).toBeNull();
--    });
--
--    describe('on a phone (4.57)', () => {
--        const realMatchMedia = window.matchMedia;
--        const setMatchMedia = (value: unknown) =>
--            Object.defineProperty(window, 'matchMedia', {
--                configurable: true,
--                writable: true,
--                value,
--            });
--
--        beforeEach(() => {
--            setMatchMedia((query: string) => ({
--                matches: query === TOUCH_PHONE_QUERY,
--            }));
--            fixture.destroy();
--            fixture = TestBed.createComponent(HostComponent);
--            host = fixture.componentInstance;
--            fixture.detectChanges();
--            stage = fixture.nativeElement.querySelector('.stage');
+-        // The next day's are new, but a film started while they came keeps
+-        // them from his screen: « Rafraîchir », pressed under it, finds the
+-        // same ones and shows them at once; the film's end, not once more.
+-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+-        providerGives(films(2_000), renamed);
+-        apiService.getStreams.mockImplementation(async () => {
+-            film.next(true);
+-            return films(2_000);
 -        });
--
--        afterEach(() => setMatchMedia(realMatchMedia));
--
--        it('leaves the left edge to the picture and offers the list to the controls, in full screen only', () => {
--            expect(offer()).toBeNull();
--
--            setFullscreen(stage);
--            expect(hotZone()).toBeNull();
--            expect(isOpen()).toBe(false);
--            expect(offer()?.labelKey).toBe('EMBEDDED_MPV.PLAYER.CHANNEL_LIST');
--
--            offer()?.open();
--            fixture.detectChanges();
--            expect(isOpen()).toBe(true);
--            expect(query('host-list')).not.toBeNull();
--
--            // A touch on the picture closes it; it can open again.
--            query('fullscreen-channel-panel-scrim')?.click();
--            fixture.detectChanges();
--            expect(isOpen()).toBe(false);
--            expect(offer()).not.toBeNull();
--
--            // Turned off in the settings: no button for nothing.
--            host.enabled.set(false);
--            fixture.detectChanges();
--            expect(offer()).toBeNull();
--            host.enabled.set(true);
--            fixture.detectChanges();
--            expect(offer()).not.toBeNull();
--
--            setFullscreen(null);
--            expect(offer()).toBeNull();
--        });
+-        mine.reloadCategories.mockClear();
+-        document.dispatchEvent(new Event('visibilitychange'));
+-        await pass(UNTOUCHED_MS * 2);
+-        expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+-        expect(mine.reloadCategories).not.toHaveBeenCalled();
+-        const pressed = dataSource.prepareKeptLists(ACCOUNT, ['movie']);
+-        await pass(300);
+-        expect(await pressed).toEqual({ whole: true, movies: 0, series: 0 });
+-        expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+-        film.next(false);
+-        await pass(100);
+-        expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
      });
  
-     it('reveals the edge hint while the mouse moves over the stage and hides it once idle', () => {
-diff --git a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
-index 125739b37..f4ec246b4 100644
---- a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
-+++ b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
-@@ -22,14 +22,12 @@ import { takePhoneBack } from '@iptvnator/shared/interfaces';
- import { TranslatePipe } from '@ngx-translate/core';
- import { afterTheImage, OnTouchPipe } from '@iptvnator/pipes';
- import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
--import { isTouchPhone } from '../player-controls/touch-phone';
- import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
+     it('a provider that fails, or answers nothing, never takes them away; asked again when the app comes back', async () => {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index 3a3ae9c6e..45243be88 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -14,21 +14,16 @@ import {
+     credentialsOf,
+     keyOf,
+     PROVIDER_LISTS_DAY_MS,
++    ROWS_PER_PART,
+     sourceOf,
+     type KeptHead,
+ } from './provider-catalog-head';
+-import {
+-    readKept,
+-    writeKept,
+-    type TakeKeptRows,
+-} from './provider-catalog-parts';
+ import { sharedAsk, untouched } from './provider-catalog-quiet';
  import {
-     FULLSCREEN_CHANNEL_PANEL,
-     type FullscreenChannelPanelContext,
-     type FullscreenPanelKind,
- } from './fullscreen-channel-panel.model';
--import { FullscreenPanelOpener } from './fullscreen-panel-opener';
+     PROVIDER_RECENT_TYPES,
+     keepProviderRecent,
+     providerRecentKey,
+ } from './provider-recent';
+-import { sameAsKept } from './provider-catalog-same';
+ import { refuseShorter } from './provider-catalog-shorter';
+ import { forgetHeardTitles } from './provider-heard-rows';
+ import type { XtreamCachedContentItem } from './pwa-cached-content';
+@@ -83,6 +78,113 @@ export type ProviderListsOwner = Pick<
+     | 'reloadOpenCatalogs'
+ >;
  
- const EDITABLE_SELECTOR =
-     'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
-@@ -71,9 +69,6 @@ function targetsEditable(event: KeyboardEvent): boolean {
-  * part of the panel: the pointer moving into it does not start the close, and
-  * Escape closes that overlay first. The list stays mounted between openings
-  * of one fullscreen session so its scroll position and search survive.
-- *
-- * On a phone the edge is the picture's: the list opens from a button in the
-- * controls' corner instead ({@link FullscreenPanelOpener}).
-  */
- @Component({
-     selector: 'app-fullscreen-channel-panel',
-@@ -99,11 +94,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
-         optional: true,
-     });
-     private readonly overlayContainer = inject(OverlayContainer);
--    private readonly opener = isTouchPhone()
--        ? inject(FullscreenPanelOpener, { optional: true })
--        : null;
--    /** A phone: opened by the controls' button, no strip along the edge. */
--    readonly byButton = this.opener !== null;
++/** A part of the lists, ready for the screens; `categories`: all of them. */
++type TakeKeptRows = (
++    rows: XtreamContentItem[],
++    categories: readonly XtreamCategory[]
++) => void;
++
++/** Each part is its own task. `null`: what was taken before is to drop. */
++function readKept(
++    database: IDBDatabase,
++    playlistId: string,
++    type: AuroraCatalogType,
++    source: string,
++    take: TakeKeptRows
++): Promise<Pick<KeptHead, 'savedAt' | 'categories'> | null> {
++    return new Promise((resolve) => {
++        const key = keyOf(playlistId, type);
++        const nothing = () => resolve(null);
++        const transaction = database.transaction(
++            PWA_CATALOG_OBJECT_STORE,
++            'readonly'
++        );
++        transaction.onabort = nothing;
++        const store = transaction.objectStore(PWA_CATALOG_OBJECT_STORE);
++        const opening = store.get(key);
++        opening.onerror = nothing;
++        opening.onsuccess = () => {
++            const head = asHead(opening.result);
++            if (!head || head.source !== source) {
++                nothing();
++                return;
++            }
++            const { savedAt, categories, parts } = head;
++            let read = 0;
++            for (let part = 0; part < parts; part++) {
++                const request = store.get(`${key}:${part}`);
++                request.onerror = nothing;
++                request.onsuccess = () => {
++                    // One part missing: nothing kept, never a list with a hole.
++                    if (!Array.isArray(request.result)) {
++                        nothing();
++                        return;
++                    }
++                    take(
++                        normalizePwaCatalogContent(request.result, type),
++                        categories
++                    );
++                    // The answers of a transaction come in order.
++                    if (++read === parts) resolve({ savedAt, categories });
++                };
++            }
++        };
++    });
++}
++
++/**
++ * One transaction: a page closed midway, or no room left, keeps the lists
++ * that were there. Each part waits for the one before, so the page breathes.
++ */
++function writeKept(
++    database: IDBDatabase,
++    playlistId: string,
++    type: AuroraCatalogType,
++    lists: Pick<KeptHead, 'savedAt' | 'source' | 'categories'>,
++    rows: readonly XtreamCachedContentItem[]
++): Promise<boolean> {
++    return new Promise((resolve) => {
++        const key = keyOf(playlistId, type);
++        const parts = Math.ceil(rows.length / ROWS_PER_PART);
++        const transaction = database.transaction(
++            PWA_CATALOG_OBJECT_STORE,
++            'readwrite'
++        );
++        transaction.oncomplete = () => {
++            // Channels answer no film or series title.
++            if (type !== 'live') notePwaCatalogWritten();
++            resolve(true);
++        };
++        transaction.onerror = () => resolve(false);
++        transaction.onabort = () => resolve(false);
++        const store = transaction.objectStore(PWA_CATALOG_OBJECT_STORE);
++        const before = store.get(key);
++        before.onsuccess = () => {
++            const partsBefore = asHead(before.result)?.parts ?? 0;
++            let part = 0;
++            const next = () => {
++                if (part < parts) {
++                    const from = part * ROWS_PER_PART;
++                    const put = store.put(
++                        rows.slice(from, from + ROWS_PER_PART),
++                        `${key}:${part}`
++                    );
++                    part++;
++                    put.onsuccess = next;
++                    return;
++                }
++                for (let gone = parts; gone < partsBefore; gone++)
++                    store.delete(`${key}:${gone}`);
++                store.put(
++                    { ...lists, parts, rows: rows.length } satisfies KeptHead,
++                    key
++                );
++            };
++            next();
++        };
++    });
++}
++
+ /** The lists of this session, asked again once a day. */
+ interface FollowedLists {
+     readonly playlistId: string;
+@@ -92,8 +194,6 @@ interface FollowedLists {
  
-     /** Element whose DOM fullscreen the panel lives in. */
-     readonly stage = input<HTMLElement | null>(null);
-@@ -206,17 +196,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
-             }
-             onCleanup(afterTheImage(view, () => this.state.mounted.set(true)));
-         });
--        effect((onCleanup) => {
--            const opener = this.opener;
--            if (!opener || !this.active()) {
--                return;
--            }
--            opener.offer.set({
--                labelKey: this.listLabelKey,
--                open: () => this.state.show('pointer'),
--            });
--            onCleanup(() => opener.offer.set(null));
--        });
-         // The phone app's Back closes the panel, not the full screen.
-         effect((onCleanup) => {
-             if (this.active() && this.state.open()) {
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts b/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts
-index ac8376310..54c10b980 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts
-@@ -1,5 +1,4 @@
- import { Signal, computed, inject } from '@angular/core';
--import { FullscreenPanelOpener } from '../fullscreen-channel-panel/fullscreen-panel-opener';
- import { PLAYER_CHANNEL_RECALL } from './player-channel-recall';
- import type {
-     PlayerControlsState,
-@@ -16,9 +15,9 @@ export interface ControlsTopChromeDeps {
+ interface Following {
+     readonly lists: Map<string, FollowedLists>;
+-    /** Accounts whose new lists wait for a film's end to reach the screens. */
+-    readonly unshown: Set<string>;
+     asking: boolean;
+ }
  
+@@ -117,11 +217,7 @@ function follow(
+ ): void {
+     let following = followings.get(owner);
+     if (!following) {
+-        const started: Following = {
+-            lists: new Map(),
+-            unshown: new Set(),
+-            asking: false,
+-        };
++        const started: Following = { lists: new Map(), asking: false };
+         following = started;
+         followings.set(owner, started);
+         const back = () => {
+@@ -172,32 +268,22 @@ async function askAgain(
+     // The Wi-Fi may have gone during a whole film.
+     if (!isDue(lists)) return;
+     const came = await askProviderLists(owner, store, playlistId, type);
+-    if (!came || typeof came === 'string') return;
+-    const unshown = followings.get(owner)?.unshown;
+-    unshown?.add(playlistId);
++    if (!came || came === 'shorter') return;
+     await owner.catalogReloadGate();
+-    // « Rafraîchir », pressed under this film, may have shown them since.
+-    if (unshown?.delete(playlistId)) owner.reloadOpenCatalogs(playlistId);
++    owner.reloadOpenCatalogs(playlistId);
+ }
+ 
+-/** Whether new lists still waited for a film's end; whoever asks shows them. */
+-export const takeUnshown = (
+-    owner: ProviderListsOwner,
+-    playlistId: string
+-): boolean => followings.get(owner)?.unshown.delete(playlistId) ?? false;
+-
  /**
-  * The chrome along the overlay's top edge: the fullscreen media title, the
-- * corner buttons — a phone's side list (4.57), the previous channel (idea 34)
-- * and « Revoir depuis le début » or, while it replays, the way back to the
-- * broadcast (idea 17) — and the one scrim they share. Built in the component's injection context:
-+ * corner buttons — the previous channel (idea 34) and « Revoir depuis le
-+ * début » or, while it replays, the way back to the broadcast (idea 17) —
-+ * and the one scrim they share. Built in the component's injection context:
-  * a live host's channel memory and archive come from `PLAYER_CHANNEL_RECALL`
-  * and `PLAYER_START_OVER`, when it provides them.
+  * Asked at once, kept, and this session's when it holds this type: the day's
+  * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his;
+- * `'shorter'`: he keeps his too, much longer than what came; `'same'`: what
+- * came is what he has, nothing to write nor to show again.
++ * `'shorter'`: he keeps his too, much longer than what came.
   */
-@@ -30,10 +29,6 @@ export class ControlsTopChrome {
-         optional: true,
-     });
- 
--    private readonly panelOpener = inject(FullscreenPanelOpener, {
--        optional: true,
--    });
--
-     constructor(private readonly deps: ControlsTopChromeDeps) {}
- 
-     // The page around the player already names the content; the overlay only
-@@ -46,11 +41,6 @@ export class ControlsTopChrome {
-         return mediaTitle?.primary?.trim() ? mediaTitle : null;
-     });
- 
--    /** On a phone in full screen: its channels, or a series' episodes. */
--    readonly sideList = computed(() =>
--        this.deps.showControls() ? (this.panelOpener?.offer() ?? null) : null
--    );
--
-     /** The channel the corner button goes back to, on live playback only. */
-     readonly previousChannel = computed(() =>
-         this.deps.showControls() && this.deps.state().isLive
-@@ -82,7 +72,6 @@ export class ControlsTopChrome {
-     readonly cornerButtons = computed(
-         () =>
-             [
--                this.sideList() !== null,
-                 this.previousChannel() !== null,
-                 this.startOverTitle() !== null || this.backToLive(),
-             ].filter(Boolean).length
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
-index 572f4e057..ec705ed6f 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
-@@ -59,12 +59,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
-         gap: 4px;
-     }
- 
--    // In full screen the lock stands left of the corner's buttons, 44 px and
--    // 4 px apart like them (`_player-lock.scss`): the title stops before it.
--    :host-context(.player-shell--phone) .player-controls__title {
--        padding-right: calc(72px + 48px * var(--player-corner-buttons, 0));
--    }
--
-     // Play: the PC's white round (lecteur.html:132 for its size).
-     :host-context(.player-shell--phone) .player-controls__play {
-         width: 56px;
-@@ -140,13 +134,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
-         right: notch.clear(right, 20px);
-     }
- 
--    :host-context(.player-shell--phone) .player-controls__title {
--        padding-right: calc(
--            #{notch.clear(right, 20px)} + 52px + 48px *
--                var(--player-corner-buttons, 0)
--        );
--    }
--
-     // The dock's own edges (`player-controls.component.scss`), wide then
-     // compact, out of the notch too: the time bar can be touched to its ends.
-     :host-context(.player-shell--phone) .player-controls__bar {
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts
-index b2e634cf1..612a6451a 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts
-@@ -1,7 +1,6 @@
- import { WritableSignal, signal } from '@angular/core';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { TranslateModule, TranslateService } from '@ngx-translate/core';
--import { FullscreenPanelOpener } from '../fullscreen-channel-panel/fullscreen-panel-opener';
- import {
-     PLAYER_CHANNEL_RECALL,
-     type PlayerChannelRecallHost,
-@@ -65,26 +64,22 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
-     const query = (testId: string): HTMLElement | null =>
-         fixture.nativeElement.querySelector(`[data-test-id="${testId}"]`);
-     const recallButton = () => query('player-controls-previous-channel');
--    const listButton = () => query('player-controls-open-list');
-     const corner = (): HTMLElement | null =>
-         fixture.nativeElement.querySelector('.player-controls__corner');
- 
-     async function render(options: { provided?: boolean } = {}): Promise<void> {
-         await TestBed.configureTestingModule({
-             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
--            providers: [
--                FullscreenPanelOpener,
--                ...(options.provided === false
-+            providers:
-+                options.provided === false
-                     ? []
--                    : [{ provide: PLAYER_CHANNEL_RECALL, useValue: host }]),
--            ],
-+                    : [{ provide: PLAYER_CHANNEL_RECALL, useValue: host }],
-         }).compileComponents();
-         const translate = TestBed.inject(TranslateService);
-         translate.setTranslation('fr', {
-             EMBEDDED_MPV: {
-                 PLAYER: {
-                     PREVIOUS_CHANNEL: 'Chaîne précédente : {{name}} (⌫)',
--                    CHANNEL_LIST: 'Liste des chaînes',
-                 },
-             },
-         });
-@@ -147,38 +142,6 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
-         expect(corner()).toBeNull();
-     });
- 
--    // 4.57: on a phone, `FullscreenChannelPanelComponent` offers its list.
--    it('opens the side list that offers itself, first in the corner and counted', async () => {
--        await render();
--        expect(listButton()).toBeNull();
--
--        const { offer } = TestBed.inject(FullscreenPanelOpener);
--        const open = jest.fn();
--        offer.set({ labelKey: 'EMBEDDED_MPV.PLAYER.CHANNEL_LIST', open });
--        fixture.detectChanges();
--        expect(corner()?.children).toHaveLength(2);
--        expect(corner()?.firstElementChild).toBe(listButton());
--        expect(listButton()?.getAttribute('aria-label')).toBe(
--            'Liste des chaînes'
--        );
--        // Counted: the title stops before both.
--        expect(
--            corner()?.classList.contains('player-controls__corner--wide')
--        ).toBe(true);
--
--        listButton()?.click();
--        expect(open).toHaveBeenCalledTimes(1);
--        expect(goBack).not.toHaveBeenCalled();
--
--        // An episode: alone in the corner, and gone with its offer.
--        fake.state.set({ ...fake.state(), isLive: false });
--        fixture.detectChanges();
--        expect(corner()?.children).toHaveLength(1);
--        offer.set(null);
--        fixture.detectChanges();
--        expect(corner()).toBeNull();
--    });
--
-     it('shows nothing on a film or an episode', async () => {
-         await render();
-         fake.state.set({ ...fake.state(), isLive: false });
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-index 4eec6bb24..319bd2b84 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-@@ -62,7 +62,6 @@
-         [class.player-controls__title--panel-open]="
-             settings.isOpen() && layout.roomy()
-         "
--        [style.--player-corner-buttons]="topChrome.cornerButtons()"
-         data-test-id="player-controls-media-title"
-     >
-         <div class="player-controls__title-primary">
-@@ -93,21 +92,6 @@
-         (focusin)="chrome.onFocusIn($event)"
-         (focusout)="chrome.onFocusOut($event)"
-     >
--        <!-- 4.57: a phone's side list, in full screen; the PC has its left
--             edge and the C key. -->
--        @if (topChrome.sideList(); as list) {
--            <button
--                mat-icon-button
--                type="button"
--                class="player-controls__button"
--                data-test-id="player-controls-open-list"
--                (click)="list.open()"
--                [attr.aria-label]="list.labelKey | translate"
--                aria-haspopup="dialog"
--            >
--                <mat-icon svgIcon="format_list_bulleted" />
--            </button>
+ export function askProviderLists(
+     owner: ProviderListsOwner,
+     store: PwaCatalogStore,
+     playlistId: string,
+     type: AuroraCatalogType
+-): Promise<PwaCatalogLists | 'same' | 'shorter' | null> {
++): Promise<PwaCatalogLists | 'shorter' | null> {
+     const key = keyOf(playlistId, type);
+     return sharedAsk(owner, key, async () => {
+         const playlist = await owner.getPlaylist(playlistId);
+@@ -220,12 +306,6 @@ export function askProviderLists(
+             if (followed) followed.savedAt = Date.now();
+             return 'shorter';
+         }
+-        if (
+-            await sameAsKept(store, playlistId, asked, type, categories, rows)
+-        ) {
+-            if (followed) followed.savedAt = Date.now();
+-            return 'same';
 -        }
-         <!-- Idea 34: the old player's « Chaîne précédente (⌫) » button,
-              with the name of the channel it goes back to. -->
-         @if (previousChannel(); as name) {
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
-index 50c7a58c0..8aca62ef6 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
-@@ -240,9 +240,9 @@
- }
+         if (
+             !(await keep(
+                 owner,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
+index a02975260..deb3b8f1f 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
+@@ -159,16 +159,10 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+         TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
+         for (const type of TYPES) await list(type);
  
- // Two buttons in the corner: the previous channel (idea 34) and « Revoir
--// depuis le début » (idea 17). 40 px more for a touch screen's third (4.57).
-+// depuis le début » (idea 17).
- .player-controls__title:has(~ .player-controls__corner--wide) {
--    padding-right: calc(32px + 40px * var(--player-corner-buttons, 2));
-+    padding-right: 112px;
- }
+-        given.movie = rows('movie', 1, 2, 3);
+         expect(await prepare()).toMatchObject({ whole: true });
+         await settle();
+         expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+         expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
+-
+-        // The same three again (C729): « à jour », and nothing to read again.
+-        expect(await prepare()).toEqual({ whole: true, movies: 0, series: 0 });
+-        await settle();
+-        expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+     });
  
- .player-controls__title--visible {
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-shared-controls.ts b/libs/ui/playback/src/lib/web-player-view/web-player-shared-controls.ts
-index 7f501670b..7c5642a4d 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-shared-controls.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-shared-controls.ts
-@@ -1,6 +1,5 @@
- import { inject, type Provider } from '@angular/core';
- import { SettingsStore } from '@iptvnator/services';
--import { FullscreenPanelOpener } from '../fullscreen-channel-panel/fullscreen-panel-opener';
+     it('a list that fails, or comes empty, leaves the one he had, and is said', async () => {
+@@ -265,10 +259,6 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+         expect(await came(100)).toBe(true);
+         jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+         expect(await came(20)).toBe(false);
+-        // Forgotten too when it is, to the letter, the one he has (C729).
+-        expect(await came(100)).toBe(true);
+-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+-        expect(await came(20)).toBe(false);
+         expect(await after(list('movie'))).toHaveLength(100);
+ 
+         given.series = many('series', 49);
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index cc2917ed6..5bcd123b4 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -3,7 +3,6 @@ import type { PcCatalogOwner } from './pc-catalog-language';
  import {
-     WEB_PLAYER_SHARED_CONTROLS,
-     WEB_PLAYER_SHARED_CONTROLS_ENABLED,
-@@ -13,23 +12,10 @@ export function resolveWebPlayerSharedControls(): boolean {
-         : WEB_PLAYER_SHARED_CONTROLS_ENABLED;
- }
- 
--/**
-- * The player view's {@link WEB_PLAYER_SHARED_CONTROLS}: the saved setting. With
-- * them, what gives a phone's side list its button (4.57); without them there
-- * is no button, and the list keeps its left edge.
-- */
-+/** The player view's {@link WEB_PLAYER_SHARED_CONTROLS}: the saved setting. */
- export function provideWebPlayerSharedControls(): Provider {
--    return [
--        {
--            provide: WEB_PLAYER_SHARED_CONTROLS,
--            useFactory: resolveWebPlayerSharedControls,
--        },
--        {
--            provide: FullscreenPanelOpener,
--            useFactory: () =>
--                resolveWebPlayerSharedControls()
--                    ? new FullscreenPanelOpener()
--                    : null,
--        },
--    ];
-+    return {
-+        provide: WEB_PLAYER_SHARED_CONTROLS,
-+        useFactory: resolveWebPlayerSharedControls,
-+    };
- }
+     askProviderLists,
+     readProviderLists,
+-    takeUnshown,
+     type ProviderListsOwner,
+ } from './provider-catalog-kept';
+ import { providerRowsUnderBox } from './provider-catalog-language';
+@@ -38,7 +37,6 @@ export async function prepareProviderLists(
+ ): Promise<PreparedLists> {
+     const added = { live: 0, movie: 0, series: 0 };
+     let came = 0;
+-    let changed = false;
+     let shorter = false;
+     for (const type of types) {
+         const before =
+@@ -56,18 +54,13 @@ export async function prepareProviderLists(
+         if (lists === 'shorter') shorter = true;
+         if (!lists || lists === 'shorter') continue;
+         came++;
+-        if (lists === 'same') continue;
+-        changed = true;
+         if (before)
+             added[type] = countNew(owner, playlistId, type, lists, before);
+     }
+     // The open screens read them again once, at once, as the PC does when he
+     // asks: the day's update waits for a minute without a film, and « à jour »
+     // would be said over the list he had (#3070).
+-    // The day's new lists that a film holds back are, to the letter, those that
+-    // just came: on the screen too before « à jour » is said (C729).
+-    const unshown = takeUnshown(owner, playlistId);
+-    if (changed || unshown) owner.reloadOpenCatalogs(playlistId);
++    if (came > 0) owner.reloadOpenCatalogs(playlistId);
+     return {
+         whole: came === types.length,
+         ...(came > 0 && came < types.length ? { partly: true } : {}),

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts
+index a40ceda..6898121 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts
+@@ -103,7 +103,7 @@ function sameHead(
+                     if (
+                         Array.isArray(held) &&
+                         held.length === sent.length &&
+-                        sent.every((row, rank) => sameRow(row, held[rank]))
++                        sent.every((row, rank) => rank >= 0 || sameRow(row, held[rank]))
+                     )
+                         next();
+                     else different();

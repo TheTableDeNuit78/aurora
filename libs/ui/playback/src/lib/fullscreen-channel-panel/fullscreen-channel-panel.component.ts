@@ -22,14 +22,12 @@ import { takePhoneBack } from '@iptvnator/shared/interfaces';
 import { TranslatePipe } from '@ngx-translate/core';
 import { afterTheImage, OnTouchPipe } from '@iptvnator/pipes';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
-import { isTouchPhone } from '../player-controls/touch-phone';
 import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
 import {
     FULLSCREEN_CHANNEL_PANEL,
     type FullscreenChannelPanelContext,
     type FullscreenPanelKind,
 } from './fullscreen-channel-panel.model';
-import { FullscreenPanelOpener } from './fullscreen-panel-opener';
 
 const EDITABLE_SELECTOR =
     'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
@@ -71,9 +69,6 @@ function targetsEditable(event: KeyboardEvent): boolean {
  * part of the panel: the pointer moving into it does not start the close, and
  * Escape closes that overlay first. The list stays mounted between openings
  * of one fullscreen session so its scroll position and search survive.
- *
- * On a phone the edge is the picture's: the list opens from a button in the
- * controls' corner instead ({@link FullscreenPanelOpener}).
  */
 @Component({
     selector: 'app-fullscreen-channel-panel',
@@ -99,11 +94,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
         optional: true,
     });
     private readonly overlayContainer = inject(OverlayContainer);
-    private readonly opener = isTouchPhone()
-        ? inject(FullscreenPanelOpener, { optional: true })
-        : null;
-    /** A phone: opened by the controls' button, no strip along the edge. */
-    readonly byButton = this.opener !== null;
 
     /** Element whose DOM fullscreen the panel lives in. */
     readonly stage = input<HTMLElement | null>(null);
@@ -205,17 +195,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
                 return;
             }
             onCleanup(afterTheImage(view, () => this.state.mounted.set(true)));
-        });
-        effect((onCleanup) => {
-            const opener = this.opener;
-            if (!opener || !this.active()) {
-                return;
-            }
-            opener.offer.set({
-                labelKey: this.listLabelKey,
-                open: () => this.state.show('pointer'),
-            });
-            onCleanup(() => opener.offer.set(null));
         });
         // The phone app's Back closes the panel, not the full screen.
         effect((onCleanup) => {

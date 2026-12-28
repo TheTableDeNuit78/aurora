@@ -178,27 +178,27 @@ try {
     wifi(false);
     const outside = {
         ...{ state: 'internet', counted: true, saving: false },
-        waits: true,
+        waits: false,
     };
-    await network(outside, 'The mobile network is counted.');
-    // « Mettre à jour en Wi-Fi seulement », switched off in « L'app », then on again.
+    await network(outside, 'The mobile network is counted, nothing waits.');
+    // « Mettre à jour en Wi-Fi seulement », off until he asks (C729).
     const wifiOnly = (on) =>
         page.evaluate(
             (value) => window.AuroraPhone.tell('wifiOnly', value),
             on
         );
-    const free = { ...outside, waits: false };
-    await wifiOnly(false);
-    await network(free, 'Allowed on the mobile network, nothing waits.');
+    const waiting = { ...outside, waits: true };
     dataSaver(true);
     await network(
-        { ...outside, saving: true },
+        { ...waiting, saving: true },
         'Data is being saved: it waits, whatever was chosen.'
     );
     dataSaver(false);
-    await network(free, 'Data is no longer saved.');
+    await network(outside, 'Data is no longer saved.');
     await wifiOnly(true);
-    await network(outside, 'On the Wi-Fi only: it waits again.');
+    await network(waiting, 'On the Wi-Fi only: it waits.');
+    await wifiOnly(false);
+    await network(outside, 'Allowed again, nothing waits.');
 
     /** What the app's own server says of a provider: a door of the phone nobody opens. */
     const ask = () =>
