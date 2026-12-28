@@ -66,7 +66,6 @@ class StubPortalInlinePlayerComponent {
     readonly alternativeSources = input<unknown>([]);
     readonly providerSilent = input(false);
     readonly allSources = input<unknown>([]);
-    readonly sourcesMatchKind = input<unknown>(null);
     readonly sourcesAutoFailoverEnabled = input(false);
     readonly sourcesPlaybackLive = input(false);
     readonly sourcesAutoFailoverToggled = output<boolean>();

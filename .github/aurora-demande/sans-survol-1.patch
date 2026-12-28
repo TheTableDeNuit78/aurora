@@ -1,0 +1,26 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
+index e3dfee1d4..696b8a5fb 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
+@@ -105,9 +105,18 @@ export function askListAhead(direct: DirectNow): XtreamReplayAhead {
+         const url = id ? untracked(() => urlOf(Number(id))) : null;
+         if (url) lists.ask(url);
+     };
+-    zone.runOutsideAngular(() =>
+-        page.addEventListener('pointerdown', pressed, { passive: true })
+-    );
++    zone.runOutsideAngular(() => {
++        page.addEventListener('pointerdown', pressed, { passive: true });
++        page.addEventListener('pointerover', (event) => {
++            const id = (event.target as Element)
++                .closest('[data-live-channel]')
++                ?.getAttribute('data-live-channel');
++            setTimeout(() => {
++                const url = id ? untracked(() => urlOf(Number(id))) : null;
++                if (url) lists.ask(url);
++            }, 100);
++        });
++    });
+     inject(DestroyRef).onDestroy(() =>
+         page.removeEventListener('pointerdown', pressed)
+     );

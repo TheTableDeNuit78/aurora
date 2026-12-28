@@ -23,7 +23,7 @@ import {
 
 // The filmography of the validated mock-up (frame 2): « Toute sa
 // filmographie », its pills « Tout · 48 », « Films · 41 », « Séries · 7 »,
-// « 7 dans ton IPTV, 41 non · les plus connus d'abord (popularité TMDB) ».
+// « 7 dans ton IPTV, 41 non », the best known first.
 describe('the filmography rows', () => {
     const entry = (
         name: string,
