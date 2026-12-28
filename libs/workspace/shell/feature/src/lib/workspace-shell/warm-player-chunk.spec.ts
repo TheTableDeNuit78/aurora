@@ -321,6 +321,7 @@ describe('warmPlayerChunk', () => {
         // jsdom drops `object-view-box`, so who asks for it is noted: the one
         // cut on its four sides, for the posters from elsewhere than TMDB.
         const posters = new Set<string>();
+        const decoded = new Set<unknown>();
         const styled = jest.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
         const cutBothWays = (style?: CSSStyleDeclaration) =>
             styled.mock.calls.some(
@@ -354,8 +355,11 @@ describe('warmPlayerChunk', () => {
             const side = (from: number) =>
                 bytes.readUInt16LE(at + from) & 0x3fff;
             const profile = bytes.includes('ICCP') ? ' with a profile' : '';
-            // A logo is a PNG with nothing around its colour (tRNS).
-            const whole = style?.objectFit === 'contain' ? ' whole' : '';
+            // A logo is a PNG with nothing around its colour (tRNS). Read ahead
+            // by `decode()`, it asks for other programs than Direct's do.
+            const early = decoded.has(box?.querySelector('img'));
+            const fit = style?.objectFit === 'contain' ? ' whole' : '';
+            const whole = early ? `${fit} read ahead` : fit;
             const logo = bytes.includes('tRNS')
                 ? `logo ${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}${whole}${inCorner}`
                 : piece && `${piece[0]}${inCorner}`;
@@ -366,10 +370,19 @@ describe('warmPlayerChunk', () => {
                         : word || 'none yet')
             );
         };
-        // jsdom decodes no picture.
-        const decode = async () => undefined;
+        // jsdom decodes no picture, and loads none.
+        async function decode(this: HTMLImageElement) {
+            decoded.add(this);
+        }
         Object.assign(HTMLImageElement.prototype, { decode });
+        const loads = jest
+            .spyOn(HTMLImageElement.prototype, 'src', 'set')
+            .mockImplementation(function (this: HTMLImageElement, src) {
+                this.setAttribute('src', src);
+                queueMicrotask(() => this.dispatchEvent(new Event('load')));
+            });
         await draw(undefined, read);
+        loads.mockRestore();
         Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
         styled.mockRestore();
         expect([...posters]).toEqual([
@@ -386,9 +399,6 @@ describe('warmPlayerChunk', () => {
             'how far',
             'radial-gradient',
             'mask-image',
-            'logo 300x300',
-            'logo 300x300 in 12px',
-            'logo 300x300 in 12px 12px 0 0',
             'logo 100x56 whole in 12px',
             'logo 100x56 whole in 12px 12px 0 0',
         ]);

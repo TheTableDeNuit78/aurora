@@ -15,11 +15,8 @@ const POSTER =
     'data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAABwKwCdASpWAQECP83m8XO/uDOsoAgD8DmJaW7hd2EbQAtLZOQ99snIe+2TnER77zR5L7/7e+80dO9YcILtKgWS7Xi5OQ99snIe+2UDLxcnIe+2TkPgP0u14uTkPfbJziIuTkPfbJyHvwBAPfbJyHvtk5H/PJyHvtk5D325l+ntk5D32yciIHk5D32ych77ZjLT2ych77ZOQ+hfS7Xi5OQ99soGXi5OQ99snIfAfpdrxcnIe+2TnERcnIe+2TkPfgCAe+2TkPfbJyP+eTkPfbJyHvtzL9PbJyHvtk5EQPJyHvtk5D32zGWntk5D32ych9C+l2vFych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77Y4AAD+/4aesrE3DWg1Vvgy0g7T9KBAAAAAAAAAAAAAAAAAAAAAAAAA';
 const POSTER_WITH_PROFILE =
     'data:image/webp;base64,UklGRpADAABXRUJQVlA4WAoAAAAgAAAAVQEAAAIASUNDUOABAAAAAAHgbGNtcwQgAABtbnRyUkdCIFhZWiAH4gADABQACQAOAB1hY3NwTVNGVAAAAABzYXdzY3RybAAAAAAAAAAAAAAAAAAA9tYAAQAAAADTLWhhbmSC4qhyi4o/9yU+uZLuJNauAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApkZXNjAAAA/AAAACRjcHJ0AAABIAAAACJ3dHB0AAABRAAAABRjaGFkAAABWAAAACxyWFlaAAABhAAAABRnWFlaAAABmAAAABRiWFlaAAABrAAAABRyVFJDAAABwAAAACBnVFJDAAABwAAAACBiVFJDAAABwAAAACBtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUAAzAENtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAYAAAAcAEMAQwAwAABYWVogAAAAAAAA9tYAAQAAAADTLXNmMzIAAAAAAAEMQgAABd7///MlAAAHkwAA/ZD///uh///+TgAAA5oAAMAUWFlaIAAAAAAAAIPfAAA9vwAAAABYWVogAAAAAAAASr8AALE3AAAKtVhZWiAAAAAAAAAoOAAAEQoAAMh4cGFyYQAAAAAAAwAAAAJmaQAA8qcAAA1ZAAAT0AAACltWUDggigEAAHArAJ0BKlYBAQI/zebxc7+4M6ygCAPwOYlpbuF3YRtAC0tk5D32ych77ZOcRHvvNHkvv/t77zR071hwgu0qBZLteLk5D32ych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77ZOcRFych77ZOQ9+AIB77ZOQ99snI/55OQ99snIe+3Mv09snIe+2TkRA8nIe+2TkPfbMZae2TkPfbJyH0L6Xa8XJyHvtlAy8XJyHvtk5D4D9LteLk5D32yc4iLk5D32ych78AQD32ych77ZOR/zych77ZOQ99uZfp7ZOQ99snIiB5OQ99snIe+2Yy09snIe+2TkPoX0u14uTkPfbKBl4uTkPfbJyHwH6Xa8XJyHvtjgAAP7/hp6ysTcNaDVW+DLSDtP0oEAAAAAAAAAAAAAAAAAAAAAAAAA=';
-/** One colour on nothing, one bit a point: it only has to be shrunk. */
+/** As a provider sends them, 100 points wide: one colour on nothing. */
 const LOGO =
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAEsAQMAAABDsxw2AAAABlBMVEXwkCzwkCx9SgJpAAAAAXRSTlMAQObYZgAAADxJREFUeNrtyjENAAAIA7D5Nw0OCOEk7d0E4LEaaZqmaZqmaZqmaZqmaZqmaZqmaZqmaZqmaZqm7RvAUQORKAWFSpBU+gAAAABJRU5ErkJggg==';
-/** As Direct shows them, 100 points wide: shrunk far less, and that is another program. */
-const USUAL_LOGO =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAAA4AQMAAAAxYM+bAAAABlBMVEUAAADwkCxTOizmAAAAAnRSTlMA/1uRIrUAAACISURBVHjavZKxEYAgFEPxLCwdgVEYTUdzFEewtOCMp/9/IHhHpf7uNQkkce6j64A9UwCwGPQAEI38RZiVppvWpHGd6gxCh9AohKyP5DEpiYwCtkJSRXujWBiohRmIBZNPND8oJFp+odZbWn/g33ISnBInWKXLyXMr3Bi3yU1XK+CF8HqqZb18J/fyXCK+lWOgAAAAAElFTkSuQmCC';
 
 /** Where a card is, in the window: its edges are rarely whole pixels. */
@@ -144,13 +141,24 @@ const piece =
         return inside?.(frame);
     };
 
-/** A provider's logo, whole in its cell. */
+/**
+ * A provider's logo, whole in its cell, as Direct has it: loaded, then read
+ * while it is drawn, already smaller. `decode()` reads it ahead, at its full
+ * size, and that is another program: the wheel still asked for this one.
+ */
 const logo =
     (src: string): Paint =>
-    async (frame) => {
-        await poster(src)(frame);
-        (frame.lastElementChild as HTMLElement).style.objectFit = 'contain';
-    };
+    (frame) =>
+        new Promise<void>((loaded, failed) => {
+            const picture = frame.ownerDocument.createElement('img');
+            picture.alt = '';
+            picture.style.cssText =
+                'display:block;width:100%;height:100%;object-fit:contain';
+            picture.onload = () => loaded();
+            picture.onerror = failed;
+            picture.src = src;
+            frame.append(picture);
+        });
 
 /**
  * One drawing for each program that the first wheel down Films, then the first
@@ -180,25 +188,14 @@ const PAINTS: readonly Paint[] = [
     piece(
         'width:196px;height:120px;background:#2a2440;mask-image:linear-gradient(180deg,transparent,#000 40px)'
     ),
-    // A provider's logo of 300 points: shrunk nine times.
-    piece('width:44px;height:44px', poster(LOGO)),
-    piece(
-        'box-sizing:border-box;width:44px;height:44px;padding:0 10px 10px 0;border-radius:12px;overflow:hidden',
-        poster(LOGO)
-    ),
-    // The same, round at the top only: a cell cut by the foot of its page.
-    piece(
-        'box-sizing:border-box;width:44px;height:44px;padding:0 10px 10px 0;border-radius:12px 12px 0 0;overflow:hidden',
-        poster(LOGO)
-    ),
-    // Both again with a logo of the usual size.
     piece(
         'width:44px;height:44px;border-radius:12px;overflow:hidden',
-        logo(USUAL_LOGO)
+        logo(LOGO)
     ),
+    // Round at the top only: a cell cut by the foot of its page.
     piece(
         'width:44px;height:44px;border-radius:12px 12px 0 0;overflow:hidden',
-        logo(USUAL_LOGO)
+        logo(LOGO)
     ),
 ];
 
