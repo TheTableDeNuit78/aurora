@@ -1,15 +1,41 @@
 {
- "source": "1b71df7dc29b13cea5602355159e7a7066462a62",
+ "source": "723989c1e15f314728bd1e5745ef675b227a3aa3",
  "lots": [
   "commit",
-  "ralenti.json"
+  "live-list-speed.test.cjs",
+  "blanc.json",
+  "son-blanc.json",
+  "liste-blanc.json"
  ],
- "base": "235e27b629150dbe4bc681ba8803133af71f287a",
+ "base": "1b71df7dc29b13cea5602355159e7a7066462a62",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-liste.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  }
+ ],
  "fausses": [],
  "petits": {
-  "verts": [],
+  "verts": [
+   "tools/aurora-speed/live-list-speed.test.cjs"
+  ],
   "fausses": [],
   "formes": [],
   "mesures": [
@@ -17,91 +43,101 @@
     "id": "import",
     "banc": "tools/aurora-speed/import-speed.mts",
     "cle": "*",
-    "avant": "patch",
-    "attendu": "plus rapide",
+    "avant": "rien",
+    "attendu": "égal",
     "fois": 7,
     "tours": 7,
-    "dit": "ralenti exprès"
+    "dit": "à blanc"
    },
    {
     "id": "guide",
     "banc": "tools/aurora-speed/epg-refresh-speed.mts",
     "cle": "*",
-    "avant": "patch",
-    "attendu": "plus rapide",
+    "avant": "rien",
+    "attendu": "égal",
     "fois": 7,
     "tours": 5,
-    "dit": "ralenti exprès"
+    "dit": "à blanc"
    },
    {
     "id": "actualiser",
     "banc": "tools/aurora-speed/refresh-speed.mts",
     "cle": "*",
-    "avant": "patch",
-    "attendu": "plus rapide",
+    "avant": "rien",
+    "attendu": "égal",
     "fois": 7,
     "tours": 5,
-    "dit": "ralenti exprès"
+    "dit": "à blanc"
    },
    {
     "id": "clic-actualiser",
     "banc": "tools/aurora-speed/refresh-click-speed.mts",
     "cle": "*",
-    "avant": "patch",
-    "attendu": "plus rapide",
+    "avant": "rien",
+    "attendu": "égal",
     "fois": 7,
     "tours": 5,
-    "dit": "ralenti exprès"
+    "dit": "à blanc"
    },
    {
     "id": "fond",
     "banc": "tools/aurora-speed/backdrop-fill-speed.mts",
     "cle": "*",
-    "avant": "patch",
-    "attendu": "plus rapide",
+    "avant": "rien",
+    "attendu": "égal",
     "fois": 7,
     "tours": 7,
-    "dit": "ralenti exprès"
+    "dit": "à blanc"
    },
    {
     "id": "clic-fond",
     "banc": "tools/aurora-speed/background-click-speed.mts",
     "cle": "*",
-    "avant": "patch",
-    "attendu": "plus rapide",
+    "avant": "rien",
+    "attendu": "égal",
     "fois": 7,
     "tours": 5,
-    "dit": "ralenti exprès"
+    "dit": "à blanc"
    },
    {
     "id": "noms",
     "banc": "tools/aurora-speed/card-titles-speed.mts",
     "cle": "*",
-    "avant": "patch",
-    "attendu": "plus rapide",
+    "avant": "rien",
+    "attendu": "égal",
     "fois": 7,
     "tours": 9,
-    "dit": "ralenti exprès"
+    "dit": "à blanc"
    },
    {
     "id": "moteur",
     "banc": "tools/aurora-speed/engine-speed.mts",
     "cle": "*",
-    "avant": "patch",
-    "attendu": "plus rapide",
+    "avant": "rien",
+    "attendu": "égal",
     "fois": 7,
     "tours": 5,
-    "dit": "ralenti exprès"
+    "dit": "à blanc"
    },
    {
     "id": "demandes",
     "banc": "tools/aurora-speed/base-speed.mts",
     "cle": "*",
-    "avant": "patch",
-    "attendu": "plus rapide",
+    "avant": "rien",
+    "attendu": "égal",
     "fois": 7,
     "tours": 7,
-    "dit": "ralenti exprès"
+    "dit": "à blanc"
+   },
+   {
+    "id": "son",
+    "banc": "tools/aurora-speed/audio-relay-speed.mts",
+    "cle": "*",
+    "avant": "rien",
+    "attendu": "égal",
+    "fois": 7,
+    "tours": 5,
+    "dit": "à blanc"
    }
   ]
  }
