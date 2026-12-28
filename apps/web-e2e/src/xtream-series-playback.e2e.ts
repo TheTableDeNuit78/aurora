@@ -419,6 +419,7 @@ test.describe('@xtream inline series player', () => {
             // Reloaded once to leave the player, once to read the new place.
             await page.reload();
             await expect(targets.first()).toBeVisible();
+            // read once: it writes the place, then says what it wrote
             expect(await place({ at: 2400, of: 2640 })).toEqual([2400, 2640]);
             await page.reload();
             await targets.first().click();
@@ -444,6 +445,7 @@ test.describe('@xtream inline series player', () => {
             );
             await expect(episode).toContainText('S01E01');
             await expect(video).toHaveJSProperty('ended', true);
+            // read once: the clip is over, the place must not have moved by now
             expect(await place()).toEqual([2400, 2640]);
 
             // The parts below play it from its start again.

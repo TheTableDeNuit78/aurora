@@ -210,6 +210,7 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
                 const france2 = already[already.length - 1];
                 expect(france2).not.toBe(tf1);
                 const burst = async () => (await asked()).slice(already.length);
+                // read once: the presses themselves, a retry would press again
                 expect(await pressQuickly(page, 'nexttrack', 5)).toBe(5);
                 await expect(playingTitle(page)).toHaveText('FR - TF1 FHD');
                 await expect.poll(burst).toContain(tf1);
