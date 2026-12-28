@@ -28,7 +28,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     PORTAL_SHEET_PREFETCH,
-    sheetTargetOfOpening,
+    sheetTargetOfLink,
 } from '@iptvnator/portal/shared/util';
 import { FailedUntilBack, SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
@@ -285,7 +285,9 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly canScrollRight = signal(false);
     /** The channel rows whose logo broke, by card id. */
     readonly failedImages = new FailedUntilBack();
-    protected readonly pictures = new DashboardRailPictures(this.resume);
+    protected readonly pictures = new DashboardRailPictures(this.resume, () =>
+        this.cards.near()
+    );
     /** The cards its window shows, then all of them (5-ACCUEIL-F4). */
     protected readonly cards = dashboardRailFirstCards(this);
 
@@ -529,7 +531,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
      * the one its link opens; any other card asks nothing.
      */
     prefetchCard(card: DashboardRailCard, urgent: boolean): void {
-        const target = this.sheetPrefetch && sheetTargetOfOpening(card);
+        const target = this.sheetPrefetch && sheetTargetOfLink(card.link);
         if (target) this.sheetPrefetch?.prefetch(target, urgent);
     }
 

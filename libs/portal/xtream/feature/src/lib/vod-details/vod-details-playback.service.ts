@@ -29,7 +29,6 @@ import {
     XtreamVodDetails,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import { injectFilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import {
     createExternalLaunchOwner,
@@ -87,7 +86,6 @@ export class VodDetailsPlaybackService {
      */
     private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly recordRecentItem = injectXtreamRecentHistory();
-    private readonly filmAhead = injectFilmAhead();
     private readonly playbackPositionBridge = inject(
         PlaybackPositionRuntimeBridgeService
     );
@@ -457,9 +455,6 @@ export class VodDetailsPlaybackService {
         // The playback being replaced keeps where it was left.
         this.positionWriter.flush();
         this.positionWriter.reset();
-        // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: before the player is
-        // drawn, which takes the film on its way.
-        this.filmAhead.ask(playback);
         this.inlinePlayback.set(playback);
     }
 }

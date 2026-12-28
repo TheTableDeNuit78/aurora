@@ -1,19 +1,36 @@
 package fr.aurora.telephone.decodertest;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
+import android.net.http.HttpEngine;
+import android.net.http.NetworkException;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.SparseArray;
 import android.webkit.WebSettings;
 
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.util.TimestampAdjuster;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
-import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.datasource.HttpEngineDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
+import androidx.media3.datasource.TransferListener;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.Renderer;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.text.TextOutput;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.Extractor;
 import androidx.media3.extractor.ExtractorsFactory;
@@ -24,34 +41,198 @@ import androidx.media3.extractor.ts.PesReader;
 import androidx.media3.extractor.ts.TsExtractor;
 import androidx.media3.extractor.ts.TsPayloadReader;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Media3, set for what an IPTV provider sends. */
 @UnstableApi
 final class PhonePlayer {
 
+    /** Longer than the page waits before it says so itself. */
+    private static final int PATIENCE_MS = 30_000;
+    /** One for the whole app, as Android asks. */
+    private static HttpEngine engine;
+
     private PhonePlayer() {
     }
 
+    /** For the trial: Media3 asks again for what was cut, as it does by itself. */
     static ExoPlayer create(Context context) {
-        // The page's own identity, and a provider that sends from https to http is followed: refused by default.
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-            .setUserAgent(WebSettings.getDefaultUserAgent(context))
-            .setAllowCrossProtocolRedirects(true);
+        return create(
+            context, new DefaultLoadErrorHandlingPolicy(), HttpEngineDataSource.DEFAULT_READ_TIMEOUT_MILLIS,
+            PhonePlayer::byItsRange, null, MediaCodecSelector.DEFAULT);
+    }
+
+    /**
+     * For the page: it is the one to say that an answer takes too long, and to ask for a film again (4.19). `keptMs`: how
+     * long the provider counts a place that was given back. `weight` hears what it sends.
+     */
+    static ExoPlayer film(Context context, long keptMs, boolean channel, MediaCodecSelector decoders, FilmWeight weight) {
+        OneAsking asking = new OneAsking(context, keptMs, channel, weight);
+        return create(context, asking, PATIENCE_MS, asking, asking, decoders);
+    }
+
+    private static ExoPlayer create(
+        Context context, LoadErrorHandlingPolicy onCut, int patienceMs, ResolvingDataSource.Resolver asking, TransferListener heard,
+        MediaCodecSelector decoders) {
+        // The page's own identity, and its own network: a provider that sends from https to http is followed, and a film
+        // that is left gives its connection back at once. DefaultHttpDataSource keeps it until its provider speaks again
+        // or its patience ends, and the account may allow a single one.
+        String page = WebSettings.getDefaultUserAgent(context);
+        DataSource.Factory http = () -> new RefusedWhenRead(new HttpEngineDataSource.Factory(engine(context), Runnable::run)
+            .setUserAgent(page)
+            .setConnectionTimeoutMs(patienceMs)
+            .setResetTimeoutOnRedirects(true)
+            .setReadTimeoutMs(patienceMs)
+            .setTransferListener(heard)
+            .createDataSource());
         // ON: the phone's decoders first, ours only for a sound it lacks. PREFER would cost battery for nothing.
-        DefaultRenderersFactory renderers = new DefaultRenderersFactory(context)
+        DefaultRenderersFactory renderers = new Renderers(context)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-            .setEnableDecoderFallback(true);
+            .setEnableDecoderFallback(true)
+            .setMediaCodecSelector(decoders);
         AudioAttributes film = new AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build();
         return new ExoPlayer.Builder(context, renderers)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(context, http), new Containers()))
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(
+                context, new ResolvingDataSource.Factory(http, asking)), new Containers())
+                .setLoadErrorHandlingPolicy(onCut))
             .setAudioAttributes(film, /* handleAudioFocus= */ true)
             .setHandleAudioBecomingNoisy(true)
             .build();
+    }
+
+    /**
+     * From its very start, a film is asked for by its range, as the page's own `<video>` does: Android then asks for it as
+     * it is. Compressed, it would not say its length: no jump in it; and an « Accept-Encoding » of ours is thrown away.
+     */
+    private static DataSpec byItsRange(DataSpec asked) {
+        boolean whole = asked.position == 0 && asked.length == C.LENGTH_UNSET;
+        return whole ? asked.withAdditionalHeaders(Map.of("Range", "bytes=0-")) : asked;
+    }
+
+    /** Made when the first film loads, on Media3's thread: the app does not wait for it. */
+    private static synchronized HttpEngine engine(Context context) {
+        if (engine == null) engine = new HttpEngine.Builder(context.getApplicationContext()).build();
+        return engine;
+    }
+
+    /**
+     * A film is one file on one connection, and the account may allow a single one: cut by the provider, someone else
+     * may have it now. Media3 would ask for it three more times by itself; here the page asks first if the place is
+     * free (« jamais reprendre la place d’un parent »). A channel in pieces (HLS) asks for its next one anyway: there
+     * one that is missed is asked for again.
+     *
+     * Cut by the phone itself, which leaves its Wi-Fi, the place is still ours, and the account would say « full » of
+     * ourselves for minutes: the film asks for its rest by itself, and plays what it holds meanwhile.
+     */
+    private static final class OneAsking extends DefaultLoadErrorHandlingPolicy
+        implements ResolvingDataSource.Resolver, TransferListener {
+        private final ConnectivityManager networks;
+        private final long keptMs;
+        private final boolean channel;
+        private final FilmWeight weight;
+        /** The network its connection was opened on; null: there was none. */
+        private volatile Network openedOn;
+        /** When the provider last sent something of the film. */
+        private volatile long heardAt = Long.MIN_VALUE / 2;
+        /** The phone cut it, and nothing came since: each try that fails is still that cut. */
+        private volatile boolean cutByPhone;
+
+        OneAsking(Context context, long keptMs, boolean channel, FilmWeight weight) {
+            networks = context.getApplicationContext().getSystemService(ConnectivityManager.class);
+            this.keptMs = keptMs;
+            this.channel = channel;
+            this.weight = weight;
+        }
+
+        @Override
+        public DataSpec resolveDataSpec(DataSpec asked) {
+            openedOn = networks.getActiveNetwork();
+            // A channel has no bytes to count from: it is asked for as the page's own player asks for one (4.24).
+            return channel ? asked : byItsRange(asked);
+        }
+
+        @Override
+        public long getRetryDelayMsFor(LoadErrorInfo error) {
+            // A whole file says nothing of its track (ProgressiveMediaPeriod.onLoadError); a piece says which.
+            boolean whole = error.mediaLoadData.dataType == C.DATA_TYPE_MEDIA && error.mediaLoadData.trackFormat == null;
+            // Cut, a channel only starts again at its present, and in a tunnel nothing is asked: the page sees to it (4.24).
+            return whole && (channel || !isStillOurs(error.exception)) ? C.TIME_UNSET : super.getRetryDelayMsFor(error);
+        }
+
+        private boolean isStillOurs(Throwable error) {
+            // In a pause, a cut is only heard once the film reads on: hours later, maybe.
+            if (SystemClock.elapsedRealtime() - heardAt >= keptMs) return false;
+            // The provider refuses it: it is there, and it is its word.
+            if (causeOf(error, HttpDataSource.InvalidResponseCodeException.class) != null) return false;
+            cutByPhone = cutByPhone || isPhones(error);
+            return cutByPhone;
+        }
+
+        private boolean isPhones(Throwable error) {
+            Network before = openedOn;
+            Network now = networks.getActiveNetwork();
+            if (before == null || now == null || networks.getNetworkCapabilities(before) == null) return true;
+            NetworkException said = causeOf(error, NetworkException.class);
+            if (said != null) {
+                int code = said.getErrorCode();
+                if (code == NetworkException.ERROR_NETWORK_CHANGED || code == NetworkException.ERROR_INTERNET_DISCONNECTED) return true;
+                // Android closes what a network carried before it says that the network is lost. The other end of a
+                // connection never causes this one (Linux, tcp_reset: refused, broken or reset).
+                String words = said.getMessage();
+                if (words != null && words.contains("ERR_CONNECTION_ABORTED")) return true;
+            }
+            // Silent on a network the phone has left, which may stay there a while.
+            HttpDataSource.HttpDataSourceException silent = causeOf(error, HttpDataSource.HttpDataSourceException.class);
+            return silent != null && silent.reason == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT && !now.equals(before);
+        }
+
+        private static <T extends Throwable> T causeOf(Throwable error, Class<T> kind) {
+            for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+                if (kind.isInstance(cause)) return kind.cast(cause);
+            }
+            return null;
+        }
+
+        @Override
+        public void onTransferInitializing(DataSource source, DataSpec asked, boolean isNetwork) {
+        }
+
+        @Override
+        public void onTransferStart(DataSource source, DataSpec asked, boolean isNetwork) {
+            weight.opened(source.getResponseHeaders());
+        }
+
+        @Override
+        public void onBytesTransferred(DataSource source, DataSpec asked, boolean isNetwork, int bytes) {
+            heardAt = SystemClock.elapsedRealtime();
+            cutByPhone = false;
+            weight.came(bytes);
+        }
+
+        @Override
+        public void onTransferEnd(DataSource source, DataSpec asked, boolean isNetwork) {
+        }
+    }
+
+    /** Media3's own, but for the subtitles: the page may ask for them later or sooner. */
+    private static final class Renderers extends DefaultRenderersFactory {
+        Renderers(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void buildTextRenderers(
+            Context context, TextOutput output, Looper outputLooper, int extensionRendererMode, ArrayList<Renderer> out) {
+            // First: it takes what Media3 already read out of the film, and leaves the rest to Media3's own.
+            out.add(new FilmLines(output, outputLooper));
+            super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out);
+        }
     }
 
     /** Every container Media3 opens, Matroska by our extractor, and the pictures of a .ts channel by our reader. */
@@ -60,20 +241,35 @@ final class PhonePlayer {
 
         @Override
         public Extractor[] createExtractors() {
-            return withOurs(media3.createExtractors());
+            return withOurs(media3.createExtractors(), /* sendsParts= */ true);
         }
 
         @Override
         public Extractor[] createExtractors(Uri uri, Map<String, List<String>> responseHeaders) {
-            return withOurs(media3.createExtractors(uri, responseHeaders));
+            return withOurs(media3.createExtractors(uri, responseHeaders), sendsParts(responseHeaders));
         }
 
-        private static Extractor[] withOurs(Extractor[] extractors) {
+        private static Extractor[] withOurs(Extractor[] extractors, boolean sendsParts) {
+            // Where a film's places are told is at its end: a jump.
+            int places = sendsParts ? 0 : MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES;
             for (int i = 0; i < extractors.length; i++) {
-                if (extractors[i] instanceof MatroskaExtractor) extractors[i] = new HoledMatroskaExtractor();
+                if (extractors[i] instanceof MatroskaExtractor) extractors[i] = new HoledMatroskaExtractor(places);
                 else if (extractors[i] instanceof TsExtractor) extractors[i] = channel();
+                if (!sendsParts) extractors[i] = new WholeFilmExtractor(extractors[i]);
             }
             return extractors;
+        }
+
+        /** Its provider sends a film from where it is asked. The page's own player judges it by the same two words. */
+        private static boolean sendsParts(Map<String, List<String>> headers) {
+            // No answer at all: a file of the phone.
+            if (headers.isEmpty()) return true;
+            for (Map.Entry<String, List<String>> header : headers.entrySet()) {
+                if ("Content-Range".equalsIgnoreCase(header.getKey())) return true;
+                boolean says = "Accept-Ranges".equalsIgnoreCase(header.getKey());
+                if (says && header.getValue().toString().toLowerCase(Locale.ROOT).contains("bytes")) return true;
+            }
+            return false;
         }
 
         /** As DefaultExtractorsFactory makes it, but for the pictures. */

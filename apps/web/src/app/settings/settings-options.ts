@@ -85,8 +85,9 @@ export interface SettingsSectionVisibility {
     /** The EPG page renders: its display settings at least. */
     supportsEpg: boolean;
     /**
-     * Not a phone held upright (`TOUCH_PHONE_MEDIA`): there, no Backup and
-     * « Serveur » is « Connexion au PC » (Hugo, 7 Dec 2026 at 21:36, #2188).
+     * Not a phone held upright (`TOUCH_PHONE_MEDIA`): there, no Backup
+     * outside the phone app, and « Serveur » is « Connexion au PC » (Hugo,
+     * 7 Dec 2026 at 21:36, #2188).
      */
     supportsPcLayout: boolean;
 }
@@ -98,6 +99,7 @@ export function buildSettingsSectionNavItems({
     const capabilities = {
         'epg-display': supportsEpg,
         'pc-layout': supportsPcLayout,
+        'backup-page': supportsPcLayout || phoneApp() !== null,
         'phone-app': phoneApp() !== null,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({

@@ -20,7 +20,6 @@ import {
     configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
-    MPEG2_ACCOUNT,
     observeLiveFormatMedia,
     startDolbyPortal,
 } from './xtream-live-format.fixture';
@@ -28,10 +27,10 @@ import {
 // One app for both choices of Settings → Playback, the hand-picked TS first:
 // after Auto, a channel already played from its TS could play it again
 // whatever the setting says.
-test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard, its archive too; an MPEG-2 one is seen', async ({
+test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard, its archive too', async ({
     dataDir,
 }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(240_000);
     const dolby = await startDolbyPortal();
     const app = await launchElectronApp(dataDir, {
         args: ['--autoplay-policy=no-user-gesture-required'],
@@ -129,38 +128,6 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
             .toBeGreaterThan(pieces);
         await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
         expect(dolby.together()).toEqual([]);
-
-        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: a channel in MPEG-2 stayed black
-        // for ever, without a word, its sound alone. Its first bytes say it:
-        // its TS's own, its list refused, then those of a list. The app's
-        // ffmpeg converts it, once the connection that told so is over.
-        await openSettings(page);
-        await closeDesktopMini(page);
-        await addLiveFormatPortal(page, {
-            title: 'MPEG-2 live',
-            serverUrl: dolby.origin,
-            account: MPEG2_ACCOUNT,
-        });
-        const pictures = () =>
-            video.evaluate(
-                (v: HTMLVideoElement) =>
-                    v.getVideoPlaybackQuality().totalVideoFrames
-            );
-        for (const at of [0, 1]) {
-            const before = dolby.pieces();
-            await liveChannels(page).nth(at).click();
-            if (at)
-                await expect
-                    .poll(dolby.pieces, { timeout: 30_000 })
-                    .toBeGreaterThan(before);
-            await expect
-                .poll(pictures, { timeout: 30_000 })
-                .toBeGreaterThan(25);
-            await expect
-                .poll(soundBytes, { timeout: 30_000 })
-                .toBeGreaterThan(0);
-            expect(dolby.together()).toEqual([]);
-        }
 
         // DEFAUT-REPLAY-SON-AC3-F7: a programme watched again played its
         // picture alone. The films' relay reads it, once the connection that

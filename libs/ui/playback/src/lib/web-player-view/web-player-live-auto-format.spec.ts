@@ -15,10 +15,6 @@ import {
     isSoundlessFilm,
     rememberSoundlessFilm,
 } from '../html-video-player/html-video-audio-relay-sound';
-import {
-    forgetNoPictureFilms,
-    isNoPictureFilm,
-} from '../html-video-player/html-video-no-picture';
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 
 @Component({ template: '' })
@@ -75,7 +71,6 @@ describe('Auto live source-format attempt lifecycle', () => {
         controller.destroy();
         fixture.destroy();
         forgetSoundlessFilms();
-        forgetNoPictureFilms();
     });
     async function render() {
         fixture.detectChanges();
@@ -261,21 +256,6 @@ describe('Auto live source-format attempt lifecycle', () => {
         ])('keeps the relay out of a TS that plays a sound: %j', (sound) => {
             expect(controller.playTs(sound)).toBe(true);
             expect(isSoundlessFilm(TS)).toBe(false);
-        });
-
-        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: hls.js leaves MPEG-2 out too.
-        it.each([
-            [
-                'of an old kind is converted',
-                { oldPicture: true as const },
-                true,
-            ],
-            ['that plays is not', {}, false],
-        ])('goes to the relay, where a picture %s', (_what, picture, told) => {
-            const sound = { ...MUTE, mute: false, black: true, ...picture };
-            expect(controller.playTs(sound)).toBe(true);
-            expect(isSoundlessFilm(TS)).toBe(true);
-            expect(isNoPictureFilm(TS)).toBe(told);
         });
 
         it('is not opened again: its TS comes first, and its list still after it', async () => {
