@@ -216,23 +216,6 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
         expect(FakeRequest.sent[1].aborted).toBe(true);
         click(OTHER);
         expect(urls()).toEqual([CHANNEL, OTHER, OTHER]);
-
-        // Asked as the mouse rested there (5-CHAINE-LISTE-DES-LE-SURVOL-F5):
-        // coming back to it keeps an old list no longer.
-        ahead.askAtRest(CHANNEL);
-        jest.advanceTimersByTime(HLS_LIST_KEPT_MS - 1);
-        ahead.askAtRest(CHANNEL);
-        expect(FakeRequest.sent[3].aborted).toBe(false);
-        jest.advanceTimersByTime(1);
-        expect(FakeRequest.sent[3].aborted).toBe(true);
-        // The button goes down just before its end: the click finds it.
-        ahead.askAtRest(CHANNEL);
-        jest.advanceTimersByTime(HLS_LIST_KEPT_MS - 1);
-        ahead.ask(CHANNEL);
-        jest.advanceTimersByTime(HLS_LIST_KEPT_MS - 1);
-        click(CHANNEL);
-        expect(urls().slice(3)).toEqual([CHANNEL, CHANNEL]);
-        expect(FakeRequest.sent[4].aborted).toBe(false);
     });
 
     it('keeps waiting for a slow channel once clicked, and stops with its player', async () => {

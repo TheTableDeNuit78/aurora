@@ -16,6 +16,7 @@ import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
     PlayerControlsState,
+    PlayerDecoding,
     PlayerFilmSubtitlesState,
     PlayerSubtitleStyle,
     PlayerTrack,
@@ -47,6 +48,7 @@ import {
     readVideoDuration,
     readVideoIsLive,
     readVideoVolume,
+    slowDryChannel,
     toggleVideoPlay,
     type WebVideoMetadataOptions,
     WEB_VIDEO_EVENTS,
@@ -70,6 +72,8 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: the phone's lines, and their choice. */
     getFilmSubtitleLines?: () => PlayerTrack[];
     chooseFilmSubtitle?: (index: number) => void;
+    /** A film Android plays, on the phone (4.19). */
+    getDecoding?: () => PlayerDecoding;
     /** C416 A: ⚙ opened — the PC reads the film's sounds for the phone. */
     listFilmTracks?: () => void;
     getSubtitleDelay?: () => number;
@@ -91,6 +95,11 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
      * element's own clock is the film's.
      */
     timeline?: () => WebVideoTimeline | null;
+    /**
+     * A channel no jump moves (Android's player, 4.24): what opens it again,
+     * the only way to its present. Null: jumps move it, as in the page.
+     */
+    toPresent?: () => (() => void) | null;
 }
 
 export interface WebVideoTimeline {
@@ -186,7 +195,8 @@ export class WebVideoControlsAdapter implements PlayerController {
         return {
             ...DEFAULT_PLAYER_CAPABILITIES,
             seek: !isLive,
-            liveBack: isLive && !this.opts.timeline?.(),
+            liveBack:
+                isLive && !this.opts.timeline?.() && !this.opts.toPresent?.(),
             volume: true,
             playbackSpeed: true,
             fullscreen: true,
@@ -243,7 +253,9 @@ export class WebVideoControlsAdapter implements PlayerController {
             canSeek &&
             (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
         const liveHeld =
-            isLive && timeline === null ? readLiveHeld(video) : null;
+            isLive && timeline === null && !this.opts.toPresent?.()
+                ? readLiveHeld(video)
+                : null;
 
         return {
             // C1, C2: a burst of jumps holds the element empty until its
@@ -268,6 +280,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 ? {}
                 : { resumedSeconds: timeline.resumedSeconds }),
             ...(liveHeld ? { liveHeld } : {}),
+            ...this.opts.getDecoding?.(),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
@@ -406,9 +419,10 @@ export class WebVideoControlsAdapter implements PlayerController {
         },
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
         goToLive: (behindSeconds) => {
-            if (this.video && readVideoIsLive(this.video, this.opts)) {
-                jumpVideoTowardLive(this.video, behindSeconds);
-            }
+            if (!this.video || !readVideoIsLive(this.video, this.opts)) return;
+            const toPresent = this.opts.toPresent?.();
+            if (toPresent) toPresent();
+            else jumpVideoTowardLive(this.video, behindSeconds);
         },
     };
 
@@ -419,8 +433,9 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.video = video;
         this.opts = opts;
 
-        const onEvent = () => {
+        const onEvent = (event?: Event) => {
             if (this.video === video && this.bindingGeneration === generation) {
+                slowDryChannel(video, event, opts);
                 this.drawPicture(video);
                 this.refresh();
             }

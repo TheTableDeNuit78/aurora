@@ -15,12 +15,6 @@ const POSTER =
     'data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAABwKwCdASpWAQECP83m8XO/uDOsoAgD8DmJaW7hd2EbQAtLZOQ99snIe+2TnER77zR5L7/7e+80dO9YcILtKgWS7Xi5OQ99snIe+2UDLxcnIe+2TkPgP0u14uTkPfbJziIuTkPfbJyHvwBAPfbJyHvtk5H/PJyHvtk5D325l+ntk5D32yciIHk5D32ych77ZjLT2ych77ZOQ+hfS7Xi5OQ99soGXi5OQ99snIfAfpdrxcnIe+2TnERcnIe+2TkPfgCAe+2TkPfbJyP+eTkPfbJyHvtzL9PbJyHvtk5EQPJyHvtk5D32zGWntk5D32ych9C+l2vFych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77Y4AAD+/4aesrE3DWg1Vvgy0g7T9KBAAAAAAAAAAAAAAAAAAAAAAAAA';
 const POSTER_WITH_PROFILE =
     'data:image/webp;base64,UklGRpADAABXRUJQVlA4WAoAAAAgAAAAVQEAAAIASUNDUOABAAAAAAHgbGNtcwQgAABtbnRyUkdCIFhZWiAH4gADABQACQAOAB1hY3NwTVNGVAAAAABzYXdzY3RybAAAAAAAAAAAAAAAAAAA9tYAAQAAAADTLWhhbmSC4qhyi4o/9yU+uZLuJNauAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApkZXNjAAAA/AAAACRjcHJ0AAABIAAAACJ3dHB0AAABRAAAABRjaGFkAAABWAAAACxyWFlaAAABhAAAABRnWFlaAAABmAAAABRiWFlaAAABrAAAABRyVFJDAAABwAAAACBnVFJDAAABwAAAACBiVFJDAAABwAAAACBtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUAAzAENtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAYAAAAcAEMAQwAwAABYWVogAAAAAAAA9tYAAQAAAADTLXNmMzIAAAAAAAEMQgAABd7///MlAAAHkwAA/ZD///uh///+TgAAA5oAAMAUWFlaIAAAAAAAAIPfAAA9vwAAAABYWVogAAAAAAAASr8AALE3AAAKtVhZWiAAAAAAAAAoOAAAEQoAAMh4cGFyYQAAAAAAAwAAAAJmaQAA8qcAAA1ZAAAT0AAACltWUDggigEAAHArAJ0BKlYBAQI/zebxc7+4M6ygCAPwOYlpbuF3YRtAC0tk5D32ych77ZOcRHvvNHkvv/t77zR071hwgu0qBZLteLk5D32ych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77ZOcRFych77ZOQ9+AIB77ZOQ99snI/55OQ99snIe+3Mv09snIe+2TkRA8nIe+2TkPfbMZae2TkPfbJyH0L6Xa8XJyHvtlAy8XJyHvtk5D4D9LteLk5D32yc4iLk5D32ych78AQD32ych77ZOR/zych77ZOQ99uZfp7ZOQ99snIiB5OQ99snIe+2Yy09snIe+2TkPoX0u14uTkPfbKBl4uTkPfbJyHwH6Xa8XJyHvtjgAAP7/hp6ysTcNaDVW+DLSDtP0oEAAAAAAAAAAAAAAAAAAAAAAAAA=';
-/** One colour on nothing, one bit a point: it only has to be shrunk. */
-const LOGO =
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAEsAQMAAABDsxw2AAAABlBMVEXwkCzwkCx9SgJpAAAAAXRSTlMAQObYZgAAADxJREFUeNrtyjENAAAIA7D5Nw0OCOEk7d0E4LEaaZqmaZqmaZqmaZqmaZqmaZqmaZqmaZqmaZqm7RvAUQORKAWFSpBU+gAAAABJRU5ErkJggg==';
-/** As Direct shows them, 100 points wide: shrunk far less, and that is another program. */
-const USUAL_LOGO =
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAAA4AQMAAAAxYM+bAAAABlBMVEUAAADwkCxTOizmAAAAAnRSTlMA/1uRIrUAAACISURBVHjavZKxEYAgFEPxLCwdgVEYTUdzFEewtOCMp/9/IHhHpf7uNQkkce6j64A9UwCwGPQAEI38RZiVppvWpHGd6gxCh9AohKyP5DEpiYwCtkJSRXujWBiohRmIBZNPND8oJFp+odZbWn/g33ISnBInWKXLyXMr3Bi3yU1XK+CF8HqqZb18J/fyXCK+lWOgAAAAAElFTkSuQmCC';
 
 /** Where a card is, in the window: its edges are rarely whole pixels. */
 export interface PosterPlace {
@@ -129,33 +123,7 @@ const progress: Paint = (frame) => {
     frame.append(bar);
 };
 
-/**
- * 5-DIRECT-1RE-TUILE-SOULEVEE-190MS-F8 (Hugo, 28 Dec 2026): a piece of the
- * window itself, not a card. In Direct, the star of the first tile raised under
- * the mouse is the sixth stroke of its layer (`STROKES`): the whole window is
- * painted again, the other way, and the first wheel back up held one picture
- * for 94 to 121 ms, its programs being made ready. In a corner, on whole
- * pixels: at a card's place, the cut would be another program.
- */
-const piece =
-    (style: string, inside?: Paint): Paint =>
-    (frame) => {
-        frame.style.cssText = `position:absolute;top:0;left:0;${style}`;
-        return inside?.(frame);
-    };
-
-/** A provider's logo, whole in its cell. */
-const logo =
-    (src: string): Paint =>
-    async (frame) => {
-        await poster(src)(frame);
-        (frame.lastElementChild as HTMLElement).style.objectFit = 'contain';
-    };
-
-/**
- * One drawing for each program that the first wheel down Films, then the first
- * tile raised in Direct, asked for, and no more.
- */
+/** One drawing for each program the first wheel asked for, and no more. */
 const PAINTS: readonly Paint[] = [
     // The usual one first: what the wheel stops starts again from here.
     poster(POSTER),
@@ -172,34 +140,6 @@ const PAINTS: readonly Paint[] = [
     // A film already seen: `.grid-card--seen`.
     poster(POSTER, 0.55),
     progress,
-    // The window's own halo (`--app-shell-gradient`).
-    piece(
-        'width:196px;height:120px;background:radial-gradient(115px 64px at 8% -12%,rgba(124,92,255,.2),transparent 60%)'
-    ),
-    // The mask of Direct's halos (`_live-tiles-page.scss`).
-    piece(
-        'width:196px;height:120px;background:#2a2440;mask-image:linear-gradient(180deg,transparent,#000 40px)'
-    ),
-    // A provider's logo of 300 points: shrunk nine times.
-    piece('width:44px;height:44px', poster(LOGO)),
-    piece(
-        'box-sizing:border-box;width:44px;height:44px;padding:0 10px 10px 0;border-radius:12px;overflow:hidden',
-        poster(LOGO)
-    ),
-    // The same, round at the top only: a cell cut by the foot of its page.
-    piece(
-        'box-sizing:border-box;width:44px;height:44px;padding:0 10px 10px 0;border-radius:12px 12px 0 0;overflow:hidden',
-        poster(LOGO)
-    ),
-    // Both again with a logo of the usual size.
-    piece(
-        'width:44px;height:44px;border-radius:12px;overflow:hidden',
-        logo(USUAL_LOGO)
-    ),
-    piece(
-        'width:44px;height:44px;border-radius:12px 12px 0 0;overflow:hidden',
-        logo(USUAL_LOGO)
-    ),
 ];
 
 // The PC only (`warmPosterPaint`): Electron has `requestIdleCallback`.

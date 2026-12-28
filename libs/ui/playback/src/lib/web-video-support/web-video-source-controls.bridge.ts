@@ -52,6 +52,8 @@ export class WebVideoSourceControlsBridge {
     private attached = false;
     private destroyed = false;
 
+    private source: WebVideoControlsSource | null = null;
+
     constructor(config: WebVideoSourceControlsBridgeConfig) {
         this.config = config;
         this.tracks = new WebVideoSourceTracks({
@@ -101,7 +103,12 @@ export class WebVideoSourceControlsBridge {
             getQualityLevels: () => this.tracks.getQualityLevels(),
             setQualityLevel: (id) => this.tracks.setQualityLevel(id),
             isAutoQualityEnabled: () => this.tracks.isAutoQualityEnabled(),
+            getDecoding: () => this.tracks.getDecoding(),
             timeline: () => this.config.timeline?.() ?? null,
+            toPresent: () =>
+                this.source?.kind === 'phone'
+                    ? (this.source.session.toPresent?.() ?? null)
+                    : null,
             getFilmSubtitles: () => this.config.filmSubtitles?.state() ?? null,
             loadFilmSubtitles: () => this.config.filmSubtitles?.load(),
             getFilmSubtitleLines: () =>
@@ -121,6 +128,7 @@ export class WebVideoSourceControlsBridge {
             return;
         }
 
+        this.source = source;
         this.tracks.setSource(source);
         this.config.adapter.refresh();
     }
@@ -139,6 +147,7 @@ export class WebVideoSourceControlsBridge {
             return;
         }
 
+        this.source = null;
         this.tracks.clearSource();
         this.config.adapter.refresh();
     }

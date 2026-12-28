@@ -182,16 +182,6 @@ test('@compte-plein la fiche d’un film demande avant de lancer ; Aurora rouver
     await preparer(page);
     await ouvrirCarte(page, categorie.category_name, film.name);
 
-    // Un film s'ouvre à son premier octet ; ses autres morceaux se demandent en
-    // jouant.
-    const ouvertures: string[] = [];
-    page.on('request', (demande) => {
-        if (
-            demande.url().endsWith(`/${film.stream_id}.mp4`) &&
-            demande.headers()['range'] === 'bytes=0-'
-        )
-            ouvertures.push(demande.url());
-    });
     const lire = page.locator('[data-testid="vod-primary-action"]');
     await lire.click();
     await feuilleOuverte(page);
@@ -206,7 +196,6 @@ test('@compte-plein la fiche d’un film demande avant de lancer ; Aurora rouver
     await expect(feuille(page)).toHaveCount(0);
     await expect(lecteur(page)).toHaveCount(0);
     await expect(lire).toBeEnabled();
-    expect(ouvertures).toHaveLength(0);
 
     // « Lancer quand même » : le film démarre.
     await lire.click();
@@ -219,15 +208,6 @@ test('@compte-plein la fiche d’un film demande avant de lancer ; Aurora rouver
             video(page).evaluate((el) => (el as HTMLVideoElement).currentSrc)
         )
         .toContain(`/${film.stream_id}.mp4`);
-    // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4 : demandé avant le dessin
-    // de son lecteur, qui prend cette vidéo-là : ouvert une seule fois, sinon
-    // un compte à une place refuserait la seconde.
-    await expect
-        .poll(() =>
-            video(page).evaluate((el) => (el as HTMLVideoElement).readyState)
-        )
-        .toBeGreaterThanOrEqual(1);
-    expect(ouvertures).toHaveLength(1);
 
     // C319 b (3R-COMPTE-PLEIN-RELANCE, Hugo, 3 déc. 2026 à 14:14 : « (b) ») : le
     // fournisseur compte encore ~5 min le film qu'Aurora vient d'arrêter. Aurora

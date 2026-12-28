@@ -1,32 +1,37 @@
 {
- "source": "9c99fd7e943f1b545a786c11f71f440a26289b11",
+ "source": "e559e7dbc3e492b76986f9a8e5651e0a9be142d9",
  "lots": [
   "commit",
-  "live-start-slow-notice.spec.ts",
-  "son-oreille-e2e.json"
+  "besoin.json"
  ],
- "base": "e043c9d908be8c3d3d008f0fc7ab17e84399348a",
+ "base": "fb7c6b067873c60c748b9bfb703bcf6c7e447735",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "depart-12-a.png",
-    "depart-18-a.png",
-    "depart-12-b.png",
-    "depart-18-b.png"
-   ],
-   "machine": 1
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "besoin-1",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+    ],
+    "tombe": "says what it asks of the line, for whose fault a stutter is",
+    "dit": "ce qu’Android dit du film n’est pas lu"
+   },
+   {
+    "id": "besoin-2",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+    ],
+    "tombe": "says what it asks of the line, for whose fault a stutter is",
+    "dit": "une chaîne attend une fin qu’elle n’a pas"
+   }
+  ],
   "formes": []
  }
 }

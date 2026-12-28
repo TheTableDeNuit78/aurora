@@ -12,6 +12,10 @@
  * send, `BackupKeyGuard` tests the key against the check again.
  */
 import {
+    BACKUP_KEY_BRANCH,
+    storedKeyOf,
+} from '@iptvnator/shared/firebase-backup';
+import {
     BackupCryptoError,
     deriveBackupKey,
     isRightKey,
@@ -25,7 +29,10 @@ import type {
 } from './firebase-rest-client';
 
 /** The branch under `users/<uid>`; never one of `BACKUP_BRANCHES`. */
-export const BACKUP_KEY_BRANCH = 'backupKey';
+export {
+    BACKUP_KEY_BRANCH,
+    storedKeyOf,
+} from '@iptvnator/shared/firebase-backup';
 
 export interface BackupKeyDeps {
     readonly client: Pick<FirebaseRestClient, 'read' | 'update'>;
@@ -46,24 +53,6 @@ export interface BackupKeyResult {
     readonly session: FirebaseSession;
     /** `true`: made now (the first PC); `false`: the one already there. */
     readonly created: boolean;
-}
-
-interface StoredKey {
-    readonly params: BackupKeyParams;
-    /** `undefined`: never written (an old or half backup): written now. */
-    readonly check: unknown;
-}
-
-export function storedKeyOf(value: unknown): StoredKey | null {
-    if (typeof value !== 'object' || value === null) return null;
-    const stored = value as Record<string, unknown>;
-    const params = stored['params'];
-    if (typeof params !== 'object' || params === null) return null;
-    const check = stored['check'];
-    return {
-        params: params as BackupKeyParams,
-        check: check === null ? undefined : check,
-    };
 }
 
 /**

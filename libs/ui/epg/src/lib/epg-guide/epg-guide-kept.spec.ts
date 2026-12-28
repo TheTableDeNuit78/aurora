@@ -77,34 +77,6 @@ describe('EpgGuideKeptDirective', () => {
         fixture.detectChanges();
     }
 
-    /**
-     * The date alone: what waits goes on for real. Never for the whole file:
-     * rxjs's `debounceTime`, a closed guide's wait on the window, reads the
-     * date and would not end.
-     */
-    function holdTheDate(now: Date): void {
-        jest.useFakeTimers({
-            now,
-            doNotFake: [
-                'nextTick',
-                'setImmediate',
-                'clearImmediate',
-                'setTimeout',
-                'clearTimeout',
-                'setInterval',
-                'clearInterval',
-                'requestAnimationFrame',
-                'cancelAnimationFrame',
-                'queueMicrotask',
-                'performance',
-            ],
-        });
-    }
-
-    /** As its clock does at each whole minute. */
-    const readTheTime = () =>
-        (guide().view as unknown as { tick(): void }).tick();
-
     beforeEach(async () => {
         localStorage.clear();
         // An element off the page measures nothing.
@@ -166,7 +138,6 @@ describe('EpgGuideKeptDirective', () => {
 
     afterEach(() => {
         for (const measure of measures.splice(0)) measure.mockRestore();
-        jest.useRealTimers();
     });
 
     it('opens again on the very rows it closed with, those on screen first', async () => {
@@ -201,12 +172,6 @@ describe('EpgGuideKeptDirective', () => {
     });
 
     it('opens as a new guide would: now, every channel, on the one that plays', async () => {
-        // A minute that passed between its opening and what is checked moved
-        // « now ».
-        const midMinute = new Date();
-        midMinute.setSeconds(30, 0);
-        holdTheDate(midMinute);
-        readTheTime();
         const opened = guide();
         opened.setFilter('channel c1');
         opened.stepDay('next');
@@ -327,38 +292,57 @@ describe('EpgGuideKeptDirective', () => {
     it('goes on with now past midnight, on the rows it shows, unless moved away or closed', async () => {
         const { view } = guide();
         const night = new Date();
-        holdTheDate(night);
+        jest.useFakeTimers({
+            now: night,
+            doNotFake: [
+                'nextTick',
+                'setImmediate',
+                'clearImmediate',
+                'setTimeout',
+                'clearTimeout',
+                'setInterval',
+                'clearInterval',
+                'requestAnimationFrame',
+                'cancelAnimationFrame',
+                'queueMicrotask',
+                'performance',
+            ],
+        });
         const passMidnight = async () => {
             night.setHours(24, 0, 0, 0);
             jest.setSystemTime(night);
-            readTheTime();
+            (view as unknown as { tick(): void }).tick();
             await pastTheImage(fixture);
         };
-        expect(view.isToday()).toBe(true);
-        // Far from c60, which plays.
-        list().scrollTop = 20 * 51;
-        await passMidnight();
-        expect(view.isToday()).toBe(true);
-        expect(view.nowLineLeftPx()).toBe(0);
-        expect(list().scrollTop).toBe(20 * 51);
-        expect(rowsDrawn(fixture)).toEqual(
-            Array.from({ length: 28 }, (_unused, index) => 9 + index)
-        );
+        try {
+            expect(view.isToday()).toBe(true);
+            // Far from c60, which plays.
+            list().scrollTop = 20 * 51;
+            await passMidnight();
+            expect(view.isToday()).toBe(true);
+            expect(view.nowLineLeftPx()).toBe(0);
+            expect(list().scrollTop).toBe(20 * 51);
+            expect(rowsDrawn(fixture)).toEqual(
+                Array.from({ length: 28 }, (_unused, index) => 9 + index)
+            );
 
-        const day = view.dayKey();
-        view.putLane(5000);
-        await passMidnight();
-        expect(view.dayKey()).toBe(day);
-        expect(view.isToday()).toBe(false);
+            const day = view.dayKey();
+            view.putLane(5000);
+            await passMidnight();
+            expect(view.dayKey()).toBe(day);
+            expect(view.isToday()).toBe(false);
 
-        await close();
-        view.putLane(0);
-        const closedOn = view.dayKey();
-        expect(view.isToday()).toBe(true);
-        await passMidnight();
-        expect(view.dayKey()).toBe(closedOn);
-        reopen();
-        expect(view.isToday()).toBe(true);
+            await close();
+            view.putLane(0);
+            const closedOn = view.dayKey();
+            expect(view.isToday()).toBe(true);
+            await passMidnight();
+            expect(view.dayKey()).toBe(closedOn);
+            reopen();
+            expect(view.isToday()).toBe(true);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('is kept for one account, and never under a menu of its own', async () => {

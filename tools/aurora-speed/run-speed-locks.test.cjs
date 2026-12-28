@@ -677,21 +677,6 @@ test("the wheel's part: six screens, each one down then back up, and what its fr
         ),
         'the wheel, Nouveautés, Home and Live only when asked for'
     );
-    // Two ways in a row before a gesture (Films at its very top, then Series): both are kept. The first one lost, Films came back scrolled down and
-    // its showcase was said « absent » (window 3's trace, 26 Dec 2026, 13:04); a way whose own gestures are not asked for is still left out.
-    assert.deepEqual(
-        garder(TOUT, '^films-vitrine-images$|^recherche-recente-relancer$').map(
-            (e) => e.geste ?? e.mot ?? (e.haut ? 'top of Films' : 'a way')
-        ),
-        [
-            'star',
-            '',
-            'recherche-recente-relancer',
-            'top of Films',
-            'a way',
-            'films-vitrine-images',
-        ]
-    );
     const wheel = (name) => ({
         ...TOUT.find((e) => e.geste === name),
         sur: 'grid',

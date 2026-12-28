@@ -7,7 +7,9 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { formatTime } from './controls-format.utils';
+import { PLAYER_TITLE_SOURCE } from './controls-title-memory';
 import type { PlayerControlsState } from './player-controls.model';
 
 /** Resumed past this many seconds, the player offers to start over (the old player's 10 s). */
@@ -75,8 +77,11 @@ export function resumeOf(controls: ResumeControls): ControlsResumeDeps {
  * lie — the film already plays from its start: `resume-refused`, « Ce film ne
  * peut pas reprendre à … : son serveur ne permet pas d'avancer. Il part du
  * début. »; `jumps-refused`, a jump asked on such a film that resumed nothing.
+ * `sound-unread` (APK-MOBILE.md, 4.19), before any of them: the film plays
+ * without its sound, which nothing in the phone reads; another player may.
  */
-export type ControlsResumeKind = 'offer' | 'resume-refused' | 'jumps-refused';
+export type ControlsResumeKind =
+    'offer' | 'resume-refused' | 'jumps-refused' | 'sound-unread';
 
 /**
  * The bandeau shows once the engine plays (or holds, paused) the resumed
@@ -93,11 +98,15 @@ export class ControlsResume {
      * bar shows — or the position it could not reach.
      */
     readonly label: Signal<string>;
+    /** « MP2 »: the sound nothing here reads. */
+    readonly sound: Signal<string>;
     /** A refused jump says why again, for 10 s; null: it does not. */
-    private readonly refusal = signal<Exclude<
-        ControlsResumeKind,
-        'offer'
-    > | null>(null);
+    private readonly refusal = signal<
+        'resume-refused' | 'jumps-refused' | null
+    >(null);
+    /** Said for 10 s, or closed: once a film, ⚙ says it after that. */
+    private readonly soundSaid = signal(false);
+    private readonly title = inject(PLAYER_TITLE_SOURCE, { optional: true });
     /** The resume this film could not reach, kept to say it again. */
     private readonly refusedPosition = signal<number | null>(null);
     /** Said again once per playback (C491 A: « le redisent une fois »). */
@@ -119,8 +128,29 @@ export class ControlsResume {
             if (jumpsBlocked) return 'resume-refused';
             return this.deps.canSeek() ? 'offer' : null;
         });
-        this.kind = computed(() => this.refusal() ?? offered());
+        this.sound = computed(() => this.deps.state().unheardSound ?? '');
+        const unread = computed(() => {
+            const { status } = this.deps.state();
+            return (
+                this.sound() !== '' &&
+                !this.soundSaid() &&
+                (status === 'playing' || status === 'paused')
+            );
+        });
+        this.kind = computed(() =>
+            unread() ? 'sound-unread' : (this.refusal() ?? offered())
+        );
         this.visible = computed(() => this.kind() !== null);
+        effect((onCleanup) => {
+            // The next film loads without a sound to speak of first.
+            if (this.sound() === '') untracked(() => this.soundSaid.set(false));
+            if (!unread()) return;
+            const timer = setTimeout(
+                () => this.soundSaid.set(true),
+                RESUME_OFFER_SECONDS * 1000
+            );
+            onCleanup(() => clearTimeout(timer));
+        });
         this.label = computed(() =>
             formatTime(
                 this.deps.state().resumedSeconds ??
@@ -135,11 +165,12 @@ export class ControlsResume {
         // again (2.4 s in the e2e): the bandeau hid meanwhile and lost them.
         effect(() => {
             const kind = offered();
+            const over = unread();
             untracked(() => {
                 if (kind === 'resume-refused') {
                     this.refusedPosition.set(this.offer?.position() ?? null);
                 }
-                if (kind !== null) this.offer?.shown();
+                if (kind !== null && !over) this.offer?.shown();
                 else this.offer?.hidden();
             });
         });
@@ -171,8 +202,23 @@ export class ControlsResume {
         this.offer?.dismiss();
     }
 
+    /** « Ouvrir dans un autre lecteur », where the film is. */
+    openElsewhere(): void {
+        const film = this.title?.resolvedPlayback?.();
+        this.close();
+        if (!film) return;
+        phoneApp()?.tell(
+            'openExternal',
+            film.streamUrl,
+            film.title,
+            this.deps.state().positionSeconds
+        );
+    }
+
     /** The ×: the bandeau goes, the playback stays where it resumed. */
     close(): void {
+        // What it covered shows then, its own 10 s whole.
+        if (this.kind() === 'sound-unread') return this.soundSaid.set(true);
         this.refusal.set(null);
         this.offer?.dismiss();
     }
