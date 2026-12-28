@@ -13,6 +13,8 @@ export interface EpgGuideKeyboardHost {
     blockCount(row: number): number;
     /** Index of the playing channel's row, or -1. */
     activeRow(): number;
+    /** The block ← or → enters the row on, none of it being focused. */
+    entryBlock(row: number): number;
     /** True while a dialog owns the keyboard. */
     isBlocked(): boolean;
     /**
@@ -240,10 +242,11 @@ export class EpgGuideKeyboardController {
         const blocks = this.host.blockCount(row);
         const current =
             this.focus()?.row === row ? (this.focus()?.block ?? null) : null;
-        const start = current ?? (delta > 0 ? -1 : blocks);
+        const next =
+            current === null ? this.host.entryBlock(row) : current + delta;
         this.focus.set({
             row,
-            block: blocks === 0 ? null : clamp(start + delta, 0, blocks - 1),
+            block: blocks === 0 ? null : clamp(next, 0, blocks - 1),
         });
         this.host.revealFocus();
         return true;

@@ -1,0 +1,200 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts
+index 4820298ce..19c7a1ef5 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts
+@@ -23,7 +23,6 @@ describe('EpgGuideKeyboardController', () => {
+             rowCount: jest.fn(() => 5),
+             blockCount: jest.fn((_row: number) => 3),
+             activeRow: jest.fn(() => 2),
+-            entryBlock: jest.fn((_row: number) => 0),
+             isBlocked: jest.fn(() => false),
+             isOwnedTarget: jest.fn((_target: EventTarget | null) => true),
+             play: jest.fn(),
+@@ -60,24 +59,6 @@ describe('EpgGuideKeyboardController', () => {
+         expect(controller.focus()).toEqual({ row: 2, block: 1 });
+         controller.handle(key('ArrowDown'));
+         expect(controller.focus()).toEqual({ row: 3, block: null });
+-
+-        // Entered where the guide says (what is on screen), by either arrow,
+-        // then one programme at a time.
+-        host.entryBlock.mockReturnValue(1);
+-        controller.handle(key('ArrowRight'));
+-        expect(host.entryBlock).toHaveBeenLastCalledWith(3);
+-        expect(controller.focus()).toEqual({ row: 3, block: 1 });
+-        controller.handle(key('ArrowRight'));
+-        expect(controller.focus()).toEqual({ row: 3, block: 2 });
+-        controller.handle(key('ArrowDown'));
+-        controller.handle(key('ArrowLeft'));
+-        expect(controller.focus()).toEqual({ row: 4, block: 1 });
+-        // No programme at all: the row keeps the focus.
+-        host.blockCount.mockReturnValue(0);
+-        host.entryBlock.mockReturnValue(-1);
+-        controller.focus.set({ row: 4, block: null });
+-        controller.handle(key('ArrowRight'));
+-        expect(controller.focus()).toEqual({ row: 4, block: null });
+     });
+ 
+     it('plays the focused (or active) row on Enter and opens details with I', () => {
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
+index 74bb58b34..97f9efab1 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
+@@ -13,8 +13,6 @@ export interface EpgGuideKeyboardHost {
+     blockCount(row: number): number;
+     /** Index of the playing channel's row, or -1. */
+     activeRow(): number;
+-    /** The block ← or → enters the row on, none of it being focused. */
+-    entryBlock(row: number): number;
+     /** True while a dialog owns the keyboard. */
+     isBlocked(): boolean;
+     /**
+@@ -242,11 +240,10 @@ export class EpgGuideKeyboardController {
+         const blocks = this.host.blockCount(row);
+         const current =
+             this.focus()?.row === row ? (this.focus()?.block ?? null) : null;
+-        const next =
+-            current === null ? this.host.entryBlock(row) : current + delta;
++        const start = current ?? (delta > 0 ? -1 : blocks);
+         this.focus.set({
+             row,
+-            block: blocks === 0 ? null : clamp(next, 0, blocks - 1),
++            block: blocks === 0 ? null : clamp(start + delta, 0, blocks - 1),
+         });
+         this.host.revealFocus();
+         return true;
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+index 84f4b6bab..fcb13da87 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+@@ -234,35 +234,6 @@ export function guideBlocksNear(
+     );
+ }
+ 
+-/**
+- * 5-GUIDE-FLECHE-DROITE-MINUIT-F2 — the programme ← or → enters a row on: the
+- * one on air while the lane shows it, else the first the lane shows whole,
+- * else the first not over before it (the last one, when all are). It was the
+- * day's first or last: in the morning the lane slid all the way back to
+- * midnight, 740 ms, away from the hour looked at. -1 for an empty row.
+- */
+-export function guideEntryBlock(
+-    blocks: readonly TimelineRenderBlock[],
+-    startPx: number,
+-    endPx: number
+-): number {
+-    const endOf = ({ leftPx, widthPx }: TimelineRenderBlock) =>
+-        leftPx + widthPx;
+-    const onAir = blocks.findIndex(
+-        (item) =>
+-            item.block.when === 'now' &&
+-            item.leftPx < endPx &&
+-            endOf(item) > startPx
+-    );
+-    if (onAir >= 0) return onAir;
+-    const whole = blocks.findIndex(
+-        (item) => item.leftPx >= startPx && endOf(item) <= endPx
+-    );
+-    if (whole >= 0) return whole;
+-    const next = blocks.findIndex((item) => endOf(item) > startPx);
+-    return next >= 0 ? next : blocks.length - 1;
+-}
+-
+ /**
+  * The maquette's « ‹ 20:00 – 20:45 » (`guide-tv.html:289`): the programmes
+  * begun before the visible lane and still on it, by key. None while the lane is
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+index 9e6f8b042..c287efc24 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+@@ -338,45 +338,6 @@ describe('EpgGuideViewState', () => {
+         expect(blocks[0].leftPx).toBeCloseTo(2402, 0);
+     });
+ 
+-    // 5-GUIDE-FLECHE-DROITE-MINUIT-F2: → went to the day's first programme,
+-    // and the lane slid back to midnight.
+-    it('enters a row on what the lane shows, the programme on air first', () => {
+-        state = create();
+-        const { startMs } = state.axis();
+-        const at = (hours: number) =>
+-            new Date(startMs + hours * 60 * MINUTE_MS).toISOString();
+-        const program = (from: number, to: number): EpgProgram => ({
+-            start: at(from),
+-            stop: at(to),
+-            channel: 'a',
+-            title: `${from} h`,
+-            desc: null,
+-            category: null,
+-        });
+-        state.nowMs.set(startMs + 9.4 * 60 * MINUTE_MS);
+-        // 400 px an hour: the lane shows 2 h 30.
+-        state.laneWidthPx.set(1000);
+-        // One an hour from midnight to 20 h, and nothing after.
+-        const hours = state.blocksFor(
+-            Array.from({ length: 20 }, (_, hour) => program(hour, hour + 1)),
+-            0
+-        );
+-        const entered = (fromHour: number) => {
+-            state.putLane(fromHour * state.zoom());
+-            return state.entryBlock(hours);
+-        };
+-        // On air, whole on the lane, then begun before it.
+-        expect(entered(8.5)).toBe(9);
+-        expect(entered(9.2)).toBe(9);
+-        // Off the lane: the first programme shown whole.
+-        expect(entered(14.5)).toBe(15);
+-        // None whole: the one across the lane.
+-        expect(state.entryBlock(state.blocksFor([program(13, 19)], 0))).toBe(0);
+-        // Past the last one: the last one.
+-        expect(entered(21)).toBe(19);
+-        expect(state.entryBlock([])).toBe(-1);
+-    });
+-
+     it('knows where the visible lane ends, and nothing until it is measured', () => {
+         const state = create();
+         state.scrollLeft.set(500);
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index 37676d9dc..3d3ccb1fa 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -19,7 +19,6 @@ import {
+     EPG_GUIDE_ROW_HEIGHT_PX,
+     EpgGuideDensity,
+     EpgGuideSpan,
+-    guideEntryBlock,
+     guideNowBadgeCentrePx,
+     guideNowBadgeCoversTick,
+     guideNowLeftPx,
+@@ -289,11 +288,6 @@ export class EpgGuideViewState {
+         });
+     }
+ 
+-    /** Where ← or → enters a row of these blocks (`guideEntryBlock`). */
+-    entryBlock(blocks: readonly TimelineRenderBlock[]): number {
+-        return guideEntryBlock(blocks, this.scrollLeft(), this.visibleEndPx());
+-    }
+-
+     destroy(): void {
+         this.stopClock();
+     }
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+index c533a00fa..8dfcc2519 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -165,14 +165,15 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+     );
+     readonly activeRowIndex = computed(() => {
+         const activeId = this.activeChannelId();
+-        return this.rows().findIndex((channel) => channel.id === activeId);
++        return activeId === null
++            ? -1
++            : this.rows().findIndex((channel) => channel.id === activeId);
+     });
+ 
+     private readonly keyboard = new EpgGuideKeyboardController({
+         rowCount: () => this.rows().length,
+         blockCount: (row) => this.blocksFor(row).length,
+         activeRow: () => this.activeRowIndex(),
+-        entryBlock: (row) => this.view.entryBlock(this.blocksFor(row)),
+         isBlocked: () => !this.shown() || !!this.dialog.openDialogs.length,
+         isOwnedTarget: (target) =>
+             guideOwnsTarget(this.hostElement.nativeElement, target),

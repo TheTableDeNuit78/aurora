@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+index 84f4b6bab..6bbf1eb0c 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+@@ -258,7 +258,6 @@ export function guideEntryBlock(
+     const whole = blocks.findIndex(
+         (item) => item.leftPx >= startPx && endOf(item) <= endPx
+     );
+-    if (whole >= 0) return whole;
+     const next = blocks.findIndex((item) => endOf(item) > startPx);
+     return next >= 0 ? next : blocks.length - 1;
+ }
