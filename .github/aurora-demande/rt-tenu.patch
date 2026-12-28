@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
+index f1e1c1b..edbbe2c 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
+@@ -100,7 +100,7 @@ export class WorkspaceShellHeaderService {
+     readonly isRefreshingPlaylist = computed(() => {
+         const phone = this.phoneAccount();
+         return phone
+-            ? this.phonePrepare.isPreparing(phone._id)
++            ? false
+             : this.playlistRefreshAction.isRefreshing();
+     });
+ 

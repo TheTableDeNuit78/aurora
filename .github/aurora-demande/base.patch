@@ -1,851 +1,601 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts
-index a0d529cf9..a318419d8 100644
---- a/apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts
-@@ -464,6 +464,9 @@ test('@electron @aurora draws the head of an actor sheet, then the IPTV row and
-             'Movies · 9',
-             'Series · 1',
+diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+index 97a24ebf4..a75a2b74b 100644
+--- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+@@ -517,23 +517,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
+             ],
+             ...catalogue('Films', 'vod'),
+             ...catalogue('Séries', 'series'),
+-            // Seule l'app du téléphone a « Rafraîchir » à droite du titre
+-            // (Hugo, 28 déc. 2026, #3070).
+-            [
+-                'Films dans l’app',
+-                async () => {
+-                    await page.addInitScript(() => {
+-                        Object.assign(window, {
+-                            AuroraPhone: { tell: () => undefined },
+-                        });
+-                    });
+-                    await ouvrir(
+-                        page,
+-                        `${base}/vod`,
+-                        '[data-test-id="catalog-refresh"]'
+-                    );
+-                },
+-            ],
          ]);
-+        await expect(allRow.locator('.actor-view__split')).toHaveText(
-+            '4 in your IPTV, 6 not · best known first (TMDB popularity)'
-+        );
-         await expect(cardTitles(allRow)).toHaveText([
-             'Black Harbor',
-             ...titles,
-@@ -477,9 +480,6 @@ test('@electron @aurora draws the head of an actor sheet, then the IPTV row and
-         await page.screenshot({
-             path: test.info().outputPath('actor-rows-1280.png'),
-         });
--        await expect(allRow.locator('.actor-view__split')).toHaveText(
--            '4 in your IPTV, 6 not'
--        );
+     });
  
-         // `.rangee-titre` 18px 600, `.compte` #8b8b94 500, 6px from it.
-         const rowTitle = allRow.locator('.actor-view__row-title');
-diff --git a/apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts b/apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts
-index 403d68002..dc3ceb659 100644
---- a/apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts
-@@ -298,7 +298,7 @@ test('@electron @aurora announces the next episode under a series title, on a sh
-         );
-         await expect(line).toHaveAttribute(
-             'title',
--            'The day it first airs in its country of origin. Your provider adds it afterwards.'
-+            'The day it first airs in its country of origin, according to TMDB. Your provider adds it afterwards.'
-         );
-         // The old `.prochainEp`: `--text-dim`, 13.5 px, weight 600.
-         expect(
 diff --git a/apps/web-e2e/src/aurora-telephone-films.e2e.ts b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-index 547b9740f..7886e1a12 100644
+index 4bb741822..4b03c3bbd 100644
 --- a/apps/web-e2e/src/aurora-telephone-films.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-@@ -916,16 +916,19 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
-                 animations: 'disabled',
-             });
+@@ -24,9 +24,6 @@ import {
+ const LANGUE = 'iptvnator:preferred-language';
+ const COMPTE = { username: 'marketing', password: 'marketing' };
+ const TELEPHONE = { width: 390, height: 844 };
+-/** Le nom de chaque carte de la grille. */
+-const TITRES =
+-    'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title';
+ /**
+  * Où la vitrine prend ses 5 titres (pickCatalogHeroSources) : les plus récents
+  * avec une image d'abord, puis ceux que l'Accueil montre déjà (5 au plus) —
+@@ -112,12 +109,6 @@ async function doigtAppuye(page: Page, x: number, y: number): Promise<void> {
+     }
+ }
  
--            // La feuille : celles que TMDB dit en France, la boutique ôtée.
-+            // La feuille : celles que TMDB dit en France, la boutique ôtée ;
-+            // son titre nomme JustWatch, la condition de TMDB.
-             const feuille = page.getByTestId('catalog-choice-sheet');
-             const lignes = feuille.getByTestId('catalog-choice-row');
-             await pastille.tap();
-+            await expect(feuille.locator('h2')).toHaveText(
-+                'Plateforme (source : JustWatch)'
+-/** L'image de l'écran, gardée avec l'essai. */
+-async function image(page: Page, nom: string): Promise<void> {
+-    const path = test.info().outputPath(`${nom}.png`);
+-    await page.screenshot({ path, animations: 'disabled' });
+-}
+-
+ /** Le compte ajouté (Films s'ouvre), l'app en français, Films relu. */
+ async function ouvrirFilms(page: Page): Promise<void> {
+     await addXtreamPortal(page, COMPTE);
+@@ -196,43 +187,16 @@ async function servirPlateformes(page: Page): Promise<void> {
+     });
+ }
+ 
+-/** Le bord des lettres : le titre de la vitrine a sa marge en dedans. */
+-async function lettresDe(titre: Locator) {
+-    return titre.evaluate((element) => {
+-        const texte = document.createRange();
+-        texte.selectNodeContents(element);
+-        const { left, right, top, bottom } = texte.getBoundingClientRect();
+-        return { left, right, top, bottom };
+-    });
+-}
+-
+-/** « Rafraîchir » : sur la ligne du titre, à sa droite, au bord du champ. */
+-async function surLaLigneDuTitre(page: Page): Promise<void> {
+-    const bouton = page.getByTestId('catalog-refresh');
+-    await expect(bouton).toBeVisible();
+-    await expect(async () => {
+-        const lettres = await lettresDe(page.locator('h1.catalog-page-title'));
+-        const boite = await bouton.boundingBox();
+-        const champ = await page
+-            .getByTestId('catalog-list-search')
+-            .boundingBox();
+-        if (!boite || !champ) throw new Error('« Rafraîchir » ou le champ');
+-        expect(boite.x - lettres.right).toBeGreaterThanOrEqual(8);
+-        expect(
+-            Math.abs(boite.x + boite.width - (champ.x + champ.width))
+-        ).toBeLessThanOrEqual(1);
+-        expect(
+-            Math.abs(
+-                boite.y + boite.height / 2 - (lettres.top + lettres.bottom) / 2
+-            )
+-        ).toBeLessThanOrEqual(6);
+-    }).toPass({ timeout: 10_000 });
+-}
+-
+ /** La rangée des plateformes : sous le titre, sur son bord gauche, sans le toucher. */
+ async function sousLeTitre(titre: Locator, bouton: Locator): Promise<void> {
+     await expect(async () => {
+-        const lettres = await lettresDe(titre);
++        // Le bord des lettres : le titre de la vitrine a sa marge en dedans.
++        const lettres = await titre.evaluate((element) => {
++            const texte = document.createRange();
++            texte.selectNodeContents(element);
++            const { left, bottom } = texte.getBoundingClientRect();
++            return { left, bottom };
++        });
+         const boite = await bouton.boundingBox();
+         expect(Math.abs((boite?.x ?? -99) - lettres.left)).toBeLessThanOrEqual(
+             2
+@@ -378,9 +342,8 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+             expect(lignes.montres).toBeGreaterThanOrEqual(3);
+             expect(lignes.ecart).toBeLessThanOrEqual(2);
+             expect(lignes.glisse).toBe('auto');
+-            // Pas ici : « Rafraîchir » (la page que sert le PC ne peut rien
+-            // demander ; l'app du téléphone l'a, plus bas), et les tailles des
+-            // affiches.
++            // Inutiles au téléphone : « Rafraîchir » (un compte Xtream ne se
++            // rafraîchit que dans l'app du PC) et les tailles des affiches.
+             await expect(page.getByTestId('catalog-refresh')).toBeHidden();
+             await expect(page.getByTestId('catalog-size-toggle')).toBeHidden();
+ 
+@@ -938,7 +901,9 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+             await allumerTmdb(page, TELEPHONE);
+             await page.goto(series);
+             const tri = page.getByTestId('catalog-sort-pill');
+-            const titres = page.locator(TITRES);
++            const titres = page.locator(
++                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
 +            );
-             await expect(lignes).toHaveText(['Toutes', 'Netflix', 'Disney+']);
-             await page.screenshot({
-                 path: test.info().outputPath('plateformes-tel-feuille.png'),
-                 animations: 'disabled',
-             });
--            await expect(feuille.locator('h2')).toHaveText('Plateforme');
- 
-             // Netflix : ses titres du compte, la 6e page de TMDB comprise,
-             // dans son ordre ; plus de tri à choisir.
-@@ -1266,6 +1269,7 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
-             await expect(boutons).toHaveText(['Toutes', 'Netflix', 'Disney+'], {
-                 timeout: 20_000,
-             });
-+            await expect(rangee).toContainText('JustWatch');
-             await expect(choisi).toHaveText('Toutes');
+             await expect(pastille).toBeVisible({ timeout: 20_000 });
              await expect(titres.first()).toBeVisible({ timeout: 20_000 });
              await importFini(page);
-@@ -1276,10 +1280,6 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
-                 path: test.info().outputPath('plateformes-pc-toutes.png'),
-                 animations: 'disabled',
-             });
--            // Rien que les boutons : aucune source nommée (Hugo, #3068).
--            await expect(rangee).toHaveText(
--                /^\s*Toutes\s*Netflix\s*Disney\+\s*$/
--            );
+@@ -1010,13 +975,17 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+                 'Starfall Academy',
+                 'Alley Mask',
+             ]);
+-            await image(page, 'plateformes-vitrine-netflix');
++            await page.screenshot({
++                path: test.info().outputPath('plateformes-vitrine-netflix.png'),
++                animations: 'disabled',
++            });
+         });
  
-             await boutons.nth(1).click();
-             await expect(choisi).toHaveText('Netflix');
-diff --git a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-index b6a50c46f..ae42355cc 100644
---- a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-@@ -446,12 +446,6 @@ describe('SettingsTmdbSectionComponent', () => {
-                 /ni approuvé ni certifié|not endorsed or certified/
-             );
-             expect(tmdbSection.textContent).not.toContain('TMDB_ATTRIBUTION');
--            // No text of the app names where its data come from: neither
--            // JustWatch nor « … (TMDB) » (Hugo, 28 Dec 2026, #3068, #3070).
--            // TMDB stays where its name serves: its key, what is sent to it.
--            expect(raw).not.toMatch(
--                /JustWatch|Movie Database|\(TMDB|popularit[éy] TMDB|TMDB popularity|(selon|via|matched by|according to) TMDB/i
--            );
-             // The badge is the TMDB logo picture, whose words textContent
-             // never holds.
-             expect(
+-        // Hugo, 28 déc. 2026 à 15:28, #3070 : « remet rafraichir dans le tel
+-        // serie et films stp ». Dans l'app, que son petit serveur dit par
+-        // `AuroraPhone`, il demande lui-même les listes au fournisseur.
+-        await test.step('dans l’app, sans PC : « Rafraîchir » à droite du titre, le film neuf arrive sans quitter Films, une liste ratée ne dit jamais « à jour »', async () => {
++        // 4.46 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
++        // mobiles ») : Android ferme l'app quand il veut, le PC ne fait que
++        // cacher sa fenêtre. Relue, la page a la même étape de l'historique que
++        // celle que l'app rouvre, et plus rien d'autre en mémoire.
++        await test.step('l’app rouverte par Android : Films a encore « Non vus » et Netflix', async () => {
+             await page.setViewportSize(TELEPHONE);
+             await page.addInitScript(() => {
+                 Object.assign(window, {
+@@ -1024,94 +993,14 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+                 });
+             });
+             await page.reload();
+-            await page.getByTestId('bottom-tab-movies').tap();
+-            await expect(page).toHaveURL(/\/vod/);
+-            const titres = page.locator(TITRES);
+-            const bouton = page.getByTestId('catalog-refresh');
+-            const message = (dit: string) =>
+-                page.locator('mat-snack-bar-container', { hasText: dit });
+-            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+-            await importFini(page);
+-            await image(page, 'rafraichir-tel-films');
+-            for (const width of [360, TELEPHONE.width]) {
+-                await page.setViewportSize({ ...TELEPHONE, width });
+-                await surLaLigneDuTitre(page);
+-            }
+-
+-            // Le fournisseur a un film de plus, le plus récent de tous ; sa
+-            // réponse attend que « Maj… » ait été vu.
+-            const NEUF = 'Harbor Lantern';
+-            let rate = false;
+-            let repondre: () => void = () => undefined;
+-            const retenue = new Promise<void>((fin) => {
+-                repondre = fin;
+-            });
+-            const lesFilms = async (route: Route) => {
+-                const demande = new URL(route.request().url());
+-                if (demande.searchParams.get('action') !== 'get_vod_streams')
+-                    return route.fallback();
+-                if (rate) return route.abort();
+-                await retenue;
+-                const adresse = new URL(`${MOCK_SERVER}/xtream`);
+-                adresse.search = demande.search;
+-                adresse.searchParams.delete('targetId');
+-                const response = await route.fetch({ url: adresse.toString() });
+-                const json = (await response.json()) as {
+-                    payload: Array<{ added?: string }>;
+-                };
+-                const dernier = Math.max(
+-                    ...json.payload.map((film) => Number(film.added ?? 0))
+-                );
+-                json.payload.push({
+-                    ...json.payload[0],
+-                    ...{ stream_id: 9_000_001, name: NEUF },
+-                    added: String(dernier + 60),
+-                });
+-                return route.fulfill({ response, json });
+-            };
+-            await page.route('**/localhost:3000/xtream**', lesFilms);
+-            const films = page.url();
+-            await bouton.tap();
+-            await expect(bouton).toHaveText(/^\s*Maj…\s*$/);
+-            await expect(bouton).toBeDisabled();
+-            await surLaLigneDuTitre(page);
+-            repondre();
+-            await expect(message('est à jour : 1 nouveau film')).toBeVisible({
+-                timeout: 30_000,
+-            });
+-            await expect(titres.first()).toHaveText(NEUF);
+-            expect(page.url()).toBe(films);
+-            await expect(bouton).toBeEnabled();
+-            await image(page, 'rafraichir-tel-film-neuf');
+-
+-            // Les films ne viennent plus, les chaînes et les séries oui.
+-            rate = true;
+-            await bouton.tap();
+-            await expect(message('une partie des listes')).toBeVisible({
+-                timeout: 30_000,
+-            });
+-            await expect(message('est à jour')).toHaveCount(0);
+-            await expect(titres.first()).toHaveText(NEUF);
+-            await page.unroute('**/localhost:3000/xtream**', lesFilms);
+-
+-            await page.getByTestId('bottom-tab-series').tap();
+-            await expect(page).toHaveURL(/\/series/);
+-            await surLaLigneDuTitre(page);
+-            await expect(bouton).toBeEnabled();
+-            await image(page, 'rafraichir-tel-series');
+-        });
+-
+-        // 4.46 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
+-        // mobiles ») : Android ferme l'app quand il veut, le PC ne fait que
+-        // cacher sa fenêtre. Relue, la page a la même étape de l'historique que
+-        // celle que l'app rouvre, et plus rien d'autre en mémoire.
+-        await test.step('l’app rouverte par Android : Films a encore « Non vus » et Netflix', async () => {
+             await page.getByTestId('bottom-tab-movies').tap();
+             await expect(page).toHaveURL(/\/vod/);
+             const vus = page.getByTestId('catalog-watch-pill');
+             const plateforme = page.getByTestId('catalog-platform-pill');
+             const lignes = page.getByTestId('catalog-choice-row');
+-            const titres = page.locator(TITRES);
++            const titres = page.locator(
++                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
++            );
+             const gardes = ['Quantum Comet', 'Crimson Skylark', 'Nova Relay'];
+             await expect(plateforme).toBeVisible({ timeout: 20_000 });
+             await expect(titres.first()).toBeVisible({ timeout: 20_000 });
 diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 73c7c1dad..7123a663e 100644
+index faf5d6b9a..cdac758da 100644
 --- a/apps/web/src/assets/i18n/en.json
 +++ b/apps/web/src/assets/i18n/en.json
-@@ -541,15 +541,15 @@
-         "RESTART_NOTICE": "{{settings}} will apply after restart.",
-         "RESTART_LATER": "Later",
-         "NAV_TMDB": "Metadata",
--        "TMDB": "Metadata",
--        "TMDB_DESCRIPTION": "Complete movie and series details: plots, cast, ratings and artwork",
--        "TMDB_ENABLE": "Enable metadata",
-+        "TMDB": "Metadata (TMDB)",
-+        "TMDB_DESCRIPTION": "Enrich movie and series details with data from The Movie Database",
-+        "TMDB_ENABLE": "Enable TMDB metadata",
-         "TMDB_ENABLE_DESCRIPTION": "Improves plots, cast, ratings and artwork in detail views. When enabled, movie and series titles are sent to TMDB.",
-         "TMDB_API_KEY": "TMDB API key",
-         "TMDB_API_KEY_DESCRIPTION": "Enter your TMDB API key. Builds without a bundled key require it for metadata.",
-         "TMDB_GET_KEY_HINT": "Get a free API key on themoviedb.org",
-         "TMDB_M3U_VOD_DETAILS": "Recognize movies in M3U playlists",
--        "TMDB_M3U_VOD_DETAILS_DESCRIPTION": "Playlist entries that look like movie files open in the movie detail view with its metadata instead of the program guide panel.",
-+        "TMDB_M3U_VOD_DETAILS_DESCRIPTION": "Playlist entries that look like movie files open in the movie detail view with TMDB metadata instead of the program guide panel.",
-         "TMDB_TEST_BUTTON": "Check key",
-         "TMDB_TEST_SUCCESS": "The key works — TMDB responded successfully",
-         "TMDB_TEST_FAILED": "Check failed — TMDB rejected the key or is unreachable",
-@@ -725,12 +725,12 @@
-         "DASHBOARD_RAIL_RECENT_LIVE_DESCRIPTION": "Show live channels you opened recently with current EPG progress.",
-         "DASHBOARD_RAIL_FAVORITE_VOD": "Favorite movies & series",
-         "DASHBOARD_RAIL_FAVORITE_VOD_DESCRIPTION": "Show favorited movies and series as cover cards.",
--        "DASHBOARD_RAIL_UPCOMING": "This week in your series",
--        "DASHBOARD_RAIL_UPCOMING_DESCRIPTION": "Show, day by day, the episodes coming out within seven days in the series you watch or have in your favorites. The day is the one it first airs in its country of origin; your provider adds the episode afterwards. Requires metadata to be enabled.",
--        "DASHBOARD_RAIL_TMDB_TRENDING": "Trending this week",
--        "DASHBOARD_RAIL_TMDB_TRENDING_DESCRIPTION": "Show movies and series trending this week, matched against your libraries. Requires metadata to be enabled.",
--        "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS": "Recommended for you",
--        "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Show recommendations based on your recently watched movies and series, matched against your libraries. Requires metadata to be enabled.",
-+        "DASHBOARD_RAIL_UPCOMING": "This week in your series (TMDB)",
-+        "DASHBOARD_RAIL_UPCOMING_DESCRIPTION": "Show, day by day, the episodes coming out within seven days in the series you watch or have in your favorites. The day is the one it first airs in its country of origin; your provider adds the episode afterwards. Requires TMDB metadata to be enabled.",
-+        "DASHBOARD_RAIL_TMDB_TRENDING": "Trending this week (TMDB)",
-+        "DASHBOARD_RAIL_TMDB_TRENDING_DESCRIPTION": "Show weekly trending movies and series from TMDB, matched against your libraries. Requires TMDB metadata to be enabled.",
-+        "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS": "Recommended for you (TMDB)",
-+        "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Show recommendations based on your recently watched movies and series, matched against your libraries. Requires TMDB metadata to be enabled.",
-         "DASHBOARD_RAIL_XTREAM_ADDED": "Recently added on Xtream",
-         "DASHBOARD_RAIL_XTREAM_ADDED_DESCRIPTION": "Show the newest Xtream movies, series, and channels.",
-         "DASHBOARD_RAIL_ORDER": "Order of the rails",
-@@ -1309,7 +1309,7 @@
-         "ACTOR_AGE": "{{age}} years old",
-         "ACTOR_BIO_FULL": "Read the whole biography",
-         "ACTOR_BIO_LESS": "Shorten the biography",
--        "ACTOR_NO_BIOGRAPHY": "No biography yet.",
-+        "ACTOR_NO_BIOGRAPHY": "No biography on TMDB yet.",
-         "ACTOR_IN_IPTV": "In your IPTV",
-         "ACTOR_NOT_IN_IPTV": "Not in your IPTV",
-         "ACTOR_ALL_FILMOGRAPHY": "Full filmography",
-@@ -1318,6 +1318,7 @@
-         "ACTOR_KIND_SERIES_COUNT": "Series · {{count}}",
-         "ACTOR_KIND_SERIES": "Series",
-         "ACTOR_SPLIT": "{{inIptv}} in your IPTV, {{rest}} not",
-+        "ACTOR_BY_FAME": "best known first (TMDB popularity)",
-         "ACTOR_WATCHED": "watched",
-         "ACTOR_CREDIT_DIRECTOR": "Director",
-         "ACTOR_NEW": "New",
-@@ -1600,6 +1601,8 @@
-             "SOURCE": "Source",
-             "SOURCES_FOR": "Sources for “{{title}}”",
-             "OPEN_SOURCES": "Show alternative sources",
-+            "MATCHED_BY_TMDB": "matched by TMDB",
-+            "MATCHED_BY_TITLE": "matched by title",
-             "MATCH_BY_TITLE": "by title",
-             "PLAYING": "Playing",
-             "CURRENT": "Current",
-@@ -1733,7 +1736,7 @@
-             "NEXT_EPISODE_TODAY": "today",
-             "NEXT_EPISODE_TOMORROW": "tomorrow",
-             "NEXT_EPISODE_ON": "on {{date}}",
--            "NEXT_EPISODE_HINT": "The day it first airs in its country of origin. Your provider adds it afterwards.",
-+            "NEXT_EPISODE_HINT": "The day it first airs in its country of origin, according to TMDB. Your provider adds it afterwards.",
-             "EPISODE_MARKED_WATCHED": "Episode marked as watched",
-             "EPISODE_MARKED_UNWATCHED": "Episode marked as unwatched"
-         },
-@@ -2260,6 +2263,8 @@
-             "LABEL": "Platforms",
-             "ALL": "All",
-             "PILL": "Platform",
-+            "SHEET": "Platform (source: JustWatch)",
-+            "SOURCE": "Most popular first · source: JustWatch",
-             "SEARCHING": "Looking for the platform’s titles…",
-             "EMPTY": "Nothing from {{name}} in this list.",
-             "SHOW_ALL": "Show all",
+@@ -175,7 +175,6 @@
+                 "UPDATED": "{{name}} is up to date.",
+                 "UPDATED_NEW": "{{name}} is up to date: {{titles}}",
+                 "NOT_READ": "{{name}}: a list could not be read. Your catalog is kept as it is; try again later.",
+-                "NOT_READ_PARTLY": "{{name}}: some lists could not be read and stay as they were; the others are updated. Try again later.",
+                 "NOTHING_SELECTED": "{{name}}: no content is selected, so there is nothing to update.",
+                 "IN_PROGRESS": "Refreshing playlist...",
+                 "COLLECTING_DATA": "Collecting favorites and recently viewed...",
 diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 37f5d041f..cf7367fc2 100644
+index abd832897..856fb1aba 100644
 --- a/apps/web/src/assets/i18n/fr.json
 +++ b/apps/web/src/assets/i18n/fr.json
-@@ -541,15 +541,15 @@
-         "RESTART_NOTICE": "{{settings}} s'appliquera après un redémarrage.",
-         "RESTART_LATER": "Plus tard",
-         "NAV_TMDB": "Métadonnées",
--        "TMDB": "Métadonnées",
--        "TMDB_DESCRIPTION": "Compléter les fiches des films et séries : résumés, acteurs, notes et images",
--        "TMDB_ENABLE": "Activer les métadonnées",
-+        "TMDB": "Métadonnées (TMDB)",
-+        "TMDB_DESCRIPTION": "Enrichir les détails des films et séries avec les données de The Movie Database",
-+        "TMDB_ENABLE": "Activer les métadonnées TMDB",
-         "TMDB_ENABLE_DESCRIPTION": "Améliore les synopsis, la distribution, les notes et les visuels dans les vues détaillées. Lorsque cette option est activée, les titres des films et séries sont envoyés à TMDB.",
-         "TMDB_API_KEY": "Clé API TMDB",
-         "TMDB_API_KEY_DESCRIPTION": "Saisis ta clé API TMDB. Les versions sans clé intégrée en ont besoin pour obtenir les métadonnées.",
-         "TMDB_GET_KEY_HINT": "Obtiens une clé API gratuite sur themoviedb.org",
-         "TMDB_M3U_VOD_DETAILS": "Reconnaître les films dans les playlists M3U",
--        "TMDB_M3U_VOD_DETAILS_DESCRIPTION": "Les entrées de playlist qui ressemblent à des fichiers de films s'ouvrent dans la vue détaillée du film avec ses métadonnées au lieu du panneau EPG.",
-+        "TMDB_M3U_VOD_DETAILS_DESCRIPTION": "Les entrées de playlist qui ressemblent à des fichiers de films s'ouvrent dans la vue détaillée du film avec les métadonnées TMDB au lieu du panneau EPG.",
-         "TMDB_TEST_BUTTON": "Vérifier la clé",
-         "TMDB_TEST_SUCCESS": "La clé fonctionne — TMDB a répondu avec succès",
-         "TMDB_TEST_FAILED": "Échec de la vérification — TMDB a rejeté la clé ou est injoignable",
-@@ -725,12 +725,12 @@
-         "DASHBOARD_RAIL_RECENT_LIVE_DESCRIPTION": "Afficher les chaînes en direct ouvertes récemment avec la progression EPG actuelle.",
-         "DASHBOARD_RAIL_FAVORITE_VOD": "Films et séries favoris",
-         "DASHBOARD_RAIL_FAVORITE_VOD_DESCRIPTION": "Afficher les films et séries ajoutés aux favoris sous forme de cartes de jaquette.",
--        "DASHBOARD_RAIL_UPCOMING": "Cette semaine dans tes séries",
--        "DASHBOARD_RAIL_UPCOMING_DESCRIPTION": "Afficher, jour par jour, les épisodes qui sortent dans les sept jours pour les séries que tu regardes ou que tu as en favori. Le jour est celui de la sortie dans le pays d'origine ; ton fournisseur ajoute l'épisode ensuite. Nécessite l'activation des métadonnées.",
--        "DASHBOARD_RAIL_TMDB_TRENDING": "Tendances de la semaine",
--        "DASHBOARD_RAIL_TMDB_TRENDING_DESCRIPTION": "Afficher les films et séries en tendance cette semaine, mis en correspondance avec tes bibliothèques. Nécessite l'activation des métadonnées.",
--        "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS": "Recommandations pour toi",
--        "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Afficher des recommandations basées sur les films et séries récemment regardés, mises en correspondance avec tes bibliothèques. Nécessite l'activation des métadonnées.",
-+        "DASHBOARD_RAIL_UPCOMING": "Cette semaine dans tes séries (TMDB)",
-+        "DASHBOARD_RAIL_UPCOMING_DESCRIPTION": "Afficher, jour par jour, les épisodes qui sortent dans les sept jours pour les séries que tu regardes ou que tu as en favori. Le jour est celui de la sortie dans le pays d'origine ; ton fournisseur ajoute l'épisode ensuite. Nécessite l'activation des métadonnées TMDB.",
-+        "DASHBOARD_RAIL_TMDB_TRENDING": "Tendances de la semaine (TMDB)",
-+        "DASHBOARD_RAIL_TMDB_TRENDING_DESCRIPTION": "Afficher les films et séries en tendance hebdomadaire de TMDB, mis en correspondance avec tes bibliothèques. Nécessite l'activation des métadonnées TMDB.",
-+        "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS": "Recommandations pour toi (TMDB)",
-+        "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Afficher des recommandations basées sur les films et séries récemment regardés, mises en correspondance avec tes bibliothèques. Nécessite l'activation des métadonnées TMDB.",
-         "DASHBOARD_RAIL_XTREAM_ADDED": "Ajoutés récemment sur Xtream",
-         "DASHBOARD_RAIL_XTREAM_ADDED_DESCRIPTION": "Afficher les films, séries et chaînes Xtream les plus récents.",
-         "DASHBOARD_RAIL_ORDER": "Ordre des rangées",
-@@ -1309,7 +1309,7 @@
-         "ACTOR_AGE": "{{age}} ans",
-         "ACTOR_BIO_FULL": "Lire toute la biographie",
-         "ACTOR_BIO_LESS": "Réduire la biographie",
--        "ACTOR_NO_BIOGRAPHY": "Pas de biographie pour l'instant.",
-+        "ACTOR_NO_BIOGRAPHY": "Pas de biographie sur TMDB pour l'instant.",
-         "ACTOR_IN_IPTV": "Dans ton IPTV",
-         "ACTOR_NOT_IN_IPTV": "Pas dans ton IPTV",
-         "ACTOR_ALL_FILMOGRAPHY": "Toute sa filmographie",
-@@ -1318,6 +1318,7 @@
-         "ACTOR_KIND_SERIES_COUNT": "Séries · {{count}}",
-         "ACTOR_KIND_SERIES": "Série",
-         "ACTOR_SPLIT": "{{inIptv}} dans ton IPTV, {{rest}} non",
-+        "ACTOR_BY_FAME": "les plus connus d'abord (popularité TMDB)",
-         "ACTOR_WATCHED": "vu",
-         "ACTOR_CREDIT_DIRECTOR": "Réalisation",
-         "ACTOR_NEW": "Nouveau",
-@@ -1600,6 +1601,8 @@
-             "SOURCE": "Source",
-             "SOURCES_FOR": "Sources pour « {{title}} »",
-             "OPEN_SOURCES": "Afficher les autres sources",
-+            "MATCHED_BY_TMDB": "correspondance trouvée via TMDB",
-+            "MATCHED_BY_TITLE": "correspondance trouvée d'après le titre",
-             "MATCH_BY_TITLE": "par titre",
-             "PLAYING": "En lecture",
-             "CURRENT": "Actuelle",
-@@ -1733,7 +1736,7 @@
-             "NEXT_EPISODE_TODAY": "aujourd'hui",
-             "NEXT_EPISODE_TOMORROW": "demain",
-             "NEXT_EPISODE_ON": "le {{date}}",
--            "NEXT_EPISODE_HINT": "Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.",
-+            "NEXT_EPISODE_HINT": "Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.",
-             "EPISODE_MARKED_WATCHED": "Épisode marqué comme vu",
-             "EPISODE_MARKED_UNWATCHED": "Épisode marqué comme non vu"
-         },
-@@ -2260,6 +2263,8 @@
-             "LABEL": "Plateformes",
-             "ALL": "Toutes",
-             "PILL": "Plateforme",
-+            "SHEET": "Plateforme (source : JustWatch)",
-+            "SOURCE": "Les plus populaires d’abord · source : JustWatch",
-             "SEARCHING": "Recherche des titres de la plateforme…",
-             "EMPTY": "Rien de {{name}} dans cette liste.",
-             "SHOW_ALL": "Tout afficher",
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts
-index 45ab70154..c2f04f824 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts
-@@ -182,7 +182,7 @@ describe('createCatalogPhoneSheets', () => {
-         expect(setWatch).toHaveBeenCalledWith(null);
+@@ -175,7 +175,6 @@
+                 "UPDATED": "{{name}} est à jour.",
+                 "UPDATED_NEW": "{{name}} est à jour : {{titles}}",
+                 "NOT_READ": "{{name}} : une liste n'a pas pu être lue. Ton catalogue est gardé tel quel ; réessaie plus tard.",
+-                "NOT_READ_PARTLY": "{{name}} : une partie des listes n'a pas pu être lue et reste comme avant ; les autres sont mises à jour. Réessaie plus tard.",
+                 "NOTHING_SELECTED": "{{name}} : aucun contenu n'est sélectionné, il n'y a rien à mettre à jour.",
+                 "IN_PROGRESS": "Actualisation du compte…",
+                 "COLLECTING_DATA": "Collecte des favoris et des éléments récemment consultés…",
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+index e27d52ae0..c0ee3f0f6 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+@@ -118,8 +118,6 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+     // arreire plan de la barrede recherche categoris tout ajout srevent il y
+     // a un fond noir »).
+     .category-content-header.catalog-toolbar {
+-        // « Rafraîchir » is placed from it, on the title's line above.
+-        position: relative;
+         gap: 12px;
+         padding: 0 0 16px;
+         background: transparent;
+@@ -164,22 +162,6 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+             @include pill;
+         }
+ 
+-        // « Rafraîchir » (Hugo, 28 Dec 2026 at 15:28, #3070: « remet
+-        // rafraichir dans le tel serie et films stp »), at the right of the
+-        // title's line: at the end of this row, full at 360px, it was past
+-        // the screen's edge. Out of the row, nothing moves when it reads
+-        // « Maj… ». Not shown where a press does nothing: the page a PC
+-        // serves (`WorkspaceShellHeaderService.canRefreshPlaylist`).
+-        [data-test-id='catalog-refresh'] {
+-            position: absolute;
+-            right: 0;
+-            bottom: 100%;
+-
+-            &:disabled:not(.is-busy) {
+-                display: none;
+-            }
+-        }
+-
+         // The sort and the watch status as the mock's `.pastille.menu`
+         // (`films.html:34, 191-192`): an icon, the value, a dim ▾; each
+         // opens its sheet from the bottom (`catalog-phone-sheets.ts`)
+@@ -255,10 +237,13 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         font-weight: 650;
+     }
+ 
+-    // Useless on a phone (Hugo, 7 Dec 2026 at 21:36, #2188): the grid's fixed
++    // Useless on a phone (Hugo, 7 Dec 2026 at 21:36, #2188): an Xtream
++    // account refreshes in the PC app's database only
++    // (`PlaylistRefreshActionService.canRefresh`), and the grid's fixed
+     // columns leave the cover sizes nothing to change. « Catégories » of the
+     // tools too: the column, opened by the pills' « Catégories (N) », keeps
+     // the managing there (its ⚙, workspace-context-panel.component.html).
++    [data-test-id='catalog-refresh'],
+     [data-test-id='catalog-manage-categories'],
+     .catalog-toolbar__sizes {
+         display: none;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
+index 9404382cd..131746e69 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
+@@ -202,25 +202,11 @@ describe('CategoryContentViewComponent — Films on a phone held upright', () =>
+         );
      });
  
--    // Idea 65: « Netflix » by a pill too, its sheet by the pill's own name.
-+    // Idea 65: « Netflix » by a pill too, its sheet naming JustWatch.
-     it('opens the platforms, « Toutes » first, and applies the one touched', () => {
-         const NETFLIX = { key: 'netflix', label: 'Netflix' };
-         const options = signal<(typeof NETFLIX)[]>([]);
-@@ -206,7 +206,7 @@ describe('createCatalogPhoneSheets', () => {
+-    // Hugo, 28 Dec 2026 at 15:28, #3070: « remet rafraichir dans le tel serie
+-    // et films stp ». The screen is measured by the e2e, at 390 and 360px.
+-    it('puts Refresh on the title’s line, out of the row; hides it only where it does nothing', () => {
++    it('hides what a phone cannot use: Refresh and the cover sizes', () => {
+         // Sass writes the attribute's value without its quotes.
+-        const refresh =
+-            '.catalog-toolbar__tools [data-test-id=catalog-refresh]';
+-        expect(phone(refresh)).toBe(
+-            'position: absolute; right: 0; bottom: 100%;'
+-        );
+-        expect(phone('.category-content-header.catalog-toolbar')).toContain(
+-            'position: relative;'
+-        );
+-        expect(phone(`${refresh}:disabled:not(.is-busy)`)).toBe(
++        expect(phone('[data-test-id=catalog-refresh]')).toContain(
+             'display: none;'
+         );
+-        expect(phone('[data-test-id=catalog-refresh]')).toBe('');
+-    });
+-
+-    it('hides what a phone cannot use: the cover sizes', () => {
+         expect(phone('.catalog-toolbar__sizes')).toContain('display: none;');
+     });
  
-         sheets.openPlatform();
-         const { sheet } = opened();
--        expect(sheet?.titleKey).toBe('WORKSPACE.PLATFORMS.PILL');
-+        expect(sheet?.titleKey).toBe('WORKSPACE.PLATFORMS.SHEET');
-         expect(sheet?.chosen).toBeNull();
-         expect(sheet?.options).toEqual([
-             { value: null, labelKey: 'WORKSPACE.PLATFORMS.ALL' },
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
-index f653dd7ef..3a7ff2295 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
-@@ -23,8 +23,9 @@ type WatchFilterOption = (typeof CATALOG_WATCH_FILTER_OPTIONS)[number];
- const SORT_SHEET_MOVIES = 'WORKSPACE.SHOWCASE_TOOLBAR.SORT_SHEET_MOVIES';
- const SORT_SHEET_SERIES = 'WORKSPACE.SHOWCASE_TOOLBAR.SORT_SHEET_SERIES';
- const WATCH_SHEET = 'WORKSPACE.SHOWCASE_TOOLBAR.WATCH_SHEET';
--/** The pill without a choice, and its sheet's title (idea 65). */
--const PLATFORM_NAME = 'WORKSPACE.PLATFORMS.PILL';
-+/** Its title names JustWatch, as TMDB asks (idea 65). */
-+const PLATFORM_SHEET = 'WORKSPACE.PLATFORMS.SHEET';
-+const PLATFORM_NONE = 'WORKSPACE.PLATFORMS.PILL';
- const PLATFORM_ALL = 'WORKSPACE.PLATFORMS.ALL';
- /** A sort outside the list (`catalogSortLabels`): read as custom. */
- const CUSTOM_SORT = 'WORKSPACE.SORT_CUSTOM';
-@@ -114,14 +115,14 @@ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
-          */
-         platformLabelKey: computed(() =>
-             platforms?.options().length
--                ? (platforms.chosen()?.label ?? PLATFORM_NAME)
-+                ? (platforms.chosen()?.label ?? PLATFORM_NONE)
-                 : null
-         ),
-         openPlatform(): void {
-             if (!platforms) return;
-             openSheet<string | null>(
-                 {
--                    titleKey: PLATFORM_NAME,
-+                    titleKey: PLATFORM_SHEET,
-                     options: [
-                         { value: null, labelKey: PLATFORM_ALL },
-                         ...platforms.options().map(({ key, label }) => ({
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss
-index f8ac8ddcd..9cf436a79 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss
-@@ -26,6 +26,14 @@
-     @include toolbar.button;
- }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
+index 641011ab1..4d211467f 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
+@@ -177,12 +177,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+             movie: [],
+             series: rows('series', 1, 2),
+         };
+-        expect(await prepare()).toEqual({
+-            whole: false,
+-            partly: true,
+-            movies: 0,
+-            series: 1,
+-        });
++        expect(await prepare()).toEqual({ whole: false, movies: 0, series: 1 });
+         // One that fails does not stop the next.
+         expect(asked().slice(-3)).toEqual(TYPES);
+         expect(titles(await list('movie'))).toEqual(['movie 1', 'movie 2']);
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index 35a3c7a0e..6d4ab63d0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -14,8 +14,6 @@ import { cachedContentIdentity } from './pwa-collection-identity';
+ export interface PreparedLists {
+     /** Each list asked came; else the ones he had stay in its place. */
+     readonly whole: boolean;
+-    /** Not each, yet one at least: his catalog changed all the same. */
+-    readonly partly?: true;
+     /** One came much shorter than the one he keeps (`refuseShorter`). */
+     readonly shorter?: true;
+     /** The titles he had not, as his screens list them; never a channel. */
+@@ -64,7 +62,6 @@ export async function prepareProviderLists(
+             .then(() => owner.reloadOpenCatalogs(playlistId));
+     return {
+         whole: came === types.length,
+-        ...(came > 0 && came < types.length ? { partly: true } : {}),
+         ...(shorter ? { shorter } : {}),
+         movies: added.movie,
+         series: added.series,
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
+index f1e1c1b23..4eda4e854 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
+@@ -9,10 +9,6 @@ import {
+     WorkspaceHeaderContextService,
+ } from '@iptvnator/portal/shared/util';
+ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
+-import {
+-    PhonePrepareService,
+-    phonePrepares,
+-} from '../../workspace-sources/phone-prepare.service';
+ import { WorkspaceHeaderSidebarToggle } from './helpers/workspace-shell-constants';
+ import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
  
-+.catalog-platforms__source {
-+    color: var(
-+        --app-faint-color,
-+        var(--app-muted-color, var(--mat-sys-on-surface-variant))
+@@ -25,7 +21,6 @@ export class WorkspaceShellHeaderService {
+     private readonly playlistRefreshAction = inject(
+         PlaylistRefreshActionService
+     );
+-    private readonly phonePrepare = inject(PhonePrepareService);
+     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
+ 
+     private readonly languageTick = injectTranslationTick();
+@@ -78,31 +73,13 @@ export class WorkspaceShellHeaderService {
+                 ),
+             };
+         });
+-    /**
+-     * The account the phone app updates itself, without a PC: its
+-     * « Rafraîchir » is « Préparer » of « Comptes » (Hugo, 28 Dec 2026, #3070:
+-     * « remet rafraichir dans le tel serie et films stp »). `null`: the PC's way.
+-     */
+-    private readonly phoneAccount = computed(() => {
+-        const playlist = this.routeState.activePlaylist();
+-        return playlist && phonePrepares(playlist) ? playlist : null;
+-    });
+-    readonly canRefreshPlaylist = computed(() => {
+-        const phone = this.phoneAccount();
+-        return phone
+-            ? !this.phonePrepare.isPreparing(phone._id) &&
+-                  !this.playlistRefreshAction.isBlocked(phone._id)
+-            : this.playlistRefreshAction.canRefresh(
+-                  this.routeState.activePlaylist()
+-              );
+-    });
++    readonly canRefreshPlaylist = computed(() =>
++        this.playlistRefreshAction.canRefresh(this.routeState.activePlaylist())
 +    );
-+    font-size: 11.5px;
-+}
-+
- // A phone held upright has its pill among the tools instead: the shell's
- // `TOUCH_PHONE_MEDIA`, as in `category-showcase-phone.scss`.
- @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
-index 28babcf2f..ac8fae623 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
-@@ -5,10 +5,9 @@ import type { PortalCatalogPlatforms } from '@iptvnator/portal/shared/util';
- /**
-  * Idea 65 (Hugo, 22 Dec 2026, #2548): one button per platform under the title
-  * of Films and Series; the one chosen keeps what it has in France and the
-- * provider has too, the most popular first. The data are JustWatch's, through
-- * TMDB: README.md names it, no screen does (Hugo, 28 Dec 2026, #3068).
-- * Nothing without TMDB. A phone held upright has a pill and its sheet instead
-- * (`catalog-phone-sheets.ts`).
-+ * provider has too, the most popular first. « JustWatch » beside them is
-+ * TMDB's condition for these data. Nothing without TMDB. A phone held upright
-+ * has a pill and its sheet instead (`catalog-phone-sheets.ts`).
-  */
- @Component({
-     selector: 'app-catalog-platforms',
-@@ -44,6 +43,9 @@ import type { PortalCatalogPlatforms } from '@iptvnator/portal/shared/util';
-                         {{ platform.label }}
-                     </button>
-                 }
-+                <span class="catalog-platforms__source">{{
-+                    'WORKSPACE.PLATFORMS.SOURCE' | translate
-+                }}</span>
-             </div>
+     /** True while a playlist refresh runs (Films' "Refresh" spins). */
+-    readonly isRefreshingPlaylist = computed(() => {
+-        const phone = this.phoneAccount();
+-        return phone
+-            ? this.phonePrepare.isPreparing(phone._id)
+-            : this.playlistRefreshAction.isRefreshing();
+-    });
++    readonly isRefreshingPlaylist = computed(() =>
++        this.playlistRefreshAction.isRefreshing()
++    );
+ 
+     openAddPlaylistDialog(): void {
+         this.workspaceActions.openAddPlaylistDialog();
+@@ -126,8 +103,7 @@ export class WorkspaceShellHeaderService {
+             return;
          }
-     `,
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
-index a35cb4035..46d3c37c9 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
-@@ -425,13 +425,7 @@ describe('CategoryContentViewComponent', () => {
-                 ['WORKSPACE.PLATFORMS.ALL', 'true'],
-                 ['Netflix', 'false'],
-             ]);
--            // The buttons alone, no line naming where they come from (#3068).
--            expect(
--                page
--                    .querySelector('[data-test-id="catalog-platforms"]')
--                    ?.textContent?.replace(/\s+/g, ' ')
--                    .trim()
--            ).toBe('WORKSPACE.PLATFORMS.ALL Netflix');
-+            expect(page.textContent).toContain('WORKSPACE.PLATFORMS.SOURCE');
-             const every = fixture.componentInstance.gridResetKey();
-             const ownEmptyList = () =>
-                 fixture.debugElement
-diff --git a/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts b/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts
-index cd8016d64..55d264a9f 100644
---- a/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts
-@@ -39,7 +39,7 @@ const LAST_PAGE = 500;
+ 
+-        if (this.phoneAccount()) void this.phonePrepare.prepare(playlist);
+-        else this.playlistRefreshAction.refresh(playlist);
++        this.playlistRefreshAction.refresh(playlist);
+     }
+ 
+     private translateText(
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
+index 5ac95d94c..f8a833d65 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
+@@ -25,7 +25,6 @@ import {
+     WorkspaceStartupPreferencesService,
+     WORKSPACE_SHELL_ACTIONS,
+ } from '@iptvnator/workspace/shell/util';
+-import { PhonePrepareService } from '../../workspace-sources/phone-prepare.service';
+ import { AURORA_LOADING_SCREEN_DELAY_MS } from './helpers/aurora-loading-screen';
+ import { WorkspaceShellFacade } from './workspace-shell.facade';
+ import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
+@@ -260,7 +259,6 @@ describe('WorkspaceShellFacade', () => {
+                     provide: PlaylistRefreshActionService,
+                     useValue: {
+                         canRefresh: jest.fn(() => true),
+-                        isBlocked: jest.fn(() => false),
+                         isRefreshing: signal(false),
+                         isWorking: signal(false),
+                         refreshPreparation:
+@@ -336,59 +334,6 @@ describe('WorkspaceShellFacade', () => {
+         refresh.isRefreshing.set(false);
+     });
+ 
+-    // Hugo, 28 Dec 2026 at 15:28, #3070: « remet rafraichir dans le tel serie
+-    // et films stp ». Without a PC, it is « Préparer » of « Comptes » (4.15).
+-    it('in the phone app, asks the provider itself, once, and says it runs', () => {
+-        const phone = globalThis as { AuroraPhone?: unknown };
+-        phone.AuroraPhone = { tell: jest.fn() };
+-        try {
+-            const pc = TestBed.inject(
+-                PlaylistRefreshActionService
+-            ) as unknown as Record<
+-                'canRefresh' | 'isBlocked' | 'refresh',
+-                jest.Mock
+-            >;
+-            // A phone has not the PC's database.
+-            pc.canRefresh.mockReturnValue(false);
+-            const blocked = signal(false);
+-            pc.isBlocked.mockImplementation(() => blocked());
+-            const preparing = signal(false);
+-            const phonePrepare = TestBed.inject(PhonePrepareService);
+-            jest.spyOn(phonePrepare, 'isPreparing').mockImplementation(
+-                (id) => id === 'pl-1' && preparing()
+-            );
+-            const prepare = jest
+-                .spyOn(phonePrepare, 'prepare')
+-                .mockImplementation(async () => preparing.set(true));
+-
+-            expect(facade.canRefreshPlaylist()).toBe(true);
+-            expect(facade.isRefreshingPlaylist()).toBe(false);
+-            facade.refreshCurrentPlaylist();
+-            facade.refreshCurrentPlaylist();
+-            expect(prepare.mock.calls).toEqual([[activePlaylistSignal()]]);
+-            expect(facade.isRefreshingPlaylist()).toBe(true);
+-            expect(facade.canRefreshPlaylist()).toBe(false);
+-            preparing.set(false);
+-            expect(facade.isRefreshingPlaylist()).toBe(false);
+-            expect(facade.canRefreshPlaylist()).toBe(true);
+-
+-            // The account is being deleted, or taken over.
+-            blocked.set(true);
+-            expect(facade.canRefreshPlaylist()).toBe(false);
+-            expect(pc.refresh).not.toHaveBeenCalled();
+-
+-            // A list by its address keeps the way it had.
+-            const m3u = createPlaylistMeta('pl-3', 'Playlist C');
+-            pc.canRefresh.mockReturnValue(true);
+-            activePlaylistSignal.set(m3u);
+-            facade.refreshCurrentPlaylist();
+-            expect(pc.refresh.mock.calls).toEqual([[m3u]]);
+-            expect(prepare).toHaveBeenCalledTimes(1);
+-        } finally {
+-            delete phone.AuroraPhone;
+-        }
+-    });
+-
+     it('exposes the global active download count when supported', () => {
+         downloadsActiveCountSignal.set(3);
+ 
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+index 7b8e2a4c0..5593fbe18 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+@@ -34,9 +34,8 @@ export const phonePrepares = (
+     !!account.serverUrl && phoneApp() !== null && !pcCatalogueUrl(account);
  
  /**
-  * Idea 65: what TMDB says is on each platform in France (its data comes from
-- * JustWatch, which README.md names). Every answer is kept a day.
-+ * JustWatch, which the page names). Every answer is kept a day.
+- * « Préparer » in the phone app (4.15), and « Rafraîchir » of its Films, Séries
+- * and Direct (#3070): the provider's lists asked again at once
+- * (`provider-catalog-now`), then said as on the PC (`sayXtreamUpdated`).
++ * « Préparer » in the phone app (4.15): the provider's lists asked again at
++ * once (`provider-catalog-now`), then said as on the PC (`sayXtreamUpdated`).
+  * It goes on when he leaves the page, which shows it still busy on his return.
   */
  @Injectable({ providedIn: 'root' })
- export class PlatformTitlesService {
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
-index 57a9b70ca..e53150b90 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
-@@ -66,6 +66,7 @@ class StubPortalInlinePlayerComponent {
-     readonly alternativeSources = input<unknown>([]);
-     readonly providerSilent = input(false);
-     readonly allSources = input<unknown>([]);
-+    readonly sourcesMatchKind = input<unknown>(null);
-     readonly sourcesAutoFailoverEnabled = input(false);
-     readonly sourcesPlaybackLive = input(false);
-     readonly sourcesAutoFailoverToggled = output<boolean>();
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-index db13282f6..96b05522b 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-@@ -259,6 +259,7 @@
-         testId="vod-more-menu"
-         [sources]="multiSource.sources()"
-         [sourcesTitle]="multiSourceTitle()"
-+        [matchKind]="multiSource.matchKind()"
-         [autoFailoverEnabled]="multiSource.autoFailoverEnabled()"
-         [playbackLive]="playbackLive()"
-         (selected)="menu.run($event)"
-@@ -340,6 +341,7 @@
-                 [alternativeSources]="multiSource.alternatives()"
-                 [providerSilent]="providerSilent()"
-                 [allSources]="multiSource.sources()"
-+                [sourcesMatchKind]="multiSource.matchKind()"
-                 [sourcesAutoFailoverEnabled]="multiSource.autoFailoverEnabled()"
-                 [sourcesPlaybackLive]="playbackLive()"
-                 (sourcesAutoFailoverToggled)="setAutoFailover($event)"
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-index 16b4f7743..8ad46d5e4 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-@@ -161,6 +161,7 @@ export class VodMultiSourceHostService {
-     readonly hasAlternatives = this.counts.hasAlternatives;
-     readonly alternativeCount = this.counts.alternativeCount;
-     readonly alternativePlaylistCount = this.counts.alternativePlaylistCount;
-+    readonly matchKind = computed(() => this.controller.matchKind());
- 
-     /** Opt-in and off by default — a silent switch is never acceptable. */
-     readonly autoFailoverEnabled = computed(
-diff --git a/libs/services/src/lib/tmdb/tmdb-person.spec.ts b/libs/services/src/lib/tmdb/tmdb-person.spec.ts
-index d3d9c66b0..5450e5c45 100644
---- a/libs/services/src/lib/tmdb/tmdb-person.spec.ts
-+++ b/libs/services/src/lib/tmdb/tmdb-person.spec.ts
-@@ -170,8 +170,8 @@ describe('mapPersonFilmography', () => {
-         expect(mapPersonFilmography({ id: 1 })).toEqual([]);
-     });
- 
--    // The actor sheet's filmography, the best known first
--    // (notes/maquettes-validees/fiche-acteur.html, frame 2), sorts on it.
-+    // The actor sheet's « les plus connus d'abord (popularité TMDB) »
-+    // (notes/maquettes-validees/fiche-acteur.html, frame 2) sorts on it.
-     it("keeps TMDB's popularity when it gives a number", () => {
-         const credits = mapPersonFilmography({
-             id: 2,
-diff --git a/libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts b/libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts
-index 57e9ba39c..495fae7ab 100644
---- a/libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts
-+++ b/libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts
-@@ -78,7 +78,7 @@ describe('NextEpisodeLineComponent', () => {
-                     NEXT_EPISODE_TOMORROW: 'demain',
-                     NEXT_EPISODE_ON: 'le {{date}}',
-                     NEXT_EPISODE_HINT:
--                        'Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.',
-+                        'Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.',
-                 },
-             },
-         });
-@@ -112,7 +112,7 @@ describe('NextEpisodeLineComponent', () => {
-             'Prochain épisode : S03E07, demain (États-Unis)'
-         );
-         expect(line?.getAttribute('title')).toBe(
--            'Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.'
-+            'Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.'
-         );
-     });
- 
-@@ -179,7 +179,7 @@ describe('The next episode hint, in French', () => {
-         ) as { PORTALS: { DETAIL: Record<string, string> } };
- 
-         expect(strings.PORTALS.DETAIL['NEXT_EPISODE_HINT']).toBe(
--            'Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.'
-+            'Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.'
-         );
-     });
- });
-diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.html b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.html
-index e0d8a65dd..b2515e067 100644
---- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.html
-+++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.html
-@@ -148,6 +148,7 @@
-                 class="more-menu__sources"
-                 [sources]="sources()"
-                 [title]="sourcesTitle()"
-+                [matchKind]="matchKind()"
-                 [autoFailoverEnabled]="autoFailoverEnabled()"
-                 [resumeLabel]="resumeLabel()"
-                 [playbackLive]="playbackLive()"
-diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts
-index 19adf62f3..a5e5aa459 100644
---- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts
-+++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts
-@@ -22,7 +22,10 @@ import { TranslatePipe } from '@ngx-translate/core';
- import { TmdbRuntimeService, type TmdbMatchContext } from '@iptvnator/services';
- import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
- import { dialogSize } from '../dialog-shell/dialog-size';
--import type { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
-+import type {
-+    VodSourceDescriptor,
-+    VodSourceMatchKind,
-+} from '@iptvnator/shared/interfaces';
- import { VodSourcesMenuComponent } from '../vod-sources/vod-sources-menu.component';
- import type {
-     VodMoreMenuItem,
-@@ -89,6 +92,7 @@ export class VodMoreMenuComponent {
-     // Alternative sources, shown by the `sources` row.
-     readonly sources = input<VodSourceDescriptor[]>([]);
-     readonly sourcesTitle = input('');
-+    readonly matchKind = input<VodSourceMatchKind>('title-year');
-     readonly autoFailoverEnabled = input(false);
-     readonly playbackLive = input(false);
-     readonly resumeLabel = input<string | null>(null);
-diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.html b/libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.html
-index c5d20b928..17c4c8376 100644
---- a/libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.html
-+++ b/libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.html
-@@ -43,6 +43,7 @@
-         class="sources-chip__panel"
-         [sources]="sources()"
-         [title]="title()"
-+        [matchKind]="matchKind()"
-         [autoFailoverEnabled]="autoFailoverEnabled()"
-         [resumeLabel]="resumeLabel()"
-         [showPin]="showPin()"
-diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.ts b/libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.ts
-index d7ad25de6..aa6bdadf4 100644
---- a/libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.ts
-+++ b/libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.ts
-@@ -13,7 +13,10 @@ import {
- } from '@angular/cdk/overlay';
- import { MatIcon } from '@angular/material/icon';
- import { TranslatePipe } from '@ngx-translate/core';
--import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
-+import {
-+    VodSourceDescriptor,
-+    VodSourceMatchKind,
-+} from '@iptvnator/shared/interfaces';
- import { VodSourcesMenuComponent } from './vod-sources-menu.component';
- 
- /**
-@@ -38,6 +41,7 @@ export class VodSourcesChipComponent {
-     readonly variant = input<'default' | 'secondary'>('default');
-     readonly sources = input.required<VodSourceDescriptor[]>();
-     readonly title = input('');
-+    readonly matchKind = input<VodSourceMatchKind>('title-year');
-     readonly autoFailoverEnabled = input(false);
-     /** See `VodSourceRowComponent.playbackLive`. */
-     readonly playbackLive = input(false);
-diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
-index ba4abf64b..183323053 100644
---- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
-+++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
-@@ -10,9 +10,13 @@
-                 {{ 'PORTALS.MULTI_SOURCE.SOURCE' | translate }}
-             }
-         </h3>
--        @if (resumeLabel(); as resume) {
--            <span class="sources-menu__hint">{{ resume }}</span>
--        }
-+        <span class="sources-menu__hint">
-+            @if (resumeLabel(); as resume) {
-+                {{ resume }}
-+            } @else {
-+                {{ matchKindLabelKey() | translate }}
-+            }
-+        </span>
-     </div>
- 
-     @if (showFilter() || uncheckedCount() > 0) {
-diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts
-index e3db1d54d..54711b078 100644
---- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts
-+++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts
-@@ -21,6 +21,8 @@ class FakeTranslateLoader implements TranslateLoader {
-                 MULTI_SOURCE: {
-                     SOURCE: 'Source',
-                     SOURCES_FOR: 'Sources for “{{title}}”',
-+                    MATCHED_BY_TMDB: 'matched by TMDB',
-+                    MATCHED_BY_TITLE: 'matched by title',
-                     MATCH_BY_TITLE: 'by title',
-                     AUTO_FAILOVER: 'Auto-switch on error',
-                     PLAYING: 'Playing',
-@@ -726,15 +728,13 @@ describe('VodSourcesMenuComponent', () => {
-         });
-     });
- 
--    // Never how the copies were matched (Hugo, 28 Dec 2026, #3068).
--    it('shows only the title in the header, and the resume label when given', () => {
-+    it('shows the match kind in the header, or the resume label when given', () => {
-         fixture.componentRef.setInput('sources', [createSource()]);
-+        fixture.componentRef.setInput('matchKind', 'tmdb');
-         fixture.detectChanges();
- 
--        const header: HTMLElement = fixture.debugElement.query(
--            By.css('.sources-menu__header')
--        ).nativeElement;
--        expect(header.textContent?.trim()).toBe('Source');
-+        const hint = fixture.debugElement.query(By.css('.sources-menu__hint'));
-+        expect(hint.nativeElement.textContent.trim()).toBe('matched by TMDB');
- 
-         fixture.componentRef.setInput(
-             'resumeLabel',
-@@ -742,8 +742,8 @@ describe('VodSourcesMenuComponent', () => {
-         );
-         fixture.detectChanges();
- 
--        expect(
--            header.querySelector('.sources-menu__hint')?.textContent?.trim()
--        ).toBe('timecode will be kept · 0:42:18');
-+        expect(hint.nativeElement.textContent.trim()).toBe(
-+            'timecode will be kept · 0:42:18'
-+        );
-     });
- });
-diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts
-index e97215fc2..33e6837af 100644
---- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts
-+++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts
-@@ -22,6 +22,7 @@ import {
-     foldSearchText,
-     playlistDisplayLabel,
-     VodSourceDescriptor,
-+    VodSourceMatchKind,
- } from '@iptvnator/shared/interfaces';
- import { VodSourceCopyRowComponent } from './vod-source-copy-row.component';
- import {
-@@ -74,10 +75,11 @@ export class VodSourcesMenuComponent {
-      * by the in-player variant, where the title is already on screen.
-      */
-     readonly title = input('');
-+    readonly matchKind = input<VodSourceMatchKind>('title-year');
-     readonly autoFailoverEnabled = input(false);
-     /**
--     * In-player variant: "timecode will be kept · 0:42:18" in the header.
--     * Already formatted by the host.
-+     * In-player variant: replaces the match kind with e.g.
-+     * "timecode will be kept · 0:42:18". Already formatted by the host.
-      */
-     readonly resumeLabel = input<string | null>(null);
-     readonly showPin = input(true);
-@@ -176,6 +178,12 @@ export class VodSourcesMenuComponent {
-             ).length
-     );
- 
-+    readonly matchKindLabelKey = computed(() =>
-+        this.matchKind() === 'tmdb'
-+            ? 'PORTALS.MULTI_SOURCE.MATCHED_BY_TMDB'
-+            : 'PORTALS.MULTI_SOURCE.MATCHED_BY_TITLE'
-+    );
-+
-     clearFilters(): void {
-         this.filters.set(EMPTY_VOD_SOURCE_FILTERS);
-     }
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts
-index ad290f8db..255568094 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts
-@@ -135,4 +135,13 @@ describe('PortalInlinePlayerComponent sources picker', () => {
- 
-         expect(toggled).toHaveBeenCalledWith(false);
-     });
-+
-+    it('states the match kind the host reports', () => {
-+        fixture.componentRef.setInput('sourcesMatchKind', 'title');
-+        fixture.detectChanges();
-+
-+        // The picker prints this as a claim about how the sources were found,
-+        // so a default it was never told is a guess presented as a fact.
-+        expect(chip().matchKind()).toBe('title');
-+    });
- });
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
-index 5263158b9..2020347f0 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
-+++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
-@@ -173,6 +173,7 @@
-             class="player-shell__sources"
-             [sources]="allSources()"
-             [count]="alternativeSources().length"
-+            [matchKind]="sourcesMatchKind()"
-             [resumeLabel]="sourcesResumeLabel()"
-             [autoFailoverEnabled]="sourcesAutoFailoverEnabled()"
-             [playbackLive]="sourcesPlaybackLive()"
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
-index 4d7d494c0..48781eec3 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
-@@ -26,6 +26,7 @@ import {
-     PlayerContentInfo,
-     ResolvedPortalPlayback,
-     type VodSourceDescriptor,
-+    type VodSourceMatchKind,
- } from '@iptvnator/shared/interfaces';
- import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
- import { SettingsStore } from '@iptvnator/services';
-@@ -365,6 +366,8 @@ export class PortalInlinePlayerComponent {
-     readonly allSources = input<VodSourceDescriptor[]>([]);
-     /** Formatted resume timecode shown in the picker header. */
-     readonly sourcesResumeLabel = input<string | null>(null);
-+    /** How the sources were matched — the picker states it, so it must be true. */
-+    readonly sourcesMatchKind = input<VodSourceMatchKind>('title-year');
-     /**
-      * Auto-failover is one persisted setting, and this picker is the same
-      * picker as the detail page's. Without these two the in-player copy would
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html
-index f1235b5d9..25ee9d57a 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html
-@@ -242,16 +242,27 @@
-                         kind: allKind,
-                     }"
-                 />
--                @if (showSplit()) {
--                    <span class="actor-view__split">{{
--                        'XTREAM.ACTOR_SPLIT'
--                            | translate
--                                : {
--                                      inIptv: allCounts().inIptv,
--                                      rest:
--                                          allCounts().all - allCounts().inIptv,
--                                  }
--                    }}</span>
-+                @if (showSplit() || sortedByFame()) {
-+                    <span class="actor-view__split">
-+                        @if (showSplit()) {
-+                            {{
-+                                'XTREAM.ACTOR_SPLIT'
-+                                    | translate
-+                                        : {
-+                                              inIptv: allCounts().inIptv,
-+                                              rest:
-+                                                  allCounts().all -
-+                                                  allCounts().inIptv,
-+                                          }
-+                            }}
-+                        }
-+                        @if (showSplit() && sortedByFame()) {
-+                            ·
-+                        }
-+                        @if (sortedByFame()) {
-+                            {{ 'XTREAM.ACTOR_BY_FAME' | translate }}
-+                        }
-+                    </span>
-                 }
-                 @if (showScopeToggle()) {
-                     <span class="actor-view__scopes">
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
-index ccc24e750..4c7336233 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
-@@ -473,7 +473,7 @@
-         }
-     }
- 
--    // `.petit`: « 7 dans ton IPTV, 41 non »
-+    // `.petit`: « 7 dans ton IPTV, 41 non · les plus connus d'abord »
-     &__split {
-         color: var(--actor-muted);
-         font-size: 13px;
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts
-index 1d5dc7252..2f86121cf 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts
-@@ -79,7 +79,7 @@ describe('ActorViewComponent', () => {
-             ).toBe(false);
-         });
- 
--        it('says there is none, instead of nothing', () => {
-+        it('says TMDB has none, instead of nothing', () => {
-             const root = render(person({}));
-             expect(root.querySelector('#actor-view-bio')).toBeNull();
-             expect(
-@@ -196,7 +196,7 @@ describe('ActorViewComponent', () => {
-             ).toHaveLength(1);
-             expect(
-                 rows[1].querySelector('.actor-view__split')?.textContent
--            ).toBe('XTREAM.ACTOR_SPLIT');
-+            ).toContain('XTREAM.ACTOR_BY_FAME');
- 
-             // « Séries · 1 » keeps the series only, in this row alone.
-             const kinds =
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts
-index ace79fb15..76098089e 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts
-@@ -239,6 +239,14 @@ export class ActorViewComponent {
-     readonly showSplit = computed(
-         () => this.showAvailabilityFilter() && !this.matchingVisible()
-     );
-+    /** « les plus connus d'abord (popularité TMDB) » — only when it is so. */
-+    readonly sortedByFame = computed(() =>
-+        this.items().some(
-+            (item) =>
-+                typeof item.popularity === 'number' &&
-+                Number.isFinite(item.popularity)
-+        )
-+    );
- 
-     /** The biography is cut at three lines until it is opened. */
-     readonly bioOpen = signal(this.place?.bioOpen ?? false);
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.spec.ts b/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.spec.ts
-index f347634ae..a80eb63cd 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.spec.ts
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.spec.ts
-@@ -23,7 +23,7 @@ import {
- 
- // The filmography of the validated mock-up (frame 2): « Toute sa
- // filmographie », its pills « Tout · 48 », « Films · 41 », « Séries · 7 »,
--// « 7 dans ton IPTV, 41 non », the best known first.
-+// « 7 dans ton IPTV, 41 non · les plus connus d'abord (popularité TMDB) ».
- describe('the filmography rows', () => {
-     const entry = (
-         name: string,
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts b/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts
-index ed6f138bd..983a6e9ce 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts
-@@ -124,9 +124,9 @@ export interface ActorFilmographyEntry {
- }
- 
- /**
-- * fiche-acteur.html, frame 2: the most popular on TMDB first, then the
-- * newest; a credit TMDB gives no popularity goes after the others, and equal
-- * ones keep their order. The page no longer says so (Hugo, #3068).
-+ * « Les plus connus d'abord (popularité TMDB) » (fiche-acteur.html, frame
-+ * 2): the most popular first, then the newest; a credit TMDB gives no
-+ * popularity goes after the others, and equal ones keep their order.
-  */
- export function sortByFame<
-     T extends Pick<ActorFilmographyEntry, 'popularity' | 'year'>,
+@@ -71,8 +70,6 @@ export class PhonePrepareService {
+                 .get(PwaXtreamDataSource)
+                 .prepareKeptLists(id, types);
+             if (lists?.shorter) this.say('SHRUNK', account, 6000);
+-            // « Gardé tel quel » is said only when no list came (#3070).
+-            else if (lists?.partly) this.say('NOT_READ_PARTLY', account, 8000);
+             else if (!lists?.whole) this.say('NOT_READ', account, 6000);
+             else this.sayUpdated(account, lists.movies, lists.series);
+         } finally {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
+index 9f36b76f1..b70c7eca2 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
+@@ -1298,19 +1298,13 @@ describe('WorkspaceSourcesComponent', () => {
+                     };
+                     const lists = { whole: true, movies: 0, series: 0 };
+                     expect(await press(lists)).toEqual(['UPDATING', 'UPDATED']);
+-                    // « Gardé tel quel » only when no list came (#3070).
+-                    const none = { ...lists, whole: false };
+-                    for (const [missing, words] of [
+-                        [
+-                            { ...none, partly: true, movies: 3 },
+-                            'NOT_READ_PARTLY',
+-                        ],
+-                        [none, 'NOT_READ'],
+-                        [null, 'NOT_READ'],
+-                    ] as const)
++                    for (const missing of [
++                        { ...lists, whole: false, movies: 3 },
++                        null,
++                    ])
+                         expect(await press(missing)).toEqual([
+                             'UPDATING',
+-                            words,
++                            'NOT_READ',
+                         ]);
+                     // Much shorter than his: the words of the PC.
+                     expect(

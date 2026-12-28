@@ -170,8 +170,8 @@ describe('mapPersonFilmography', () => {
         expect(mapPersonFilmography({ id: 1 })).toEqual([]);
     });
 
-    // The actor sheet's filmography, the best known first
-    // (notes/maquettes-validees/fiche-acteur.html, frame 2), sorts on it.
+    // The actor sheet's « les plus connus d'abord (popularité TMDB) »
+    // (notes/maquettes-validees/fiche-acteur.html, frame 2) sorts on it.
     it("keeps TMDB's popularity when it gives a number", () => {
         const credits = mapPersonFilmography({
             id: 2,

@@ -2,8 +2,6 @@ package fr.aurora.telephone.decodertest;
 
 import androidx.media3.common.ParserException;
 import androidx.media3.common.util.UnstableApi;
-import androidx.media3.extractor.mkv.MatroskaExtractor;
-import androidx.media3.extractor.text.DefaultSubtitleParserFactory;
 
 /**
  * Matroska whose H.264 units are prefixed with 3-byte lengths. ISO 14496-15 allows 1, 2 or 4, and
@@ -12,15 +10,15 @@ import androidx.media3.extractor.text.DefaultSubtitleParserFactory;
  * 3R-DBZ-NAL-3-OCTETS). The header is parsed as if it said 4, then the track gets its 3 back.
  */
 @UnstableApi
-final class ShortLengthMatroskaExtractor extends MatroskaExtractor {
+final class ShortLengthMatroskaExtractor extends SqueezedMatroskaExtractor {
 
     private static final int TRACK_ENTRY = 0xAE;
     private static final String H264 = "V_MPEG4/ISO/AVC";
     /** In the header (AVCDecoderConfigurationRecord), the byte whose two last bits are the size less one. */
     private static final int LENGTH_SIZE = 4;
 
-    ShortLengthMatroskaExtractor() {
-        super(new DefaultSubtitleParserFactory());
+    ShortLengthMatroskaExtractor(@Flags int flags) {
+        super(flags);
     }
 
     @Override

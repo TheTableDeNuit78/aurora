@@ -52,9 +52,9 @@ export interface AudioRelaySource {
     readonly referer?: string | null;
     readonly origin?: string | null;
     /**
-     * C367 C: the PC's player saw its picture never decode — the MP4 relay,
-     * or a channel's, converts it ({@link CONVERTED_VIDEO_ARGS}). The TV's
-     * runs never read it.
+     * C367 C: the PC's player saw its picture never decode — the MP4
+     * relay converts it ({@link CONVERTED_VIDEO_ARGS}). The TV's runs never
+     * read it.
      */
     readonly convertVideo?: boolean;
     /**
@@ -384,25 +384,12 @@ export function buildAudioRelayArgs(
  * its picture copied, its first sound in AAC. Its tracks known after 1 s of
  * it at most, not 5: the picture waits for that. Cut, it ends
  * (`endsWhenCut`): the page asks for the place before it opens it again.
- *
- * DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: `source.convertVideo`, a channel in
- * MPEG-2, which no engine of the page reads: its picture converted as a
- * film's. Broadcasts of that age are often interlaced: those frames alone are
- * made whole again (`yadif`), or all that moves would show a comb.
  */
 export function buildAudioRelayLiveArgs(source: AudioRelaySource): string[] {
-    const converted = source.convertVideo === true;
     return [
         '-analyzeduration',
         '1000000',
-        ...relayInputArgs(
-            source,
-            0,
-            false,
-            converted ? 'convert' : 'copy',
-            true
-        ),
-        ...(converted ? ['-vf', 'yadif=deint=interlaced'] : []),
+        ...relayInputArgs(source, 0, false, 'copy', true),
         '-f',
         'mpegts',
         'pipe:1',

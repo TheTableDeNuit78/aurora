@@ -118,6 +118,8 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
     // arreire plan de la barrede recherche categoris tout ajout srevent il y
     // a un fond noir »).
     .category-content-header.catalog-toolbar {
+        // « Rafraîchir » is placed from it, on the title's line above.
+        position: relative;
         gap: 12px;
         padding: 0 0 16px;
         background: transparent;
@@ -160,6 +162,22 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
 
         .catalog-toolbar__button {
             @include pill;
+        }
+
+        // « Rafraîchir » (Hugo, 28 Dec 2026 at 15:28, #3070: « remet
+        // rafraichir dans le tel serie et films stp »), at the right of the
+        // title's line: at the end of this row, full at 360px, it was past
+        // the screen's edge. Out of the row, nothing moves when it reads
+        // « Maj… ». Not shown where a press does nothing: the page a PC
+        // serves (`WorkspaceShellHeaderService.canRefreshPlaylist`).
+        [data-test-id='catalog-refresh'] {
+            position: absolute;
+            right: 0;
+            bottom: 100%;
+
+            &:disabled:not(.is-busy) {
+                display: none;
+            }
         }
 
         // The sort and the watch status as the mock's `.pastille.menu`
@@ -237,13 +255,10 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
         font-weight: 650;
     }
 
-    // Useless on a phone (Hugo, 7 Dec 2026 at 21:36, #2188): an Xtream
-    // account refreshes in the PC app's database only
-    // (`PlaylistRefreshActionService.canRefresh`), and the grid's fixed
+    // Useless on a phone (Hugo, 7 Dec 2026 at 21:36, #2188): the grid's fixed
     // columns leave the cover sizes nothing to change. « Catégories » of the
     // tools too: the column, opened by the pills' « Catégories (N) », keeps
     // the managing there (its ⚙, workspace-context-panel.component.html).
-    [data-test-id='catalog-refresh'],
     [data-test-id='catalog-manage-categories'],
     .catalog-toolbar__sizes {
         display: none;

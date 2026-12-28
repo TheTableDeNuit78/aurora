@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
+index f1e1c1b..b40d0d3 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
+@@ -126,8 +126,7 @@ export class WorkspaceShellHeaderService {
+             return;
+         }
+ 
+-        if (this.phoneAccount()) void this.phonePrepare.prepare(playlist);
+-        else this.playlistRefreshAction.refresh(playlist);
++        this.playlistRefreshAction.refresh(playlist);
+     }
+ 
+     private translateText(

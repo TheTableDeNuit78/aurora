@@ -146,11 +146,6 @@ export class SeasonContainerComponent implements OnInit {
      * channel does in Direct. Never MPV/VLC: those are gone.
      */
     readonly startingEpisodeId = input<number | null>(null);
-    /**
-     * True while the host's player has not shown its first picture yet: the
-     * rows under the window wait for it (`season-first-rows.ts`).
-     */
-    readonly pictureAwaited = input(false);
     /** Per-season descriptions (TMDB/provider), keyed by season key. */
     readonly seasonDescriptions = input<Record<string, string> | null>(null);
     /**

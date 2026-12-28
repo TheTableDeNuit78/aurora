@@ -52,7 +52,7 @@
             "mesure": "demande",
             "normalMax": 463,
             "mesure_du": "exe 73f97395e9, 2026-12-26 05:22 : normal 397 (374–551)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; une reprise au son converti : le relais lit d’abord les pistes chez le fournisseur ; 5-REPRISE-RELAYEE-PISTES-RELUES-F4 ne gagne qu’à la 2e reprise du même épisode : ses limites sont dans compte-reprise-ceilings-f4.json (28 déc. 2026)"
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; une reprise au son converti : le relais lit d’abord les pistes chez le fournisseur ; à resserrer dès que 5-REPRISE-RELAYEE-PISTES-RELUES-F4 est dans l’exe mesuré"
         },
         {
             "nom": "« Lire » un épisode, sa première image",

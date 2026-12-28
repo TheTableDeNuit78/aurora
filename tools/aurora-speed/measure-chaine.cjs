@@ -43,20 +43,6 @@ const SUITE = [
         appui: 80,
     },
     { calme: true },
-    // La souris posée 300 ms dessus, puis appuyée : la liste se demande dès qu'elle s'y arrête (5-CHAINE-LISTE-DES-LE-SURVOL-F5).
-    {
-        geste: 'direct-changer-au-survol',
-        ligne: 72,
-        sur: `${LIGNE}:not(.active)`,
-        image: VIDEO,
-        pose: 300,
-        appui: 80,
-        neuf: true,
-    },
-    { calme: true },
-    // On en revient, sans le mesurer : les chaînes des gestes d'après restent celles d'avant ce geste.
-    { touche: `${LIGNE}:not(.active)` },
-    { calme: true },
     // Son programme dans la frise : celui de ce PC, sans attendre le fournisseur (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5).
     // Appuyé 80 ms comme à la main : l'app lit ce programme à l'appui (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8), un clic seul ne le verrait pas.
     // « appui » juste après « sur » : fenetre-2-travail/changer-programme/raccourcir.cjs cherche cet ordre-là.
@@ -247,7 +233,6 @@ function gesteDansLaPage({
     delai,
     image,
     largeur,
-    pose,
     appui,
 }) {
     const place = (e) => {
@@ -360,19 +345,6 @@ function gesteDansLaPage({
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
-                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
-                if (
-                    m.target === document.body &&
-                    !m.addedNodes.length &&
-                    m.removedNodes.length &&
-                    [...m.removedNodes].every(
-                        (n) =>
-                            n.hasAttribute?.('inert') ||
-                            (n.getAttribute?.('aria-hidden') === 'true' &&
-                                n.style.left === '-9999px')
-                    )
-                )
-                    continue;
                 if (m.type !== 'childList') noter(m.target);
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
@@ -436,8 +408,7 @@ function gesteDansLaPage({
             });
         if (appui) {
             // Comme à la main : la souris sur le bouton, enfoncé, puis relâché. L'app demande la liste ou lit le programme à l'appui ; le temps part du clic.
-            // « pose » : elle y reste d'abord ce temps-là.
-            const souris = (nom) =>
+            for (const nom of ['pointerover', 'pointerdown'])
                 element.dispatchEvent(
                     new PointerEvent(nom, {
                         bubbles: true,
@@ -446,19 +417,13 @@ function gesteDansLaPage({
                         pointerType: 'mouse',
                     })
                 );
-            const appuyer = () => {
-                souris('pointerdown');
-                setTimeout(() => {
-                    dernier = 0;
-                    r.changements = 0;
-                    t0 = performance.now();
-                    element.click();
-                    requestAnimationFrame(tour);
-                }, appui);
-            };
-            souris('pointerover');
-            if (pose) setTimeout(appuyer, pose);
-            else appuyer();
+            setTimeout(() => {
+                dernier = 0;
+                r.changements = 0;
+                t0 = performance.now();
+                element.click();
+                requestAnimationFrame(tour);
+            }, appui);
             return;
         }
         t0 = performance.now();

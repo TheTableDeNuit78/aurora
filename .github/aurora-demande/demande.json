@@ -1,11 +1,11 @@
 {
- "source": "596a6156d041bbcd0e2bbca6dd985d4164dd5fac",
+ "source": "2321df24724454c1a6d6e68162558e6c1687ee22",
  "lots": [
   "commit",
   "petits.json",
   "ecran.json"
  ],
- "base": "ff06aa932ebde85237d31206bbb1cf1018e8dfc4",
+ "base": "b32f13fa3626aa2a181277e0999daa785177951a",
  "copie": null,
  "verts": [
   {
@@ -14,24 +14,24 @@
    "telephone": false,
    "machine": 1,
    "images": [
-    "plateformes-pc-toutes.png",
-    "plateformes-tel-feuille.png"
+    "rafraichir-tel-films.png",
+    "rafraichir-tel-film-neuf.png",
+    "rafraichir-tel-series.png"
    ],
    "captures": "apres"
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "machine": 2,
    "images": [
-    "actor-rows-1280.png"
-   ],
-   "captures": "apres"
+    "gros-Films-dans-l-app.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "machine": 3,
    "images": []
@@ -39,55 +39,35 @@
  ],
  "fausses": [
   {
-   "id": "jw-pc-avant",
+   "id": "rt-avant",
    "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 4,
    "images": [
-    "plateformes-pc-toutes.png"
+    "rafraichir-tel-films.png"
    ],
-   "nom": "L’ANCIEN CODE : la rangée du PC nomme JustWatch",
+   "nom": "L’ANCIEN CODE : pas de « Rafraîchir » dans Films au téléphone",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 1280,
-    "a": 1281
+    "de": 212,
+    "a": 213
    },
    "captures": "avant"
   },
   {
-   "id": "jw-tel-avant",
+   "id": "rt-ecran-partly",
    "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 5,
-   "images": [
-    "plateformes-tel-feuille.png"
-   ],
-   "nom": "L’ANCIEN CODE : la feuille du téléphone nomme JustWatch",
+   "images": [],
+   "nom": "une liste ratée sur trois dit « gardé tel quel »",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 928,
-    "a": 929
-   },
-   "captures": "avant"
-  },
-  {
-   "id": "jw-acteur-avant",
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "actor-rows-1280.png"
-   ],
-   "nom": "L’ANCIEN CODE : la fiche d’un acteur dit la popularité TMDB",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-    "de": 480,
-    "a": 481
-   },
-   "captures": "avant"
+    "de": 1090,
+    "a": 1091
+   }
   }
  ],
  "petits": {
@@ -96,114 +76,67 @@
    "apps/web/src/app/french-only.spec.ts",
    "apps/web/src/app/french-source-words.spec.ts",
    "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
    "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-person.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "jw-rangee",
+    "id": "rt-pc",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
     ],
-    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
-    "dit": "la rangée des plateformes nomme encore sa source"
+    "tombe": "in the phone app, asks the provider itself, once, and says it runs",
+    "dit": "au téléphone, l’appui prend le chemin du PC, qui n’y existe pas"
    },
    {
-    "id": "jw-feuille",
+    "id": "rt-tenu",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
     ],
-    "tombe": "opens the platforms, « Toutes » first, and applies the one touched",
-    "dit": "la feuille du téléphone nomme encore sa source"
+    "tombe": "in the phone app, asks the provider itself, once, and says it runs",
+    "dit": "au téléphone, le bouton ne dit jamais « Maj… »"
    },
    {
-    "id": "jw-acteur",
+    "id": "rt-cache",
     "specs": [
-     "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts"
     ],
-    "tombe": "shows what the IPTV has, then every title, best known first",
-    "dit": "la fiche d’un acteur dit encore « les plus connus d’abord »"
+    "tombe": "puts Refresh on the title’s line, out of the row; hides it only where it does nothing",
+    "dit": "le bouton est encore caché au téléphone"
    },
    {
-    "id": "jw-versions",
+    "id": "rt-partly",
     "specs": [
-     "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "shows only the title in the header, and the resume label when given",
-    "dit": "le menu des versions dit encore comment elles ont été trouvées"
+    "tombe": "a list that fails, or comes empty, leaves the one he had, and is said",
+    "dit": "une liste ratée sur trois n’est pas dite « une partie »"
    },
    {
-    "id": "jw-reglages-fr",
+    "id": "rt-mot",
     "specs": [
-     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
-    "dit": "« (TMDB) » revient dans Réglages, en français"
-   },
-   {
-    "id": "jw-reglages-en",
-    "specs": [
-     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
-    ],
-    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
-    "dit": "JustWatch revient dans Réglages, en anglais"
-   },
-   {
-    "id": "jw-prochain",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
-     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
-    ],
-    "tombe": "reads as the old sheet",
-    "dit": "« selon TMDB » revient sur le prochain épisode"
+    "tombe": "says a list not read, nothing new, only series, nothing ticked",
+    "dit": "une partie venue dit « gardé tel quel »"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
    "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts",
-   "libs/services/src/lib/tmdb/tmdb-person.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.html",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.html",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.spec.ts",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ]
  }
 }

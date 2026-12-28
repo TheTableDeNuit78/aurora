@@ -15,6 +15,8 @@ export interface ControlsEndTimeDeps {
     readonly speed: Signal<number>;
     /** The app language, for the clock's format. */
     readonly locale: () => string | null | undefined;
+    /** The buttons are on the screen; hidden, nobody reads the time. */
+    readonly shown: Signal<boolean>;
 }
 
 /** Tests pass their own clock. */
@@ -74,15 +76,15 @@ export function formatEndTime(
  * read afresh each time the text is worked out: a clock a second behind the
  * time left would make the minute flicker (21:31 ↔ 21:32) all through a
  * playback at normal speed. A tick every second, only while a finite
- * duration is known, works it out again while paused; the text, a computed
- * string, changes once a minute.
+ * duration is known and the buttons are shown (they are, in pause), works it
+ * out again while paused; the text, a computed string, changes once a minute.
  */
 export class ControlsEndTime {
     private readonly now: () => number;
     private readonly tick = signal(0);
     private timer: ReturnType<typeof setInterval> | null = null;
     private readonly active = computed(
-        () => this.deps.remainingSeconds() !== null
+        () => this.deps.shown() && this.deps.remainingSeconds() !== null
     );
 
     constructor(
@@ -140,6 +142,7 @@ export interface EndTimeControls {
         readonly playbackSpeed: number;
     }>;
     readonly capabilities: Signal<{ readonly seek: boolean }>;
+    readonly controlsAreVisible: Signal<boolean>;
 }
 
 /**
@@ -167,5 +170,7 @@ export function endTimeOf(
         }),
         speed: computed(() => controls.state().playbackSpeed),
         locale,
+        // Read late: the controls set it after their end time.
+        shown: computed(() => controls.controlsAreVisible()),
     };
 }

@@ -210,25 +210,6 @@ describe('WelcomeAccountComponent', () => {
         expect(el('welcome-username')?.classList.contains('is-error')).toBe(
             false
         );
-
-        // Accepted past its date: it can be added, and the date is told.
-        xtreamReply = () =>
-            Promise.resolve({
-                payload: {
-                    user_info: {
-                        auth: 1,
-                        status: 'Active',
-                        exp_date: '1577836800',
-                    },
-                },
-            });
-        type('welcome-password', 'q');
-        await advance(600);
-        expect(check('subscription')).toBe('ok');
-        expect(text('welcome-check-subscription')).toMatch(
-            /ACTIVE_PAST[\s\S]*2020/
-        );
-        expect(el('welcome-error')).toBeNull();
     });
 
     // (6)

@@ -140,23 +140,6 @@ describe('guideBlockRevealScrollLeft', () => {
         );
     });
 
-    // 5-GUIDE-FLECHE-DROITE-MINUIT-F2: → on a film begun before the lane slid
-    // back to its start, and now left the screen.
-    it('stays on now for the programme on air begun before the lane', () => {
-        const film = (nowFillPercent: number) =>
-            guideBlockRevealScrollLeft(
-                { ...block(300, 1000), nowFillPercent },
-                500,
-                800,
-                200
-            );
-        // The lane shows 500..1100, the film 300..1300; now at 700.
-        expect(film(40)).toBe(null);
-        // Now before the lane, or past its end: its start, as for any other.
-        expect(film(10)).toBe(260);
-        expect(film(90)).toBe(260);
-    });
-
     it('scrolls forward for a block that overflows the right edge', () => {
         // Visible lane is 600 wide, so 100..900 ends past 0 + 600.
         expect(guideBlockRevealScrollLeft(block(100, 800), 0, 800, 200)).toBe(

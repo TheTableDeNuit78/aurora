@@ -61,19 +61,10 @@ describe('account poster (T19 Comptes)', () => {
         expect(accountState(left)).toBe('ok');
     });
 
-    it('says a date gone by on an account the provider still accepts: it plays, in red', () => {
-        const late = accountTimeLeft(facts({ expiresAtSeconds: NOV_2 }), NOW);
-        expect(late).toEqual({
-            kind: 'overdue',
-            since: new Date(NOV_2 * 1000),
-        });
-        expect(accountState(late)).toBe('ok');
-        expect(accountBigLine(late)).toEqual({ key: 'OVERDUE' });
-        expect(accountTimeline(late)).toBeNull();
-        expect(isUrgent(late)).toBe(true);
-    });
-
-    it('says expired or disabled as the provider says it — never active', () => {
+    it('says expired by the date, by the provider, or disabled — never active', () => {
+        expect(
+            accountTimeLeft(facts({ expiresAtSeconds: NOV_2 }), NOW)
+        ).toEqual({ kind: 'expired', since: new Date(NOV_2 * 1000) });
         expect(
             accountTimeLeft(
                 facts({ expiresAtSeconds: FEB_1, reportedExpired: true }),
@@ -192,10 +183,6 @@ describe('account poster (T19 Comptes)', () => {
             { title: 'Bureau', left: daysLeft(225) },
             { title: 'Lu', left: { kind: 'checking' } as const },
             { title: 'Salon', left: daysLeft(9) },
-            {
-                title: 'Garage',
-                left: { kind: 'overdue', since: new Date(NOV_2) } as const,
-            },
             { title: 'Sans', left: { kind: 'no-date' } as const },
             {
                 title: 'Chalet',
@@ -204,7 +191,6 @@ describe('account poster (T19 Comptes)', () => {
         ];
         expect([...cards].sort(compareByUrgency).map((c) => c.title)).toEqual([
             'Chalet',
-            'Garage',
             'Salon',
             'Bureau',
             'Sans',

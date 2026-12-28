@@ -623,20 +623,9 @@
             "tour": 1,
             "mesure": "perdu1000",
             "coutMax": 20,
-            "reduitMax": 55,
-            "mesure_du": "e5d5e6ea6d, 28 déc. 2026, 09:02, guide importé : normal 29 (19–51), sans animations 35 (25–47)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; cinq façons essayées sur GitHub, aucune ne perd moins (la 8, 25 déc. 2026, 09:39) ; mesuré plus bas (66 le 26 déc.) dans l'app qui peint au repos les dessins de la remontée (325c985d4d, e5d5e6ea6d)"
-        },
-        {
-            "nom": "Direct, remonter à la molette dans les tuiles et leurs programmes, temps perdu pour 1 000 px",
-            "ligne": 74,
-            "ecran": "direct-tuiles-programmes-molette-remontee",
-            "tour": 1,
-            "mesure": "perdu1000",
-            "coutMax": 20,
-            "reduitMax": 43,
-            "mesure_du": "e5d5e6ea6d, 28 déc. 2026, 09:02, guide importé : normal 8 (7–28), sans animations 23 (6–26)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; la 1re remontée gelait 93 à 121 ms ; ses dessins sont peints au repos (325c985d4d, puis le logo, e5d5e6ea6d ; 5-DIRECT-1RE-TUILE-SOULEVEE-190MS-F8, 28 déc. 2026)"
+            "reduitMax": 86,
+            "mesure_du": "73f97395e9, 26 déc. 2026, 07:19, guide importé : normal 54 (38–56), sans animations 66 (52–69)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; cinq façons essayées sur GitHub, aucune ne perd moins (la 8, 25 déc. 2026, 09:39)"
         }
     ]
 }
