@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+index bf0b8c54f..69cf3e6b4 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+@@ -130,7 +130,7 @@ export class PhoneLiveRecovery {
+             soon: () =>
+                 this.handedOver ||
+                 this.hasShown() ||
+-                !!this.config.anotherVersion?.(),
++                !this.config,
+             silent: () => {
+                 // Closed already, after a long pause: its restart waits.
+                 if (this.recovery.inCharge) return;

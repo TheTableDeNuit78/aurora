@@ -46,10 +46,12 @@ import {
     comingFilmRest,
     internetWorks,
     pcLibraryFileId,
+    phoneApp,
     type ResolvedPortalPlayback,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
+import { wordsFor } from './playback-diagnostic-app-words.util';
 import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey,
@@ -105,6 +107,8 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly isDesktop = input.required<boolean>();
     readonly playbackExternallyTransferable = input.required<boolean>();
+    /** In seconds, where « Réessayer » starts again; 0 for a channel. */
+    readonly startTime = input(0);
     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
     readonly pending = input(false);
     /**
@@ -226,14 +230,19 @@ export class PlaybackDiagnosticPanelComponent {
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
         // The phone app offers the video to another player (mobile-shell, phone.js):
-        // it opens this address, under this title.
+        // it opens this address, under this title, where this one had stopped.
         afterRenderEffect(() => {
             const { code } = this.diagnostic();
             const { streamUrl, title } = untracked(this.playback);
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
-                    detail: { code, url: streamUrl, title },
+                    detail: {
+                        code,
+                        url: streamUrl,
+                        title,
+                        startTime: untracked(this.startTime),
+                    },
                 })
             );
         });
@@ -269,6 +278,22 @@ export class PlaybackDiagnosticPanelComponent {
     /** 4-27: the Downloads page, where what is on the disk plays. */
     openDownloads(): void {
         void this.injector.get(Router).navigateByUrl(DOWNLOADS_PAGE);
+    }
+
+    /**
+     * 4.50: in the phone app, the address goes straight to the phone's other
+     * player, never through what it copies: it carries the account's password.
+     */
+    readonly inApp = phoneApp() !== null;
+    readonly wordsFor = wordsFor;
+    openInAnotherPlayer(): void {
+        const { streamUrl, title } = this.playback();
+        phoneApp()?.tell(
+            'openExternal',
+            streamUrl,
+            title ?? '',
+            this.startTime()
+        );
     }
 
     openOutside(localFile: string): void {

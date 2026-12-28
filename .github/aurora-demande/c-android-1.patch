@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.ts b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+index 775658b9c..c6be8af09 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+@@ -92,7 +92,6 @@ export class PhoneVideo {
+             videoWidth: { get: () => this.opened()?.width ?? 0 },
+             videoHeight: { get: () => this.opened()?.height ?? 0 },
+             buffered: { get: () => this.buffered() },
+-            played: { get: () => this.played() },
+             seekable: { get: () => this.seekable() },
+             play: { value: () => this.play() },
+             pause: { value: () => this.pause() },

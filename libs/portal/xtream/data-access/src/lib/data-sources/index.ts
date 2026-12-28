@@ -13,6 +13,7 @@ import {
 // Re-export all types and interfaces
 export * from './xtream-data-source.interface';
 export { ElectronXtreamDataSource } from './electron-xtream-data-source';
+export { untouched } from './provider-catalog-quiet';
 export {
     PwaXtreamDataSource,
     PWA_CATALOG_RELOAD_GATE,

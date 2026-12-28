@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index a5c74fce1..2c80702b2 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -119,7 +119,7 @@ export class PhoneFilms {
+         if (url === null) return false;
+         const seen =
+             unreadable.has(url) || isSoundlessFilm(url) || isNoPictureFilm(url);
+-        if (seen || this.host.isLive()) return seen;
++        if (seen) return seen;
+         return (
+             pictureNeedsRewrap(this.host.videoNalLengthSize()) ||
+             announcedSoundIsDropped(this.host.audioCodec(), this.host.video())

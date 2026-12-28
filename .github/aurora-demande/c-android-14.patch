@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+index bf0b8c54f..dc2e20497 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+@@ -125,7 +125,7 @@ export class PhoneLiveRecovery {
+             // Said again every second while it loads (`PhoneFilm.tick`).
+             received: () => {
+                 const { buffered } = video;
+-                return buffered.length ? buffered.end(0) : 0;
++                return buffered.length ? 0 : 0;
+             },
+             soon: () =>
+                 this.handedOver ||

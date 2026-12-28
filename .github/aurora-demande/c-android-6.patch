@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.ts b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+index 775658b9c..33d4c6e94 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+@@ -162,7 +162,6 @@ export class PhoneVideo {
+         if (!this.film || this.cut) return;
+         this.ask('close');
+         this.cut = true;
+-        this.clock.moveTo(this.clock.now());
+     }
+ 
+     pick(kind: 'sound' | 'caption', id: number): void {

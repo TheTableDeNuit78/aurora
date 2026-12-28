@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.ts b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+index 775658b9c..12bf8e149 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+@@ -136,7 +136,7 @@ export class PhoneVideo {
+         // Another film's, or written before our last order was carried out.
+         if (report.film !== this.film || report.order !== this.order) return;
+         // A film that failed is over: only another `open` changes that.
+-        if (this.error || this.cut) return;
++        if (this.error) return;
+         this.report = report;
+         this.clock.moveTo(
+             report.at,

@@ -203,6 +203,32 @@ describe('EpgGuideKeptDirective', () => {
         );
     });
 
+    // DEFAUT-GUIDE-RECHERCHE-LISTE-PAS-A-SA-PLACE-F8: both stayed in their
+    // middle, where the list before was.
+    it('opens what the words find at its top, and the words gone, on the one that plays', async () => {
+        const opened = guide();
+        const words = (typed: string) => () => opened.setFilter(typed);
+        const place = (change: () => void) => {
+            change();
+            fixture.detectChanges();
+            return [list().scrollTop / 51, rowsDrawn(fixture)[0]];
+        };
+        // Eleven channels keep these, and every one the next.
+        expect(place(words('channel c1'))).toEqual([0, 1]);
+        await pastTheImage(fixture);
+        list().scrollTop = 51;
+        expect(place(words('channel c'))).toEqual([0, 1]);
+        // Gone, they leave as many rows.
+        expect(place(words(''))).toEqual([57, 58]);
+        await pastTheImage(fixture);
+        list().scrollTop = 20 * 51;
+        for (const typed of [' ', 'c', 'ch', 'channel']) words(typed)();
+        expect(list().scrollTop).toBe(20 * 51);
+        words('no such channel')();
+        await pastTheImage(fixture);
+        expect(place(() => opened.clearField())).toEqual([57, 58]);
+    });
+
     it('takes no key and asks for nothing once closed, and only its own channel closes it', async () => {
         const opened = guide();
         const confirm = () => activate.mock.lastCall?.[3]?.();

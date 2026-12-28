@@ -32,7 +32,7 @@ import type { Readable } from 'node:stream';
 import { describeXtreamConnectionFailure } from '@iptvnator/shared/interfaces';
 import { createPlaylistAgentFactory } from '../../util/secure-https';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
-import type { AudioRelaySource } from './audio-relay-args';
+import { type AudioRelaySource, isRawTs } from './audio-relay-args';
 import { RELAY_ELSEWHERE_MS } from './audio-relay-elsewhere';
 import { KeptEnds, type RelayFilmEnds } from './audio-relay-ends';
 import { askedFrom, rangedTotal } from './audio-relay-range';
@@ -97,9 +97,9 @@ const openSource: OpenRelaySource = async (url, headers, signal) => {
 };
 
 /**
- * A film in one file, which ffmpeg enters by its table. Neither an HLS list
- * (its addresses are relative to its own) nor a `.ts` (no table); nor through
- * a proxy, which ffmpeg would ask for the loopback too.
+ * A film in one file, which ffmpeg enters by its table, or by its last seconds
+ * (a raw `.ts`). Not an HLS list (its addresses are relative to its own); nor
+ * through a proxy, which ffmpeg would ask for the loopback too.
  */
 export function keepsSourceEnds(
     url: string,
@@ -107,7 +107,9 @@ export function keepsSourceEnds(
 ): boolean {
     return (
         !proxy &&
-        /^https?:[^?#]*\.(?:mkv|webm|mp4|m4v|mov|avi)(?:[?#]|$)/i.test(url)
+        /^https?:/i.test(url) &&
+        (isRawTs(url) ||
+            /^[^?#]*\.(?:mkv|webm|mp4|m4v|mov|avi)(?:[?#]|$)/i.test(url))
     );
 }
 
@@ -122,19 +124,28 @@ interface Road {
     asking: AbortController | null;
     /** ffmpeg was given a part of the film: it holds it for open. */
     opened: boolean;
+    /** {@link RelayRead.refused}. */
+    refused: boolean;
     /** `RelaySources.road`'s. */
     readonly lost: () => void;
 }
 
-/** One ffmpeg's source as it reads it here, closed when that ffmpeg ends. */
-export interface RelayWay {
+/** One ffmpeg's source as it reads it. */
+export interface RelayRead {
     readonly source: AudioRelaySource;
+    /** Whether a place of the film it holds for open was refused to it. */
+    readonly refused?: () => boolean;
+}
+
+/** The same, read here: closed when that ffmpeg ends. */
+export interface RelayWay extends RelayRead {
     readonly close: () => void;
 }
 
 export interface RelaySourceRoad {
     /** What follows the server's own address. */
     readonly path: string;
+    readonly refused: () => boolean;
     /** The run is over: its connection closes, its address dies. */
     readonly close: () => void;
 }
@@ -190,12 +201,16 @@ export class RelaySources {
             url,
             asking: null,
             opened: false,
+            refused: false,
             lost,
         };
         this.roads.set(key, road);
-        const name = /\.\w+(?=[?#]|$)/.exec(url)?.[0] ?? '';
+        const name = isRawTs(url)
+            ? '.ts'
+            : (/\.\w+(?=[?#]|$)/.exec(url)?.[0] ?? '');
         return {
             path: `${RELAY_SOURCE_PREFIX}${key}/film${name}`,
+            refused: () => road.refused,
             close: () => {
                 this.roads.delete(key);
                 road.asking?.abort();
@@ -247,7 +262,10 @@ export class RelaySources {
                 response.destroy();
                 return;
             }
-            if (road.opened) road.lost();
+            if (road.opened) {
+                road.refused = true;
+                road.lost();
+            }
             response.writeHead(502).end();
         });
     }

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
+index 97d3f4457..3c41ee99c 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
+@@ -56,7 +56,7 @@ export class HtmlVideoPhoneFilms {
+             phone: this.phone,
+             video: config.video,
+             film: () =>
+-                player.isLive() && !isOneStream(player.channel)
++                player.isLive() && !player.channel
+                     ? null
+                     : addressOf(player.channel),
+             isLive: () => player.isLive(),

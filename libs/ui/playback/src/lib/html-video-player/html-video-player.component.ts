@@ -41,27 +41,22 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
-import { FilmAhead } from '../web-video-support/film-ahead';
 import { HlsListAhead } from '../web-video-support/hls-list-ahead';
 import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import {
     clearNativeVideoSources,
     resolveNativeSourceMimeType,
+    setNativeVideoSource,
 } from '../web-video-support/web-video-native-source.util';
 import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
 import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
-import {
-    hostedAudioRelayBridge,
-    StreamProbeService,
-} from '@iptvnator/services';
-import {
-    HtmlVideoAudioRelay,
-    readAudioRelayBridge,
-} from './html-video-audio-relay';
+import { StreamProbeService } from '@iptvnator/services';
+import { HtmlVideoAudioRelay } from './html-video-audio-relay';
 import { isTouchPhone } from '../player-controls/touch-phone';
-import { injectTitleWantedSound } from './html-video-wanted-sound';
+import { injectWantedSound } from './html-video-wanted-sound';
 import { HtmlVideoElementSession } from './html-video-element-session';
+import { FileSound } from './html-video-file-sound';
 import { noPictureNotice } from './html-video-no-picture';
 import { HtmlVideoHls } from './html-video-hls';
 import { liveSoundOf } from './html-video-live-sound';
@@ -69,7 +64,6 @@ import {
     HtmlVideoMpegTs,
     type HtmlVideoMpegTsConfig,
 } from './html-video-mpegts';
-import { emitChannelNotReopened } from './html-video-player-diagnostics';
 import {
     HtmlVideoPlayerControlsBridge,
     type HtmlVideoControlsSource,
@@ -77,6 +71,7 @@ import {
 import { htmlVideoRelayControls } from './html-video-player-relay-controls';
 import { filmForRelay, relaySourceReach } from './html-video-relay-source';
 import { followPhoneLive } from './phone-live-connection';
+import { HtmlVideoPhoneFilms } from '../phone-player/html-video-phone-films';
 import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
 import type { HearPlayerTime } from '../playback-history/player-time-update';
 import { SubtitlePictureComponent } from './subtitle-picture.component';
@@ -121,6 +116,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
     /** Another version may follow a channel that sends nothing. */
     readonly anotherVersion = input<(() => boolean) | null>(null);
+    /** Told of a list that plays without its sound: a `.ts` may have it. */
+    readonly playTs = input<HtmlVideoMpegTsConfig['playTs']>();
     readonly showCaptions = input(false);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     readonly upNext = input<PlayerUpNextItem | null>(null);
@@ -154,9 +151,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
     readonly controlsAdapter = inject(WebVideoControlsAdapter);
     /** C423 B: the title that plays, and the settings' languages. */
-    private readonly wantedSound = injectTitleWantedSound();
-    /** 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: asked in the click. */
-    private readonly filmAhead = inject(FilmAhead);
+    private readonly wanted = injectWantedSound();
     /** 3R-SAUT-BLOQUE-RELAIS-F4: is the film's server there, its relay failed. */
     private readonly probes = inject(StreamProbeService);
     private readonly seriesNavigationSignal =
@@ -165,8 +160,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     /** Video player DOM element */
     readonly playerRoot = viewChild<ElementRef<HTMLElement>>('playerRoot');
 
-    /** The template's own, or the one its film was asked in (`FilmAhead`). */
-    @ViewChild('ownVideo', { static: true })
+    @ViewChild('videoPlayer', { static: true })
     videoPlayer!: ElementRef<HTMLVideoElement>;
 
     /** What hls.js and mpegts.js ask of this player. */
@@ -182,6 +176,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         onHeld: (why) => this.connectionLetGo.emit(why),
         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
         liveSound: liveSoundOf(() => this.channel),
+        playTs: (sound) => this.playTs()?.(sound),
+        phone: () => this.phone.films,
+        relayFile: (url) => this.fileSound.relay(url),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
     private readonly hls = new HtmlVideoHls(
@@ -191,10 +188,26 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     );
     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
+    /** What mpegts.js reads that is no channel, its sound not one it plays. */
+    private readonly fileSound = new FileSound(this, {
+        mpegTs: this.mpegTs,
+        relay: () => this.getAudioRelay(),
+        // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
+        reach: relaySourceReach(this.probes, (issue) =>
+            this.emitPlaybackIssue(issue)
+        ),
+        bind: (source) => this.bindControlsSource(source),
+    });
+    /** The phone app's own player, for what the page cannot read (4.19). */
+    private readonly phone = new HtmlVideoPhoneFilms(
+        this.engineConfig,
+        this,
+        this.wanted.languages,
+        (session) => this.bindControlsSource({ kind: 'phone', session })
+    );
     /** The phone app, hidden: a channel gives its connection back (3.19). */
     private readonly phoneLive = followPhoneLive({
-        video: () => this.videoPlayer.nativeElement,
-        isLive: () => this.isLive(),
+        ...this.engineConfig,
         cut: () => {
             this.stopSource();
             // « Lecture » stays: it asks for a source, played or not.
@@ -203,11 +216,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         },
         askPlace: () => this.askPlace(),
         tune: () => this.playChannel(this.channel),
-        fail: () =>
-            emitChannelNotReopened(
-                this.channel.url + (this.channel.epgParams ?? ''),
-                (issue) => this.playbackIssue.emit(issue)
-            ),
+        fail: () => this.phone.sayNotReopened(),
     });
     /** Shaka session for DASH (.mpd) streams, created on first use */
     private shakaSession: ShakaVideoSession | null = null;
@@ -257,11 +266,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 vendorCaptionControls: true,
             });
             this.legacyShortcuts = attachHtmlVideoLegacyShortcuts({
-                video: () => this.videoPlayer.nativeElement,
+                ...this.engineConfig,
                 hostElement: () => this.playerRoot()?.nativeElement ?? null,
                 isAvailable: () => this.interactionEnabled(),
-                isLive: () => this.isLive(),
-                play: () => this.handlePlayOperation(),
             });
         }
         if (this.controlsSource) {
@@ -281,16 +288,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (changes['seriesNavigation']) {
             this.seriesNavigationSignal.set(this.seriesNavigation);
         }
-        const next: Channel | undefined = changes['channel']?.currentValue;
-        if (next) {
-            // Before the session and the sound relay, which keep the element.
-            if (changes['channel'].firstChange)
-                this.videoPlayer = this.filmAhead.take(
-                    next.url + (next.epgParams ?? ''),
-                    this.videoPlayer,
-                    this.sharedControls
-                );
-            this.playChannel(next);
+        if (changes['channel'] && changes['channel'].currentValue) {
+            this.playChannel(changes['channel'].currentValue);
         }
         if (changes['placeAwaited'])
             this.getVideoSession().placeAwaited(this.placeAwaited());
@@ -322,9 +321,11 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     /**
      * Starts to play the given channel
      * @param channel given channel object
+     * @param at its second, when it changes players on the way (4.19)
      */
-    playChannel(channel: Channel): void {
+    playChannel(channel: Channel, at?: number): void {
         this.phoneLive.forget();
+        this.phone.films.opens(at);
         this.stopSource();
         if (channel.url) {
             this.playbackIssue.emit(null);
@@ -339,6 +340,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             // receives the channel. Re-issuing the three-header call here
             // would overwrite that richer override.
 
+            if (this.phone.start(url)) return;
             if (sourceKind === PlaybackSourceKind.Dash) {
                 const session = this.getShakaSession();
                 this.bindControlsSource({ kind: 'shaka', session });
@@ -355,9 +357,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 sourceKind === PlaybackSourceKind.MpegTs &&
                 mpegts.isSupported()
             ) {
-                this.mpegTs.start(url, () =>
-                    this.bindControlsSource({ kind: 'mpegts' })
-                );
+                this.fileSound.start(url);
             } else if (
                 sourceKind !== PlaybackSourceKind.Native &&
                 Hls &&
@@ -381,11 +381,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 this.bindControlsSource({ kind: 'native' });
                 // C329 a: a sound announced as dropped goes to the relay first.
                 if (relay.openBeforeLoad()) return;
-                this.filmAhead.load(
-                    this.videoPlayer.nativeElement,
-                    url,
-                    mimeType
-                );
+                const video = this.videoPlayer.nativeElement;
+                const address = this.phone.films.address(url);
+                setNativeVideoSource(video, address, mimeType);
+                video.load();
                 this.handlePlayOperation();
             }
         }
@@ -394,12 +393,14 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     /** What played goes, its engine and its connection with it. */
     private stopSource(): void {
         this.videoSession?.newPlayback();
+        this.fileSound.reset();
         this.getAudioRelay().reset();
         this.clearControlsSource();
         this.mpegTs.stop();
         this.hls.stop();
+        this.phone.stop();
         this.shakaSession?.stop();
-        this.filmAhead.clear(this.videoPlayer.nativeElement);
+        clearNativeVideoSources(this.videoPlayer.nativeElement);
     }
 
     private bindControlsSource(source: HtmlVideoControlsSource): void {
@@ -438,7 +439,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
      */
     private emitPlaybackIssue(issue: PlaybackDiagnostic | null): void {
         const moment = issue ? this.videoSession?.moment() : undefined;
-        this.playbackIssue.emit(issue && moment ? { ...issue, moment } : issue);
+        const said = issue && moment ? { ...issue, moment } : issue;
+        // Android's player may read what the page's cannot, or the reverse.
+        if (!said || !this.phone.films.makesUpFor(said))
+            this.playbackIssue.emit(said);
     }
 
     /**
@@ -461,6 +465,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.videoSession = null;
         this.mpegTs.stop();
         this.hls.destroy();
+        this.phone.destroy();
         this.shakaSession?.destroy();
         this.shakaSession = null;
         // DEFAUT-FILM-FERME-GARDE-LA-PLACE: a film read as it is kept its
@@ -476,7 +481,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.videoSession ??= new HtmlVideoElementSession({
             video: this.videoPlayer.nativeElement,
             getChannelUrl: () => this.channel?.url,
-            getStartTime: () => this.startTime(),
+            getStartTime: () => this.phone.films.startTime(),
             emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
             emitTimeUpdate: (value) => this.hearTime()?.(value),
             emitPlaybackEnded: () => this.playbackEnded.emit(),
@@ -493,11 +498,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     private getAudioRelay(): HtmlVideoAudioRelay {
         this.audioRelay ??= new HtmlVideoAudioRelay({
             video: this.videoPlayer.nativeElement,
-            getStartTime: () => this.startTime(),
+            getStartTime: () => this.phone.films.startTime(),
             onChange: () => this.controlsAdapter.refresh(),
+            playElsewhere: (missing) => this.phone.films.playWhole(missing),
             play: () => this.handlePlayOperation(),
-            // C329 a: on the phone, the PC's relay through its server.
-            bridge: () => readAudioRelayBridge() ?? hostedAudioRelayBridge(),
             warn: (...args) => debugHtmlPlayer(...args),
             // 3R-ST-FILM-PREFERENCE: a film's own subtitle shows by itself.
             showCaptions: () => this.showCaptions(),
@@ -506,11 +510,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             onPictureFailed: () =>
                 this.emitPlaybackIssue(noPictureNotice(this.channel?.url)),
             // C423 B: on the phone, the film starts in its wanted language.
-            wantedSound: this.wantedSound,
-            // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
-            ...relaySourceReach(this.probes, (issue) =>
-                this.emitPlaybackIssue(issue)
-            ),
+            wantedSound: this.wanted.sound,
+            ...this.fileSound.relayConfig,
         });
         return this.audioRelay;
     }

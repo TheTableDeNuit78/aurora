@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+index bf0b8c54f..70d324856 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+@@ -138,7 +138,7 @@ export class PhoneLiveRecovery {
+                 this.channel.letGo();
+                 this.config.onHeld?.('silent');
+                 // Nothing of it ever came here: the page has the next try.
+-                if (!this.hasShown()) forgetSoundlessFilm(this.url);
++                if (this.hasShown()) forgetSoundlessFilm(this.url);
+                 this.failed(NOTHING_RECEIVED);
+             },
+         });

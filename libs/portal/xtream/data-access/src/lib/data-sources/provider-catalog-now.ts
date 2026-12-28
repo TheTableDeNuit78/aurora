@@ -14,6 +14,8 @@ import { cachedContentIdentity } from './pwa-collection-identity';
 export interface PreparedLists {
     /** Each list asked came; else the ones he had stay in its place. */
     readonly whole: boolean;
+    /** One came much shorter than the one he keeps (`refuseShorter`). */
+    readonly shorter?: true;
     /** The titles he had not, as his screens list them; never a channel. */
     readonly movies: number;
     readonly series: number;
@@ -33,6 +35,7 @@ export async function prepareProviderLists(
 ): Promise<PreparedLists> {
     const added = { live: 0, movie: 0, series: 0 };
     let came = 0;
+    let shorter = false;
     for (const type of types) {
         const before =
             type === 'live'
@@ -46,9 +49,11 @@ export async function prepareProviderLists(
             playlistId,
             type
         ).catch(() => null);
-        if (!lists) continue;
+        if (lists === 'shorter') shorter = true;
+        if (!lists || lists === 'shorter') continue;
         came++;
-        if (before) added[type] = countNew(owner, playlistId, lists, before);
+        if (before)
+            added[type] = countNew(owner, playlistId, type, lists, before);
     }
     // The open screens read them again once, and never under a film.
     if (came > 0)
@@ -57,6 +62,7 @@ export async function prepareProviderLists(
             .then(() => owner.reloadOpenCatalogs(playlistId));
     return {
         whole: came === types.length,
+        ...(shorter ? { shorter } : {}),
         movies: added.movie,
         series: added.series,
     };
@@ -90,10 +96,17 @@ async function titlesHeld(
 function countNew(
     owner: PcCatalogOwner,
     playlistId: string,
+    type: AuroraCatalogType,
     { categories, items }: PwaCatalogLists,
     before: ReadonlySet<number>
 ): number {
     const rows = items.filter((row) => !before.has(row.xtream_id));
-    const listed = providerRowsUnderBox(owner, playlistId, rows, categories);
+    const listed = providerRowsUnderBox(
+        owner,
+        playlistId,
+        type,
+        rows,
+        categories
+    );
     return new Set(listed.map((row) => row.xtream_id)).size;
 }

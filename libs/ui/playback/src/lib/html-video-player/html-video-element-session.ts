@@ -338,10 +338,7 @@ export class HtmlVideoElementSession {
             rememberReadSource(this.sourceUrl());
         }
         const startTime = this.config.getStartTime();
-        const past = this.config.video.currentTime - startTime;
-        // Asked in the click, the film is there already, or plays from there
-        // (`FilmAhead`): the same jump again would load that second twice.
-        if (startTime > 0 && (past < -0.01 || past > 1)) {
+        if (startTime > 0) {
             this.config.video.currentTime = startTime;
         }
     };

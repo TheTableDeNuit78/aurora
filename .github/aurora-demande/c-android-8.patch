@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+index bf0b8c54f..70d954030 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+@@ -151,7 +151,7 @@ export class PhoneLiveRecovery {
+             this.say(CLOSED_FOR_GOOD);
+         };
+         // One that never played, closed: nobody else would say it.
+-        if (!this.recovery.handleEnd(fail) && !said) fail();
++        if (!this.recovery.handleEnd(fail) && said) fail();
+     }
+ 
+     private failed(failure: MpegTsFailure): void {

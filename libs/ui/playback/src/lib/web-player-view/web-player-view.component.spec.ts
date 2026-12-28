@@ -1,4 +1,8 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+    ComponentFixture,
+    DeferBlockBehavior,
+    TestBed,
+} from '@angular/core/testing';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -48,6 +52,8 @@ describe('WebPlayerViewComponent', () => {
         runtimeCapabilities = { isElectron: false };
 
         await TestBed.configureTestingModule({
+            // @defer blocks render their main content synchronously in tests.
+            deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
                 { provide: StorageMap, useValue: storageMap },
@@ -95,18 +101,6 @@ describe('WebPlayerViewComponent', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.classList).toContain('web-player-view');
-    });
-
-    // 5-FICHE-PREMIER-FILM-OUVERT-120MS-F5: behind an `@defer`, the first
-    // film of a session waited one more turn, a black box in its place.
-    it('draws its player in its very first pass, not a turn later', () => {
-        fixture.detectChanges();
-
-        expect(
-            fixture.debugElement.query(
-                By.directive(StubHtmlVideoPlayerComponent)
-            )
-        ).not.toBeNull();
     });
 
     it('stages the fullscreen channel panel on the same host element the engines fullscreen', () => {

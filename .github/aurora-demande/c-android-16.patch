@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+index bf0b8c54f..16733fb70 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts
+@@ -94,7 +94,6 @@ export class PhoneLiveRecovery {
+     stop(): void {
+         this.silence?.stop();
+         this.longPause.stop();
+-        this.recovery.dispose();
+     }
+ 
+     /**

@@ -132,20 +132,26 @@ export class EpgGuideViewportController {
     }
 
     /**
-     * The rows just became others: a word typed, a scope chosen, the channel
-     * of a search hit (`row`) brought back, another day
-     * (5-GUIDE-JOUR-LIGNES-CACHEES-F5: it draws every row again). Call it in
-     * the same task: drawn at the old offset, then scrolled, the list drew
-     * itself twice.
+     * The rows just became others, the list keeps its place: another day
+     * (5-GUIDE-JOUR-LIGNES-CACHEES-F5: it draws every row again), « Only with
+     * EPG ». Call it in the same task: drawn at the old offset, then scrolled,
+     * the list drew itself twice.
      */
-    showNewList(row = -1): void {
+    showNewList(): void {
         const element = this.host.viewport()?.elementRef.nativeElement;
-        if (element) this.openListAt(this.topShowing(row, element.scrollTop));
+        if (element) this.openListAt(element.scrollTop);
     }
 
-    /** The same, unless nothing `changed`: the rows drawn stay. */
-    showNewListIf(changed: boolean): void {
-        if (changed) this.showNewList();
+    /**
+     * The field's `words` made it another list: what they find opens at its
+     * top (its first channels were hidden above). The words gone, it opens as
+     * the guide does: on the channel that plays, or on that of a search hit
+     * (`row`). DEFAUT-GUIDE-RECHERCHE-LISTE-PAS-A-SA-PLACE-F8.
+     */
+    showWords(words: string, row = -1): void {
+        this.openListAt(
+            words.trim() ? 0 : this.topShowing(row, this.activeRowTop() ?? 0)
+        );
     }
 
     private openListAt(wanted: number): void {

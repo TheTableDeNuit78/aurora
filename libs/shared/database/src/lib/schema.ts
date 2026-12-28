@@ -126,7 +126,6 @@ export const content = sqliteTable(
     },
     (table) => ({
         typeIdx: index('idx_content_type').on(table.type),
-        categoryIdx: index('idx_content_category').on(table.categoryId),
         titleIdx: index('idx_content_title').on(table.title),
         xtreamIdx: index('idx_content_xtream').on(table.xtreamId),
         epgChannelIdx: index('idx_content_epg_channel').on(table.epgChannelId),
@@ -268,8 +267,6 @@ export const epgPrograms = sqliteTable(
         sourceUrl: text('source_url'),
     },
     (table) => ({
-        channelIdx: index('idx_epg_programs_channel').on(table.channelId),
-        sourceIdx: index('idx_epg_programs_source').on(table.sourceUrl),
         startIdx: index('idx_epg_programs_start').on(table.start),
         stopIdx: index('idx_epg_programs_stop').on(table.stop),
         timeRangeIdx: index('idx_epg_programs_time_range').on(

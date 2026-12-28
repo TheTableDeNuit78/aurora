@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index a5c74fce1..0c893b808 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -201,7 +201,6 @@ export class PhoneFilms {
+      * channel has none: its present.
+      */
+     private place(): number {
+-        if (this.host.isLive()) return 0;
+         const { readyState, currentTime } = this.host.video();
+         return readyState > 0 ? currentTime : this.startTime();
+     }

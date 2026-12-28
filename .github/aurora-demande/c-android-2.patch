@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-clock.ts b/libs/ui/playback/src/lib/phone-player/phone-video-clock.ts
+index f1ba9bad1..ae65be3ee 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video-clock.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video-clock.ts
+@@ -32,7 +32,6 @@ export class PhoneVideoClock {
+     /** Another film, or none: at its beginning, nothing of it played. */
+     restart(): void {
+         this.moveTo(0, false, Infinity);
+-        this.ran = 0;
+     }
+ 
+     /** `end`: never counted past it. */
