@@ -6,10 +6,7 @@ import {
     TranslateService,
 } from '@ngx-translate/core';
 import { Observable, of } from 'rxjs';
-import {
-    VodSourceDescriptor,
-    VodSourceProbeStatus,
-} from '@iptvnator/shared/interfaces';
+import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
 import { SHEET_PREFETCH_DWELL_MS } from '../sheet-prefetch/sheet-prefetch.directive';
 import { VOD_SOURCE_AHEAD } from './vod-source-ahead';
 import { VodSourcesMenuComponent } from './vod-sources-menu.component';
@@ -41,7 +38,6 @@ class FakeTranslateLoader implements TranslateLoader {
                     CHECK_ALL: 'check all',
                     FILTER_PLACEHOLDER: 'Filter by playlist',
                     NO_MATCHES: 'No playlists match that filter',
-                    NOT_CONFIRMED: 'Availability not confirmed',
                     COPIES: '{{count}} copies in this playlist',
                     FILTER_ALL: 'All',
                     FILTER_AVAILABLE: 'Available',
@@ -79,13 +75,11 @@ function createSource(
 describe('VodSourcesMenuComponent', () => {
     let fixture: ComponentFixture<VodSourcesMenuComponent>;
     const askAhead = jest.fn();
-    const ahead: { askAhead: jest.Mock; canCheck?: boolean } = { askAhead };
 
     beforeEach(async () => {
         askAhead.mockClear();
-        delete ahead.canCheck;
         await TestBed.configureTestingModule({
-            providers: [{ provide: VOD_SOURCE_AHEAD, useValue: ahead }],
+            providers: [{ provide: VOD_SOURCE_AHEAD, useValue: { askAhead } }],
             imports: [
                 VodSourcesMenuComponent,
                 TranslateModule.forRoot({
@@ -187,35 +181,6 @@ describe('VodSourcesMenuComponent', () => {
         ).toBe(0);
         expect(tagTexts().join(' | ')).not.toContain('unavailable');
         expect(checkChip()).not.toBeNull();
-    });
-
-    // A phone's browser cannot ask a server; the PC and the phone app can (4.34).
-    it('offers no check at all where none can be made', () => {
-        const copies = [
-            createSource({ quality: undefined }),
-            createSource({ id: 'playlist-1:xtream:43', contentId: 43 }),
-            createSource({
-                id: 'playlist-2:xtream:7',
-                playlistId: 'playlist-2',
-                probe: { status: 'unknown' },
-            }),
-        ];
-        const checks = /check|available/i;
-        render(copies);
-        expect(fixture.nativeElement.textContent).toMatch(checks);
-
-        ahead.canCheck = false;
-        fixture = TestBed.createComponent(VodSourcesMenuComponent);
-        render(copies);
-        fixture.debugElement
-            .query(By.css('.sources-menu__variants-toggle'))
-            .nativeElement.click();
-        fixture.detectChanges();
-        expect(
-            fixture.debugElement.queryAll(By.css('.filter-chip')).length
-        ).toBeGreaterThan(1);
-        expect(checkChip()).toBeNull();
-        expect(fixture.nativeElement.textContent).not.toMatch(checks);
     });
 
     it('renders a successful probe with its latency in seconds', () => {
@@ -431,69 +396,6 @@ describe('VodSourcesMenuComponent', () => {
                 fixture.debugElement.queryAll(By.css('app-vod-source-row'))
                     .length
             ).toBe(1);
-        });
-
-        it('keeps the copies under Available when the server cuts every check, says so, and asks nothing more', () => {
-            const checked: string[] = [];
-            fixture.componentInstance.checkRequested.subscribe((id: string) =>
-                checked.push(id)
-            );
-            const show = (
-                first: VodSourceProbeStatus,
-                second: VodSourceProbeStatus
-            ) => {
-                render([
-                    createSource({
-                        id: 'a:xtream:1',
-                        playlistId: 'a',
-                        playlistName: 'First Portal',
-                        probe: { status: first },
-                    }),
-                    createSource({
-                        id: 'b:xtream:2',
-                        playlistId: 'b',
-                        playlistName: 'Second Portal',
-                        probe: { status: second },
-                    }),
-                ]);
-                const text = (css: string) =>
-                    fixture.nativeElement
-                        .querySelector(css)
-                        ?.textContent.trim() ?? null;
-                return {
-                    rows: rowNames(),
-                    note: text('.sources-menu__unconfirmed'),
-                    empty: text('.sources-menu__empty'),
-                };
-            };
-            const both = ['First Portal', 'Second Portal'];
-
-            show('idle', 'idle');
-            chipByText('Available')?.nativeElement.click();
-
-            // While the server is asked, then once it has cut both checks.
-            expect(show('probing', 'probing')).toEqual({
-                rows: both,
-                note: null,
-                empty: null,
-            });
-            expect(show('unknown', 'unknown')).toEqual({
-                rows: both,
-                note: 'Availability not confirmed',
-                empty: null,
-            });
-            // One yes, and only what is verified stays.
-            expect(show('unknown', 'ok')).toEqual({
-                rows: ['Second Portal'],
-                note: null,
-                empty: null,
-            });
-            expect(show('fail', 'fail')).toEqual({
-                rows: [],
-                note: null,
-                empty: 'No playlists match that filter',
-            });
-            expect(checked).toEqual(['a:xtream:1', 'b:xtream:2']);
         });
 
         function languageTrigger(): HTMLButtonElement {

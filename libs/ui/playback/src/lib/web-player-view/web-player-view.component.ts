@@ -184,7 +184,7 @@ export class WebPlayerViewComponent implements OnDestroy {
      * subtree, which used to be the fullscreen exit on every episode switch.
      */
     readonly channel = signal<Channel | undefined>(undefined);
-    /** The player on screen: a type alone here, it still loads later. */
+    /** The player on screen, drawn with this view: see its template. */
     private readonly player = viewChild<HtmlVideoPlayerComponent>('player');
 
     /**
@@ -234,7 +234,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.places.awaited().includes(this.streamUrl())
     );
     /** A cut film, or channel (IDEE-46), starts again by itself. */
-    protected readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
+    private readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
         isLive: this.resolvedIsLive,
         offline: () => !this.network.check(),
         stream: this.resolvedPlayback,
@@ -254,13 +254,14 @@ export class WebPlayerViewComponent implements OnDestroy {
             return true;
         },
         letGo: () => this.player()?.letGoOfCutFilm(),
-        networkBack: () => this.networkBack(),
         giveUp: (issue) => this.recovery.showFailure(issue),
     });
     private readonly cutRestart = this.cuts.film;
     private readonly liveReturn = this.cuts.channel;
     /** The engine's own tries ask first, as the view's do. */
     readonly askEnginePlace = () => this.liveReturn.engineAsks();
+    readonly channelDown = this.cuts.channelDown;
+    readonly channelAwaited = this.cuts.channelAwaited;
     readonly reconnecting = this.cuts.reconnecting;
     readonly accountFull = this.cuts.accountFull;
     readonly cutFacts = this.cutRestart.facts;
@@ -278,7 +279,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         playbackApplicationToken: this.playbackApplicationToken,
         resolvedIsLive: this.resolvedIsLive,
         alternativeSourceCount: () => this.alternativeSources().length,
-        liveFormat: this.liveAutoFormat,
+        tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
         offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
@@ -327,7 +328,6 @@ export class WebPlayerViewComponent implements OnDestroy {
                 // function at each check would be a new input each time.
                 hearTime: (event: PlayerTimeUpdate) =>
                     this.handleTimeUpdate(event, application),
-                playTs: this.recovery.soundUnheard(binding),
             }),
         ];
     });
@@ -343,7 +343,12 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.playbackDiagnostic,
             this.hasStartedPlayback
         );
-        whenOnline(() => this.networkBack());
+        // Idea 37: the network back restarts what the cut broke, at once.
+        // Not under « Compte plein »: it would cut whoever took the place.
+        whenOnline(() => {
+            if (this.cuts.online()) return;
+            if (!this.accountFull()) this.retryFailedPlayback(true);
+        });
         hearFilm(this.fullscreenSurface, this.cuts, () => [
             this.streamUrl(),
             this.resolvedPlayback().streamUrl,
@@ -468,14 +473,5 @@ export class WebPlayerViewComponent implements OnDestroy {
         if (!this.recovery.canRetry(afterCut)) return false;
         this.retryPlayback();
         return true;
-    }
-
-    /**
-     * Idea 37: the network back restarts what the cut broke, at once. Not
-     * under « Compte plein »: it would cut whoever took the place.
-     */
-    private networkBack(): void {
-        if (this.cuts.online()) return;
-        if (!this.accountFull()) this.retryFailedPlayback(true);
     }
 }

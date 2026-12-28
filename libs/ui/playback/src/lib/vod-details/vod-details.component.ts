@@ -24,7 +24,7 @@ import {
     SimilarRailComponent,
     DETAIL_SIMILAR_SOURCE,
     mergeSimilarRailItems,
-    type SheetTrailer,
+    type TrailerDialogData,
     TrailerDialogService,
     VOD_DISK_ACTION,
     VodDiskActionsService,
@@ -314,21 +314,19 @@ export class VodDetailsComponent {
      * Pressed at once, nothing is prepared: the modal's own player starts by itself.
      */
     prepareTrailer(): void {
-        this.trailerDialog.prepare(this.trailer());
+        const trailer = this.trailer();
+        if (trailer) this.trailerDialog.prepare(trailer);
     }
 
-    /** The trailer, or YouTube's search for it. */
     openTrailer(): void {
-        this.trailerDialog.show(this.trailer());
+        const trailer = this.trailer();
+        if (trailer) this.trailerDialog.open(trailer);
     }
 
-    private trailer(): SheetTrailer {
-        const { title, year } = this.normalizedMeta();
-        return {
-            embedUrl: this.trailerEmbedUrl(),
-            title: this.hero.heading().title ?? title ?? '',
-            year,
-        };
+    private trailer(): TrailerDialogData | null {
+        const embedUrl = this.trailerEmbedUrl();
+        if (!embedUrl) return null;
+        return { embedUrl, title: this.normalizedMeta().title ?? '' };
     }
 
     readonly scrollToCast = scrollToCastCrewRow;

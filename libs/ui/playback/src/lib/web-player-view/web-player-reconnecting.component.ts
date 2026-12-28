@@ -1,7 +1,6 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    computed,
     input,
     output,
 } from '@angular/core';
@@ -15,8 +14,7 @@ import { TranslateModule } from '@ngx-translate/core';
  * keeps quiet meanwhile (`.web-player-view--reconnecting`): never two.
  *
  * IDEE-46: over a channel the provider lost, « La chaîne est coupée, je
- * réessaie », and « Arrêter » once the app itself asks for it again. On a
- * phone without a network, what Direct says of a channel started then.
+ * réessaie », and « Arrêter » once the app itself asks for it again.
  */
 @Component({
     selector: 'app-web-player-reconnecting',
@@ -27,7 +25,12 @@ import { TranslateModule } from '@ngx-translate/core';
             diameter="48"
         />
         <p class="web-player-reconnecting__text">
-            {{ words() | translate }}
+            {{
+                (channelDown()
+                    ? 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.CHANNEL_DOWN'
+                    : 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.RECONNECTING'
+                ) | translate
+            }}
         </p>
         @if (stoppable()) {
             <button
@@ -43,22 +46,11 @@ import { TranslateModule } from '@ngx-translate/core';
     styleUrl: './web-player-reconnecting.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [MatProgressSpinnerModule, TranslateModule],
-    host: {
-        role: 'status',
-        'data-test-id': 'player-reconnecting',
-        '[class.web-player-reconnecting--channel]': 'channelDown()',
-    },
+    host: { role: 'status', 'data-test-id': 'player-reconnecting' },
 })
 export class WebPlayerReconnectingComponent {
     /** A channel, not a film: its own words. */
     readonly channelDown = input(false);
-    readonly channelOffline = input(false);
     readonly stoppable = input(false);
     readonly stopRequested = output<void>();
-    protected readonly words = computed(() => {
-        if (this.channelOffline()) return 'XTREAM.LIVE_START.OFFLINE';
-        return this.channelDown()
-            ? 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.CHANNEL_DOWN'
-            : 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.RECONNECTING';
-    });
 }

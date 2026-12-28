@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+index 938521a74..c061da828 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+@@ -512,7 +512,7 @@ export class SerialDetailsPlaybackService {
+         // player once the page is gone, or for a start that is not the newest.
+         return this.filmAhead.start(
+             playback,
+-            () => !!this.selectedItem() && this.episodeStart.awaits(playback),
++            () => !!this.selectedItem(),
+             () => {
+                 this.inlinePlaybackSessionEpisodeState.set(episodeState);
+                 this.inlinePlayback.set(playback);

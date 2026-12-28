@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+index d545fdaa7..1a8ed051f 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+@@ -438,7 +438,6 @@ export class VodDetailsPlaybackService {
+             await this.filmAhead.start(shown, stands, () => {
+                 this.recordView(shown);
+                 this.applyPlayback(shown);
+-                drawn = true;
+             });
+             return drawn;
+         } finally {

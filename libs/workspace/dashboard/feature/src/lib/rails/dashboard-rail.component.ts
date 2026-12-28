@@ -28,9 +28,9 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     PORTAL_SHEET_PREFETCH,
-    sheetTargetOfLink,
+    sheetTargetOfOpening,
 } from '@iptvnator/portal/shared/util';
-import { FailedUntilBack, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
 import { AuroraIconDirective } from '@iptvnator/ui/icons';
@@ -284,10 +284,8 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly canScrollLeft = signal(false);
     readonly canScrollRight = signal(false);
     /** The channel rows whose logo broke, by card id. */
-    readonly failedImages = new FailedUntilBack();
-    protected readonly pictures = new DashboardRailPictures(this.resume, () =>
-        this.cards.near()
-    );
+    readonly failedImages = signal<Record<string, true>>({});
+    protected readonly pictures = new DashboardRailPictures(this.resume);
     /** The cards its window shows, then all of them (5-ACCUEIL-F4). */
     protected readonly cards = dashboardRailFirstCards(this);
 
@@ -501,7 +499,9 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     }
 
     markFailed(id: string): void {
-        this.failedImages.add(id);
+        this.failedImages.update((state) =>
+            state[id] ? state : { ...state, [id]: true }
+        );
     }
 
     stopActionEvent(event: Event): void {
@@ -531,7 +531,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
      * the one its link opens; any other card asks nothing.
      */
     prefetchCard(card: DashboardRailCard, urgent: boolean): void {
-        const target = this.sheetPrefetch && sheetTargetOfLink(card.link);
+        const target = this.sheetPrefetch && sheetTargetOfOpening(card);
         if (target) this.sheetPrefetch?.prefetch(target, urgent);
     }
 

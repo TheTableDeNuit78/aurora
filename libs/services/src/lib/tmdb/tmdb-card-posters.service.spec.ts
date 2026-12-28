@@ -181,17 +181,6 @@ describe('TmdbCardPostersService', () => {
         );
     });
 
-    // The mobile app, 4.32: the phone app names the cards it draws.
-    it('tells the phone app the cards drawn, and nobody on the PC', () => {
-        const posters = TestBed.inject(TmdbCardPostersService);
-        const ask = jest.fn();
-        const card = ['FR - Dark', 'series', 'http://p.example/a.jpg'] as const;
-        posters.drawn(...card);
-        posters.phone.set(ask);
-        posters.drawn(...card);
-        expect(ask.mock.calls).toEqual([card]);
-    });
-
     it('asks the worker 200 titles at a time', async () => {
         const posters = setUp();
         for (let index = 0; index < 450; index++) {

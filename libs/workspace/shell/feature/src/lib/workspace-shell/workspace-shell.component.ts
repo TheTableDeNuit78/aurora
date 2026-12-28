@@ -264,8 +264,7 @@ export class WorkspaceShellComponent {
         warmPosterPaint(
             router,
             inject(DOCUMENT),
-            inject(STARTUP_INTRO_FINISHED, { optional: true }),
-            inject(NgZone)
+            inject(STARTUP_INTRO_FINISHED, { optional: true })
         );
 
         // A route swap lands in one task (workspace-route-swap.e2e.ts): the

@@ -18,7 +18,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import { FailedUntilBack, injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services';
 import { onWallClock } from '@iptvnator/shared/epg';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -90,8 +90,8 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
     /** Set while this strip is drawn tall and offers the guide its sheet. */
     private leaveSheet?: () => void;
     private readonly tall = signal(false);
-    /** The logo addresses that failed to load. */
-    private readonly brokenLogos = new FailedUntilBack();
+    /** A logo address that failed to load: not asked for again. */
+    private readonly brokenLogo = signal('');
 
     /**
      * C65 A (4): the programme picked in the guide, shown here instead of the
@@ -120,7 +120,7 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
     /** The shown channel's logo; none if it has none or it failed to load. */
     readonly logoAddresses = computed(() => {
         const url = this.shownLogo();
-        return url && !this.brokenLogos.has(url) ? [url] : [];
+        return url && url !== this.brokenLogo() ? [url] : [];
     });
     readonly currentLocale = computed(() => {
         this.languageTick();
@@ -271,7 +271,7 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
     }
 
     onLogoError(): void {
-        this.brokenLogos.add(this.shownLogo());
+        this.brokenLogo.set(this.shownLogo());
     }
 
     ngOnInit(): void {

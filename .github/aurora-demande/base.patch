@@ -1,419 +1,766 @@
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
-index c75a9990c..6fee31ec1 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
-@@ -35,8 +35,6 @@ export interface WebPlayerCutReturns {
-     /** « La chaîne est coupée, je réessaie »; « Arrêter » once it is ours. */
-     readonly channelDown: Signal<boolean>;
-     readonly channelAwaited: Signal<boolean>;
--    /** The phone has no network: the channel comes back with it. */
--    readonly channelOffline: Signal<boolean>;
-     /**
-      * 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: Aurora paused what plays (the PC
-      * locked or asleep, its window hidden), and he started nothing since; or
-@@ -131,7 +129,6 @@ export function createWebPlayerCutReturns(
-         ),
-         channelDown: computed(() => channelAwaited() || channel.noticed()),
-         channelAwaited,
--        channelOffline: channel.awaitsNetwork,
-         hushed,
-         take: (issue) => film.take(issue) || channel.take(issue),
-         online: () => {
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
-index 41a5a62b7..767beb289 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
-@@ -8,7 +8,6 @@ import type {
-     CutStream,
-     PlaceAfterCut,
- } from '@iptvnator/services';
--import { phoneApp } from '@iptvnator/shared/interfaces';
- import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
- import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.util';
- import type { PlayingStreamsService } from './playing-streams.service';
-@@ -38,15 +37,6 @@ export const LIVE_RETURN_NOTICE_MS = 5_000;
-  */
- export const LIVE_CUT_AGAIN_MS = 15_000;
- 
--/**
-- * Cut again, and the phone's network found gone this soon after: the network
-- * cut it — a tunnel, in and out —, nobody took its place.
-- */
--export const LIVE_CUT_BY_NETWORK_MS = 5_000;
--
--/** Chromium does not always say « online »: the phone's network read again. */
--export const LIVE_NETWORK_LOOK_MS = 2_000;
--
- /** `waiting`: before a try; `starting`: the channel opens, no picture yet. */
- export type LiveReturnPhase = 'waiting' | 'starting';
- 
-@@ -84,19 +74,15 @@ export class WebPlayerLiveReturn {
-     private readonly phaseState = signal<LiveReturnPhase | null>(null);
-     private readonly fullState = signal(false);
-     private readonly noticeState = signal(false);
--    private readonly offlineState = signal(false);
-     readonly phase = this.phaseState.asReadonly();
-     /** The place is somebody else's: the panel says « Compte plein ». */
-     readonly accountFull = this.fullState.asReadonly();
-     /** No picture while its engine tries: « La chaîne est coupée… ». */
-     readonly noticed = this.noticeState.asReadonly();
--    /** Its engine waits for the phone's network: no try goes meanwhile. */
--    readonly awaitsNetwork = this.offlineState.asReadonly();
- 
-     /** This channel showed pictures, before or after a restart. */
-     private played = false;
-     private lost = false;
--    private lostAt = 0;
-     /** Lost by our own stop ({@link letGo}): the account still counts it. */
-     private ownStop: 'asked' | 'silent' | null = null;
-     /** The engine asked, and somebody holds the place: its failure follows. */
-@@ -106,9 +92,6 @@ export class WebPlayerLiveReturn {
-     private issue: PlaybackDiagnostic | null = null;
-     /** One per wait: an answer that comes after it was dropped does nothing. */
-     private ticket = 0;
--    /** One per question of the engine, ended by the next or by our own stop. */
--    private question = 0;
--    private endNetworkWait: (() => void) | null = null;
-     private timer: ReturnType<typeof setTimeout> | null = null;
-     private noticeTimer: ReturnType<typeof setTimeout> | null = null;
- 
-@@ -141,11 +124,11 @@ export class WebPlayerLiveReturn {
-     letGo(silent = false): void {
-         if (!this.deps.isLive()) return;
-         // Paused while its engine tried: nothing tries any more.
--        if (!silent) {
--            this.dropNotice();
--            this.dropQuestion();
--        }
--        this.stopIsOurs(silent);
-+        if (!silent) this.dropNotice();
-+        if (this.lost) return;
-+        this.lost = true;
-+        this.ownStop = silent ? 'silent' : 'asked';
-+        this.deps.places.letGo(this.deps.notedUrl(), Date.now(), silent);
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts
+index 4751c4ced..541ce2592 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts
+@@ -66,24 +66,16 @@ export class SerialDetailsEpisodeStart {
+         if (keepsMark) this.marked = playback;
      }
  
-     /**
-@@ -155,19 +138,14 @@ export class WebPlayerLiveReturn {
-     async engineAsks(): Promise<PlaceAfterCut> {
-         // A cut film: `WebPlayerCutRestart` takes the failure that follows.
-         if (!this.deps.isLive()) return this.askAccount();
--        this.dropQuestion();
--        const { question } = this;
--        if (phoneApp() && this.deps.offline()) await this.networkBack();
--        if (question !== this.question) return 'unreachable';
-         if (!this.lost && !this.cutAgain()) return this.engineGoes('unknown');
-         this.lose();
-         // Back in sight, with nothing on screen while the account is asked.
-         if (this.ownStop) this.noticeSoon();
-         const { ticket } = this;
-         const place = await this.askAccount();
--        // Another channel since, his own start, or the phone app hidden and the
--        // channel closed: no longer its place.
--        if (ticket !== this.ticket || question !== this.question) return place;
-+        // Another channel since, or his own start: no longer its place.
-+        if (ticket !== this.ticket) return place;
-         this.engineFull = place === 'full';
-         return place === 'free' || place === 'unknown'
-             ? this.engineGoes(place)
-@@ -234,10 +212,6 @@ export class WebPlayerLiveReturn {
- 
-     /** The network is back: no need to wait for the next try. */
-     online(): boolean {
--        if (this.endNetworkWait) {
--            this.endNetworkWait();
--            return true;
--        }
-         if (this.phaseState() !== 'waiting') return false;
-         this.later(0, (ticket) => this.tryAgain(ticket));
-         return true;
-@@ -272,7 +246,6 @@ export class WebPlayerLiveReturn {
- 
-     cancel(): void {
-         this.dropWait();
--        this.dropQuestion();
-         this.issue = null;
-         this.engineFull = false;
-         this.phaseState.set(null);
-@@ -286,37 +259,6 @@ export class WebPlayerLiveReturn {
-         this.timer = null;
-     }
- 
--    private dropQuestion(): void {
--        this.question += 1;
--        this.endNetworkWait?.();
+-    /** Still the newest start, its player not closed. */
+-    awaits(playback: ResolvedPortalPlayback): boolean {
+-        return playback === this.awaited();
 -    }
 -
+     /** Its first picture; the late one of the episode before ends nothing. */
+     pictureCame(playback: ResolvedPortalPlayback): void {
+         if (playback === this.marked) this.drop();
+         if (playback === this.awaited()) this.awaited.set(null);
+     }
+ 
 -    /**
--     * APK-MOBILE.md, 4.24, a tunnel: Android says the phone has no network. No
--     * try could pass: thirty were gone in 3 min 20, and the question asked at
--     * the way out counted the channel's own place, « Compte plein ». Nothing
--     * goes meanwhile, and the place is given back: whoever took it since is
--     * seen. Windows only guesses it is offline: the PC goes on trying.
+-     * A failure before the first picture: nothing more starts, the mark goes.
+-     * The late one of the episode before ends nothing either.
 -     */
--    private networkBack(): Promise<void> {
--        if (!this.ownStop && Date.now() - this.lostAt < LIVE_CUT_BY_NETWORK_MS)
--            this.giveBack();
--        this.stopIsOurs();
--        this.noticeSoon();
--        this.offlineState.set(true);
--        return new Promise((resolve) => {
--            const look = setInterval(() => {
--                if (!this.deps.offline()) this.endNetworkWait?.();
--            }, LIVE_NETWORK_LOOK_MS);
--            this.endNetworkWait = () => {
--                clearInterval(look);
--                this.endNetworkWait = null;
--                this.offlineState.set(false);
--                resolve();
--            };
--        });
--    }
--
-     private noticeSoon(): void {
-         if (!this.played) return;
-         if (this.noticeTimer !== null || this.noticeState()) return;
-@@ -404,18 +346,9 @@ export class WebPlayerLiveReturn {
-     private lose(): void {
-         if (this.lost) return;
-         this.lost = true;
--        this.lostAt = Date.now();
-         this.deps.places.placeLost(this.deps.notedUrl());
++    /** A failure before the first picture: nothing more starts, the mark goes. */
+     failed(playback: ResolvedPortalPlayback | null): void {
+         if (this.marked === playback) this.drop();
+-        if (playback === this.awaited()) this.awaited.set(null);
++        this.awaited.set(null);
      }
  
--    /** Closed by us, or by our own network: the account still counts it. */
--    private stopIsOurs(silent = false): void {
--        if (this.lost) return;
--        this.lost = true;
--        this.ownStop = silent ? 'silent' : 'asked';
--        this.deps.places.letGo(this.deps.notedUrl(), Date.now(), silent);
--    }
--
-     /** The channel is his again: its place too. */
-     private giveBack(): void {
-         if (!this.lost) return;
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts
-index ef461ff9b..83cc0f53d 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts
-@@ -1,7 +1,6 @@
- import {
-     ChangeDetectionStrategy,
-     Component,
--    computed,
-     input,
-     output,
- } from '@angular/core';
-@@ -15,8 +14,7 @@ import { TranslateModule } from '@ngx-translate/core';
-  * keeps quiet meanwhile (`.web-player-view--reconnecting`): never two.
-  *
-  * IDEE-46: over a channel the provider lost, « La chaîne est coupée, je
-- * réessaie », and « Arrêter » once the app itself asks for it again. On a
-- * phone without a network, what Direct says of a channel started then.
-+ * réessaie », and « Arrêter » once the app itself asks for it again.
-  */
- @Component({
-     selector: 'app-web-player-reconnecting',
-@@ -27,7 +25,12 @@ import { TranslateModule } from '@ngx-translate/core';
-             diameter="48"
-         />
-         <p class="web-player-reconnecting__text">
--            {{ words() | translate }}
-+            {{
-+                (channelDown()
-+                    ? 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.CHANNEL_DOWN'
-+                    : 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.RECONNECTING'
-+                ) | translate
-+            }}
-         </p>
-         @if (stoppable()) {
-             <button
-@@ -52,13 +55,6 @@ import { TranslateModule } from '@ngx-translate/core';
- export class WebPlayerReconnectingComponent {
-     /** A channel, not a film: its own words. */
-     readonly channelDown = input(false);
--    readonly channelOffline = input(false);
-     readonly stoppable = input(false);
-     readonly stopRequested = output<void>();
--    protected readonly words = computed(() => {
--        if (this.channelOffline()) return 'XTREAM.LIVE_START.OFFLINE';
--        return this.channelDown()
--            ? 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.CHANNEL_DOWN'
--            : 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.RECONNECTING';
--    });
- }
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-index 121437954..57c44af98 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-@@ -51,9 +51,8 @@
+     /** The player closes: nothing is awaited any more. */
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts
+index cc182e606..1b86b5413 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts
+@@ -67,7 +67,7 @@ const openDownloadHere = jest.fn();
+ /** Idea 131: the row of an episode, whatever its download is at. */
+ const getDownloadByContent = jest.fn();
+ /** The film asked in the click, before its player is drawn (`FilmAhead`). */
+-const startFilm = jest.fn<void, Parameters<FilmAhead['start']>>();
++const askFilm = jest.fn();
+ /** The TV (C228 d): off, as in the web page, unless a test turns it on. */
+ const tvCast = { available: false, sendToTv: jest.fn() };
  
- @if (reconnecting()) {
-     <app-web-player-reconnecting
--        [channelDown]="cuts.channelDown()"
--        [channelOffline]="cuts.channelOffline()"
--        [stoppable]="cuts.channelAwaited()"
-+        [channelDown]="channelDown()"
-+        [stoppable]="channelAwaited()"
-         (stopRequested)="stopAwaitingChannel()"
-     />
+@@ -76,8 +76,6 @@ beforeEach(() => {
+     activeSession.set(null);
+     tvCast.available = false;
+     beforeStart.mockReturnValue(true);
+-    // Nothing to ask ahead, unless a test says so: drawn at once.
+-    startFilm.mockImplementation((_film, _stands, draw) => draw());
+     selectedItem.set(seriesView(103));
+     savePlaybackPosition.mockResolvedValue(undefined);
+ });
+@@ -134,7 +132,7 @@ function createPage(
+             { provide: AccountFullCheckService, useValue: { beforeStart } },
+             {
+                 provide: FilmAhead,
+-                useValue: { prepare: jest.fn(), start: startFilm },
++                useValue: { prepare: jest.fn(), ask: askFilm },
+             },
+             { provide: XTREAM_SERIES_RESUME_TARGET, useValue: signal(null) },
+             {
+@@ -234,17 +232,16 @@ describe('episode start on a full account', () => {
+         expect(service.inlinePlayback()).toBeNull();
+         expect(defer).not.toHaveBeenCalled();
+         // Nor is its film asked for, before the answer or after.
+-        expect(startFilm).not.toHaveBeenCalled();
++        expect(askFilm).not.toHaveBeenCalled();
+     });
+ 
+     it('starts the episode once on « Lancer quand même », without asking again', async () => {
+         const answer = sheet();
+         const service = createPage();
+         const drawnThen: unknown[] = [];
+-        startFilm.mockImplementation((_film, _stands, draw) => {
+-            drawnThen.push(service.inlinePlayback());
+-            draw();
+-        });
++        askFilm.mockImplementation(() =>
++            drawnThen.push(service.inlinePlayback())
++        );
+         const started = service.playEpisode(episode(1001));
+         answer(true);
+         await started;
+@@ -254,48 +251,13 @@ describe('episode start on a full account', () => {
+         // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: its film is asked
+         // for once, before the player that takes it is drawn.
+         expect(drawnThen).toEqual([null]);
+-        expect(startFilm.mock.calls[0][0]).toBe(service.inlinePlayback());
++        expect(askFilm).toHaveBeenCalledWith(service.inlinePlayback());
+         expect(TestBed.inject(PlaybackHistoryGate).defer).toHaveBeenCalledTimes(
+             1
+         );
+         expect(beforeStart).toHaveBeenCalledTimes(1);
+     });
+ 
+-    it('draws a player only for the newest start of the page on screen', () => {
+-        const service = createPage();
+-        // Every film is on its way: its player is drawn a moment later.
+-        startFilm.mockReset();
+-        const play = (id: number) => {
+-            service.playEpisode(episode(id));
+-            const [, stands, draw] = startFilm.mock.calls.slice(-1)[0];
+-            return { stands, draw };
+-        };
+-
+-        const first = play(1001);
+-        // The rows wait from the click on, not from its player.
+-        expect(service.pictureAwaited()).toBe(true);
+-        expect(service.inlinePlayback()).toBeNull();
+-        expect(first.stands()).toBe(true);
+-        const second = play(1002);
+-        expect(first.stands()).toBe(false);
+-        second.draw();
+-        expect(service.inlinePlayback()?.contentInfo).toEqual(
+-            expect.objectContaining({ contentXtreamId: 1002 })
+-        );
+-
+-        // The one drawn failed: not the one on its way.
+-        const third = play(1001);
+-        service.handleInlinePlaybackFailed();
+-        expect(third.stands()).toBe(true);
+-        service.closeInlinePlayer();
+-        expect(third.stands()).toBe(false);
+-
+-        const left = play(1002);
+-        expect(left.stands()).toBe(true);
+-        TestBed.resetTestingModule();
+-        expect(left.stands()).toBe(false);
+-    });
+-
+     it('plays nothing when the answer comes after the page moved on to another series', async () => {
+         const answer = sheet();
+         const service = createPage();
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+index 938521a74..354760194 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+@@ -121,6 +121,7 @@ export class SerialDetailsPlaybackService {
+         inject(Router, { optional: true })?.currentNavigation?.()?.extras
+             .state ?? window.history.state
+     );
++    private seriesOpened = 0;
+     private readonly seasonWatch = inject(SerialDetailsSeasonWatchService);
+     private readonly savePosition = (
+         playlistId: string,
+@@ -277,7 +278,8 @@ export class SerialDetailsPlaybackService {
+     /** Clears all playback state when switching to another series. */
+     resetForNewSeries(): void {
+         // The request was for the series the page opened on.
+-        if (this.pageGeneration++ > 0) this.playOnArrival = false;
++        if (this.seriesOpened++ > 0) this.playOnArrival = false;
++        this.pageGeneration += 1;
+         this.closeInlinePlayer();
+         this.playbackPositionState.reset();
+     }
+@@ -358,7 +360,7 @@ export class SerialDetailsPlaybackService {
+             knownDurationSeconds: position?.durationSeconds,
+         });
+         const playback = copy ? { ...built, ...copy } : built;
+-        return this.startPlayback(playback, episodeState, keepsMark);
++        this.startPlayback(playback, episodeState, keepsMark);
+     }
+ 
+     /** Its first picture: the start shown on its row ends (3R-EPISODE-ROND-DEMARRAGE-F4). */
+@@ -502,21 +504,14 @@ export class SerialDetailsPlaybackService {
+         playback: ResolvedPortalPlayback,
+         episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null,
+         keepsMark: boolean
+-    ): Promise<void> | void {
++    ): void {
+         // The episode being replaced keeps where it was left.
+         this.positionWriter.flush();
+         this.positionWriter.reset();
+-        // From the click on, the rows under the window wait for its picture.
++        // Before the player is drawn, which takes it on its way.
++        this.filmAhead.ask(playback);
+         this.episodeStart.plays(playback, keepsMark);
+-        // Asked before the player is drawn, which takes it on its way; no
+-        // player once the page is gone, or for a start that is not the newest.
+-        return this.filmAhead.start(
+-            playback,
+-            () => !!this.selectedItem() && this.episodeStart.awaits(playback),
+-            () => {
+-                this.inlinePlaybackSessionEpisodeState.set(episodeState);
+-                this.inlinePlayback.set(playback);
+-            }
+-        );
++        this.inlinePlaybackSessionEpisodeState.set(episodeState);
++        this.inlinePlayback.set(playback);
+     }
  }
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
-index 7a38c3ffd..d7a05a04a 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
-@@ -524,132 +524,6 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
-             });
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts
+index 97ffef462..5661b0309 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts
+@@ -193,11 +193,7 @@ export async function configureSerialDetailsTestBed(
+             // No film is asked ahead: jsdom loads none.
+             {
+                 provide: FilmAhead,
+-                useValue: {
+-                    prepare: jest.fn(),
+-                    start: (_: unknown, _stands: unknown, draw: () => void) =>
+-                        draw(),
+-                },
++                useValue: { prepare: jest.fn(), ask: jest.fn() },
+             },
+             {
+                 provide: ActivatedRoute,
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts
+index 709a8083b..d4f2790f5 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts
+@@ -32,10 +32,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
+     /** « Compte plein »: `true` — this app reads from the account, no question. */
+     const beforeStart = jest.fn();
+     /** The film asked before its player is drawn (`FilmAhead`). */
+-    const startFilm = jest.fn<
+-        Promise<void> | void,
+-        Parameters<FilmAhead['start']>
+-    >();
++    const askFilm = jest.fn();
+     const activeSource = signal<PlayerContentInfo | null>(null);
+     const currentPlaylist = signal({ id: ROUTE_PLAYLIST });
+     const routeVodId = signal(ROUTE_VOD_ID);
+@@ -65,10 +62,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
+         addRecentItem.mockClear();
+         closeSession.mockReset().mockResolvedValue(undefined);
+         beforeStart.mockReset().mockReturnValue(true);
+-        // Nothing to ask ahead, unless a test says so: drawn at once.
+-        startFilm
+-            .mockReset()
+-            .mockImplementation((_film, _stands, draw) => draw());
++        askFilm.mockReset();
+ 
+         TestBed.configureTestingModule({
+             providers: [
+@@ -76,7 +70,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
+                 { provide: AccountFullCheckService, useValue: { beforeStart } },
+                 {
+                     provide: FilmAhead,
+-                    useValue: { prepare: jest.fn(), start: startFilm },
++                    useValue: { prepare: jest.fn(), ask: askFilm },
+                 },
+                 {
+                     provide: XtreamStore,
+@@ -164,10 +158,9 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
+         const answerFirst = heldByAccountFull();
+         const answerSecond = heldByAccountFull();
+         const drawnThen: unknown[] = [];
+-        startFilm.mockImplementation((_film, _stands, draw) => {
+-            drawnThen.push(service.inlinePlayback());
+-            draw();
+-        });
++        askFilm.mockImplementation(() =>
++            drawnThen.push(service.inlinePlayback())
++        );
+         const first = service.startResolvedPlayback({
+             streamUrl: 'https://example.com/one.mkv',
+             title: 'Example Movie',
+@@ -191,40 +184,9 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
+         // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: its film alone is
+         // asked for, once, before the player that takes it is drawn.
+         expect(drawnThen).toEqual([null]);
+-        expect(startFilm.mock.calls[0][0]).toBe(service.inlinePlayback());
++        expect(askFilm).toHaveBeenCalledWith(service.inlinePlayback());
+     });
+ 
+-    it.each([true, false])(
+-        'draws the player once its film is on its way, if its page still wants it (%s)',
+-        async (wanted) => {
+-            let owned = true;
+-            let leave!: () => void;
+-            startFilm.mockImplementation((_film, stands, draw) =>
+-                new Promise<void>((resolve) => (leave = resolve)).then(() => {
+-                    if (stands()) draw();
+-                })
+-            );
+-            const starting = service.startResolvedPlayback(
+-                { streamUrl: ROUTE_STREAM, title: 'Example Movie' },
+-                () => owned
+-            );
+-            expect(service.inlinePlayback()).toBeNull();
+-            // « Déjà vu » waits it out all the same.
+-            expect(service.playbackStartPending()).toBe(true);
+-
+-            owned = wanted;
+-            leave();
+-            await expect(starting).resolves.toBe(wanted);
+-            expect(!!service.inlinePlayback()).toBe(wanted);
+-            expect(service.playbackStartPending()).toBe(false);
+-            // Left meanwhile, it is no view either.
+-            TestBed.inject(PlaybackHistoryGate).confirm({
+-                streamUrls: [ROUTE_STREAM],
+-            });
+-            expect(addRecentItem).toHaveBeenCalledTimes(wanted ? 1 : 0);
+-        }
+-    );
+-
+     it('drops a start whose owner moved on while « Compte plein » asked', async () => {
+         const answer = heldByAccountFull();
+         let ownsSwitch = true;
+@@ -271,7 +233,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
+         await expect(playing).resolves.toBe(false);
+         expect(service.inlinePlayback()).toBeNull();
+         // Nor is its film asked for, before the answer or after.
+-        expect(startFilm).not.toHaveBeenCalled();
++        expect(askFilm).not.toHaveBeenCalled();
+         // Never a view either: its « playing » finds nothing to record.
+         TestBed.inject(PlaybackHistoryGate).confirm({
+             streamUrls: [ROUTE_STREAM],
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts
+index 43b446411..cf14c9e31 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts
+@@ -147,14 +147,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
+                 { provide: TvCastService, useValue: tvCast },
+                 {
+                     provide: FilmAhead,
+-                    useValue: {
+-                        prepare: jest.fn(),
+-                        start: (
+-                            _: unknown,
+-                            _stands: unknown,
+-                            draw: () => void
+-                        ) => draw(),
+-                    },
++                    useValue: { prepare: jest.fn(), ask: jest.fn() },
+                 },
+                 {
+                     provide: XtreamStore,
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+index d545fdaa7..0864351d2 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+@@ -404,8 +404,6 @@ export class VodDetailsPlaybackService {
+         }
+ 
+         const generation = ++this.startGeneration;
+-        const stands = (): boolean =>
+-            generation === this.startGeneration && isCurrent();
+         const startId = this.pendingStart.begin(this.bindings()?.vodId());
+         try {
+             // « Compte plein » (the mock-up of 17 Nov 2026): the first start on
+@@ -417,7 +415,10 @@ export class VodDetailsPlaybackService {
+             const place = this.accountFull.beforeStart(
+                 this.xtreamStore.currentPlaylist(),
+                 playback.streamUrl,
+-                { still: stands }
++                {
++                    still: () =>
++                        generation === this.startGeneration && isCurrent(),
++                }
+             );
+             if (place !== true && !(await place)) {
+                 return false;
+@@ -425,22 +426,16 @@ export class VodDetailsPlaybackService {
+ 
+             // « Compte plein » is a round-trip: a newer pick made meanwhile,
+             // or the page moving on to another film, wins over this one.
+-            if (!stands()) {
++            if (generation !== this.startGeneration || !isCurrent()) {
+                 return false;
+             }
+ 
+             // Same movie, different source: still a view — under the sheet's
+             // name, whichever copy plays.
+             const shown = this.titled(playback);
+-            let drawn = false;
+-            // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: asked before its
+-            // player is drawn, which takes the film on its way.
+-            await this.filmAhead.start(shown, stands, () => {
+-                this.recordView(shown);
+-                this.applyPlayback(shown);
+-                drawn = true;
+-            });
+-            return drawn;
++            this.recordView(shown);
++            this.applyPlayback(shown);
++            return true;
+         } finally {
+             this.pendingStart.settle(startId);
+         }
+@@ -462,6 +457,9 @@ export class VodDetailsPlaybackService {
+         // The playback being replaced keeps where it was left.
+         this.positionWriter.flush();
+         this.positionWriter.reset();
++        // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: before the player is
++        // drawn, which takes the film on its way.
++        this.filmAhead.ask(playback);
+         this.inlinePlayback.set(playback);
+     }
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.harness.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.harness.ts
+index aa0c9828d..95976e152 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.harness.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.harness.ts
+@@ -158,10 +158,7 @@ export function silenceRouteLogging(): () => void {
+ export function provideFilmNotAsked(): Provider {
+     return {
+         provide: FilmAhead,
+-        useValue: {
+-            prepare: jest.fn(),
+-            start: (_: unknown, _stands: unknown, draw: () => void) => draw(),
+-        },
++        useValue: { prepare: jest.fn(), ask: jest.fn() },
+     };
+ }
+ 
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts
+index 806e673c2..8ff87c964 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts
+@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
+ import { DownloadsService } from '@iptvnator/services';
+ import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+ import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
+-import { FILM_KEPT_MS, FilmAhead, REQUEST_LEAVES_MS } from './film-ahead';
++import { FILM_KEPT_MS, FilmAhead } from './film-ahead';
+ 
+ const EPISODE = 'https://xtream.example/series/1001.mp4';
+ const NEXT = 'https://xtream.example/series/1002.mp4';
+@@ -39,14 +39,6 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+     /** The streams this app says it held, then closed. */
+     let stopped: string[];
+ 
+-    /** A click whose start stands to the end. */
+-    const ask = (playback: ResolvedPortalPlayback): void =>
+-        void ahead.start(
+-            playback,
+-            () => true,
+-            () => undefined
+-        );
+-
+     /** The player drawn for `url` takes the film; null: it keeps its own. */
+     const taken = (url: string): HTMLVideoElement | null => {
+         const { own } = drawn();
+@@ -95,9 +87,9 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+     it.each([true, false])(
+         'gives the player the film asked in the click, asked once, dressed as its own element (shared controls: %s)',
+         (sharedControls) => {
+-            ask(film());
++            ahead.ask(film());
+             // Clicked twice: on its way already.
+-            ask(film());
++            ahead.ask(film());
+             // Silent until a player takes it.
+             expect((elements[0] as HTMLVideoElement).autoplay).toBe(false);
+ 
+@@ -127,69 +119,8 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+         }
+     );
+ 
+-    it('has its player drawn once its request has left, never in the task that asks', async () => {
+-        jest.useFakeTimers();
+-        const draw = jest.fn();
+-        const start = (playback = film()) =>
+-            ahead.start(playback, () => true, draw);
+-        const first = start();
+-        expect(draw).not.toHaveBeenCalled();
+-        elements[0].dispatchEvent(new Event('loadstart'));
+-        await first;
+-        expect(draw).toHaveBeenCalledTimes(1);
+-
+-        // Nothing said: its player does not wait for ever.
+-        taken(EPISODE);
+-        const silent = start();
+-        jest.advanceTimersByTime(REQUEST_LEAVES_MS - 1);
+-        await Promise.resolve();
+-        expect(draw).toHaveBeenCalledTimes(1);
+-        jest.advanceTimersByTime(1);
+-        await silent;
+-        expect(draw).toHaveBeenCalledTimes(2);
+-
+-        // Refused: its player asks again, and says that answer.
+-        taken(EPISODE);
+-        const refused = start();
+-        elements[2].dispatchEvent(new Event('error'));
+-        await refused;
+-        expect(draw).toHaveBeenCalledTimes(3);
+-
+-        // Nothing to ask ahead: drawn there and then.
+-        expect(start(film({ isLive: true }))).toBeUndefined();
+-        expect(draw).toHaveBeenCalledTimes(4);
+-    });
+-
+-    it('goes at once when its start no longer stands, unless a newer one waits for it', async () => {
+-        const older = jest.fn();
+-        const newer = jest.fn();
+-        let stands = true;
+-        const first = ahead.start(film(), () => stands, older);
+-        stands = false;
+-        const second = ahead.start(film(), () => true, newer);
+-        elements[0].dispatchEvent(new Event('loadstart'));
+-        await Promise.all([first, second]);
+-        expect(loaded).toEqual([EPISODE]);
+-        expect(newer).toHaveBeenCalledTimes(1);
+-
+-        // Its page left, or its player closed, before it was drawn.
+-        taken(EPISODE);
+-        const left = ahead.start(film(), () => stands, older);
+-        elements[1].dispatchEvent(new Event('loadstart'));
+-        await left;
+-        expect(loaded).toStrictEqual([EPISODE, EPISODE, undefined]);
+-        expect(stopped).toEqual([EPISODE]);
+-
+-        // The film of a newer click is not this one's to drop.
+-        const replaced = ahead.start(film(), () => stands, older);
+-        ask(film({ streamUrl: NEXT }));
+-        await replaced;
+-        expect(loaded.slice(3)).toStrictEqual([EPISODE, undefined, NEXT]);
+-        expect(older).not.toHaveBeenCalled();
+-    });
+-
+     it('is neither emptied nor asked again by the player that takes it, then lives as any other', async () => {
+-        ask(film());
++        ahead.ask(film());
+         const video = taken(EPISODE) as HTMLVideoElement;
+         ahead.clear(video);
+         ahead.load(video, EPISODE, 'video/mp4');
+@@ -211,7 +142,7 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+             'seeked',
+             'canplay',
+         ];
+-        ask(film({ startTime: 1601 }));
++        ahead.ask(film({ startTime: 1601 }));
+         for (const event of events) elements[0].dispatchEvent(new Event(event));
+         // Where it resumes, by itself.
+         expect(elements[0].currentTime).toBe(1601);
+@@ -230,7 +161,7 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+     });
+ 
+     it('says nothing of a film its player replaced at once', async () => {
+-        ask(film());
++        ahead.ask(film());
+         elements[0].dispatchEvent(new Event('loadedmetadata'));
+         const video = taken(EPISODE);
+         const heard = jest.fn();
+@@ -243,7 +174,7 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+     });
+ 
+     it('leaves a film refused before its player to be asked again', () => {
+-        ask(film());
++        ahead.ask(film());
+         // Chromium says it on the <source>, and it does not bubble.
+         elements[0].querySelector('source')?.dispatchEvent(new Event('error'));
+ 
+@@ -255,8 +186,8 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+ 
+     it('gives the place back, and says it: another film clicked, another one played, or no player at all', () => {
+         jest.useFakeTimers();
+-        ask(film());
+-        ask(film({ streamUrl: NEXT }));
++        ahead.ask(film());
++        ahead.ask(film({ streamUrl: NEXT }));
+         expect(loaded).toStrictEqual([EPISODE, undefined, NEXT]);
+         expect(stopped).toEqual([EPISODE]);
+ 
+@@ -264,7 +195,7 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+         expect(loaded).toStrictEqual([EPISODE, undefined, NEXT, undefined]);
+         expect(stopped).toEqual([EPISODE, NEXT]);
+ 
+-        ask(film());
++        ahead.ask(film());
+         jest.advanceTimersByTime(FILM_KEPT_MS - 1);
+         expect(loaded).toHaveLength(5);
+         jest.advanceTimersByTime(1);
+@@ -272,15 +203,15 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+         expect(stopped).toEqual([EPISODE, NEXT, EPISODE]);
+ 
+         // Taken, it is its player's: nothing drops it any more.
+-        ask(film());
++        ahead.ask(film());
+         expect(taken(EPISODE)).not.toBeNull();
+         jest.advanceTimersByTime(FILM_KEPT_MS);
+         expect(loaded).toHaveLength(7);
+         expect(stopped).toHaveLength(3);
+ 
+         // The same episode from another second: asked again, from there.
+-        ask(film());
+-        ask(film({ startTime: 90 }));
++        ahead.ask(film());
++        ahead.ask(film({ startTime: 90 }));
+         expect(loaded.slice(7)).toStrictEqual([EPISODE, undefined, EPISODE]);
+         expect(stopped).toHaveLength(4);
+     });
+@@ -291,21 +222,21 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+         ['a stream mpegts.js reads', { streamUrl: 'https://x.example/1.ts' }],
+         ['a file of this PC', { localFile: 'C:/films/1001.mp4' }],
+     ])('asks for nothing ahead: %s', (_, more) => {
+-        ask(film(more));
++        ahead.ask(film(more));
+         expect(loaded).toEqual([]);
+     });
+ 
+     it('asks for nothing while this app reads: a player, the small one included, or a download', () => {
+         playing = [NEXT];
+-        ask(film());
++        ahead.ask(film());
+         playing = [];
+         downloads = [{ status: 'completed' }, { status: 'downloading' }];
+-        ask(film());
++        ahead.ask(film());
+         expect(loaded).toEqual([]);
+ 
+         // Waiting, or done, it holds no place.
+         downloads = [{ status: 'completed' }, { status: 'queued' }];
+-        ask(film());
++        ahead.ask(film());
+         expect(loaded).toEqual([EPISODE]);
+     });
+ 
+@@ -315,15 +246,15 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+         it('waits for no header at the first film of the session, once prepared', async () => {
+             setElectron({ setUserAgent: jest.fn().mockResolvedValue(true) });
+             // What the slot holds is not known yet.
+-            ask(film());
++            ahead.ask(film());
+             expect(loaded).toEqual([]);
+ 
+             ahead.prepare();
+             await new Promise((answered) => setTimeout(answered));
+             // A header to set goes first: the player's own request has it.
+-            ask(film({ userAgent: 'MAG250' }));
++            ahead.ask(film({ userAgent: 'MAG250' }));
+             expect(loaded).toEqual([]);
+-            ask(film());
++            ahead.ask(film());
+             expect(loaded).toEqual([EPISODE]);
          });
  
--        // APK-MOBILE.md, 4.24: Android says the phone has no network.
--        describe('in the phone app, in a tunnel', () => {
--            const phone = globalThis as { AuroraPhone?: unknown };
--            let onLine: jest.SpyInstance;
--
--            beforeEach(() => {
--                phone.AuroraPhone = { tell: () => undefined };
--                onLine = jest
--                    .spyOn(window.navigator, 'onLine', 'get')
--                    .mockReturnValue(true);
--            });
--
--            afterEach(() => {
--                delete phone.AuroraPhone;
--            });
--
--            /** The engine's question, and its answer once it has one. */
--            function asks(): unknown[] {
--                const answers: unknown[] = [];
--                void engineAsks()?.then((place) => answers.push(place));
--                return answers;
--            }
--
--            async function networkReturns(): Promise<void> {
--                onLine.mockReturnValue(true);
--                window.dispatchEvent(new Event('online'));
--                await after(0);
--            }
--
--            it('tries nothing until the network is back, then asks as after its own stop', async () => {
--                player().playbackReconnecting.emit();
--                onLine.mockReturnValue(false);
--                const answers = asks();
--                await after(4_999);
--                expect(shown()).toEqual({ round: false, panel: false });
--                await after(1);
--                expect(words()).toBe('OFFLINE');
--                await after(240_000);
--                expect(answers).toEqual([]);
--                expect(ask).not.toHaveBeenCalled();
--                expect(places.placesHeld()).toEqual([]);
--
--                await networkReturns();
--                expect(answers).toEqual(['free']);
--                expect(ask).toHaveBeenCalledTimes(1);
--                expect(ask).toHaveBeenLastCalledWith(
--                    expect.objectContaining({ letGo: true })
--                );
--                expect(places.placesHeld()).toEqual([CHANNEL]);
--                // Its engine opens it again, never the view.
--                expect(component.reloadToken()).toBe(0);
--                expect(shown()).toEqual({ round: false, panel: false });
--            });
--
--            it('sees the network back when Chromium does not say so', async () => {
--                onLine.mockReturnValue(false);
--                const answers = asks();
--                await after(60_000);
--                // Its engine never said it lost the channel: the wait does.
--                expect(words()).toBe('OFFLINE');
--                onLine.mockReturnValue(true);
--                await after(2_000);
--                expect(answers).toEqual(['free']);
--            });
--
--            it('cut again as the network goes, its place was nobody else’s', async () => {
--                await cutTwice();
--                onLine.mockReturnValue(false);
--                asks();
--                await after(60_000);
--                await networkReturns();
--                expect(ask).toHaveBeenLastCalledWith(
--                    expect.objectContaining({ letGo: true })
--                );
--            });
--
--            it('cut again long before the network goes, somebody may hold its place', async () => {
--                view.place = 'unreachable';
--                await cutTwice();
--                await engineAsks();
--                await after(5_000);
--                onLine.mockReturnValue(false);
--                asks();
--                await after(60_000);
--                view.place = 'full';
--                await networkReturns();
--                expect(ask).toHaveBeenLastCalledWith(
--                    expect.objectContaining({ letGo: false })
--                );
--            });
--
--            it('hidden or left meanwhile, it does not take back a place it has not', async () => {
--                onLine.mockReturnValue(false);
--                const waited = asks();
--                player().connectionLetGo.emit();
--                await networkReturns();
--                expect(waited).toEqual(['unreachable']);
--                expect(ask).not.toHaveBeenCalled();
--                expect(places.lostUrls()).toEqual([CHANNEL]);
--
--                // Hidden as its account is asked: the same.
--                let answer: (place: PlaceAfterCut) => void = () => undefined;
--                ask.mockImplementationOnce(
--                    () => new Promise((resolve) => (answer = resolve))
--                );
--                asks();
--                player().connectionLetGo.emit();
--                answer('free');
--                await after(0);
--                expect(places.lostUrls()).toEqual([CHANNEL]);
--                // Back in sight: asked for before it opens.
--                await engineAsks();
--                expect(ask).toHaveBeenCalledTimes(2);
--                expect(places.placesHeld()).toEqual([CHANNEL]);
--
--                // Another channel chosen in the tunnel: its wait is over.
--                onLine.mockReturnValue(false);
--                const left = asks();
--                show('https://example.com/live/u/p/8.ts', true);
--                await after(0);
--                expect(left).toEqual(['unreachable']);
--                await networkReturns();
--                expect(ask).toHaveBeenCalledTimes(2);
--            });
+@@ -333,10 +264,10 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+                 value: [],
+             });
+             setElectron(relay);
+-            ask(film({ videoNalLengthSize: 3 }));
++            ahead.ask(film({ videoNalLengthSize: 3 }));
+             expect(loaded).toEqual([]);
+ 
+-            ask(film());
++            ahead.ask(film());
+             expect(loaded).toEqual([EPISODE]);
+         });
+ 
+@@ -347,7 +278,7 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+                 value: undefined,
+             });
+             setElectron(relay);
+-            ask(film());
++            ahead.ask(film());
+             expect(loaded).toEqual([]);
+         });
+     });
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index acf97eb93..a78c67ccd 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -24,8 +24,6 @@ import {
+ 
+ /** A click that opened no player: its film is dropped, its place with it. */
+ export const FILM_KEPT_MS = 3_000;
+-/** The most a start waits for its film's request to leave (`FilmAhead.start`). */
+-export const REQUEST_LEAVES_MS = 50;
+ 
+ /** What a film says while it opens, its resume's jump too, for its player. */
+ const OPENING_EVENTS = [
+@@ -46,10 +44,6 @@ interface FilmAsked {
+     readonly video: HTMLVideoElement;
+     /** Said before its player was there, in order. */
+     readonly said: string[];
+-    /** Its request left, or it was dropped: nothing more to wait for. */
+-    readonly gone: Promise<void>;
+-    /** The newest start that waits for it still wants its player. */
+-    stands: () => boolean;
+     /** Nothing more is heard here, nor dropped by itself. */
+     readonly leave: () => void;
+ }
+@@ -59,9 +53,7 @@ interface FilmAsked {
+  * the whole player first, and Chromium asks for a film only once that drawing
+  * ends (35 ms later at least, measured 26 Dec 2026). Its `<video>` is made and
+  * loaded in the click itself, and the player drawn next takes that very
+- * element: one request, never two. Chromium sends that request once the task
+- * that asked ends: drawn in it, the player still held it back 35 to 40 ms
+- * (GitHub run 52227966883), so it is drawn in a later one ({@link start}).
++ * element: one request, never two.
+  *
+  * Only while nothing of this app reads: the player before holds its place of
+  * the account until the next is drawn, a download until it is paused, and the
+@@ -81,52 +73,21 @@ export class FilmAhead {
+         this.injector.get(ElectronStreamHeadersService).prepare();
+     }
+ 
+-    /**
+-     * The film of this click, asked before anything is drawn: `draw` shows
+-     * its player once its request is on its way ({@link REQUEST_LEAVES_MS} at
+-     * most), if the start still `stands`. Its page left meanwhile, or its
+-     * player closed, the film goes at once, its place with it, unless a newer
+-     * start waits for that same one. Nothing to ask ahead: drawn at once.
+-     */
+-    start(
+-        playback: ResolvedPortalPlayback,
+-        stands: () => boolean,
+-        draw: () => void
+-    ): Promise<void> | void {
+-        const asked = this.ask(playback, stands);
+-        if (!asked) return draw();
+-        return asked.gone.then(() => {
+-            if (stands()) return draw();
+-            if (this.asked === asked && !asked.stands()) this.giveBack();
 -        });
+-    }
 -
-         it('starts nothing without a network, and asks nobody', async () => {
-             await cutTwice();
-             jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-index de1c509e1..10379646b 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-@@ -234,7 +234,7 @@ export class WebPlayerViewComponent implements OnDestroy {
-         this.places.awaited().includes(this.streamUrl())
-     );
-     /** A cut film, or channel (IDEE-46), starts again by itself. */
--    protected readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
-+    private readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
-         isLive: this.resolvedIsLive,
-         offline: () => !this.network.check(),
-         stream: this.resolvedPlayback,
-@@ -261,6 +261,8 @@ export class WebPlayerViewComponent implements OnDestroy {
-     private readonly liveReturn = this.cuts.channel;
-     /** The engine's own tries ask first, as the view's do. */
-     readonly askEnginePlace = () => this.liveReturn.engineAsks();
-+    readonly channelDown = this.cuts.channelDown;
-+    readonly channelAwaited = this.cuts.channelAwaited;
-     readonly reconnecting = this.cuts.reconnecting;
-     readonly accountFull = this.cuts.accountFull;
-     readonly cutFacts = this.cutRestart.facts;
+-    /** `null`: its player asks for it, as always. */
+-    private ask(
+-        playback: ResolvedPortalPlayback,
+-        stands: () => boolean
+-    ): FilmAsked | null {
++    /** The film of this click, asked before anything is drawn. */
++    ask(playback: ResolvedPortalPlayback): void {
+         const { streamUrl: url, startTime: start = 0 } = playback;
+         // Clicked twice while its player loads: on its way already.
+-        if (this.asked?.url === url && this.asked.start === start) {
+-            this.asked.stands = stands;
+-            return this.asked;
+-        }
++        if (this.asked?.url === url && this.asked.start === start) return;
+         this.giveBack();
+-        if (!this.canAsk(playback)) return null;
++        if (!this.canAsk(playback)) return;
+         const video = document.createElement('video');
+-        if (mayStartInRelay(playback, video)) return null;
++        if (mayStartInRelay(playback, video)) return;
+ 
+         const said: string[] = [];
+-        let go!: () => void;
+-        const gone = new Promise<void>((resolve) => (go = resolve));
+-        const patience = setTimeout(go, REQUEST_LEAVES_MS);
+         // At its second before its player plays it: no moment of its start is
+         // heard, and the bytes of that second come first.
+         const hear = ({ type }: Event): void => {
+             said.push(type);
+-            // The first of them, `loadstart`: Chromium has sent its request.
+-            go();
+             if (type === 'loadedmetadata' && start > 0)
+                 video.currentTime = start;
+         };
+@@ -141,11 +102,7 @@ export class FilmAhead {
+             start,
+             video,
+             said,
+-            gone,
+-            stands,
+             leave: () => {
+-                go();
+-                clearTimeout(patience);
+                 clearTimeout(timer);
+                 for (const event of OPENING_EVENTS)
+                     video.removeEventListener(event, hear);
+@@ -156,7 +113,6 @@ export class FilmAhead {
+         video.preload = 'auto';
+         setNativeVideoSource(video, url, resolveNativeSourceMimeType(url));
+         video.load();
+-        return this.asked;
+     }
+ 
+     /**

@@ -83,6 +83,16 @@ test.describe('@xtream inline series player', () => {
         await rewriteSeriesEpisodesToMp4(page);
         // The HTML5 engine, the one inline player (C318 c), chosen first.
         await selectWebPlayer(page, 'HTML5 video player');
+        // An episode is opened from its first byte; its other parts are asked
+        // for as it plays.
+        const opened: string[] = [];
+        page.on('request', (sent) => {
+            if (
+                sent.url().startsWith(`${MOCK_SERVER}/series/`) &&
+                sent.headers()['range'] === 'bytes=0-'
+            )
+                opened.push(sent.url());
+        });
         const { playerView, video } = await playFirstSeriesEpisode(
             page,
             request,
@@ -109,6 +119,11 @@ test.describe('@xtream inline series player', () => {
                     video.evaluate((el) => (el as HTMLVideoElement).readyState)
                 )
                 .toBeGreaterThanOrEqual(1);
+        // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: asked for in the
+        // click, then taken by the player drawn after it: opened once, or an
+        // account with one place would refuse the second.
+        await waitForMetadata();
+        expect(opened).toHaveLength(1);
         // Each part below starts the first episode again, from its start: an
         // episode resumes where it was left, and the 30 s clip reaching its end
         // would start the next one in the middle of a part.
@@ -365,6 +380,74 @@ test.describe('@xtream inline series player', () => {
                 timeout: 15_000,
             });
             expect(await fullscreenOwner()).not.toBeNull();
+        });
+
+        // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: a provider that refuses can
+        // send a short clip at the episode's own address. Its « 30 s of 30 s »
+        // was written over the 40 min reached, and the next episode started.
+        await test.step('keeps the place of an episode whose provider sends a short clip instead, and starts no next one', async () => {
+            /** The first episode's place on this device, written when given. */
+            const place = (left?: { at: number; of: number }) =>
+                page.evaluate((left) => {
+                    const key = 'xtream-playback-positions';
+                    const positions = JSON.parse(
+                        localStorage.getItem(key) ?? '{}'
+                    ) as Record<
+                        string,
+                        {
+                            seasonNumber: number;
+                            episodeNumber: number;
+                            positionSeconds: number;
+                            durationSeconds: number;
+                        }[]
+                    >;
+                    const row = Object.values(positions)
+                        .flat()
+                        .find(
+                            (kept) =>
+                                kept.seasonNumber === 1 &&
+                                kept.episodeNumber === 1
+                        );
+                    if (row && left) {
+                        row.positionSeconds = left.at;
+                        row.durationSeconds = left.of;
+                        localStorage.setItem(key, JSON.stringify(positions));
+                    }
+                    return row && [row.positionSeconds, row.durationSeconds];
+                }, left);
+
+            // Reloaded once to leave the player, once to read the new place.
+            await page.reload();
+            await expect(targets.first()).toBeVisible();
+            expect(await place({ at: 2400, of: 2640 })).toEqual([2400, 2640]);
+            await page.reload();
+            await targets.first().click();
+            await expect(episode).toContainText('S01E01');
+            await waitForMetadata();
+
+            // Its last 3 s played, then the pictures an autoplay would need.
+            await video.evaluate(
+                (el) =>
+                    new Promise<void>((resolve) => {
+                        const media = el as HTMLVideoElement;
+                        media.addEventListener(
+                            'ended',
+                            () =>
+                                requestAnimationFrame(() =>
+                                    requestAnimationFrame(() => resolve())
+                                ),
+                            { once: true }
+                        );
+                        media.currentTime = Math.max(0, media.duration - 3);
+                        void media.play();
+                    })
+            );
+            await expect(episode).toContainText('S01E01');
+            await expect(video).toHaveJSProperty('ended', true);
+            expect(await place()).toEqual([2400, 2640]);
+
+            // The parts below play it from its start again.
+            await place({ at: 0, of: 30 });
         });
 
         await test.step('stops at the end of an episode when series autoplay is turned off', async () => {

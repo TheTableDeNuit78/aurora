@@ -127,13 +127,6 @@
     gap: 6px;
 }
 
-// Two rows' buttons never answer for one another.
-@media (hover: none) and (pointer: coarse) {
-    .source-row {
-        min-height: 48px;
-    }
-}
-
 // A phone: the tags go under the name, which keeps the whole line.
 @container (max-width: 400px) {
     .source-row__info {

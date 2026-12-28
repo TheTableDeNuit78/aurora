@@ -12,7 +12,6 @@ export type {
 } from './tmdb-match.service';
 export * from './tmdb-runtime.service';
 export {
-    rowWideImage,
     tellTmdbTitleChoice,
     tmdbMatchTitleKey,
     tmdbTitleChoice,
