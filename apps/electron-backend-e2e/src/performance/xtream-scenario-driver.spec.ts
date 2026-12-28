@@ -49,14 +49,11 @@ describe('Xtream Playwright scenario driver', () => {
             // delete is one worker invocation (IPTVnator #1593, smoke s30).
             // The background update adds the reads of Aurora's gestures —
             // Films, a category, Home, the search (R5-e2e-banc-fond, s46).
-            // Each of the three updates marks its start and its end here and is
-            // written by a worker of its own, not counted
-            // (5-BANC-XTREAM-MISE-A-JOUR-A-PART-F3).
-            'xtream-background-ui': 31,
+            'xtream-background-ui': 28,
             'xtream-cancel-import': 35,
             'xtream-delete-large': 1,
             'xtream-initial-import-large': 45,
-            'xtream-refresh-large': 14,
+            'xtream-refresh-large': 11,
         });
 
         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {

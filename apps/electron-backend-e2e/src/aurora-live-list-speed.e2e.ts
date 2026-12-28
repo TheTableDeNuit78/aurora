@@ -594,7 +594,7 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
         if (verdict === 'Hugo joue') {
             test.info().annotations.push({
                 type: 'Hugo joue',
-                description: `${playedThrough} passage(s) pris pendant sa partie, ou sans que personne puisse le dire, après 2 refaits : plafonds en ms non jugés`,
+                description: `${playedThrough} passage(s) pris pendant sa partie après 2 refaits : plafonds en ms non jugés`,
             });
             return;
         }

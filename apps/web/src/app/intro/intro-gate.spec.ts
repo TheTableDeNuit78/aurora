@@ -1,8 +1,4 @@
-import {
-    INTRO_SWITCH_KEY,
-    dropSplash,
-    shouldPlayStartupIntro,
-} from './intro-gate';
+import { INTRO_SWITCH_KEY, shouldPlayStartupIntro } from './intro-gate';
 
 /** A window as the gate reads it: only what it touches. */
 function fakeWindow({
@@ -93,55 +89,5 @@ describe('shouldPlayStartupIntro', () => {
                 false
             )
         ).toBe(false);
-    });
-});
-
-describe('dropSplash', () => {
-    /** The page and its splash; `afterAFrame`: is it still there one frame later? */
-    function pageWithSplash(electron: boolean) {
-        document.body.innerHTML = '<div id="initial-splash"></div>';
-        const there = () => document.getElementById('initial-splash') !== null;
-        const frames: (() => void)[] = [];
-        const win = {
-            document,
-            electron: electron ? {} : undefined,
-            requestAnimationFrame: (frame: () => void) => frames.push(frame),
-        } as unknown as Window;
-        const afterAFrame = () => {
-            frames.splice(0).forEach((frame) => frame());
-            return there();
-        };
-        return { win, there, afterAFrame };
-    }
-
-    it('keeps the splash of the PC’s app until the intro covers the page, however late its code comes', async () => {
-        const { win, there, afterAFrame } = pageWithSplash(true);
-        let arrives: () => void = () => undefined;
-        const dropped = dropSplash(
-            win,
-            new Promise<void>((resolve) => (arrives = resolve))
-        );
-        await new Promise((resolve) => setTimeout(resolve));
-        expect(afterAFrame()).toBe(true);
-
-        // Gone with the frame that shows the intro, not one later.
-        document.body.insertAdjacentHTML(
-            'beforeend',
-            '<div class="aurora-intro"></div>'
-        );
-        arrives();
-        await dropped;
-        expect(there()).toBe(false);
-    });
-
-    it('drops it at the next frame without an intro, and never waits for one in a browser or on the phone', async () => {
-        const pc = pageWithSplash(true);
-        await dropSplash(pc.win, undefined);
-        expect(pc.there()).toBe(true);
-        expect(pc.afterAFrame()).toBe(false);
-
-        const browser = pageWithSplash(false);
-        void dropSplash(browser.win, new Promise(() => undefined));
-        expect(browser.afterAFrame()).toBe(false);
     });
 });

@@ -5,10 +5,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import {
-    OpenPlayerService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
     AURORA_LOADING_SCREEN_DELAY_MS,
@@ -358,73 +355,6 @@ describe('WorkspaceShellXtreamImportService', () => {
             service.continueWithoutWaiting();
             advance(0);
             expect(service.showAuroraLoadingScreen()).toBe(false);
-        });
-
-        // Seen on 24 Dec 2026, a phone 3 runs out of 10: an episode started right
-        // after its page reloaded, then this screen over the player's buttons.
-        describe('never over an open player (DEFAUT-TEL-CHARGEMENT-SUR-LECTEUR)', () => {
-            const isPlayerOpen = signal(false);
-
-            beforeEach(() => {
-                isPlayerOpen.set(false);
-                TestBed.inject(OpenPlayerService).follow(isPlayerOpen);
-            });
-
-            function startImport(): void {
-                activeImportSessionId.set('session-1');
-                isImporting.set(true);
-            }
-
-            it('stays away until the import ends, the ring saying the rest, even once the player closes; the next import gets it again', () => {
-                isPlayerOpen.set(true);
-                startImport();
-                advance(AURORA_LOADING_SCREEN_DELAY_MS);
-                expect(service.showAuroraLoadingScreen()).toBe(false);
-                expect(service.workRing()).not.toBeNull();
-
-                isPlayerOpen.set(false);
-                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
-                expect(service.showAuroraLoadingScreen()).toBe(false);
-
-                isImporting.set(false);
-                activeImportSessionId.set(null);
-                advance(0);
-                expect(service.showAuroraLoadingScreen()).toBe(false);
-                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
-                remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
-                expect(service.showAuroraLoadingScreen()).toBe(true);
-            });
-
-            it('goes at once, loading or ready, when a player opens under it', () => {
-                startImport();
-                advance(AURORA_LOADING_SCREEN_DELAY_MS);
-                expect(service.showAuroraLoadingScreen()).toBe(true);
-                isPlayerOpen.set(true);
-                advance(0);
-                expect(service.showAuroraLoadingScreen()).toBe(false);
-
-                isPlayerOpen.set(false);
-                isImporting.set(false);
-                activeImportSessionId.set(null);
-                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
-                remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
-                expect(service.isAuroraLoadingReady()).toBe(true);
-                expect(service.showAuroraLoadingScreen()).toBe(true);
-                isPlayerOpen.set(true);
-                advance(0);
-                expect(service.showAuroraLoadingScreen()).toBe(false);
-            });
-
-            it('still opens from the ring, the player open', () => {
-                isPlayerOpen.set(true);
-                startImport();
-                advance(AURORA_LOADING_SCREEN_DELAY_MS);
-                service.openLoadingScreen();
-                advance(0);
-                expect(service.showAuroraLoadingScreen()).toBe(true);
-                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
-                expect(service.showAuroraLoadingScreen()).toBe(true);
-            });
         });
 
         describe('the bar’s ring, the pages left free (idea 111)', () => {

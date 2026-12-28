@@ -1,5 +1,6 @@
 import {
     ipcMain,
+    utilityProcess,
     type BrowserWindow,
     type IpcMainInvokeEvent,
     type UtilityProcess,
@@ -17,25 +18,16 @@ import {
     type HostedServerStatus,
     type HostedServerWorkerMessage,
 } from '@iptvnator/shared/interfaces';
-import { AURORA_TITLE_LISTS_PATH } from '@iptvnator/shared/interfaces/aurora-sync';
 import { hostedAudioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { readHostedAccessCode } from './hosted-access-code';
-import { askedPage } from './hosted-asked-page';
 import {
     mirrorDeviceId,
     playlists,
     sharedXtreamAccounts,
 } from './hosted-mirror-accounts';
-import {
-    onPcAccountsChanged,
-    onPcTitleListsChanged,
-} from './hosted-mirror-signal';
-import { hostedTitleLists } from './hosted-mirror-title-lists';
+import { onPcAccountsChanged } from './hosted-mirror-signal';
 import { hostedPcFilms } from './local-film/hosted-pc-films';
-import { localFilms } from './local-film/local-film.server';
-import { hostedPcLibrary } from './pc-library/hosted-pc-library';
-import { pcLibrary } from './pc-library/pc-library.instance';
 import { pcActivityDb } from './hosted-server-activity-db';
 import { mirrorActivity } from './hosted-server-activity-mirror';
 import {
@@ -47,15 +39,9 @@ import { hostedCatalogPush } from './hosted-catalog-push';
 import { hostedRecentPush } from './hosted-recent-push';
 import { createHostedTv } from './hosted-tv-relay';
 import { workerCategoryRelay } from './hosted-categories-relay';
-import { hostedServerDataDir } from './hosted-server-paths';
-import {
-    dropPreparedServer,
-    hostedServerProcess,
-    prepareServerProcess,
-} from './hosted-server-process';
-import { hostedServerBuilt, hostedServerStatus } from './hosted-server-status';
+import { hostedServerDataDir, hostedServerPaths } from './hosted-server-paths';
+import { hostedServerStatus } from './hosted-server-status';
 import { hostedTmdbKey, registerHostedTmdbKey } from './hosted-tmdb-key';
-import { hostedPcFilm, registerHostedPcFilm } from './hosted-pc-film';
 import { hostedPcStops, registerHostedPcStops } from './hosted-pc-stops';
 import { createMirrorRunner } from './hosted-server-mirror-runner';
 import {
@@ -66,7 +52,6 @@ import {
     HOSTED_SERVER_LAN_ADDRESS,
     HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
     store,
-    type StoreType,
 } from './store.service';
 import {
     hostedLanAddressFor,
@@ -92,15 +77,10 @@ let sweep: ReturnType<typeof setInterval> | undefined;
 let stopHomeHiddenWatch: (() => void) | undefined;
 
 let mirrorWindow: () => BrowserWindow | null = () => null;
-/**
- * The page of the main window, where the Home page keeps its marks; fallen, it
- * refuses what it was asked instead of never answering.
- */
+/** The page of the main window, where the Home page keeps its marks. */
 const mainPage = () => {
     const window = mirrorWindow();
-    return window && !window.isDestroyed()
-        ? askedPage(window.webContents)
-        : null;
+    return window && !window.isDestroyed() ? window.webContents : null;
 };
 
 /** The PC's way into its own server, while it runs. */
@@ -128,13 +108,6 @@ const homeHidden = hostedHomeHidden({
     accounts: sharedXtreamAccounts,
     memory: () => store.get(HOSTED_MIRROR_HOME_HIDDEN, undefined),
     keep: (memory) => store.set(HOSTED_MIRROR_HOME_HIDDEN, memory),
-});
-
-// Idea 122: his lists of films and series with the phone, the same way.
-const titleLists = hostedTitleLists({
-    session: ownSession,
-    page: mainPage,
-    accounts: sharedXtreamAccounts,
 });
 
 /** T3 (C245 b): the PC's accounts on its own server, and back. */
@@ -183,7 +156,6 @@ const mirror = createMirrorRunner({
             window.webContents.send(HOSTED_MIRROR_WATCHED_CHANGED, changed);
         // C277 b1: then « Retirer de ton accueil », on its own lane.
         await homeHidden.run();
-        await titleLists.run();
     },
     log: (message) => console.warn(message),
 });
@@ -198,8 +170,6 @@ const playingRelay = createPlayingRelay({
 /** C249 b: the TV from the phone (`hosted-tv-relay.ts`). */
 const hostedTv = createHostedTv({
     session: ownSession,
-    // Idea 174: the PC's film, for the phone's « Continuer ici ».
-    takeFilm: () => hostedPcFilm.take(mainPage()),
     running: () => state.state === 'running',
     log: (message) => console.warn(message),
 });
@@ -227,9 +197,6 @@ const categoryRelay = workerCategoryRelay({
 onPcAccountsChanged(() => {
     if (state.state === 'running') mirror.schedule();
 });
-onPcTitleListsChanged(() => {
-    if (state.state === 'running') void titleLists.run();
-});
 
 function stopSweep(): void {
     if (sweep) clearInterval(sweep);
@@ -245,32 +212,34 @@ let transition = Promise.resolve();
 /** What the page shows of the server (`hosted-server-status.ts`). */
 const status = () => hostedServerStatus(state);
 
-/**
- * Each write rewrites the whole settings file and waits for the disk: what a
- * start finds already kept is not written again.
- */
-function keep<K extends keyof StoreType>(key: K, value: StoreType[K]): void {
-    if (store.get(key) !== value) store.set(key, value);
-}
-
 async function start(lanAddress: string): Promise<void> {
-    if (child || !hostedServerBuilt()) return;
+    if (child || status().state === 'unavailable') return;
     state = { state: 'starting' };
     const lanHost = hostedLanAddressFor(lanAddress, privateAddresses());
     let failure: HostedServerStatus['error'] = 'startup';
     try {
+        const { entry, assets } = hostedServerPaths();
         // 3R-TEL-CODE6: 6 digits, the same at every start.
         const code = readHostedAccessCode(hostedServerDataDir());
-        const process = hostedServerProcess(code, lanHost);
+        const process = utilityProcess.fork(entry, [], {
+            env: {
+                ...globalThis.process.env,
+                IPTVNATOR_STORAGE: 'server',
+                IPTVNATOR_DATA_DIR: hostedServerDataDir(),
+                // The E2E data root would take precedence over the hosted directory.
+                IPTVNATOR_E2E_DATA_DIR: '',
+                IPTVNATOR_ACCESS_TOKEN: code,
+                IPTVNATOR_HOSTED_ASSETS: assets,
+                IPTVNATOR_HOSTED_LAN: lanHost,
+                PORT: String(PORT),
+            },
+            stdio: 'ignore',
+            serviceName: 'IPTVnator Hosted Server',
+        });
         child = process;
         // C329 a: the phone's sound relay; closed when the server exits.
-        // Idea 137: with what is downloaded here, asked the same way, and
-        // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:49).
-        hostedAudioRelay.attach(
-            process,
-            hostedPcFilms,
-            hostedPcLibrary(pcLibrary, localFilms)
-        );
+        // Idea 137: with what is downloaded here, asked the same way.
+        hostedAudioRelay.attach(process, hostedPcFilms);
         const instanceId = await new Promise<string>((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error()), 20000);
             // A device's write (`changed`) may come before `ready`: only
@@ -294,7 +263,6 @@ async function start(lanAddress: string): Promise<void> {
                 child = undefined;
                 hostedTmdbKey.detach(process);
                 hostedPcStops.detach(process);
-                hostedPcFilm.detach(process);
                 stopSweep();
                 mirror.stop();
                 catalogPush.stop();
@@ -314,7 +282,7 @@ async function start(lanAddress: string): Promise<void> {
         // sharing cut (no address asked), the phone still knows the saved one.
         const previous = store.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');
         const sharedBefore = store.get(HOSTED_SERVER_LAN_ADDRESS, '');
-        keep(
+        store.set(
             HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
             lanAddress
                 ? previousLanAddressAfterStart(sharedBefore, lanHost, previous)
@@ -322,8 +290,8 @@ async function start(lanAddress: string): Promise<void> {
         );
         // The address taken in place of a gone one is the one kept from now
         // on; with none on the network for now, the chosen one stays.
-        keep(HOSTED_SERVER_LAN_ADDRESS, lanHost || lanAddress);
-        keep(HOSTED_SERVER_ENABLED, true);
+        store.set(HOSTED_SERVER_LAN_ADDRESS, lanHost || lanAddress);
+        store.set(HOSTED_SERVER_ENABLED, true);
         setHostedServerSession({ instanceId, code });
         state = {
             state: 'running',
@@ -345,9 +313,6 @@ async function start(lanAddress: string): Promise<void> {
                 // 3R-TEL-ACCUEIL-LENT: the phone's « Retirer », at once.
                 else if (message.changed === HOME_HIDDEN_PATH)
                     void homeHidden.run();
-                // Idea 122: a title put in a list on the phone, at once.
-                else if (message.changed === AURORA_TITLE_LISTS_PATH)
-                    void titleLists.run();
                 else mirror.schedule();
         });
         // The phone's bar starts from what the TV does now.
@@ -356,8 +321,6 @@ async function start(lanAddress: string): Promise<void> {
         hostedTmdbKey.attach(process);
         // C407 D: the PC's own stops, for its phone's « Compte plein ».
         hostedPcStops.attach(process);
-        // Idea 174: the film the PC plays, for its phone's Home.
-        hostedPcFilm.attach(process);
         mirror.schedule();
         stopSweep();
         sweep = setInterval(() => mirror.schedule(), ACTIVITY_SWEEP_MS);
@@ -405,7 +368,6 @@ export function restoreHostedServer(): Promise<HostedServerStatus> {
 }
 
 export function stopHostedServerOnQuit(): void {
-    dropPreparedServer();
     child?.kill();
 }
 
@@ -423,15 +385,6 @@ export function registerHostedServerEvents(
     ipcMain.handle(HOSTED_SERVER_CONTROL, (event, command: unknown) => {
         checkSender(event);
         if (command === 'status') return status();
-        // 5-REGLAGES-DEMARRER-SERVEUR-314MS-F8: « Démarrer » is about to be
-        // clicked.
-        if (command === 'prepare') {
-            if (!child && hostedServerBuilt())
-                prepareServerProcess(
-                    readHostedAccessCode(hostedServerDataDir())
-                );
-            return status();
-        }
         // « C’est fait »: not a transition, the server keeps running.
         if (command === 'forget-previous-address') {
             store.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');
@@ -465,11 +418,6 @@ export function registerHostedServerEvents(
     });
     registerHostedTmdbKey(checkSender);
     registerHostedPcStops(checkSender);
-    registerHostedPcFilm(checkSender, {
-        session: ownSession,
-        readPhone: () => playingRelay.refresh(),
-        log: (message) => console.warn(message),
-    });
     ipcMain.handle(
         HOSTED_MIRROR_APPLIED,
         (event, requestId: unknown, ids: unknown) => {

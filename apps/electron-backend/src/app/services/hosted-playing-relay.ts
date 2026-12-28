@@ -2,24 +2,16 @@ import {
     AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-    AURORA_ELSEWHERE_SEEN_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     AURORA_PLAYING_EXCEPT_QUERY,
     AURORA_PLAYING_PATH,
     AURORA_PLAYING_PC_DEVICE,
-    hearOthersSeen,
     HOSTED_MIRROR_HEADER,
     parseAuroraPlayingStopped,
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
-    type AuroraOthersSeen,
 } from '@iptvnator/shared/interfaces';
-import {
-    AURORA_PHONE_FILM_GLOBAL,
-    parseAuroraPhoneFilm,
-    type AuroraPhoneFilm,
-} from '@iptvnator/shared/interfaces/aurora-playing-film';
-import { noteReading } from './streams-let-go';
+import { noteReading, noteStops } from './streams-let-go';
 
 /**
  * T3, step 5 (« le téléphone lit »), the PC's side: when the phone tells its
@@ -29,8 +21,6 @@ import { noteReading } from './streams-let-go';
  * C407 D: with what the phone SAID it stopped, set on the PC's clock — the
  * provider keeps its place ~5 min, which « Compte plein » counts as its own.
  * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: and which of its streams hold no place.
- * And who it saw on an account this evening (`aurora-others-seen.ts`).
- * Idea 174, the other way: and the film it plays, for « Sur ton téléphone ».
  */
 
 /** After a failed read: try again in 5 s. */
@@ -66,34 +56,13 @@ export interface PlayingRelay {
     stop(): Promise<void>;
 }
 
-/** What the phone reads, said it stopped, and plays, as the page has it. */
-interface Elsewhere {
-    readonly urls: readonly string[];
-    readonly stops: readonly AuroraElsewhereStop[];
-    readonly lost: readonly string[];
-    readonly film: AuroraPhoneFilm | null;
-    readonly seen: readonly AuroraOthersSeen[];
-}
-
-const NOTHING: Elsewhere = {
-    urls: [],
-    stops: [],
-    lost: [],
-    film: null,
-    seen: [],
-};
-const isNothing = ({ urls, stops, film, seen }: Elsewhere) =>
-    !urls.length && !stops.length && !film && !seen.length;
-
 /** The script that sets what the phone reads, and said it stopped, in the page. */
 export function elsewherePlayingScript(
     urls: readonly string[],
     stops: readonly AuroraElsewhereStop[],
-    lost: readonly string[] = [],
-    film: AuroraPhoneFilm | null = null,
-    seen: readonly AuroraOthersSeen[] = []
+    lost: readonly string[] = []
 ): string {
-    return `(() => { window[${JSON.stringify(AURORA_ELSEWHERE_PLAYING_GLOBAL)}] = ${JSON.stringify(urls)}; window[${JSON.stringify(AURORA_ELSEWHERE_STOPPED_GLOBAL)}] = ${JSON.stringify(stops)}; window[${JSON.stringify(AURORA_ELSEWHERE_LOST_GLOBAL)}] = ${JSON.stringify(lost)}; window[${JSON.stringify(AURORA_ELSEWHERE_SEEN_GLOBAL)}] = ${JSON.stringify(seen)}; window[${JSON.stringify(AURORA_PHONE_FILM_GLOBAL)}] = ${JSON.stringify(film)}; window.dispatchEvent(new CustomEvent(${JSON.stringify(AURORA_ELSEWHERE_PLAYING_EVENT)})); })()`;
+    return `(() => { window[${JSON.stringify(AURORA_ELSEWHERE_PLAYING_GLOBAL)}] = ${JSON.stringify(urls)}; window[${JSON.stringify(AURORA_ELSEWHERE_STOPPED_GLOBAL)}] = ${JSON.stringify(stops)}; window[${JSON.stringify(AURORA_ELSEWHERE_LOST_GLOBAL)}] = ${JSON.stringify(lost)}; window.dispatchEvent(new CustomEvent(${JSON.stringify(AURORA_ELSEWHERE_PLAYING_EVENT)})); })()`;
 }
 
 export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
@@ -109,7 +78,8 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         deps.clearTimer ??
         ((timer: unknown) =>
             clearTimeout(timer as ReturnType<typeof setTimeout>));
-    let shown = NOTHING;
+    let shown: readonly string[] = [];
+    let shownStops: readonly AuroraElsewhereStop[] = [];
     let knownUntil = 0;
     let timer: unknown;
     let generation = 0;
@@ -126,23 +96,27 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         }, ms);
     };
 
-    const show = async (next: Elsewhere, gen: number) => {
+    const show = async (
+        urls: readonly string[],
+        stops: readonly AuroraElsewhereStop[],
+        gen: number,
+        lost: readonly string[] = []
+    ) => {
         if (gen !== generation) return;
         // Empty twice: nothing to say. Not empty: said again each time, so a
         // page loaded since (a reload, the window made again) has it too.
-        if (isNothing(next) && isNothing(shown)) return;
+        if (
+            !urls.length &&
+            !stops.length &&
+            !shown.length &&
+            !shownStops.length
+        )
+            return;
         const page = deps.page();
         if (!page) return;
-        await page.executeJavaScript(
-            elsewherePlayingScript(
-                next.urls,
-                next.stops,
-                next.lost,
-                next.film,
-                next.seen
-            )
-        );
-        shown = next;
+        await page.executeJavaScript(elsewherePlayingScript(urls, stops, lost));
+        shown = urls;
+        shownStops = stops;
     };
 
     const read = async (
@@ -167,8 +141,6 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             lost?: unknown;
             expiresInMs?: unknown;
             stopped?: unknown;
-            othersSeen?: unknown;
-            phoneFilm?: unknown;
         } | null;
         const expiresInMs =
             typeof body?.expiresInMs === 'number' &&
@@ -185,9 +157,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         return {
             urls: parseAuroraPlayingUrls(body?.urls),
             lost: parseAuroraPlayingUrls(body?.lost),
-            seen: hearOthersSeen(body?.othersSeen, at),
             stops,
-            film: parseAuroraPhoneFilm(body?.phoneFilm),
             expiresInMs,
         };
     };
@@ -199,7 +169,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             schedule(null);
             knownUntil = 0;
             noteReading('phone', []);
-            await show(NOTHING, gen);
+            await show([], [], gen);
             return;
         }
         try {
@@ -208,6 +178,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
                 instanceId: session.instanceId,
             });
             if (gen !== generation) return;
+            noteStops('phone', state.stops);
             // Cut there for somebody else, a film holds no place.
             noteReading(
                 'phone',
@@ -215,7 +186,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             );
             knownUntil =
                 state.expiresInMs === null ? 0 : now() + state.expiresInMs;
-            await show(state, gen);
+            await show(state.urls, state.stops, gen, state.lost);
             schedule(
                 state.expiresInMs === null
                     ? null
@@ -227,14 +198,11 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
                 `[hosted-playing] ${(error as Error)?.message ?? String(error)}`
             );
             // What was read stays until it would have expired anyway; the
-            // stops and who it saw too, the page judging their age (C407 D).
+            // stops too, the page judging their age (C407 D).
             if (now() >= knownUntil) {
                 noteReading('phone', []);
-                const { stops, seen } = shown;
-                if (shown.urls.length || shown.film)
-                    await show({ ...NOTHING, stops, seen }, gen).catch(
-                        () => undefined
-                    );
+                if (shown.length)
+                    await show([], shownStops, gen).catch(() => undefined);
             }
             schedule(PLAYING_RELAY_RETRY_MS);
         }
@@ -265,7 +233,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             knownUntil = 0;
             noteReading('phone', []);
             const gen = generation;
-            await show(NOTHING, gen).catch(() => undefined);
+            await show([], [], gen).catch(() => undefined);
         },
     };
     return relay;

@@ -50,25 +50,6 @@ describe('mergeEpisodesWithTmdb', () => {
         expect(info.rating).toBe(8.1);
     });
 
-    it("keeps the provider's overview ahead of one in the show's own language only", () => {
-        const read = (plot: string, aurora_original_overview?: true) => {
-            const [merged] = mergeEpisodesWithTmdb(
-                [
-                    providerEpisode({
-                        info: { plot } as XtreamSerieEpisode['info'],
-                    }),
-                ],
-                [{ ...tmdbEpisode, aurora_original_overview }]
-            );
-            return (merged.info as { plot?: string }).plot;
-        };
-        expect(read('Le texte du fournisseur', true)).toBe(
-            'Le texte du fournisseur'
-        );
-        expect(read('', true)).toBe('TMDB episode overview');
-        expect(read('Le texte du fournisseur')).toBe('TMDB episode overview');
-    });
-
     it('recognizes localized and SxxEyy generic titles', () => {
         const cases = ['Серия 4', 'S01E04', '4', ''];
         for (const title of cases) {

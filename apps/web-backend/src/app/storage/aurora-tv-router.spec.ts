@@ -37,10 +37,7 @@ const playing: CastPlaybackStatus = {
 let clock = 0;
 const app = (storage: ServerStorage) =>
     express()
-        .use(
-            '/v1',
-            createAuroraTvRouter(storage, () => clock)
-        )
+        .use('/v1', createAuroraTvRouter(storage, () => clock))
         .use(storageErrorHandler(() => undefined)) as ReturnType<
         typeof createWebBackendApp
     >;
@@ -111,9 +108,7 @@ describe('the TV from the phone, through the PC (C249 b — the server keeps the
                     ],
                 });
                 // Taken once: a second read gives nothing (never sent twice).
-                expect(await (await pc.take()).json()).toEqual({
-                    requests: [],
-                });
+                expect(await (await pc.take()).json()).toEqual({ requests: [] });
                 expect(await (await phone.read('tel-1')).json()).toEqual({
                     state: 'taken',
                 });
@@ -126,47 +121,13 @@ describe('the TV from the phone, through the PC (C249 b — the server keeps the
             });
         }));
 
-    it('« Continuer ici » goes the same way: the phone reads the film the PC let go (idea 174)', () =>
-        withTempStorage(async (storage) => {
-            await withServer(app(storage), async (url) => {
-                const id = storage.database.instanceId;
-                const phone = client(url, id);
-                const pc = client(url, id, true);
-                const request = { id: 'tel-1', kind: 'take-film' };
-                expect((await phone.ask(request)).status).toBe(202);
-                expect(await (await pc.take()).json()).toEqual({
-                    requests: [request],
-                });
-                const result = {
-                    kind: 'take-film',
-                    film: {
-                        playlistId: 'a',
-                        url: '/workspace/xtream/a/vod/1/42',
-                    },
-                };
-                expect((await pc.answer('tel-1', { result })).status).toBe(200);
-                expect(await (await phone.read('tel-1')).json()).toEqual({
-                    state: 'done',
-                    result,
-                });
-            });
-        }));
-
     it('gives the PC the waiting requests in the order they were asked (a stop after a start stops it)', () =>
         withTempStorage(async (storage) => {
             await withServer(app(storage), async (url) => {
                 const id = storage.database.instanceId;
                 const phone = client(url, id);
-                await phone.ask({
-                    id: 'a',
-                    kind: 'start',
-                    start: { deviceId: 'tv-1', queue: [film] },
-                });
-                await phone.ask({
-                    id: 'b',
-                    kind: 'control',
-                    control: { type: 'stop' },
-                });
+                await phone.ask({ id: 'a', kind: 'start', start: { deviceId: 'tv-1', queue: [film] } });
+                await phone.ask({ id: 'b', kind: 'control', control: { type: 'stop' } });
                 const { requests } = (await (
                     await client(url, id, true).take()
                 ).json()) as { requests: { id: string }[] };
@@ -188,9 +149,7 @@ describe('the TV from the phone, through the PC (C249 b — the server keeps the
                 expect(await gone.json()).toEqual(
                     expect.objectContaining({ code: 'unknown_request' })
                 );
-                expect(
-                    await (await client(url, id, true).take()).json()
-                ).toEqual({
+                expect(await (await client(url, id, true).take()).json()).toEqual({
                     requests: [],
                 });
             });
@@ -204,16 +163,13 @@ describe('the TV from the phone, through the PC (C249 b — the server keeps the
                 const pc = client(url, id, true);
                 await phone.ask({ id: 'tel-1', kind: 'discover' });
                 await pc.take();
-                await pc.answer('tel-1', {
-                    result: { kind: 'discover', devices: [] },
-                });
+                await pc.answer('tel-1', { result: { kind: 'discover', devices: [] } });
                 clock += AURORA_TV_ANSWER_TTL_MS - 1;
                 expect((await phone.read('tel-1')).status).toBe(200);
                 clock += 1;
                 expect((await phone.read('tel-1')).status).toBe(404);
                 expect(
-                    (await pc.answer('tel-1', { result: { kind: 'control' } }))
-                        .status
+                    (await pc.answer('tel-1', { result: { kind: 'control' } })).status
                 ).toBe(404);
             });
         }));
@@ -226,22 +182,14 @@ describe('the TV from the phone, through the PC (C249 b — the server keeps the
                 await phone.ask({ id: 'tel-1', kind: 'discover' });
                 expect((await phone.take()).status).toBe(403);
                 expect(
-                    (
-                        await phone.answer('tel-1', {
-                            result: { kind: 'control' },
-                        })
-                    ).status
+                    (await phone.answer('tel-1', { result: { kind: 'control' } })).status
                 ).toBe(403);
-                expect((await phone.tell({ status: playing })).status).toBe(
-                    403
-                );
+                expect((await phone.tell({ status: playing })).status).toBe(403);
                 // Still waiting for the PC: the phone took nothing.
                 expect(await (await phone.read('tel-1')).json()).toEqual({
                     state: 'pending',
                 });
-                expect(await (await phone.status()).json()).toEqual({
-                    status: null,
-                });
+                expect(await (await phone.status()).json()).toEqual({ status: null });
             });
         }));
 
@@ -258,19 +206,10 @@ describe('the TV from the phone, through the PC (C249 b — the server keeps the
                     status: playing,
                 });
                 expect((await pc.tell({ status: null })).status).toBe(200);
-                expect(await (await phone.status()).json()).toEqual({
-                    status: null,
-                });
-                for (const body of [
-                    {},
-                    { status: 'playing' },
-                    { status: {} },
-                    { status: { state: 3 } },
-                ])
+                expect(await (await phone.status()).json()).toEqual({ status: null });
+                for (const body of [{}, { status: 'playing' }, { status: {} }, { status: { state: 3 } }])
                     expect((await pc.tell(body)).status).toBe(400);
-                expect(await (await phone.status()).json()).toEqual({
-                    status: null,
-                });
+                expect(await (await phone.status()).json()).toEqual({ status: null });
             });
         }));
 
@@ -284,54 +223,22 @@ describe('the TV from the phone, through the PC (C249 b — the server keeps the
                     {},
                     { id: 'a b', kind: 'discover' },
                     { id: 'x', kind: 'launch' },
-                    {
-                        id: 'x',
-                        kind: 'start',
-                        start: {
-                            deviceId: 'tv-1',
-                            queue: [{ url: 'file:///C:/x', title: 'x' }],
-                        },
-                    },
+                    { id: 'x', kind: 'start', start: { deviceId: 'tv-1', queue: [{ url: 'file:///C:/x', title: 'x' }] } },
                 ])
                     expect((await phone.ask(body)).status).toBe(400);
-                expect(
-                    (await phone.ask({ id: 'same', kind: 'discover' })).status
-                ).toBe(202);
-                expect(
-                    (await phone.ask({ id: 'same', kind: 'discover' })).status
-                ).toBe(409);
+                expect((await phone.ask({ id: 'same', kind: 'discover' })).status).toBe(202);
+                expect((await phone.ask({ id: 'same', kind: 'discover' })).status).toBe(409);
                 for (let n = 1; n < AURORA_TV_MAX_REQUESTS; n++)
-                    expect(
-                        (await phone.ask({ id: `r${n}`, kind: 'discover' }))
-                            .status
-                    ).toBe(202);
-                expect(
-                    (await phone.ask({ id: 'one-more', kind: 'discover' }))
-                        .status
-                ).toBe(429);
+                    expect((await phone.ask({ id: `r${n}`, kind: 'discover' })).status).toBe(202);
+                expect((await phone.ask({ id: 'one-more', kind: 'discover' })).status).toBe(429);
                 // Run-out requests free their room.
                 clock += AURORA_TV_PENDING_TTL_MS;
-                expect(
-                    (await phone.ask({ id: 'one-more', kind: 'discover' }))
-                        .status
-                ).toBe(202);
+                expect((await phone.ask({ id: 'one-more', kind: 'discover' })).status).toBe(202);
                 // The PC's answer must say what it is.
                 await pc.take();
-                for (const body of [
-                    {},
-                    { result: 'ok' },
-                    { result: { kind: 'launch' } },
-                ])
-                    expect((await pc.answer('one-more', body)).status).toBe(
-                        400
-                    );
-                expect(
-                    (
-                        await pc.answer('unknown', {
-                            result: { kind: 'control' },
-                        })
-                    ).status
-                ).toBe(404);
+                for (const body of [{}, { result: 'ok' }, { result: { kind: 'launch' } }])
+                    expect((await pc.answer('one-more', body)).status).toBe(400);
+                expect((await pc.answer('unknown', { result: { kind: 'control' } })).status).toBe(404);
                 expect((await phone.read('a%20b')).status).toBe(404);
             });
         }));
@@ -350,33 +257,16 @@ describe('the TV from the phone, through the PC (C249 b — the server keeps the
                 const ask = (headers: Record<string, string>) =>
                     fetch(`${url}${AURORA_TV_REQUESTS_PATH}`, {
                         method: 'POST',
-                        headers: {
-                            'content-type': 'application/json',
-                            ...headers,
-                        },
+                        headers: { 'content-type': 'application/json', ...headers },
                         body: JSON.stringify({ id: 'tel-1', kind: 'discover' }),
                     });
+                expect((await ask({ 'x-iptvnator-instance-id': id })).status).toBe(401);
                 expect(
-                    (await ask({ 'x-iptvnator-instance-id': id })).status
-                ).toBe(401);
-                expect(
-                    (
-                        await ask({
-                            authorization: 'Bearer test-token',
-                            'x-iptvnator-instance-id': 'another',
-                        })
-                    ).status
+                    (await ask({ authorization: 'Bearer test-token', 'x-iptvnator-instance-id': 'another' })).status
                 ).toBe(409);
+                expect((await ask({ authorization: 'Bearer test-token' })).status).toBe(409);
                 expect(
-                    (await ask({ authorization: 'Bearer test-token' })).status
-                ).toBe(409);
-                expect(
-                    (
-                        await ask({
-                            authorization: 'Bearer test-token',
-                            'x-iptvnator-instance-id': id,
-                        })
-                    ).status
+                    (await ask({ authorization: 'Bearer test-token', 'x-iptvnator-instance-id': id })).status
                 ).toBe(202);
             });
         }));

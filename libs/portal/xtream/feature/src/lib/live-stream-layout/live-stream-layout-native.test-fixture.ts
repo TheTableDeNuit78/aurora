@@ -30,8 +30,6 @@ import { AccountFullCheckService } from '../account-full/account-full-check.serv
 import { LiveSessionStarts } from './live-session-failures';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
-import { eachRowItsLine } from './live-lines.test-fixture';
-import { replayForms } from './replay-forms.spec-data';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import {
     playlist,
@@ -120,9 +118,6 @@ export function setupLiveStreamLayoutNativeFixture() {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
-        liveVersionRows: (): unknown[] =>
-            xtreamStore.selectItemsFromSelectedCategory(),
-        liveLines: jest.fn(() => eachRowItsLine()),
     };
 
     beforeEach(async () => {
@@ -200,8 +195,8 @@ export function setupLiveStreamLayoutNativeFixture() {
                     provide: XtreamUrlService,
                     useValue: {
                         constructAutoLiveTsUrl: jest.fn(() => undefined),
-                        startCatchup: jest.fn(async () =>
-                            replayForms(['https://example.com/timeshift.ts'])
+                        resolveCatchupUrl: jest.fn(
+                            async () => 'https://example.com/timeshift.ts'
                         ),
                     },
                 },

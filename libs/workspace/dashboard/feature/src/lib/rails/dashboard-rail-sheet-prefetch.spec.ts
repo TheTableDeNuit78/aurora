@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-    getRecentItemNavigation,
     PORTAL_SHEET_PREFETCH,
     type PortalSheetTarget,
 } from '@iptvnator/portal/shared/util';
@@ -49,17 +48,6 @@ describe('DashboardRailComponent — sheets asked ahead (C145 d2)', () => {
             contentType,
             link,
         }) as DashboardRailCard;
-
-    const resumed = getRecentItemNavigation({
-        id: 81,
-        title: 'resumed',
-        type: 'movie',
-        playlist_id: 'p3',
-        category_id: 12,
-        xtream_id: 99,
-        source: 'xtream',
-        viewed_at: '2026-03-01T00:00:00.000Z',
-    });
 
     const render = async (provided: boolean) => {
         const asked: [PortalSheetTarget, boolean][] = [];
@@ -113,8 +101,6 @@ describe('DashboardRailComponent — sheets asked ahead (C145 d2)', () => {
                 '5',
                 '9',
             ]),
-            // « À reprendre »: its link names no film, its state does.
-            { ...card('resumed', 'movie', resumed.link), state: resumed.state },
         ]);
         fixture.detectChanges();
         const links = [
@@ -135,7 +121,7 @@ describe('DashboardRailComponent — sheets asked ahead (C145 d2)', () => {
     it("asks a film's or series' sheet with its card's playlist after 0.15 s of hover, at once when pressed", async () => {
         jest.useFakeTimers();
         const { asked, links } = await render(true);
-        expect(links).toHaveLength(4);
+        expect(links).toHaveLength(3);
 
         links[0].dispatchEvent(new Event('pointerenter'));
         jest.advanceTimersByTime(149);
@@ -151,12 +137,6 @@ describe('DashboardRailComponent — sheets asked ahead (C145 d2)', () => {
         press(links[1]);
         expect(asked[1]).toEqual([
             { kind: 'series', id: '7', categoryId: '8', playlistId: 'p2' },
-            true,
-        ]);
-
-        press(links[3]);
-        expect(asked[2]).toEqual([
-            { kind: 'vod', id: 99, categoryId: '12', playlistId: 'p3' },
             true,
         ]);
     });

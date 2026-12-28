@@ -231,30 +231,3 @@ test('the shipped ceilings of the background work: tight on their own measure, a
             key
         );
 });
-
-const SHIPPED_CLICK = JSON.parse(
-    readFileSync(
-        new URL('./refresh-click-ceilings-f3.json', import.meta.url),
-        'utf8'
-    )
-);
-
-test('the shipped ceilings of the click: tight on their own measure, and the way before falls on them', () => {
-    for (const { maxMs, mediane, mesure_du } of [
-        SHIPPED_CLICK.clic,
-        SHIPPED_CLICK.temoin,
-    ]) {
-        assert.ok(maxMs > mediane);
-        // A sixth over the measure, 20 ms at least: a ceiling raised without a new measure falls here.
-        assert.ok(maxMs <= Math.ceil(mediane + Math.max(20, mediane / 6)) + 1);
-        assert.match(mesure_du, /\d+ déc\. 2026/);
-    }
-    const { clic, temoin } = SHIPPED_CLICK;
-    assert.ok(clic.avant_mesure > 2 * clic.maxMs);
-    const judged = (during) =>
-        judgeClickDuringRefresh(
-            { during: same(during), alone: same(temoin.mediane) },
-            SHIPPED_CLICK
-        ).code;
-    assert.deepEqual([judged(clic.mediane), judged(clic.avant_mesure)], [0, 1]);
-});

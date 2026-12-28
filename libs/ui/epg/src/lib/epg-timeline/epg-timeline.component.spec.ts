@@ -1,11 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { By } from '@angular/platform-browser';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, NEVER, of } from 'rxjs';
-import { EpgTimelineTrackComponent } from './epg-timeline-track.component';
 import { EpgTimelineComponent } from './epg-timeline.component';
 import { TimelineBlock } from './epg-timeline.utils';
 import { TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN } from './epg-timeline.utils';
@@ -190,12 +188,9 @@ describe('EpgTimelineComponent', () => {
         expect(component.canCatchUp(past as TimelineBlock)).toBe(false);
     });
 
-    it('emits a timeshift activation when a catch-up block is clicked, told before as the button goes down on it', () => {
-        const earlier = programAt(-180, 60, 'Earlier');
+    it('emits a timeshift activation when a catch-up block is clicked', () => {
         setInputs({
-            programs: [earlier],
-            // Drawn: just after midnight, it is on the day before.
-            selectedDate: localDateKey(earlier.start),
+            programs: [programAt(-180, 60, 'Earlier')],
             archivePlaybackAvailable: true,
             archiveDownloadAvailable: true,
             archiveDays: 7,
@@ -207,42 +202,17 @@ describe('EpgTimelineComponent', () => {
 
         component.onBlockClick(past as TimelineBlock);
         expect(events).toEqual(['timeshift']);
-
-        // 5-EMISSION-PASSEE-DEMARRE-F5: what the click plays, asked before.
-        fixture.detectChanges();
-        const track: EpgTimelineTrackComponent = fixture.debugElement.query(
-            By.directive(EpgTimelineTrackComponent)
-        ).componentInstance;
-        const told: unknown[] = [];
-        component.programPressed.subscribe((press) => told.push(press));
-        const press = {
-            event: new MouseEvent('pointerdown') as PointerEvent,
-            block: past as TimelineBlock,
-        };
-        track.blockPress.emit(press);
-        expect(told).toEqual([{ event: press.event, program: earlier }]);
-        setInputs({ archivePlaybackAvailable: false });
-        track.blockPress.emit(press);
-        expect(told).toHaveLength(1);
     });
 
-    it('emits returnToLive when the on-now block, or its button, is clicked', () => {
-        setInputs({
-            programs: [programAt(-30, 60, 'Live')],
-            isLivePlayback: false,
-        });
+    it('emits returnToLive when the on-now block is clicked', () => {
+        setInputs({ programs: [programAt(-30, 60, 'Live')] });
         const now = component.blocks().find((b) => b.when === 'now');
         expect(now).toBeDefined();
-        let returned = 0;
-        component.returnToLive.subscribe(() => returned++);
+        let returned = false;
+        component.returnToLive.subscribe(() => (returned = true));
 
         component.onBlockClick(now as TimelineBlock);
-        expect(returned).toBe(1);
-
-        // Direct asks for the channel as the button goes down on it.
-        fixture.detectChanges();
-        fixture.nativeElement.querySelector('[data-return-to-live]').click();
-        expect(returned).toBe(2);
+        expect(returned).toBe(true);
     });
 
     it.each(['copy-catchup-url', 'download-catchup'])(

@@ -1,4 +1,3 @@
-import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
     PlaybackDiagnosticCode,
@@ -129,16 +128,11 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
                 isLive,
             });
 
-            expect(mpegTsCreatePlayer).toHaveBeenCalledWith(
-                {
-                    type: 'mpegts',
-                    isLive,
-                    url: 'https://example.test/raw.ts',
-                },
-                // 5-TS-DEMANDE-DES-LE-DEPART-F5: asked for at once, not once
-                // the page is drawn and the element's media source open.
-                { deferLoadAfterSourceOpen: false }
-            );
+            expect(mpegTsCreatePlayer).toHaveBeenCalledWith({
+                type: 'mpegts',
+                isLive,
+                url: 'https://example.test/raw.ts',
+            });
         }
     );
 
@@ -187,8 +181,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(JSON.stringify(issues)).not.toContain(secret);
     });
 
-    it('owns one MPEG-TS source between media attachment and loading', async () => {
-        const { TsAhead } = await import('../web-video-support/ts-ahead');
+    it('owns one MPEG-TS source between media attachment and loading', () => {
         mpegTsIsSupported.mockReturnValue(true);
         const { component } = renderSharedControls(
             HtmlVideoPlayerComponent,
@@ -197,21 +190,11 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         );
         const setSource = observeBridgeSourceBinding(component);
         lifecycle.length = 0;
-        // What a press asked for already (5-EMISSION-PASSEE-DEMARRE-F5).
-        const ahead = jest.spyOn(TestBed.inject(TsAhead), 'load');
 
         component.playChannel({
             ...TEST_CHANNEL,
             url: 'https://example.test/raw.ts',
         });
-        // Its first bytes name an old picture (DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6).
-        expect(ahead.mock.calls).toEqual([
-            [
-                'https://example.test/raw.ts',
-                mpegTsInstances[0],
-                expect.any(Function),
-            ],
-        ]);
 
         const internals = readHtmlPlayerInternals(component);
         expect(setSource).toHaveBeenCalledTimes(1);
@@ -229,14 +212,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(lifecycle.indexOf('bridge:mpegts')).toBeLessThan(
             lifecycle.indexOf('mpegts:load')
         );
-
-        // Gone: a press may ask for a programme again.
-        const closes = jest.spyOn(TestBed.inject(TsAhead), 'closes');
-        component.playChannel({
-            ...TEST_CHANNEL,
-            url: 'https://example.test/movie.mp4',
-        });
-        expect(closes.mock.calls).toEqual([[mpegTsInstances[0]]]);
     });
 
     it('owns one Shaka source for DASH (.mpd) streams', () => {
@@ -354,8 +329,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         const offsBeforeDestroy = lifecycle
             .slice(0, destroyIndex)
             .filter((event) => event.startsWith('off:'));
-        // 10 of the player, plus the fatal-error recovery's two (H26-5-1).
-        expect(offsBeforeDestroy).toHaveLength(12);
+        // 10 of the player, plus the fatal-error recovery's (H26-5-1).
+        expect(offsBeforeDestroy).toHaveLength(11);
         expect(offsBeforeDestroy).toContain('off:hlsFragBuffered');
         const internals = readHtmlPlayerInternals(component);
         expect(setSource).toHaveBeenCalledTimes(1);
@@ -365,7 +340,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(internals.mpegTs.player).toBeNull();
         expect(hlsInstances).toHaveLength(1);
         expect(mpegTsInstances).toHaveLength(0);
-        expect(hls.off).toHaveBeenCalledTimes(12);
+        expect(hls.off).toHaveBeenCalledTimes(11);
         expect(adapter.state().audioTracks).toEqual([]);
         expect(adapter.state().subtitleTracks).toEqual([]);
     });
@@ -463,50 +438,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             expect(hlsInstances[0].config).not.toHaveProperty('workerPath');
             expect(ended()).toEqual([1, 0]);
             expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
-        });
-
-        it('takes the list asked as the button went down, asked only while this player is there (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
-            const { HlsListAhead } =
-                await import('../web-video-support/hls-list-ahead');
-            const asked: string[] = [];
-            class UsualLoader {
-                load = ({ url }: { url: string }) => asked.push(url);
-                destroy = () => undefined;
-            }
-            jest.replaceProperty(MockHls, 'DefaultConfig', {
-                loader: UsualLoader,
-                manifestLoadPolicy: { default: { maxLoadTimeMs: 1 } },
-            } as never);
-            const next = other('second');
-            const press = ({ url } = next) => {
-                TestBed.inject(HlsListAhead).ask(url);
-                return asked.splice(0);
-            };
-
-            expect(press()).toEqual([]);
-            watch();
-            expect(press()).toEqual([next.url]);
-
-            watch(next);
-            const { pLoader } = hlsInstances[1].config as {
-                pLoader: new (config: object) => UsualLoader;
-            };
-            new pLoader(MockHls.DefaultConfig).load(next);
-            expect(asked).toEqual([]);
-
-            // A past programme plays, without hls.js: back to live is asked
-            // too (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5).
-            mpegTsIsSupported.mockReturnValue(true);
-            watch({
-                ...TEST_CHANNEL,
-                url: 'https://example.test/timeshift/1.ts',
-            });
-            expect(hlsInstances).toHaveLength(2);
-            expect(press()).toEqual([next.url]);
-
-            // Another one: the same would not be asked twice anyway.
-            close();
-            expect(press(other('third'))).toEqual([]);
         });
     });
 
@@ -617,7 +548,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             const firstPiece = {
                 progressive: true,
                 startOnSegmentBoundary: true,
-                startFragPrefetch: true,
             };
             expect(hls.config).toMatchObject(firstPiece);
 
@@ -628,7 +558,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             hls.emit(MockHls.Events.FRAG_LOADED, loaded(4));
             expect(hls.config).toMatchObject({
                 progressive: false,
-                startFragPrefetch: false,
                 loader: MockHls.DefaultConfig.loader,
             });
         });

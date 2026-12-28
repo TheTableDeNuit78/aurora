@@ -1,16 +1,18 @@
 import type { Page } from '@playwright/test';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'path';
 import {
     addXtreamPortal,
     closeElectronApp,
     expect,
     launchElectronApp,
+    type LaunchedElectronApp,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
+    workspaceRoot,
 } from './electron-test-fixtures';
-import { sql } from './support/app-database';
 import { startSlowXtreamPortal } from './support/slow-xtream-portal';
 import { openActiveAccount } from './support/open-active-account';
 
@@ -36,6 +38,34 @@ const ACCOUNT = { username: 'marketing', password: 'marketing' };
 const DETAIL_DELAY_MS = 6_000;
 const SOONER_MS = 3_000;
 const FILL_KEY = 'xtream-series-backdrop-fill:';
+
+/** One statement on the app's database, beside its worker (WAL). */
+async function sql(
+    app: LaunchedElectronApp,
+    dataDir: string,
+    statement: string
+): Promise<unknown> {
+    return app.electronApp.evaluate(
+        (_electron, { file, dependency, statement }) => {
+            const Database = process
+                    .getBuiltinModule('module')
+                    .createRequire(dependency)(dependency),
+                db = new Database(file);
+            try {
+                return db.prepare(statement).reader
+                    ? db.prepare(statement).all()
+                    : db.prepare(statement).run();
+            } finally {
+                db.close();
+            }
+        },
+        {
+            file: join(dataDir, 'databases/iptvnator.db'),
+            dependency: join(workspaceRoot, 'node_modules/better-sqlite3'),
+            statement,
+        }
+    );
+}
 
 /** The first non-empty backdrop a list item names, as the import keeps it. */
 function firstBackdrop(value: unknown): string | undefined {

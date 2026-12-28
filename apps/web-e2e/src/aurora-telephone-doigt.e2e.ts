@@ -25,16 +25,13 @@ import {
  * `text-size-adjust`, le même calcul dans Chromium (`font_builder.cc`,
  * `style_builder_converter.cc`) : le texte et ses lignes, jamais les cadres.
  * Ne compte que ce que cette taille abîme : un mot coupé, deux textes l'un sur
- * l'autre, un bouton hors de l'écran, un bouton qui finit par « … », un rond de
- * la fiche plus bas que ses voisins.
+ * l'autre, un bouton hors de l'écran, un bouton qui finit par « … ».
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
  */
 
 const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
-/** Un compte dont une chaîne a deux versions : le bouton « FHD » (idée 44). */
-const VERSIONS = { username: 'versions', password: 'versions' };
 const DEBOUT = { width: 390, height: 844 };
 const GROS = 130;
 const CHARGE = { timeout: 20_000 };
@@ -240,29 +237,6 @@ async function abime(page: Page): Promise<string[]> {
                     `le bouton ${e.getAttribute('data-test-id') ?? nom(e)} : ${coupe}`
                 );
         }
-        // Un nom sur deux lignes ne descend pas les ronds de sa rangée.
-        for (const rangee of document.querySelectorAll(
-            '.action-buttons, .season-actions'
-        )) {
-            const ronds = [
-                ...rangee.querySelectorAll(
-                    '.play-btn--secondary mat-icon, .more-trigger:not(.more-trigger--labelled) mat-icon'
-                ),
-            ]
-                .filter(visible)
-                .map((e) => ({ e, haut: e.getBoundingClientRect().top }));
-            for (const { e, haut } of ronds) {
-                const plusBas = Math.max(
-                    ...ronds
-                        .map((autre) => haut - autre.haut)
-                        .filter((n) => n < 46)
-                );
-                if (plusBas > 1)
-                    dit.add(
-                        `le rond de « ${e.closest('button')?.textContent?.trim()} » : ${Math.round(plusBas)} points plus bas que ses voisins`
-                    );
-            }
-        }
         // Le mot d'aide d'un champ vide : sa copie, large comme ses mots.
         for (const e of document.querySelectorAll('input')) {
             if (e.value || !e.placeholder || !visible(e)) continue;
@@ -401,29 +375,6 @@ async function preparer(
     return base;
 }
 
-/**
- * Le faux fournisseur n'a aucune bande-annonce : ses fiches en reçoivent une,
- * et leur rangée le bouton au nom le plus long. Après interceptXtreamRequests.
- */
-async function avecBandeAnnonce(page: Page): Promise<void> {
-    await page.route('**/localhost:3000/xtream**', async (route) => {
-        const demande = new URL(route.request().url());
-        const action = demande.searchParams.get('action') ?? '';
-        if (!/^get_(vod|series)_info$/.test(action)) return route.fallback();
-        const vers = new URL(`${MOCK_SERVER}/xtream`);
-        demande.searchParams.forEach((valeur, cle) => {
-            if (cle !== 'targetId') vers.searchParams.set(cle, valeur);
-        });
-        const response = await route.fetch({ url: vers.toString() });
-        const corps = await response.json();
-        corps.payload.info = {
-            ...corps.payload.info,
-            youtube_trailer: 'dQw4w9WgXcQ',
-        };
-        return route.fulfill({ response, json: corps });
-    });
-}
-
 /** L'écran ouvert, et ce qu'il attend là. */
 async function ouvrir(page: Page, ou: string, quoi: string): Promise<void> {
     await page.goto(ou);
@@ -456,7 +407,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
     test('l’Accueil, le catalogue et une fiche', async ({ page, request }) => {
         test.setTimeout(180_000);
         const base = await preparer(page, request);
-        await avecBandeAnnonce(page);
         const catalogue = (nom: string, liste: string): Ecran[] => [
             [
                 nom,
@@ -473,11 +423,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
                     await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
                     await expect(
                         page.locator('.details__title').first()
-                    ).toBeVisible(CHARGE);
-                    await expect(
-                        page.locator(
-                            '[data-testid="vod-trailer"], [data-testid="series-trailer"]'
-                        )
                     ).toBeVisible(CHARGE);
                 },
             ],
@@ -567,25 +512,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
                     await expect(
                         page.locator('app-playlist-info')
                     ).toBeVisible();
-                },
-            ],
-            [
-                'Direct, une chaîne à deux versions',
-                async () => {
-                    // En dernier : ce second compte ajouterait ses onglets à
-                    // l'Historique et aux Favoris.
-                    await addXtreamPortal(page, VERSIONS);
-                    const lui = page.url().replace(/\/vod.*$/, '');
-                    await ouvrir(page, `${lui}/live`, '.channel-version');
-                },
-            ],
-            [
-                'Direct, le menu des versions',
-                async () => {
-                    await page.locator('.channel-version').first().tap();
-                    await expect(
-                        page.getByTestId('live-version-option')
-                    ).toHaveText([/^\s*FHD\b/, /^\s*HD\b/]);
                 },
             ],
         ]);

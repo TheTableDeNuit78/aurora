@@ -28,13 +28,7 @@ type DownloadFileAvailabilityProbe = (
     filePath: string
 ) => Promise<DownloadFileAvailabilityProbeResult>;
 
-/**
- * Two at once, whatever the length of the list: Node has four threads for every
- * disk and for the names of the servers. Four films asked of a disk asleep took
- * them all, and no provider answered until it woke
- * (5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4).
- */
-const DEFAULT_MAX_CONCURRENT_FILE_PROBES = 2;
+const DEFAULT_MAX_CONCURRENT_FILE_PROBES = 4;
 const DEFAULT_FILE_PROBE_TIMEOUT_MS = 1_000;
 /** What a list waits for the disk, before it goes with what is known. */
 const LIST_PROBE_TIMEOUT_MS = 200;

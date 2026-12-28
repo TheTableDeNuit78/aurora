@@ -11,7 +11,6 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
-    FailedUntilBack,
     formatByteAmount,
     injectTranslationTick,
     type DownloadItem,
@@ -107,7 +106,7 @@ export class DownloadLibraryListComponent {
     readonly selected = model<ReadonlySet<string>>(new Set());
     protected readonly columns = COLUMNS;
     protected readonly kindLabels = KIND_LABELS;
-    private readonly failedArtwork = new FailedUntilBack();
+    protected readonly failedArtwork = signal<ReadonlySet<string>>(new Set());
 
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();
@@ -234,11 +233,11 @@ export class DownloadLibraryListComponent {
     }
 
     protected artwork(entity: DownloadLibraryEntity): string | undefined {
-        return libraryArtwork(entity, this.failedArtwork.now());
+        return libraryArtwork(entity, this.failedArtwork());
     }
 
     protected markArtworkFailed(url: string): void {
-        this.failedArtwork.add(url);
+        this.failedArtwork.update((failed) => new Set(failed).add(url));
     }
 
     /** « 1 h 52 » for a film whose length is known, as in the mock-up. */

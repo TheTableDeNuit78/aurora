@@ -5,7 +5,7 @@ import {
     type PreloadPerformanceMarker,
     type PreloadPerformanceMethod,
     type PreloadPerformancePhase,
-} from '@iptvnator/shared/interfaces/preload-performance-marker';
+} from '@iptvnator/shared/interfaces';
 
 const MAX_IDENTIFIER_LENGTH = 128;
 const SAFE_IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
