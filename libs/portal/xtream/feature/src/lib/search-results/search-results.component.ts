@@ -388,13 +388,10 @@ export class SearchResultsComponent implements AfterViewInit {
         () => this.xtreamStore.isSearching() || this.waitsForCatalog()
     );
 
-    /** The search running is the one the titles on screen already answer. */
-    private readonly completesAnswer = signal(false);
     /** The last answer stays on screen while the next one is read. */
     private readonly heldAnswer = injectHeldAnswer(
         this.xtreamStore,
-        this.waitsForCatalog,
-        this.completesAnswer
+        this.waitsForCatalog
     );
     /** The term the screen answers (`searchTerm` is the one asked). */
     readonly shownTerm = this.heldAnswer.term;
@@ -583,7 +580,7 @@ export class SearchResultsComponent implements AfterViewInit {
                     ) {
                         this.xtreamStore.forgetSearchAnswer();
                     }
-                    this.executeSearch(this.isAnswered(term));
+                    this.executeSearch();
                 } else if (termChanged) {
                     this.clearResultsOnly();
                 }
@@ -733,17 +730,7 @@ export class SearchResultsComponent implements AfterViewInit {
         this.xtreamStore.setSelectedContentType('vod');
     }
 
-    /** The titles on screen answer this very term, and none is searched. */
-    private isAnswered(term: string): boolean {
-        return (
-            !this.xtreamStore.isSearching() &&
-            this.xtreamStore.searchResultsTerm() === term &&
-            this.shownSearchResults().length > 0
-        );
-    }
-
-    executeSearch(completesAnswer = false) {
-        this.completesAnswer.set(completesAnswer);
+    executeSearch() {
         const filters = this.filters();
         const types = Object.entries(filters)
             .filter(([, enabled]) => enabled)

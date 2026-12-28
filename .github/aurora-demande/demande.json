@@ -1,26 +1,57 @@
 {
- "source": "388f3657a4716320ce1555db62d7a5166059c60a",
+ "source": "cdd5b8067070291d3437c72e5bd09edda419177b",
  "lots": [
   "commit",
-  "search-results-slots.spec.ts",
-  "e2e.json"
+  "player-controls.look.spec.ts",
+  "player-controls.palette.spec.ts",
+  "player-controls.component.subtitle-settings.spec.ts",
+  "player-settings-panel.a11y.spec.ts",
+  "ecran.json"
  ],
- "base": "76972f4b8a300233a5781254de9afca7c6b11900",
+ "base": "d29cd477448531dfd2c7bc2a29741b33d193bc85",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "machine": 1
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "gros-Le-lecteur-ses-réglages.png"
+   ]
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "ligne-coupee",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "nom": "L'ANCIEN CODE : « Charger un fichier de sous-titres… » finit par « … » à 130 %",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+    "de": 354,
+    "a": 355
+   },
+   "captures": "avant",
+   "images": [
+    "gros-Le-lecteur-ses-réglages.png"
+   ]
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss"
+  ]
  }
 }

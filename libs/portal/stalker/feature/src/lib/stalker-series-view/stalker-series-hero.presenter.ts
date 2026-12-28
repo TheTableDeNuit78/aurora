@@ -22,7 +22,7 @@ import {
     createSeriesHeroState,
     DETAIL_SIMILAR_SOURCE,
     mergeSimilarRailItems,
-    type TrailerDialogData,
+    type SheetTrailer,
     TrailerDialogService,
     type SeriesHeroQuickStart,
     type SimilarRailItem,
@@ -183,19 +183,20 @@ export class StalkerSeriesHeroPresenter {
      * Pressed at once, nothing is prepared: the modal's own player starts by itself.
      */
     prepareTrailer(): void {
-        const trailer = this.trailer();
-        if (trailer) this.trailerDialog.prepare(trailer);
+        this.trailerDialog.prepare(this.trailer());
     }
 
+    /** The trailer, or YouTube's search for it. */
     openTrailer(): void {
-        const trailer = this.trailer();
-        if (trailer) this.trailerDialog.open(trailer);
+        this.trailerDialog.show(this.trailer());
     }
 
-    private trailer(): TrailerDialogData | null {
-        const embedUrl = this.trailerEmbedUrl();
-        if (!embedUrl) return null;
-        return { embedUrl, title: this.hero.title() };
+    private trailer(): SheetTrailer {
+        return {
+            embedUrl: this.trailerEmbedUrl(),
+            title: this.hero.title(),
+            year: this.hero.year(),
+        };
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

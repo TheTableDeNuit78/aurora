@@ -20,6 +20,8 @@ android {
 }
 
 dependencies {
+    // Skips.java, which tells each skip of a film: pure Java, tested there without a phone.
+    implementation project(':backend')
     // Strictly the version our decoder was built for: it links against the inside of Media3, and
     // another one could stop it while a film plays. Both change together (../decoders/README.md).
     implementation('androidx.media3:media3-exoplayer') { version { strictly '1.11.0' } }

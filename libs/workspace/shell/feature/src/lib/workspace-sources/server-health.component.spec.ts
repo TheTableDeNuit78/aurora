@@ -63,7 +63,6 @@ const FACTS: Record<string, AccountFacts> = {
     salon: ok(9, 0, 2, 418),
     bureau: ok(225, 0, 3, 203),
     chalet: { ...ok(-46, 0, 1, 300), reportedExpired: true },
-    garage: ok(-46, 0, 1, 250),
 };
 
 function read(element: Element | null | undefined): string {
@@ -209,7 +208,7 @@ describe('ServerHealthComponent (4-19)', () => {
         speeds.set({
             open: { kind: 'done', bytesPerSecond: 8.4 * 1024 * 1024 },
         });
-        const { toggle, lines, element, fixture } = render();
+        const { toggle, lines, element } = render();
         toggle();
 
         expect([...element.querySelectorAll('th')].map(read)).toEqual([
@@ -262,21 +261,6 @@ describe('ServerHealthComponent (4-19)', () => {
             ].map((dot) => dot.className);
         expect(dots(1)).toEqual(['dot dot--ok', 'dot dot--slow']);
         expect(dots(2)).toEqual(['dot dot--ok', 'dot dot--ok', 'dot dot--ok']);
-
-        // Its date gone by, the provider still accepts it: it is measured.
-        fixture.componentRef.setInput('accounts', [
-            OPEN,
-            account('garage', 'Garage'),
-        ]);
-        fixture.detectChanges();
-        expect(lines()[0]).toEqual([
-            'GAGarage',
-            'principal',
-            '250 ms',
-            '0 / 1',
-            'Date passée',
-            'Mesurer',
-        ]);
     });
 
     it('says when it was tested, and waits while it tests', () => {

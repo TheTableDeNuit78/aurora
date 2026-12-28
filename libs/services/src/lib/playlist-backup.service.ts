@@ -20,6 +20,21 @@ import { firstValueFrom } from 'rxjs';
 import { PlaylistsService } from './playlists.service';
 import { SettingsStore } from './settings-store.service';
 import { toXtreamBackupFavorite } from './xtream-favorite-backup';
+import {
+    backupPortalType,
+    m3uBackupEntry,
+    stalkerBackupEntry,
+    uniqueStrings,
+    xtreamBackupEntry,
+} from './playlist-backup-entries';
+import {
+    backupEntryFingerprint,
+    m3uRawFingerprint,
+    m3uUrlFingerprint,
+    normalizeUrlIdentity,
+    stalkerFingerprint,
+    xtreamFingerprint,
+} from './playlist-backup-fingerprint';
 import { DatabaseService } from './database-electron.service';
 import { VodSourcePinService } from './vod-source-pin.service';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
@@ -28,7 +43,6 @@ import { PwaXtreamBackupStateService } from './pwa-xtream-backup-state.service';
 import { XtreamPendingRestoreService } from './xtream-pending-restore.service';
 import { XtreamDeferredCatalogRestoreService } from './xtream-deferred-catalog-restore.service';
 import {
-    isM3uRecentlyViewedItem,
     normalizeXtreamPendingRestoreState,
     normalizeXtreamContentTypes,
     xtreamServerCandidates,
@@ -42,7 +56,6 @@ import {
     PLAYLIST_BACKUP_KIND,
     PLAYLIST_BACKUP_VERSION,
     StalkerPlaylistBackupEntry,
-    StalkerPortalItem,
     XtreamBackupCategoryType,
     XtreamBackupContentType,
     XtreamPlaylistBackupEntry,
@@ -59,6 +72,12 @@ export interface PlaylistBackupExportPayload {
     json: string;
     manifest: PlaylistBackupManifestV1;
 }
+
+// Of the account alone, for the phone, which reads Hugo's Firebase backup
+// into the same file (the mobile app, 4.2).
+export * from './playlist-backup-entries';
+export * from './playlist-backup-fingerprint';
+export { toXtreamBackupFavorite } from './xtream-favorite-backup';
 
 export interface PlaylistBackupImportSummary {
     imported: number;
@@ -93,7 +112,6 @@ export function backupFileDay(date: Date): string {
     )}`;
 }
 
-type PlaylistPortalType = 'm3u' | 'xtream' | 'stalker';
 export type BackupFavoriteRestorer = (
     sourceId: string,
     entry: PlaylistBackupEntry
@@ -212,7 +230,7 @@ export class PlaylistBackupService {
                 entry.title || entry.exportedId || entry.portalType;
 
             try {
-                const fingerprint = this.getEntryFingerprint(entry);
+                const fingerprint = backupEntryFingerprint(entry);
 
                 if (seenBackupFingerprints.has(fingerprint)) {
                     summary.skipped += 1;
@@ -313,7 +331,7 @@ export class PlaylistBackupService {
         playlist: Playlist,
         projectPositions?: BackupPositionProjector
     ): Promise<PlaylistBackupEntry> {
-        const portalType = this.getPlaylistPortalType(playlist);
+        const portalType = backupPortalType(playlist);
 
         switch (portalType) {
             case 'xtream':
@@ -332,85 +350,14 @@ export class PlaylistBackupService {
         const rawM3u = await firstValueFrom(
             this.playlistsService.getRawPlaylistById(playlist._id)
         );
-        const favorites = Array.isArray(playlist.favorites)
-            ? playlist.favorites.filter(
-                  (item): item is string =>
-                      typeof item === 'string' && item.trim().length > 0
-              )
-            : [];
-        const recentlyViewed = Array.isArray(playlist.recentlyViewed)
-            ? playlist.recentlyViewed.filter(isM3uRecentlyViewedItem)
-            : [];
-
-        return {
-            portalType: 'm3u',
-            exportedId: playlist._id,
-            title: playlist.title,
-            autoRefresh: Boolean(playlist.autoRefresh),
-            autoImportEpg: playlist.autoImportEpg !== false,
-            epgUrls: this.uniqueStrings(playlist.epgUrls ?? []),
-            manualEpgUrls: this.uniqueStrings(playlist.manualEpgUrls ?? []),
-            disabledEpgUrls: this.uniqueStrings(playlist.disabledEpgUrls ?? []),
-            position: playlist.position,
-            source: {
-                kind: this.resolveM3uSourceKind(playlist),
-                rawM3u,
-                ...(playlist.url ? { url: playlist.url } : {}),
-                ...(playlist.userAgent
-                    ? { userAgent: playlist.userAgent }
-                    : {}),
-                ...(playlist.referrer ? { referrer: playlist.referrer } : {}),
-                ...(playlist.origin ? { origin: playlist.origin } : {}),
-                ...(playlist.filePath
-                    ? { filePathHint: playlist.filePath }
-                    : {}),
-            },
-            userState: {
-                favorites: this.uniqueStrings(favorites),
-                recentlyViewed: recentlyViewed.map((item) => ({ ...item })),
-                hiddenGroupTitles: [
-                    ...new Set(
-                        Array.isArray(playlist.hiddenGroupTitles)
-                            ? playlist.hiddenGroupTitles
-                            : []
-                    ),
-                ],
-            },
-        };
+        return m3uBackupEntry(playlist, rawM3u);
     }
 
     private async buildXtreamEntry(
         playlist: Playlist,
         projectPositions?: BackupPositionProjector
     ): Promise<XtreamPlaylistBackupEntry> {
-        const entry: XtreamPlaylistBackupEntry = {
-            portalType: 'xtream',
-            ...(playlist.xtreamContentTypes === undefined
-                ? {}
-                : {
-                      xtreamContentTypes: normalizeXtreamContentTypes(
-                          playlist.xtreamContentTypes
-                      ),
-                  }),
-            exportedId: playlist._id,
-            title: playlist.title,
-            autoRefresh: Boolean(playlist.autoRefresh),
-            position: playlist.position,
-            connection: {
-                serverUrl: playlist.serverUrl ?? '',
-                username: playlist.username ?? '',
-                ...(playlist.password ? { password: playlist.password } : {}),
-                ...(playlist.backupServerUrls?.length
-                    ? { backupServerUrls: [...playlist.backupServerUrls] }
-                    : {}),
-            },
-            userState: {
-                hiddenCategories: [],
-                favorites: [],
-                recentlyViewed: [],
-                playbackPositions: [],
-            },
-        };
+        const entry = xtreamBackupEntry(playlist);
         const pending = this.pendingRestoreService.getOrThrow(playlist._id);
         if (pending) {
             const recovery = pending.preservePlaybackPositions
@@ -585,55 +532,14 @@ export class PlaylistBackupService {
         playlist: Playlist,
         projectPositions?: BackupPositionProjector
     ): Promise<StalkerPlaylistBackupEntry> {
-        const entry: StalkerPlaylistBackupEntry = {
-            portalType: 'stalker',
-            exportedId: playlist._id,
-            title: playlist.title,
-            autoRefresh: Boolean(playlist.autoRefresh),
-            position: playlist.position,
-            connection: {
-                portalUrl: playlist.portalUrl ?? playlist.url ?? '',
-                macAddress: playlist.macAddress ?? '',
-                ...(playlist.isFullStalkerPortal !== undefined
-                    ? {
-                          isFullStalkerPortal: playlist.isFullStalkerPortal,
-                      }
-                    : {}),
-                ...(playlist.username ? { username: playlist.username } : {}),
-                ...(playlist.password ? { password: playlist.password } : {}),
-                ...(playlist.userAgent
-                    ? { userAgent: playlist.userAgent }
-                    : {}),
-                ...(playlist.referrer ? { referrer: playlist.referrer } : {}),
-                ...(playlist.origin ? { origin: playlist.origin } : {}),
-                ...(playlist.stalkerSerialNumber
-                    ? { stalkerSerialNumber: playlist.stalkerSerialNumber }
-                    : {}),
-                ...(playlist.stalkerDeviceId1
-                    ? { stalkerDeviceId1: playlist.stalkerDeviceId1 }
-                    : {}),
-                ...(playlist.stalkerDeviceId2
-                    ? { stalkerDeviceId2: playlist.stalkerDeviceId2 }
-                    : {}),
-                ...(playlist.stalkerSignature1
-                    ? { stalkerSignature1: playlist.stalkerSignature1 }
-                    : {}),
-                ...(playlist.stalkerSignature2
-                    ? { stalkerSignature2: playlist.stalkerSignature2 }
-                    : {}),
-            },
-            userState: {
-                playbackPositions: this.runtime.supportsXtreamSqliteDataSource
-                    ? await this.playbackPositionService.getAllPlaybackPositionsOrThrow(
-                          playlist._id
-                      )
-                    : this.pwaXtream.getPlaybackPositions(playlist._id),
-                favorites: this.extractStalkerItems(playlist.favorites),
-                recentlyViewed: this.extractStalkerItems(
-                    playlist.recentlyViewed
-                ),
-            },
-        };
+        const entry = stalkerBackupEntry(
+            playlist,
+            this.runtime.supportsXtreamSqliteDataSource
+                ? await this.playbackPositionService.getAllPlaybackPositionsOrThrow(
+                      playlist._id
+                  )
+                : this.pwaXtream.getPlaybackPositions(playlist._id)
+        );
         return projectBackupPositions(entry, projectPositions);
     }
 
@@ -806,13 +712,13 @@ export class PlaylistBackupService {
         const map = new Map<string, Playlist>();
 
         for (const playlist of playlists) {
-            const portalType = this.getPlaylistPortalType(playlist);
+            const portalType = backupPortalType(playlist);
 
             if (portalType === 'm3u' && !playlist.url) {
                 const rawM3u = await firstValueFrom(
                     this.playlistsService.getRawPlaylistById(playlist._id)
                 );
-                map.set(this.buildM3uRawFingerprint(rawM3u), playlist);
+                map.set(m3uRawFingerprint(rawM3u), playlist);
                 continue;
             }
 
@@ -823,75 +729,29 @@ export class PlaylistBackupService {
     }
 
     private getPlaylistFingerprint(playlist: Playlist): string {
-        const portalType = this.getPlaylistPortalType(playlist);
+        const portalType = backupPortalType(playlist);
 
         switch (portalType) {
             case 'xtream':
-                return [
-                    'xtream',
-                    this.normalizeUrlIdentity(playlist.serverUrl ?? ''),
-                    this.normalizeIdentityValue(playlist.username ?? ''),
-                ].join('|');
+                return xtreamFingerprint(
+                    playlist.serverUrl ?? '',
+                    playlist.username ?? ''
+                );
             case 'stalker':
-                return [
-                    'stalker',
-                    this.normalizeUrlIdentity(
-                        playlist.portalUrl ?? playlist.url ?? ''
-                    ),
-                    this.normalizeIdentityValue(
-                        playlist.macAddress ?? '',
-                        true
-                    ),
-                ].join('|');
+                return stalkerFingerprint(
+                    playlist.portalUrl ?? playlist.url ?? '',
+                    playlist.macAddress ?? ''
+                );
             case 'm3u':
             default:
                 if (playlist.url) {
-                    return this.buildM3uUrlFingerprint(playlist.url);
+                    return m3uUrlFingerprint(playlist.url);
                 }
 
                 throw new PlaylistBackupError(
                     `Unable to fingerprint M3U playlist "${playlist.title}".`
                 );
         }
-    }
-
-    private getEntryFingerprint(entry: PlaylistBackupEntry): string {
-        switch (entry.portalType) {
-            case 'xtream':
-                return [
-                    'xtream',
-                    this.normalizeUrlIdentity(entry.connection.serverUrl),
-                    this.normalizeIdentityValue(entry.connection.username),
-                ].join('|');
-            case 'stalker':
-                return [
-                    'stalker',
-                    this.normalizeUrlIdentity(entry.connection.portalUrl),
-                    this.normalizeIdentityValue(
-                        entry.connection.macAddress,
-                        true
-                    ),
-                ].join('|');
-            case 'm3u':
-            default:
-                if (entry.source.url) {
-                    return this.buildM3uUrlFingerprint(entry.source.url);
-                }
-
-                return this.buildM3uRawFingerprint(entry.source.rawM3u);
-        }
-    }
-
-    private buildM3uUrlFingerprint(url: string): string {
-        return ['m3u', 'url', this.normalizeUrlIdentity(url)].join('|');
-    }
-
-    private buildM3uRawFingerprint(rawM3u: string): string {
-        return [
-            'm3u',
-            'raw',
-            this.hashString(this.canonicalizeM3u(rawM3u)),
-        ].join('|');
     }
 
     private resolveTargetPlaylistId(
@@ -988,7 +848,7 @@ export class PlaylistBackupService {
             lastUsage: existing?.lastUsage ?? now,
             autoRefresh: entry.autoRefresh,
             position: entry.position,
-            favorites: this.uniqueStrings(entry.userState.favorites),
+            favorites: uniqueStrings(entry.userState.favorites),
             recentlyViewed: entry.userState.recentlyViewed.map((item) =>
                 this.normalizeM3uRecentlyViewedItem(item)
             ),
@@ -1384,41 +1244,6 @@ export class PlaylistBackupService {
             }));
     }
 
-    private getPlaylistPortalType(playlist: Playlist): PlaylistPortalType {
-        if (playlist.serverUrl && playlist.username) {
-            return 'xtream';
-        }
-
-        if (playlist.macAddress && (playlist.portalUrl || playlist.url)) {
-            return 'stalker';
-        }
-
-        return 'm3u';
-    }
-
-    private resolveM3uSourceKind(playlist: Playlist): 'url' | 'file' | 'text' {
-        if (playlist.url) {
-            return 'url';
-        }
-
-        if (playlist.filePath) {
-            return 'file';
-        }
-
-        return 'text';
-    }
-
-    private extractStalkerItems(items: unknown): StalkerPortalItem[] {
-        if (!Array.isArray(items)) {
-            return [];
-        }
-
-        return items.filter(
-            (item): item is StalkerPortalItem =>
-                !!item && typeof item === 'object' && !Array.isArray(item)
-        );
-    }
-
     private normalizeM3uRecentlyViewedItem(
         item: M3uRecentlyViewedItem
     ): M3uRecentlyViewedItem {
@@ -1434,7 +1259,7 @@ export class PlaylistBackupService {
     }
 
     private normalizeSettingsUrls(urls: string[]): string[] {
-        return this.uniqueStrings(
+        return uniqueStrings(
             urls
                 .map((url) => String(url ?? '').trim())
                 .filter((url) => url.length > 0)
@@ -1445,7 +1270,7 @@ export class PlaylistBackupService {
         const merged = new Map<string, string>();
 
         for (const url of [...primary, ...secondary]) {
-            const normalized = this.normalizeUrlIdentity(url);
+            const normalized = normalizeUrlIdentity(url);
 
             if (!normalized || merged.has(normalized)) {
                 continue;
@@ -1455,64 +1280,6 @@ export class PlaylistBackupService {
         }
 
         return [...merged.values()];
-    }
-
-    private uniqueStrings(values: string[]): string[] {
-        const seen = new Set<string>();
-        const result: string[] = [];
-
-        for (const value of values) {
-            const normalized = value.trim();
-
-            if (!normalized || seen.has(normalized)) {
-                continue;
-            }
-
-            seen.add(normalized);
-            result.push(normalized);
-        }
-
-        return result;
-    }
-
-    private normalizeUrlIdentity(value: string): string {
-        const trimmed = value.trim();
-
-        if (!trimmed) {
-            return '';
-        }
-
-        try {
-            const url = new URL(trimmed);
-            const pathname =
-                url.pathname === '/'
-                    ? '/'
-                    : url.pathname.replace(/\/+$/, '') || '/';
-
-            return `${url.protocol.toLowerCase()}//${url.host.toLowerCase()}${pathname}${url.search}${url.hash}`;
-        } catch {
-            return trimmed.toLowerCase();
-        }
-    }
-
-    private normalizeIdentityValue(value: string, toLowerCase = false): string {
-        const trimmed = value.trim();
-        return toLowerCase ? trimmed.toLowerCase() : trimmed;
-    }
-
-    private canonicalizeM3u(rawM3u: string): string {
-        return rawM3u.replace(/\r\n?/g, '\n').trim();
-    }
-
-    private hashString(value: string): string {
-        let hash = 0x811c9dc5;
-
-        for (let index = 0; index < value.length; index += 1) {
-            hash ^= value.charCodeAt(index);
-            hash = Math.imul(hash, 0x01000193);
-        }
-
-        return (hash >>> 0).toString(16);
     }
 
     private getErrorMessage(error: unknown): string {

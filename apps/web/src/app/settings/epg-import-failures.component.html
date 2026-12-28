@@ -7,9 +7,8 @@
                 <li class="failure" data-test-id="epg-import-failure">
                     <mat-icon class="failure__icon" svgIcon="error" />
                     <div class="failure__text">
-                        @let source = displayUrl(item.url);
-                        <span class="failure__source" [title]="source">{{
-                            source
+                        <span class="failure__source" [title]="item.url">{{
+                            displayUrl(item.url)
                         }}</span>
                         <span
                             class="failure__cause"
