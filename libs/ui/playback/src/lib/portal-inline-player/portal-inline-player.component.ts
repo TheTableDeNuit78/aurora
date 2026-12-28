@@ -263,7 +263,7 @@ export class PortalInlinePlayerComponent {
                 seriesTitle: this.seriesTitle(),
                 seriesProviderName: this.seriesProviderName(),
                 metadata,
-                episodeOverview: this.episodePanel.playingOverview(),
+                episodeOverview: this.playingEpisodeOverview(),
                 overview: this.overview(),
                 year: this.year(),
             }),
@@ -342,6 +342,20 @@ export class PortalInlinePlayerComponent {
         seriesTitle: this.seriesTitle,
         seriesProviderName: this.seriesProviderName,
         fallbackTitle: this.title,
+    });
+    /** The playing episode's summary; a string, so a moving position
+     * does not rebuild the title. A loop, not `flatMap`: the web app
+     * compiles against es2018. */
+    private readonly playingEpisodeOverview = computed(() => {
+        for (const season of this.episodePanel.seasons()) {
+            const playing = season.episodes.find(
+                (episode) => episode.isPlaying
+            );
+            if (playing) {
+                return playing.overview ?? '';
+            }
+        }
+        return '';
     });
 
     /** The now-playing bar's Close button: back to browse, no navigation.

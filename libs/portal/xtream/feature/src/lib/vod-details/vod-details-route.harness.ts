@@ -14,7 +14,6 @@ import {
     XtreamVodDetails,
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
-import { FilmAhead } from '@iptvnator/ui/playback';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, EMPTY, of } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
@@ -154,14 +153,6 @@ export function silenceRouteLogging(): () => void {
     };
 }
 
-/** No film is asked ahead: jsdom loads none (`FilmAhead`). */
-export function provideFilmNotAsked(): Provider {
-    return {
-        provide: FilmAhead,
-        useValue: { prepare: jest.fn(), ask: jest.fn() },
-    };
-}
-
 export async function configureVodDetailsRouteTestBed(
     stubs: VodDetailsRouteStubs,
     /** A spec's own, e.g. the Electron runtime and its data source. */
@@ -172,7 +163,6 @@ export async function configureVodDetailsRouteTestBed(
         providers: [
             ...extraProviders,
             provideAccountFullHeld(),
-            provideFilmNotAsked(),
             provideSheetCountriesNotRead(),
             {
                 provide: ActivatedRoute,

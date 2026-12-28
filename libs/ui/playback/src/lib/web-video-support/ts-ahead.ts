@@ -40,12 +40,19 @@ export class TsAhead {
     private asked: TsAsked | null = null;
     private timer: ReturnType<typeof setTimeout> | undefined;
 
+    /**
+     * A `.ts` plays: a past programme, or a channel whose list was refused,
+     * which its player says to nobody.
+     */
+    get plays(): boolean {
+        return this.engines.size > 0;
+    }
+
     /** The button is down on the programme at `url`. */
     ask(url: string): void {
         if (!this.lists.playerThere || this.asked?.url === url) return;
-        // Two at once, on an account of one place, were never measured; and a
-        // channel whose list was refused plays its `.ts` without a word.
-        if (this.engines.size) return;
+        // Two at once, on an account of one place, were never measured.
+        if (this.plays) return;
         this.drop();
         const cut = new AbortController();
         const refused = (): null => {

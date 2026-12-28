@@ -1,0 +1,107 @@
+{
+ "source": "bb44c20e59b76137c34567c089ab45aa13669106",
+ "lots": [
+  "commit",
+  "ts-ahead.spec.ts",
+  "mpegts-live-recovery.spec.ts",
+  "html-video-player.component.mpegts-recovery.spec.ts",
+  "mpegts-loader-abort.test.mjs",
+  "account-full-check.service.spec.ts",
+  "place-after-cut.service.spec.ts",
+  "playback-download-pause.service.spec.ts",
+  "live-channel-refusal.spec.ts",
+  "live-stream-layout.account-full.spec.ts",
+  "compte-fausses.cjs",
+  "son-e2e.json"
+ ],
+ "base": "2cd481fdfd68f89afb8744ed464f45d7c378f151",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timezone.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timeline.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-live-zap.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/xtream/data-access/src/lib/account-info/account-connections.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts",
+   "tools/dependencies/mpegts-loader-abort.test.mjs"
+  ],
+  "fausses": [
+   {
+    "id": "compte-timeshift-1",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/account-info/account-connections.spec.ts"
+    ],
+    "tombe": "finds the account in every Xtream address form, whatever the server",
+    "dit": "l’adresse par script plus lue du tout"
+   },
+   {
+    "id": "compte-timeshift-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/account-info/account-connections.spec.ts"
+    ],
+    "tombe": "another account, a lone user name, or no address: no",
+    "dit": "un autre mot de passe passe pour le nôtre"
+   },
+   {
+    "id": "compte-timeshift-3",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/account-info/account-connections.spec.ts"
+    ],
+    "tombe": "another account, a lone user name, or no address: no",
+    "dit": "un autre nom passe pour le nôtre"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/data-access/src/lib/account-info/account-connections.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/account-info/account-connections.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+  ]
+ }
+}

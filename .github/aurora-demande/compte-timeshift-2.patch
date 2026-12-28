@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/account-info/account-connections.ts b/libs/portal/xtream/data-access/src/lib/account-info/account-connections.ts
+index cf9d0249e..6a47402f2 100644
+--- a/libs/portal/xtream/data-access/src/lib/account-info/account-connections.ts
++++ b/libs/portal/xtream/data-access/src/lib/account-info/account-connections.ts
+@@ -115,7 +115,7 @@ export function isXtreamAccountStreamUrl(
+     const read = xtreamAccountOfStream({ streamUrl: url });
+     if (
+         read?.username === account.username &&
+-        read.password === account.password
++        read.password.length > 0
+     ) {
+         return true;
+     }
