@@ -344,7 +344,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             TestBed.inject(ChannelTunedAgain).say(title);
             TestBed.tick();
             [0, 1, 2].forEach((positionSeconds) =>
-                playing(state, { positionSeconds, subtitlesEnabled: true })
+                playing(state, { positionSeconds, subtitlesEnabled: false })
             );
             return [...calls];
         };

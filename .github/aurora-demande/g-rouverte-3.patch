@@ -1,5 +1,5 @@
 diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
-index 23f601eac..a404e3a51 100644
+index 181171c35..673766903 100644
 --- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
 +++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
 @@ -225,7 +225,6 @@ export class ControlsTitleMemory {

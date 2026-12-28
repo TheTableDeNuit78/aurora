@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+index 181171c35..3c04e80f3 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+@@ -397,7 +397,7 @@ export class ControlsTitleMemory {
+             if (title?.subtitles === '') {
+                 // Even with none on: the settings' own may be on its way, and
+                 // told on a moment later (Android's player).
+-                commands.setSubtitleTrack(-1);
++                if (state.subtitlesEnabled) commands.setSubtitleTrack(-1);
+                 return true;
+             }
+             const kept = trackByLabel(state.subtitleTracks, title?.subtitles);

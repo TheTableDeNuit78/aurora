@@ -296,6 +296,8 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
     // back; unlocked, Android opens it on the same player, by the settings.
     it('asks Android again for the sound and the subtitle picked in a channel, once the phone is unlocked', () => {
         const page = globalThis as { AuroraPhone?: unknown };
+        const { lang } = document.documentElement;
+        document.documentElement.lang = 'fr';
         let last = { film: 0, order: 0 };
         const tell: jest.Mock = jest.fn((to, _name, details) => {
             if (to === 'engine') last = details;
@@ -332,8 +334,8 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
             fixture.nativeElement.classList.add('player-shell--phone');
             fixture.componentRef.setInput('channel', { ...TEST_CHANNEL, url });
             fixture.detectChanges();
-            /** Android has opened it: the tracks it is asked for. */
-            const read = () => {
+            /** Android says what it reads: the tracks it is asked for. */
+            const read = (captioned = false) => {
                 tell.mockClear();
                 says('engine', {
                     film: last.film,
@@ -349,33 +351,44 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
                     width: 0,
                     height: 0,
                     sounds: [track(1, 'fr', true), track(2, 'en')],
-                    captions: [track(3, 'fr')],
+                    captions: [{ ...track(3, 'fr', captioned), forced: true }],
                 });
                 fixture.detectChanges();
                 return tell.mock.calls
                     .filter(([, name]) => ['sound', 'caption'].includes(name))
                     .map(([, name, { id }]) => [name, id]);
             };
+            const unlocked = () => {
+                window.dispatchEvent(
+                    new CustomEvent('aurora:leave', {
+                        detail: {
+                            playing: [component.videoPlayer.nativeElement],
+                            waitUntil: jest.fn(),
+                        },
+                    })
+                );
+                says('back');
+                fixture.detectChanges();
+            };
             expect(read()).toEqual([]);
             const commands = controls?.titleMemory.controller().commands;
             commands?.setAudioTrack(2);
             commands?.setSubtitleTrack(3);
-
-            window.dispatchEvent(
-                new CustomEvent('aurora:leave', {
-                    detail: {
-                        playing: [component.videoPlayer.nativeElement],
-                        waitUntil: jest.fn(),
-                    },
-                })
-            );
-            says('back');
-            fixture.detectChanges();
+            unlocked();
             expect(read()).toEqual([
                 ['sound', 2],
                 ['caption', 3],
             ]);
+
+            // « None », where the settings show one: asked for as soon as
+            // there, Android says it is on one report later.
+            fixture.componentRef.setInput('showCaptions', true);
+            commands?.setSubtitleTrack(-1);
+            unlocked();
+            expect(read()).toContainEqual(['caption', 3]);
+            expect(read(true)).toContainEqual(['caption', -1]);
         } finally {
+            document.documentElement.lang = lang;
             delete page.AuroraPhone;
             forgetSoundlessFilms();
             localStorage.removeItem(TITLE_MEMORY_STORAGE_KEY);

@@ -395,9 +395,9 @@ export class ControlsTitleMemory {
                 return false;
             }
             if (title?.subtitles === '') {
-                if (state.subtitlesEnabled) {
-                    commands.setSubtitleTrack(-1);
-                }
+                // Even with none on: the settings' own may be on its way, and
+                // told on a moment later (Android's player).
+                commands.setSubtitleTrack(-1);
                 return true;
             }
             const kept = trackByLabel(state.subtitleTracks, title?.subtitles);

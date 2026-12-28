@@ -1,5 +1,5 @@
 {
- "source": "32c40ce029ae743c750581ad91ea89231f8d0eae",
+ "source": "2f3611934bb84cc8078efd0f65c3791757130381",
  "lots": [
   "commit",
   "fausses.cjs"
@@ -165,6 +165,22 @@
    },
    {
     "id": "g-rouverte-6",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts"
+    ],
+    "tombe": "once the phone is unlocked",
+    "dit": "« aucun » choisi, le sous-titre des Réglages revient"
+   },
+   {
+    "id": "g-rouverte-7",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
+    ],
+    "tombe": "each time its channel opens again on the same player",
+    "dit": "« aucun » gardé, et le moteur ne l’apprend pas"
+   },
+   {
+    "id": "g-rouverte-8",
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts"
     ],
