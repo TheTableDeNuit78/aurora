@@ -127,10 +127,18 @@ index f5190c0..0000000
 -    }
 -}
 diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-index c7c1746..3bac014 100644
+index 8ad46d5..3bac014 100644
 --- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
 +++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-@@ -18,7 +18,6 @@ import {
+@@ -3,7 +3,6 @@ import {
+     effect,
+     inject,
+     Injectable,
+-    Injector,
+     signal,
+     type Signal,
+ } from '@angular/core';
+@@ -19,7 +18,6 @@ import {
      StreamProbeService,
      VodSourcePinService,
  } from '@iptvnator/services';
@@ -138,19 +146,20 @@ index c7c1746..3bac014 100644
  import {
      vodMultiSourceMovieKey,
      vodMultiSourceSessionKey,
-@@ -106,7 +105,6 @@ export class VodMultiSourceHostService {
+@@ -107,7 +105,6 @@ export class VodMultiSourceHostService {
      private readonly resolver = inject(VodSourceResolverService);
      private readonly pins = inject(VodSourcePinService);
      private readonly probes = inject(StreamProbeService);
--    private readonly places = inject(FreePlaceService);
+-    private readonly injector = inject(Injector);
      private readonly probeCache = inject(VodSourceProbeCacheService);
      private readonly settingsStore = inject(SettingsStore);
  
-@@ -504,7 +502,6 @@ export class VodMultiSourceHostService {
+@@ -505,8 +502,6 @@ export class VodMultiSourceHostService {
                  controller: this.controller,
                  resolver: this.resolver,
                  probes: this.probes,
--                places: this.places,
+-                // Built at the first check: opening the sheet asks it nothing.
+-                places: this.injector.get(FreePlaceService),
                  isCurrent: (session) => session === this.sessionToken,
                  session: this.sessionToken,
                  publish: () => this.publish(),

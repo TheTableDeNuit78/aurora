@@ -1,5 +1,5 @@
 {
- "source": "30098ff73423d140f6b261158a3d01479106bae1",
+ "source": "5664720e094c3afceb135aaefd51b0c704d581e4",
  "lots": [
   "commit",
   "french-no-break-spaces.spec.ts",
@@ -289,7 +289,6 @@
    "libs/portal/xtream/feature/src/lib/account-full/account-others.service.ts",
    "libs/portal/xtream/feature/src/lib/account-full/free-place.service.ts",
    "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
    "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
    "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts",
    "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",

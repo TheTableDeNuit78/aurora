@@ -3,6 +3,7 @@ import {
     effect,
     inject,
     Injectable,
+    Injector,
     signal,
     type Signal,
 } from '@angular/core';
@@ -106,7 +107,7 @@ export class VodMultiSourceHostService {
     private readonly resolver = inject(VodSourceResolverService);
     private readonly pins = inject(VodSourcePinService);
     private readonly probes = inject(StreamProbeService);
-    private readonly places = inject(FreePlaceService);
+    private readonly injector = inject(Injector);
     private readonly probeCache = inject(VodSourceProbeCacheService);
     private readonly settingsStore = inject(SettingsStore);
 
@@ -504,7 +505,8 @@ export class VodMultiSourceHostService {
                 controller: this.controller,
                 resolver: this.resolver,
                 probes: this.probes,
-                places: this.places,
+                // Built at the first check: opening the sheet asks it nothing.
+                places: this.injector.get(FreePlaceService),
                 isCurrent: (session) => session === this.sessionToken,
                 session: this.sessionToken,
                 publish: () => this.publish(),

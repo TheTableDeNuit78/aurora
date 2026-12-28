@@ -19,7 +19,6 @@ import {
     CURRENT_A_ID,
     MOVIE_A,
     MOVIE_B,
-    FREE_PLACE_STUB,
     PROBE_OK,
     createDeferred,
     resolveWith,
@@ -87,7 +86,6 @@ describe('VodMultiSourceHostService — pin persistence', () => {
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
                 { provide: StreamProbeService, useValue: probes },
-                FREE_PLACE_STUB,
                 { provide: SettingsStore, useValue: { vodAutoFailover } },
             ],
         });

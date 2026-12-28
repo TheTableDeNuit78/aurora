@@ -300,7 +300,7 @@ function installStreamRoutes(
             return;
         }
         // Refuses the question (HEAD), serves the film (GET).
-        if (request.params['username']?.startsWith('multisrc')) {
+        if (String(request.params['username']).startsWith('multisrc')) {
             response
                 .status(request.method === 'HEAD' ? 405 : 206)
                 .type('video/x-matroska')
