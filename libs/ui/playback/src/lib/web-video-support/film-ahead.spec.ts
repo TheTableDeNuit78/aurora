@@ -2,6 +2,10 @@ import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DownloadsService } from '@iptvnator/services';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    forgetSoundlessFilms,
+    rememberSoundlessFilm,
+} from '../html-video-player/html-video-audio-relay-sound';
 import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
 import { FILM_KEPT_MS, FilmAhead, REQUEST_LEAVES_MS } from './film-ahead';
 
@@ -307,6 +311,30 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
         downloads = [{ status: 'completed' }, { status: 'queued' }];
         ask(film());
         expect(loaded).toEqual([EPISODE]);
+    });
+
+    // APK-MOBILE.md, 4.19: one player reads a film, the page's or Android's.
+    it('in the phone app, asks where its player will, and never for a film Android’s player takes', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const film_ = (url: string, sound: string | null) =>
+            sound === 'vorbis' ? `${url}?read=${sound}` : url;
+        page.AuroraPhone = { tell: jest.fn(), player: true, film: film_ };
+        try {
+            ask(film({ audioCodec: 'ac3' }));
+            ask(film({ videoNalLengthSize: 3 }));
+            // Seen without a sound earlier in the session.
+            rememberSoundlessFilm(EPISODE);
+            ask(film());
+            expect(loaded).toEqual([]);
+
+            forgetSoundlessFilms();
+            ask(film({ audioCodec: 'vorbis' }));
+            expect(loaded).toEqual([`${EPISODE}?read=vorbis`]);
+            expect(taken(EPISODE)).toBe(elements[0]);
+        } finally {
+            forgetSoundlessFilms();
+            delete page.AuroraPhone;
+        }
     });
 
     describe('on the PC', () => {

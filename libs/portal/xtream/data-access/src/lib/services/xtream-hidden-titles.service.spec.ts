@@ -69,10 +69,17 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
 
     it('reads the list again once a new PC took it from its backup', () => {
         const hidden = service();
-        const theirs: HiddenTitle[] = [{ type: 'series', name: 'Dark' }];
+        const theirs: HiddenTitle[] = [
+            { type: 'series', name: 'Dark' },
+            { type: 'live', name: 'FR - France 2' },
+        ];
         localStorage.setItem(HIDDEN_TITLES_STORAGE_KEY, JSON.stringify(theirs));
         window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
         expect(hidden.titles()).toEqual(theirs);
+        // Its hidden channels leave Direct at once (APK-MOBILE.md, 4.6).
+        expect(hidden.channels()).toEqual(
+            new Map([['france 2', new Set(['fr'])]])
+        );
     });
 
     it('shows a title again, one or a whole screen at once', () => {

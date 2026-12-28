@@ -7,6 +7,7 @@ export * from './lib/portal-catalog-detail';
 export * from './lib/catalog-showcase';
 export * from './lib/sheet-under-bar';
 export * from './lib/account-title-countries.service';
+export * from './lib/kept-titles';
 export * from './lib/account-category-names.service';
 export * from './lib/opened-sheets.service';
 export * from './lib/catalog-sheet.service';

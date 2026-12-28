@@ -25,6 +25,13 @@ export interface PagePlace {
 }
 
 /**
+ * The mobile app, 4.77: a finger also reaches what it only scrolls from. It
+ * asks once it stayed this long, or lifts before: a scroll takes it away from
+ * the page first (pointercancel), and asks the provider nothing.
+ */
+const FINGER_STAYS_MS = 50;
+
+/**
  * 5-LECTEUR-F5: a fiche asks how many places its account uses before the
  * click (`AccountFullCheckService.askAhead`) — once when what it can start is
  * there, then again, when that answer is too old, as the pointer or the
@@ -62,10 +69,36 @@ export function askPlaceAhead(place: PagePlace): void {
             ask(untracked(place.playlist));
         }
     };
-    page.addEventListener('pointerover', reached, { passive: true });
+    let finger: ReturnType<typeof setTimeout> | undefined;
+    const fingerGone = () => {
+        clearTimeout(finger);
+        finger = undefined;
+    };
+    const over = (event: Event) => {
+        fingerGone();
+        if ((event as PointerEvent).pointerType !== 'touch') {
+            reached(event);
+            return;
+        }
+        finger = setTimeout(() => {
+            finger = undefined;
+            reached(event);
+        }, FINGER_STAYS_MS);
+    };
+    const lifted = (event: Event) => {
+        if (finger === undefined) return;
+        fingerGone();
+        reached(event);
+    };
+    page.addEventListener('pointerover', over, { passive: true });
+    page.addEventListener('pointerup', lifted, { passive: true });
+    page.addEventListener('pointercancel', fingerGone, { passive: true });
     page.addEventListener('focusin', reached);
     inject(DestroyRef).onDestroy(() => {
-        page.removeEventListener('pointerover', reached);
+        fingerGone();
+        page.removeEventListener('pointerover', over);
+        page.removeEventListener('pointerup', lifted);
+        page.removeEventListener('pointercancel', fingerGone);
         page.removeEventListener('focusin', reached);
     });
 }
