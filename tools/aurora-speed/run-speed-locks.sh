@@ -87,6 +87,21 @@ mkdir -p "$OUT"
 export PASS_MALGRE=1
 export SPEED_SUITE=$OUT/lancements.txt
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+# These parts play this copy's own code, never the exe given: said at the start, with a warning when the exe is another code. On 28 Dec 2026 at 10:26
+# « the app before », asked for by its exe from the new code's copy, was the new code once more (window 2, 5-VERROUS-LISTE-DIT-UN-EXE-PAS-JOUE-F2).
+COPY_PARTS=son,liste,import,telephone,fond,actualiser,guide,noms,moteur,base
+here=""
+for part in ${PARTS//,/ }; do
+    case ",$COPY_PARTS," in *",$part,"*) here=${here:+$here,}$part ;; esac
+done
+if [ -n "$here" ]; then
+    own=$(git -C "$ROOT" rev-parse --short=10 HEAD 2>/dev/null)
+    given=$(tr -d '\r\n ' 2>/dev/null < "$EXE/resources/aurora-commit.txt")
+    echo "jouées sur le code de cette copie (${own:-commit inconnu}, $ROOT), jamais sur l'exe donné : $here"
+    if [ -n "$given" ] && ! git -C "$ROOT" diff --quiet "$given" HEAD -- apps libs patches package.json pnpm-lock.yaml ':!apps/*-e2e' ':!*.spec.ts' 2>/dev/null; then
+        echo "ATTENTION : l'exe donné est $given, un autre code : ces parties ne disent rien de lui"
+    fi
+fi
 failed=0
 code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 vu=0 telechargement=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0 serveur=0 cachee=0
 if wanted ecrans; then

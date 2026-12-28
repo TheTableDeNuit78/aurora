@@ -93,6 +93,13 @@ describe('SerialDetailsComponent', () => {
 
     /** What the app's own player plays. */
     const playing = () => fixture.componentInstance.inlinePlayback();
+    /** Plays an episode of the first season, as its row does. */
+    const playInSeasonOne = (index: number) => {
+        const item = fixture.componentInstance.selectedItem();
+        const episode = item?.episodes['1'][index] as XtreamSerieEpisode;
+        fixture.componentInstance.playEpisode(episode);
+        fixture.detectChanges();
+    };
 
     // H26 4-R10 (window 1, 27 Nov 2026 at 12:10): a star taken off in a sheet
     // left the Favoris page under it stale; the series sheet tells it too.
@@ -190,10 +197,7 @@ describe('SerialDetailsComponent', () => {
         container.seasonPrefetch.emit('2');
         expect(prepare.mock.calls).toEqual([['2']]);
 
-        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
-            {}) as Record<string, Array<{ id: string }>>;
-        fixture.componentInstance.playEpisode(episodes['1'][1] as never);
-        fixture.detectChanges();
+        playInSeasonOne(1);
         const player = fixture.debugElement.query(
             By.directive(StubPortalInlinePlayerComponent)
         ).componentInstance as StubPortalInlinePlayerComponent;
@@ -575,10 +579,7 @@ describe('SerialDetailsComponent', () => {
         );
 
         // In the player: the episode playing, not « Lire »'s.
-        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
-            {}) as Record<string, Array<{ id: string }>>;
-        fixture.componentInstance.playEpisode(episodes['1'][1] as never);
-        fixture.detectChanges();
+        playInSeasonOne(1);
         const player = fixture.debugElement.query(
             By.directive(StubPortalInlinePlayerComponent)
         ).componentInstance as StubPortalInlinePlayerComponent;
@@ -607,11 +608,8 @@ describe('SerialDetailsComponent', () => {
             fixture.debugElement.query(
                 By.directive(StubSeasonContainerComponent)
             ).componentInstance as StubSeasonContainerComponent;
-        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
-            {}) as Record<string, Array<{ id: string }>>;
 
-        fixture.componentInstance.playEpisode(episodes['1'][0] as never);
-        fixture.detectChanges();
+        playInSeasonOne(0);
         expect(container().startingEpisodeId()).toBe(1001);
         expect(playing()).toBeNull();
 
@@ -622,6 +620,7 @@ describe('SerialDetailsComponent', () => {
         const playback = playing();
         expect(playback?.contentInfo?.contentXtreamId).toBe(1001);
         expect(container().startingEpisodeId()).toBe(1001);
+        expect(container().pictureAwaited()).toBe(true);
 
         const player = fixture.debugElement.query(
             By.directive(StubPortalInlinePlayerComponent)
@@ -629,6 +628,7 @@ describe('SerialDetailsComponent', () => {
         player.playbackStarted.emit(playback);
         fixture.detectChanges();
         expect(container().startingEpisodeId()).toBeNull();
+        expect(container().pictureAwaited()).toBe(false);
 
         // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
         // its episode, and is not checked for it.
@@ -697,6 +697,18 @@ describe('SerialDetailsComponent', () => {
 
     // 5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4: it opened as never
     // watched, on « Lire S01E01 », then changed once storage answered.
+    /**
+     * The positions answer when the test says so: an answer ready beforehand
+     * lands within `detectChanges`, and nothing is seen waiting for it.
+     */
+    function holdPositions(): (rows: unknown) => void {
+        let answer!: (rows: unknown) => void;
+        getSeriesPlaybackPositions.mockReturnValue(
+            new Promise((resolve) => (answer = resolve))
+        );
+        return answer;
+    }
+
     it.each(['the catalog', 'its card’s hover'])(
         'opens a series begun on its « Reprendre » and its rows at once, from what %s knows, and storage keeps the last word',
         async (source) => {
@@ -720,10 +732,7 @@ describe('SerialDetailsComponent', () => {
                     103,
                     [row(1001, 1)]
                 );
-            let answer!: (rows: PlaybackPositionData[]) => void;
-            getSeriesPlaybackPositions.mockReturnValue(
-                new Promise((resolve) => (answer = resolve))
-            );
+            const answer = holdPositions();
             const container = () =>
                 fixture.debugElement.query(
                     By.directive(StubSeasonContainerComponent)
@@ -828,31 +837,39 @@ describe('SerialDetailsComponent', () => {
         expect(reset()?.disabled).toBe(false);
     });
 
+    /** The episode « Reprendre » on the dashboard opens this series for. */
+    const DASHBOARD_EPISODE = {
+        seriesXtreamId: 103,
+        contentXtreamId: 2001,
+        seasonNumber: 2,
+        episodeNumber: 1,
+    };
+
     it('automatically resumes the exact dashboard episode after positions load', async () => {
-        getSeriesPlaybackPositions.mockResolvedValue([
+        const answer = holdPositions();
+        seriesResumeTarget.set({ ...DASHBOARD_EPISODE, seriesXtreamId: 104 });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.pictureAwaited()).toBe(false);
+
+        // 5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4: its rows wait for
+        // the picture before its positions are read, not only once it starts.
+        seriesResumeTarget.set(DASHBOARD_EPISODE);
+        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
+
+        answer([
             {
-                contentXtreamId: 2001,
+                ...DASHBOARD_EPISODE,
                 contentType: 'episode',
-                seriesXtreamId: 103,
-                seasonNumber: 2,
-                episodeNumber: 1,
                 positionSeconds: 84,
                 durationSeconds: 1200,
                 playlistId: 'xtream-1',
                 updatedAt: '2026-05-10T12:00:00.000Z',
             },
         ]);
-        seriesResumeTarget.set({
-            seriesXtreamId: 103,
-            contentXtreamId: 2001,
-            seasonNumber: 2,
-            episodeNumber: 1,
-        });
-
-        fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
 
+        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
         expect(constructEpisodeStreamUrl).toHaveBeenCalledTimes(1);
         expect(constructEpisodeStreamUrl).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -866,12 +883,7 @@ describe('SerialDetailsComponent', () => {
                 streamUrl: 'http://xtream.example/series/2001.mp4',
                 startTime: 84,
                 knownDurationSeconds: 1200,
-                contentInfo: expect.objectContaining({
-                    contentXtreamId: 2001,
-                    seriesXtreamId: 103,
-                    seasonNumber: 2,
-                    episodeNumber: 1,
-                }),
+                contentInfo: expect.objectContaining(DASHBOARD_EPISODE),
             })
         );
     });
@@ -880,22 +892,19 @@ describe('SerialDetailsComponent', () => {
         const warnSpy = jest
             .spyOn(console, 'warn')
             .mockImplementation(() => undefined);
-        getSeriesPlaybackPositions.mockRejectedValue(
-            new Error('storage unavailable')
-        );
-        seriesResumeTarget.set({
-            seriesXtreamId: 103,
-            contentXtreamId: 2001,
-            seasonNumber: 2,
-            episodeNumber: 1,
-        });
+        const answer = holdPositions();
+        seriesResumeTarget.set(DASHBOARD_EPISODE);
 
         fixture.detectChanges();
+        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
+        answer(Promise.reject(new Error('storage unavailable')));
         await fixture.whenStable();
         fixture.detectChanges();
 
         expect(constructEpisodeStreamUrl).not.toHaveBeenCalled();
         expect(playing()).toBeNull();
+        // Nothing will play: its other rows come.
+        expect(fixture.componentInstance.pictureAwaited()).toBe(false);
         warnSpy.mockRestore();
     });
 
@@ -913,7 +922,13 @@ describe('SerialDetailsComponent', () => {
     // play — its quick start, the episode in progress, once its positions
     // are known; Back or Forward then only opens it.
     it('plays its quick start once on arrival from « ▶ Lire »', async () => {
-        getSeriesPlaybackPositions.mockResolvedValue([
+        const answer = holdPositions();
+        reopenOnArrival({ playOnArrival: true, kept: 1 });
+
+        fixture.detectChanges();
+        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
+        expect(playing()).toBeNull();
+        answer([
             {
                 contentXtreamId: 1001,
                 contentType: 'episode',
@@ -926,9 +941,6 @@ describe('SerialDetailsComponent', () => {
                 updatedAt: '2026-05-10T12:00:00.000Z',
             },
         ]);
-        reopenOnArrival({ playOnArrival: true, kept: 1 });
-
-        fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -1169,10 +1181,7 @@ describe('SerialDetailsComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
-            {}) as Record<string, Array<{ id: string; title: string }>>;
-        fixture.componentInstance.playEpisode(episodes['1'][0] as never);
-        fixture.detectChanges();
+        playInSeasonOne(0);
 
         let inlinePlayer = fixture.debugElement.query(
             By.directive(StubPortalInlinePlayerComponent)

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts b/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
+index f87db457c..7b8e6dadd 100644
+--- a/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
++++ b/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
+@@ -58,7 +58,6 @@ export class LiveChannelPace {
+             this.heldEnd !== null &&
+             !video.paused &&
+             !video.seeking &&
+-            event?.type !== 'play' &&
+             event?.type !== 'seeked';
+         if (heard) {
+             this.silenceSeconds = Math.min(

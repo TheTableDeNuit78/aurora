@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts b/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
+index f87db457c..a392efa8a 100644
+--- a/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
++++ b/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
+@@ -29,7 +29,7 @@ export class LiveChannelPace {
+     /** Called on each event of the video. */
+     follow(event?: Event): void {
+         const { video } = this;
+-        if (!readVideoIsLive(video, this.options)) {
++        if (!readVideoIsLive(video, this.options) && !video) {
+             return;
+         }
+         if (event?.type === 'emptied') {

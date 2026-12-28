@@ -1,208 +1,161 @@
 {
- "source": "aabff6a9fd1a950ee5ac37736a6885abeecbbd18",
+ "source": "586981a4a3dd98a9e8a7c770d9e91d195e21916e",
  "lots": [
   "commit",
-  "lot.json"
+  "lots.cjs"
  ],
- "base": "02d7473429b9a298de1e9fd9ad60bb538afc581a",
+ "base": "ba64fbb8dba0609f689145f9c33c0edf95726691",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/settings/backup-download-folder.spec.ts",
-   "apps/web/src/app/settings/backup-file-import.spec.ts",
-   "apps/web/src/app/settings/epg-import-display-url.spec.ts",
-   "apps/web/src/app/settings/epg-import-error.spec.ts",
-   "apps/web/src/app/settings/epg-import-failures.component.spec.ts",
-   "apps/web/src/app/settings/french-only-switch-phone.spec.ts",
-   "apps/web/src/app/settings/french-only-switch.spec.ts",
-   "apps/web/src/app/settings/phone-code.spec.ts",
-   "apps/web/src/app/settings/setting-changed.directive.spec.ts",
-   "apps/web/src/app/settings/settings-activity-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-appearance-section.bar-order.spec.ts",
-   "apps/web/src/app/settings/settings-backup-download-folder.spec.ts",
-   "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-backup.facade.spec.ts",
-   "apps/web/src/app/settings/settings-cards-height.spec.ts",
-   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
-   "apps/web/src/app/settings/settings-delete-all-playlists-dialog.component.spec.ts",
-   "apps/web/src/app/settings/settings-epg-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-epg.facade.spec.ts",
-   "apps/web/src/app/settings/settings-error-report.component.spec.ts",
-   "apps/web/src/app/settings/settings-favorites-conflicts.spec.ts",
-   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-fields.look.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.cancel.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.import-offer.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.key-changed.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.password.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-password.component.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "apps/web/src/app/settings/settings-form.utils.spec.ts",
-   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
-   "apps/web/src/app/settings/settings-french-switch.spec.ts",
-   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts",
-   "apps/web/src/app/settings/settings-history-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-phone-code.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
-   "apps/web/src/app/settings/settings-options.spec.ts",
-   "apps/web/src/app/settings/settings-overview-cards.component.spec.ts",
-   "apps/web/src/app/settings/settings-overview.spec.ts",
-   "apps/web/src/app/settings/settings-page-head-phone.spec.ts",
-   "apps/web/src/app/settings/settings-page-head.component.spec.ts",
-   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
-   "apps/web/src/app/settings/settings-playlist-reset.facade.spec.ts",
-   "apps/web/src/app/settings/settings-search-hint.spec.ts",
-   "apps/web/src/app/settings/settings-search-registry.spec.ts",
-   "apps/web/src/app/settings/settings-search-results.component.spec.ts",
-   "apps/web/src/app/settings/settings-search.facade.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.code.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.phone.spec.ts",
-   "apps/web/src/app/settings/settings-switch.look.spec.ts",
-   "apps/web/src/app/settings/settings-sync-blocks.spec.ts",
-   "apps/web/src/app/settings/settings-sync-status.component.spec.ts",
-   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-track-languages.spec.ts",
-   "apps/web/src/app/settings/settings-trial-panel.component.spec.ts",
-   "apps/web/src/app/settings/settings-unload-guard.service.spec.ts",
-   "apps/web/src/app/settings/settings-unsaved-changes-dialog.component.spec.ts",
-   "apps/web/src/app/settings/settings-unsaved-changes.guard.spec.ts",
-   "apps/web/src/app/settings/settings.component.form.spec.ts",
-   "apps/web/src/app/settings/settings.component.search.spec.ts",
-   "apps/web/src/app/settings/settings.component.spec.ts",
-   "apps/web/src/app/settings/settings.component.storage-failure.spec.ts",
-   "libs/services/src/lib/playlist-backup-epg-preference.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.activity-export.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.backup-servers.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.deferred.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.explicit-visibility.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.firebase-connection.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.partial-restore.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.pins.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.pwa-xtream.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.retained-history.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.roundtrip.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.stalker-activity.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.validation.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.xtream-restore.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts"
   ],
   "fausses": [
    {
-    "id": "f436-1",
+    "id": "fige-1",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "connects a new phone with nothing to type, and reads at once",
-    "dit": "le fichier part sans la connexion"
+    "tombe": "never stops when it comes in pieces of 10 s",
+    "dit": "l'ancien code : ralentie seulement une fois vide"
    },
    {
-    "id": "f436-2",
+    "id": "fige-2",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "connects a new phone with nothing to type, and reads at once",
-    "dit": "la connexion reprise n’est pas lue aussitôt"
+    "tombe": "never stops when it comes in pieces of 10 s",
+    "dit": "une marge fixe de 3 s"
    },
    {
-    "id": "f436-3",
+    "id": "fige-3",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "never takes another backup's place",
-    "dit": "un téléphone déjà connecté prend celle du fichier"
+    "tombe": "catches up nearly to its present when it comes without a break",
+    "dit": "une marge fixe de 12 s"
    },
    {
-    "id": "f436-4",
+    "id": "fige-4",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "never takes another backup's place",
-    "dit": "la sauvegarde d’un autre compte prend la place"
+    "tombe": "catches up nearly to its present when it comes without a break",
+    "dit": "plus de seconde de marge"
    },
    {
-    "id": "f436-5",
+    "id": "fige-5",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "takes nothing of a broken one",
-    "dit": "une clé trop courte passe"
+    "tombe": "slows down while a silence grows longer than any before",
+    "dit": "le silence en cours ne compte pas"
    },
    {
-    "id": "f436-6",
+    "id": "fige-6",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "takes nothing of a broken one",
-    "dit": "une connexion sans sa fin passe"
+    "tombe": "counts neither a pause, nor a jump, nor the channel before",
+    "dit": "une pause compte comme un silence"
    },
    {
-    "id": "f436-7",
+    "id": "fige-7",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "asks for the password alone when the file no longer opens it",
-    "dit": "les champs restent vides quand le fichier n’ouvre plus rien"
+    "tombe": "counts neither a pause, nor a jump, nor the channel before",
+    "dit": "la fin de la pause compte aussi"
    },
    {
-    "id": "f436-8",
+    "id": "fige-8",
     "specs": [
-     "apps/web/src/app/settings/settings-backup.facade.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "gives the whole backup in pieces the app takes, then says it is done",
-    "dit": "le téléphone n’ajoute pas la sienne au fichier"
+    "tombe": "counts neither a pause, nor a jump, nor the channel before",
+    "dit": "un saut compte comme un silence"
    },
    {
-    "id": "f436-9",
+    "id": "fige-9",
     "specs": [
-     "apps/web/src/app/settings/backup-file-import.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "gives the file's Firebase connection to the phone app itself (4.2)",
-    "dit": "la reprise ne la rend pas au téléphone"
+    "tombe": "counts neither a pause, nor a jump, nor the channel before",
+    "dit": "la fin du saut compte aussi"
    },
    {
-    "id": "f436-10",
+    "id": "fige-10",
     "specs": [
-     "libs/services/src/lib/playlist-backup.service.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "exports self-contained M3U data and strips Stalker session fields",
-    "dit": "le service écrit toujours celle du PC"
+    "tombe": "counts neither a pause, nor a jump, nor the channel before",
+    "dit": "le silence de la chaîne d'avant reste"
    },
    {
-    "id": "f436-11",
+    "id": "fige-11",
     "specs": [
-     "libs/services/src/lib/playlist-backup.service.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
     ],
-    "tombe": "merges onto an existing M3U playlist by normalized URL and restores backup-first EPG urls",
-    "dit": "le service la rend toujours au PC"
+    "tombe": "counts neither a pause, nor a jump, nor the channel before",
+    "dit": "la chaîne neuve compte depuis celle d'avant"
+   },
+   {
+    "id": "fige-12",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "takes a long outage for no more than 15 s",
+    "dit": "une longue panne compte en entier"
+   },
+   {
+    "id": "fige-13",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "a film that waits keeps its speed",
+    "dit": "un film ralentit aussi"
+   },
+   {
+    "id": "fige-14",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "a channel that jumps keeps its speed",
+    "dit": "un saut remet la vitesse à 1x"
+   },
+   {
+    "id": "fige-15",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "a slower channel keeps its speed",
+    "dit": "une chaîne plus lente repart à 1x"
+   },
+   {
+    "id": "fige-16",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "a channel run dry goes on at 1x",
+    "dit": "vide sans qu'on l'ait vu venir, elle repart aussi vite"
    }
   ],
   "formes": [
-   "apps/web/src/app/phone-firebase/phone-file-connection.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.service.ts",
-   "apps/web/src/app/phone-firebase/phone-vault.ts",
-   "apps/web/src/app/settings/backup-file-export.ts",
-   "apps/web/src/app/settings/backup-file-import.spec.ts",
-   "apps/web/src/app/settings/backup-file-import.ts",
-   "apps/web/src/app/settings/settings-backup.facade.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/services/src/lib/playlist-backup.service.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.ts"
+   "libs/ui/playback/src/lib/player-controls/live-channel-pace.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts"
   ]
  }
 }

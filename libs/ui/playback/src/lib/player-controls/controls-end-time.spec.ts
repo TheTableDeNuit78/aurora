@@ -45,7 +45,6 @@ describe('ControlsEndTime', () => {
     function endTime(remaining: number | null = 600, speed = 1) {
         const remainingSeconds = signal<number | null>(remaining);
         const rate = signal(speed);
-        const shown = signal(true);
         const injector = createEnvironmentInjector(
             [],
             TestBed.inject(EnvironmentInjector)
@@ -57,11 +56,10 @@ describe('ControlsEndTime', () => {
                     remainingSeconds,
                     speed: rate,
                     locale: () => 'fr',
-                    shown,
                 })
         );
         TestBed.tick();
-        return { clock, remainingSeconds, rate, shown, injector };
+        return { clock, remainingSeconds, rate, injector };
     }
 
     it('moves on while paused: the clock runs, the film waits', () => {
@@ -103,20 +101,6 @@ describe('ControlsEndTime', () => {
         expect(jest.getTimerCount()).toBe(0);
     });
 
-    // 4.49: nobody reads it then, and each beat costs a phone some battery.
-    it('stops its clock while the buttons are hidden', () => {
-        const { clock, shown } = endTime(600);
-        shown.set(false);
-        TestBed.tick();
-        expect(jest.getTimerCount()).toBe(0);
-
-        shown.set(true);
-        TestBed.tick();
-        expect(jest.getTimerCount()).toBe(1);
-        jest.advanceTimersByTime(60_000);
-        expect(clock.text()).toBe('21:11');
-    });
-
     it('stops its clock with the player', () => {
         const { injector } = endTime(600);
         expect(jest.getTimerCount()).toBe(1);
@@ -134,7 +118,6 @@ describe('endTimeOf', () => {
         canSeek = true,
         seek = true,
         playbackSpeed = 1.5,
-        visible = true,
     } = {}) {
         return endTimeOf(
             {
@@ -144,7 +127,6 @@ describe('endTimeOf', () => {
                 },
                 state: signal({ isLive, canSeek, playbackSpeed }),
                 capabilities: signal({ seek }),
-                controlsAreVisible: signal(visible),
             },
             () => 'en'
         );
@@ -155,8 +137,6 @@ describe('endTimeOf', () => {
         expect(deps.remainingSeconds()).toBe(600);
         expect(deps.speed()).toBe(1.5);
         expect(deps.locale()).toBe('en');
-        expect(deps.shown()).toBe(true);
-        expect(controls({ visible: false }).shown()).toBe(false);
     });
 
     it('gives nothing where the time left is not shown', () => {

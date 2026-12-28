@@ -1,7 +1,3 @@
-import {
-    NO_TRACKS,
-    type PhoneVideoSession,
-} from '../phone-player/phone-video.model';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
 import type {
     WebVideoControlsAdapter,
@@ -99,29 +95,6 @@ describe('WebVideoSourceControlsBridge — the film subtitle lines named before 
                 load: () => undefined,
             }).chooseFilmSubtitle?.(1)
         ).not.toThrow();
-    });
-
-    // APK-MOBILE.md, 4.24: no jump moves a channel in Android's player.
-    it('gives the way to the present of what Android plays now, and of nothing else', () => {
-        const toPresent = () => undefined;
-        const film: PhoneVideoSession = {
-            tracks: () => NO_TRACKS,
-            pick: () => undefined,
-            setLines: () => undefined,
-            subscribe: () => () => undefined,
-        };
-        const channel = { ...film, toPresent: () => toPresent };
-        const opts = attach();
-        expect(opts.toPresent?.()).toBeNull();
-
-        bridge?.setSource({ kind: 'phone', session: channel });
-        expect(opts.toPresent?.()).toBe(toPresent);
-        bridge?.setSource({ kind: 'phone', session: film });
-        expect(opts.toPresent?.()).toBeNull();
-
-        bridge?.setSource({ kind: 'phone', session: channel });
-        bridge?.clearSource();
-        expect(opts.toPresent?.()).toBeNull();
     });
 });
 

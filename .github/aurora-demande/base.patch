@@ -1,602 +1,255 @@
-diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
-index 4ea3bcfb9..f3dcceac3 100644
---- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
-+++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
-@@ -1,9 +1,4 @@
- import { inject, Injectable, Injector, signal } from '@angular/core';
--import type {
--    FirebaseBackupFileConnection,
--    FirebaseBackupFileRestore,
--} from '@iptvnator/shared/interfaces';
--import { connectionOfFile } from './phone-file-connection';
- import type {
-     PhoneFirebaseAnswer,
-     PhoneFirebaseConnection,
-@@ -120,50 +115,6 @@ export class PhoneFirebaseService {
-         }
-     }
- 
--    /**
--     * For the backup file this phone writes (4.36). `undefined`: not connected,
--     * or the vault does not answer; the file is written without it.
--     */
--    async connectionForFile(): Promise<
--        FirebaseBackupFileConnection | undefined
--    > {
--        await this.woken;
--        if (!this.connected()) return undefined;
--        try {
--            const held = this.connection ?? (await connectionInVault(window));
--            if (held === null) return undefined;
--            const { apiKey, databaseUrl, email } = this.project();
--            return { apiKey, databaseUrl, email, ...held };
--        } catch {
--            return undefined;
--        }
--    }
--
--    /**
--     * The connection of a backup file taken back (4.2). As on the PC, a phone
--     * already connected keeps its own, and one waiting for its password takes
--     * it only for the same backup. `undefined`: none in the file. The reading
--     * is not waited for: it takes its turn after this restore.
--     */
--    async takeFromFile(
--        value: unknown
--    ): Promise<FirebaseBackupFileRestore | undefined> {
--        if (value === undefined) return undefined;
--        await this.woken;
--        if (this.reading() || this.connected()) return 'kept';
--        const file = connectionOfFile(value);
--        if (file === null) return 'invalid';
--        const { session, key, ...project } = file;
--        const { email, databaseUrl, readAt } = this.project();
--        const another =
--            email !== project.email || databaseUrl !== project.databaseUrl;
--        if (email !== '' && another) return 'kept';
--        this.keepProject({ ...project, readAt, held: false });
--        this.stay({ session, key });
--        void this.reread();
--        return 'restored';
--    }
--
-     private async wake(): Promise<void> {
-         if (!this.connected()) return;
-         try {
-diff --git a/apps/web/src/app/phone-firebase/phone-vault.ts b/apps/web/src/app/phone-firebase/phone-vault.ts
-index ddb6a9ba0..7fc960ff4 100644
---- a/apps/web/src/app/phone-firebase/phone-vault.ts
-+++ b/apps/web/src/app/phone-firebase/phone-vault.ts
-@@ -4,7 +4,6 @@
-  * kept opens the backup, not his Firebase account's password, and stops
-  * working the day he changes it on a PC.
-  */
--import type { FirebaseSession } from '@iptvnator/shared/firebase-backup';
- import { askPhoneApp } from '../phone-ask';
- import type { PhoneFirebaseConnection } from './phone-firebase';
- 
-@@ -26,24 +25,19 @@ export async function connectionInVault(
- ): Promise<PhoneFirebaseConnection | null> {
-     const text = await askPhoneApp(page, 'vault', 'askVault');
-     try {
--        return connectionOf(JSON.parse(String(text)));
-+        const kept = JSON.parse(String(text)) as PhoneFirebaseConnection | null;
-+        const texts = [
-+            kept?.key,
-+            kept?.session.uid,
-+            kept?.session.email,
-+            kept?.session.idToken,
-+            kept?.session.refreshToken,
-+        ];
-+        return texts.every((it) => typeof it === 'string') &&
-+            typeof kept?.session.expiresAt === 'number'
-+            ? kept
-+            : null;
-     } catch {
-         return null;
-     }
- }
--
--type Loose<T> = { readonly [Name in keyof T]?: unknown };
--
--/** A connection as JSON gives it back; `null`: a part is missing or wrong. */
--export function connectionOf(value: unknown): PhoneFirebaseConnection | null {
--    const { key, session } = (value ?? {}) as Loose<PhoneFirebaseConnection>;
--    const held = (session ?? {}) as Loose<FirebaseSession>;
--    const { uid, email, idToken, refreshToken, expiresAt } = held;
--    const texts = [key, uid, email, idToken, refreshToken];
--    if (!texts.every((it) => typeof it === 'string')) return null;
--    if (typeof expiresAt !== 'number') return null;
--    return {
--        key,
--        session: { uid, email, idToken, refreshToken, expiresAt },
--    } as PhoneFirebaseConnection;
--}
-diff --git a/apps/web/src/app/settings/backup-file-export.ts b/apps/web/src/app/settings/backup-file-export.ts
-index 64f5a9260..bb909c1f8 100644
---- a/apps/web/src/app/settings/backup-file-export.ts
-+++ b/apps/web/src/app/settings/backup-file-export.ts
-@@ -3,8 +3,6 @@ import {
-     PlaylistBackupService,
-     type PlaylistBackupExportPayload,
- } from '@iptvnator/services/playlist-backup';
--import { phoneApp } from '@iptvnator/shared/interfaces';
--import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
- import { activityEnabled } from '../services/activity-consent';
- import { loadActivityRuntime } from '../services/activity-sync.providers';
- import { favoritesProfileUsed } from '../services/favorites-consent';
-@@ -41,9 +39,6 @@ export function exportAppBackup(
-                       favorites
-                   )
-                 : favorites;
--        },
--        phoneApp()
--            ? () => environment.get(PhoneFirebaseService).connectionForFile()
--            : undefined
-+        }
-     );
- }
-diff --git a/apps/web/src/app/settings/backup-file-import.spec.ts b/apps/web/src/app/settings/backup-file-import.spec.ts
-index 265cccd9c..6bd7e63b3 100644
---- a/apps/web/src/app/settings/backup-file-import.spec.ts
-+++ b/apps/web/src/app/settings/backup-file-import.spec.ts
-@@ -17,7 +17,6 @@ import { MockStore, provideMockStore } from '@ngrx/store/testing';
- import { MockProvider } from 'ng-mocks';
- import { of } from 'rxjs';
- import { AppDateLocaleService } from '../app-date-locales';
--import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
- import {
-     importBackupText,
-     restoreDroppedBackup,
-@@ -135,12 +134,7 @@ describe('restoreDroppedBackup', () => {
-         const result = await restoreDroppedBackup(injector, fileOf(BACKUP));
- 
-         expect(result).toEqual({ ok: true, restored: 2, failed: 0 });
--        // No word of the phone's connection here: Electron takes the file's.
--        expect(importBackup).toHaveBeenCalledWith(
--            BACKUP,
--            expect.any(Function),
--            undefined
--        );
-+        expect(importBackup).toHaveBeenCalledWith(BACKUP, expect.any(Function));
-         expect(reconcile).toHaveBeenCalledTimes(1);
-         expect(store.dispatch).toHaveBeenCalledWith(
-             PlaylistActions.removeAllPlaylists()
-@@ -158,25 +152,6 @@ describe('restoreDroppedBackup', () => {
-         ]);
-     });
- 
--    it("gives the file's Firebase connection to the phone app itself (4.2)", async () => {
--        const injector = configure([], [xtream]);
--        importBackup.mockImplementation(async (_json, _favorites, take) =>
--            summaryOf({ firebase: await take?.('the connection') })
--        );
--        const taken = jest
--            .spyOn(TestBed.inject(PhoneFirebaseService), 'takeFromFile')
--            .mockResolvedValue('restored');
--        const scope = globalThis as { AuroraPhone?: unknown };
--        scope.AuroraPhone = { tell: jest.fn() };
--        try {
--            const summary = await importBackupText(injector, BACKUP);
--            expect(taken).toHaveBeenCalledWith('the connection');
--            expect(summary.firebase).toBe('restored');
--        } finally {
--            delete scope.AuroraPhone;
--        }
--    });
--
-     // C536 A (Hugo, 12 Dec 2026 at 22:17: « 536A, pardon. C'est mieux le A,
-     // non? »): on the PC a Live-only account opened on an empty Movies page.
-     it('opens a Live-only account on Live on the PC, not on an empty Movies page', async () => {
-diff --git a/apps/web/src/app/settings/backup-file-import.ts b/apps/web/src/app/settings/backup-file-import.ts
-index 44b1d4624..e12eb30ed 100644
---- a/apps/web/src/app/settings/backup-file-import.ts
-+++ b/apps/web/src/app/settings/backup-file-import.ts
-@@ -16,13 +16,11 @@ import {
- import {
-     Language,
-     normalizeAppLanguage,
--    phoneApp,
-     PLAYLIST_BACKUP_KIND,
- } from '@iptvnator/shared/interfaces';
- import { getPlaylistLink } from '@iptvnator/workspace/dashboard/data-access';
- import type { WorkspaceBackupRestoreResult } from '@iptvnator/workspace/shell/util';
- import { AppDateLocaleService } from '../app-date-locales';
--import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
- import { favoritesProfileUsed } from '../services/favorites-consent';
- import { loadFavoritesRuntime } from '../services/favorites-sync.providers';
- import { historyProfileUsed } from '../services/history-consent';
-@@ -106,16 +104,12 @@ async function runBackupImport(
-         ? (await loadHistoryRuntime(environment)).backupRestorer()
-         : undefined;
-     const languageBefore = storedLanguage(injector);
--    const summary = await injector.get(PlaylistBackupService).importBackup(
--        json,
--        async (sourceId, entry) => {
-+    const summary = await injector
-+        .get(PlaylistBackupService)
-+        .importBackup(json, async (sourceId, entry) => {
-             await restoreFavorites?.(sourceId, entry);
-             await restoreHistory?.(sourceId, entry);
--        },
--        phoneApp()
--            ? (value) => injector.get(PhoneFirebaseService).takeFromFile(value)
--            : undefined
--    );
-+        });
-     injector.get(XtreamStore, null)?.reconcilePendingRestoreBlock();
- 
-     if (summary.imported > 0 || summary.merged > 0 || summary.failed > 0) {
-diff --git a/apps/web/src/app/settings/settings-backup.facade.spec.ts b/apps/web/src/app/settings/settings-backup.facade.spec.ts
-index 6205f54b2..aaea7504d 100644
---- a/apps/web/src/app/settings/settings-backup.facade.spec.ts
-+++ b/apps/web/src/app/settings/settings-backup.facade.spec.ts
-@@ -7,12 +7,7 @@ import {
-     RuntimeCapabilitiesService,
-     SettingsStore,
- } from '@iptvnator/services';
--import {
--    type FirebaseBackupFileConnection,
--    Language,
--    Playlist,
--    PlaylistMeta,
--} from '@iptvnator/shared/interfaces';
-+import { Language, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
- import { of } from 'rxjs';
- import {
-     selectAllPlaylistsMeta,
-@@ -27,7 +22,6 @@ import { MockStore, provideMockStore } from '@ngrx/store/testing';
- import { TranslateModule } from '@ngx-translate/core';
- import { MockProvider } from 'ng-mocks';
- import { AppDateLocaleService } from '../app-date-locales';
--import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
- import { restoreBackupText } from './backup-file-import';
- import { SettingsBackupFacade } from './settings-backup.facade';
- import { SettingsSnackbarService } from './settings-snackbar.service';
-@@ -191,20 +185,6 @@ describe('SettingsBackupFacade', () => {
-                 'SETTINGS.BACKUP_EXPORTED',
-             ]);
-             expect(window.electron.saveFileDialog).not.toHaveBeenCalled();
--
--            // Its Firebase connection is this phone's own, not Electron's.
--            const own = {} as FirebaseBackupFileConnection;
--            jest.spyOn(
--                TestBed.inject(PhoneFirebaseService),
--                'connectionForFile'
--            ).mockResolvedValue(own);
--            const [, , connection] = (
--                playlistBackupService.exportBackup as jest.Mock<
--                    ReturnType<PlaylistBackupService['exportBackup']>,
--                    Parameters<PlaylistBackupService['exportBackup']>
--                >
--            ).mock.calls[0];
--            expect(await connection?.()).toBe(own);
-         });
- 
-         it('stays busy while the window is open, and says nothing when it is closed', async () => {
-diff --git a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
-index 66bd495e1..842fc84f2 100644
---- a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
-@@ -39,8 +39,6 @@ jest.unstable_mockModule(
- );
- const { SettingsFirebasePhoneComponent } =
-     await import('./settings-firebase-phone.component');
--const { PhoneFirebaseService } =
--    await import('../phone-firebase/phone-firebase.service');
- 
- const KEY = 'AIzaSyFakeFakeFakeFakeFakeFakeFakeFake0';
- const ADDRESS = 'https://fake-default-rtdb.europe-west1.firebasedatabase.app';
-@@ -281,7 +279,7 @@ describe('SettingsFirebasePhoneComponent', () => {
-                 refreshToken: 'refresh-token',
-                 expiresAt: 1,
-             },
--            key: btoa('k'.repeat(32)),
-+            key: 'key-of-the-backup',
-         };
-         /** What it holds; `null`: nothing, or nothing that opens any more. */
-         let vault: string | null;
-@@ -408,116 +406,6 @@ describe('SettingsFirebasePhoneComponent', () => {
-             expect(find('error')).toBeNull();
-         });
- 
--        // 4.36: the phone's own backup file carries it, as the PC's does.
--        describe('and its backup file', () => {
--            const FILE = {
--                apiKey: KEY,
--                databaseUrl: ADDRESS,
--                email: EMAIL,
--                ...HELD,
--            };
--            const service = () => TestBed.inject(PhoneFirebaseService);
--            /** A file read back: what JSON keeps of it. */
--            const take = (connection: unknown) =>
--                service().takeFromFile(JSON.parse(JSON.stringify(connection)));
--
--            it('connects a new phone with nothing to type, and reads at once', async () => {
--                expect(await service().connectionForFile()).toEqual(FILE);
--                // Asked right after a start, before the vault has answered.
--                openApp();
--                expect(await service().connectionForFile()).toEqual(FILE);
--                await press('sign-out');
--                await settle();
--                expect(await service().connectionForFile()).toBeUndefined();
--
--                reread.mockResolvedValue({
--                    ok: true,
--                    outcome: 'taken',
--                    connection: HELD,
--                });
--                expect(await take(FILE)).toBe('restored');
--                await settle();
--                expect(reread).toHaveBeenCalledTimes(1);
--                expect(reread.mock.calls[0][1]).toMatchObject({
--                    apiKey: KEY,
--                    databaseUrl: ADDRESS,
--                });
--                expect(reread.mock.calls[0][2]).toEqual(HELD);
--                expect(textOf('done')).toContain(
--                    'SETTINGS.PHONE_FIREBASE.TAKEN'
--                );
--                openApp();
--                expect(textOf('state')).toBe(
--                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
--                );
--                expect(textOf('email')).toBe(EMAIL);
--            });
--
--            it('is written without it when the vault does not answer', async () => {
--                delete app.AuroraPhone;
--                openApp();
--                expect(textOf('state')).toBe(
--                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
--                );
--                expect(await service().connectionForFile()).toBeUndefined();
--            });
--
--            it("never takes another backup's place", async () => {
--                const other = { ...FILE, email: 'other@example.test' };
--                // Already connected: the file's may be older than its own.
--                expect(await take(FILE)).toBe('kept');
--                expect(await take(other)).toBe('kept');
--                // Its password changed on a PC: it waits for the new one.
--                reread.mockResolvedValue(refusal('unreadable'));
--                await press('read-again');
--                expect(await take(other)).toBe('kept');
--                expect(
--                    await take({ ...FILE, databaseUrl: `${ADDRESS}/other` })
--                ).toBe('kept');
--                expect(textOf('state')).toBe(
--                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
--                );
--                expect(await take(FILE)).toBe('restored');
--                await settle();
--            });
--
--            it('asks for the password alone when the file no longer opens it', async () => {
--                await press('sign-out');
--                reread.mockResolvedValue(refusal('signed-out'));
--                expect(await take(FILE)).toBe('restored');
--                await settle();
--                expect(textOf('state')).toBe(
--                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
--                );
--                expect(valueOf('api-key')).toBe(KEY);
--                expect(valueOf('database-url')).toBe(ADDRESS);
--                expect(valueOf('email-field')).toBe(EMAIL);
--                expect(valueOf('password')).toBe('');
--            });
--
--            it('takes nothing of a broken one', async () => {
--                await press('sign-out');
--                await settle();
--                for (const broken of [
--                    null,
--                    'a text',
--                    { ...FILE, apiKey: '' },
--                    { ...FILE, databaseUrl: undefined },
--                    { ...FILE, key: 'short' },
--                    { ...FILE, session: undefined },
--                    { ...FILE, session: { ...HELD.session, idToken: 1 } },
--                    { ...FILE, session: { ...HELD.session, refreshToken: '' } },
--                    { ...FILE, session: { ...HELD.session, expiresAt: null } },
--                ])
--                    expect(await take(broken)).toBe('invalid');
--                // A file written before, or on a phone not connected.
--                expect(await service().takeFromFile(undefined)).toBeUndefined();
--                expect(reread).not.toHaveBeenCalled();
--                expect(vault).toBeNull();
--                expect(localStorage.length).toBe(0);
--            });
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts
+index d880e31d9..660d556de 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts
+@@ -210,12 +210,7 @@ describe('WebVideoControlsAdapter — going back on a live channel (idea 43)', (
+         ['a slower channel keeps its speed', true, false, 0.5, 0.5],
+         ['a film that waits keeps its speed', false, false, 1.5, 1.5],
+     ])('%s', (_what, isLive, seeking, speed, after) => {
+-        const video = createLiveVideo({
+-            currentTime: 100,
+-            paused: false,
+-            // Those that keep their speed keep it nearly dry too.
+-            buffered: speed === after ? ranges([0, 100.4]) : ranges(),
 -        });
--
-         it('empties it once the password changed on a PC', async () => {
-             reread.mockResolvedValue(refusal('signed-out'));
-             await press('read-again');
-diff --git a/apps/web/src/app/settings/settings-firebase-phone.component.ts b/apps/web/src/app/settings/settings-firebase-phone.component.ts
-index 23bc29174..07a1bcddc 100644
---- a/apps/web/src/app/settings/settings-firebase-phone.component.ts
-+++ b/apps/web/src/app/settings/settings-firebase-phone.component.ts
-@@ -4,7 +4,6 @@ import {
-     Component,
-     computed,
-     inject,
--    linkedSignal,
-     signal,
- } from '@angular/core';
- import { MatButtonModule } from '@angular/material/button';
-@@ -71,12 +70,9 @@ const PHONE_ERRORS = ['offline', 'timeout', 'no-backup', 'vault-lost'];
- export class SettingsFirebasePhoneComponent {
-     readonly firebase = inject(PhoneFirebaseService);
- 
--    /** Filled by a backup file too, taken back on this same page. */
--    readonly apiKey = linkedSignal(() => this.firebase.project().apiKey);
--    readonly databaseUrl = linkedSignal(
--        () => this.firebase.project().databaseUrl
--    );
--    readonly email = linkedSignal(() => this.firebase.project().email);
-+    readonly apiKey = signal(this.firebase.project().apiKey);
-+    readonly databaseUrl = signal(this.firebase.project().databaseUrl);
-+    readonly email = signal(this.firebase.project().email);
-     readonly password = signal('');
- 
-     readonly errorKey = computed(() => {
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 32e937459..68b1337e0 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -444,7 +444,7 @@
-         "GENERAL_SUBTITLE": "Language, startup and channel preferences.",
-         "SERVER_PHONE_SUBTITLE": "This phone goes through Aurora’s server on your PC.",
-         "PHONE_FIREBASE": {
--            "DESCRIPTION": "Your phone reads your backup itself, without the PC: your accounts, your settings and your TMDB key, your favorites, your history and your resume points. It writes nothing there. Your password is never kept: only the connection stays, in the phone's vault and, if you export one, in your backup file.",
-+            "DESCRIPTION": "Your phone reads your backup itself, without the PC: your accounts, your settings and your TMDB key, your favorites, your history and your resume points. It writes nothing there. Your password is never kept: only the connection stays, in the phone's vault.",
-             "PASTE_HELP": "In the Firebase console, copy the “firebaseConfig” block of your project and paste it whole in the first field: the key and the address fill themselves in.",
-             "READING": "Reading your backup",
-             "CONNECTED": "Connected to your backup",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index d8a400ba1..c4be326e0 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -444,7 +444,7 @@
-         "GENERAL_SUBTITLE": "Langue, démarrage et préférences des chaînes.",
-         "SERVER_PHONE_SUBTITLE": "Ce téléphone passe par le serveur d’Aurora sur ton PC.",
-         "PHONE_FIREBASE": {
--            "DESCRIPTION": "Ton téléphone lit ta sauvegarde lui-même, sans le PC : tes comptes, tes réglages et ta clé TMDB, tes favoris, ton historique et tes reprises. Il n'y écrit rien. Ton mot de passe n'est jamais gardé : seule la connexion reste, dans le coffre du téléphone et, si tu l'exportes, dans ton fichier de sauvegarde.",
-+            "DESCRIPTION": "Ton téléphone lit ta sauvegarde lui-même, sans le PC : tes comptes, tes réglages et ta clé TMDB, tes favoris, ton historique et tes reprises. Il n'y écrit rien. Ton mot de passe n'est jamais gardé : seule la connexion reste, dans le coffre du téléphone.",
-             "PASTE_HELP": "Dans la console Firebase, copie le bloc « firebaseConfig » de ton projet et colle-le en entier dans le premier champ : la clé et l'adresse se remplissent toutes seules.",
-             "READING": "Lecture de ta sauvegarde en cours",
-             "CONNECTED": "Connecté à ta sauvegarde",
-diff --git a/libs/services/src/lib/playlist-backup.service.spec.ts b/libs/services/src/lib/playlist-backup.service.spec.ts
-index d71599415..82ec38508 100644
---- a/libs/services/src/lib/playlist-backup.service.spec.ts
-+++ b/libs/services/src/lib/playlist-backup.service.spec.ts
-@@ -1,6 +1,5 @@
- import { of } from 'rxjs';
- import {
--    type FirebaseBackupFileConnection,
-     Playlist,
-     PlaylistBackupManifestV1,
-     PLAYLIST_BACKUP_KIND,
-@@ -9,21 +8,6 @@ import {
- import { backupFileDay, PlaylistBackupError } from './playlist-backup.service';
- import { createPlaylistBackupService } from './playlist-backup.service.test-helpers';
- 
--/** What the phone app gives, and takes back, in the PC's place (4.36). */
--const PHONE_CONNECTION: FirebaseBackupFileConnection = {
--    apiKey: 'fake-key',
--    databaseUrl: 'https://fake-default-rtdb.firebasedatabase.app',
--    email: 'hugo@example.test',
--    session: {
--        uid: 'uid-1',
--        email: 'hugo@example.test',
--        idToken: 'id-token',
--        refreshToken: 'refresh-token',
--        expiresAt: 1,
--    },
--    key: 'backup-key',
--};
--
- describe('PlaylistBackupService', () => {
-     afterEach(() => {
-         jest.restoreAllMocks();
-@@ -131,14 +115,6 @@ describe('PlaylistBackupService', () => {
-         );
-         expect(JSON.stringify(backup.manifest)).not.toContain('session-token');
-         expect(JSON.stringify(backup.manifest)).not.toContain('demo');
--
--        expect(backup.manifest.firebase).toBeUndefined();
--        const onPhone = await service.exportBackup(
--            undefined,
--            undefined,
--            async () => PHONE_CONNECTION
--        );
--        expect(JSON.parse(onPhone.json).firebase).toEqual(PHONE_CONNECTION);
-     });
- 
-     it('rejects legacy raw playlist arrays on import', async () => {
-@@ -255,21 +231,5 @@ describe('PlaylistBackupService', () => {
-                 hiddenGroupTitles: ['Sports'],
-             })
-         );
--
--        // The phone app takes the connection itself, the accounts first.
--        const heldBefore = playlistsService.restorePlaylist.mock.calls.length;
--        const take = jest.fn(async (_connection: unknown) => {
--            expect(playlistsService.restorePlaylist).toHaveBeenCalledTimes(
--                heldBefore + 1
--            );
--            return 'restored' as const;
--        });
--        const onPhone = await service.importBackup(
--            JSON.stringify({ ...manifest, firebase: PHONE_CONNECTION }),
--            undefined,
--            take
--        );
--        expect(take).toHaveBeenCalledWith(PHONE_CONNECTION);
--        expect(onPhone.firebase).toBe('restored');
++        const video = createLiveVideo({ currentTime: 100, paused: false });
+         Object.defineProperty(video, 'seeking', { value: seeking });
+         adapter.attach(video, { isLive: () => isLive });
+         adapter.commands.setPlaybackSpeed(speed);
+@@ -226,115 +221,3 @@ describe('WebVideoControlsAdapter — going back on a live channel (idea 43)', (
+         expect(adapter.state().playbackSpeed).toBe(after);
      });
  });
-diff --git a/libs/services/src/lib/playlist-backup.service.ts b/libs/services/src/lib/playlist-backup.service.ts
-index f2cc9b92e..db009819a 100644
---- a/libs/services/src/lib/playlist-backup.service.ts
-+++ b/libs/services/src/lib/playlist-backup.service.ts
-@@ -141,9 +141,7 @@ export class PlaylistBackupService {
-         projectFavorites?: (
-             playlist: Playlist,
-             entry: PlaylistBackupEntry
--        ) => Promise<PlaylistBackupEntry>,
--        /** Electron's on the PC; the phone app gives its own (4.36). */
--        firebaseConnection = firebaseConnectionForBackup
-+        ) => Promise<PlaylistBackupEntry>
-     ): Promise<PlaylistBackupExportPayload> {
-         if (!this.runtime.supportsXtreamSqliteDataSource) {
-             await this.pwaXtream.ready();
-@@ -164,8 +162,8 @@ export class PlaylistBackupService {
-             })
-         );
-         // 3R-SAUVEGARDE-FICHIER-FIREBASE: the Firebase connection, when
--        // there is one.
--        const firebase = await firebaseConnection();
-+        // Electron has one.
-+        const firebase = await firebaseConnectionForBackup();
-         const now = new Date();
-         const exportedAt = now.toISOString();
-         const manifest: PlaylistBackupManifestV1 = {
-@@ -189,17 +187,10 @@ export class PlaylistBackupService {
+-
+-// DEFAUT-CHAINE-PLUS-VITE-FIGE-UNE-FOIS-F3: at 1.5x, a real channel stopped
+-// for 0.8 s once it had caught up with its present. The channel is played
+-// here a quarter of a second at a time, as its events come.
+-describe('WebVideoControlsAdapter — a channel watched faster than it comes in', () => {
+-    let adapter: WebVideoControlsAdapter;
+-    let video: HTMLVideoElement;
+-    let end: number;
+-
+-    const ahead = () => end - video.currentTime;
+-    const say = (type: string) => video.dispatchEvent(new Event(type));
+-
+-    /**
+-     * `every`: a piece of that many seconds, that many seconds apart.
+-     * Returns the least it ever held ahead.
+-     */
+-    function play(seconds: number, every: number): number {
+-        let lowest = ahead();
+-        for (let at = 0.25; at <= seconds; at += 0.25) {
+-            jest.advanceTimersByTime(250);
+-            video.currentTime += Math.min(ahead(), 0.25 * video.playbackRate);
+-            lowest = Math.min(lowest, ahead());
+-            if (at % every === 0) end += every;
+-            say(ahead() > 0 ? 'timeupdate' : 'waiting');
+-        }
+-        return lowest;
+-    }
+-
+-    /** Plays until it is back at 1x; returns what it still held then. */
+-    function playUntilSlowed(every: number): number {
+-        for (let at = 0; at < 200 && video.playbackRate > 1; at += every) {
+-            play(every, every);
+-        }
+-        expect(video.playbackRate).toBe(1);
+-        return ahead();
+-    }
+-
+-    beforeEach(() => {
+-        jest.useFakeTimers();
+-        adapter = new WebVideoControlsAdapter();
+-        // Real ones held 36 to 46 s, on 28 Dec 2026. In 10 s pieces, this
+-        // one leaves 3.25 s before a piece: a margin of 3 s is not enough.
+-        end = 138.25;
+-        video = createLiveVideo({ currentTime: 100, paused: false });
+-        Object.defineProperty(video, 'buffered', {
+-            get: () => ranges([0, end]),
+-        });
+-        adapter.attach(video, { isLive: () => true });
+-        adapter.commands.setPlaybackSpeed(1.5);
+-    });
+-
+-    afterEach(() => {
+-        adapter.detach();
+-        jest.useRealTimers();
+-    });
+-
+-    it.each([
+-        ['in pieces of 10 s', 10],
+-        ['in pieces of 6 s', 6],
+-        ['in pieces of 2 s', 2],
+-    ])('never stops when it comes %s', (_what, every) => {
+-        expect(play(180, every)).toBeGreaterThan(0);
+-        expect(adapter.state().playbackSpeed).toBe(1);
+-    });
+-
+-    it('catches up nearly to its present when it comes without a break', () => {
+-        const held = playUntilSlowed(0.25);
+-        expect(held).toBeGreaterThan(0.5);
+-        expect(held).toBeLessThan(2);
+-    });
+-
+-    it('slows down while a silence grows longer than any before', () => {
+-        play(5, 0.25);
+-        // Of 35.75 s ahead, 1.5x all along would leave 5.75.
+-        expect(play(20, 100)).toBeGreaterThan(7);
+-        expect(video.playbackRate).toBe(1);
+-    });
+-
+-    it('counts neither a pause, nor a jump, nor the channel before', () => {
+-        play(5, 0.25);
+-        Object.defineProperty(video, 'paused', { value: true });
+-        say('pause');
+-        jest.advanceTimersByTime(12_000);
+-        say('volumechange');
+-        jest.advanceTimersByTime(12_000);
+-        Object.defineProperty(video, 'paused', { value: false });
+-        say('play');
+-
+-        const seeking = jest.spyOn(video, 'seeking', 'get');
+-        seeking.mockReturnValue(true);
+-        say('seeking');
+-        jest.advanceTimersByTime(12_000);
+-        say('progress');
+-        jest.advanceTimersByTime(12_000);
+-        seeking.mockReturnValue(false);
+-        say('seeked');
+-        expect(playUntilSlowed(0.25)).toBeLessThan(2);
+-
+-        play(12, 100);
+-        end = video.currentTime + 40;
+-        say('emptied');
+-        adapter.commands.setPlaybackSpeed(1.5);
+-        expect(playUntilSlowed(0.25)).toBeLessThan(2);
+-    });
+-
+-    it('takes a long outage for no more than 15 s', () => {
+-        end = 240;
+-        play(40, 100);
+-        expect(video.playbackRate).toBe(1.5);
+-        expect(playUntilSlowed(0.25)).toBeLessThan(16.5);
+-    });
+-});
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index fd8344b4d..9c707e595 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -24,7 +24,6 @@ import {
+     DEFAULT_SUBTITLE_STYLE,
+     type SubtitleFrameRate,
+ } from './subtitle-style';
+-import { LiveChannelPace } from './live-channel-pace';
+ import { followPhoneUpright } from './touch-phone';
+ import {
+     injectSubtitleFallback,
+@@ -48,6 +47,7 @@ import {
+     readVideoDuration,
+     readVideoIsLive,
+     readVideoVolume,
++    slowDryChannel,
+     toggleVideoPlay,
+     type WebVideoMetadataOptions,
+     WEB_VIDEO_EVENTS,
+@@ -420,10 +420,9 @@ export class WebVideoControlsAdapter implements PlayerController {
+         this.video = video;
+         this.opts = opts;
  
-     importBackup(
-         json: string,
--        restoreFavorites?: BackupFavoriteRestorer,
--        /** Electron on the PC; the phone app takes its own (4.2). */
--        takeFirebaseConnection = restoreFirebaseConnection
-+        restoreFavorites?: BackupFavoriteRestorer
-     ): Promise<PlaylistBackupImportSummary> {
-         const importResult = (this.backupImportTail ?? Promise.resolve()).then(
--            () =>
--                this.executeImportBackup(
--                    json,
--                    takeFirebaseConnection,
--                    restoreFavorites
--                )
-+            () => this.executeImportBackup(json, restoreFavorites)
-         );
-         this.backupImportTail = importResult.then(
-             () => undefined,
-@@ -210,7 +201,6 @@ export class PlaylistBackupService {
+-        const pace = new LiveChannelPace(video, opts);
+         const onEvent = (event?: Event) => {
+             if (this.video === video && this.bindingGeneration === generation) {
+-                pace.follow(event);
++                slowDryChannel(video, event, opts);
+                 this.drawPicture(video);
+                 this.refresh();
+             }
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+index 8636041d7..c9acaf487 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+@@ -103,6 +103,27 @@ export function applyVideoSpeed(
+     }
+ }
  
-     private async executeImportBackup(
-         json: string,
--        takeFirebaseConnection: typeof restoreFirebaseConnection,
-         restoreFavorites?: BackupFavoriteRestorer
-     ): Promise<PlaylistBackupImportSummary> {
-         // Archives written while the app had a parental lock may still carry
-@@ -331,7 +321,7 @@ export class PlaylistBackupService {
++/**
++ * APK-MOBILE.md, 4.24: watched faster than it comes in, a channel catches up
++ * with its present, runs dry, stops, and would start again as fast, without
++ * end. Dry, it goes on at 1x. A jump empties it for a moment too: that one
++ * keeps its speed.
++ */
++export function slowDryChannel(
++    video: HTMLVideoElement,
++    event: Event | undefined,
++    options: WebVideoMetadataOptions
++): void {
++    if (
++        event?.type === 'waiting' &&
++        video.playbackRate > 1 &&
++        !video.seeking &&
++        readVideoIsLive(video, options)
++    ) {
++        applyVideoSpeed(video, 1);
++    }
++}
++
+ export function applyTrackSelection<T = number>(
+     setter: ((value: T) => void | Promise<void>) | undefined,
+     id: T,
+@@ -182,10 +203,10 @@ export function jumpVideoTowardLive(
+  */
+ export const LIVE_HELD_MARGIN_SECONDS = 15;
  
-         // 3R-SAUVEGARDE-FICHIER-FIREBASE: last, once the accounts are here —
-         // the backup's start reads Firebase back into them.
--        const firebase = await takeFirebaseConnection(manifest.firebase);
-+        const firebase = await restoreFirebaseConnection(manifest.firebase);
-         if (firebase !== undefined) summary.firebase = firebase;
+-/** The unbroken stretch held around the picture. */
+-export function readHeldRange(
++/** Idea 43: the unbroken stretch of a live channel held around the picture. */
++export function readLiveHeld(
+     video: HTMLVideoElement | null
+-): { start: number; end: number } | null {
++): PlayerLiveHeld | null {
+     try {
+         const ranges = video?.buffered;
+         const place = video?.currentTime ?? NaN;
+@@ -193,7 +214,16 @@ export function readHeldRange(
+             const start = ranges?.start(at) ?? NaN;
+             const end = ranges?.end(at) ?? NaN;
+             if (start <= place && place <= end) {
+-                return { start, end };
++                return {
++                    behindSeconds: Math.max(
++                        0,
++                        place - start - LIVE_HELD_MARGIN_SECONDS
++                    ),
++                    aheadSeconds: Math.max(
++                        0,
++                        end - place - LIVE_EDGE_MARGIN_SECONDS
++                    ),
++                };
+             }
+         }
+     } catch {
+@@ -202,24 +232,6 @@ export function readHeldRange(
+     return null;
+ }
  
-         return summary;
+-/** Idea 43: what of it a live channel can go back or ahead in. */
+-export function readLiveHeld(
+-    video: HTMLVideoElement | null
+-): PlayerLiveHeld | null {
+-    const held = readHeldRange(video);
+-    if (!video || !held) {
+-        return null;
+-    }
+-    const place = video.currentTime;
+-    return {
+-        behindSeconds: Math.max(
+-            0,
+-            place - held.start - LIVE_HELD_MARGIN_SECONDS
+-        ),
+-        aheadSeconds: Math.max(0, held.end - place - LIVE_EDGE_MARGIN_SECONDS),
+-    };
+-}
+-
+ /** ±10 s on a live channel, never out of what is held. */
+ export function jumpInsideLive(
+     video: HTMLVideoElement | null,

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts b/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
+index f87db457c..a3f8999ad 100644
+--- a/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
++++ b/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
+@@ -34,7 +34,6 @@ export class LiveChannelPace {
+         }
+         if (event?.type === 'emptied') {
+             // Another channel: it comes in its own way.
+-            this.heldEnd = null;
+             this.silenceSeconds = 0;
+         }
+         const aheadSeconds = this.listen(event);

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts b/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
+index f87db457c..26eb5c757 100644
+--- a/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
++++ b/libs/ui/playback/src/lib/player-controls/live-channel-pace.ts
+@@ -39,7 +39,6 @@ export class LiveChannelPace {
+         }
+         const aheadSeconds = this.listen(event);
+         const dry =
+-            event?.type === 'waiting' ||
+             (aheadSeconds !== null &&
+                 aheadSeconds <= this.silenceSeconds + LIVE_EDGE_MARGIN_SECONDS);
+         // A jump empties it for a moment too: that one keeps its speed.

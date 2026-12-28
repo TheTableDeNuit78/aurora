@@ -6,7 +6,7 @@
         "tour": 2,
         "mesure": "contenu",
         "reduitMax": 38,
-        "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 18 (16–23), sans animations 18 (17–25)"
+        "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 23 (22–23), sans animations 18 (16–21)"
     },
     "verrous": [
         {
@@ -15,10 +15,10 @@
             "ecran": "film-reprendre",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 34,
-            "reduitMax": 98,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 92 (82–101), sans animations 78 (77–100)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 36,
+            "reduitMax": 85,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 81 (74–94), sans animations 65 (50–66)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 34 à 36 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 132 à 121"
         },
         {
             "nom": "Fiche, lire un épisode",
@@ -26,10 +26,10 @@
             "ecran": "episode-lire",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 46,
-            "reduitMax": 155,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 159 (159–178), sans animations 133 (125–147)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 53,
+            "reduitMax": 109,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 12:12 : normal 122 (118–148), sans animations 89 (87–91)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 46 à 67 le 28 déc. 2026 à 05:27 : la vidéo demandée dans le clic ôte 43 ms sans animations et 22 avec elles, donc leur écart monte de 26 à 47 ; la limite du geste entier, elle, descend de 201 à 177 ; resserrée le 2026-12-28 12:12 (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4) : sans animations 110 → 109, l'écart 67 → 53, en tout 177 → 162"
         },
         {
             "nom": "Fiche, reprendre une série, la 1re fois",
@@ -37,9 +37,9 @@
             "ecran": "serie-reprendre",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 177,
-            "reduitMax": 225,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 345 (285–355), sans animations 193 (182–208)",
+            "coutMax": 44,
+            "reduitMax": 148,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 151 (147–250), sans animations 127 (112–139)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
@@ -48,10 +48,10 @@
             "ecran": "serie-reprendre",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 148,
-            "reduitMax": 182,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 283 (265–317), sans animations 156 (147–156)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 68,
+            "reduitMax": 118,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 12:12 : normal 146 (146–158), sans animations 98 (98–121)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 148 à 160 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 330 à 290 ; resserrée le 2026-12-28 12:12 (5-FICHE-REPRENDRE-UNE-SERIE-283MS-ANIMATIONS-F6) : sans animations 130 → 118, l'écart 160 → 68, en tout 290 → 186"
         },
         {
             "nom": "Accueil, lire un film depuis la vitrine",
@@ -59,10 +59,10 @@
             "ecran": "accueil-vitrine",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
-            "reduitMax": 151,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 118 (116–120), sans animations 129 (114–131)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 36,
+            "reduitMax": 112,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 108 (108–111), sans animations 92 (91–104)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 20 à 36 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 171 à 148"
         },
         {
             "nom": "Accueil, reprendre un épisode au menu d’une carte",
@@ -70,10 +70,10 @@
             "ecran": "accueil-reprendre",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 60,
-            "reduitMax": 272,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 273 (233–278), sans animations 233 (215–235)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 79,
+            "reduitMax": 194,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 225 (174–248), sans animations 166 (161–215)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 60 à 79 le 28 déc. 2026 à 05:47 : l'écart mesuré est de 59, donc 60 ferait un faux rouge ; la limite du geste entier, elle, descend de 332 à 273"
         },
         {
             "nom": "Lecteur, l’épisode d’après",
@@ -81,9 +81,9 @@
             "ecran": "episode-suivant",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 30,
-            "reduitMax": 105,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 95 (93–100), sans animations 85 (78–96)",
+            "coutMax": 20,
+            "reduitMax": 96,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 67 (61–79), sans animations 76 (74–76)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
@@ -92,9 +92,9 @@
             "ecran": "episode-precedent",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 23,
-            "reduitMax": 112,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 95 (90–100), sans animations 92 (88–104)",
+            "coutMax": 20,
+            "reduitMax": 97,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 68 (67–81), sans animations 77 (65–81)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
@@ -105,7 +105,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 21,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 1 (1–1), sans animations 1 (1–1)",
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 6 (6–9), sans animations 1 (1–6)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
@@ -114,10 +114,10 @@
             "ecran": "carte-suivant",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 31,
-            "reduitMax": 116,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 107 (96–107), sans animations 96 (91–97)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 36,
+            "reduitMax": 82,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 78 (65–100), sans animations 62 (61–79)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 31 à 36 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 147 à 118"
         },
         {
             "nom": "Plein écran, ouvrir les épisodes à la touche C",
@@ -125,10 +125,10 @@
             "ecran": "panneau-ouvrir",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 24,
-            "reduitMax": 86,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 70 (56–70), sans animations 66 (65–70)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 52,
+            "reduitMax": 38,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 50 (27–77), sans animations 18 (15–19)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 24 à 52 le 28 déc. 2026 à 05:27 : la liste bâtie au repos ôte 48 ms sans animations et 20 avec elles, donc leur écart monte de 4 à 32 ; la limite du geste entier, elle, descend de 110 à 90"
         },
         {
             "nom": "Plein écran, fermer les épisodes à la touche C",
@@ -136,10 +136,10 @@
             "ecran": "panneau-fermer",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
-            "reduitMax": 36,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 1 (1–15), sans animations 16 (2–18)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 21,
+            "reduitMax": 21,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 2 (1–10), sans animations 1 (1–1)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 20 à 21 le 28 déc. 2026 à 05:47 : l'écart mesuré est de 1, plus 20 ; la limite du geste entier, elle, descend de 56 à 42"
         },
         {
             "nom": "Plein écran, ouvrir les épisodes la souris au bord",
@@ -147,9 +147,9 @@
             "ecran": "panneau-souris",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 32,
-            "reduitMax": 210,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 192 (189–194), sans animations 180 (179–182)",
+            "coutMax": 27,
+            "reduitMax": 203,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 181 (181–184), sans animations 174 (174–178)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
@@ -161,7 +161,7 @@
             "coutMax": 20,
             "reduitMax": 79,
             "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 57 (45–85), sans animations 59 (53–86)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; gardé le 28 déc. 2026 (normal 47, sans animations 45, de 14 à 68) : rien n'a changé dans ce geste, les deux mesures se recouvrent"
         },
         {
             "nom": "Plein écran, choisir un épisode",
@@ -172,7 +172,7 @@
             "coutMax": 54,
             "reduitMax": 132,
             "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 146 (127–149), sans animations 112 (103–115)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; gardé le 28 déc. 2026 (normal 102, sans animations 126, à 300 épisodes par saison) ; à 20 épisodes par saison, 60 des deux façons (exe 11957ae278, 2026-12-28 08:42) : sous 80 ms, rien à baisser"
         },
         {
             "nom": "Chargement d’un compte, continuer sans attendre",
@@ -182,7 +182,7 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 25,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 3 (3–4), sans animations 5 (3–5)",
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 3 (2–6), sans animations 5 (4–5)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
@@ -191,9 +191,9 @@
             "ecran": "chargement-annuler",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 23,
+            "coutMax": 21,
             "reduitMax": 29,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 12 (12–13), sans animations 9 (8–11)",
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 8 (8–9), sans animations 10 (8–11)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
@@ -203,8 +203,8 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 704,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 594 (587–652), sans animations 603 (590–650)",
+            "reduitMax": 629,
+            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 520 (516–600), sans animations 539 (513–585)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         }
     ]
