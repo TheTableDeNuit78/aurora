@@ -10,7 +10,7 @@
 //           node aurora-app-pc.mjs comparer <ici.txt> <labas.txt>             chaque fichier qui diffère ; code 1 s'il y en a
 //
 // Un inventaire : une ligne par fichier, « chemin<tab>octets<tab>empreinte » (sha256, 12 signes), l'intérieur d'app.asar compris (son en-tête
-// porte déjà la taille et l'empreinte de chacun). Codes : 0 fait ou pareil, 1 des écarts, 2 une panne.
+// porte déjà la taille et l'empreinte de chacun), et Aurora.exe une 2e fois, sans l'empreinte de l'archive qu'il porte. Codes : 0 fait ou pareil, 1 des écarts, 2 une panne.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -23,6 +23,7 @@ const APP = 'dist/executables/win-unpacked';
 const REGLAGES = 'notes/mesures-hooks/maker-sans-installeur.json';
 const FFMPEG = 'node_modules/ffmpeg-static/ffmpeg.exe';
 const ASAR = 'resources/app.asar';
+const EXE = 'Aurora.exe';
 const EMPREINTE = 12;
 // GitHub coupe une annotation à 4 096 octets et en garde 10 par étape et par genre
 const OCTETS = 3800;
@@ -41,27 +42,44 @@ export function commitSource(message) {
     return /\(([0-9a-f]{10})\)$/.exec(String(message ?? '').split('\n')[0].trim())?.[1].slice(0, 9) ?? null;
 }
 
-/** Chaque fichier rangé dans une archive asar : { chemin, taille, empreinte } ; ceux qu'elle laisse à côté (unpacked) se lisent sur le disque. */
-export function lireAsar(fichier) {
+/** L'en-tête d'une archive asar, en octets : la liste de ses fichiers, en JSON. */
+function enTete(fichier) {
     const fd = openSync(fichier, 'r');
     try {
         const tete = Buffer.alloc(16);
         readSync(fd, tete, 0, 16, 0);
         const texte = Buffer.alloc(tete.readUInt32LE(12));
         readSync(fd, texte, 0, texte.length, 16);
-        const tous = [];
-        const voir = (noeud, dans) => {
-            for (const [nom, n] of Object.entries(noeud.files)) {
-                const chemin = dans ? `${dans}/${nom}` : nom;
-                if (n.files) voir(n, chemin);
-                else if (!n.unpacked) tous.push({ chemin, taille: n.size ?? 0, empreinte: n.integrity?.hash?.slice(0, EMPREINTE) ?? (n.link ? `lien ${n.link}` : 'aucune') });
-            }
-        };
-        voir(JSON.parse(texte.toString('utf8')), '');
-        return tous;
+        return texte;
     } finally {
         closeSync(fd);
     }
+}
+
+/** Chaque fichier rangé dans une archive asar : { chemin, taille, empreinte } ; ceux qu'elle laisse à côté (unpacked) se lisent sur le disque. */
+export function lireAsar(fichier) {
+    const tous = [];
+    const voir = (noeud, dans) => {
+        for (const [nom, n] of Object.entries(noeud.files)) {
+            const chemin = dans ? `${dans}/${nom}` : nom;
+            if (n.files) voir(n, chemin);
+            else if (!n.unpacked) tous.push({ chemin, taille: n.size ?? 0, empreinte: n.integrity?.hash?.slice(0, EMPREINTE) ?? (n.link ? `lien ${n.link}` : 'aucune') });
+        }
+    };
+    voir(JSON.parse(enTete(fichier).toString('utf8')), '');
+    return tous;
+}
+
+/**
+ * Le programme, l'empreinte de son archive mise à zéro : electron-builder y écrit celle de l'en-tête d'app.asar, en 64 signes
+ * (app-builder-lib, electronWin.js, addWinAsarIntegrity). Deux programmes qui ne diffèrent que par elle deviennent pareils. Absente, ou vue
+ * plusieurs fois : une panne, jamais un « pareil » qui n'a rien ôté.
+ */
+export function sansEmpreinteArchive(exe, asar) {
+    const empreinte = createHash('sha256').update(enTete(asar)).digest('hex');
+    const ou = exe.indexOf(empreinte, 0, 'latin1');
+    if (ou < 0 || exe.indexOf(empreinte, ou + 1, 'latin1') >= 0) throw new Error(`l'empreinte de l'archive est ${ou < 0 ? 'absente' : 'plusieurs fois'} dans ${EXE}`);
+    return Buffer.from(exe).fill('0', ou, ou + empreinte.length, 'latin1');
 }
 
 /** L'inventaire d'une app : le texte entier, une ligne par fichier, dans l'ordre des chemins. */
@@ -75,6 +93,10 @@ export function inventaire(dossier) {
         return [chemin, octets.length, createHash('sha256').update(octets).digest('hex').slice(0, EMPREINTE)];
     });
     if (fichiers.includes(ASAR)) for (const f of lireAsar(path.join(dossier, ASAR))) lignes.push([`${ASAR}/${f.chemin}`, f.taille, f.empreinte]);
+    if (fichiers.includes(ASAR) && fichiers.includes(EXE)) {
+        const octets = sansEmpreinteArchive(readFileSync(path.join(dossier, EXE)), path.join(dossier, ASAR));
+        lignes.push([`${EXE} (sans l'empreinte de l'archive)`, octets.length, createHash('sha256').update(octets).digest('hex').slice(0, EMPREINTE)]);
+    }
     return lignes
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map((l) => l.join('\t'))
@@ -134,6 +156,9 @@ async function batir() {
     // sans lui, electron-after-pack.cjs refuse l'app à la fin : posé avant, une minute n'est pas perdue
     if (!existsSync(FFMPEG)) spawnSync(process.execPath, ['node_modules/ffmpeg-static/install.js'], { stdio: 'inherit' });
     if (!existsSync(FFMPEG)) throw new Error(`${FFMPEG} manque, même après son installation`);
+    // les restes de node-gyp (postinstall : electron-builder install-app-deps), que nos copies du PC n'ont pas (--ignore-scripts) : l'app charge
+    // prebuilds/, jamais build/ (better-sqlite3, lib/binding.js)
+    rmSync('node_modules/better-sqlite3/build', { recursive: true, force: true });
     mkdirSync(path.dirname(REGLAGES), { recursive: true });
     writeFileSync(
         REGLAGES,
@@ -155,7 +180,7 @@ async function batir() {
         p.on('error', ko).on('close', ok);
     });
     const duree = Math.round((Date.now() - depart) / 1000);
-    if (code !== 0 || !existsSync(`${APP}/Aurora.exe`)) {
+    if (code !== 0 || !existsSync(`${APP}/${EXE}`)) {
         console.log(annotation('error', `App PC PANNE (code ${code}, ${duree} s)`, tenir(lignes.map((l) => l.texte).filter(Boolean).slice(-60).join('\n')) || 'aucune ligne'));
         return 2;
     }
