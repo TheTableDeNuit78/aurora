@@ -1,5 +1,6 @@
 /** A page Android emptied gets back what it kept (SettingsCopy.java, phone-copy.ts), and the vault gives back
- * what it was given (Vault.java, phone-vault.ts), on a test emulator whose APK opens its page (webDebug):
+ * what it was given (Vault.java, phone-vault.ts); nothing leaves by Android's own copies (data_extraction_rules.xml).
+ * On a test emulator whose APK opens its page (webDebug):
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-copy.mjs emulator-5554
  */
 import assert from 'node:assert/strict';
@@ -13,12 +14,13 @@ assert.ok(
     serial?.startsWith('emulator-') && process.env.ANDROID_HOME,
     'Set ANDROID_HOME and pass an emulator serial.'
 );
-const adb = (...args) =>
+const run = (timeout, ...args) =>
     execFileSync(
         join(process.env.ANDROID_HOME, 'platform-tools/adb'),
         ['-s', serial, ...args],
-        { encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 }
+        { encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 }
     );
+const adb = (...args) => run(20000, ...args);
 const start = () =>
     adb(
         'shell',
@@ -190,6 +192,38 @@ const vault = (answer, ...order) =>
         [answer, order]
     );
 
+/** Android's own test of its copies, which it keeps on the phone: as for Google or, asked so, as for another phone. */
+const TRANSPORT = 'com.android.localtransport/.LocalTransport';
+const PARAMETERS = 'backup_local_transport_parameters';
+const copies = (action = '') =>
+    adb(
+        'shell',
+        `find /data/data/com.android.localtransport /data/user_de/0/com.android.localtransport /cache/backup -type f -name aurora.app ${action} 2>/dev/null; true`
+    )
+        .split('\n')
+        .filter(Boolean);
+/** What Android takes of the app: its answer, and what its copy holds. */
+async function taken(toAnotherPhone) {
+    const how = `is_device_transfer=${toAnotherPhone}`;
+    adb('shell', 'settings', 'put', 'secure', PARAMETERS, how);
+    await delay(1000);
+    copies('-delete');
+    const told = run(60000, 'shell', 'bmgr', 'backupnow', 'aurora.app');
+    const [copy] = copies();
+    const held = copy ? adb('shell', 'cat', copy) : '';
+    const files = (held.match(/apps\/aurora\.app\/[\w./-]+/g) ?? []).filter(
+        (name) => !/\/_(manifest|meta)$/.test(name)
+    );
+    return {
+        answer:
+            /Package aurora\.app with result: (.*)/.exec(told)?.[1].trim() ??
+            told.trim().slice(0, 150),
+        copy: Boolean(copy),
+        files: files.length,
+        first: files[0],
+    };
+}
+
 try {
     adb('root');
     await delay(1500);
@@ -296,6 +330,36 @@ try {
     assert.equal(await vault('vaultKept', 'keepVault', null), false);
     assert.equal(await vault('vault', 'askVault'), null);
     console.log('PASS a vault that no longer opens says so, and serves again');
+
+    // Android copies a phone by itself, to Google or to a new phone. The second does not ask the app
+    // (allowBackup): its rules alone hold (data_extraction_rules.xml). Full, the app must give nothing.
+    assert.deepEqual(await kept(), KEPT, said());
+    adb('shell', 'input', 'keyevent', '3');
+    await delay(3000);
+    const wasOff = /disabled/.test(adb('shell', 'bmgr', 'enabled'));
+    adb('shell', 'bmgr', 'enable', 'true');
+    const former = /formerly ([^\s)]+)/.exec(
+        adb('shell', 'bmgr', 'transport', TRANSPORT)
+    )?.[1];
+    try {
+        const google = await taken(false);
+        const phone = await taken(true);
+        const seen = JSON.stringify({ google, phone });
+        assert.ok(
+            google.answer === 'Backup is not allowed' && !google.copy,
+            `Google's copy must be refused: ${seen}`
+        );
+        // A copy of nothing at all is « rejected » by Android's test, or written with no file in it.
+        assert.ok(
+            !phone.files && (phone.copy || /rejected/.test(phone.answer)),
+            `The copy to another phone must be empty: ${seen}`
+        );
+        console.log(`PASS nothing leaves by Android's own copies ${seen}`);
+    } finally {
+        adb('shell', 'settings', 'delete', 'secure', PARAMETERS);
+        if (former) adb('shell', 'bmgr', 'transport', former);
+        if (wasOff) adb('shell', 'bmgr', 'enable', 'false');
+    }
 } finally {
     await device?.close();
 }

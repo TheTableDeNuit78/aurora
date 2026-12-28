@@ -30,12 +30,12 @@ import {
 import { takeBackupLists } from '../backup-lists';
 import { exportAppBackup } from '../settings/backup-file-export';
 import { restoreBackupText } from '../settings/backup-file-import';
-import { phoneAccounts } from './phone-backup-manifest';
 import {
     forgetPhoneMemory,
     keepPhoneMemory,
     readPhoneMemory,
 } from './phone-backup-memory';
+import { phoneAccountsAndPins } from './phone-backup-pins';
 import { phoneSettings } from './phone-backup-settings';
 import { forgetHeardPlaces, rememberHeardPlaces } from './phone-heard-places';
 
@@ -145,8 +145,8 @@ async function takeBackup(
 ): Promise<PhoneFirebaseOutcome> {
     const before = readPhoneMemory(localStorage, uid);
     const here = await exportAppBackup(injector.get(EnvironmentInjector));
-    const accounts = phoneAccounts(
-        backup.accounts,
+    const accounts = await phoneAccountsAndPins(
+        backup,
         here.manifest.playlists,
         before.accounts
     );

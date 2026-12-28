@@ -160,6 +160,7 @@ const backup = (over: Partial<PhoneBackup> = {}): PhoneBackup => ({
     accounts: [account(1)],
     deletedAccounts: new Map(),
     settings: [],
+    pins: [],
     damaged: 0,
     ...over,
 });
@@ -358,6 +359,103 @@ describe('The phone reads its Firebase backup', () => {
         forgetPhoneFirebase(connection);
         expect(await again(connection)).toMatchObject({ outcome: 'taken' });
         expect(favoritesHeld().sort()).toEqual([1, 2]);
+    });
+
+    it('takes the source he pinned for a film on a PC: one pin a film, the latest of both sides (4.34)', async () => {
+        const HOUR = 3_600_000;
+        const film = 'tmdb:603';
+        const pinned = (
+            contentId: number,
+            at: number,
+            playlistId = 'account-1'
+        ): PhoneBackup['pins'][number] => ({
+            segment: `hash of ${film}`,
+            at,
+            pin: { matchKey: film, playlistId, contentId },
+        });
+        const own = (contentId: number, at: number) => ({
+            matchKey: film,
+            contentId,
+            updatedAt: new Date(at).toISOString(),
+        });
+        const second: PhoneBackupAccount = {
+            ...account(2),
+            id: 'account-2',
+            value: { ...account().value, serverUrl: 'http://other.example' },
+        };
+        const accounts = [account(1), second];
+        const say = (pin: PhoneBackup['pins'][number]) =>
+            readBackup.mockResolvedValue(backup({ accounts, pins: [pin] }));
+        const entries = () => held as XtreamPlaylistBackupEntry[];
+        const urlOf = ({ connection }: XtreamPlaylistBackupEntry) =>
+            connection.serverUrl;
+        const pinsHeld = () =>
+            entries().map(({ userState }) => userState.sourcePins);
+        /** The next reading's end, then what each account holds. */
+        const after = async (pin: PhoneBackup['pins'][number]) => {
+            say(pin);
+            const before = entries();
+            const answer = await again(connection);
+            const written = entries();
+            // The import leaves alone an account its file does not name.
+            held = before.map(
+                (entry) =>
+                    written.find((it) => urlOf(it) === urlOf(entry)) ?? entry
+            );
+            return [answer.ok && answer.outcome, ...pinsHeld()];
+        };
+        /** His own choice on the phone, between two readings. */
+        const choose = (
+            place: number,
+            ...sourcePins: ReturnType<typeof own>[]
+        ) => {
+            held = entries().map((entry, i) =>
+                i === place
+                    ? {
+                          ...entry,
+                          userState: { ...entry.userState, sourcePins },
+                      }
+                    : entry
+            );
+        };
+
+        // Its account did not come: it waits, and is not remembered.
+        say(pinned(501, DAY, 'account-3'));
+        const connection = await connected();
+        expect(pinsHeld()).toEqual([undefined, undefined]);
+        const first = [own(501, DAY)];
+        expect(await after(pinned(501, DAY))).toEqual([
+            'taken',
+            first,
+            undefined,
+        ]);
+        expect(favoritesHeld()).toEqual([1]);
+        expect(await after(pinned(501, DAY))).toEqual([
+            'same',
+            first,
+            undefined,
+        ]);
+
+        // Pinned here since: an older word of the PC does not undo it, even
+        // for the other account; a newer one does, and the first lets it go.
+        const mine = [own(777, DAY + 2 * HOUR)];
+        choose(0, ...mine);
+        const older = pinned(502, DAY + HOUR, 'account-2');
+        expect(await after(older)).toEqual(['same', mine, undefined]);
+        const newer = pinned(503, DAY + 3 * HOUR, 'account-2');
+        const theirs = [own(503, DAY + 3 * HOUR)];
+        expect(await after(newer)).toEqual(['taken', [], theirs]);
+
+        // Taken off here: it stays off, until a PC pins it anew.
+        choose(1);
+        expect(await after(newer)).toEqual(['same', [], []]);
+        const anew = pinned(504, DAY + 4 * HOUR, 'account-2');
+        const last = [own(504, DAY + 4 * HOUR)];
+        expect(await after(anew)).toEqual(['taken', [], last]);
+
+        // Taken off on the PC.
+        const off = { ...anew, at: DAY + 5 * HOUR, pin: null };
+        expect(await after(off)).toEqual(['taken', [], []]);
     });
 
     it('remembers nothing of a reading the app could not take whole', async () => {

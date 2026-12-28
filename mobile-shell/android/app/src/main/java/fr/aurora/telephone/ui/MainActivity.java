@@ -461,6 +461,10 @@ public class MainActivity extends ComponentActivity {
         for (PhonePart part : parts) part.onPausePressed();
     }
 
+    void onCalm(boolean on) {
+        for (PhonePart part : parts) part.onCalm(on);
+    }
+
     void js(String script) {
         if (webView != null) webView.evaluateJavascript(script, null);
     }

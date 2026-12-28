@@ -374,12 +374,19 @@ try {
                 adb('shell', 'dumpsys', 'audio')
             )?.[0] ?? ''
         );
+    /** The screen in front; none while Android opens another one. */
+    const inFront = () =>
+        /topResumedActivity=ActivityRecord\{(.+)\}/.exec(
+            adb('shell', 'dumpsys', 'activity', 'activities')
+        )?.[1];
     try {
         adb(
             ...['shell', 'am', 'start', '-a', SET_TIMER],
             ...['--ei', `${extra}.LENGTH`, '8'],
             ...['--ez', `${extra}.SKIP_UI`, 'true']
         );
+        // Covered before its process is there, the clock never hears of its timer: Android opens no hidden screen.
+        await until(inFront, Boolean, 'The clock must take its timer.', 80);
         open();
         press('play');
         await until(read, plays, 'The film must play before the alarm.');

@@ -141,7 +141,9 @@ export class PlaylistBackupService {
         projectFavorites?: (
             playlist: Playlist,
             entry: PlaylistBackupEntry
-        ) => Promise<PlaylistBackupEntry>
+        ) => Promise<PlaylistBackupEntry>,
+        /** Electron's on the PC; the phone app gives its own (4.36). */
+        firebaseConnection = firebaseConnectionForBackup
     ): Promise<PlaylistBackupExportPayload> {
         if (!this.runtime.supportsXtreamSqliteDataSource) {
             await this.pwaXtream.ready();
@@ -162,8 +164,8 @@ export class PlaylistBackupService {
             })
         );
         // 3R-SAUVEGARDE-FICHIER-FIREBASE: the Firebase connection, when
-        // Electron has one.
-        const firebase = await firebaseConnectionForBackup();
+        // there is one.
+        const firebase = await firebaseConnection();
         const now = new Date();
         const exportedAt = now.toISOString();
         const manifest: PlaylistBackupManifestV1 = {
@@ -187,10 +189,17 @@ export class PlaylistBackupService {
 
     importBackup(
         json: string,
-        restoreFavorites?: BackupFavoriteRestorer
+        restoreFavorites?: BackupFavoriteRestorer,
+        /** Electron on the PC; the phone app takes its own (4.2). */
+        takeFirebaseConnection = restoreFirebaseConnection
     ): Promise<PlaylistBackupImportSummary> {
         const importResult = (this.backupImportTail ?? Promise.resolve()).then(
-            () => this.executeImportBackup(json, restoreFavorites)
+            () =>
+                this.executeImportBackup(
+                    json,
+                    takeFirebaseConnection,
+                    restoreFavorites
+                )
         );
         this.backupImportTail = importResult.then(
             () => undefined,
@@ -201,6 +210,7 @@ export class PlaylistBackupService {
 
     private async executeImportBackup(
         json: string,
+        takeFirebaseConnection: typeof restoreFirebaseConnection,
         restoreFavorites?: BackupFavoriteRestorer
     ): Promise<PlaylistBackupImportSummary> {
         // Archives written while the app had a parental lock may still carry
@@ -321,7 +331,7 @@ export class PlaylistBackupService {
 
         // 3R-SAUVEGARDE-FICHIER-FIREBASE: last, once the accounts are here —
         // the backup's start reads Firebase back into them.
-        const firebase = await restoreFirebaseConnection(manifest.firebase);
+        const firebase = await takeFirebaseConnection(manifest.firebase);
         if (firebase !== undefined) summary.firebase = firebase;
 
         return summary;

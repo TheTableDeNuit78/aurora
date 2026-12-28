@@ -3,6 +3,8 @@ import {
     PlaylistBackupService,
     type PlaylistBackupExportPayload,
 } from '@iptvnator/services/playlist-backup';
+import { phoneApp } from '@iptvnator/shared/interfaces';
+import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
 import { activityEnabled } from '../services/activity-consent';
 import { loadActivityRuntime } from '../services/activity-sync.providers';
 import { favoritesProfileUsed } from '../services/favorites-consent';
@@ -39,6 +41,9 @@ export function exportAppBackup(
                       favorites
                   )
                 : favorites;
-        }
+        },
+        phoneApp()
+            ? () => environment.get(PhoneFirebaseService).connectionForFile()
+            : undefined
     );
 }

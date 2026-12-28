@@ -7,7 +7,7 @@
  *
  * It only ever reads: no request here writes in Firebase. Never read here: the
  * titles heard (`heard`, 10 MB: `phone-heard.ts`, on its own) and what is the
- * PC's own (the EPG links, the pinned sources).
+ * PC's own (the EPG links).
  *
  * The same rules as the PC's read-back (`backup-restore.ts`): a sealed value
  * must open at its own place and carry the id that place was made from. One
@@ -77,6 +77,21 @@ export interface PhoneBackupSetting {
     readonly json: string;
 }
 
+/** The source pinned for a film on a PC (`backup-kind-pin.ts`, 4.34). */
+export interface PhoneBackupPin {
+    /** Its hashed place: all a deletion says of the film. */
+    readonly segment: string;
+    readonly at: number;
+    /** `null`: taken off on a PC, or pinned there on a list of another kind. */
+    readonly pin: {
+        readonly matchKey: string;
+        /** The account's id on the PC that made it. */
+        readonly playlistId: string;
+        /** The provider's id of the copy, the same on every device. */
+        readonly contentId: number;
+    } | null;
+}
+
 export interface PhoneBackup {
     /** The key that opened it: the next reading asks for no password. */
     readonly key: CryptoKey;
@@ -84,6 +99,7 @@ export interface PhoneBackup {
     /** The accounts a PC deleted: their hashed place, and when. */
     readonly deletedAccounts: ReadonlyMap<string, number>;
     readonly settings: readonly PhoneBackupSetting[];
+    readonly pins: readonly PhoneBackupPin[];
     /** The places that could not be read, left out. */
     readonly damaged: number;
 }
@@ -97,6 +113,7 @@ export const PHONE_BACKUP_BRANCHES = {
     recent: 'recent',
     position: 'positions',
     category: 'categories',
+    pin: 'pins',
 } as const;
 
 const CHILD_KINDS: readonly BackupChildKind[] = [
@@ -122,12 +139,13 @@ export async function readPhoneBackup(
     if (stored === null) return null;
     // The sign-in took this password already: the branches come while the key
     // is drawn, half a second of work for a phone.
-    const [key, accountTree, settingTree, listTree, childTrees] =
+    const [key, accountTree, settingTree, listTree, pinTree, childTrees] =
         await Promise.all([
             provenKey(opener, stored),
             branch(PHONE_BACKUP_BRANCHES.account),
             branch(PHONE_BACKUP_BRANCHES.setting),
             branch(PHONE_BACKUP_BRANCHES['account-lists']),
+            branch(PHONE_BACKUP_BRANCHES.pin),
             Promise.all(
                 CHILD_KINDS.map((kind) => branch(PHONE_BACKUP_BRANCHES[kind]))
             ),
@@ -172,6 +190,7 @@ export async function readPhoneBackup(
         if (typeof json === 'string') names.push({ name: id, at, json });
         else count.damaged += 1;
     }
+    const pins = await readPins(pinTree, key, count);
     return {
         key,
         accounts: accounts.opened.map(({ segment, id, at, value }) => ({
@@ -183,6 +202,7 @@ export async function readPhoneBackup(
         })),
         deletedAccounts: accounts.deleted,
         settings: names,
+        pins,
         damaged: count.damaged + count.refused,
     };
 }
@@ -266,6 +286,42 @@ async function openBranch(
         opened.push({ segment, id, at: place.at, value: withoutId(value) });
     }
     return { opened, deleted, damaged };
+}
+
+async function readPins(
+    tree: unknown,
+    key: CryptoKey,
+    count: Count
+): Promise<PhoneBackupPin[]> {
+    const { opened, deleted } = await openBranch(
+        tree,
+        PHONE_BACKUP_BRANCHES.pin,
+        key,
+        count
+    );
+    const pins: PhoneBackupPin[] = [...deleted].map(([segment, at]) => ({
+        segment,
+        at,
+        pin: null,
+    }));
+    for (const { segment, id, at, value } of opened) {
+        const playlistId = value['playlist_id'];
+        const contentId = value['content_id'];
+        if (value['portal_type'] !== 'xtream')
+            pins.push({ segment, at, pin: null });
+        else if (
+            typeof playlistId === 'string' &&
+            typeof contentId === 'number' &&
+            Number.isSafeInteger(contentId)
+        )
+            pins.push({
+                segment,
+                at,
+                pin: { matchKey: id, playlistId, contentId },
+            });
+        else count.damaged += 1;
+    }
+    return pins;
 }
 
 /** A clear branch, `<branch>/<account>/<type>/<id>`, added to each account's. */

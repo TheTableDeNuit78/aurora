@@ -4,6 +4,7 @@ import {
     Component,
     computed,
     inject,
+    linkedSignal,
     signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -70,9 +71,12 @@ const PHONE_ERRORS = ['offline', 'timeout', 'no-backup', 'vault-lost'];
 export class SettingsFirebasePhoneComponent {
     readonly firebase = inject(PhoneFirebaseService);
 
-    readonly apiKey = signal(this.firebase.project().apiKey);
-    readonly databaseUrl = signal(this.firebase.project().databaseUrl);
-    readonly email = signal(this.firebase.project().email);
+    /** Filled by a backup file too, taken back on this same page. */
+    readonly apiKey = linkedSignal(() => this.firebase.project().apiKey);
+    readonly databaseUrl = linkedSignal(
+        () => this.firebase.project().databaseUrl
+    );
+    readonly email = linkedSignal(() => this.firebase.project().email);
     readonly password = signal('');
 
     readonly errorKey = computed(() => {

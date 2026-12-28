@@ -1,0 +1,318 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+index 3da6f15dd..d044cbd32 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+@@ -172,18 +172,7 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
+                 key: k(XTREAM, 'live', '7'),
+                 at: 1007,
+                 value: CATEGORY,
+-            },
+-            {
+-                kind: 'pin',
+-                key: 'tmdb:603',
+-                at: 1008,
+-                value: {
+-                    playlist_id: XTREAM,
+-                    portal_type: 'xtream',
+-                    content_id: 501,
+-                },
+-            },
+-            { kind: 'pin', key: 'title:dune:2021', at: 1009, value: null }
++            }
+         );
+         const from = fake.requests.length;
+ 
+@@ -249,23 +238,6 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
+         expect(backup.settings).toEqual([
+             { name: 'app.theme', at: 5, json: '1' },
+         ]);
+-        // The sources he pinned on the PC (4.34).
+-        expect(backup.pins).toEqual([
+-            {
+-                segment: hashedSegment('title:dune:2021'),
+-                at: 1009,
+-                pin: null,
+-            },
+-            {
+-                segment: hashedSegment('tmdb:603'),
+-                at: 1008,
+-                pin: {
+-                    matchKey: 'tmdb:603',
+-                    playlistId: XTREAM,
+-                    contentId: 501,
+-                },
+-            },
+-        ]);
+         expect(backup.damaged).toBe(0);
+ 
+         // It only reads, and never the titles heard (10 MB for Hugo).
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
+index 18ac4ddcf..42ba4f384 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
+@@ -160,7 +160,6 @@ const backup = (over: Partial<PhoneBackup> = {}): PhoneBackup => ({
+     accounts: [account(1)],
+     deletedAccounts: new Map(),
+     settings: [],
+-    pins: [],
+     damaged: 0,
+     ...over,
+ });
+@@ -361,103 +360,6 @@ describe('The phone reads its Firebase backup', () => {
+         expect(favoritesHeld().sort()).toEqual([1, 2]);
+     });
+ 
+-    it('takes the source he pinned for a film on a PC: one pin a film, the latest of both sides (4.34)', async () => {
+-        const HOUR = 3_600_000;
+-        const film = 'tmdb:603';
+-        const pinned = (
+-            contentId: number,
+-            at: number,
+-            playlistId = 'account-1'
+-        ): PhoneBackup['pins'][number] => ({
+-            segment: `hash of ${film}`,
+-            at,
+-            pin: { matchKey: film, playlistId, contentId },
+-        });
+-        const own = (contentId: number, at: number) => ({
+-            matchKey: film,
+-            contentId,
+-            updatedAt: new Date(at).toISOString(),
+-        });
+-        const second: PhoneBackupAccount = {
+-            ...account(2),
+-            id: 'account-2',
+-            value: { ...account().value, serverUrl: 'http://other.example' },
+-        };
+-        const accounts = [account(1), second];
+-        const say = (pin: PhoneBackup['pins'][number]) =>
+-            readBackup.mockResolvedValue(backup({ accounts, pins: [pin] }));
+-        const entries = () => held as XtreamPlaylistBackupEntry[];
+-        const urlOf = ({ connection }: XtreamPlaylistBackupEntry) =>
+-            connection.serverUrl;
+-        const pinsHeld = () =>
+-            entries().map(({ userState }) => userState.sourcePins);
+-        /** The next reading's end, then what each account holds. */
+-        const after = async (pin: PhoneBackup['pins'][number]) => {
+-            say(pin);
+-            const before = entries();
+-            const answer = await again(connection);
+-            const written = entries();
+-            // The import leaves alone an account its file does not name.
+-            held = before.map(
+-                (entry) =>
+-                    written.find((it) => urlOf(it) === urlOf(entry)) ?? entry
+-            );
+-            return [answer.ok && answer.outcome, ...pinsHeld()];
+-        };
+-        /** His own choice on the phone, between two readings. */
+-        const choose = (
+-            place: number,
+-            ...sourcePins: ReturnType<typeof own>[]
+-        ) => {
+-            held = entries().map((entry, i) =>
+-                i === place
+-                    ? {
+-                          ...entry,
+-                          userState: { ...entry.userState, sourcePins },
+-                      }
+-                    : entry
+-            );
+-        };
+-
+-        // Its account did not come: it waits, and is not remembered.
+-        say(pinned(501, DAY, 'account-3'));
+-        const connection = await connected();
+-        expect(pinsHeld()).toEqual([undefined, undefined]);
+-        const first = [own(501, DAY)];
+-        expect(await after(pinned(501, DAY))).toEqual([
+-            'taken',
+-            first,
+-            undefined,
+-        ]);
+-        expect(favoritesHeld()).toEqual([1]);
+-        expect(await after(pinned(501, DAY))).toEqual([
+-            'same',
+-            first,
+-            undefined,
+-        ]);
+-
+-        // Pinned here since: an older word of the PC does not undo it, even
+-        // for the other account; a newer one does, and the first lets it go.
+-        const mine = [own(777, DAY + 2 * HOUR)];
+-        choose(0, ...mine);
+-        const older = pinned(502, DAY + HOUR, 'account-2');
+-        expect(await after(older)).toEqual(['same', mine, undefined]);
+-        const newer = pinned(503, DAY + 3 * HOUR, 'account-2');
+-        const theirs = [own(503, DAY + 3 * HOUR)];
+-        expect(await after(newer)).toEqual(['taken', [], theirs]);
+-
+-        // Taken off here: it stays off, until a PC pins it anew.
+-        choose(1);
+-        expect(await after(newer)).toEqual(['same', [], []]);
+-        const anew = pinned(504, DAY + 4 * HOUR, 'account-2');
+-        const last = [own(504, DAY + 4 * HOUR)];
+-        expect(await after(anew)).toEqual(['taken', [], last]);
+-
+-        // Taken off on the PC.
+-        const off = { ...anew, at: DAY + 5 * HOUR, pin: null };
+-        expect(await after(off)).toEqual(['taken', [], []]);
+-    });
+-
+     it('remembers nothing of a reading the app could not take whole', async () => {
+         importText.mockResolvedValue(restored({ failed: 1 }));
+         expect(await connect()).toMatchObject({ ok: true, outcome: 'partly' });
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index bee6f8579..8699f2f8f 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -30,12 +30,12 @@ import {
+ import { takeBackupLists } from '../backup-lists';
+ import { exportAppBackup } from '../settings/backup-file-export';
+ import { restoreBackupText } from '../settings/backup-file-import';
++import { phoneAccounts } from './phone-backup-manifest';
+ import {
+     forgetPhoneMemory,
+     keepPhoneMemory,
+     readPhoneMemory,
+ } from './phone-backup-memory';
+-import { phoneAccountsAndPins } from './phone-backup-pins';
+ import { phoneSettings } from './phone-backup-settings';
+ import { forgetHeardPlaces, rememberHeardPlaces } from './phone-heard-places';
+ 
+@@ -145,8 +145,8 @@ async function takeBackup(
+ ): Promise<PhoneFirebaseOutcome> {
+     const before = readPhoneMemory(localStorage, uid);
+     const here = await exportAppBackup(injector.get(EnvironmentInjector));
+-    const accounts = await phoneAccountsAndPins(
+-        backup,
++    const accounts = phoneAccounts(
++        backup.accounts,
+         here.manifest.playlists,
+         before.accounts
+     );
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+index d1e886e09..2ceafb0cb 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+@@ -7,7 +7,7 @@
+  *
+  * It only ever reads: no request here writes in Firebase. Never read here: the
+  * titles heard (`heard`, 10 MB: `phone-heard.ts`, on its own) and what is the
+- * PC's own (the EPG links).
++ * PC's own (the EPG links, the pinned sources).
+  *
+  * The same rules as the PC's read-back (`backup-restore.ts`): a sealed value
+  * must open at its own place and carry the id that place was made from. One
+@@ -77,21 +77,6 @@ export interface PhoneBackupSetting {
+     readonly json: string;
+ }
+ 
+-/** The source pinned for a film on a PC (`backup-kind-pin.ts`, 4.34). */
+-export interface PhoneBackupPin {
+-    /** Its hashed place: all a deletion says of the film. */
+-    readonly segment: string;
+-    readonly at: number;
+-    /** `null`: taken off on a PC, or pinned there on a list of another kind. */
+-    readonly pin: {
+-        readonly matchKey: string;
+-        /** The account's id on the PC that made it. */
+-        readonly playlistId: string;
+-        /** The provider's id of the copy, the same on every device. */
+-        readonly contentId: number;
+-    } | null;
+-}
+-
+ export interface PhoneBackup {
+     /** The key that opened it: the next reading asks for no password. */
+     readonly key: CryptoKey;
+@@ -99,7 +84,6 @@ export interface PhoneBackup {
+     /** The accounts a PC deleted: their hashed place, and when. */
+     readonly deletedAccounts: ReadonlyMap<string, number>;
+     readonly settings: readonly PhoneBackupSetting[];
+-    readonly pins: readonly PhoneBackupPin[];
+     /** The places that could not be read, left out. */
+     readonly damaged: number;
+ }
+@@ -113,7 +97,6 @@ export const PHONE_BACKUP_BRANCHES = {
+     recent: 'recent',
+     position: 'positions',
+     category: 'categories',
+-    pin: 'pins',
+ } as const;
+ 
+ const CHILD_KINDS: readonly BackupChildKind[] = [
+@@ -139,13 +122,12 @@ export async function readPhoneBackup(
+     if (stored === null) return null;
+     // The sign-in took this password already: the branches come while the key
+     // is drawn, half a second of work for a phone.
+-    const [key, accountTree, settingTree, listTree, pinTree, childTrees] =
++    const [key, accountTree, settingTree, listTree, childTrees] =
+         await Promise.all([
+             provenKey(opener, stored),
+             branch(PHONE_BACKUP_BRANCHES.account),
+             branch(PHONE_BACKUP_BRANCHES.setting),
+             branch(PHONE_BACKUP_BRANCHES['account-lists']),
+-            branch(PHONE_BACKUP_BRANCHES.pin),
+             Promise.all(
+                 CHILD_KINDS.map((kind) => branch(PHONE_BACKUP_BRANCHES[kind]))
+             ),
+@@ -190,7 +172,6 @@ export async function readPhoneBackup(
+         if (typeof json === 'string') names.push({ name: id, at, json });
+         else count.damaged += 1;
+     }
+-    const pins = await readPins(pinTree, key, count);
+     return {
+         key,
+         accounts: accounts.opened.map(({ segment, id, at, value }) => ({
+@@ -202,7 +183,6 @@ export async function readPhoneBackup(
+         })),
+         deletedAccounts: accounts.deleted,
+         settings: names,
+-        pins,
+         damaged: count.damaged + count.refused,
+     };
+ }
+@@ -288,42 +268,6 @@ async function openBranch(
+     return { opened, deleted, damaged };
+ }
+ 
+-async function readPins(
+-    tree: unknown,
+-    key: CryptoKey,
+-    count: Count
+-): Promise<PhoneBackupPin[]> {
+-    const { opened, deleted } = await openBranch(
+-        tree,
+-        PHONE_BACKUP_BRANCHES.pin,
+-        key,
+-        count
+-    );
+-    const pins: PhoneBackupPin[] = [...deleted].map(([segment, at]) => ({
+-        segment,
+-        at,
+-        pin: null,
+-    }));
+-    for (const { segment, id, at, value } of opened) {
+-        const playlistId = value['playlist_id'];
+-        const contentId = value['content_id'];
+-        if (value['portal_type'] !== 'xtream')
+-            pins.push({ segment, at, pin: null });
+-        else if (
+-            typeof playlistId === 'string' &&
+-            typeof contentId === 'number' &&
+-            Number.isSafeInteger(contentId)
+-        )
+-            pins.push({
+-                segment,
+-                at,
+-                pin: { matchKey: id, playlistId, contentId },
+-            });
+-        else count.damaged += 1;
+-    }
+-    return pins;
+-}
+-
+ /** A clear branch, `<branch>/<account>/<type>/<id>`, added to each account's. */
+ function readChildren(
+     kind: BackupChildKind,

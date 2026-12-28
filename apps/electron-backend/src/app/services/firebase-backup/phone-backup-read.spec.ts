@@ -172,7 +172,18 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
                 key: k(XTREAM, 'live', '7'),
                 at: 1007,
                 value: CATEGORY,
-            }
+            },
+            {
+                kind: 'pin',
+                key: 'tmdb:603',
+                at: 1008,
+                value: {
+                    playlist_id: XTREAM,
+                    portal_type: 'xtream',
+                    content_id: 501,
+                },
+            },
+            { kind: 'pin', key: 'title:dune:2021', at: 1009, value: null }
         );
         const from = fake.requests.length;
 
@@ -237,6 +248,23 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
         ]);
         expect(backup.settings).toEqual([
             { name: 'app.theme', at: 5, json: '1' },
+        ]);
+        // The sources he pinned on the PC (4.34).
+        expect(backup.pins).toEqual([
+            {
+                segment: hashedSegment('title:dune:2021'),
+                at: 1009,
+                pin: null,
+            },
+            {
+                segment: hashedSegment('tmdb:603'),
+                at: 1008,
+                pin: {
+                    matchKey: 'tmdb:603',
+                    playlistId: XTREAM,
+                    contentId: 501,
+                },
+            },
         ]);
         expect(backup.damaged).toBe(0);
 

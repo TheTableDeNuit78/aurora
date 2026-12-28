@@ -1,0 +1,12 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+@@ -113,7 +113,7 @@ export const PHONE_BACKUP_BRANCHES = {
+     recent: 'recent',
+     position: 'positions',
+     category: 'categories',
+-    pin: 'pins',
++    pin: 'pin',
+ } as const;
+ 
+ const CHILD_KINDS: readonly BackupChildKind[] = [

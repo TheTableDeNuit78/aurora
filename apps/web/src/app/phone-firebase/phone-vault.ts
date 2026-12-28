@@ -4,6 +4,7 @@
  * kept opens the backup, not his Firebase account's password, and stops
  * working the day he changes it on a PC.
  */
+import type { FirebaseSession } from '@iptvnator/shared/firebase-backup';
 import { askPhoneApp } from '../phone-ask';
 import type { PhoneFirebaseConnection } from './phone-firebase';
 
@@ -25,19 +26,24 @@ export async function connectionInVault(
 ): Promise<PhoneFirebaseConnection | null> {
     const text = await askPhoneApp(page, 'vault', 'askVault');
     try {
-        const kept = JSON.parse(String(text)) as PhoneFirebaseConnection | null;
-        const texts = [
-            kept?.key,
-            kept?.session.uid,
-            kept?.session.email,
-            kept?.session.idToken,
-            kept?.session.refreshToken,
-        ];
-        return texts.every((it) => typeof it === 'string') &&
-            typeof kept?.session.expiresAt === 'number'
-            ? kept
-            : null;
+        return connectionOf(JSON.parse(String(text)));
     } catch {
         return null;
     }
+}
+
+type Loose<T> = { readonly [Name in keyof T]?: unknown };
+
+/** A connection as JSON gives it back; `null`: a part is missing or wrong. */
+export function connectionOf(value: unknown): PhoneFirebaseConnection | null {
+    const { key, session } = (value ?? {}) as Loose<PhoneFirebaseConnection>;
+    const held = (session ?? {}) as Loose<FirebaseSession>;
+    const { uid, email, idToken, refreshToken, expiresAt } = held;
+    const texts = [key, uid, email, idToken, refreshToken];
+    if (!texts.every((it) => typeof it === 'string')) return null;
+    if (typeof expiresAt !== 'number') return null;
+    return {
+        key,
+        session: { uid, email, idToken, refreshToken, expiresAt },
+    } as PhoneFirebaseConnection;
 }

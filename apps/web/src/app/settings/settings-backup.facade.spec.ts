@@ -7,7 +7,12 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { Language, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    type FirebaseBackupFileConnection,
+    Language,
+    Playlist,
+    PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
 import {
     selectAllPlaylistsMeta,
@@ -22,6 +27,7 @@ import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { MockProvider } from 'ng-mocks';
 import { AppDateLocaleService } from '../app-date-locales';
+import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
 import { restoreBackupText } from './backup-file-import';
 import { SettingsBackupFacade } from './settings-backup.facade';
 import { SettingsSnackbarService } from './settings-snackbar.service';
@@ -185,6 +191,20 @@ describe('SettingsBackupFacade', () => {
                 'SETTINGS.BACKUP_EXPORTED',
             ]);
             expect(window.electron.saveFileDialog).not.toHaveBeenCalled();
+
+            // Its Firebase connection is this phone's own, not Electron's.
+            const own = {} as FirebaseBackupFileConnection;
+            jest.spyOn(
+                TestBed.inject(PhoneFirebaseService),
+                'connectionForFile'
+            ).mockResolvedValue(own);
+            const [, , connection] = (
+                playlistBackupService.exportBackup as jest.Mock<
+                    ReturnType<PlaylistBackupService['exportBackup']>,
+                    Parameters<PlaylistBackupService['exportBackup']>
+                >
+            ).mock.calls[0];
+            expect(await connection?.()).toBe(own);
         });
 
         it('stays busy while the window is open, and says nothing when it is closed', async () => {

@@ -444,7 +444,7 @@
         "GENERAL_SUBTITLE": "Language, startup and channel preferences.",
         "SERVER_PHONE_SUBTITLE": "This phone goes through Aurora’s server on your PC.",
         "PHONE_FIREBASE": {
-            "DESCRIPTION": "Your phone reads your backup itself, without the PC: your accounts, your settings and your TMDB key, your favorites, your history and your resume points. It writes nothing there. Your password is never kept: only the connection stays, in the phone's vault.",
+            "DESCRIPTION": "Your phone reads your backup itself, without the PC: your accounts, your settings and your TMDB key, your favorites, your history and your resume points. It writes nothing there. Your password is never kept: only the connection stays, in the phone's vault and, if you export one, in your backup file.",
             "PASTE_HELP": "In the Firebase console, copy the “firebaseConfig” block of your project and paste it whole in the first field: the key and the address fill themselves in.",
             "READING": "Reading your backup",
             "CONNECTED": "Connected to your backup",

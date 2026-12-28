@@ -1,5 +1,10 @@
 import { inject, Injectable, Injector, signal } from '@angular/core';
 import type {
+    FirebaseBackupFileConnection,
+    FirebaseBackupFileRestore,
+} from '@iptvnator/shared/interfaces';
+import { connectionOfFile } from './phone-file-connection';
+import type {
     PhoneFirebaseAnswer,
     PhoneFirebaseConnection,
     PhoneFirebaseOutcome,
@@ -113,6 +118,50 @@ export class PhoneFirebaseService {
         } catch {
             // Its code did not load: the next look asks again.
         }
+    }
+
+    /**
+     * For the backup file this phone writes (4.36). `undefined`: not connected,
+     * or the vault does not answer; the file is written without it.
+     */
+    async connectionForFile(): Promise<
+        FirebaseBackupFileConnection | undefined
+    > {
+        await this.woken;
+        if (!this.connected()) return undefined;
+        try {
+            const held = this.connection ?? (await connectionInVault(window));
+            if (held === null) return undefined;
+            const { apiKey, databaseUrl, email } = this.project();
+            return { apiKey, databaseUrl, email, ...held };
+        } catch {
+            return undefined;
+        }
+    }
+
+    /**
+     * The connection of a backup file taken back (4.2). As on the PC, a phone
+     * already connected keeps its own, and one waiting for its password takes
+     * it only for the same backup. `undefined`: none in the file. The reading
+     * is not waited for: it takes its turn after this restore.
+     */
+    async takeFromFile(
+        value: unknown
+    ): Promise<FirebaseBackupFileRestore | undefined> {
+        if (value === undefined) return undefined;
+        await this.woken;
+        if (this.reading() || this.connected()) return 'kept';
+        const file = connectionOfFile(value);
+        if (file === null) return 'invalid';
+        const { session, key, ...project } = file;
+        const { email, databaseUrl, readAt } = this.project();
+        const another =
+            email !== project.email || databaseUrl !== project.databaseUrl;
+        if (email !== '' && another) return 'kept';
+        this.keepProject({ ...project, readAt, held: false });
+        this.stay({ session, key });
+        void this.reread();
+        return 'restored';
     }
 
     private async wake(): Promise<void> {

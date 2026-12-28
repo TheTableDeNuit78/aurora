@@ -39,6 +39,8 @@ jest.unstable_mockModule(
 );
 const { SettingsFirebasePhoneComponent } =
     await import('./settings-firebase-phone.component');
+const { PhoneFirebaseService } =
+    await import('../phone-firebase/phone-firebase.service');
 
 const KEY = 'AIzaSyFakeFakeFakeFakeFakeFakeFakeFake0';
 const ADDRESS = 'https://fake-default-rtdb.europe-west1.firebasedatabase.app';
@@ -279,7 +281,7 @@ describe('SettingsFirebasePhoneComponent', () => {
                 refreshToken: 'refresh-token',
                 expiresAt: 1,
             },
-            key: 'key-of-the-backup',
+            key: btoa('k'.repeat(32)),
         };
         /** What it holds; `null`: nothing, or nothing that opens any more. */
         let vault: string | null;
@@ -404,6 +406,116 @@ describe('SettingsFirebasePhoneComponent', () => {
             openApp();
             expect(textOf('state')).toBe('SETTINGS.FIREBASE_BACKUP.STATE_OFF');
             expect(find('error')).toBeNull();
+        });
+
+        // 4.36: the phone's own backup file carries it, as the PC's does.
+        describe('and its backup file', () => {
+            const FILE = {
+                apiKey: KEY,
+                databaseUrl: ADDRESS,
+                email: EMAIL,
+                ...HELD,
+            };
+            const service = () => TestBed.inject(PhoneFirebaseService);
+            /** A file read back: what JSON keeps of it. */
+            const take = (connection: unknown) =>
+                service().takeFromFile(JSON.parse(JSON.stringify(connection)));
+
+            it('connects a new phone with nothing to type, and reads at once', async () => {
+                expect(await service().connectionForFile()).toEqual(FILE);
+                // Asked right after a start, before the vault has answered.
+                openApp();
+                expect(await service().connectionForFile()).toEqual(FILE);
+                await press('sign-out');
+                await settle();
+                expect(await service().connectionForFile()).toBeUndefined();
+
+                reread.mockResolvedValue({
+                    ok: true,
+                    outcome: 'taken',
+                    connection: HELD,
+                });
+                expect(await take(FILE)).toBe('restored');
+                await settle();
+                expect(reread).toHaveBeenCalledTimes(1);
+                expect(reread.mock.calls[0][1]).toMatchObject({
+                    apiKey: KEY,
+                    databaseUrl: ADDRESS,
+                });
+                expect(reread.mock.calls[0][2]).toEqual(HELD);
+                expect(textOf('done')).toContain(
+                    'SETTINGS.PHONE_FIREBASE.TAKEN'
+                );
+                openApp();
+                expect(textOf('state')).toBe(
+                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
+                );
+                expect(textOf('email')).toBe(EMAIL);
+            });
+
+            it('is written without it when the vault does not answer', async () => {
+                delete app.AuroraPhone;
+                openApp();
+                expect(textOf('state')).toBe(
+                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
+                );
+                expect(await service().connectionForFile()).toBeUndefined();
+            });
+
+            it("never takes another backup's place", async () => {
+                const other = { ...FILE, email: 'other@example.test' };
+                // Already connected: the file's may be older than its own.
+                expect(await take(FILE)).toBe('kept');
+                expect(await take(other)).toBe('kept');
+                // Its password changed on a PC: it waits for the new one.
+                reread.mockResolvedValue(refusal('unreadable'));
+                await press('read-again');
+                expect(await take(other)).toBe('kept');
+                expect(
+                    await take({ ...FILE, databaseUrl: `${ADDRESS}/other` })
+                ).toBe('kept');
+                expect(textOf('state')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
+                );
+                expect(await take(FILE)).toBe('restored');
+                await settle();
+            });
+
+            it('asks for the password alone when the file no longer opens it', async () => {
+                await press('sign-out');
+                reread.mockResolvedValue(refusal('signed-out'));
+                expect(await take(FILE)).toBe('restored');
+                await settle();
+                expect(textOf('state')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
+                );
+                expect(valueOf('api-key')).toBe(KEY);
+                expect(valueOf('database-url')).toBe(ADDRESS);
+                expect(valueOf('email-field')).toBe(EMAIL);
+                expect(valueOf('password')).toBe('');
+            });
+
+            it('takes nothing of a broken one', async () => {
+                await press('sign-out');
+                await settle();
+                for (const broken of [
+                    null,
+                    'a text',
+                    { ...FILE, apiKey: '' },
+                    { ...FILE, databaseUrl: undefined },
+                    { ...FILE, key: 'short' },
+                    { ...FILE, session: undefined },
+                    { ...FILE, session: { ...HELD.session, idToken: 1 } },
+                    { ...FILE, session: { ...HELD.session, refreshToken: '' } },
+                    { ...FILE, session: { ...HELD.session, expiresAt: null } },
+                ])
+                    expect(await take(broken)).toBe('invalid');
+                // A file written before, or on a phone not connected.
+                expect(await service().takeFromFile(undefined)).toBeUndefined();
+                expect(reread).not.toHaveBeenCalled();
+                expect(vault).toBeNull();
+                expect(localStorage.length).toBe(0);
+            });
         });
 
         it('empties it once the password changed on a PC', async () => {
