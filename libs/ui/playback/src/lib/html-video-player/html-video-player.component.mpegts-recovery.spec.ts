@@ -535,7 +535,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
                     played.component.playChannel(LIVE_TS);
                     return { ...played, engine: mpegTsInstances[1] };
                 };
-                const { component, engine, issues } = await opens(
+                const { component, engine, issues, video } = await opens(
                     null,
                     { codec },
                     phone
@@ -557,6 +557,33 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
                 await settle();
                 expect(opened()).toHaveLength(2);
                 expect(addresses()).toEqual([LIVE_TS.url, LIVE_TS.url]);
+                expect(issues).toEqual([]);
+
+                // Handed over again, and silent twice: back in the page, where
+                // the place it just gave back is refused. A cut, not the panel.
+                component.playChannel(LIVE_TS, 0);
+                await jest.advanceTimersByTimeAsync(26_000);
+                expect(opened()).toHaveLength(4);
+                expect(addresses()).toHaveLength(3);
+                last().emit('error', 'NetworkError', status, { code: 403 });
+                await jest.advanceTimersByTimeAsync(5_000);
+                expect(addresses()).toHaveLength(4);
+
+                // The phone locked, then unlocked: the page's still, mute.
+                window.dispatchEvent(
+                    new CustomEvent('aurora:leave', {
+                        detail: { playing: [video], waitUntil: jest.fn() },
+                    })
+                );
+                window.dispatchEvent(
+                    new CustomEvent('aurora:app', {
+                        detail: { order: 'back', args: [] },
+                    })
+                );
+                await settle();
+                await moves(video, last(), { codec });
+                expect(addresses()).toHaveLength(5);
+                expect(opened()).toHaveLength(4);
                 expect(issues).toEqual([]);
             }
         );

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index 1deeaf890..3e4e24205 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -148,7 +148,7 @@ export class PhoneFilms {
+     /** The page plays it without one of the two. True: Android has it now. */
+     playWhole(missing: 'sound' | 'picture'): boolean {
+         const url = this.reachable();
+-        if (url === null || this.host.phone.plays()) return false;
++        if (url === null || !this.host.phone.plays()) return false;
+         if (missing === 'sound') rememberSoundlessFilm(url);
+         else rememberNoPictureFilm(url);
+         this.host.play(this.place());

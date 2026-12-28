@@ -215,7 +215,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.connectionLetGo.emit();
         },
         askPlace: () => this.askPlace(),
-        tune: () => this.playChannel(this.channel),
+        tune: () => this.playChannel(this.channel, this.phone.films.keptAt()),
         fail: () => this.phone.sayNotReopened(),
     });
     /** Shaka session for DASH (.mpd) streams, created on first use */
