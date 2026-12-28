@@ -359,7 +359,7 @@
             "STATE_NEEDS_KEY": "Mot de passe à retaper (clé de chiffrement)",
             "STATE_OFF": "Pas connecté",
             "STATE_LOCAL": "La base de l'app ne s'ouvre pas : la sauvegarde reprend au prochain démarrage",
-            "STATE_FAILED": "Envoi raté : tout est gardé sur le PC, l'app réessaie toute seule",
+            "STATE_FAILED": "Envoi raté : tout est gardé sur le PC, l'app réessaie toute seule",
             "FAILED_SERVER": "Firebase a répondu par une erreur.",
             "FAILED_LOCAL": "L'erreur vient de ce PC, pas de Firebase.",
             "STOPPED_SIGN_IN": "Ta sauvegarde Firebase s'est arrêtée : elle attend ton mot de passe.",
