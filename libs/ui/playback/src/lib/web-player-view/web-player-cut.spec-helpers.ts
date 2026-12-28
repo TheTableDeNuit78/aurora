@@ -1,8 +1,4 @@
-import {
-    ComponentFixture,
-    DeferBlockBehavior,
-    TestBed,
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslateModule } from '@ngx-translate/core';
@@ -94,7 +90,6 @@ export function cutFilmView() {
             },
         };
         await TestBed.configureTestingModule({
-            deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
                 { provide: ASK_PLACE_AFTER_CUT, useValue: ask },

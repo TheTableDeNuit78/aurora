@@ -184,7 +184,7 @@ export class WebPlayerViewComponent implements OnDestroy {
      * subtree, which used to be the fullscreen exit on every episode switch.
      */
     readonly channel = signal<Channel | undefined>(undefined);
-    /** The player on screen: a type alone here, it still loads later. */
+    /** The player on screen, drawn with this view: see its template. */
     private readonly player = viewChild<HtmlVideoPlayerComponent>('player');
 
     /**
