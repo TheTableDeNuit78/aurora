@@ -1,101 +1,140 @@
 {
- "source": "1f550a67c0083810dfbc4e5425926c6370f965eb",
+ "source": "6d11dc4c5fdd656810c6f96e8439e992a5f8623b",
  "lots": [
   "commit",
-  "petits.json",
-  "ecran.json"
+  "reglages-461.cjs",
+  "reglages-461-e2e.json"
  ],
- "base": "2cd4d06882bcb4080fed56d57ef73ce1148fa284",
+ "base": "53fa4ce07e8760b804c6938e79eae0c1f473e8d4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "images": []
+   "captures": "apres",
+   "images": [
+    "tel-reglage-pas-enregistre-apres.png"
+   ]
   }
  ],
  "fausses": [
   {
-   "id": "age-ecran",
-   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
+   "id": "reglages-461-ecran",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 2,
-   "images": [],
-   "nom": "L’ANCIEN CODE : l’âge d’un film dit sa source",
+   "captures": "avant",
+   "images": [
+    "tel-reglage-pas-enregistre-avant.png"
+   ],
+   "nom": "l’app rouverte par Android a perdu le réglage changé",
    "lieu": {
-    "fichier": "apps/web-e2e/src/age-ratings.e2e.ts",
-    "de": 60,
-    "a": 61
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 816,
+    "a": 821
    }
   }
  ],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-only.spec.ts",
-   "apps/web/src/app/french-source-words.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
+   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "apps/web/src/app/settings/settings-overview.spec.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/settings/settings.component.search.spec.ts"
   ],
   "fausses": [
    {
-    "id": "age-code",
+    "id": "reglages-461-1",
     "specs": [
-     "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts"
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
     ],
-    "tombe": "changes classification locally and shows nothing",
-    "dit": "l’âge nomme encore TMDB, écrit dans le code"
+    "tombe": "finds again what was changed and not saved",
+    "dit": "la page neuve ne remet rien"
    },
    {
-    "id": "age-texte-fr",
+    "id": "reglages-461-2",
     "specs": [
-     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
     ],
-    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
-    "dit": "l’âge dit encore sa source, en français"
+    "tombe": "finds again what was changed and not saved",
+    "dit": "un changement pas gardé"
    },
    {
-    "id": "age-texte-en",
+    "id": "reglages-461-3",
     "specs": [
-     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
     ],
-    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
-    "dit": "l’âge dit encore sa source, en anglais"
+    "tombe": "finds again what was changed and not saved",
+    "dit": "le remplissage du formulaire efface le brouillon"
    },
    {
-    "id": "age-note",
+    "id": "reglages-461-4",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts"
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
     ],
-    "tombe": "labels a rating without naming its source",
-    "dit": "la note d’une carte nomme encore IMDb"
+    "tombe": "finds again what was changed and not saved",
+    "dit": "un navigateur garde et remet aussi"
    },
    {
-    "id": "age-autre-note",
+    "id": "reglages-461-5",
     "specs": [
-     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
     ],
-    "tombe": "shows no TMDB badge nor disclaimer, in French or English",
-    "dit": "la fiche nomme encore Kinopoisk"
+    "tombe": "finds again what was changed and not saved",
+    "dit": "un réglage parti arrête tout"
+   },
+   {
+    "id": "reglages-461-6",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "finds again what was changed and not saved",
+    "dit": "remis sans la marque : ni barre ni question"
+   },
+   {
+    "id": "reglages-461-7",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "brings back nothing once saved just before the app closed",
+    "dit": "la marque posée après la valeur : la barre reste pour rien"
+   },
+   {
+    "id": "reglages-461-8",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "brings back nothing once discarded",
+    "dit": "annulé, il revient"
+   },
+   {
+    "id": "reglages-461-9",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "opens and counts on, whatever its storage does",
+    "dit": "un brouillon illisible ferme les Réglages"
+   },
+   {
+    "id": "reglages-461-10",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "opens and counts on, whatever its storage does",
+    "dit": "une mémoire pleine arrête le compte"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/age-ratings.e2e.ts",
-   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
-   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts"
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "apps/web/src/app/settings/settings-form.facade.ts",
+   "apps/web/src/app/settings/settings-form.utils.ts",
+   "apps/web/src/app/settings/settings-phone-draft.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/settings/settings.component.ts"
   ]
  }
 }

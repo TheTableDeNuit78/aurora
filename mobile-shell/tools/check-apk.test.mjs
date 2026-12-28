@@ -164,6 +164,19 @@ test('takes our app as it is, and says what it read', async () => {
     assert.match(facts[1], /INTERNET, android\.permission\.ACCESS_NETWORK/);
     assert.match(facts.join('\n'), /logo d’IPTVnator : 1 /);
     assert.match(facts.join('\n'), /plus neuve : https:\/\/github\.com\//);
+
+    // What each part weighs, compressed; here, one file in two is (`zip`).
+    const page =
+        FILES['assets/www/3rdpartylicenses.txt'].length +
+        deflateRawSync(FILES['assets/www/main.js']).length;
+    const code = deflateRawSync(FILES['classes.dex']).length;
+    const [total] = /\d+(?= octets\))/.exec(facts.join('\n'));
+    assert.ok(
+        facts.includes(
+            `dedans, compressé, en octets : la page ${page}, les morceaux natifs 0, le code ${code}, le reste ${total - page - code}`
+        ),
+        facts.join('\n')
+    );
 });
 
 test('refuses an app that looks for a newer one anywhere else', async () => {
@@ -238,7 +251,8 @@ test('refuses a second door, said or implied', async () => {
 });
 
 test('takes the receiver of Google’s tools while Android alone may call it', async () => {
-    const [name, guard] = Object.entries(references.rights.guards)[0];
+    const name = 'androidx.profileinstaller.ProfileInstallReceiver';
+    const guard = references.rights.guards[name];
     const receiver = (permission) =>
         `${MANIFEST}${component('receiver', name)}            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="${permission}" (Raw: "${permission}")
             A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
@@ -324,6 +338,20 @@ test('refuses an app without a licence it owes', async () => {
     }
 });
 
+test('refuses a page whose font is missing, not its copy for older engines', async () => {
+    const font = 'assets/www/media/a.woff2';
+    const files = {
+        'assets/www/styles.css':
+            '@font-face{src:url("./media/a.woff2") format("woff2"),url("./media/a.woff") format("woff")}',
+        [font]: 'wOF2',
+    };
+    await refusedFor({ files });
+    await refusedFor(
+        { files: { ...files, [font]: null } },
+        /la police assets\/www\/media\/a\.woff2 manque/
+    );
+});
+
 test('refuses a library a phone with pages of 16 KB could not open', async () => {
     // Our sound decoder, as the build puts it in the app.
     const kept = new URL('../android/decoders/', import.meta.url);
@@ -341,6 +369,11 @@ test('refuses a library a phone with pages of 16 KB could not open', async () =>
     const { facts, refusals } = await judge({ files });
     assert.deepEqual(refusals, []);
     assert.match(facts.join('\n'), /pages de 16 Ko : 4$/m);
+    const native = Object.values(files).reduce((sum, a) => sum + a.length, 0);
+    assert.match(
+        facts.join('\n'),
+        new RegExp(`, les morceaux natifs ${native}, le code `)
+    );
 
     const path = 'lib/arm64-v8a/libavutil.so';
     const changed = (type, at, value) => {

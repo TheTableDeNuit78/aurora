@@ -1,211 +1,354 @@
-diff --git a/apps/web-e2e/src/age-ratings.e2e.ts b/apps/web-e2e/src/age-ratings.e2e.ts
-index 274a36506..f332698e4 100644
---- a/apps/web-e2e/src/age-ratings.e2e.ts
-+++ b/apps/web-e2e/src/age-ratings.e2e.ts
-@@ -59,7 +59,7 @@ test('@web @metadata Xtream age classifications: the country kept without TMDB,
-         await expect(ageRating(page)).toHaveText('PG-13 · US');
-         await expect(ageRating(page).getByRole('button')).toHaveAttribute(
-             'aria-label',
--            /^Age classification: PG-13 · US\.(?!.*(Source|TMDB))/
-+            /Source: Provider/
-         );
-         expect(tmdb.requests()).toBe(0);
-     });
-@@ -109,11 +109,7 @@ test('@web @metadata Xtream age classifications: the country kept without TMDB,
-             const ratingTooltip = page
-                 .locator('.mat-mdc-tooltip-show')
-                 .filter({ hasText: 'Age classification:' });
--            await expect(ratingTooltip).toContainText(
--                'No classification for France'
+diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+index 4c9ff9c79..6c313e1eb 100644
+--- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+@@ -798,36 +798,6 @@ test.describe('au téléphone tenu debout', () => {
+         await expect(champ('email-field')).toHaveValue(PHONE_BACKUP.email);
+         await expect(champ('password')).toHaveValue('');
+         await image(page, 'tel-firebase-coffre-perdu');
+-
+-        // 4.61 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
+-        // mobiles ») : le PC pose sa question avant de fermer, Android ferme
+-        // l'app sans rien demander.
+-        await test.step('l’app rouverte par Android : le réglage changé, pas enregistré, est encore là', async () => {
+-            await page.goto('/workspace/settings/playback');
+-            const reglage = page.locator('[data-setting-id="show-captions"]');
+-            const bouton = reglage.getByRole('switch');
+-            const barre = page.getByTestId('settings-unsaved-bar');
+-            await expect(bouton).toBeChecked({ checked: false });
+-            await bouton.tap();
+-            await expect(barre).toBeVisible();
+-
+-            await page.reload();
+-            await expect(bouton).toBeVisible({ timeout: 30_000 });
+-            await expect.soft(bouton).toBeChecked();
+-            await reglage.evaluate((e) =>
+-                e.scrollIntoView({ block: 'center' })
 -            );
--            // No screen names where its data come from (Hugo, #3070).
--            await expect(ratingTooltip).not.toContainText(/Source|TMDB/);
-+            await expect(ratingTooltip).toContainText('Source: TMDB');
-             await button.press('Enter');
-             await expect(ratingTooltip).toBeHidden();
-             if (type === 'vod') {
-diff --git a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-index 7cd88cbef..b6a50c46f 100644
---- a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-@@ -449,12 +449,8 @@ describe('SettingsTmdbSectionComponent', () => {
-             // No text of the app names where its data come from: neither
-             // JustWatch nor « … (TMDB) » (Hugo, 28 Dec 2026, #3068, #3070).
-             // TMDB stays where its name serves: its key, what is sent to it.
--            // Nor the site a rating or an age comes from (`Source: {{source}}`).
--            // Read without the keys, which nobody sees (`KINOPOISK_RATING`).
--            const texts = raw.replace(/^\s*"\w+":/gm, '');
--            expect(texts).toContain(enableLabel);
--            expect(texts).not.toMatch(
--                /JustWatch|IMDb|Kinopoisk|Source\s?: ?\{\{|Movie Database|\(TMDB|popularit[éy] TMDB|TMDB popularity|(selon|via|matched by|according to) TMDB/i
-+            expect(raw).not.toMatch(
-+                /JustWatch|Movie Database|\(TMDB|popularit[éy] TMDB|TMDB popularity|(selon|via|matched by|according to) TMDB/i
-             );
-             // The badge is the TMDB logo picture, whose words textContent
-             // never holds.
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index f1adf0b0b..73c7c1dad 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -1342,7 +1342,8 @@
-         "SERIES_STATUS_PILOT": "Pilot",
-         "EPISODE_RUN_TIME_MINUTES": "{{minutes}} min/ep",
-         "RATING": "Rating",
--        "KINOPOISK_RATING": "Other rating",
-+        "IMDB_RATING": "IMDb rating",
-+        "KINOPOISK_RATING": "Rating Kinopoisk",
-         "RESUME": "Resume",
-         "RESTART": "Start Over",
-         "RESUME_TOOLTIP_INLINE": "Resumes at {{time}} — the player also offers to start from the beginning",
-@@ -1724,7 +1725,7 @@
-             "HIDDEN_FROM_CONTINUE_WATCHING": "Hidden from Continue Watching",
-             "AGE_RATING_UNKNOWN": "Age: no data",
-             "AGE_RATING_PROVIDER": "Provider",
--            "AGE_RATING_DESCRIPTION": "Age classification: {{rating}}.",
-+            "AGE_RATING_DESCRIPTION": "Age classification: {{rating}}. Source: {{source}}.",
-             "AGE_RATING_COUNTRY_FALLBACK": "No classification for {{country}}; showing {{fallback}}.",
-             "AGE_RATING_MULTIPLE": "Classifications differ between releases.",
-             "NEXT_EPISODE": "Next episode: {{code}}, {{day}}",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 334540afa..37f5d041f 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -1342,7 +1342,8 @@
-         "SERIES_STATUS_PILOT": "Pilote",
-         "EPISODE_RUN_TIME_MINUTES": "{{minutes}} min/ép.",
-         "RATING": "Note",
--        "KINOPOISK_RATING": "Autre note",
-+        "IMDB_RATING": "Note IMDb",
-+        "KINOPOISK_RATING": "Note Kinopoisk",
-         "RESUME": "Reprendre",
-         "RESTART": "Recommencer",
-         "RESUME_TOOLTIP_INLINE": "Reprend à {{time}} — le lecteur propose aussi de repartir du début",
-@@ -1724,7 +1725,7 @@
-             "HIDDEN_FROM_CONTINUE_WATCHING": "Masqué de « Reprendre »",
-             "AGE_RATING_UNKNOWN": "Âge : aucune donnée",
-             "AGE_RATING_PROVIDER": "Fournisseur",
--            "AGE_RATING_DESCRIPTION": "Classification par âge : {{rating}}.",
-+            "AGE_RATING_DESCRIPTION": "Classification par âge : {{rating}}. Source : {{source}}.",
-             "AGE_RATING_COUNTRY_FALLBACK": "Aucune classification pour {{country}} ; données affichées : {{fallback}}.",
-             "AGE_RATING_MULTIPLE": "Les classifications diffèrent selon les versions.",
-             "NEXT_EPISODE": "Prochain épisode : {{code}}, {{day}}",
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
-index b1d73ffda..762c04712 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
-@@ -954,7 +954,7 @@
-                          page (#5, 20 Nov 2026). -->
-                         <div
-                             class="rating"
--                            [matTooltip]="'XTREAM.RATING' | translate"
-+                            [matTooltip]="ratingLabelKey(i) | translate"
-                         >
-                             <span
-                                 class="mat-icon notranslate mat-icon-no-color"
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts
-index 629627298..6c742b531 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts
-@@ -116,17 +116,16 @@ describe('GridListComponent', () => {
-         expect(activate).toHaveBeenCalledTimes(2);
+-            await pictureForCase(page, 'tel-reglage-pas-enregistre');
+-            await expect(barre).toBeVisible();
+-
+-            // « Annuler » : la page d'après ne le ramène pas.
+-            await page.getByTestId('discard-settings').tap();
+-            await expect(barre).toHaveCount(0);
+-            await page.reload();
+-            await expect(bouton).toBeVisible({ timeout: 30_000 });
+-            await expect(bouton).toBeChecked({ checked: false });
+-            await expect(barre).toHaveCount(0);
+-        });
+         expect(ecritures).toEqual([]);
      });
+ });
+diff --git a/apps/web/src/app/settings/settings-form.facade.ts b/apps/web/src/app/settings/settings-form.facade.ts
+index 1e96d0773..87130be51 100644
+--- a/apps/web/src/app/settings/settings-form.facade.ts
++++ b/apps/web/src/app/settings/settings-form.facade.ts
+@@ -8,7 +8,7 @@ import {
+     untracked,
+ } from '@angular/core';
+ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+-import { FormArray, FormBuilder } from '@angular/forms';
++import { FormArray, FormBuilder, FormControl, FormGroup } from '@angular/forms';
+ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+ import {
+     announceContentLanguageChange,
+@@ -25,6 +25,7 @@ import {
+     normalizeBarOrder,
+     normalizeDashboardRailOrder,
+     normalizeXtreamUpdatePeriod,
++    type XtreamUpdatePeriod,
+ } from '@iptvnator/shared/interfaces';
+ import { FrenchOnlySwitchService } from './french-only-switch';
+ import {
+@@ -46,9 +47,22 @@ import {
+     createSettingsForm,
+     createSettingsFromFormValue,
+     SettingsForm,
+-    withXtreamUpdatePeriod,
+ } from './settings-form.utils';
+-import { createSettingsPhoneDraft } from './settings-phone-draft';
++
++/**
++ * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
++ * `createSettingsForm`'s controls: staged, discarded, counted and saved like
++ * them (`save`). Outside that form's type, which the page and its sections
++ * share: read by its name.
++ */
++function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
++    (form as FormGroup).addControl(
++        'xtreamUpdatePeriod',
++        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
++        { emitEvent: false }
++    );
++    return form;
++}
  
--    // Hugo, 28 Dec 2026 (#3070): a rating never names the site it comes from.
-     it.each([
--        { rating: '7.5', rating_imdb: '8.2' },
--        { rating: '7.5' },
--        { rating: '7.5', rating_imdb: '  ' },
--    ])('labels a rating without naming its source: %j', (item) => {
-+        [{ rating: '7.5', rating_imdb: '8.2' }, 'XTREAM.IMDB_RATING'],
-+        [{ rating: '7.5' }, 'XTREAM.RATING'],
-+        [{ rating: '7.5', rating_imdb: '  ' }, 'XTREAM.RATING'],
-+    ])('labels a rating according to its available source: %j', (item, key) => {
-         fixture.componentRef.setInput('items', [{ name: 'Movie', ...item }]);
-         fixture.detectChanges();
+ type SettingsFormPatch = Parameters<SettingsForm['patchValue']>[0];
  
-         const rating = fixture.debugElement.query(By.css('.rating'));
--        expect(rating.injector.get(MatTooltip).message).toBe('XTREAM.RATING');
-+        expect(rating.injector.get(MatTooltip).message).toBe(key);
-     });
+@@ -121,9 +135,6 @@ export class SettingsFormFacade {
+      */
+     readonly epgUrl = this.form.get('epgUrl') as FormArray;
  
-     // #5 (20 Nov 2026): the rating star is a plain span, as the veil chevron
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-index a15c7e84b..a5c17000c 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-@@ -50,7 +50,7 @@ import {
-     gridCardTooltip,
- } from './grid-card-labels';
- import { createGridCardCountries } from './grid-card-countries';
--import { resolveGridRating } from './grid-card-rating';
-+import { formatGridRating, resolveGridRating } from './grid-card-rating';
- import { createGridChannelTiles } from './grid-channel-tiles';
- import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
- import { revealGridCard } from './grid-top-title';
-@@ -418,6 +418,10 @@ export class GridListComponent {
-         return gridCardName(title, labels, badge, rating, this.postersOnly());
-     }
-     protected readonly resolveRating = resolveGridRating;
-+    protected readonly ratingLabelKey = (item: GridListItem): string =>
-+        formatGridRating(item.rating_imdb)
-+            ? 'XTREAM.IMDB_RATING'
-+            : 'XTREAM.RATING';
-     protected readonly resolvePoster = (
-         item: GridListItem
-     ): string | undefined =>
-diff --git a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts
-index 24d143724..36171a2de 100644
---- a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts
-+++ b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts
-@@ -23,7 +23,8 @@ describe('AgeRatingChipComponent', () => {
-                 DETAIL: {
-                     AGE_RATING_UNKNOWN: 'Age: no data',
-                     AGE_RATING_PROVIDER: 'Provider',
--                    AGE_RATING_DESCRIPTION: 'Age classification: {{rating}}.',
-+                    AGE_RATING_DESCRIPTION:
-+                        'Age classification: {{rating}}. Source: {{source}}.',
-                     AGE_RATING_COUNTRY_FALLBACK:
-                         'No classification for {{country}}; showing {{fallback}}.',
-                     AGE_RATING_MULTIPLE:
-@@ -45,10 +46,10 @@ describe('AgeRatingChipComponent', () => {
-         const control = fixture.nativeElement.querySelector(
-             'button'
-         ) as HTMLButtonElement;
--        // Hugo, 28 Dec 2026 (#3070): no screen names where its data come from.
--        expect(control.getAttribute('aria-label')).toBe(
--            'Age classification: PG-13 · US. No classification for FR; showing US.'
-+        expect(control.getAttribute('aria-label')).toContain(
-+            'No classification for FR'
+-    /** The changes Android may close the phone's app on (4.61). */
+-    readonly phoneDraft = createSettingsPhoneDraft(this.form);
+-
+     /**
+      * Dotted paths of the staged values that differ from the saved ones.
+      * Drives the save bar's change count and the dirty marks in the nav;
+@@ -498,9 +509,7 @@ export class SettingsFormFacade {
+ 
+     private refreshChangedPaths(): void {
+         const staged = this.form.getRawValue();
+-        const changed = diffSettingsValues(staged, this.savedSnapshot);
+-        this.changedPaths.set(changed);
+-        this.phoneDraft.keep(changed);
++        this.changedPaths.set(diffSettingsValues(staged, this.savedSnapshot));
+         this.defaultChangedPaths.set(
+             diffSettingsValues(staged, this.defaultsSnapshot)
          );
-+        expect(control.getAttribute('aria-label')).toContain('TMDB');
-         // C107 A (Hugo, 23 Nov 2026): « Âge : aucune donnée » told nothing
-         // and took a place under the title. Nothing known, no chip — and no
-         // empty host left in the row of chips.
-diff --git a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
-index 896384c03..c172472f9 100644
---- a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
-+++ b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
-@@ -51,9 +51,14 @@ export class AgeRatingChipComponent {
-     readonly description = computed(() => {
-         const selected = this.selected();
-         if (!selected) return this.label();
-+        const source =
-+            selected.source === 'tmdb'
-+                ? 'TMDB'
-+                : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER');
-         const parts = [
-             this.text('PORTALS.DETAIL.AGE_RATING_DESCRIPTION', {
-                 rating: this.label(),
-+                source,
-             }),
-         ];
-         if (selected.isCountryFallback) {
-@@ -62,7 +67,7 @@ export class AgeRatingChipComponent {
-                     country: this.ratings.countryName(this.ratings.country()),
-                     fallback: selected.countryCode
-                         ? this.ratings.countryName(selected.countryCode)
--                        : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER'),
-+                        : source,
-                 })
-             );
-         }
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+index 3226dfe3e..ce8eb3415 100644
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -3,7 +3,6 @@ import {
+     FormArray,
+     FormBuilder,
+     FormControl,
+-    FormGroup,
+     Validators,
+ } from '@angular/forms';
+ import {
+@@ -30,7 +29,6 @@ import {
+     StreamFormat,
+     validateEpgSourceReferenceControl,
+     VideoPlayer,
+-    type XtreamUpdatePeriod,
+ } from '@iptvnator/shared/interfaces';
+ 
+ /**
+@@ -150,21 +148,6 @@ export function createSettingsForm(
+ 
+ export type SettingsForm = ReturnType<typeof createSettingsForm>;
+ 
+-/**
+- * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
+- * `createSettingsForm`'s controls: staged, discarded, counted and saved like
+- * them (`save`). Outside that form's type, which the page and its sections
+- * share: read by its name.
+- */
+-export function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
+-    (form as FormGroup).addControl(
+-        'xtreamUpdatePeriod',
+-        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
+-        { emitEvent: false }
+-    );
+-    return form;
+-}
+-
+ export function applyEpgUrlsToFormArray(
+     epgUrl: FormArray,
+     epgUrls: string[] | string
+diff --git a/apps/web/src/app/settings/settings.component.form.spec.ts b/apps/web/src/app/settings/settings.component.form.spec.ts
+index 843ab6df2..15ef8246d 100644
+--- a/apps/web/src/app/settings/settings.component.form.spec.ts
++++ b/apps/web/src/app/settings/settings.component.form.spec.ts
+@@ -61,16 +61,6 @@ describe('SettingsComponent form', () => {
+         window.electron = originalElectron;
+     });
+ 
+-    /** The page closed, then a new one. */
+-    const reopen = async () => {
+-        fixture.destroy();
+-        fixture = TestBed.createComponent(SettingsComponent);
+-        component = fixture.componentInstance;
+-        fixture.detectChanges();
+-        await fixture.whenStable();
+-    };
+-    const restarts = () => component.form.restartPendingControls();
+-
+     // C99 A (Hugo, 20 Nov 2026 at 20:49: « c99 A »): Aurora is the only
+     // theme. Appearance keeps the cover size, the titles and the order of the
+     // top bar (4-20), and offers no theme to pick — no row, no vignette, no
+@@ -639,7 +629,9 @@ describe('SettingsComponent form', () => {
+                     'detailTrailerBackdrop',
+                     'startupWindowMode',
+                 ]);
+-                expect(restarts()).toEqual(['startupWindowMode']);
++                expect(component.form.restartPendingControls()).toEqual([
++                    'startupWindowMode',
++                ]);
+                 expect(window.electron.updateSettings).toHaveBeenCalledWith(
+                     expect.objectContaining({
+                         detailTrailerBackdrop: true,
+@@ -706,7 +698,7 @@ describe('SettingsComponent form', () => {
+ 
+                 expect(component.settingsForm.pristine).toBe(true);
+                 expect(component.form.changedPaths()).toEqual([]);
+-                expect(restarts()).toEqual([]);
++                expect(component.form.restartPendingControls()).toEqual([]);
+                 expect(changeLanguage).toHaveBeenLastCalledWith(
+                     Language.FRENCH
+                 );
+@@ -955,7 +947,9 @@ describe('SettingsComponent form', () => {
+             await fixture.whenStable();
+             fixture.detectChanges();
+ 
+-            expect(restarts()).toEqual(['startupWindowMode']);
++            expect(component.form.restartPendingControls()).toEqual([
++                'startupWindowMode',
++            ]);
+             expect(notice()).not.toBeNull();
+ 
+             // Saving the launch value back withdraws the notice: nothing
+@@ -966,7 +960,7 @@ describe('SettingsComponent form', () => {
+             await fixture.whenStable();
+             fixture.detectChanges();
+ 
+-            expect(restarts()).toEqual([]);
++            expect(component.form.restartPendingControls()).toEqual([]);
+             expect(notice()).toBeNull();
+ 
+             component.settingsForm
+@@ -1018,19 +1012,27 @@ describe('SettingsComponent form', () => {
+             component.settingsForm.markAsDirty();
+             component.onSubmit();
+             await fixture.whenStable();
+-            expect(restarts()).toEqual(['startupWindowMode']);
++            expect(component.form.restartPendingControls()).toEqual([
++                'startupWindowMode',
++            ]);
+ 
+             // Leave settings and come back: the page and its form are new,
+             // but the app still runs with the launch value.
+-            await reopen();
+-            expect(restarts()).toEqual(['startupWindowMode']);
++            fixture.destroy();
++            fixture = TestBed.createComponent(SettingsComponent);
++            component = fixture.componentInstance;
++            fixture.detectChanges();
++            await fixture.whenStable();
++            expect(component.form.restartPendingControls()).toEqual([
++                'startupWindowMode',
++            ]);
+ 
+             // Saving the launch value back withdraws the notice here too.
+             component.settingsForm.get('startupWindowMode')?.setValue('normal');
+             component.settingsForm.markAsDirty();
+             component.onSubmit();
+             await fixture.whenStable();
+-            expect(restarts()).toEqual([]);
++            expect(component.form.restartPendingControls()).toEqual([]);
+         });
+ 
+         it('discard reverts a staged cover size (regression: eager persist made it stick)', () => {
+@@ -1116,98 +1118,6 @@ describe('SettingsComponent form', () => {
+         });
+     });
+ 
+-    // The mobile app, 4.61: Android closes the app without asking.
+-    describe('in the phone app, closed by Android', () => {
+-        const page = globalThis as { AuroraPhone?: unknown };
+-        const DRAFT = 'aurora.settings.draft';
+-
+-        const stage = (path: string, value: unknown) => {
+-            component.settingsForm.get(path)?.markAsDirty();
+-            component.settingsForm.get(path)?.setValue(value);
+-        };
+-        const captions = () => component.settingsForm.value.showCaptions;
+-
+-        beforeEach(async () => {
+-            page.AuroraPhone = { tell: jest.fn() };
+-            await reopen();
+-        });
+-
+-        afterEach(() => {
+-            delete page.AuroraPhone;
+-            localStorage.removeItem(DRAFT);
+-        });
+-
+-        it('finds again what was changed and not saved', async () => {
+-            const changes = {
+-                showCaptions: !captions(),
+-                showDashboard: false,
+-                'dashboardRails.hero': false,
+-                'tmdb.apiKey': 'a-key',
+-            };
+-            for (const [path, value] of Object.entries(changes))
+-                stage(path, value);
+-            // A setting another version had.
+-            const kept = localStorage.getItem(DRAFT);
+-            localStorage.setItem(DRAFT, `{"gone.away":1,${kept?.slice(1)}`);
+-
+-            await reopen();
+-
+-            expect([...component.form.changedPaths()].sort()).toEqual(
+-                Object.keys(changes).sort()
+-            );
+-            for (const [path, value] of Object.entries(changes))
+-                expect(component.settingsForm.get(path)?.value).toBe(value);
+-            expect(component.settingsForm.dirty).toBe(true);
+-            expect(component.settingsForm.get('dashboardRails')?.disabled).toBe(
+-                true
+-            );
+-
+-            // A browser has its own question on closing, and keeps nothing.
+-            delete page.AuroraPhone;
+-            await reopen();
+-            expect(component.settingsForm.pristine).toBe(true);
+-            localStorage.removeItem(DRAFT);
+-            stage('showCaptions', !captions());
+-            expect(localStorage.getItem(DRAFT)).toBeNull();
+-        });
+-
+-        it('opens and counts on, whatever its storage does', async () => {
+-            localStorage.setItem(DRAFT, '{');
+-            await reopen();
+-            expect(component.settingsForm.pristine).toBe(true);
+-
+-            const full = jest.spyOn(Storage.prototype, 'setItem');
+-            full.mockImplementation(() => {
+-                throw new Error('QuotaExceededError');
+-            });
+-            stage('showCaptions', !captions());
+-            full.mockRestore();
+-            expect(component.form.changedPaths()).toEqual(['showCaptions']);
+-        });
+-
+-        it.each<[string, () => unknown]>([
+-            ['saved', () => component.onSubmit()],
+-            ['discarded', () => component.discardChanges()],
+-            ['put back by hand', () => stage('showCaptions', !captions())],
+-            [
+-                'saved just before the app closed',
+-                () =>
+-                    settingsStore._setSettings({ showCaptions: !!captions() }),
+-            ],
+-        ])('brings back nothing once %s', async (_, settle) => {
+-            stage('showCaptions', !captions());
+-            expect(localStorage.getItem(DRAFT)).not.toBeNull();
+-
+-            settle();
+-            await fixture.whenStable();
+-            await reopen();
+-
+-            expect(component.form.changedPaths()).toEqual([]);
+-            expect(component.settingsForm.pristine).toBe(true);
+-            expect(localStorage.getItem(DRAFT)).toBeNull();
+-        });
+-    });
+-
+     describe('Saving', () => {
+         it('shows the save confirmation snackbar at the bottom center with the settings offset class', async () => {
+             jest.spyOn(translate, 'instant').mockReturnValue('Settings saved');
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index 7ac97d6d9..2c35d1110 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -391,7 +391,6 @@ export class SettingsComponent
+         await this.form.loadSettings();
+         this.form.hydrateFromStore();
+         this.form.bindDashboardControlsEnabledState();
+-        this.form.phoneDraft.restore();
+         this.formReady.set(true);
+         // No app version and no update status: Aurora has no automatic
+         // updates (Hugo #434) and shows no version (17 Nov 2026 at 03:51).

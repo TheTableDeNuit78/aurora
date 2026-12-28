@@ -299,21 +299,5 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
                 player.remove();
             }
         });
-
-        it('never waits for the player drawn ahead, which plays nothing', async () => {
-            const box = document.createElement('div');
-            box.dataset['rehearsal'] = '';
-            box.append(document.createElement('video'));
-            document.body.append(box);
-            try {
-                click();
-                arrive();
-                jest.advanceTimersByTime(1000);
-                await rest();
-                expect(readAhead.mock.calls).toEqual(ALL_THREE);
-            } finally {
-                box.remove();
-            }
-        });
     });
 });

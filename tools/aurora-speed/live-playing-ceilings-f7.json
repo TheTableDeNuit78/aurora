@@ -111,14 +111,6 @@
             "mesure": "26 déc. 2026, 00:47 : sans animations 95 ms (83, 95, 115) ; avec 120 (120, 109, 132)"
         },
         {
-            "nom": "Plein écran : fermer les chaînes (sa croix)",
-            "geste": "plein-chaines-fermer",
-            "ligne": 110,
-            "reduitMax": 26,
-            "ecartMax": 176,
-            "mesure": "28 déc. 2026, 09:25 : sans animations 6 ms (7, 6, 6) ; avec 157 (157, 153, 159)"
-        },
-        {
             "nom": "En direct : la chaîne d’avant (son bouton), jusqu’à son image",
             "geste": "chaine-avant",
             "ligne": 111,

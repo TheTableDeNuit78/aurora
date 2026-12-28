@@ -1,3 +1,5 @@
+import { phoneApp } from '@iptvnator/shared/interfaces';
+import { PLAYED_BY_ANDROID } from '../phone-player/phone-video.model';
 import {
     hasPictureBars,
     measurePictureBars,
@@ -18,6 +20,11 @@ import type { PlayerControlsCommands } from './player-controls.model';
 
 /** Past it, the press answers with the cut of the widest film. */
 const PATIENCE_MS = 400;
+/**
+ * For the photo of a film Android plays. Android always answers, with it or
+ * with nothing: a slow phone gets the right cut late, not a wrong one at once.
+ */
+const ANDROID_PATIENCE_MS = 1500;
 /** The size of a still: a 1080p picture, one pixel in two. */
 const STILL = { width: 960, height: 540 };
 /** The shapes films and series are made in; another one was misread. */
@@ -61,14 +68,30 @@ export async function readPictureBars(
         return null;
     }
     const film = video.currentSrc;
-    const own = ownStill(video);
-    const bars = own
-        ? measurePictureBars(own)
-        : await inTime(photographedBars(video, ratio));
+    const bars = await barsOf(video, ratio);
     if (bars === 'keep' || video.currentSrc !== film) {
         return 'keep';
     }
     return bars && isFilmShape(bars, ratio) ? bars : null;
+}
+
+async function barsOf(
+    video: HTMLVideoElement,
+    ratio: number
+): Promise<PictureBarsAnswer> {
+    if (PLAYED_BY_ANDROID.has(video)) {
+        return inTime(filmBars(), ANDROID_PATIENCE_MS);
+    }
+    const own = ownStill(video);
+    return own
+        ? measurePictureBars(own)
+        : inTime(photographedBars(video, ratio));
+}
+
+/** A film Android plays: its photo has all of it, and nothing over it. */
+async function filmBars(): Promise<PictureBarsAnswer> {
+    const still = await phoneApp()?.photograph?.();
+    return still ? measurePictureBars(still) : null;
 }
 
 /** Whether what is left between the bars has the shape of a film. */
@@ -102,7 +125,7 @@ function ownStill(video: HTMLVideoElement): PictureStill | null {
     }
 }
 
-/** The PC app's photo of its own window, for a film the page may not read. */
+/** The app's photo of its window (PC, phone), for a film the page may not read. */
 async function photographedBars(
     video: HTMLVideoElement,
     ratio: number
@@ -111,7 +134,8 @@ async function photographedBars(
         // Its bars are already off the screen: what it cuts stays.
         return 'keep';
     }
-    const photograph = window.electron?.photographPicture;
+    const photograph =
+        window.electron?.photographPicture ?? phoneApp()?.photograph;
     const shown = shownPicture(video, ratio);
     if (
         !shown ||
@@ -182,10 +206,11 @@ function shownPicture(
 }
 
 function inTime(
-    answer: Promise<PictureBarsAnswer>
+    answer: Promise<PictureBarsAnswer>,
+    patience = PATIENCE_MS
 ): Promise<PictureBarsAnswer> {
     return new Promise((resolve) => {
-        const late = setTimeout(() => resolve(null), PATIENCE_MS);
+        const late = setTimeout(() => resolve(null), patience);
         void answer
             .catch(() => null)
             .then((value) => {

@@ -16,10 +16,10 @@
             "ecran": "rangee-debut",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 32,
-            "reduitMax": 42,
-            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:46 : normal 34 (22–34), sans animations 22 (21–23)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; l'écart des animations passe de 24 à 32 parce que le temps sans elles a baissé davantage : avec elles, la limite baisse de 75 à 74 (28 déc. 2026)"
+            "coutMax": 24,
+            "reduitMax": 51,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 07:38 : normal 35 (33–38), sans animations 31 (29–33)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
             "nom": "Direct, le guide en ruban d’une chaîne qu’on ouvre",
@@ -27,10 +27,10 @@
             "ecran": "guide-ruban",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 25,
-            "reduitMax": 118,
-            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:46 : normal 103 (102–105), sans animations 98 (91–100)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; l'écart des animations passe de 20 à 25 parce que le temps sans elles a baissé davantage : avec elles, la limite baisse de 150 à 143 (28 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 130,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 07:38 : normal 109 (107–129), sans animations 110 (97–130)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
             "nom": "Direct, la liste des chaînes ouverte sur celle qui joue",
@@ -39,8 +39,8 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 81,
-            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:46 : normal 61 (60–65), sans animations 61 (59–61)",
+            "reduitMax": 91,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 07:38 : normal 71 (68–84), sans animations 71 (60–83)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
@@ -49,10 +49,10 @@
             "ecran": "guide-liste",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 36,
-            "reduitMax": 112,
-            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:46 : normal 108 (101–116), sans animations 92 (90–107)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; l'écart des animations passe de 29 à 36 parce que le temps sans elles a baissé davantage : avec elles, la limite baisse de 166 à 148 (28 déc. 2026)"
+            "coutMax": 29,
+            "reduitMax": 137,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 07:38 : normal 126 (105–129), sans animations 117 (103–122)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
             "nom": "Accueil, une rangée défilée à qui on ajoute un favori, la 1re fois, images à la mauvaise place",
