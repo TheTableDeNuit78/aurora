@@ -231,6 +231,15 @@ export class XtreamDailyRefreshService {
     } | null>(null);
     /** The last account whose catalog changed: open lists read it again. */
     readonly changed = this.changedState.asReadonly();
+    /**
+     * The accounts whose catalog changed in the database while the screens
+     * still show the lists from before: a reload waiting for the end of a
+     * film (`tellOnceWaited`), or an update stopped by an error once a first
+     * catalog was written. The next update reads their lists again, even when
+     * it finds nothing new (Hugo #3070, 28 Dec 2026): « est à jour » was said
+     * over the old list.
+     */
+    private readonly untold = new Set<string>();
 
     /**
      * `period`: {@link XTREAM_DAILY_UPDATE_MS}, or
@@ -261,7 +270,8 @@ export class XtreamDailyRefreshService {
      * open lists and `changed`; the day's update hands it the end of a
      * playback. The database, the open account's day and the result come at
      * the same moment as without it, and the account is no longer « en cours »
-     * meanwhile: « Actualiser » stays usable, and reloads at once, without it.
+     * meanwhile: « Actualiser » stays usable, and reloads at once, without it,
+     * even with nothing new (`untold`).
      */
     async updateAccount(
         playlist: PlaylistMeta,
@@ -331,13 +341,14 @@ export class XtreamDailyRefreshService {
                 updateDate = Date.now();
                 await this.db.updateXtreamPlaylistDetails({ id, updateDate });
             }
-            if (changed || updateDate !== undefined) {
+            const reload = changed || this.untold.has(id);
+            if (reload || updateDate !== undefined) {
                 const update: XtreamAccountUpdated = {
                     playlistId: id,
-                    changed,
+                    changed: reload,
                     ...(updateDate === undefined ? {} : { updateDate }),
                 };
-                if (changed && options.waitBeforeReload) {
+                if (reload && options.waitBeforeReload) {
                     // The day now, as without the wait: the open account
                     // takes it before the store does (R5-cache-vide).
                     if (updateDate !== undefined)
@@ -358,6 +369,10 @@ export class XtreamDailyRefreshService {
                 shrunk,
                 changed,
             };
+        } catch (error) {
+            // A catalog may be written before what failed.
+            this.untold.add(id);
+            throw error;
         } finally {
             this.setUpdating(id, false);
         }
@@ -460,6 +475,7 @@ export class XtreamDailyRefreshService {
      */
     private tell(update: XtreamAccountUpdated, dayTold = false): void {
         if (update.changed) {
+            this.untold.delete(update.playlistId);
             this.changedState.set({
                 playlistId: update.playlistId,
                 at: Date.now(),
@@ -483,10 +499,15 @@ export class XtreamDailyRefreshService {
         wait: () => Promise<void>,
         update: XtreamAccountUpdated
     ): void {
+        this.untold.add(update.playlistId);
         void Promise.resolve()
             .then(wait)
             .catch(() => undefined)
-            .then(() => this.tell(update, true));
+            .then(() => {
+                // A click told it meanwhile: not read a second time.
+                if (!this.untold.has(update.playlistId)) return;
+                this.tell(update, true);
+            });
     }
 
     /**

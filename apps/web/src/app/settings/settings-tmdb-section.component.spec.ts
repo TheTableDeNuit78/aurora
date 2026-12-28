@@ -449,8 +449,12 @@ describe('SettingsTmdbSectionComponent', () => {
             // No text of the app names where its data come from: neither
             // JustWatch nor « … (TMDB) » (Hugo, 28 Dec 2026, #3068, #3070).
             // TMDB stays where its name serves: its key, what is sent to it.
-            expect(raw).not.toMatch(
-                /JustWatch|Movie Database|\(TMDB|popularit[éy] TMDB|TMDB popularity|(selon|via|matched by|according to) TMDB/i
+            // Nor the site a rating or an age comes from (`Source: {{source}}`).
+            // Read without the keys, which nobody sees (`KINOPOISK_RATING`).
+            const texts = raw.replace(/^\s*"\w+":/gm, '');
+            expect(texts).toContain(enableLabel);
+            expect(texts).not.toMatch(
+                /JustWatch|IMDb|Kinopoisk|Source\s?: ?\{\{|Movie Database|\(TMDB|popularit[éy] TMDB|TMDB popularity|(selon|via|matched by|according to) TMDB/i
             );
             // The badge is the TMDB logo picture, whose words textContent
             // never holds.
