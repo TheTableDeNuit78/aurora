@@ -1,11 +1,16 @@
 // L'APP DU PC, CONSTRUITE LÀ-BAS (la 4, 28 déc. 2026 ; C731 C, Hugo #3098, 18:57 : « si on peut emttre plus de truc la bas go le faire
 // pour liberer ici ») : la même app que make-app.sh (la même cible, les mêmes réglages), son inventaire dit en annotations, lisibles sans
-// compte. RIEN N'EST DÉPOSÉ : ni version, ni artefact.
+// compte. « Releve app-pc » ne dépose rien ; « Releve app-pc depot » la dépose en version publique, pc-<commit> (C732 A, Hugo #3107, 28 déc.
+// 2026, 19:26 : « oui pour ca »), JAMAIS « latest » : l'app du téléphone y lit sa mise à jour (mobile-shell/android/app/build.gradle).
 //
 //   là-bas  node .github/scripts/aurora-app-pc.mjs batir             construit dist/executables/win-unpacked ; MESSAGE : celui du commit public
 //           node .github/scripts/aurora-app-pc.mjs dire              l'inventaire de cette app, en annotations
 //           node .github/scripts/aurora-app-pc.mjs peser             ce que prendrait son paquet (temps, taille), selon la façon
-//   au PC   node aurora-app-pc.mjs inventaire <dossier> <sortie.txt>          celui d'une app d'ici
+//           node .github/scripts/aurora-app-pc.mjs paquet            l'app en 7z, son inventaire et sa fiche, dans depot/
+//           node .github/scripts/aurora-app-pc.mjs deposer           depot/ en version pc-<commit> ; les plus vieilles effacées (dans un job
+//                                                                    à part, seul à pouvoir écrire dans le dépôt)
+//   au PC   node aurora-app-pc.mjs prendre <commit> <dossier neuf>            l'app déposée : téléchargée, vérifiée, dépliée ; chaque temps dit
+//           node aurora-app-pc.mjs inventaire <dossier> <sortie.txt>          celui d'une app d'ici
 //           node aurora-app-pc.mjs coller <verdicts/x-page.json> <sortie.txt> celui de là-bas, relu dans la page du run
 //           node aurora-app-pc.mjs comparer <ici.txt> <labas.txt>             chaque fichier qui diffère ; code 1 s'il y en a
 //
@@ -13,7 +18,7 @@
 // porte déjà la taille et l'empreinte de chacun), et Aurora.exe une 2e fois, sans l'empreinte de l'archive qu'il porte. Codes : 0 fait ou pareil, 1 des écarts, 2 une panne.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib';
@@ -25,6 +30,15 @@ const FFMPEG = 'node_modules/ffmpeg-static/ffmpeg.exe';
 const ASAR = 'resources/app.asar';
 const EXE = 'Aurora.exe';
 const EMPREINTE = 12;
+// ce que l'app doit porter pour être déposée en public : la licence d'IPTVnator (MIT), celle de ffmpeg (GPL 3) et où est son code source
+const NOTICES = ['LICENSE.md', 'THIRD-PARTY-NOTICES.txt', 'resources/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg.exe.LICENSE'];
+const DEPOT = 'depot';
+const FICHE = 'aurora-pc.json';
+const INVENTAIRE = 'inventaire.txt';
+const TEXTE = 'version.md';
+// la neuve et celle d'avant : un PC qui prend encore l'ancienne n'est pas coupé
+const GARDEES = 2;
+const VERSIONS = 'https://github.com/TheTableDeNuit78/aurora/releases/download';
 // GitHub coupe une annotation à 4 096 octets et en garde 10 par étape et par genre
 const OCTETS = 3800;
 const PAR_GENRE = 10;
@@ -215,6 +229,141 @@ function peser() {
     return 0;
 }
 
+const sha256 = (octets) => createHash('sha256').update(octets).digest('hex');
+
+/** Ce que la version dit à côté du téléchargement : d'où elle vient, et les notices entières (le code source de ffmpeg, GPL 3 § 6 d). */
+export function texteVersion(commit, notices) {
+    return `Aurora pour Windows, construite par GitHub depuis le code de ce dépôt (commit d'origine ${commit}).\n\n\`\`\`\n${notices.replace(/\r\n/g, '\n').trim()}\n\`\`\`\n`;
+}
+
+/** L'app prête à déposer, dans `vers` : le paquet, l'inventaire de ce qu'il contient, le texte de la version et la fiche, que le PC lit d'abord. */
+export function preparerPaquet(app, vers, serrer) {
+    const manque = NOTICES.filter((f) => !existsSync(path.join(app, f)));
+    if (manque.length) throw new Error(`l'app ne porte pas ${manque.join(', ')} : elle ne se dépose pas en public`);
+    const commit = readFileSync(path.join(app, 'resources/aurora-commit.txt'), 'utf8').trim();
+    if (!/^[0-9a-f]{9}$/.test(commit)) throw new Error(`« ${commit} » n'est pas un commit`);
+    rmSync(vers, { recursive: true, force: true });
+    mkdirSync(vers, { recursive: true });
+    const paquet = `Aurora-PC-${commit}.7z`;
+    serrer(app, path.resolve(vers, paquet));
+    const texte = `${inventaire(app)}\n`;
+    writeFileSync(path.join(vers, INVENTAIRE), texte);
+    writeFileSync(path.join(vers, TEXTE), texteVersion(commit, readFileSync(path.join(app, NOTICES[1]), 'utf8')));
+    const octets = readFileSync(path.join(vers, paquet));
+    const fiche = { commit, paquet, octets: octets.length, sha256: sha256(octets), inventaire: sha256(texte) };
+    writeFileSync(path.join(vers, FICHE), `${JSON.stringify(fiche, null, 2)}\n`);
+    return fiche;
+}
+
+function paquet() {
+    const t0 = Date.now();
+    const f = preparerPaquet(APP, DEPOT, (app, vers) => {
+        const r = spawnSync('7z', ['a', '-t7z', '-mx=1', vers, `./${app}/*`], { encoding: 'utf8' });
+        if (r.status !== 0) throw new Error(`7z : code ${r.status} ${r.error?.message ?? r.stderr}`);
+    });
+    console.log(annotation('notice', 'App PC paquet', `${f.paquet} : ${Math.round(f.octets / 1048576)} Mo, ${Math.round((Date.now() - t0) / 100) / 10} s`));
+    return 0;
+}
+
+/** Dépose `dossier` en version pc-<commit> ; `gh(args)` rend { status, stdout, stderr }. « latest » relue avant et après : changée, la version est retirée. */
+export function deposerVersion({ dossier, depot, cible, gh }) {
+    const fiche = JSON.parse(readFileSync(path.join(dossier, FICHE), 'utf8'));
+    const octets = readFileSync(path.join(dossier, fiche.paquet));
+    if (octets.length !== fiche.octets || sha256(octets) !== fiche.sha256) throw new Error(`${fiche.paquet} n'est pas celui de sa fiche`);
+    const etiquette = `pc-${fiche.commit}`;
+    const demander = (...args) => {
+        const r = gh(args);
+        if (r.status !== 0) throw new Error(`gh ${args.slice(0, 3).join(' ')} : ${r.stderr}`);
+        return r.stdout;
+    };
+    const derniere = () => {
+        const r = gh(['api', `repos/${depot}/releases/latest`, '--jq', '.tag_name']);
+        if (r.status === 0) return r.stdout.trim();
+        if (/HTTP 404/.test(r.stderr)) return null;
+        throw new Error(`« latest » illisible : ${r.stderr}`);
+    };
+    // seulement les nôtres : celles du téléphone s'appellent app-<numéro>
+    const nosVersions = () =>
+        JSON.parse(demander('release', 'list', '--repo', depot, '--limit', '100', '--json', 'tagName,publishedAt'))
+            .filter((v) => /^pc-[0-9a-f]{9}$/.test(v.tagName))
+            .sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : -1))
+            .map((v) => v.tagName);
+    const retirer = (nom) => demander('release', 'delete', nom, '--repo', depot, '--cleanup-tag', '--yes');
+    const avant = derniere();
+    if (nosVersions().includes(etiquette)) retirer(etiquette);
+    demander('release', 'create', etiquette, ...[fiche.paquet, INVENTAIRE, FICHE].map((f) => path.join(dossier, f)), '--repo', depot, '--target', cible, '--prerelease', '--latest=false', '--title', `Aurora pour Windows (${fiche.commit})`, '--notes-file', path.join(dossier, TEXTE));
+    const apres = derniere();
+    if (apres !== avant) {
+        retirer(etiquette);
+        throw new Error(`« latest » est passée de ${avant ?? 'aucune'} à ${apres ?? 'aucune'} : ${etiquette} est retirée`);
+    }
+    const vieilles = nosVersions().filter((v) => v !== etiquette).slice(GARDEES - 1);
+    for (const v of vieilles) retirer(v);
+    return { etiquette, latest: avant, vieilles };
+}
+
+function deposer() {
+    const t0 = Date.now();
+    const r = deposerVersion({ dossier: DEPOT, depot: process.env.GITHUB_REPOSITORY, cible: process.env.GITHUB_SHA, gh: (args) => spawnSync('gh', args, { encoding: 'utf8' }) });
+    console.log(annotation('notice', 'App PC déposée', `${r.etiquette}, ${Math.round((Date.now() - t0) / 100) / 10} s ; « latest » : ${r.latest ?? 'aucune'}, pas touchée ; retirées : ${r.vieilles.join(', ') || 'aucune'}`));
+    return 0;
+}
+
+/** L'app déposée, dans un dossier neuf : le paquet vérifié avant d'être déplié, chaque fichier après. Rien n'y reste au premier écart. */
+export async function prendreApp({ commit, vers, adresse = VERSIONS, dire = console.log, deplier }) {
+    if (existsSync(vers)) throw new Error(`${vers} existe déjà`);
+    const cote = `${vers}.pris-${process.pid}`;
+    let t0 = Date.now();
+    const temps = (quoi) => {
+        dire(`${quoi} : ${Math.round((Date.now() - t0) / 100) / 10} s`);
+        t0 = Date.now();
+    };
+    const lire = async (nom) => {
+        const r = await fetch(`${adresse}/pc-${commit}/${nom}`);
+        if (!r.ok) throw new Error(`${nom} de pc-${commit} : HTTP ${r.status}`);
+        return Buffer.from(await r.arrayBuffer());
+    };
+    mkdirSync(cote, { recursive: true });
+    try {
+        const fiche = JSON.parse((await lire(FICHE)).toString('utf8'));
+        if (fiche.commit !== commit) throw new Error(`la fiche est celle de ${fiche.commit}`);
+        const attendu = (await lire(INVENTAIRE)).toString('utf8');
+        if (sha256(attendu) !== fiche.inventaire) throw new Error("l'inventaire n'est pas celui de la fiche");
+        const octets = await lire(fiche.paquet);
+        temps(`téléchargée (${Math.round(octets.length / 1048576)} Mo)`);
+        if (octets.length !== fiche.octets || sha256(octets) !== fiche.sha256) throw new Error("le paquet n'est pas celui de la fiche");
+        const paquet = path.join(cote, 'paquet.7z');
+        writeFileSync(paquet, octets);
+        const app = path.join(cote, 'app');
+        mkdirSync(app);
+        deplier(paquet, app);
+        temps('dépliée');
+        const r = comparer(attendu, inventaire(app));
+        const ecarts = [...r.changes, ...r.iciSeul.map((f) => `${f} manque`), ...r.labasSeul.map((f) => `${f} en trop`)];
+        if (ecarts.length) throw new Error(`${ecarts.length} fichier(s) pas pareils : ${ecarts.slice(0, 5).join(' ; ')}`);
+        temps(`vérifiée (${r.pareils} fichiers pareils)`);
+        renameSync(app, vers);
+        return fiche;
+    } finally {
+        rmSync(cote, { recursive: true, force: true });
+    }
+}
+
+async function prendre(commit, vers) {
+    const t0 = Date.now();
+    await prendreApp({
+        commit,
+        vers: path.resolve(vers),
+        deplier: (paquet, app) => {
+            // celui de Windows, qui lit le 7z ; jamais le tar de Git, plus haut dans le PATH
+            const r = spawnSync(path.join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'tar.exe'), ['-xf', paquet, '-C', app], { encoding: 'utf8', windowsHide: true });
+            if (r.status !== 0) throw new Error(`tar : code ${r.status} ${r.error?.message ?? r.stderr}`);
+        },
+    });
+    console.log(`pc-${commit} prise en ${Math.round((Date.now() - t0) / 100) / 10} s : ${vers}`);
+    return 0;
+}
+
 function direComparaison(ici, labas) {
     const r = comparer(readFileSync(ici, 'utf8'), readFileSync(labas, 'utf8'));
     console.log(`${r.ici} fichiers ici, ${r.labas} là-bas, ${r.pareils} pareils à l'octet`);
@@ -229,6 +378,9 @@ const ORDRES = {
     batir: [0, batir],
     dire: [0, dire],
     peser: [0, peser],
+    paquet: [0, paquet],
+    deposer: [0, deposer],
+    prendre: [2, prendre],
     inventaire: [2, (dossier, sortie) => (writeFileSync(sortie, `${inventaire(dossier)}\n`), 0)],
     coller: [2, (page, sortie) => (writeFileSync(sortie, `${deballer(JSON.parse(readFileSync(page, 'utf8')))}\n`), 0)],
     comparer: [2, direComparaison],
@@ -237,7 +389,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     const [ordre, ...args] = process.argv.slice(2);
     const [combien, faire] = ORDRES[ordre] ?? [];
     if (!faire || args.length !== combien) {
-        console.error('usage : node aurora-app-pc.mjs batir | dire | peser | inventaire <dossier> <sortie> | coller <page.json> <sortie> | comparer <ici> <là-bas>');
+        console.error('usage : node aurora-app-pc.mjs batir | dire | peser | paquet | deposer | prendre <commit> <dossier> | inventaire <dossier> <sortie> | coller <page.json> <sortie> | comparer <ici> <là-bas>');
         process.exitCode = 2;
     } else {
         try {

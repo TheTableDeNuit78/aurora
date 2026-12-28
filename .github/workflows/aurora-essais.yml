@@ -905,7 +905,9 @@ jobs:
             - name: Les parcours et leur cliquet
               run: node .github/scripts/aurora-releve-parcours.mjs
     # L'APP DU PC (la 4, 28 déc. 2026 ; C731 C, Hugo #3098) : la même app que make-app.sh, construite ici ; son inventaire se lit sans compte, pour
-    # le comparer à celui d'une app du PC du même commit. RIEN N'EST DÉPOSÉ (ni version, ni artefact). instantane.sh <commit> --releve=app-pc.
+    # le comparer à celui d'une app du PC du même commit. RIEN N'EST DÉPOSÉ (ni version, ni artefact) : instantane.sh <commit> --releve=app-pc.
+    # AVEC SON DÉPÔT (C732 A, Hugo #3107, 28 déc. 2026, 19:26 : « oui pour ca ») : --releve=app-pc-depot. Le paquet passe au job « app-pc-depot »,
+    # seul à pouvoir écrire dans ce dépôt, et qui n'exécute rien d'autre que ce script : une version pc-<commit>, jamais « latest ».
     app-pc:
         name: App du PC, la fabrication
         if: ${{ startsWith(github.event.head_commit.message, 'Releve app-pc') }}
@@ -933,8 +935,10 @@ jobs:
                   key: aurora-app-pc-${{ hashFiles('pnpm-lock.yaml') }}
                   restore-keys: aurora-app-pc-
 
+            # sans les paquets déjà préparés d'un run d'avant : pnpm les reprend sous l'empreinte de leur correctif, qui ne voit pas les fins de
+            # ligne, et l'app gardait celles d'un vieux run (ffmpeg-static, 28 déc. 2026, run 52358454728)
             - name: Install Dependencies
-              run: pnpm install --frozen-lockfile
+              run: pnpm install --frozen-lockfile --config.side-effects-cache=false
 
             - name: Construire l'app
               env:
@@ -945,7 +949,44 @@ jobs:
               run: node .github/scripts/aurora-app-pc.mjs dire
 
             - name: Peser son paquet
+              if: ${{ !startsWith(github.event.head_commit.message, 'Releve app-pc depot') }}
               run: node .github/scripts/aurora-app-pc.mjs peser
+
+            - name: Préparer son paquet
+              if: ${{ startsWith(github.event.head_commit.message, 'Releve app-pc depot') }}
+              run: node .github/scripts/aurora-app-pc.mjs paquet
+
+            - name: Le passer au job qui dépose
+              if: ${{ startsWith(github.event.head_commit.message, 'Releve app-pc depot') }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: app-pc-depot
+                  path: depot/
+                  if-no-files-found: error
+                  retention-days: 1
+                  compression-level: 0
+
+    app-pc-depot:
+        name: App du PC, son dépôt
+        needs: app-pc
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve app-pc depot') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Prendre le paquet
+              uses: actions/download-artifact@v7
+              with:
+                  name: app-pc-depot
+                  path: depot/
+
+            - name: Déposer la version
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node .github/scripts/aurora-app-pc.mjs deposer
 
     # L'APP MOBILE (la 2, 22 déc. 2026 ; APK-MOBILE.md, 1.9 et 1.14) : construite sous Linux, puis posée, ouverte, essayée et mise à jour sur
     # deux téléphones simulés sans fenêtre. instantane.sh --releve=mobile. Signée par la clé d'essai publique du modèle : jamais la vraie.
