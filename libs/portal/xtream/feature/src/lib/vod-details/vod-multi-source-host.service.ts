@@ -161,7 +161,6 @@ export class VodMultiSourceHostService {
     readonly hasAlternatives = this.counts.hasAlternatives;
     readonly alternativeCount = this.counts.alternativeCount;
     readonly alternativePlaylistCount = this.counts.alternativePlaylistCount;
-    readonly matchKind = computed(() => this.controller.matchKind());
 
     /** Opt-in and off by default — a silent switch is never acceptable. */
     readonly autoFailoverEnabled = computed(

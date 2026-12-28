@@ -708,7 +708,7 @@ jobs:
 
     releve-jest:
         name: Relevé, jest
-        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve electron') && !startsWith(github.event.head_commit.message, 'Releve parcours') && !startsWith(github.event.head_commit.message, 'Releve mobile') }}
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve electron') && !startsWith(github.event.head_commit.message, 'Releve parcours') && !startsWith(github.event.head_commit.message, 'Releve mobile') && !startsWith(github.event.head_commit.message, 'Releve app-pc') }}
         runs-on: windows-latest
         timeout-minutes: 40
         steps:
@@ -904,6 +904,49 @@ jobs:
 
             - name: Les parcours et leur cliquet
               run: node .github/scripts/aurora-releve-parcours.mjs
+    # L'APP DU PC (la 4, 28 déc. 2026 ; C731 C, Hugo #3098) : la même app que make-app.sh, construite ici ; son inventaire se lit sans compte, pour
+    # le comparer à celui d'une app du PC du même commit. RIEN N'EST DÉPOSÉ (ni version, ni artefact). instantane.sh <commit> --releve=app-pc.
+    app-pc:
+        name: App du PC, la fabrication
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve app-pc') }}
+        runs-on: windows-latest
+        timeout-minutes: 40
+        steps:
+            - name: L'heure du départ
+              shell: bash
+              run: echo "APP_PC_DEBUT=$(date +%s)" >> "$GITHUB_ENV"
+
+            - uses: actions/checkout@v7
+
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
+
+            # Electron et les outils de son empaqueteur, gardés d'un run à l'autre
+            - name: Ce qu'electron-builder a déjà téléchargé
+              uses: actions/cache@v6
+              with:
+                  path: |
+                      ~\AppData\Local\electron\Cache
+                      ~\AppData\Local\electron-builder\Cache
+                  key: aurora-app-pc-${{ hashFiles('pnpm-lock.yaml') }}
+                  restore-keys: aurora-app-pc-
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Construire l'app
+              env:
+                  MESSAGE: ${{ github.event.head_commit.message }}
+              run: node .github/scripts/aurora-app-pc.mjs batir
+
+            - name: Dire son inventaire
+              run: node .github/scripts/aurora-app-pc.mjs dire
+
+            - name: Peser son paquet
+              run: node .github/scripts/aurora-app-pc.mjs peser
+
     # L'APP MOBILE (la 2, 22 déc. 2026 ; APK-MOBILE.md, 1.9 et 1.14) : construite sous Linux, puis posée, ouverte, essayée et mise à jour sur
     # deux téléphones simulés sans fenêtre. instantane.sh --releve=mobile. Signée par la clé d'essai publique du modèle : jamais la vraie.
     mobile-app:

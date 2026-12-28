@@ -13,7 +13,7 @@
 //   mesures : deux codes comparés en vitesse sur la même machine (plus bas, « LES MESURES COMPARÉES »).
 // Codes : 0 tout juste ; 1 un rouge ; 2 une panne (pas joué, pas lancé). Une chose pas jouée n'est jamais dite verte.
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -138,13 +138,17 @@ export function jugerFausse(x, r, fin = '') {
 //   avant   : « --avant », le banc joue lui-même l'ancien chemin, tour à tour avec le neuf ; « patch », <id>.patch remet l'ancien code ;
 //             « rien », le même code des deux côtés (le jugement doit dire « égal ») ;
 //   attendu : « plus rapide », « plus lent », « égal », ou null : une vraie question, le verdict se lit.
+//   cle « * » : tous les gestes du banc, chacun jugé à part (plus bas, « TOUS LES GESTES D'UN BANC ») ; sept passages au moins.
 // Les ms d'une machine de GitHub ne se comparent qu'entre elles : jamais un plafond, jamais un chiffre d'ici.
 const VERDICTS = ['plus rapide', 'plus lent', 'égal'];
 export function verifierMesure(x, existe = existsSync) {
     const entier = (v, de, a) => Number.isInteger(v) && v >= de && v <= a;
+    const toutes = x?.cle === '*';
+    const parGeste = (o) => toutes && o !== null && typeof o === 'object' && Object.keys(o).length > 0 && Object.values(o).every((v) => VERDICTS.includes(v));
     const bon =
-        /^[\w.-]+$/.test(x?.id ?? '') && /^tools\/aurora-speed\/[\w-]+-speed\.mts$/.test(x.banc ?? '') && /^\w+$/.test(x.cle ?? '') &&
-        ['--avant', 'patch', 'rien'].includes(x.avant) && (x.attendu === null || VERDICTS.includes(x.attendu)) && entier(x.fois, 3, 9) && entier(x.tours, 3, 15);
+        /^[\w.-]+$/.test(x?.id ?? '') && /^tools\/aurora-speed\/[\w-]+-speed\.mts$/.test(x.banc ?? '') && /^(\*|\w+)$/.test(x.cle ?? '') &&
+        (toutes ? ['patch', 'rien'] : ['--avant', 'patch', 'rien']).includes(x.avant) && (x.attendu === null || VERDICTS.includes(x.attendu) || parGeste(x.attendu)) &&
+        entier(x.fois, toutes ? 7 : 3, 9) && entier(x.tours, 3, 15);
     if (!bon) throw new Error(`mesure refusée : ${JSON.stringify(x).slice(0, 200)}`);
     if (!existe(x.banc)) throw new Error(`banc absent du code envoyé : ${x.banc}`);
 }
@@ -161,13 +165,81 @@ export function passageDe(tours, temoin) {
  * Le verdict de deux côtés, un nombre égal de passages chacun. Plus rapide : TOUS les passages du neuf sous TOUS ceux de l'ancien, en ms et en
  * rapport au témoin (au hasard, cinq contre cinq : une fois sur 252). L'un des deux seulement : pas net. Aucun : égal, ou trop petit pour être vu.
  */
-export function comparer(neuf, ancien) {
+export function comparer(neuf, ancien, cles = ['ms', 'rapport']) {
     const sous = (a, b, k) => Math.max(...a.map((x) => x[k])) < Math.min(...b.map((x) => x[k]));
-    const [ms, rapport] = ['ms', 'rapport'].map((k) => (sous(neuf, ancien, k) ? 'plus rapide' : sous(ancien, neuf, k) ? 'plus lent' : 'égal'));
-    return ms === rapport ? ms : 'pas net';
+    const dits = cles.map((k) => (sous(neuf, ancien, k) ? 'plus rapide' : sous(ancien, neuf, k) ? 'plus lent' : 'égal'));
+    return dits.every((d) => d === dits[0]) ? dits[0] : 'pas net';
 }
+const nombre = (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(v >= 10 ? 1 : 2)).replace('.', ',');
+
+// ——— TOUS LES GESTES D'UN BANC (V1, C731 A ; Hugo, 28 déc. 2026, 18:57 : « go le faire pour liberer ici ») : cle « * ». Le travail des plafonds du
+//   PC, sans un seul ms d'ici : un geste est REMONTÉ si TOUS ses passages sont au-dessus de tous ceux d'avant (sept contre sept, au hasard : une
+//   fois sur 3 432), en ms et au témoin quand le banc en a un, ET si l'écart compte. La mesure rend UN jugement, un geste par ligne dessous.
+//   attendu : null, rien de remonté ; « égal », ni remonté ni baissé ; { geste: verdict }, ce geste-là, les autres « égal ».
+/** L'écart qui compte : un dixième (dessous, rien ne se voit là-bas), et 10 ms (de 1 à 3 ms, le PC et ses 20 ms de marge ne disent rien non plus). */
+export const ECART = { part: 0.1, ms: 10 };
+
+/** Ce que dit un banc, sous une seule forme : { temoin, series: { geste: [un temps par tour] } }. */
+export function seriesDe(sortie) {
+    if (sortie?.times) {
+        const { temoin, maintenant, ...autres } = sortie.times;
+        delete autres.avant; // l'ancien chemin écrit dans le banc (--avant) : pas joué ici
+        return { temoin, series: maintenant ?? autres };
+    }
+    // un clic pendant un travail de fond : le geste le plus lent de chaque tour. Sans témoin : le même clic au repos vaut 2 ms ou 45, il ne dit pas la machine
+    const series = {};
+    for (const m of sortie?.measured ?? []) if (m.way === 'apart') (series[m.work ?? m.day] ??= []).push(m.worst);
+    return { temoin: null, series };
+}
+
+/** Un passage : { geste: { ms, rapport } }, rapport null sans témoin. 0 ms est un temps (rien n'attend) ; un tour qui manque n'en est pas un. */
+export function passagesDe(sortie) {
+    const { temoin, series } = seriesDe(sortie);
+    const bons = (l) => Array.isArray(l) && l.length > 0 && l.every((v) => Number.isFinite(v) && v >= 0);
+    const noms = Object.keys(series);
+    if (!noms.length) throw new Error('le banc ne dit aucun geste');
+    if (temoin !== null && (!bons(temoin) || temoin.includes(0))) throw new Error('le banc ne dit pas son témoin, tour par tour');
+    const faux = noms.find((n) => !bons(series[n]) || (temoin && series[n].length !== temoin.length));
+    if (faux) throw new Error(`le banc ne dit pas « ${faux} », tour par tour`);
+    return Object.fromEntries(noms.map((n) => [n, { ms: mediane(series[n]), rapport: temoin && mediane(series[n].map((t, i) => t / temoin[i])) }]));
+}
+
+/** Le verdict d'un geste : celui de comparer(), si l'écart compte. */
+export function comparerGeste(neuf, ancien) {
+    const [n, a] = [neuf, ancien].map((l) => mediane(l.map((x) => x.ms)));
+    if (Math.abs(n - a) < Math.max(ECART.ms, ECART.part * a)) return 'égal';
+    return comparer(neuf, ancien, neuf[0].rapport === null ? ['ms'] : ['ms', 'rapport']);
+}
+
+export function jugerGestes(x, neuf, ancien, machine = '') {
+    const noms = Object.keys(neuf[0]);
+    const autre = [...neuf, ...ancien].find((p) => String(Object.keys(p)) !== String(noms));
+    if (autre) throw new Error(`deux passages ne disent pas les mêmes gestes : ${noms.join(', ')} ; ${Object.keys(autre).join(', ')}`);
+    const parGeste = x.attendu !== null && typeof x.attendu === 'object';
+    const inconnu = parGeste && Object.keys(x.attendu).find((n) => !noms.includes(n));
+    if (inconnu) throw new Error(`« ${inconnu} » est attendu, et le banc ne le joue pas (${noms.join(', ')})`);
+    const cote = (l) => { const v = l.map((p) => p.ms); return `${nombre(mediane(v))} ms (${nombre(Math.min(...v))} à ${nombre(Math.max(...v))})`; };
+    const gestes = noms.map((nom) => {
+        const [n, a] = [neuf, ancien].map((l) => l.map((p) => p[nom]));
+        const verdict = comparerGeste(n, a);
+        const attendu = parGeste ? (x.attendu[nom] ?? 'égal') : x.attendu;
+        const juste = attendu === null ? verdict !== 'plus lent' : attendu === 'égal' ? verdict === 'égal' || verdict === 'pas net' : verdict === attendu;
+        const mot = { 'plus rapide': 'BAISSÉ', 'plus lent': 'REMONTÉ', égal: 'égal', 'pas net': 'pas net' }[verdict];
+        return { nom, verdict, juste, dit: `\n    ${nom} : ${mot}${juste || attendu === null ? '' : `, ATTENDU « ${attendu} »`} — neuf ${cote(n)}, ancien ${cote(a)}` };
+    });
+    const de = (v) => gestes.filter((g) => g.verdict === v).map((g) => g.nom).join(', ') || 'aucun';
+    const juste = gestes.every((g) => g.juste);
+    return {
+        etat: juste ? 'vert' : 'rouge',
+        gestes: Object.fromEntries(gestes.map((g) => [g.nom, g.verdict])),
+        // ce qui n'est pas comme attendu d'abord : un message coupé garde sa tête
+        dit:
+            `${x.id} : ${noms.length} geste(s) ; remonté : ${de('plus lent')} ; baissé : ${de('plus rapide')} ; pas net : ${de('pas net')} ; ` +
+            `${neuf.length} passages de ${x.tours} tours par côté${machine ? ` ; ${machine}` : ''}${[...gestes.filter((g) => !g.juste), ...gestes.filter((g) => g.juste)].map((g) => g.dit).join('')}`,
+    };
+}
+
 export function jugerMesure(x, neuf, ancien, machine = '') {
-    const nombre = (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(v >= 10 ? 1 : 2)).replace('.', ',');
     const cote = (l, k) => { const v = l.map((p) => p[k]); return { m: mediane(v), min: Math.min(...v), max: Math.max(...v) }; };
     const verdict = comparer(neuf, ancien);
     const [n, a, rn, ra] = [cote(neuf, 'ms'), cote(ancien, 'ms'), cote(neuf, 'rapport'), cote(ancien, 'rapport')];
@@ -374,9 +446,16 @@ function passer(x, cote, rang, options = []) {
     delete env.GROUPE;
     const tsx = pathToFileURL(path.join(RACINE, 'node_modules/tsx/dist/loader.mjs')).href;
     const programme = path.join(RACINE, 'node_modules/electron/dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
+    // un dossier de données neuf à chaque passage : deux bancs refusent de partir sans lui (un clic pendant un travail de fond)
+    env.IPTVNATOR_E2E_DATA_DIR = mkdtempSync(path.join(TMP(), 'donnees-'));
     const l = lancer(`${x.id}, ${cote}, passage ${rang}`, programme, ['--import', tsx, x.banc, '-', String(x.tours), sortie, ...options], { env, timeout: 10 * 60_000 });
+    try {
+        rmSync(env.IPTVNATOR_E2E_DATA_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (e) {
+        console.log(`un dossier de données reste : ${e.message}`); // de la place perdue, pas un chiffre faux
+    }
     if (l.code !== 0 || !existsSync(sortie)) throw new Error(`le banc a raté (${cote}, passage ${rang}, code ${l.code}) ${queue(l.texte)}`);
-    return JSON.parse(readFileSync(sortie, 'utf8')).times;
+    return JSON.parse(readFileSync(sortie, 'utf8'));
 }
 /** L'ordre des passages : neuf, ancien, ancien, neuf… une machine qui ralentit au fil du temps pèse pareil sur les deux. */
 export const ordre = (fois) => Array.from({ length: fois }, (_, i) => (i % 2 ? ['ancien', 'neuf'] : ['neuf', 'ancien'])).flat();
@@ -391,7 +470,7 @@ function jouerMesure(x) {
     try {
         if (x.avant === '--avant')
             for (let i = 1; i <= x.fois; i++) {
-                const t = passer(x, 'les deux', i, ['--avant']);
+                const t = passer(x, 'les deux', i, ['--avant']).times;
                 garder('neuf', t[x.cle], t.temoin);
                 garder('ancien', t.avant, t.temoin);
             }
@@ -399,12 +478,13 @@ function jouerMesure(x) {
             for (const [i, cote] of ordre(x.fois).entries())
                 try {
                     if (cote === 'ancien' && x.avant === 'patch') console.log(`${x.id}, l'ancien code posé : ${poser(x.id).join(', ')}`);
-                    const t = passer(x, cote, i + 1);
-                    garder(cote, t[x.cle], t.temoin);
+                    const s = passer(x, cote, i + 1);
+                    if (x.cle === '*') vus[cote].push(passagesDe(s));
+                    else garder(cote, s.times[x.cle], s.times.temoin);
                 } finally {
                     git(['reset', '-q', '--hard', 'HEAD']);
                 }
-        const j = jugerMesure(x, vus.neuf, vus.ancien, `${cpus()[0]?.model.trim().replace(/\s+/g, ' ') ?? 'processeur inconnu'}, ${cpus().length} cœurs`);
+        const j = (x.cle === '*' ? jugerGestes : jugerMesure)(x, vus.neuf, vus.ancien, `${cpus()[0]?.model.trim().replace(/\s+/g, ' ') ?? 'processeur inconnu'}, ${cpus().length} cœurs`);
         return { ...j, dit: `${j.dit} [${Math.round((Date.now() - t0) / 1000)} s]` };
     } catch (e) {
         return { etat: 'panne', dit: `${x.id} : ${e.message}` };

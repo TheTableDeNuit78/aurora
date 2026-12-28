@@ -118,6 +118,17 @@
                                 }
                             </p>
                         }
+                        <!-- An automatic send that failed says why, quietly:
+                             pushed alone, it interrupts nobody. The error of
+                             a click, below, takes its place. -->
+                        @if (!errorKey() && failedReasonKey(); as key) {
+                            <p
+                                class="firebase-backup__message firebase-backup__error"
+                                data-test="failed-reason"
+                            >
+                                {{ key | translate }}
+                            </p>
+                        }
                         @if (errorKey(); as key) {
                             <p
                                 class="firebase-backup__message firebase-backup__error"
