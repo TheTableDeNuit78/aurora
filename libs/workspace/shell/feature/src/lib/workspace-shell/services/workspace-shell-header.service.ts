@@ -9,10 +9,6 @@ import {
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
-import {
-    PhonePrepareService,
-    phonePrepares,
-} from '../../workspace-sources/phone-prepare.service';
 import { WorkspaceHeaderSidebarToggle } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 
@@ -25,7 +21,6 @@ export class WorkspaceShellHeaderService {
     private readonly playlistRefreshAction = inject(
         PlaylistRefreshActionService
     );
-    private readonly phonePrepare = inject(PhonePrepareService);
     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
 
     private readonly languageTick = injectTranslationTick();
@@ -78,31 +73,13 @@ export class WorkspaceShellHeaderService {
                 ),
             };
         });
-    /**
-     * The account the phone app updates itself, without a PC: its
-     * « Rafraîchir » is « Préparer » of « Comptes » (Hugo, 28 Dec 2026, #3070:
-     * « remet rafraichir dans le tel serie et films stp »). `null`: the PC's way.
-     */
-    private readonly phoneAccount = computed(() => {
-        const playlist = this.routeState.activePlaylist();
-        return playlist && phonePrepares(playlist) ? playlist : null;
-    });
-    readonly canRefreshPlaylist = computed(() => {
-        const phone = this.phoneAccount();
-        return phone
-            ? !this.phonePrepare.isPreparing(phone._id) &&
-                  !this.playlistRefreshAction.isBlocked(phone._id)
-            : this.playlistRefreshAction.canRefresh(
-                  this.routeState.activePlaylist()
-              );
-    });
+    readonly canRefreshPlaylist = computed(() =>
+        this.playlistRefreshAction.canRefresh(this.routeState.activePlaylist())
+    );
     /** True while a playlist refresh runs (Films' "Refresh" spins). */
-    readonly isRefreshingPlaylist = computed(() => {
-        const phone = this.phoneAccount();
-        return phone
-            ? this.phonePrepare.isPreparing(phone._id)
-            : this.playlistRefreshAction.isRefreshing();
-    });
+    readonly isRefreshingPlaylist = computed(() =>
+        this.playlistRefreshAction.isRefreshing()
+    );
 
     openAddPlaylistDialog(): void {
         this.workspaceActions.openAddPlaylistDialog();
@@ -126,8 +103,7 @@ export class WorkspaceShellHeaderService {
             return;
         }
 
-        if (this.phoneAccount()) void this.phonePrepare.prepare(playlist);
-        else this.playlistRefreshAction.refresh(playlist);
+        this.playlistRefreshAction.refresh(playlist);
     }
 
     private translateText(

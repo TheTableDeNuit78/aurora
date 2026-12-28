@@ -424,14 +424,6 @@ bootstrap; both the export control and its programmatic action are gated on it.
 This runtime offers backup import only, without claiming that a backup was saved.
 Desktop native save and ordinary browser downloads retain their existing paths.
 
-The phone app (`mobile-shell/`) saves through Android's own « Save » window
-(`ACTION_CREATE_DOCUMENT`, `SaveFile.java`), without any storage permission. The
-page (`phone-save-file.ts`) sends the text in pieces of a million characters,
-under the bridge's 4 MB limit, then waits for « fileSaved »: `true` (the only one
-said as exported), `false` (a failure) or `null` (the user closed the window:
-nothing is said). A file left empty or cut short is deleted, also when Android
-closed the app under the window: it would pass for a backup.
-
 The settings page now exports/imports “playlist backups” instead of the old
 raw JSON application dump.
 

@@ -255,41 +255,6 @@ describe('SettingsSearchService', () => {
             expect(server?.label).toBe('SETTINGS.NAV_SERVER_PHONE');
         });
 
-        // The mobile app, 4.2 (Hugo, 23 Dec 2026 at 03:22, #367): the app
-        // takes its Firebase backup itself; « Remove all » stays the PC's.
-        it('offers the Firebase backup and « Import » in the phone app, never « Remove all »', () => {
-            fakeDevice(true);
-            const app = globalThis as { AuroraPhone?: unknown };
-            app.AuroraPhone = { tell: jest.fn() };
-            try {
-                const { service } = setup(
-                    {},
-                    { ...FRENCH, 'SETTINGS.IMPORT_DATA': 'Importer' }
-                );
-                expect(service.visibleSections().map(({ id }) => id)).toContain(
-                    'backup'
-                );
-                expect(
-                    service
-                        .visibleEntries()
-                        .filter(({ section }) => section === 'backup')
-                        .map(({ id }) => id)
-                ).toEqual(['firebase-backup', 'import-export-data']);
-                expect(ids(service.search('firebase'))).toContain(
-                    'firebase-backup'
-                );
-                // It exports nothing yet: the row says « Importer » alone.
-                expect(
-                    service
-                        .search('importer')
-                        .find(({ entry }) => entry.id === 'import-export-data')
-                        ?.label
-                ).toBe('Importer');
-            } finally {
-                delete app.AuroraPhone;
-            }
-        });
-
         it('finds « Connexion au PC » by « serveur » on a phone, whatever its texts say', () => {
             fakeDevice(true);
             const { service } = setup(
@@ -508,11 +473,10 @@ describe('SettingsSearchService', () => {
         // The PC shares its library, it never joins another server (C572 A).
         expect(entries).toContain('hosted-server');
         expect(entries).not.toContain('source-server');
-        // « L’app », and the Firebase backup the phone app reads itself.
-        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(({ requires }) =>
-            requires?.includes('phone-app')
+        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(
+            ({ section }) => section === 'phone-app'
         );
-        expect(inPhoneApp).toHaveLength(10);
+        expect(inPhoneApp).toHaveLength(7);
         expect(entries.length).toBe(
             SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
         );
@@ -524,20 +488,18 @@ describe('SettingsSearchService', () => {
         const offered = () => {
             TestBed.resetTestingModule();
             const { service } = setup();
-            const sections = service.visibleSections().map(({ id }) => id);
             return {
-                section: sections.includes('phone-app'),
-                // « Connexion au PC »: the app goes by none (4.51).
-                pc: sections.includes('server'),
+                section: service
+                    .visibleSections()
+                    .some(({ id }) => id === 'phone-app'),
                 found: service.search('vlc').map(({ entry }) => entry.id),
             };
         };
-        expect(offered()).toEqual({ section: false, pc: true, found: [] });
+        expect(offered()).toEqual({ section: false, found: [] });
         app.AuroraPhone = { tell: jest.fn() };
         try {
             expect(offered()).toEqual({
                 section: true,
-                pc: false,
                 found: ['phone-other-player', 'phone-player'],
             });
         } finally {

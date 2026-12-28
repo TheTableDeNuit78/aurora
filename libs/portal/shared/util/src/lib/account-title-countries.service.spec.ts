@@ -1,10 +1,7 @@
-import { signal } from '@angular/core';
 import {
     AccountTitleCountriesService,
     titleCountriesListing,
 } from './account-title-countries.service';
-
-import { noteKeptTitlesChanged, setKeptTitles } from './kept-titles';
 
 type Keys = { movie: string[]; series: string[] };
 
@@ -99,60 +96,6 @@ describe('AccountTitleCountriesService', () => {
             'FR|new',
         ]);
         expect(answers).toHaveLength(2);
-    });
-
-    // 4.35: the phone's Home, « YAGA (2026) (CA) » under its poster.
-    it('on a phone, reads the lists it keeps: again under another box, once they change, and while none is kept', async () => {
-        Object.defineProperty(window, 'electron', {
-            configurable: true,
-            value: undefined,
-        });
-        const box = signal('true');
-        let keeps = false;
-        let kept: Keys | null = null;
-        const read = jest.fn(async (_account: string) => kept);
-        setKeptTitles({
-            available: () => keeps,
-            shownUnder: () => box(),
-            countries: read,
-            categories: async () => null,
-        });
-        try {
-            const countries = new AccountTitleCountriesService();
-            const films = () => {
-                const keys = countries.apart('p1', 'a', 'movie');
-                return keys && [...keys];
-            };
-            // A page that keeps no list: every name as written.
-            expect(films()).toBeNull();
-            expect(read).not.toHaveBeenCalled();
-
-            // Nothing kept yet: asked again by the next screen.
-            keeps = true;
-            expect(films()).toEqual([]);
-            await flush();
-            kept = { movie: ['FR|love island'], series: [] };
-            expect(films()).toEqual([]);
-            await flush();
-            expect(films()).toEqual(['FR|love island']);
-            expect(read.mock.calls).toEqual([['p1'], ['p1']]);
-
-            kept = { movie: ['FR|shameless'], series: [] };
-            box.set('false');
-            expect(films()).toEqual(['FR|love island']);
-            await flush();
-            expect(films()).toEqual(['FR|shameless']);
-            expect(read).toHaveBeenCalledTimes(3);
-
-            kept = { movie: [], series: [] };
-            noteKeptTitlesChanged();
-            expect(films()).toEqual(['FR|shameless']);
-            await flush();
-            expect(films()).toEqual([]);
-            expect(read).toHaveBeenCalledTimes(4);
-        } finally {
-            setKeptTitles(null);
-        }
     });
 
     it('reads each account on its own', async () => {

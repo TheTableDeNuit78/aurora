@@ -57,6 +57,12 @@ interface PwaListedTitle {
     readonly category_id?: unknown;
 }
 
+/** What an index reads of a category: the provider's, as the lists are. */
+type PwaListedCategory = Pick<
+    LanguageCategory,
+    'category_id' | 'category_name'
+>;
+
 /** An index still being built, a part of the list at a time. */
 export interface PwaTitleIndexDraft extends PwaTitleIndex {
     readonly exact: Map<string, PwaTitleRow[]>;
@@ -69,7 +75,7 @@ export function buildPwaTitleIndex(
     playlistName: string,
     type: 'movie' | 'series',
     items: readonly PwaListedTitle[],
-    categories: readonly LanguageCategory[] = []
+    categories: readonly PwaListedCategory[] = []
 ): PwaTitleIndexDraft {
     const index: PwaTitleIndexDraft = {
         playlistId,
@@ -82,16 +88,15 @@ export function buildPwaTitleIndex(
     return index;
 }
 
-/** `categories`, the PC's or the provider's: they may say a row's language. */
 export function addPwaTitles(
     { exact, base }: PwaTitleIndexDraft,
     items: readonly PwaListedTitle[],
-    categories: readonly LanguageCategory[] = []
+    categories: readonly PwaListedCategory[] = []
 ): void {
     const names = new Map(
-        categories.map((category) => [
-            Number(category.category_id ?? category.id),
-            category.category_name ?? category.name,
+        categories.map(({ category_id, category_name }) => [
+            Number(category_id),
+            category_name,
         ])
     );
     for (const item of items) {

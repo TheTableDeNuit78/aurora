@@ -12,17 +12,15 @@ def keystorePath = System.getenv('TVSHELL_KEYSTORE_PATH')
 def testKey = project.hasProperty('testKey')
 
 // Where the app looks for a newer one (AppUpdate). Signed with the public trial key, whichever way it was
-// given, it asks the computer that runs the simulated phone, through adb (tests/android-page-update.mjs), never GitHub.
-def trialAddress = 'http://127.0.0.1:43390/aurora.json'
+// given, it asks the computer that runs the simulated phone (tests/android-page-update.mjs), never GitHub.
+def trialAddress = 'http://10.0.2.2:43390/aurora.json'
 def releaseAddress = 'https://github.com/TheTableDeNuit78/aurora/releases/latest/download/aurora.json'
 def trialKey = testKey || (keystorePath && file(keystorePath).canonicalFile == file('debug.keystore').canonicalFile)
 
 android {
     namespace 'fr.aurora.telephone'
-    compileSdk 37
+    compileSdk 36
     buildToolsVersion '36.0.0'
-    // Never enableKotlin = false, even in Java only: androidx.lifecycle then comes in its desktop form,
-    // without ReportFragment, and the app dies as it opens.
 
     defaultConfig {
         // What the phone and each site see (Hugo, 22 Dec 2026). Never changed again: it would be another
@@ -31,7 +29,7 @@ android {
         // Android 14, the version the phone it is made for came out with (Galaxy A55, now on 17): one way of
         // doing each thing, and an up-to-date web engine. An older phone is refused by Android itself.
         minSdk 34
-        targetSdk 37
+        targetSdk 36
         // CI derives this from the commit time (minutes since the epoch) so every published
         // APK upgrades the previous one, whichever repository built it. Local builds: 1.
         versionCode = Integer.parseInt(System.getenv('TVSHELL_VERSION_CODE') ?: '1')
@@ -82,12 +80,6 @@ android {
             signingConfig testKey ? signingConfigs.debug : signingConfigs.release
             if (testKey) versionNameSuffix '-essai'
         }
-    }
-
-    // One right more for the simulated phone's app, never for ours.
-    sourceSets {
-        debug { manifest.srcFile 'src/trial/AndroidManifest.xml' }
-        if (trialKey) release { manifest.srcFile 'src/trial/AndroidManifest.xml' }
     }
 
     compileOptions {
