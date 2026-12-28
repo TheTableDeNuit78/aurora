@@ -21,6 +21,8 @@ class FakeTranslateLoader implements TranslateLoader {
                 MULTI_SOURCE: {
                     SOURCE: 'Source',
                     SOURCES_FOR: 'Sources for “{{title}}”',
+                    MATCHED_BY_TMDB: 'matched by TMDB',
+                    MATCHED_BY_TITLE: 'matched by title',
                     MATCH_BY_TITLE: 'by title',
                     AUTO_FAILOVER: 'Auto-switch on error',
                     PLAYING: 'Playing',
@@ -726,15 +728,13 @@ describe('VodSourcesMenuComponent', () => {
         });
     });
 
-    // Never how the copies were matched (Hugo, 28 Dec 2026, #3068).
-    it('shows only the title in the header, and the resume label when given', () => {
+    it('shows the match kind in the header, or the resume label when given', () => {
         fixture.componentRef.setInput('sources', [createSource()]);
+        fixture.componentRef.setInput('matchKind', 'tmdb');
         fixture.detectChanges();
 
-        const header: HTMLElement = fixture.debugElement.query(
-            By.css('.sources-menu__header')
-        ).nativeElement;
-        expect(header.textContent?.trim()).toBe('Source');
+        const hint = fixture.debugElement.query(By.css('.sources-menu__hint'));
+        expect(hint.nativeElement.textContent.trim()).toBe('matched by TMDB');
 
         fixture.componentRef.setInput(
             'resumeLabel',
@@ -742,8 +742,8 @@ describe('VodSourcesMenuComponent', () => {
         );
         fixture.detectChanges();
 
-        expect(
-            header.querySelector('.sources-menu__hint')?.textContent?.trim()
-        ).toBe('timecode will be kept · 0:42:18');
+        expect(hint.nativeElement.textContent.trim()).toBe(
+            'timecode will be kept · 0:42:18'
+        );
     });
 });

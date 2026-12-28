@@ -1,70 +1,136 @@
 {
- "source": "ccb1d50ab85e1990aa027a30f2c7b20bf858596b",
+ "source": "5ad2ba02c4dac17184b4a49c8c6d0232b991f6d1",
  "lots": [
   "commit",
-  "lots-sans-survol.cjs",
-  "e2e-une-place.json"
+  "lots.cjs"
  ],
- "base": "fd55429adc2ca9971781682a863e8e2334eb6ab6",
+ "base": "90c7c14b12a019de9e8e3985b7165181a304451a",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "id": "ancien-code",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "patch": "ancien-code.patch",
-   "nom": "LE VRAI ANCIEN CODE REMIS (11957ae278) : la chaîne ouverte est rechargée, la vidéo vidée",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
-    "de": 318,
-    "a": 319
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
    "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
   ],
   "fausses": [
    {
-    "id": "sans-survol-1",
+    "id": "ts-a-part-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "asks for another channel’s list as the button goes down on it",
-    "dit": "la souris posée sur une chaîne redemande sa liste (l'ancien survol)"
+    "tombe": "reads a stream only so far ahead of its worker",
+    "dit": "la page ne coupe plus sa demande aussitôt"
    },
    {
-    "id": "sans-survol-2",
+    "id": "ts-a-part-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
-    "tombe": "asks for another channel’s list as the button goes down on it",
-    "dit": "l'appui ne demande plus rien"
+    "tombe": "gives the click the stream asked as the button went down, asked once",
+    "dit": "la demande faite à l'appui n'est pas reprise"
+   },
+   {
+    "id": "ts-a-part-3",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "starts one worker as the button goes down",
+    "dit": "un travailleur neuf à chaque chaîne"
+   },
+   {
+    "id": "ts-a-part-4",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "starts one worker as the button goes down",
+    "dit": "le travailleur ne part jamais"
+   },
+   {
+    "id": "ts-a-part-5",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "starts one worker as the button goes down",
+    "dit": "le travailleur part pendant qu'une chaîne s'en sert"
+   },
+   {
+    "id": "ts-a-part-6",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "reads a stream only so far ahead of its worker",
+    "dit": "plus de limite aux morceaux d'avance"
+   },
+   {
+    "id": "ts-a-part-7",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "tells a stream cut on its way as the browser does",
+    "dit": "le travailleur ne dit plus ce qu'il a pris : la chaîne s'arrête après huit morceaux"
+   },
+   {
+    "id": "ts-a-part-8",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "does without it once it broke, and says so to whoever used it",
+    "dit": "le travailleur casse, personne ne le sait"
+   },
+   {
+    "id": "ts-a-part-9",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "does without it once it broke, and says so to whoever used it",
+    "dit": "le travailleur casse, sa demande reste ouverte chez le fournisseur"
+   },
+   {
+    "id": "ts-a-part-10",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
+    "dit": "cassé en plein film, il repart de son début"
+   },
+   {
+    "id": "ts-a-part-11",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "does without it once it broke, and says so to whoever used it",
+    "dit": "cassé, il est repris quand même"
+   },
+   {
+    "id": "ts-a-part-12",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
+    "dit": "le lecteur découpe encore sur la page"
+   },
+   {
+    "id": "ts-a-part-13",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
+    "dit": "le travailleur cassé, la chaîne ne repart pas"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts",
+   "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts",
+   "apps/web/project.json",
+   "apps/web/src/assets/ts.worker.js",
+   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts",
    "libs/ui/playback/src/lib/web-video-support/ts-ahead.ts",
-   "tools/aurora-speed/chaine-ceilings-f5.json",
-   "tools/aurora-speed/measure-chaine.cjs",
-   "tools/aurora-speed/measure-defile.test.cjs"
+   "libs/ui/playback/src/lib/web-video-support/ts-worker.ts",
+   "libs/ui/playback/src/lib/web-video-support/worker-script.ts"
   ]
  }
 }

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+index 5589e3d6f..c0a76060f 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
+@@ -260,7 +260,7 @@ export class TsWorker {
+         for (const [engine, engineFails] of failed) {
+             // Nobody reads its stream any more, and the account may have one
+             // place, asked for before a film goes on.
+-            engine.cutAll();
++            if (failed.length > 99) engine.cutAll();
+             engineFails();
+         }
+     }

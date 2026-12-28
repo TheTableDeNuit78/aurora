@@ -1,744 +1,1056 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts
-index 5fd4ec78c..ef161312e 100644
---- a/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts
-@@ -6,7 +6,6 @@
-  * skeleton again and noted one more passage in the history. Paused, the
-  * click still starts it again, back to live; another channel still starts.
+diff --git a/apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts b/apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts
+index 4661e41fd..6d626209b 100644
+--- a/apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts
++++ b/apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts
+@@ -149,15 +149,6 @@ test('@playback @electron switching away from a stalled MPEG-TS channel closes i
+                           });
+                 })
+                 .toBe('playing');
+-            // C702: mpegts.js cuts it up in the app's worker, off the thread
+-            // that draws the page, a `file:` page here.
+-            expect(
+-                page
+-                    .workers()
+-                    .filter((worker) =>
+-                        worker.url().endsWith('/assets/ts.worker.js')
+-                    )
+-            ).toHaveLength(1);
+             // The server stops sending, playback exhausts its buffer, and the
+             // HTTP response is still open when we switch channels.
+             fixture.stall();
+diff --git a/apps/web/project.json b/apps/web/project.json
+index bb4ca5abd..694e25e1a 100644
+--- a/apps/web/project.json
++++ b/apps/web/project.json
+@@ -31,11 +31,6 @@
+                         "glob": "hls.worker.js",
+                         "input": "node_modules/hls.js/dist",
+                         "output": "assets"
+-                    },
+-                    {
+-                        "glob": "mpegts.js",
+-                        "input": "node_modules/mpegts.js/dist",
+-                        "output": "assets"
+                     }
+                 ],
+                 "styles": [
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index c4a6db91e..d277edcef 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -8,7 +8,6 @@ import { PausedCut } from '../web-video-support/paused-cut';
+ import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
+ import { SilentStream } from '../web-video-support/silent-stream';
+ import { TsAhead } from '../web-video-support/ts-ahead';
+-import { TsWorker } from '../web-video-support/ts-worker';
+ import { relayClosing } from './html-video-audio-relay-bridge';
+ import {
+     forgetSoundlessFilm,
+@@ -98,8 +97,6 @@ export class HtmlVideoMpegTs {
+     player: mpegts.Player | null = null;
+     /** What the button's press asked for already. */
+     private readonly ahead = inject(TsAhead);
+-    /** Where mpegts.js cuts the stream up, off the UI thread. */
+-    private readonly worker = inject(TsWorker);
+     private recovery: MpegTsLiveRecovery | null = null;
+     private longPause: LongPause | null = null;
+     private silence: SilentStream | null = null;
+@@ -287,22 +284,6 @@ export class HtmlVideoMpegTs {
+ 
+     private startEngine(url: string, beforeLoad?: () => void): void {
+         this.replacing = false;
+-        const worker = this.worker.settings(() => {
+-            // Cut already: its restart does without the worker as well.
+-            if (!current() || this.recovery?.inCharge) return;
+-            // A file would start again from its beginning: it says it was
+-            // cut, and comes back at its second (as `FileSound.giveBack`). A
+-            // channel in pause waits for « Lecture ».
+-            if (
+-                this.hasShown() &&
+-                (!this.config.isLive() || this.config.paused())
+-            ) {
+-                const { type, details, info } = CLOSED_FOR_GOOD;
+-                return failed(type, details, info);
+-            }
+-            this.destroyEngine();
+-            this.startEngine(url);
+-        });
+         const engine = mpegts.createPlayer(
+             {
+                 type: 'mpegts',
+@@ -312,7 +293,7 @@ export class HtmlVideoMpegTs {
+             // Asked for at once: by default, it waits until the element has
+             // opened its media source, once the page is drawn. What comes
+             // before is kept for it (5-TS-DEMANDE-DES-LE-DEPART-F5).
+-            { deferLoadAfterSourceOpen: false, ...worker }
++            { deferLoadAfterSourceOpen: false }
+         );
+         this.player = engine;
+         let parsed = false;
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+index a235364bc..84555793b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+@@ -5,7 +5,6 @@ import {
+     type PlaybackDiagnostic,
+ } from '@iptvnator/playback/util';
+ import type { PlaceAfterCut } from '@iptvnator/services';
+-import { TsWorker } from '../web-video-support/ts-worker';
+ import {
+     MockHls,
+     TEST_CHANNEL,
+@@ -466,77 +465,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+             expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
+         });
+ 
+-        it('has a past programme cut up in the worker, and starts it again without one once that broke (C702)', () => {
+-            const url = 'https://example.test/timeshift/1.ts';
+-            const workers: { onerror?: () => void }[] = [];
+-            const page = globalThis as unknown as Record<string, unknown>;
+-            page['Worker'] = class {
+-                onerror?: () => void;
+-                readonly postMessage = jest.fn();
+-                readonly terminate = jest.fn();
+-                constructor() {
+-                    workers.push(this);
+-                }
+-            };
+-            page['MessageChannel'] = class {
+-                readonly port1 = {};
+-                readonly port2 = {};
+-            };
+-            try {
+-                mpegTsIsSupported.mockReturnValue(true);
+-                watch({ ...TEST_CHANNEL, url });
+-                const started = () =>
+-                    (
+-                        mpegTsCreatePlayer.mock.calls as unknown as [
+-                            { url: string },
+-                            { worker?: object },
+-                        ][]
+-                    ).map(([source, { worker }]) => [source.url, !!worker]);
+-                expect(started()).toEqual([[url, true]]);
+-
+-                workers[0].onerror?.();
+-                expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+-                expect(started()).toEqual([
+-                    [url, true],
+-                    [url, false],
+-                ]);
+-                expect(workers).toHaveLength(1);
+-
+-                // Past its first picture, it would start from its beginning
+-                // again: it says it was cut, and comes back at its second.
+-                TestBed.inject(TsWorker)['broken'] = false;
+-                close();
+-                const { component, fixture } = renderSharedControls(
+-                    HtmlVideoPlayerComponent,
+-                    fixtures,
+-                    { channel: { ...TEST_CHANNEL, url }, isLive: false }
+-                );
+-                const issues: (PlaybackDiagnostic | null)[] = [];
+-                component.playbackIssue.subscribe((said) => issues.push(said));
+-                jest.spyOn(
+-                    fixture.debugElement.query(By.css('video'))
+-                        .nativeElement as HTMLVideoElement,
+-                    'played',
+-                    'get'
+-                ).mockReturnValue({
+-                    length: 1,
+-                    start: () => 0,
+-                    end: () => 60,
+-                });
+-                workers[1].onerror?.();
+-                expect(started()).toHaveLength(3);
+-                expect(issues).toEqual([
+-                    expect.objectContaining({
+-                        code: PlaybackDiagnosticCode.NetworkError,
+-                        sourceUrl: url,
+-                    }),
+-                ]);
+-            } finally {
+-                delete page['Worker'];
+-                delete page['MessageChannel'];
+-            }
+-        });
+-
+         it('takes the list asked as the button went down, asked only while this player is there (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
+             const { HlsListAhead } =
+                 await import('../web-video-support/hls-list-ahead');
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
+index a09df4464..a941e9163 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
+@@ -1,21 +1,41 @@
+ import Hls, { type HlsConfig } from 'hls.js';
+-import { workerScript } from './worker-script';
++
++/** Opt-out: localStorage['iptvnator.hlsInlineTransmux'] = '1' keeps the
++ *  transmuxer on the UI thread. Added in October 2026; remove it two releases
++ *  later if nobody needs it. */
++const INLINE_TRANSMUX_KEY = 'iptvnator.hlsInlineTransmux';
+ 
+ /**
+  * hls.js's ESM build demuxes MPEG-TS off the UI thread only when it is given
+  * its worker script (copied to `assets/` by apps/web/project.json); without it
+- * every segment is transmuxed on the main thread. Its URL carries the bundled
+- * hls.js version: the worker speaks a private protocol with the main bundle,
+- * and a worker cached from an older release would load fine and then be
+- * ignored.
++ * every segment is transmuxed on the main thread. hls.js resolves `workerPath`
++ * against `location.href`, which is a deep route here, so the URL is made
++ * absolute from `<base href>`. It carries the bundled hls.js version: the
++ * worker speaks a private protocol with the main bundle, and a worker cached
++ * from an older release would load fine and then be ignored. The packaged
++ * desktop app is a `file:` page, and Electron lets it start a worker from its
++ * own files; any other origin keeps the inline path.
   */
--import type { Page } from '@playwright/test';
- import {
-     addXtreamPortal,
-     channelItemByTitle,
-@@ -20,7 +19,6 @@ import {
-     waitForXtreamWorkspaceReady,
- } from './electron-test-fixtures';
- import {
--    closeDesktopMini,
-     routePlayableStreams,
-     startAndConfirmPlayback,
- } from './playable-stream-fixture';
-@@ -36,63 +34,12 @@ const GUIDE = 'app-live-stream-layout .epg-content';
- const PLAYER_VIDEO = 'app-live-stream-layout .video-player video';
- /** The file of the worker hls.js cuts a channel up in. */
- const HLS_WORKER = '/assets/hls.worker.js';
--/** One piece of a live list: the clip `routePlayableStreams` answers. */
--const PIECE_SECONDS = 6;
+ export function hlsWorkerConfig(
+-    doc?: Pick<Document, 'baseURI'>,
+-    protocol?: string,
+-    storage?: Pick<Storage, 'getItem'>
++    doc: Pick<Document, 'baseURI'> | undefined = globalThis.document,
++    protocol: string | undefined = globalThis.location?.protocol,
++    storage: Pick<Storage, 'getItem'> | undefined = safeLocalStorage()
+ ): Partial<HlsConfig> {
+-    const url = workerScript('hls.worker.js', doc, protocol, storage);
+-    if (!url) return {};
++    if (!doc || !protocol || !/^(?:https?|file):$/.test(protocol)) {
++        return {};
++    }
++    if (storage?.getItem(INLINE_TRANSMUX_KEY) === '1') {
++        return {};
++    }
++    const url = new URL('assets/hls.worker.js', doc.baseURI);
+     url.searchParams.set('v', Hls.version);
+     return { workerPath: url.href };
+ }
++
++function safeLocalStorage(): Pick<Storage, 'getItem'> | undefined {
++    try {
++        return globalThis.localStorage;
++    } catch {
++        return undefined; // storage blocked: keep the default
++    }
++}
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts b/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts
+index d2f81008c..9c08b828e 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts
+@@ -3,10 +3,8 @@ import type { HlsConfig } from 'hls.js';
+ import mpegts from 'mpegts.js';
+ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+-import { runInThisContext } from 'node:vm';
+ import { HlsListAhead } from './hls-list-ahead';
+ import { TS_KEPT_MS, TsAhead } from './ts-ahead';
+-import { TS_WORKER_KEPT_MS, TsEngineWorker, TsWorker } from './ts-worker';
+ 
+ const PROGRAMME = 'http://tv.example/timeshift/u/p/60/2026-12-25:20-00/2.ts';
+ const OTHER = 'http://tv.example/timeshift/u/p/30/2026-12-25:21-00/2.ts';
+@@ -76,503 +74,282 @@ const PAGE = {
+         readonly readyState = 'closed';
+     },
+     ReadableStream: class {},
+-    /** Read in the worker alone: by their name, then one by one. */
+-    Headers: class extends Map<string, string> {
+-        append(name: string, value: string): void {
+-            this.set(name.toLowerCase(), value);
++    Headers: class {
++        append(): void {
++            // Nothing reads them here.
+         }
+     },
+ };
+ 
+-/** Node's own turn of the loop, which jsdom does not have. */
+-const node = runInThisContext('globalThis') as typeof globalThis;
+-const file = (path: string) => readFileSync(join(process.cwd(), path));
+-
+-type Hears = (event: { readonly data: { readonly cmd: string } }) => void;
 -
 -/**
-- * A provider that gives the account one place, as Hugo's does (28 Dec 2026):
-- * a channel's address opens a session, whose own list is read from then on,
-- * and closes the one before, whose list it refuses (509).
+- * One end of a channel, which jsdom does not have (node's own, between jest's
+- * world and node's, took the whole run down). As the browser's: it hears a turn
+- * later, nothing before it started, nothing once either end is closed.
 - */
--async function routeOnePlace(page: Page) {
--    const seen = { asked: [] as string[], refused: 0 };
--    const startedAt = Date.now();
--    await page.route(
--        ({ pathname }) =>
--            pathname.startsWith('/live/epg/epg/') && pathname.endsWith('.m3u8'),
--        (route) => {
--            const { pathname } = new URL(route.request().url());
--            const channel = LIVE_STREAM.exec(pathname)?.[1];
--            if (channel) seen.asked.push(channel);
--            else if (!pathname.includes(`/session-${seen.asked.length}/`)) {
--                seen.refused++;
--                return route.fulfill({ status: 509 });
--            }
--            const first = Math.floor(
--                (Date.now() - startedAt) / 1000 / PIECE_SECONDS
--            );
--            const lines = channel
--                ? [
--                      '#EXT-X-STREAM-INF:BANDWIDTH=2000000',
--                      `session-${seen.asked.length}/live.m3u8`,
--                  ]
--                : [
--                      '#EXT-X-VERSION:3',
--                      `#EXT-X-TARGETDURATION:${PIECE_SECONDS}`,
--                      `#EXT-X-MEDIA-SEQUENCE:${first}`,
--                      `#EXT-X-DISCONTINUITY-SEQUENCE:${first}`,
--                      // The same clip each time: its timestamps start again.
--                      ...[first, first + 1, first + 2].flatMap((piece) => [
--                          '#EXT-X-DISCONTINUITY',
--                          `#EXTINF:${PIECE_SECONDS}.0,`,
--                          `piece-${piece}.ts`,
--                      ]),
--                  ];
--            return route.fulfill({
--                contentType: 'application/vnd.apple.mpegurl',
--                headers: { 'Cache-Control': 'no-store' },
--                body: `${['#EXTM3U', ...lines].join('\n')}\n`,
--            });
--        }
--    );
--    return seen;
+-class Port {
+-    other!: Port;
+-    onmessage: Hears | null = null;
+-    private readonly listeners: Hears[] = [];
+-    private started = false;
+-    private closed = false;
+-
+-    addEventListener(_type: string, hears: Hears): void {
+-        this.listeners.push(hears);
+-    }
+-
+-    start(): void {
+-        this.started = true;
+-    }
+-
+-    postMessage(data: object): void {
+-        node.setImmediate(() => this.other.hear(data as { cmd: string }));
+-    }
+-
+-    close(): void {
+-        this.closed = this.other.closed = true;
+-    }
+-
+-    private hear(data: { cmd: string }): void {
+-        if (this.closed) return;
+-        this.onmessage?.({ data });
+-        if (this.started) for (const hears of this.listeners) hears({ data });
+-    }
 -}
- 
- test('@electron @xtream a click on the channel playing starts nothing again (3R-LIVE-RECLIC-RECHARGE-GUIDE-F2)', async ({
-     dataDir,
-     request,
- }) => {
--    test.setTimeout(180_000);
-+    test.setTimeout(120_000);
-     await resetMockServers(request, ['xtream']);
-     const fixture = await fetchXtreamEpgFixture(request, credentials);
-     const live = await fetchXtreamLiveFixture(request, credentials);
-@@ -214,110 +161,6 @@ test('@electron @xtream a click on the channel playing starts nothing again (3R-
-         const after = cutters();
-         expect(after).toHaveLength(1);
-         expect(after[0] === cutter).toBe(true);
 -
--        await test.step('opened from its tile, a channel is the only one asked for (DEFAUT-CHAINE-VOISINE-COUPE-CELLE-QU-ON-OUVRE-F3)', async () => {
--            // The list takes the place of the tiles as the channel starts: the
--            // mouse, still where it clicked, is on another channel. Its list
--            // was asked for that, and an account of one place then refused the
--            // channel just opened, loaded again after 10 s.
--            const places = () =>
--                Promise.all(
--                    live.items.map(async ({ name, stream_id }) => ({
--                        id: String(stream_id),
--                        box: (await channelItemByTitle(page, name ?? '')
--                            .first()
--                            .boundingBox()) ?? {
--                            x: 0,
--                            y: 0,
--                            width: 0,
--                            height: 0,
--                        },
--                    }))
--                );
--            const rows = await places();
--            await openWorkspaceSection(page, 'Movies');
--            await closeDesktopMini(page);
--            await openWorkspaceSection(page, 'Live TV');
--            await clickCategoryByNameExact(page, fixture.categoryName);
--            await expect(
--                page
--                    .locator('app-live-stream-layout mat-card.grid-card--tile')
--                    .first()
--            ).toBeVisible({ timeout: 20_000 });
--            const tiles = await places();
--            // Where a tile and the row of another channel meet; the left half
--            // of the row, clear of its buttons.
--            const [spot] = tiles
--                .flatMap((tile) =>
--                    rows
--                        .filter(({ id }) => id !== tile.id)
--                        .map((row) => {
--                            const left = Math.max(tile.box.x, row.box.x);
--                            const right = Math.min(
--                                tile.box.x + tile.box.width,
--                                row.box.x + row.box.width / 2
--                            );
--                            const top = Math.max(tile.box.y, row.box.y);
--                            const bottom = Math.min(
--                                tile.box.y + tile.box.height,
--                                row.box.y + row.box.height
--                            );
--                            return {
--                                opens: tile.id,
--                                brings: row.id,
--                                x: (left + right) / 2,
--                                y: (top + bottom) / 2,
--                                room: Math.min(right - left, bottom - top),
--                            };
--                        })
--                )
--                .sort((a, b) => b.room - a.room);
--            expect(spot.room, JSON.stringify({ tiles, rows })).toBeGreaterThan(
--                8
--            );
+-class Channel {
+-    readonly port1 = new Port();
+-    readonly port2 = new Port();
 -
--            const provider = await routeOnePlace(page);
--            await startAndConfirmPlayback(
--                page,
--                () => page.mouse.click(spot.x, spot.y),
--                1
--            );
--            await page.evaluate(() => {
--                const seen = { emptied: 0 };
--                (window as unknown as { __onePlace: typeof seen }).__onePlace =
--                    seen;
--                // Media events do not bubble: heard on their way down.
--                document.addEventListener(
--                    'emptied',
--                    () => seen.emptied++,
--                    true
--                );
--            });
--            // Or this proves nothing: another channel is under the mouse.
--            await expect
--                .poll(() =>
--                    page.evaluate(
--                        ({ x, y }) =>
--                            document
--                                .elementFromPoint(x, y)
--                                ?.closest('[data-live-channel]')
--                                ?.getAttribute('data-live-channel'),
--                        spot
--                    )
--                )
--                .toBe(spot.brings);
--            // An absence: given its time. Its list is read again every 6 s,
--            // and the third refusal in a row loaded the channel again.
--            await page.waitForTimeout(15_000);
--            const emptied = await page.evaluate(
--                () =>
--                    (window as unknown as { __onePlace: { emptied: number } })
--                        .__onePlace.emptied
--            );
--            // Loaded again, a channel empties the video first.
--            expect(emptied, JSON.stringify(provider)).toBe(0);
--            expect(provider).toEqual({ asked: [spot.opens], refused: 0 });
+-    constructor() {
+-        this.port1.other = this.port2;
+-        this.port2.other = this.port1;
+-    }
+-}
+-
+-/**
+- * `ts.worker.js` and the real mpegts.js, beside the page as in a worker, in
+- * jest's world: in node's own, the first word it heard took the whole run down.
+- */
+-class PlayedWorker {
+-    static readonly all: PlayedWorker[] = [];
+-    onerror: (() => void) | null = null;
+-    ended = false;
+-    private readonly ports: Port[] = [];
+-    private hears: (event: object) => void = () => undefined;
+-
+-    constructor(readonly script: URL) {
+-        PlayedWorker.all.push(this);
+-        const own = Object.assign(Object.create(globalThis), {
+-            fetch: null,
+-            addEventListener: (_type: string, hears: typeof this.hears) =>
+-                (this.hears = hears),
 -        });
-     } finally {
-         await closeElectronApp(app);
-     }
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
-index e3dfee1d4..b92d2fc47 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
-@@ -27,6 +27,12 @@ export interface DirectNow {
-     readonly failed: (id: number) => boolean;
- }
- 
-+/** A mouse that stays this long on a channel does not only pass over it. */
-+export const LIST_REST_MS = 100;
-+
-+/** And this near: a hand that trembles is at rest, one that crosses is not. */
-+const LIST_REST_PX = 10;
-+
- const isKind = (url: string, kind: PlaybackSourceKind): boolean =>
-     resolvePlaybackUrlSourceKind(url) === kind;
- 
-@@ -57,6 +63,11 @@ const isMousePress = (event: PointerEvent): boolean =>
-  * channel that plays by its list: two `.ts` streams at once, on an account of
-  * one place, were never measured. The one its player took by itself, its list
-  * refused, is known there alone.
-+ *
-+ * 5-CHAINE-LISTE-DES-LE-SURVOL-F5 (C713 A): the list alone is asked sooner
-+ * still, once the mouse has rested on a channel ({@link LIST_REST_MS}), one at
-+ * a time, never as it passes. Hugo's provider took 19 in a row while a channel
-+ * played by its list, and cut nothing (28 Dec 2026): only then.
-  */
- export function askListAhead(direct: DirectNow): XtreamReplayAhead {
-     const lists = inject(HlsListAhead);
-@@ -85,32 +96,84 @@ export function askListAhead(direct: DirectNow): XtreamReplayAhead {
-         const url = urls.constructLiveUrl(now.playlist, id);
-         return isKind(url, PlaybackSourceKind.Hls) ? url : null;
-     };
--    const pressed = (event: PointerEvent): void => {
--        if (!isMousePress(event) || !(event.target instanceof Element)) return;
-+    /** The channel a click there starts; 0 for none. */
-+    const channelAt = ({ target }: PointerEvent): number => {
-+        if (!(target instanceof Element)) return 0;
-         // The row's star, its version and its programme are buttons too; the
-         // player's « previous channel » names its own.
--        const button = event.target.closest('button');
--        const back = button?.matches('[data-return-to-live]');
--        if (
--            button &&
--            !back &&
--            !button.matches('.channel-content, [data-live-channel]')
--        )
--            return;
--        const id = back
--            ? untracked(direct.channel)
--            : event.target
--                  .closest('[data-live-channel]')
--                  ?.getAttribute('data-live-channel');
--        const url = id ? untracked(() => urlOf(Number(id))) : null;
-+        const button = target.closest('button');
-+        if (button?.matches('[data-return-to-live]'))
-+            return untracked(direct.channel) ?? 0;
-+        if (button && !button.matches('.channel-content, [data-live-channel]'))
-+            return 0;
-+        const channel = target.closest('[data-live-channel]');
-+        return Number(channel?.getAttribute('data-live-channel') ?? 0);
-+    };
-+    /** Under the mouse, where, and the wait until it has rested there. */
-+    let under = 0;
-+    let x = 0;
-+    let y = 0;
-+    let rest: ReturnType<typeof setTimeout> | undefined;
-+    const pressed = (event: PointerEvent): void => {
-+        if (!isMousePress(event)) return;
-+        clearTimeout(rest);
-+        const id = channelAt(event);
-+        const url = id ? untracked(() => urlOf(id)) : null;
-         if (url) lists.ask(url);
-     };
--    zone.runOutsideAngular(() =>
--        page.addEventListener('pointerdown', pressed, { passive: true })
--    );
--    inject(DestroyRef).onDestroy(() =>
--        page.removeEventListener('pointerdown', pressed)
--    );
-+    /** A channel plays by its list: the only one tried with the mouse alone. */
-+    const playsByItsList = (): boolean => {
-+        const playback = direct.playback();
-+        return (
-+            !!playback?.isLive &&
-+            !streams.plays &&
-+            isKind(playback.streamUrl, PlaybackSourceKind.Hls)
-+        );
-+    };
-+    const rested = (event: PointerEvent): void => {
-+        // Scrolled, its row may show another channel by now: that one.
-+        const id = channelAt(event);
-+        const url = id && playsByItsList() ? urlOf(id) : null;
-+        if (url) lists.askAtRest(url);
-+    };
-+    const moved = (event: PointerEvent): void => {
-+        const isNear =
-+            Math.hypot(event.clientX - x, event.clientY - y) <= LIST_REST_PX;
-+        if (isNear && event.type === 'pointermove') return;
-+        // Held down, it drags.
-+        const isFree = event.pointerType === 'mouse' && event.buttons === 0;
-+        const id = isFree ? channelAt(event) : 0;
-+        // From a channel's logo to its name.
-+        if (isNear && id === under) return;
-+        under = id;
-+        x = event.clientX;
-+        y = event.clientY;
-+        clearTimeout(rest);
-+        if (id)
-+            rest = setTimeout(
-+                () => untracked(() => rested(event)),
-+                LIST_REST_MS
-+            );
-+    };
-+    const left = (event: PointerEvent): void => {
-+        // Out of the window, not on to something else in it.
-+        if (event.relatedTarget) return;
-+        under = 0;
-+        clearTimeout(rest);
-+    };
-+    zone.runOutsideAngular(() => {
-+        page.addEventListener('pointerdown', pressed, { passive: true });
-+        page.addEventListener('pointerover', moved, { passive: true });
-+        page.addEventListener('pointermove', moved, { passive: true });
-+        page.addEventListener('pointerout', left, { passive: true });
-+    });
-+    inject(DestroyRef).onDestroy(() => {
-+        clearTimeout(rest);
-+        page.removeEventListener('pointerdown', pressed);
-+        page.removeEventListener('pointerover', moved);
-+        page.removeEventListener('pointermove', moved);
-+        page.removeEventListener('pointerout', left);
-+    });
- 
-     return (event, program, item) => {
-         const now = isMousePress(event) ? untracked(playing) : null;
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts
-index 044c3355a..b82b3bf88 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts
-@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
- import { XtreamUrlService } from '@iptvnator/portal/xtream/data-access';
- import type { EpgProgram } from '@iptvnator/shared/interfaces';
- import { HlsListAhead, TsAhead } from '@iptvnator/ui/playback';
-+import { LIST_REST_MS } from './ask-list-ahead';
- import { LiveStreamLayoutComponent } from './live-stream-layout.component';
- import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
- import {
-@@ -90,18 +91,35 @@ describe('Direct asks « Compte plein » before the first start on an account',
-             // The player's « previous channel » names its own.
-             `<button class="previous" data-live-channel="${next.xtream_id}">`;
-         page.append(row);
--        const asked = (
-+        const tell = (
-+            type: string,
-             id: number,
--            { on = 'b', button = 0, pointerType = 'mouse' } = {}
-+            {
-+                on = 'b',
-+                button = 0,
-+                buttons = 0,
-+                clientX = 0,
-+                relatedTarget = null as Element | null,
-+                pointerType = 'mouse',
-+            } = {}
-         ) => {
--            ask.mockClear();
-             row.dataset['liveChannel'] = String(id);
-             row.querySelector(on)?.dispatchEvent(
-                 Object.assign(
--                    new MouseEvent('pointerdown', { bubbles: true, button }),
-+                    new MouseEvent(type, {
-+                        bubbles: true,
-+                        button,
-+                        buttons,
-+                        clientX,
-+                        relatedTarget,
-+                    }),
-                     { pointerType }
-                 )
-             );
-+        };
-+        const asked = (id: number, how: Parameters<typeof tell>[2] = {}) => {
-+            ask.mockClear();
-+            tell('pointerdown', id, how);
-             return ask.mock.calls.flat();
-         };
-         const id = next.xtream_id;
-@@ -128,23 +146,80 @@ describe('Direct asks « Compte plein » before the first start on an account',
-         expect(asked(id)).toEqual([]);
-         xtreamStore.currentPlaylist.set(account);
-         expect(asked(id)).toEqual([list(id)]);
--        // Never with the mouse alone (C713): at a click the page changes under
--        // it, and the provider refuses the channel just opened once another
--        // one's list was asked (28 Dec 2026).
-+
-+        // The mouse rests on it, before any press
-+        // (5-CHAINE-LISTE-DES-LE-SURVOL-F5).
-+        const other = id + 1;
-+        const leave = () => tell('pointerover', 0, { on: '.favorite-button' });
-+        const rested = (
-+            channel: number,
-+            how: Parameters<typeof tell>[2] = {},
-+            ms = LIST_REST_MS
-+        ) => {
-+            leave();
-+            ask.mockClear();
-+            tell('pointerover', channel, how);
-+            jest.advanceTimersByTime(ms);
-+            return ask.mock.calls.flat();
-+        };
-+        const streams = TestBed.inject(TsAhead);
-+        const engine = { load: () => undefined };
-+        jest.useFakeTimers();
-+        // What plays has no list: never tried at that provider.
-+        expect(rested(id)).toEqual([]);
-         xtreamStore.constructStreamUrl.mockReturnValueOnce(list(1));
-         component.playLive(sampleChannel, true);
--        ask.mockClear();
--        jest.useFakeTimers();
--        for (const type of ['pointerover', 'pointermove'])
--            row.querySelector('b')?.dispatchEvent(
--                Object.assign(
--                    new MouseEvent(type, { bubbles: true, clientX: 20 }),
--                    { pointerType: 'mouse' }
--                )
+-        const run = (path: string) =>
+-            new Function('self', 'importScripts', `${file(path)}`).call(
+-                own,
+-                own,
+-                () => run('node_modules/mpegts.js/dist/mpegts.js')
 -            );
--        jest.advanceTimersByTime(5_000);
--        jest.useRealTimers();
-+        expect(rested(id)).toEqual([list(id)]);
-+        // Its list refused, its player took the `.ts` without a word.
-+        streams.load('http://demo.example/1.ts', engine);
-+        expect(rested(id)).toEqual([]);
-+        streams.closes(engine);
-+        // Only passing: over one, then stopped on the next, a single list.
-+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
-+        tell('pointerover', other);
-+        jest.advanceTimersByTime(LIST_REST_MS - 1);
-+        expect(ask).not.toHaveBeenCalled();
-+        // From its logo to its name, it is the same channel.
-+        tell('pointerout', other, { relatedTarget: row });
-+        tell('pointerover', other, { on: '.channel-content' });
-+        jest.advanceTimersByTime(1);
-+        expect(ask.mock.calls).toEqual([[list(other)]]);
-+        // Slowly across it, the mouse never rests; its hand may tremble.
-+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
-+        for (const clientX of [11, 22]) {
-+            tell('pointermove', id, { clientX });
-+            jest.advanceTimersByTime(LIST_REST_MS - 1);
-+        }
-         expect(ask).not.toHaveBeenCalled();
-+        tell('pointermove', id, { clientX: 32 });
-+        jest.advanceTimersByTime(1);
-+        expect(ask.mock.calls).toEqual([[list(id)]]);
-+        // The list scrolled under it: the channel its row shows now.
-+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
-+        row.dataset['liveChannel'] = String(other);
-+        jest.advanceTimersByTime(1);
-+        expect(ask.mock.calls).toEqual([[list(other)]]);
-+        // Out of the window.
-+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
-+        tell('pointerout', id);
-+        jest.advanceTimersByTime(LIST_REST_MS);
-+        expect(ask).not.toHaveBeenCalled();
-+        // Gone, pressed (the press asks), held down, a finger, its star, the
-+        // channel playing.
-+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
-+        leave();
-+        jest.advanceTimersByTime(LIST_REST_MS);
-+        expect(ask).not.toHaveBeenCalled();
-+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
-+        expect(asked(id)).toEqual([list(id)]);
-+        jest.advanceTimersByTime(LIST_REST_MS);
-+        expect(ask).toHaveBeenCalledTimes(1);
-+        expect(rested(id, { buttons: 1 })).toEqual([]);
-+        expect(rested(id, { pointerType: 'touch' })).toEqual([]);
-+        expect(rested(id, { on: '.favorite-button' })).toEqual([]);
-+        expect(rested(sampleChannel.xtream_id)).toEqual([]);
-+        jest.useRealTimers();
+-        run('apps/web/src/assets/ts.worker.js');
+-    }
+-
+-    postMessage(data: object, ports: Port[]): void {
+-        this.ports.push(...ports);
+-        node.setImmediate(() => {
+-            if (!this.ended) this.hears({ data, ports });
+-        });
+-    }
+-
+-    terminate(): void {
+-        this.ended = true;
+-        for (const port of this.ports) port.close();
+-    }
+-}
+-
+-/** What the page and its worker say to each other is heard by then. */
+-const settle = async () => {
+-    for (let turn = 0; turn < 40; turn++)
+-        await new Promise((done) => node.setImmediate(done));
+-};
+-
+-describe.each(['on the page', 'in its worker (C702)'])(
+-    'TsAhead, the stream cut up %s (5-EMISSION-PASSEE-DEMARRE-F5)',
+-    (where) => {
+-        const inWorker = where !== 'on the page';
+-        const page = globalThis as unknown as Record<string, unknown>;
+-        const names = [
+-            'fetch',
+-            'Worker',
+-            'MessageChannel',
+-            ...Object.keys(PAGE),
+-        ];
+-        const real = names.map((name) => page[name]);
+-        const { createObjectURL, revokeObjectURL } = URL;
+-        const engines: mpegts.Player[] = [];
+-        const player = {};
+-        let asked: Asked[];
+-        let ahead: TsAhead;
+-
+-        /** The network, as `fetch` reaches it. */
+-        const network = (url: string, { signal }: RequestInit = {}) =>
+-            new Promise((answer, fail) => {
+-                // Cut already, the real one sends nothing.
+-                if (signal?.aborted) {
+-                    fail(new Error('cut'));
+-                    return;
+-                }
+-                signal?.addEventListener('abort', () => fail(new Error('cut')));
+-                asked.push({
+-                    url,
+-                    cut: () => signal?.aborted,
+-                    answers: (status, reads = []) =>
+-                        answer({
+-                            ok: status === 200,
+-                            status,
+-                            url,
+-                            headers: { get: () => null },
+-                            body: {
+-                                getReader: () => ({
+-                                    read: async () => {
+-                                        const value = await reads.shift();
+-                                        return { done: !value, value };
+-                                    },
+-                                }),
+-                            },
+-                        }),
+-                });
+-            });
+-        const urls = () => asked.map(({ url }) => url);
+-        const cut = () => asked.map((stream) => stream.cut());
+-
+-        beforeEach(() => {
+-            asked = [];
+-            PlayedWorker.all.length = 0;
+-            Object.assign(page, PAGE, {
+-                fetch: network,
+-                ...(inWorker && {
+-                    Worker: PlayedWorker,
+-                    MessageChannel: Channel,
+-                }),
+-            });
+-            Object.assign(URL, {
+-                createObjectURL: () => 'blob:programme',
+-                revokeObjectURL: () => undefined,
++const settle = () => new Promise((done) => setTimeout(done));
 +
-         // A past programme plays: its own channel is « back to live »
-         // (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5).
-         const own = sampleChannel.xtream_id;
-@@ -161,15 +236,29 @@ describe('Direct asks « Compte plein » before the first start on an account',
-         expect(asked(id)).toEqual([list(id)]);
-         expect(asked(own)).toEqual([list(own)]);
-         expect(asked(0, { on: '.back' })).toEqual([list(own)]);
-+        // The mouse alone asks for nothing then: its stream is a `.ts`.
++describe('TsAhead (5-EMISSION-PASSEE-DEMARRE-F5)', () => {
++    const page = globalThis as unknown as Record<string, unknown>;
++    const names = ['fetch', ...Object.keys(PAGE)];
++    const real = names.map((name) => page[name]);
++    const { createObjectURL, revokeObjectURL } = URL;
++    const engines: mpegts.Player[] = [];
++    const player = {};
++    let asked: Asked[];
++    let ahead: TsAhead;
++
++    /** The network, as `fetch` reaches it. */
++    const network = (url: string, { signal }: RequestInit = {}) =>
++        new Promise((answer, fail) => {
++            // Cut already, the real one sends nothing.
++            if (signal?.aborted) {
++                fail(new Error('cut'));
++                return;
++            }
++            signal?.addEventListener('abort', () => fail(new Error('cut')));
++            asked.push({
++                url,
++                cut: () => signal?.aborted,
++                answers: (status, reads = []) =>
++                    answer({
++                        ok: status === 200,
++                        status,
++                        url,
++                        headers: { get: () => null },
++                        body: {
++                            getReader: () => ({
++                                read: async () => {
++                                    const value = await reads.shift();
++                                    return { done: !value, value };
++                                },
++                            }),
++                        },
++                    }),
+             });
+-            for (const method of ['load', 'pause'] as const)
+-                jest.spyOn(
+-                    HTMLMediaElement.prototype,
+-                    method
+-                ).mockImplementation(() => undefined);
+-            TestBed.inject(HlsListAhead).opens(player, {} as HlsConfig);
+-            ahead = TestBed.inject(TsAhead);
+-        });
+-
+-        afterEach(() => {
+-            for (const engine of engines.splice(0)) engine.destroy();
+-            for (const worker of PlayedWorker.all) worker.terminate();
+-            jest.useRealTimers();
+-            names.forEach((name, index) => (page[name] = real[index]));
+-            Object.assign(URL, { createObjectURL, revokeObjectURL });
+-            jest.restoreAllMocks();
+-        });
+-
+-        /** The click: mpegts.js itself, set and loaded as `HtmlVideoMpegTs` does. */
+-        function click(url: string, failed: () => void = () => undefined) {
+-            const worker = TestBed.inject(TsWorker).settings(failed);
+-            expect(!!worker).toBe(inWorker);
+-            const engine = mpegts.createPlayer(
+-                { type: 'mpegts', isLive: false, url },
+-                { deferLoadAfterSourceOpen: false, ...worker }
+-            );
+-            engines.push(engine);
+-            const told: unknown[] = [];
+-            engine.on(mpegts.Events.LOADING_COMPLETE, () => told.push('read'));
+-            engine.on(
+-                mpegts.Events.ERROR,
+-                (_type: string, _details: string, { code }: { code: number }) =>
+-                    told.push(code)
+-            );
+-            engine.attachMediaElement(document.createElement('video'));
+-            ahead.load(url, engine);
+-            return { engine, told };
+-        }
+-
+-        it('gives the click the stream asked as the button went down, asked once', async () => {
+-            ahead.ask(PROGRAMME);
+-            ahead.ask(PROGRAMME);
+-            expect(urls()).toEqual([PROGRAMME]);
+-
+-            const { told } = click(PROGRAMME);
+-            expect(page['fetch']).toBe(network);
+-            asked[0].answers(200);
+-            await settle();
+-            expect(urls()).toEqual([PROGRAMME]);
+-            expect(told).toEqual(['read']);
+-
+-            // Once: the same programme later is asked for again.
+-            click(PROGRAMME);
+-            expect(urls()).toEqual([PROGRAMME, PROGRAMME]);
+         });
+-
+-        it('gives it too when it was there before the click', async () => {
+-            ahead.ask(PROGRAMME);
+-            asked[0].answers(200);
+-            await settle();
+-
+-            const { told } = click(PROGRAMME);
+-            await settle();
+-            expect(urls()).toEqual([PROGRAMME]);
+-            expect(told).toEqual(['read']);
++    const urls = () => asked.map(({ url }) => url);
++    const cut = () => asked.map((stream) => stream.cut());
++
++    beforeEach(() => {
++        asked = [];
++        Object.assign(page, PAGE, { fetch: network });
++        Object.assign(URL, {
++            createObjectURL: () => 'blob:programme',
++            revokeObjectURL: () => undefined,
+         });
+-
+-        // DEFAUT-EMISSION-PASSEE-SANS-SON-A-L-APPUI-F2 (patches/mpegts.js@1.8.2.patch).
+-        it('keeps its sound when its picture was read before the video was ready', async () => {
+-            const sources: Source[] = [];
+-            page['MediaSource'] = class extends Source {
+-                constructor() {
+-                    super();
+-                    sources.push(this);
+-                }
+-            };
+-            const programme = new Uint8Array(
+-                file('apps/xtream-mock-server/src/fixtures/live.mpegts')
++        for (const method of ['load', 'pause'] as const)
++            jest.spyOn(HTMLMediaElement.prototype, method).mockImplementation(
++                () => undefined
+             );
+-            const start = new Uint8Array(EMPTY + PICTURE_ALONE).fill(0xff);
+-            for (let at = 0; at < EMPTY; at += PACKET)
+-                start.set([0x47, 0x1f, 0xff, 0x10], at);
+-            start.set(programme.subarray(0, PICTURE_ALONE), EMPTY);
+-            let goesOn: (rest: Uint8Array) => void = () => undefined;
+-
+-            ahead.ask(PROGRAMME);
+-            asked[0].answers(200, [
+-                Promise.resolve(start),
+-                new Promise((give) => (goesOn = give)),
+-            ]);
+-            const { told } = click(PROGRAMME);
+-            await settle();
+-            const [source] = sources;
+-            source.opens();
+-            expect(Object.keys(source.tracks)).toEqual(['video']);
+-
+-            await settle();
+-            goesOn(programme.slice(PICTURE_ALONE));
+-            await settle();
+-            const read = Object.entries(source.tracks).map(
+-                ([kind, track]) =>
+-                    `${kind} ${track.read > 0 ? 'read' : 'empty'}`
+-            );
+-            expect(read).toEqual(['video read', 'audio read']);
+-            expect(told).toEqual(['read']);
+-        });
+-
+-        it.each(['before', 'after'])(
+-            'asks again, as always, for one refused %s the click: only that answer is the programme’s own',
+-            async (when) => {
+-                ahead.ask(PROGRAMME);
+-                if (when === 'before') asked[0].answers(403);
+-                await settle();
+-                const { told } = click(PROGRAMME);
+-                asked[0].answers(403);
+-                await settle();
+-                expect(urls()).toEqual([PROGRAMME, PROGRAMME]);
+-                expect(told).toEqual([]);
+-
+-                asked[1].answers(403);
+-                await settle();
+-                expect(told).toEqual([403]);
+-            }
++        TestBed.inject(HlsListAhead).opens(player, {} as HlsConfig);
++        ahead = TestBed.inject(TsAhead);
++    });
++
++    afterEach(() => {
++        for (const engine of engines.splice(0)) engine.destroy();
++        jest.useRealTimers();
++        names.forEach((name, index) => (page[name] = real[index]));
++        Object.assign(URL, { createObjectURL, revokeObjectURL });
++        jest.restoreAllMocks();
++    });
++
++    /** The click: mpegts.js itself, set and loaded as `HtmlVideoMpegTs` does. */
++    function click(url: string) {
++        const engine = mpegts.createPlayer(
++            { type: 'mpegts', isLive: false, url },
++            { deferLoadAfterSourceOpen: false }
+         );
++        engines.push(engine);
++        const told: unknown[] = [];
++        engine.on(mpegts.Events.LOADING_COMPLETE, () => told.push('read'));
++        engine.on(
++            mpegts.Events.ERROR,
++            (_type: string, _details: string, { code }: { code: number }) =>
++                told.push(code)
++        );
++        engine.attachMediaElement(document.createElement('video'));
++        ahead.load(url, engine);
++        return { engine, told };
++    }
+ 
+-        it('cuts the one asked for a programme that another press replaces, or that never starts', () => {
+-            jest.useFakeTimers();
+-            ahead.ask(PROGRAMME);
+-            ahead.ask(OTHER);
+-            expect(cut()).toEqual([true, false]);
+-
+-            jest.advanceTimersByTime(TS_KEPT_MS);
+-            expect(cut()).toEqual([true, true]);
+-            click(OTHER);
+-            expect(urls()).toEqual([PROGRAMME, OTHER, OTHER]);
+-        });
+-
+-        it.each(['at once', 'once its reading began'])(
+-            'keeps waiting for a slow provider once clicked, and is cut with its player, left %s',
+-            async (when) => {
+-                jest.useFakeTimers();
+-                ahead.ask(PROGRAMME);
+-                const { engine, told } = click(PROGRAMME);
+-                await jest.advanceTimersByTimeAsync(TS_KEPT_MS * 2);
+-                if (when !== 'at once') await settle();
+-                expect(cut()).toEqual([false]);
+-
+-                // Before anything else happens: the account may have one place.
+-                engine.unload();
+-                expect(cut()).toEqual([true]);
+-                await jest.advanceTimersByTimeAsync(0);
+-                await settle();
+-                expect(urls()).toEqual([PROGRAMME]);
+-                expect(told).toEqual([]);
++    it('gives the click the stream asked as the button went down, asked once', async () => {
++        ahead.ask(PROGRAMME);
++        ahead.ask(PROGRAMME);
++        expect(urls()).toEqual([PROGRAMME]);
++
++        const { told } = click(PROGRAMME);
++        expect(page['fetch']).toBe(network);
++        asked[0].answers(200);
++        await settle();
++        expect(urls()).toEqual([PROGRAMME]);
++        expect(told).toEqual(['read']);
++
++        // Once: the same programme later is asked for again.
++        click(PROGRAMME);
++        expect(urls()).toEqual([PROGRAMME, PROGRAMME]);
++    });
++
++    it('gives it too when it was there before the click', async () => {
++        ahead.ask(PROGRAMME);
++        asked[0].answers(200);
++        await settle();
++
++        const { told } = click(PROGRAMME);
++        await settle();
++        expect(urls()).toEqual([PROGRAMME]);
++        expect(told).toEqual(['read']);
++    });
++
++    // DEFAUT-EMISSION-PASSEE-SANS-SON-A-L-APPUI-F2 (patches/mpegts.js@1.8.2.patch).
++    it('keeps its sound when its picture was read before the video was ready', async () => {
++        const sources: Source[] = [];
++        page['MediaSource'] = class extends Source {
++            constructor() {
++                super();
++                sources.push(this);
+             }
++        };
++        const programme = new Uint8Array(
++            readFileSync(
++                join(
++                    process.cwd(),
++                    'apps/xtream-mock-server/src/fixtures/live.mpegts'
++                )
++            )
++        );
++        const start = new Uint8Array(EMPTY + PICTURE_ALONE).fill(0xff);
++        for (let at = 0; at < EMPTY; at += PACKET)
++            start.set([0x47, 0x1f, 0xff, 0x10], at);
++        start.set(programme.subarray(0, PICTURE_ALONE), EMPTY);
++        let goesOn: (rest: Uint8Array) => void = () => undefined;
++
++        ahead.ask(PROGRAMME);
++        asked[0].answers(200, [
++            Promise.resolve(start),
++            new Promise((give) => (goesOn = give)),
++        ]);
++        const { told } = click(PROGRAMME);
++        await settle();
++        const [source] = sources;
++        source.opens();
++        expect(Object.keys(source.tracks)).toEqual(['video']);
++
++        await settle();
++        goesOn(programme.slice(PICTURE_ALONE));
++        await settle();
++        await settle();
++        const read = Object.entries(source.tracks).map(
++            ([kind, track]) => `${kind} ${track.read > 0 ? 'read' : 'empty'}`
+         );
++        expect(read).toEqual(['video read', 'audio read']);
++        expect(told).toEqual(['read']);
++    });
+ 
+-        it('tells a stream cut on its way as the browser does', async () => {
++    it.each(['before', 'after'])(
++        'asks again, as always, for one refused %s the click: only that answer is the programme’s own',
++        async (when) => {
++            ahead.ask(PROGRAMME);
++            if (when === 'before') asked[0].answers(403);
++            await settle();
+             const { told } = click(PROGRAMME);
+-            const lost = Promise.reject(
+-                Object.assign(new Error('network error'), { code: 19 })
+-            );
+-            // Read last: until then, nobody hears of it.
+-            lost.catch(() => undefined);
+-            // More pieces than the worker may have before it took any.
+-            const pieces = Array.from({ length: 20 }, () => {
+-                const empty = new Uint8Array(PACKET).fill(0xff);
+-                empty.set([0x47, 0x1f, 0xff, 0x10]);
+-                return Promise.resolve(empty);
+-            });
+-            asked[0].answers(200, [...pieces, lost]);
++            asked[0].answers(403);
+             await settle();
+-            expect(told).toEqual([19]);
+-        });
++            expect(urls()).toEqual([PROGRAMME, PROGRAMME]);
++            expect(told).toEqual([]);
+ 
+-        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: the table of a channel's streams is
+-        // in its first bytes, and mpegts.js says nothing of what it leaves out.
+-        it.each(['asked as the button went down', 'asked by the click'])(
+-            'tells the first bytes of a stream %s before mpegts.js has them, then no more',
+-            async (how) => {
+-                const pieces = [1, 2, 3].map((byte) => Uint8Array.of(byte));
+-                const events: unknown[] = [];
+-                const answer = {
+-                    ok: true,
+-                    body: {
+-                        getReader: () => {
+-                            const left = [...pieces];
+-                            return {
+-                                read: async () => {
+-                                    const value = left.shift();
+-                                    return { done: !value, value };
+-                                },
+-                            };
+-                        },
++            asked[1].answers(403);
++            await settle();
++            expect(told).toEqual([403]);
++        }
++    );
++
++    it('cuts the one asked for a programme that another press replaces, or that never starts', () => {
 +        jest.useFakeTimers();
-+        expect(rested(id)).toEqual([]);
-+        expect(rested(0, { on: '.back' })).toEqual([]);
-         // A version's menu opens outside the page
-         // (5-CHAINE-VERSIONS-DES-L-APPUI-F5), as long as Direct is there.
-         document.body.append(row);
-         expect(asked(0, { on: '.previous' })).toEqual([list(id)]);
-+        xtreamStore.constructStreamUrl.mockReturnValueOnce(list(1));
-+        component.playLive(sampleChannel, true);
-+        expect(rested(0, { on: '.previous' })).toEqual([list(id)]);
-         // It just failed: another version may start in its place.
-         knownToFail(id);
-         expect(asked(id)).toEqual([]);
-+        expect(rested(id)).toEqual([]);
-+        // Direct goes before the mouse has rested there, then after.
-+        expect(rested(other, {}, LIST_REST_MS - 1)).toEqual([]);
-         fixture.destroy();
-+        jest.advanceTimersByTime(LIST_REST_MS);
-+        expect(ask).not.toHaveBeenCalled();
-         expect(asked(own)).toEqual([]);
-+        expect(rested(other)).toEqual([]);
-+        jest.useRealTimers();
-         row.remove();
-     });
- 
-diff --git a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts
-index 35c2593fd..91f010d40 100644
---- a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts
-@@ -216,6 +216,23 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
-         expect(FakeRequest.sent[1].aborted).toBe(true);
-         click(OTHER);
-         expect(urls()).toEqual([CHANNEL, OTHER, OTHER]);
++        ahead.ask(PROGRAMME);
++        ahead.ask(OTHER);
++        expect(cut()).toEqual([true, false]);
 +
-+        // Asked as the mouse rested there (5-CHAINE-LISTE-DES-LE-SURVOL-F5):
-+        // coming back to it keeps an old list no longer.
-+        ahead.askAtRest(CHANNEL);
-+        jest.advanceTimersByTime(HLS_LIST_KEPT_MS - 1);
-+        ahead.askAtRest(CHANNEL);
-+        expect(FakeRequest.sent[3].aborted).toBe(false);
-+        jest.advanceTimersByTime(1);
-+        expect(FakeRequest.sent[3].aborted).toBe(true);
-+        // The button goes down just before its end: the click finds it.
-+        ahead.askAtRest(CHANNEL);
-+        jest.advanceTimersByTime(HLS_LIST_KEPT_MS - 1);
-+        ahead.ask(CHANNEL);
-+        jest.advanceTimersByTime(HLS_LIST_KEPT_MS - 1);
-+        click(CHANNEL);
-+        expect(urls().slice(3)).toEqual([CHANNEL, CHANNEL]);
-+        expect(FakeRequest.sent[4].aborted).toBe(false);
-     });
- 
-     it('keeps waiting for a slow channel once clicked, and stops with its player', async () => {
-diff --git a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
-index 6b3239f6d..3cd65d67e 100644
---- a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
-@@ -10,7 +10,10 @@ import type {
-     PlaylistLoaderContext,
- } from 'hls.js';
- 
--/** A press that started no channel: its list is dropped, stopped on its way. */
-+/**
-+ * A press, or a mouse at rest, that started no channel: its list is dropped,
-+ * stopped on its way.
-+ */
- export const HLS_LIST_KEPT_MS = 3_000;
- 
- /** What became of a list, told to whoever plays its channel. */
-@@ -62,10 +65,23 @@ export class HlsListAhead {
-         return this.players.size > 0;
-     }
- 
--    /** The button is down on the channel at `url`. */
-+    /**
-+     * 5-CHAINE-LISTE-DES-LE-SURVOL-F5: the mouse rests on the channel at
-+     * `url`. Its list is not kept longer when the mouse comes back to it: at a
-+     * click, it would name pieces long gone.
-+     */
-+    askAtRest(url: string): void {
-+        if (this.asked?.url !== url) this.ask(url);
-+    }
++        jest.advanceTimersByTime(TS_KEPT_MS);
++        expect(cut()).toEqual([true, true]);
++        click(OTHER);
++        expect(urls()).toEqual([PROGRAMME, OTHER, OTHER]);
++    });
 +
-+    /** The button is down on the channel at `url`: its click is coming. */
-     ask(url: string): void {
-         const [config] = this.players.values();
--        if (!config || this.asked?.url === url) return;
-+        if (!config) return;
-+        if (this.asked?.url === url) {
-+            this.keep();
-+            return;
++    it('keeps waiting for a slow provider once clicked, and is cut with its player', async () => {
++        jest.useFakeTimers();
++        ahead.ask(PROGRAMME);
++        const { engine, told } = click(PROGRAMME);
++        await jest.advanceTimersByTimeAsync(TS_KEPT_MS * 2);
++        expect(cut()).toEqual([false]);
++
++        engine.unload();
++        expect(cut()).toEqual([true]);
++        await jest.advanceTimersByTimeAsync(0);
++        expect(urls()).toEqual([PROGRAMME]);
++        expect(told).toEqual([]);
++    });
++
++    // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: the table of a channel's streams is
++    // in its first bytes, and mpegts.js says nothing of what it leaves out.
++    it.each(['asked as the button went down', 'asked by the click'])(
++        'tells the first bytes of a stream %s before mpegts.js has them, then no more',
++        async (how) => {
++            const pieces = [1, 2, 3].map((byte) => Uint8Array.of(byte));
++            const events: unknown[] = [];
++            const answer = {
++                ok: true,
++                body: {
++                    getReader: () => {
++                        const left = [...pieces];
++                        return {
++                            read: async () => {
++                                const value = left.shift();
++                                return { done: !value, value };
++                            },
++                        };
+                     },
+-                };
+-                page['fetch'] = async () => answer;
+-                if (how === 'asked as the button went down')
+-                    ahead.ask(PROGRAMME);
+-
+-                let over!: Promise<void>;
+-                /** As mpegts.js does: one reader, read until its end. */
+-                const load = () => {
+-                    over = fetch(PROGRAMME).then(async ({ body }) => {
+-                        const reader = body?.getReader();
+-                        for (;;) {
+-                            const { done, value } =
+-                                (await reader?.read()) ?? {};
+-                            if (done) return;
+-                            events.push(value);
+-                        }
+-                    });
+-                };
+-                ahead.load(PROGRAMME, { load }, (bytes) => {
+-                    events.push(`told ${bytes[0]}`);
+-                    return bytes[0] === 2;
++                },
++            };
++            page['fetch'] = async () => answer;
++            if (how === 'asked as the button went down') ahead.ask(PROGRAMME);
++
++            let over!: Promise<void>;
++            /** As mpegts.js does: one reader, read until its end. */
++            const load = () => {
++                over = fetch(PROGRAMME).then(async ({ body }) => {
++                    const reader = body?.getReader();
++                    for (;;) {
++                        const { done, value } = (await reader?.read()) ?? {};
++                        if (done) return;
++                        events.push(value);
++                    }
+                 });
+-                await over;
+-                const [first, second, third] = pieces;
+-                expect(events).toEqual([
+-                    'told 1',
+-                    first,
+-                    'told 2',
+-                    second,
+-                    third,
+-                ]);
+-            }
+-        );
+-
+-        it('leaves any other request alone, and cuts the one nothing took', () => {
+-            ahead.ask(PROGRAMME);
+-            ahead.load(PROGRAMME, { load: () => fetch(OTHER) });
+-
+-            expect(urls()).toEqual([PROGRAMME, OTHER]);
+-            expect(cut()).toEqual([true, undefined]);
+-            expect(page['fetch']).toBe(network);
+-        });
+-
+-        it('asks for nothing beside a `.ts` that plays, nor without a player to take it', () => {
+-            // A channel its player took to its `.ts` by itself, its list refused.
+-            const { engine } = click(OTHER);
+-            ahead.ask(PROGRAMME);
+-            expect(urls()).toEqual([OTHER]);
+-            ahead.closes(engine);
+-            ahead.ask(PROGRAMME);
+-            expect(urls()).toEqual([OTHER, PROGRAMME]);
+-
+-            TestBed.inject(HlsListAhead).closes(player);
+-            ahead.ask(OTHER);
+-            expect(urls()).toEqual([OTHER, PROGRAMME]);
+-        });
+-
+-        if (!inWorker) return;
+-
+-        it('starts one worker as the button goes down, keeps it from a programme to the next, and ends it 5 s after the last', async () => {
+-            jest.useFakeTimers();
+-            ahead.ask(PROGRAMME);
+-            const [worker] = PlayedWorker.all;
+-            expect(worker.script.href).toBe(
+-                new URL('assets/ts.worker.js', document.baseURI).href
+-            );
+-            const first = click(PROGRAMME);
+-            jest.advanceTimersByTime(TS_WORKER_KEPT_MS * 2);
+-            first.engine.unload();
+-            jest.advanceTimersByTime(TS_WORKER_KEPT_MS - 1);
+-
+-            // The one left says nothing to the next, on the same worker.
+-            const second = click(OTHER);
+-            jest.advanceTimersByTime(TS_WORKER_KEPT_MS * 2);
+-            asked[1].answers(200);
+-            await settle();
+-            expect([first.told, second.told]).toEqual([[], ['read']]);
+-
+-            // Left once the next is there already: that one keeps it.
+-            const third = click(PROGRAMME);
+-            second.engine.unload();
+-            jest.advanceTimersByTime(TS_WORKER_KEPT_MS * 2);
+-            expect(worker.ended).toBe(false);
+-            third.engine.unload();
+-            jest.advanceTimersByTime(TS_WORKER_KEPT_MS - 1);
+-            expect(worker.ended).toBe(false);
+-            jest.advanceTimersByTime(1);
+-            expect(worker.ended).toBe(true);
+-            expect(PlayedWorker.all).toHaveLength(1);
+-        });
+-
+-        it('does without it once it broke, and says so to whoever used it', () => {
+-            // Its stream is cut by then: the account may have one place.
+-            const failed = jest.fn(() => expect(cut()).toEqual([true]));
+-            click(PROGRAMME, failed);
+-            const [worker] = PlayedWorker.all;
+-            expect(cut()).toEqual([false]);
+-            worker.onerror?.();
+-            expect(failed).toHaveBeenCalledTimes(1);
+-            expect(worker.ended).toBe(true);
+-            expect(TestBed.inject(TsWorker).settings(failed)).toBeNull();
+-            expect(PlayedWorker.all).toHaveLength(1);
+-        });
+-
+-        it('reads a stream only so far ahead of its worker', async () => {
+-            const { port1, port2 } = new Channel();
+-            const engine = new TsEngineWorker(
+-                '1',
+-                port1 as unknown as MessagePort,
+-                () => port2.close()
+-            );
+-            const heard: string[] = [];
+-            port2.onmessage = ({ data }) => heard.push(data.cmd);
+-            engine.postMessage({ cmd: 'init', param: [{ url: OTHER }, {}] });
+-            engine.postMessage({ cmd: 'start' });
+-            const pieces = Array.from({ length: 20 }, () =>
+-                Promise.resolve(Uint8Array.of(1))
+-            );
+-            asked[0].answers(200, pieces);
+-            port2.postMessage({
+-                msg: 'ask',
+-                stream: 1,
+-                url: OTHER,
+-                headers: [],
++            };
++            ahead.load(PROGRAMME, { load }, (bytes) => {
++                events.push(`told ${bytes[0]}`);
++                return bytes[0] === 2;
+             });
+-            await settle();
+-            const bytes = () => heard.filter((cmd) => cmd === 'bytes').length;
+-            expect(bytes()).toBe(8);
+-            port2.postMessage({ msg: 'took', stream: 1 });
+-            await settle();
+-            expect(bytes()).toBe(9);
+-            engine.postMessage({ cmd: 'destroy' });
+-            expect(cut()).toEqual([true]);
+-        });
+-    }
+-);
++            await over;
++            const [first, second, third] = pieces;
++            expect(events).toEqual(['told 1', first, 'told 2', second, third]);
 +        }
-         this.drop();
-         const loader = new config.loader(config);
-         const asked: ListAsked = {
-@@ -108,7 +124,7 @@ export class HlsListAhead {
-             }),
-         };
-         this.asked = asked;
--        this.timer = setTimeout(() => this.drop(), HLS_LIST_KEPT_MS);
-+        this.keep();
-     }
- 
-     /** What hls.js loads a channel's lists with: the one asked, if any. */
-@@ -183,6 +199,11 @@ export class HlsListAhead {
-         return asked;
-     }
- 
-+    private keep(): void {
-+        clearTimeout(this.timer);
-+        this.timer = setTimeout(() => this.drop(), HLS_LIST_KEPT_MS);
-+    }
++    );
 +
-     private drop(): void {
-         clearTimeout(this.timer);
-         this.asked?.loader.destroy();
++    it('leaves any other request alone, and cuts the one nothing took', () => {
++        ahead.ask(PROGRAMME);
++        ahead.load(PROGRAMME, { load: () => fetch(OTHER) });
++
++        expect(urls()).toEqual([PROGRAMME, OTHER]);
++        expect(cut()).toEqual([true, undefined]);
++        expect(page['fetch']).toBe(network);
++    });
++
++    it('asks for nothing beside a `.ts` that plays, nor without a player to take it', () => {
++        // A channel its player took to its `.ts` by itself, its list refused.
++        const { engine } = click(OTHER);
++        ahead.ask(PROGRAMME);
++        expect(urls()).toEqual([OTHER]);
++        ahead.closes(engine);
++        ahead.ask(PROGRAMME);
++        expect(urls()).toEqual([OTHER, PROGRAMME]);
++
++        TestBed.inject(HlsListAhead).closes(player);
++        ahead.ask(OTHER);
++        expect(urls()).toEqual([OTHER, PROGRAMME]);
++    });
++});
 diff --git a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
-index 5bbef7d33..b92c883c5 100644
+index 41621e8eb..b92c883c5 100644
 --- a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
 +++ b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
-@@ -67,12 +67,19 @@ export class TsAhead {
-     private asked: TsAsked | null = null;
-     private timer: ReturnType<typeof setTimeout> | undefined;
+@@ -1,6 +1,5 @@
+ import { inject, Injectable } from '@angular/core';
+ import { HlsListAhead } from './hls-list-ahead';
+-import { AS_MPEGTS_ASKS, TsWorker } from './ts-worker';
  
-+    /**
-+     * A `.ts` plays: a past programme, or a channel whose list was refused,
-+     * which its player says to nobody.
-+     */
-+    get plays(): boolean {
-+        return this.engines.size > 0;
-+    }
+ /**
+  * A press that started nothing: its stream is cut. Far sooner than a channel's
+@@ -10,6 +9,13 @@ import { AS_MPEGTS_ASKS, TsWorker } from './ts-worker';
+  */
+ export const TS_KEPT_MS = 500;
+ 
++/** As mpegts.js asks for a stream (`fetch-stream-loader.js`). */
++const AS_MPEGTS_ASKS: RequestInit = {
++    mode: 'cors',
++    cache: 'default',
++    referrerPolicy: 'no-referrer-when-downgrade',
++};
 +
-     /** The button is down on the programme at `url`. */
-     ask(url: string): void {
-         if (!this.lists.playerThere || this.asked?.url === url) return;
--        // Two at once, on an account of one place, were never measured; and a
--        // channel whose list was refused plays its `.ts` without a word.
--        if (this.engines.size) return;
-+        // Two at once, on an account of one place, were never measured.
-+        if (this.plays) return;
+ interface TsAsked {
+     readonly url: string;
+     readonly cut: AbortController;
+@@ -56,7 +62,6 @@ function readFirst(
+ @Injectable({ providedIn: 'root' })
+ export class TsAhead {
+     private readonly lists = inject(HlsListAhead);
+-    private readonly worker = inject(TsWorker);
+     /** The `.ts` engines there, each with a stream of its own. */
+     private readonly engines = new Set<object>();
+     private asked: TsAsked | null = null;
+@@ -76,8 +81,6 @@ export class TsAhead {
+         // Two at once, on an account of one place, were never measured.
+         if (this.plays) return;
          this.drop();
+-        // It reads mpegts.js while the provider answers.
+-        this.worker.warm();
          const cut = new AbortController();
          const refused = (): null => {
-diff --git a/tools/aurora-speed/chaine-ceilings-f5.json b/tools/aurora-speed/chaine-ceilings-f5.json
-index f0c7e6163..bf6c8ff5b 100644
---- a/tools/aurora-speed/chaine-ceilings-f5.json
-+++ b/tools/aurora-speed/chaine-ceilings-f5.json
-@@ -31,6 +31,17 @@
-             "mesure_du": "exe aa1bd8b1e9, 2026-12-28 04:25 : normal 239 (232–251), sans animations 228 (221–230)",
-             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
-         },
-+        {
-+            "nom": "Direct, changer de chaîne, la souris posée dessus d’abord",
-+            "ligne": 72,
-+            "ecran": "direct-changer-au-survol",
-+            "tour": 2,
-+            "mesure": "contenu",
-+            "coutMax": 28,
-+            "reduitMax": 201,
-+            "mesure_du": "exe 11957ae278, 2026-12-28 07:44 : normal 180 (175–183), sans animations 172 (163–175)",
-+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; la liste de la chaîne se demande dès que la souris s'y arrête (C713 A, 5-CHAINE-LISTE-DES-LE-SURVOL-F5)"
-+        },
-         {
-             "nom": "Direct, changer de chaîne, son programme affiché",
-             "ligne": 72,
-diff --git a/tools/aurora-speed/measure-chaine.cjs b/tools/aurora-speed/measure-chaine.cjs
-index 4a211774f..4dc2fbf62 100644
---- a/tools/aurora-speed/measure-chaine.cjs
-+++ b/tools/aurora-speed/measure-chaine.cjs
-@@ -43,6 +43,20 @@ const SUITE = [
-         appui: 80,
-     },
-     { calme: true },
-+    // La souris posée 300 ms dessus, puis appuyée : la liste se demande dès qu'elle s'y arrête (5-CHAINE-LISTE-DES-LE-SURVOL-F5).
-+    {
-+        geste: 'direct-changer-au-survol',
-+        ligne: 72,
-+        sur: `${LIGNE}:not(.active)`,
-+        image: VIDEO,
-+        pose: 300,
-+        appui: 80,
-+        neuf: true,
-+    },
-+    { calme: true },
-+    // On en revient, sans le mesurer : les chaînes des gestes d'après restent celles d'avant ce geste.
-+    { touche: `${LIGNE}:not(.active)` },
-+    { calme: true },
-     // Son programme dans la frise : celui de ce PC, sans attendre le fournisseur (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5).
-     // Appuyé 80 ms comme à la main : l'app lit ce programme à l'appui (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8), un clic seul ne le verrait pas.
-     // « appui » juste après « sur » : fenetre-2-travail/changer-programme/raccourcir.cjs cherche cet ordre-là.
-@@ -233,6 +247,7 @@ function gesteDansLaPage({
-     delai,
-     image,
-     largeur,
-+    pose,
-     appui,
- }) {
-     const place = (e) => {
-@@ -421,6 +436,7 @@ function gesteDansLaPage({
-             });
-         if (appui) {
-             // Comme à la main : la souris sur le bouton, enfoncé, puis relâché. L'app demande la liste ou lit le programme à l'appui ; le temps part du clic.
-+            // « pose » : elle y reste d'abord ce temps-là.
-             const souris = (nom) =>
-                 element.dispatchEvent(
-                     new PointerEvent(nom, {
-@@ -430,15 +446,19 @@ function gesteDansLaPage({
-                         pointerType: 'mouse',
-                     })
-                 );
-+            const appuyer = () => {
-+                souris('pointerdown');
-+                setTimeout(() => {
-+                    dernier = 0;
-+                    r.changements = 0;
-+                    t0 = performance.now();
-+                    element.click();
-+                    requestAnimationFrame(tour);
-+                }, appui);
-+            };
-             souris('pointerover');
--            souris('pointerdown');
--            setTimeout(() => {
--                dernier = 0;
--                r.changements = 0;
--                t0 = performance.now();
--                element.click();
--                requestAnimationFrame(tour);
--            }, appui);
-+            if (pose) setTimeout(appuyer, pose);
-+            else appuyer();
-             return;
-         }
-         t0 = performance.now();
-diff --git a/tools/aurora-speed/measure-defile.test.cjs b/tools/aurora-speed/measure-defile.test.cjs
-index 1dac07735..76f41ef0e 100644
---- a/tools/aurora-speed/measure-defile.test.cjs
-+++ b/tools/aurora-speed/measure-defile.test.cjs
-@@ -275,11 +275,20 @@ test('le banc des chaînes les lance comme à la main, la souris appuyée 80 ms'
-     const lancent = SUITE.filter(
-         (e) => e.image || e.geste === 'direct-changer-programme'
-     );
--    assert.ok(lancent.length >= 11, `${lancent.length} gestes`);
-+    assert.ok(lancent.length >= 12, `${lancent.length} gestes`);
-     assert.deepEqual(
-         lancent.filter((e) => e.appui !== 80).map((e) => e.geste),
-         []
-     );
-+    // Un seul s'arrête d'abord sur la chaîne, plus longtemps que l'app n'attend (LIST_REST_MS, 100) : 5-CHAINE-LISTE-DES-LE-SURVOL-F5.
-+    const poses = SUITE.filter((e) => e.pose);
-+    assert.deepEqual(
-+        poses.map((e) => `${e.geste} ${e.pose}`),
-+        ['direct-changer-au-survol 300']
-+    );
-+    // Il change de chaîne, puis en revient : les gestes d'après partent des mêmes chaînes qu'avant lui.
-+    const survol = SUITE.indexOf(poses[0]);
-+    assert.equal(SUITE[survol + 2].touche, poses[0].sur);
-     // « Chaîne précédente », puis le retour, pas mesuré : la chaîne muette d'après reste la même.
-     const ici = SUITE.findIndex((e) => e.geste === 'direct-chaine-precedente');
-     assert.equal(SUITE[ici + 2].touche, SUITE[ici].sur);
+             cut.abort();

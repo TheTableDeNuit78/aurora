@@ -117,8 +117,8 @@ and so its ranking logic is testable without TestBed.
 ### One picker, two places, two counts
 
 The chip on the action row and the chip in the inline player's now-playing bar
-are the same component, so both are handed the same `vodAutoFailover` value
-and both write the setting back. A copy that rendered
+are the same component, so both are handed the same `matchKind` and the same
+`vodAutoFailover` value and both write the setting back. A copy that rendered
 the toggle off while it was on — and did nothing when flipped — would be worse
 than not offering it.
 
