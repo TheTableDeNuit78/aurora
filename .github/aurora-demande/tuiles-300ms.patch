@@ -1,0 +1,20 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-visible-items.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-visible-items.ts
+index e61dd8ec12..6df0847bee 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-visible-items.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-visible-items.ts
+@@ -175,13 +175,13 @@ export function watchGridVisibleItems<T extends object>(
+         timer = setTimeout(settled, GRID_VISIBLE_SETTLE_MS);
+     };
+     const moved = (): void => {
+-        pass();
++        if (!passing) pass();
+         schedule();
+     };
+     /** A new list, layout or switch: read in this render, the wait kept as a backstop. */
+     const readFresh = (): void => {
+         geometry = null;
+-        if (performance.now() - reportedAt < GRID_VISIBLE_SETTLE_MS) {
++        if (performance.now() - reportedAt >= 0) {
+             moved();
+             return;
+         }

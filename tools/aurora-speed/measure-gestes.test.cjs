@@ -200,7 +200,7 @@ async function play(
                     for (const picture of window.document.querySelectorAll(
                         '[data-loads]'
                     ))
-                        setTimeout(
+                        window.setTimeout(
                             () =>
                                 picture.dispatchEvent(new window.Event('load')),
                             20

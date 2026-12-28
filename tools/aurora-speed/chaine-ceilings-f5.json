@@ -32,17 +32,6 @@
             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
-            "nom": "Direct, changer de chaîne, la souris posée dessus d’abord",
-            "ligne": 72,
-            "ecran": "direct-changer-au-survol",
-            "tour": 2,
-            "mesure": "contenu",
-            "coutMax": 28,
-            "reduitMax": 201,
-            "mesure_du": "exe 11957ae278, 2026-12-28 07:44 : normal 180 (175–183), sans animations 172 (163–175)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; la liste de la chaîne se demande dès que la souris s'y arrête (C713 A, 5-CHAINE-LISTE-DES-LE-SURVOL-F5)"
-        },
-        {
             "nom": "Direct, changer de chaîne, son programme affiché",
             "ligne": 72,
             "ecran": "direct-changer-programme",

@@ -1,53 +1,57 @@
 {
- "source": "37d5b6604ce39b2bb02229d6e64094125a2c25eb",
+ "source": "9fade8fb9e46e480b66271e67930dfaf45b2ba20",
  "lots": [
   "commit",
-  "live-list-speed.test.cjs",
-  "son-blanc.json",
-  "liste-blanc.json"
+  "grid-list.visible-items.spec.ts",
+  "e2e-tuiles.json"
  ],
- "base": "1b71df7dc29b13cea5602355159e7a7066462a62",
+ "base": "9b869775362b851f774c113eef0a117ae1578f89",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-liste.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 3
+   "machine": 1
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "tuiles-300ms",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "patch": "tuiles-300ms.patch",
+   "nom": "les 300 ms remises : la grille attend le calme après chaque clic sur une catégorie",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
+    "de": 664,
+    "a": 690
+   }
+  },
+  {
+   "id": "tuiles-une-image",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "patch": "tuiles-une-image.patch",
+   "nom": "la grille dite une ou deux images plus tard : le programme n’est plus peint avec sa tuile",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
+    "de": 664,
+    "a": 690
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "tools/aurora-speed/live-list-speed.test.cjs"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts"
   ],
   "fausses": [],
-  "formes": [],
-  "mesures": [
-   {
-    "id": "son",
-    "banc": "tools/aurora-speed/audio-relay-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 5,
-    "dit": "à blanc"
-   }
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts"
   ]
  }
 }
