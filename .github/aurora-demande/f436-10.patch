@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/playlist-backup.service.ts b/libs/services/src/lib/playlist-backup.service.ts
+--- a/libs/services/src/lib/playlist-backup.service.ts
++++ b/libs/services/src/lib/playlist-backup.service.ts
+@@ -165,7 +165,8 @@ export class PlaylistBackupService {
+         );
+         // 3R-SAUVEGARDE-FICHIER-FIREBASE: the Firebase connection, when
+         // there is one.
+-        const firebase = await firebaseConnection();
++        void firebaseConnection;
++        const firebase = await firebaseConnectionForBackup();
+         const now = new Date();
+         const exportedAt = now.toISOString();
+         const manifest: PlaylistBackupManifestV1 = {

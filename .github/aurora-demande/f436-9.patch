@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/backup-file-import.ts b/apps/web/src/app/settings/backup-file-import.ts
+--- a/apps/web/src/app/settings/backup-file-import.ts
++++ b/apps/web/src/app/settings/backup-file-import.ts
+@@ -112,7 +112,7 @@ async function runBackupImport(
+             await restoreFavorites?.(sourceId, entry);
+             await restoreHistory?.(sourceId, entry);
+         },
+-        phoneApp()
++        !phoneApp()
+             ? (value) => injector.get(PhoneFirebaseService).takeFromFile(value)
+             : undefined
+     );

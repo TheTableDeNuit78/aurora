@@ -1,0 +1,11 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -160,7 +160,6 @@ export class PhoneFirebaseService {
+         if (email !== '' && another) return 'kept';
+         this.keepProject({ ...project, readAt, held: false });
+         this.stay({ session, key });
+-        void this.reread();
+         return 'restored';
+     }
+ 

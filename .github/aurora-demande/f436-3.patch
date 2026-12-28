@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -150,7 +150,7 @@ export class PhoneFirebaseService {
+     ): Promise<FirebaseBackupFileRestore | undefined> {
+         if (value === undefined) return undefined;
+         await this.woken;
+-        if (this.reading() || this.connected()) return 'kept';
++        if (this.reading()) return 'kept';
+         const file = connectionOfFile(value);
+         if (file === null) return 'invalid';
+         const { session, key, ...project } = file;

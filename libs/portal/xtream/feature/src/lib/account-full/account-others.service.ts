@@ -88,7 +88,7 @@ export class AccountOthersService {
      * place he took back meanwhile (« Lancer quand même ») goes with the
      * doubt: when they come back they cut his film, and are seen again.
      */
-    his(account: StreamAccount): string[] {
+    private his(account: StreamAccount): string[] {
         const nowMs = Date.now();
         return [
             ...this.streams.placesHeld(),

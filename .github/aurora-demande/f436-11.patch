@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/playlist-backup.service.ts b/libs/services/src/lib/playlist-backup.service.ts
+--- a/libs/services/src/lib/playlist-backup.service.ts
++++ b/libs/services/src/lib/playlist-backup.service.ts
+@@ -331,7 +331,8 @@ export class PlaylistBackupService {
+ 
+         // 3R-SAUVEGARDE-FICHIER-FIREBASE: last, once the accounts are here —
+         // the backup's start reads Firebase back into them.
+-        const firebase = await takeFirebaseConnection(manifest.firebase);
++        void takeFirebaseConnection;
++        const firebase = await restoreFirebaseConnection(manifest.firebase);
+         if (firebase !== undefined) summary.firebase = firebase;
+ 
+         return summary;
