@@ -1,12 +1,11 @@
 {
- "source": "dc65a9ed4bc3866bb6be65e38e5882aaf2262cd7",
+ "source": "6b7476c09d9caaf128a429a0e3f7ad0736e66fb3",
  "lots": [
   "commit",
   "live-list-speed.test.cjs",
-  "avant-2863909958.json",
-  "liste-2863909958.json"
+  "liste-tuiles-paire.json"
  ],
- "base": "1073165e02a1d9c2917e121d9dc6fedae10ba500",
+ "base": "05c0f5774f1f4c5c538cf0983af0032464625e09",
  "copie": null,
  "verts": [
   {
@@ -14,20 +13,6 @@
    "sorte": "electron",
    "telephone": false,
    "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 3
   }
  ],
  "fausses": [],
@@ -36,108 +21,6 @@
    "tools/aurora-speed/live-list-speed.test.cjs"
   ],
   "fausses": [],
-  "formes": [],
-  "mesures": [
-   {
-    "id": "import",
-    "banc": "tools/aurora-speed/import-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 7,
-    "dit": "contre 2863909958"
-   },
-   {
-    "id": "guide",
-    "banc": "tools/aurora-speed/epg-refresh-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 2863909958"
-   },
-   {
-    "id": "actualiser",
-    "banc": "tools/aurora-speed/refresh-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 2863909958"
-   },
-   {
-    "id": "clic-actualiser",
-    "banc": "tools/aurora-speed/refresh-click-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 2863909958"
-   },
-   {
-    "id": "fond",
-    "banc": "tools/aurora-speed/backdrop-fill-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 7,
-    "dit": "contre 2863909958"
-   },
-   {
-    "id": "clic-fond",
-    "banc": "tools/aurora-speed/background-click-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 2863909958"
-   },
-   {
-    "id": "noms",
-    "banc": "tools/aurora-speed/card-titles-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 9,
-    "dit": "contre 2863909958"
-   },
-   {
-    "id": "moteur",
-    "banc": "tools/aurora-speed/engine-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 2863909958"
-   },
-   {
-    "id": "demandes",
-    "banc": "tools/aurora-speed/base-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 7,
-    "dit": "contre 2863909958"
-   },
-   {
-    "id": "son",
-    "banc": "tools/aurora-speed/audio-relay-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 2863909958"
-   }
-  ]
+  "formes": []
  }
 }
