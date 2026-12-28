@@ -77,6 +77,34 @@ describe('EpgGuideKeptDirective', () => {
         fixture.detectChanges();
     }
 
+    /**
+     * The date alone: what waits goes on for real. Never for the whole file:
+     * rxjs's `debounceTime`, a closed guide's wait on the window, reads the
+     * date and would not end.
+     */
+    function holdTheDate(now: Date): void {
+        jest.useFakeTimers({
+            now,
+            doNotFake: [
+                'nextTick',
+                'setImmediate',
+                'clearImmediate',
+                'setTimeout',
+                'clearTimeout',
+                'setInterval',
+                'clearInterval',
+                'requestAnimationFrame',
+                'cancelAnimationFrame',
+                'queueMicrotask',
+                'performance',
+            ],
+        });
+    }
+
+    /** As its clock does at each whole minute. */
+    const readTheTime = () =>
+        (guide().view as unknown as { tick(): void }).tick();
+
     beforeEach(async () => {
         localStorage.clear();
         // An element off the page measures nothing.
@@ -138,6 +166,7 @@ describe('EpgGuideKeptDirective', () => {
 
     afterEach(() => {
         for (const measure of measures.splice(0)) measure.mockRestore();
+        jest.useRealTimers();
     });
 
     it('opens again on the very rows it closed with, those on screen first', async () => {
@@ -172,6 +201,12 @@ describe('EpgGuideKeptDirective', () => {
     });
 
     it('opens as a new guide would: now, every channel, on the one that plays', async () => {
+        // A minute that passed between its opening and what is checked moved
+        // « now ».
+        const midMinute = new Date();
+        midMinute.setSeconds(30, 0);
+        holdTheDate(midMinute);
+        readTheTime();
         const opened = guide();
         opened.setFilter('channel c1');
         opened.stepDay('next');
@@ -201,6 +236,32 @@ describe('EpgGuideKeptDirective', () => {
                 opened.channelColumnPx
             )
         );
+    });
+
+    // DEFAUT-GUIDE-RECHERCHE-LISTE-PAS-A-SA-PLACE-F8: both stayed in their
+    // middle, where the list before was.
+    it('opens what the words find at its top, and the words gone, on the one that plays', async () => {
+        const opened = guide();
+        const words = (typed: string) => () => opened.setFilter(typed);
+        const place = (change: () => void) => {
+            change();
+            fixture.detectChanges();
+            return [list().scrollTop / 51, rowsDrawn(fixture)[0]];
+        };
+        // Eleven channels keep these, and every one the next.
+        expect(place(words('channel c1'))).toEqual([0, 1]);
+        await pastTheImage(fixture);
+        list().scrollTop = 51;
+        expect(place(words('channel c'))).toEqual([0, 1]);
+        // Gone, they leave as many rows.
+        expect(place(words(''))).toEqual([57, 58]);
+        await pastTheImage(fixture);
+        list().scrollTop = 20 * 51;
+        for (const typed of [' ', 'c', 'ch', 'channel']) words(typed)();
+        expect(list().scrollTop).toBe(20 * 51);
+        words('no such channel')();
+        await pastTheImage(fixture);
+        expect(place(() => opened.clearField())).toEqual([57, 58]);
     });
 
     it('takes no key and asks for nothing once closed, and only its own channel closes it', async () => {
@@ -259,6 +320,45 @@ describe('EpgGuideKeptDirective', () => {
         reopen();
         await pastTheImage(fixture);
         expect(slides()).toBe(false);
+    });
+
+    // DEFAUT-GUIDE-RESTE-SUR-LA-VEILLE-F8: left open past midnight, it kept
+    // the day before, where nothing is on air any more.
+    it('goes on with now past midnight, on the rows it shows, unless moved away or closed', async () => {
+        const { view } = guide();
+        const night = new Date();
+        holdTheDate(night);
+        const passMidnight = async () => {
+            night.setHours(24, 0, 0, 0);
+            jest.setSystemTime(night);
+            readTheTime();
+            await pastTheImage(fixture);
+        };
+        expect(view.isToday()).toBe(true);
+        // Far from c60, which plays.
+        list().scrollTop = 20 * 51;
+        await passMidnight();
+        expect(view.isToday()).toBe(true);
+        expect(view.nowLineLeftPx()).toBe(0);
+        expect(list().scrollTop).toBe(20 * 51);
+        expect(rowsDrawn(fixture)).toEqual(
+            Array.from({ length: 28 }, (_unused, index) => 9 + index)
+        );
+
+        const day = view.dayKey();
+        view.putLane(5000);
+        await passMidnight();
+        expect(view.dayKey()).toBe(day);
+        expect(view.isToday()).toBe(false);
+
+        await close();
+        view.putLane(0);
+        const closedOn = view.dayKey();
+        expect(view.isToday()).toBe(true);
+        await passMidnight();
+        expect(view.dayKey()).toBe(closedOn);
+        reopen();
+        expect(view.isToday()).toBe(true);
     });
 
     it('is kept for one account, and never under a menu of its own', async () => {

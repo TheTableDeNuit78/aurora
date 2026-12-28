@@ -28,9 +28,9 @@ import { VodSourceCopyRowComponent } from './vod-source-copy-row.component';
 import {
     collectLanguagePrefixes,
     EMPTY_VOD_SOURCE_FILTERS,
+    filterVodSources,
     hasActiveVodSourceFilters,
     noChecksRunYet,
-    sourceMatchesFilters,
     type VodSourceFilterState,
 } from './vod-source-filtering.util';
 import { VodSourceRowComponent } from './vod-source-row.component';
@@ -129,13 +129,15 @@ export class VodSourcesMenuComponent {
         );
     });
 
+    private readonly filtered = computed(() =>
+        filterVodSources(this.searchedSources(), this.filters())
+    );
+
     /** Sources surviving search AND chip filters — what the list shows. */
-    readonly visibleSources = computed(() => {
-        const filters = this.filters();
-        return this.searchedSources().filter((source) =>
-            sourceMatchesFilters(source, filters)
-        );
-    });
+    readonly visibleSources = computed(() => this.filtered().sources);
+
+    /** "Available" lists copies no check could settle; the menu says so. */
+    readonly unconfirmed = computed(() => this.filtered().unconfirmed);
 
     readonly visibleCount = computed(() => this.visibleSources().length);
 

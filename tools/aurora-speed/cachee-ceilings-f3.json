@@ -1,0 +1,35 @@
+{
+    "_lire": "Les plafonds d'Aurora cachée par sa croix, puis rouverte par l'icône du Bureau (measure-cachee.cjs), fenêtre 3 seule à écrire ce fichier. Jugés par la partie « cachee » de run-speed-locks.sh. Le chiffre : du lancement du second programme à la 1re image finie de la fenêtre revenue. La règle : le temps mesuré au calme plus un sixième, 20 ms au moins. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "La page des Réglages, ouverte avant de cacher la fenêtre",
+        "ecran": "reglages-page",
+        "tour": 1,
+        "mesure": "contenu",
+        "reduitMax": 53,
+        "mesure_du": "26 déc. 2026, 02:43, exe 73f97395e9 : 33 ; 33 ; 37"
+    },
+    "verrous": [
+        {
+            "nom": "Aurora cachée par sa croix, rouverte par le Bureau la 1re fois : sa 1re image",
+            "ecran": "aurora-rouverte",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 108,
+            "normalMax": 111,
+            "commit": "5-ROUVRIR-AURORA-CACHEE-F3 (le second programme demande d’abord si Aurora est déjà ouverte, et ne charge rien quand elle répond) ; le verrou de sa cause : main.entry.spec.ts et single-instance.spec.ts",
+            "mesure_du": "26 déc. 2026, 02:43, exe 73f97395e9 : sans animations 86 ; 88 ; 91, avec 91 ; 91 ; 78 ; l'app d'avant pas mesurée ici (Hugo #2910 : un plafond n'a besoin que de l'« après ») ; sur GitHub, hors la 1re fois : l'ancien code 91 à 108, celui-ci 61 à 82",
+            "raison": "26 déc. 2026, 02:43 : premier plafond (la fenêtre 3)."
+        },
+        {
+            "nom": "Aurora cachée par sa croix, rouverte par le Bureau, les fois d’après : sa 1re image",
+            "ecran": "aurora-rouverte",
+            "tour": 2,
+            "mesure": "contenu",
+            "reduitMax": 97,
+            "normalMax": 109,
+            "commit": "5-ROUVRIR-AURORA-CACHEE-F3 (le second programme demande d’abord si Aurora est déjà ouverte, et ne charge rien quand elle répond) ; le verrou de sa cause : main.entry.spec.ts et single-instance.spec.ts",
+            "mesure_du": "26 déc. 2026, 02:43, exe 73f97395e9 : sans animations 77 ; 77 ; 78, avec 89 ; 82 ; 91 ; l'app d'avant pas mesurée ici (Hugo #2910 : un plafond n'a besoin que de l'« après ») ; sur GitHub, hors la 1re fois : l'ancien code 91 à 108, celui-ci 61 à 82",
+            "raison": "26 déc. 2026, 02:43 : premier plafond (la fenêtre 3)."
+        }
+    ]
+}

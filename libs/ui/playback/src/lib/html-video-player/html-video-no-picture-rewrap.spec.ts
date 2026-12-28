@@ -153,6 +153,7 @@ describe('HtmlVideoAudioRelay: a picture announced with 3-byte NAL lengths', () 
             referer: null,
             origin: null,
             rewrapVideo: true,
+            startSeconds: 42,
         });
         expect(sourceOf(video)).toBe(`${REWRAPPED}?start=42`);
     });

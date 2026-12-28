@@ -33,6 +33,11 @@ import {
     readDownloadAccount,
 } from './download-account-address';
 import {
+    accountHasPlacesToTakeBack,
+    giveBackDownloadPlaces,
+    keepDownloadPlaces,
+} from './download-place.operations';
+import {
     noteHeardFrenchWrite,
     noteLanguageExceptionsWrite,
 } from '../content-language-filter';
@@ -174,13 +179,21 @@ export async function upsertAppPlaylist(
 
     const write = async () => {
         const before = await readDownloadAccount(db, row.id, row);
-        await db
+        const upsert = db
             .insert(schema.playlists)
             .values(row)
             .onConflictDoUpdate({
                 target: schema.playlists.id,
                 set: playlistConflictUpdate(row, playlist),
             });
+        if (!before && accountHasPlacesToTakeBack(db, row)) {
+            db.transaction(() => {
+                upsert.run();
+                giveBackDownloadPlaces(db, row.id);
+            });
+        } else {
+            await upsert;
+        }
         await moveDownloadAddresses(db, row.id, before, row);
     };
     if (capturePhase) {
@@ -647,13 +660,15 @@ async function deleteCollectedPlaylistRows(
             continue;
         }
         await checkpointOperation(control);
-        const changes = await db.transaction(
-            (tx) =>
-                tx
-                    .delete(stage.table)
-                    .where(eq(stage.table.playlistId, playlistId))
-                    .run().changes
-        );
+        const changes = await db.transaction((tx) => {
+            if (stage.table === schema.playbackPositions) {
+                keepDownloadPlaces(db, playlistId);
+            }
+            return tx
+                .delete(stage.table)
+                .where(eq(stage.table.playlistId, playlistId))
+                .run().changes;
+        });
         // The content cascade has already taken the history of the titles
         // deleted above, and rows added since the count go too: a finished
         // stage reports its whole share, never past 100 % nor stuck below.
@@ -825,6 +840,7 @@ export async function deleteAllPlaylists(
         },
     ] as const;
 
+    keepDownloadPlaces(db);
     let current = 0;
     const total = deleteStages.length;
 

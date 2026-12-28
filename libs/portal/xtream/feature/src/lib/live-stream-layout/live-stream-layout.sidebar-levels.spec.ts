@@ -306,9 +306,9 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         expect(listSearch.input).toHaveBeenCalledWith('canal');
     });
 
-    // C70 A: under an account notice the page keeps IPTVnator's layout, with
-    // no toolbar; the field still heads the tiles there.
-    it('keeps the field over the tiles when a notice takes the toolbar away', () => {
+    // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: an account notice took the
+    // toolbar away, and the column with it.
+    it('keeps the toolbar and the column under an account notice', () => {
         selectedCategoryId.set(null);
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
         const notice = {};
@@ -316,11 +316,13 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
 
         fixture.detectChanges();
 
-        expect(query('app-live-showcase-toolbar')).toBeNull();
-        const field = query('.live-all-items-content > app-live-list-search');
-        expect(field?.nextElementSibling?.tagName.toLowerCase()).toBe(
+        const bar = query(
+            '.live-all-items-content--showcase > app-live-showcase-toolbar'
+        );
+        expect(bar?.nextElementSibling?.tagName.toLowerCase()).toBe(
             'app-grid-list'
         );
+        expect(layout.active()).toBe(true);
         layout.showNotice(notice, false);
     });
 

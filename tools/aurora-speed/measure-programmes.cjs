@@ -53,8 +53,11 @@ const VITESSE = 1500;
 const CATEGORIE_DES_LIGNES = 'CANADA FR';
 /** Moins de chaînes avec un programme que cela dans une descente : rien ne se juge. */
 const AU_MOINS = 12;
-/** Pour le geste de la 3 : loin des chaînes que les descentes montrent, 52 à 120 chaînes, dont 21 ou 22 des 24 premières avec un numéro de guide. */
-const CATEGORIES = ['BELGIUM VL', 'FINLAND HD', 'DENMARK HD'];
+/**
+ * Pour le geste de la 3 : loin des chaînes que les descentes montrent, et montrées sous « N'afficher que le français », allumé dans la copie du profil
+ * (FINLAND HD et DENMARK HD n'y étaient pas, 26 déc. 2026). Par chaîne exacte, comme l'app range ses programmes : 12, 12 et 10 tuiles de l'écran ont un numéro de guide, aucune n'est déjà en mémoire au clic, et les descentes de « Tout » ne remontrent ensuite que 0, 0 et 4 des 24 premières.
+ */
+const CATEGORIES = ['BELGIUM VL', 'FRANCE 4K', 'FRANCE DOCUMENTAIRE'];
 /** Moins de tuiles à l'écran avec un programme que cela : rien ne se juge. */
 const AU_MOINS_A_L_ECRAN = 6;
 /** La rangée de l'Accueil : une carte n'a son heure que quand elle a son programme (sinon, le nom de son compte). */
@@ -250,18 +253,30 @@ async function choisirLesCategories(page, image) {
     const demandees = await demandesDeProgrammes();
     const lues = [];
     for (const categorie of CATEGORIES) {
-        const lu = await page
+        const ligne = page
             .locator('app-workspace-context-panel .category-item:visible', {
                 hasText: categorie,
             })
-            .first()
-            .evaluate(choisirDansLaPage, {
-                carte,
-                titre,
-                nom,
-                calme: 2000,
-                max: 20000,
+            .first();
+        const montree = await ligne
+            .waitFor({ state: 'visible', timeout: 5000 })
+            .then(
+                () => true,
+                () => false
+            );
+        if (!montree) {
+            lues.push({
+                erreur: `« ${categorie} » n’est pas dans les catégories montrées : la copie du profil la cache`,
             });
+            break;
+        }
+        const lu = await ligne.evaluate(choisirDansLaPage, {
+            carte,
+            titre,
+            nom,
+            calme: 2000,
+            max: 20000,
+        });
         lues.push({ categorie, ...lireCategorie(lu) });
     }
     await image('categorie');
@@ -437,6 +452,8 @@ async function mesurer(port, sortie, sansAnimations) {
 }
 
 module.exports = {
+    CATEGORIES,
+    choisirLesCategories,
     AU_MOINS,
     AU_MOINS_A_L_ECRAN,
     AU_MOINS_DE_CARTES,

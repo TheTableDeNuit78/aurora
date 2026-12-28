@@ -1625,6 +1625,7 @@
             "CHECK_ALL": "check all",
             "FILTER_PLACEHOLDER": "Filter by playlist",
             "NO_MATCHES": "No playlists match that filter",
+            "NOT_CONFIRMED": "Availability not confirmed: these sources may still work",
             "COPIES": "{{count}} copies in this playlist",
             "MORE_SOURCES": "+{{count}} more in the sources list",
             "FILTER_ALL": "All",

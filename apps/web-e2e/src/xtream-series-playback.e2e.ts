@@ -83,6 +83,16 @@ test.describe('@xtream inline series player', () => {
         await rewriteSeriesEpisodesToMp4(page);
         // The HTML5 engine, the one inline player (C318 c), chosen first.
         await selectWebPlayer(page, 'HTML5 video player');
+        // An episode is opened from its first byte; its other parts are asked
+        // for as it plays.
+        const opened: string[] = [];
+        page.on('request', (sent) => {
+            if (
+                sent.url().startsWith(`${MOCK_SERVER}/series/`) &&
+                sent.headers()['range'] === 'bytes=0-'
+            )
+                opened.push(sent.url());
+        });
         const { playerView, video } = await playFirstSeriesEpisode(
             page,
             request,
@@ -109,6 +119,11 @@ test.describe('@xtream inline series player', () => {
                     video.evaluate((el) => (el as HTMLVideoElement).readyState)
                 )
                 .toBeGreaterThanOrEqual(1);
+        // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: asked for in the
+        // click, then taken by the player drawn after it: opened once, or an
+        // account with one place would refuse the second.
+        await waitForMetadata();
+        expect(opened).toHaveLength(1);
         // Each part below starts the first episode again, from its start: an
         // episode resumes where it was left, and the 30 s clip reaching its end
         // would start the next one in the middle of a part.

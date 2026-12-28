@@ -23,6 +23,10 @@ import {
  * the app tears the page down without the player ever being closed, so no
  * caller gets the chance to `flush()`: up to 15s were lost.
  *
+ * And a pause is written at once: it may last, and nothing runs in an Aurora
+ * killed meanwhile (a power cut) — the same 15s were lost
+ * (DEFAUT-PLACE-PAUSE-PAS-ECRITE-F7).
+ *
  * In the phone app, each believed second is the app's to know too: closed in
  * front of the user, the page writes nothing more (`phone-app-film.ts`).
  */
@@ -41,7 +45,7 @@ const RESUME_TOLERANCE_SECONDS = 5;
  */
 const SEEK_JUMP_SECONDS = 5;
 
-/** Floor between two seek-driven writes, so holding an arrow key cannot hammer SQLite either. */
+/** Floor between two seek- or pause-driven writes, so holding an arrow key cannot hammer SQLite either. */
 const SEEK_MIN_GAP_MS = 1000;
 
 /**
@@ -84,6 +88,8 @@ export interface InlinePlaybackPositionWriterConfig {
 export interface InlinePlaybackTime {
     readonly currentTime: number;
     readonly duration: number;
+    /** False in pause and while seeking; undefined: the engine cannot tell. */
+    readonly playing?: boolean;
     /** 5-FILM-SON-RETENU: the sound the relay read, kept with the position. */
     readonly audioCodec?: string;
 }
@@ -242,7 +248,8 @@ export function createInlinePlaybackPositionWriter(
 
             const due =
                 now - lastSaveTime > throttleMs ||
-                (seeked && now - lastSaveTime >= SEEK_MIN_GAP_MS);
+                ((seeked || event.playing === false) &&
+                    now - lastSaveTime >= SEEK_MIN_GAP_MS);
             if (!due) {
                 phoneFilm.tell(playlistId, position);
                 hold({ playlistId, position });

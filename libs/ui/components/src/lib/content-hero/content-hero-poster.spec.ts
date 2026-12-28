@@ -410,6 +410,41 @@ describe('ContentHeroComponent — the poster and its avatar', () => {
         expect(avatar().classList).not.toContain('poster__initials--waiting');
     });
 
+    // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7
+    it('asks again, the network back, for the poster and the backdrop its absence broke', () => {
+        const onLine = jest.spyOn(navigator, 'onLine', 'get');
+        const network = (there: boolean) => {
+            onLine.mockReturnValue(there);
+            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+            TestBed.tick();
+            fixture.detectChanges();
+        };
+        const drawn = () =>
+            ['.poster img.poster__image', 'img.hero__backdrop-image'].map(
+                (image) => host().querySelector(image)?.getAttribute('src')
+            );
+        fixture.componentRef.setInput('title', 'Black Harbor');
+        fixture.componentRef.setInput('contentKey', 'vod:1');
+        fixture.componentRef.setInput('posterUrl', 'poster.jpg');
+        fixture.componentRef.setInput('posterAlternates', ['card.jpg']);
+        fixture.componentRef.setInput('backdropUrl', 'wide.jpg');
+        fixture.detectChanges();
+        expect(drawn()).toEqual(['poster.jpg', 'wide.jpg']);
+
+        network(false);
+        for (let i = 0; i < 2; i++) {
+            host()
+                .querySelectorAll('img')
+                .forEach((image) => image.dispatchEvent(new Event('error')));
+            fixture.detectChanges();
+        }
+        expect(drawn()).toEqual([undefined, undefined]);
+
+        network(true);
+        expect(drawn()).toEqual(['poster.jpg', 'wide.jpg']);
+        onLine.mockRestore();
+    });
+
     it('keeps the first one that loads, and starts again for another title (piste 3)', () => {
         fixture.componentRef.setInput('title', 'Black Harbor');
         fixture.componentRef.setInput('contentKey', 'vod:1');

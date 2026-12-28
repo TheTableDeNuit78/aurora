@@ -10,6 +10,8 @@
 // It also turns the intro on: under Playwright `navigator.webdriver` is
 // true, and the gate (apps/web/src/app/intro/intro-gate.ts) skips the intro
 // for automation unless `aurora:intro` says 'on', as the web e2e does.
+// It writes nothing before the page is parsed (e2e-main-loader.cjs says why):
+// the intro only comes with the page's deferred scripts, after that.
 // Main frame only.
 (() => {
     if (window.top !== window) return;
@@ -23,12 +25,6 @@
             // about:blank and other opaque origins have no storage.
         }
     };
-    note('webdriver', navigator.webdriver ? 1 : 0);
-    try {
-        window.sessionStorage.setItem('aurora:intro', 'on');
-    } catch {
-        // No storage: the gate decides alone.
-    }
     let root = null;
     let started = false;
     new MutationObserver((changes) => {
@@ -123,10 +119,25 @@
             }
         }
         note('hero', JSON.stringify(hero));
-        if (hero.changeAt !== null || (goneAt !== null && now - goneAt > 20000)) {
+        if (
+            hero.changeAt !== null ||
+            (goneAt !== null && now - goneAt > 20000)
+        ) {
             return;
         }
         requestAnimationFrame(frame);
     };
-    requestAnimationFrame(frame);
+    document.addEventListener(
+        'readystatechange',
+        () => {
+            note('webdriver', navigator.webdriver ? 1 : 0);
+            try {
+                window.sessionStorage.setItem('aurora:intro', 'on');
+            } catch {
+                // No storage: the gate decides alone.
+            }
+            requestAnimationFrame(frame);
+        },
+        { once: true }
+    );
 })();

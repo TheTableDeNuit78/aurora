@@ -92,6 +92,30 @@ describe('createInlinePlaybackPositionWriter', () => {
         expect(save).toHaveBeenCalledTimes(2);
     });
 
+    it('writes the second of a pause at once: Aurora may be killed during it', () => {
+        jest.useFakeTimers();
+        const { writer, save } = setup();
+        const report = (currentTime: number, playing: boolean) =>
+            writer.handleTimeUpdate({ currentTime, duration: 100, playing });
+
+        report(1, true);
+        jest.advanceTimersByTime(6000);
+        report(7, true);
+        expect(save).toHaveBeenCalledTimes(1);
+
+        report(7.2, false);
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(save).toHaveBeenLastCalledWith(
+            'playlist-1',
+            expect.objectContaining({ positionSeconds: 7 })
+        );
+
+        // Moved about in pause: once a second at most, like a held arrow key.
+        jest.advanceTimersByTime(250);
+        report(8, false);
+        expect(save).toHaveBeenCalledTimes(2);
+    });
+
     it('reset makes the next update write immediately', () => {
         jest.useFakeTimers();
         const { writer, save } = setup();

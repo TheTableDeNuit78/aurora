@@ -239,14 +239,27 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
         return home.componentInstance.row;
     }
 
-    it('shows a card a film and one a series, the last watched or added first, each to its sheet', async () => {
-        // Its code did not come: asked again with the PC's films.
+    // Its code did not come: asked again with the PC's films. Once it came it
+    // is kept, for every test after it: seen here, before them all, whatever
+    // their order (the night's is drawn at random).
+    beforeAll(async () => {
+        jest.useFakeTimers();
         mockPcGone = true;
         const row = cards();
         await jest.advanceTimersByTimeAsync(14_999);
         expect(load).not.toHaveBeenCalled();
         mockPcGone = false;
         await jest.advanceTimersByTimeAsync(1);
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(row()).toEqual([]);
+        home.destroy();
+        TestBed.resetTestingModule();
+        jest.useRealTimers();
+    });
+
+    it('shows a card a film and one a series, the last watched or added first, each to its sheet', async () => {
+        const row = cards();
+        await jest.advanceTimersByTimeAsync(0);
         expect(load).toHaveBeenCalledTimes(1);
         expect(row()).toEqual([]);
 

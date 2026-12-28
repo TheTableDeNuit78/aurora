@@ -199,6 +199,38 @@ async function openBlackHarbor(
     return playlistId;
 }
 
+/** What the sheet's glides left behind, collected now. */
+async function collectGarbage(page: Page): Promise<void> {
+    const session = await page.context().newCDPSession(page);
+    await session.send('HeapProfiler.collectGarbage');
+    await session.detach();
+}
+
+/**
+ * The parts of the sheet's head left hidden once it is back. A part lost to
+ * its glide shows first: read after the head has opened (300 ms) and glided
+ * (200 ms), never before.
+ */
+const hiddenParts = (page: Page) =>
+    page.evaluate(async () => {
+        await new Promise((done) => setTimeout(done, 900));
+        const sheet = document.querySelector('.shell__hero');
+        const parts = Array.from(
+            sheet?.querySelectorAll('.details > *, .poster') ?? []
+        );
+        if (!sheet || parts.length === 0) return ['no sheet'];
+        const gliding = sheet
+            .getAnimations({ subtree: true })
+            .some(
+                ({ id, playState }) =>
+                    id === 'aurora-head-glide' && playState === 'running'
+            );
+        if (gliding) return ['still gliding'];
+        return parts
+            .filter((part) => getComputedStyle(part).visibility === 'hidden')
+            .map((part) => part.className);
+    });
+
 /** « Continue » pressed on its sheet. */
 async function resumeBlackHarbor(page: Page): Promise<void> {
     const primary = page.locator('[data-testid="vod-primary-action"]');
@@ -294,6 +326,10 @@ test.describe('Aurora: a film its server serves without Range', () => {
             ).toBeGreaterThanOrEqual(before);
 
             // Watched from its start, not from 1:00: the 1:00 stays saved.
+            // 26 Dec 2026: the sheet came back at times without its buttons
+            // nor its credits. Chromium lost them once the glides played
+            // under the player were collected: now, so that it is each time.
+            await collectGarbage(page);
             await page.keyboard.press('Escape');
             await expect(page.locator('app-web-player-view')).toHaveCount(0, {
                 timeout: 20_000,
@@ -303,6 +339,9 @@ test.describe('Aurora: a film its server serves without Range', () => {
                     timeout: 10_000,
                 })
                 .toBe(RESUME_SECONDS);
+            await expect
+                .poll(() => hiddenParts(page), { timeout: 10_000 })
+                .toEqual([]);
 
             // The same film, from a server that serves it in pieces.
             url = pieces.url;

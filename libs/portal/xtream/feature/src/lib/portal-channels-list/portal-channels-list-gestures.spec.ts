@@ -805,7 +805,12 @@ describe('PortalChannelsListComponent — its gestures', () => {
                     qualityOf: (row) => (row.xtream_id === 50 ? 'HD' : null),
                     optionsOf: () => [
                         { row: fourK, quality: '4K', name: null },
-                        { row: hd, quality: 'HD', name: null },
+                        // A copy under the line's very name: the same version.
+                        {
+                            row: { ...hd, xtream_id: 53 },
+                            quality: 'HD',
+                            name: null,
+                        },
                     ],
                     starredOf: <T>() => fourK as unknown as T,
                 })
@@ -831,6 +836,11 @@ describe('PortalChannelsListComponent — its gestures', () => {
             expect(
                 options.map((option) => option.getAttribute('aria-checked'))
             ).toEqual(['false', 'true']);
+            // The channel each one plays, read as the button goes down on it
+            // (`askListAhead`, 5-CHAINE-VERSIONS-DES-L-APPUI-F5).
+            expect(
+                options.map((option) => option.dataset['liveChannel'])
+            ).toEqual(['51', '50']);
             // Only the 4K has a replay: its line of the menu says so.
             expect(
                 options.map((option) =>

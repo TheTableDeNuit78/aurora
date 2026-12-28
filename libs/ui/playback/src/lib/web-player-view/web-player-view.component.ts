@@ -279,7 +279,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         playbackApplicationToken: this.playbackApplicationToken,
         resolvedIsLive: this.resolvedIsLive,
         alternativeSourceCount: () => this.alternativeSources().length,
-        tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
+        liveFormat: this.liveAutoFormat,
         offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
@@ -328,6 +328,7 @@ export class WebPlayerViewComponent implements OnDestroy {
                 // function at each check would be a new input each time.
                 hearTime: (event: PlayerTimeUpdate) =>
                     this.handleTimeUpdate(event, application),
+                playTs: this.recovery.soundUnheard(binding),
             }),
         ];
     });

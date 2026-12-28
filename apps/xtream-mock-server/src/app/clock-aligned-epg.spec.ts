@@ -34,6 +34,8 @@ jest.mock('@faker-js/faker', () => {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const CHANNEL = LIVE_STREAM_ID_BASE;
+/** The first channel of `marketing` (MARKETING_LIVE_STREAM_ID_BASE, marketing.generator.ts). */
+const MARKETING_CHANNEL = 52_000;
 
 /** A local time on 28 Nov 2026 (a day without a clock change). */
 const at = (hour: number, minute = 0, second = 0, day = 28) =>
@@ -272,7 +274,7 @@ describe(`the playback journey's ribbon on the local clock (UTC${OFFSET_MIN >= 0
     });
 });
 
-describe('the journey-live account', () => {
+describe('the guides of the accounts', () => {
     beforeEach(() => resetAll());
     afterEach(() => jest.restoreAllMocks());
 
@@ -316,4 +318,27 @@ describe('the journey-live account', () => {
         );
         expect(onAir(first, at(7, 30)).map(startMs)).toEqual([at(7, 30)]);
     });
+
+    // The photo of Direct (aurora-captures.e2e.ts) showed the next programme
+    // when a half-hour struck between the account's first request and it.
+    it.each(MOMENTS)(
+        "keeps marketing's third programme on air for a quarter of an hour, asked first at %s",
+        (_label, nowMs) => {
+            const clock = jest.spyOn(Date, 'now').mockReturnValue(nowMs);
+            const guide = getEpgListings(
+                'marketing',
+                'marketing',
+                MARKETING_CHANNEL
+            );
+            clock.mockReturnValue(nowMs + 15 * MINUTE - 1);
+            expect(
+                getEpgListings('marketing', 'marketing', MARKETING_CHANNEL)
+            ).toBe(guide);
+
+            const third = [`${MARKETING_CHANNEL}-2`];
+            for (const ms of [nowMs, nowMs + 15 * MINUTE - 1]) {
+                expect(onAir(guide, ms).map(({ id }) => id)).toEqual(third);
+            }
+        }
+    );
 });

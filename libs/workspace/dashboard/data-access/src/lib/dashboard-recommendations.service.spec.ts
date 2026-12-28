@@ -126,6 +126,10 @@ describe('DashboardRecommendationsService', () => {
         tellTmdbTitleChoice({ mediaType: 'movie', title, choice });
     }
 
+    /** The titles on the rail, first to last. */
+    const titlesOf = (rail: DashboardRecommendationsService): string[] =>
+        rail.items().map((item) => item.title);
+
     function createService(
         options: { matchingAvailable?: boolean } = {}
     ): DashboardRecommendationsService {
@@ -145,13 +149,13 @@ describe('DashboardRecommendationsService', () => {
                     provide: CatalogTitleMatchService,
                     useValue: {
                         isAvailable: options.matchingAvailable ?? true,
-                        matchTitles,
+                        lookUpTitles: matchTitles,
                     },
                 },
                 {
                     provide: DashboardDataService,
                     useValue: {
-                        globalRecentVodItems: () => recentVod,
+                        watchedVodItems: () => recentVod,
                         globalRecentItems: () => recentAll,
                         globalFavoriteItems: () => favorites,
                         playlists: () => playlists,
@@ -261,9 +265,7 @@ describe('DashboardRecommendationsService', () => {
         });
         await service.load();
         expect(getDetailsForMatch).toHaveBeenCalledWith('movie', 604);
-        expect(service.items().map((item) => item.title)).toEqual(
-            recTitles.slice(1)
-        );
+        expect(titlesOf(service)).toEqual(recTitles.slice(1));
 
         choose('The Matrix', { mode: 'provider' });
         await service.load();
@@ -277,7 +279,8 @@ describe('DashboardRecommendationsService', () => {
         );
         const service = createService();
 
-        await service.load();
+        // Every seed answered: too few cards is a verdict, not a failure.
+        await expect(service.load()).resolves.toBeUndefined();
         expect(service.items()).toEqual([]);
         expect(service.seedTitles()).toEqual([]);
 
@@ -299,7 +302,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        const titles = service.items().map((item) => item.title);
+        const titles = titlesOf(service);
         expect(titles).not.toContain('Inception');
         expect(titles).not.toContain('Interstellar');
         expect(titles).toContain('Tenet');
@@ -369,7 +372,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).toContain('Kholod');
+        expect(titlesOf(service)).toContain('Kholod');
     });
 
     it('links a known-year recommendation to the year-tagged catalog row', async () => {
@@ -479,9 +482,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).not.toContain(
-            'Inception'
-        );
+        expect(titlesOf(service)).not.toContain('Inception');
 
         // DEFAUT-VITRINE-CHOIX-TMDB-F2: an Xtream row, its film left to the
         // provider, then put right by hand.
@@ -508,9 +509,7 @@ describe('DashboardRecommendationsService', () => {
             TestBed.resetTestingModule();
             const next = createService();
             await next.load();
-            expect(next.items().map((item) => item.title)).toEqual(
-                recTitles.slice(1)
-            );
+            expect(titlesOf(next)).toEqual(recTitles.slice(1));
         }
     });
 
@@ -524,7 +523,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).toContain('Fargo');
+        expect(titlesOf(service)).toContain('Fargo');
     });
 
     it('excludes a watched title stored with a trailing release year', async () => {
@@ -535,9 +534,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).not.toContain(
-            'Inception'
-        );
+        expect(titlesOf(service)).not.toContain('Inception');
     });
 
     it('does not let a year-suffixed title swallow a different film', async () => {
@@ -561,9 +558,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).toContain(
-            'Blade Runner'
-        );
+        expect(titlesOf(service)).toContain('Blade Runner');
     });
 
     it('drops year-incompatible matches', async () => {
@@ -578,9 +573,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).not.toContain(
-            'Inception'
-        );
+        expect(titlesOf(service)).not.toContain('Inception');
     });
 
     it('loads once per seed set and re-seeds when it changes', async () => {
@@ -647,6 +640,29 @@ describe('DashboardRecommendationsService', () => {
             expect(enrichMovie).toHaveBeenCalledWith(
                 expect.objectContaining({ title: 'The Matrix' })
             );
+
+            // The copy never reached the disk, or « Vider » was the phone's:
+            // the history still has them, and the Home page shows none
+            // (5-ESSAI-RECOMMANDATIONS-120-A-DEUX-INSTABLE-F3).
+            TestBed.resetTestingModule();
+            localStorage.clear();
+            recentVod = [
+                matrix,
+                { title: 'Inception', type: 'movie', viewed_at: '2026-11-17' },
+            ];
+            const again = createService();
+            await again.load();
+
+            expect(again.seedTitles()).toEqual(['The Matrix']);
+            expect(again.items()).toHaveLength(recTitles.length - 1);
+            expect(titlesOf(again)).not.toContain('Inception');
+
+            // « Vider » here keeps a copy of what the history still has:
+            // nothing changed for the rail, nothing is looked up again.
+            const lookUps = matchTitles.mock.calls.length;
+            again.keepAsSeeds([matrix]);
+            await again.load();
+            expect(matchTitles).toHaveBeenCalledTimes(lookUps);
         });
 
         it('stay watched: the rail never recommends them, nor one left to its provider, which takes no seed its place', async () => {
@@ -665,7 +681,7 @@ describe('DashboardRecommendationsService', () => {
 
             await service.load();
 
-            const titles = service.items().map((item) => item.title);
+            const titles = titlesOf(service);
             expect(titles).not.toContain('Inception');
             expect(titles).not.toContain('Tenet');
             expect(titles).toContain('Interstellar');
@@ -829,16 +845,12 @@ describe('DashboardRecommendationsService', () => {
         const service = createService();
 
         await service.load();
-        expect(service.items().map((item) => item.title)).toContain(
-            'Inception'
-        );
+        expect(titlesOf(service)).toContain('Inception');
 
         favorites = [{ title: 'Inception', type: 'movie' }];
         await service.load();
 
-        expect(service.items().map((item) => item.title)).not.toContain(
-            'Inception'
-        );
+        expect(titlesOf(service)).not.toContain('Inception');
     });
 
     it('runs a load queued while another was in flight', async () => {
@@ -851,19 +863,28 @@ describe('DashboardRecommendationsService', () => {
         const first = service.load();
         recentVod = [{ title: 'Heat', type: 'movie' }];
         recentAll = [...recentVod];
-        await service.load(); // dropped by the loading guard — must queue
+        const asked = service.load(); // one runs: it must queue
 
         resolveFirst({
             recommendations: {
                 results: recTitles.map((title, i) => rec(100 + i, title)),
             },
         });
-        await first; // resolves only after the queued re-run completes
+        // Both resolve only after the queued re-run completes.
+        await Promise.all([first, asked]);
 
         expect(enrichMovie).toHaveBeenCalledTimes(2);
         expect(enrichMovie.mock.calls[1][0]).toEqual(
             expect.objectContaining({ title: 'Heat' })
         );
+
+        // The Home left, then opened again while it runs: the page now open
+        // is told that it failed, as the one left is.
+        enrichMovie.mockResolvedValue(null);
+        recentVod = [{ title: 'Alien', type: 'movie' }];
+        await expect(
+            Promise.all([service.load(), service.load()])
+        ).resolves.toEqual(['failed', 'failed']);
     });
 
     it('recovers a previously successful input set after a hidden interlude', async () => {
@@ -915,9 +936,7 @@ describe('DashboardRecommendationsService', () => {
         await service.load();
 
         expect(matchTitles.mock.calls.length).toBeGreaterThan(calls);
-        expect(service.items().map((item) => item.title)).not.toContain(
-            recTitles[0]
-        );
+        expect(titlesOf(service)).not.toContain(recTitles[0]);
         expect(service.items()).toHaveLength(recTitles.length - 1);
 
         // 3.51: the same load, after the phone app kept new lists.
@@ -1042,14 +1061,14 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        const titles = service.items().map((item) => item.title);
+        const titles = titlesOf(service);
         // Matched via its original title, displayed localized
         expect(titles).toContain('Начало');
         // Excluded because its original title was already watched
         expect(titles).not.toContain('Слышь, смотрел?');
     });
 
-    it('keeps the rail when a refresh cannot reach TMDB', async () => {
+    it('keeps the rail when a refresh cannot reach TMDB or read the library, and says it failed', async () => {
         const service = createService();
 
         await service.load();
@@ -1059,25 +1078,34 @@ describe('DashboardRecommendationsService', () => {
         // that there is nothing to recommend.
         recentVod = [{ title: 'Heat', type: 'movie' }];
         recentAll = [...recentVod];
-        enrichMovie.mockResolvedValue(null);
-        await service.load();
-
+        enrichMovie.mockResolvedValueOnce(null);
+        await expect(service.load()).resolves.toBe('failed');
         expect(service.items()).toHaveLength(recTitles.length);
+
+        // Nor is a library that could not be read: before, it emptied the
+        // rail until the next visit to the Home.
+        matchTitles.mockResolvedValueOnce(null);
+        const retry = service.load(true);
+        expect(service.loading()).toBe(false);
+        await expect(retry).resolves.toBe('failed');
+        expect(service.items()).toHaveLength(recTitles.length);
+        expect(service.seedTitles()).toEqual(['The Matrix']);
+
+        await expect(service.load(true)).resolves.toBeUndefined();
+        expect(service.seedTitles()).toEqual(['Heat']);
     });
 
     it('drops a since-favorited card even when the refresh fails', async () => {
         const service = createService();
 
         await service.load();
-        expect(service.items().map((item) => item.title)).toContain(
-            'Inception'
-        );
+        expect(titlesOf(service)).toContain('Inception');
 
         favorites = [{ title: 'Inception', type: 'movie' }];
         enrichMovie.mockResolvedValue(null);
         await service.load();
 
-        const titles = service.items().map((item) => item.title);
+        const titles = titlesOf(service);
         expect(titles).not.toContain('Inception');
         // The rest survive — the failure is not a reason to blank them
         expect(titles).toHaveLength(recTitles.length - 1);
@@ -1185,7 +1213,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).toContain('Godzilla');
+        expect(titlesOf(service)).toContain('Godzilla');
     });
 
     it('ignores a release date the TMDB merge supplied when excluding', async () => {
@@ -1222,9 +1250,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).not.toContain(
-            'Quarry Lights'
-        );
+        expect(titlesOf(service)).not.toContain('Quarry Lights');
     });
 
     it('excludes a watched title whose name ends in a year', async () => {
@@ -1249,9 +1275,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).not.toContain(
-            'Blade Runner 2049'
-        );
+        expect(titlesOf(service)).not.toContain('Blade Runner 2049');
     });
 
     it('drops a card whose playlist was deleted while offline', async () => {
@@ -1317,7 +1341,7 @@ describe('DashboardRecommendationsService', () => {
         );
         const service = createService();
         await service.load();
-        const titles = () => service.items().map((item) => item.title);
+        const titles = () => titlesOf(service);
         expect(titles()).toEqual(recTitles);
 
         hidden.set(
@@ -1337,9 +1361,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        expect(service.items().map((item) => item.title)).not.toContain(
-            'Inception'
-        );
+        expect(titlesOf(service)).not.toContain('Inception');
     });
 
     it('retries while any seed is still unresolved', async () => {
@@ -1368,6 +1390,13 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
         expect(enrichMovie.mock.calls.length).toBeGreaterThan(callsAfterFirst);
+
+        // Too few cards without its answer: no verdict, the open Home asks
+        // again.
+        matchTitles.mockImplementationOnce(async (titles: string[]) =>
+            titles.slice(0, 4).map((title) => match(title))
+        );
+        await expect(service.load()).resolves.toBe('failed');
     });
 
     it('retries on the next visit when no seed resolved', async () => {
@@ -1409,7 +1438,7 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
 
-        const titles = service.items().map((item) => item.title);
+        const titles = titlesOf(service);
         expect(titles.filter((title) => title === 'Inception')).toHaveLength(1);
         // Round-robin: the second seed's first unique pick lands before the
         // first seed's tail.

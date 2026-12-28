@@ -60,6 +60,7 @@ interface ExpectedDownloadsComponent {
     readonly categories: () => readonly XtreamCategory[];
     readonly model: () => {
         readonly active: readonly { readonly item: DownloadItem }[];
+        readonly disk: readonly unknown[];
         readonly activeCount: number;
         readonly trackedBytes: number;
     };
@@ -101,7 +102,7 @@ describe('DownloadsComponent', () => {
     let dialogConfigs: ConfirmConfig[];
     let dialogActionListener:
         ((action: { type: string; item: DownloadItem }) => void) | undefined;
-    let dialogClosed: Subject<void>;
+    let dialogClosed: Subject<boolean | undefined>;
     let dialogActionUnsubscribe: jest.Mock;
     let dialogSetInput: jest.Mock;
     let dialogClose: jest.Mock;
@@ -175,7 +176,7 @@ describe('DownloadsComponent', () => {
             navigate: jest.fn(async () => true),
         };
         dialogConfigs = [];
-        dialogClosed = new Subject<void>();
+        dialogClosed = new Subject<boolean | undefined>();
         dialogActionUnsubscribe = jest.fn();
         dialogSetInput = jest.fn();
         dialogClose = jest.fn();
@@ -960,20 +961,24 @@ describe('DownloadsComponent', () => {
     // the list alone — « Retirer » asks to delete it, the row goes with it.
     it('removes a finished file on the disk from the disk, never from the list alone', () => {
         const item = download(8, { status: 'completed' });
+        downloads.set([item, download(9, { status: 'completed' })]);
 
         component.runAction({ type: 'remove', item });
 
         expect(dialogConfigs).toEqual([]);
-        expect(matDialog.open).toHaveBeenCalledTimes(1);
-        expect(matDialog.open).toHaveBeenCalledWith(
-            expect.any(Function),
-            expect.objectContaining({
-                data: expect.objectContaining({
-                    files: [expect.objectContaining({ title: 'Download 8' })],
-                }),
-            })
-        );
+        expect(matDialog.open.mock.calls).toMatchObject([
+            [
+                expect.any(Function),
+                { data: { files: [{ title: 'Download 8' }] } },
+            ],
+        ]);
         expect(downloadsService.removeDownload).not.toHaveBeenCalled();
+
+        // Confirmed, its row is out at once, the disk's answer not yet there
+        // (5-SUR-LE-DISQUE-OTER-101MS-F8); the other one stays.
+        downloadsService.isAvailable.set(false);
+        dialogClosed.next(true);
+        expect(component.model().disk).toHaveLength(1);
     });
 
     it.each(['remove', 'clear'])(
@@ -1228,7 +1233,7 @@ describe('DownloadsComponent', () => {
         downloads.set([]);
         expect(membersInput?.()).toEqual([]);
 
-        dialogClosed.next();
+        dialogClosed.next(undefined);
         expect(dialogActionUnsubscribe).toHaveBeenCalledTimes(1);
     });
 
