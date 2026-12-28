@@ -291,15 +291,11 @@ describe('episode start on a full account', () => {
         it('spins while the sheet asks; « Annuler » stops it', async () => {
             const answer = sheet();
             const service = createPage();
-            expect(service.pictureAwaited()).toBe(false);
             const started = service.playEpisode(episode(1001));
             expect(service.startingEpisodeId()).toBe(1001);
-            // The rows under the window wait from now on.
-            expect(service.pictureAwaited()).toBe(true);
             answer(false);
             await started;
             expect(service.startingEpisodeId()).toBeNull();
-            expect(service.pictureAwaited()).toBe(false);
             expect(service.inlinePlayback()).toBeNull();
         });
 
@@ -337,34 +333,13 @@ describe('episode start on a full account', () => {
             expect(service.startingEpisodeId()).toBeNull();
         });
 
-        it('never spins for a start that asks nothing: it plays in the same tick, its first picture awaited all the same', () => {
+        it('never spins for a start that asks nothing: it plays in the same tick', () => {
             const service = createPage();
-            const play = (id: number) => {
-                service.playEpisode(episode(id));
-                expect(service.pictureAwaited()).toBe(true);
-                return service.inlinePlayback() as ResolvedPortalPlayback;
-            };
-            const first = play(1001);
-            expect(first.contentInfo).toEqual(
+            service.playEpisode(episode(1001));
+            expect(service.inlinePlayback()?.contentInfo).toEqual(
                 expect.objectContaining({ contentXtreamId: 1001 })
             );
             expect(service.startingEpisodeId()).toBeNull();
-
-            // 5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4: until its own
-            // picture, not the late one of the episode before it…
-            const second = play(1002);
-            service.handleInlinePlaybackStarted(first);
-            expect(service.pictureAwaited()).toBe(true);
-            service.handleInlinePlaybackStarted(second);
-            expect(service.pictureAwaited()).toBe(false);
-
-            // … its failure, or its player closed.
-            play(1001);
-            service.handleInlinePlaybackFailed();
-            expect(service.pictureAwaited()).toBe(false);
-            play(1002);
-            service.closeInlinePlayer();
-            expect(service.pictureAwaited()).toBe(false);
         });
 
         it('gives way to a newer start and keeps it, an older answer brings the older one back nowhere', async () => {

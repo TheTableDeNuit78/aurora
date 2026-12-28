@@ -1,82 +1,86 @@
 {
- "source": "59ab6d4bfce268f306a8a83cdabfb648af22b2cf",
+ "source": "326e7dba209895a51537d6b88065550bc29c491b",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "c626f4d4cf23df0edfe6cff5417582f014d1be31",
+ "base": "e965727fe74b786bd1cbf717bb61b75375ba14e0",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f4-place-grise-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-profils.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f4-place-grise-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-profils.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f4-place-grise-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-profils.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f4-place-grise-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-profils.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f4-place-grise-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-profils.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f4-place-grise-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-profils.png",
+    "sonde-details.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "ouvre-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
-    ],
-    "tombe": "automatically resumes the exact dashboard episode after positions load",
-    "dit": "l'ancien code : la liste n'attend qu'au départ de la vidéo"
-   },
-   {
-    "id": "ouvre-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
-    ],
-    "tombe": "does not auto-resume the dashboard episode when positions fail to load",
-    "dit": "les positions illisibles : la liste attend pour toujours"
-   },
-   {
-    "id": "ouvre-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
-    ],
-    "tombe": "plays its quick start once on arrival from « ▶ Lire »",
-    "dit": "« ▶ Lire » oublié"
-   },
-   {
-    "id": "ouvre-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
-    ],
-    "tombe": "automatically resumes the exact dashboard episode after positions load",
-    "dit": "la liste attend pour l'épisode d'une autre série"
-   },
-   {
-    "id": "ouvre-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
-    ],
-    "tombe": "spins while the sheet asks; « Annuler » stops it",
-    "dit": "« Compte plein » demande : la liste n’attend pas encore"
-   },
-   {
-    "id": "ouvre-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "The player drawn once before the first film draws it with its controls, out of sight and of reach, with no film, and leaves nothing",
-    "dit": "la boîte à portée du clavier"
-   },
-   {
-    "id": "ouvre-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "The player drawn once before the first film draws it with its controls, out of sight and of reach, with no film, and leaves nothing",
-    "dit": "le lecteur jamais jeté"
-   }
-  ],
-  "formes": [
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

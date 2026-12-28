@@ -1,6 +1,5 @@
 @for (application of renderedApplications(); track application.token) {
     @if (application.binding; as binding) {
-        @defer (on immediate) {
             @if (channel(); as channel) {
                 <app-html-video-player
                     #player
@@ -38,9 +37,6 @@
                     (nextEpisodeRequested)="nextEpisodeRequested.emit()"
                 />
             }
-        } @placeholder {
-            <div class="web-player-defer-placeholder" aria-hidden="true"></div>
-        }
     }
 }
 
