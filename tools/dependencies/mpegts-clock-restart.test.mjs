@@ -118,15 +118,13 @@ describe('mpegts.js live clock patch', () => {
     const apart = () => Math.abs(out[VIDEO].at(-1) - out[AUDIO].at(-1));
 
     it('is in the source too, for whoever reads the patch', () => {
-        const source = readFileSync(
-            path.join(path.dirname(packagePath), 'src/demux/ts-demuxer.ts'),
-            'utf8'
-        );
         assert.match(
-            source,
+            readFileSync(
+                path.join(path.dirname(packagePath), 'src/demux/ts-demuxer.ts'),
+                'utf8'
+            ),
             /private followClock\(pid: number, dts: number\): number/
         );
-        assert.match(source, /this\.audio_metadata_ = Object\.assign\(/);
     });
 
     it('goes on through a file looped three times, sound and picture together', () => {
@@ -208,139 +206,4 @@ describe('mpegts.js live clock patch', () => {
         demuxer.clock_shift_ = 0;
         assert.equal(demuxer.followClock(VIDEO, 5), 0);
     });
-});
-
-/**
- * A channel's sound may change on its way: a commercial at 44.1 kHz, a
- * programme in mono. The player is given a header for the new one, but
- * mpegts.js 1.8.2 goes on comparing with the very first: a header for every
- * frame as long as the second sound lasts, and none when the first comes back.
- * Heard on 28 Dec 2026, a tone of 1000 Hz back at 919, or half as loud, until
- * the next change. The patch compares with the last sound given.
- */
-describe('mpegts.js patch for a sound that changes on its way', () => {
-    const DESCRIBED = ['aac', 'ac-3', 'ec-3'];
-
-    /**
-     * The demuxer's own comparison and header, cut out of the shipped bundle.
-     * The three descriptions it builds say here what their frame says.
-     */
-    function soundFunctions() {
-        const from = bundle.indexOf(
-            't.prototype.detectAudioMetadataChange=function('
-        );
-        const to = bundle.indexOf(
-            '},t.prototype.dispatchPESPrivateDataDescriptor=',
-            from
-        );
-        assert.ok(from > 0 && to > from, 'the sound functions have moved');
-        const cut = bundle.slice(from, to);
-        const built = [...cut.matchAll(/new ([\w$]+)\(/g)].map(
-            ([, name]) => name
-        );
-        assert.equal(built.length, DESCRIBED.length);
-        return new Function(
-            'r',
-            ...built,
-            `var t=function(){};${cut}};return t.prototype;`
-        )(
-            { default: { v: () => undefined } },
-            ...DESCRIBED.map(
-                (codec) =>
-                    function (frame) {
-                        this.original_codec_mimetype = codec;
-                        this.sampling_rate = frame.sampling_frequency;
-                        this.channel_count = frame.channel_count;
-                    }
-            )
-        );
-    }
-
-    /** One frame of a sound, under the names its codec gives them. */
-    const frameOf = ([codec, rate, channels]) => {
-        const said = {
-            sampling_freq_index: rate,
-            sampling_frequency: rate,
-            sample_rate: rate,
-            channel_config: channels,
-            channel_count: channels,
-            channel_mode: channels,
-        };
-        return codec === 'opus'
-            ? { codec, meta: { codec, ...said } }
-            : { codec, data: { ...said, data: new Uint8Array(8) } };
-    };
-
-    /** The headers given for these frames, each after its frame's place. */
-    const headersOf = (sounds) => {
-        const given = [];
-        const demuxer = Object.assign(Object.create(soundFunctions()), {
-            audio_track_: { id: 2 },
-            media_info_: { isComplete: () => false },
-        });
-        sounds.map(frameOf).forEach((frame, at) => {
-            demuxer.onTrackMetadata = (_kind, header) =>
-                given.push([
-                    at,
-                    header.originalCodec,
-                    header.audioSampleRate,
-                    header.channelCount,
-                ]);
-            // The first one, as each codec's parser does.
-            if (at === 0)
-                demuxer.audio_metadata_ = {
-                    ...(frame.meta ?? frame.data),
-                    codec: frame.codec,
-                };
-            if (at === 0 || demuxer.detectAudioMetadataChange(frame))
-                demuxer.dispatchAudioInitSegment(frame);
-        });
-        assert.equal(
-            demuxer.audio_metadata_.data,
-            undefined,
-            'a piece of the stream is kept in memory'
-        );
-        return given;
-    };
-
-    for (const [first, second] of [
-        [
-            ['aac', 48_000, 2],
-            ['aac', 44_100, 2],
-        ],
-        [
-            ['aac', 48_000, 1],
-            ['aac', 48_000, 2],
-        ],
-        [
-            ['ac-3', 48_000, 6],
-            ['ac-3', 48_000, 2],
-        ],
-        [
-            ['mp3', 44_100, 2],
-            ['mp3', 48_000, 1],
-        ],
-        [
-            ['opus', 48_000, 2],
-            ['opus', 48_000, 6],
-        ],
-        [
-            ['aac', 48_000, 2],
-            ['ec-3', 48_000, 6],
-        ],
-        [
-            ['mp3', 48_000, 2],
-            ['aac', 48_000, 2],
-        ],
-    ])
-        it(`gives one header a change, back to the first sound too: ${first.join(' ')}, then ${second.join(' ')}`, () => {
-            assert.deepEqual(
-                headersOf([first, first, second, second, second, first, first]),
-                [
-                    [0, ...first],
-                    [2, ...second],
-                    [5, ...first],
-                ]
-            );
-        });
 });

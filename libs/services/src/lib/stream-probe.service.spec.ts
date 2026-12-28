@@ -1,6 +1,6 @@
 import { computed, Injector, runInInjectionContext } from '@angular/core';
 import type { StreamProbeHeaders } from '@iptvnator/shared/interfaces';
-import { StreamProbeService, type OpenWhenFree } from './stream-probe.service';
+import { StreamProbeService } from './stream-probe.service';
 
 type ProbeFn = jest.Mock<
     Promise<{
@@ -210,62 +210,6 @@ describe('StreamProbeService', () => {
             expect(result.status).toBe('ok');
         }
     );
-
-    // DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1: the GET opens the film.
-    it.each([
-        ['taken', { status: 'unknown', placeTaken: true }],
-        ['unsaid', { status: 'unknown' }],
-    ] as const)(
-        'opens nothing after a refused HEAD when its account is « %s », and asks again next time',
-        async (refused, answer) => {
-            const url = 'http://x/movie/u/p/6.mp4';
-            const probe = jest.fn(
-                async (_: string, method?: 'GET' | 'HEAD') => ({
-                    status: method === 'GET' ? 206 : 403,
-                    url,
-                })
-            );
-            const service = withBridge(probe as unknown as ProbeFn);
-            const check = (whenFree: OpenWhenFree) =>
-                service.probe(url, 'HEAD', undefined, undefined, whenFree);
-            const gets = () =>
-                probe.mock.calls.filter(([, method]) => method === 'GET')
-                    .length;
-
-            await expect(check(async () => ({ refused }))).resolves.toEqual(
-                answer
-            );
-            expect(gets()).toBe(0);
-            expect(service.openedWithin(60_000, Date.now())).toEqual([]);
-            // Never the 403 of the question for the film's own answer.
-            expect(service.lastAnswer(url)).toBeNull();
-
-            // Free since: opened once, and known as opened by this app before
-            // the guard lets the next one of the account ask.
-            let known: string[] = [];
-            await expect(
-                check(async (open) => {
-                    const opened = await open();
-                    known = service.openedWithin(60_000, Date.now());
-                    return { answer: opened };
-                })
-            ).resolves.toEqual(expect.objectContaining({ status: 'ok' }));
-            expect(gets()).toBe(1);
-            expect(known).toEqual([url]);
-        }
-    );
-
-    it('never asks the guard when the server answers the HEAD', async () => {
-        const whenFree = jest.fn();
-        await withBridge(ok(200)).probe(
-            'http://x/y.mkv',
-            'HEAD',
-            undefined,
-            undefined,
-            whenFree
-        );
-        expect(whenFree).not.toHaveBeenCalled();
-    });
 
     it('does not retry a status that names the resource, not the method', async () => {
         // 404 is about this URL; retrying it with another verb proves nothing.

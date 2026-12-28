@@ -13,7 +13,7 @@ import {
     sourceHealthUnknown,
     sourceHealthType,
     accountHealth,
-    xtreamAccountHealth,
+    resolveXtreamPortalExpiration,
     XtreamPortalStatusResponseLike,
 } from '@iptvnator/shared/interfaces';
 
@@ -88,7 +88,14 @@ export class SourceHealthProbesService {
                                       state: 'inactive',
                                   };
                         }
-                        return xtreamAccountHealth(response.payload);
+                        return accountHealth(
+                            info.status,
+                            resolveXtreamPortalExpiration(response.payload) ??
+                                undefined,
+                            info.auth === true ||
+                                info.auth === 1 ||
+                                info.auth === '1'
+                        );
                     } catch (error) {
                         failure = error;
                     }

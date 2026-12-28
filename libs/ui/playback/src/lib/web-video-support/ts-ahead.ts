@@ -24,33 +24,6 @@ interface TsAsked {
 }
 
 /**
- * The same answer, `read` told of its bytes as mpegts.js takes them, until it
- * answers true: from then on nothing stands between the two.
- */
-function readFirst(
-    answer: Response,
-    read: (bytes: Uint8Array) => boolean
-): Response {
-    const { body } = answer;
-    if (!body) return answer;
-    const usual = body.getReader.bind(
-        body
-    ) as () => ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>;
-    const reads = () => {
-        const reader = usual();
-        const next = reader.read.bind(reader);
-        reader.read = async () => {
-            const taken = await next();
-            if (taken.value && read(taken.value)) reader.read = next;
-            return taken;
-        };
-        return reader;
-    };
-    body.getReader = reads as typeof body.getReader;
-    return answer;
-}
-
-/**
  * 5-EMISSION-PASSEE-DEMARRE-F5: a past programme is a `.ts` stream, which
  * waits for its provider's first bytes. A click is told once the button is
  * released: as a channel's list ({@link HlsListAhead}), the stream is asked as
@@ -67,19 +40,12 @@ export class TsAhead {
     private asked: TsAsked | null = null;
     private timer: ReturnType<typeof setTimeout> | undefined;
 
-    /**
-     * A `.ts` plays: a past programme, or a channel whose list was refused,
-     * which its player says to nobody.
-     */
-    get plays(): boolean {
-        return this.engines.size > 0;
-    }
-
     /** The button is down on the programme at `url`. */
     ask(url: string): void {
         if (!this.lists.playerThere || this.asked?.url === url) return;
-        // Two at once, on an account of one place, were never measured.
-        if (this.plays) return;
+        // Two at once, on an account of one place, were never measured; and a
+        // channel whose list was refused plays its `.ts` without a word.
+        if (this.engines.size) return;
         this.drop();
         const cut = new AbortController();
         const refused = (): null => {
@@ -100,17 +66,12 @@ export class TsAhead {
     /**
      * Loads `engine`, in which mpegts.js asks for `url`: the stream asked
      * already, if any, is its answer. Its own loader has no other door, and
-     * keeps the rest (a cut, a long pause, a jump). `read` is told the bytes
-     * of that stream before mpegts.js, until it answers true.
+     * keeps the rest (a cut, a long pause, a jump).
      */
-    load(
-        url: string,
-        engine: { load(): unknown },
-        read?: (bytes: Uint8Array) => boolean
-    ): void {
+    load(url: string, engine: { load(): unknown }): void {
         this.engines.add(engine);
         const asked = this.take(url);
-        if (!asked && !read) {
+        if (!asked) {
             engine.load();
             return;
         }
@@ -119,19 +80,14 @@ export class TsAhead {
         self.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
             if (taken || input !== url) return usual(input, init);
             taken = true;
-            init?.signal?.addEventListener('abort', () => asked?.cut.abort());
-            const answer = asked
-                ? asked.answer.then((early) => early ?? usual(input, init))
-                : usual(input, init);
-            return read
-                ? answer.then((response) => readFirst(response, read))
-                : answer;
+            init?.signal?.addEventListener('abort', () => asked.cut.abort());
+            return asked.answer.then((answer) => answer ?? usual(input, init));
         };
         try {
             engine.load();
         } finally {
             self.fetch = usual;
-            if (!taken) asked?.cut.abort();
+            if (!taken) asked.cut.abort();
         }
     }
 

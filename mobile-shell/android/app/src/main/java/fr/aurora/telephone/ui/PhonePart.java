@@ -65,6 +65,10 @@ abstract class PhonePart {
     void onStop() {
     }
 
+    /** Aurora has the keys, or something over it took them: a window of ours or of Android's, the lock screen. */
+    void onFocus(boolean on) {
+    }
+
     /** Leaving by Android's Home or the recent apps, just before the app is covered. */
     void onUserLeaveHint() {
     }
@@ -75,6 +79,10 @@ abstract class PhonePart {
 
     /** Turned, resized or split: the page is never reloaded for it. */
     void onConfigurationChanged(Configuration configuration) {
+    }
+
+    /** The phone is hot or short of battery, or no longer ({@link CalmMode}). */
+    void onCalm(boolean on) {
     }
 
     /** The app, already open, is asked for again: its icon, or « Gérer l'espace » ({@code .ui.ManageSpace}). */

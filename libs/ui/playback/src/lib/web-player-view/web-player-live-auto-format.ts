@@ -21,7 +21,6 @@ import {
     rememberSoundlessFilm,
 } from '../html-video-player/html-video-audio-relay-sound';
 import type { ListedSound } from '../html-video-player/html-video-list-sound';
-import { rememberNoPictureFilm } from '../html-video-player/html-video-no-picture';
 
 interface AutoFormatState {
     readonly tried: readonly string[];
@@ -148,18 +147,14 @@ export class WebPlayerLiveAutoFormat {
         return this.remount(true, [...state.tried, ts]);
     }
 
-    /**
-     * The list has a sound, and none that plays, or a picture of an old kind:
-     * its TS, when it has one.
-     */
-    playTs({ relayed, black, oldPicture }: ListedSound): boolean {
+    /** The list has a sound, and none that plays: its TS, when it has one. */
+    playTs({ relayed, black }: ListedSound): boolean {
         const { tried, pending } = this.state();
         const ts = this.readable();
         if (this.destroyed || pending || !ts || tried.includes(ts))
             return false;
         // Its engine then asks the relay at once.
         if (relayed) rememberSoundlessFilm(ts);
-        if (oldPicture) rememberNoPictureFilm(ts);
         return this.remount(true, [...tried, ts], !black);
     }
 

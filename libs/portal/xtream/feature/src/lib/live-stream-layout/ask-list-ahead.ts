@@ -27,12 +27,6 @@ export interface DirectNow {
     readonly failed: (id: number) => boolean;
 }
 
-/** A mouse that stays this long on a channel does not only pass over it. */
-export const LIST_REST_MS = 100;
-
-/** And this near: a hand that trembles is at rest, one that crosses is not. */
-const LIST_REST_PX = 10;
-
 const isKind = (url: string, kind: PlaybackSourceKind): boolean =>
     resolvePlaybackUrlSourceKind(url) === kind;
 
@@ -63,11 +57,6 @@ const isMousePress = (event: PointerEvent): boolean =>
  * channel that plays by its list: two `.ts` streams at once, on an account of
  * one place, were never measured. The one its player took by itself, its list
  * refused, is known there alone.
- *
- * 5-CHAINE-LISTE-DES-LE-SURVOL-F5 (C713 A): the list alone is asked sooner
- * still, once the mouse has rested on a channel ({@link LIST_REST_MS}), one at
- * a time, never as it passes. Hugo's provider took 19 in a row while a channel
- * played by its list, and cut nothing (28 Dec 2026): only then.
  */
 export function askListAhead(direct: DirectNow): XtreamReplayAhead {
     const lists = inject(HlsListAhead);
@@ -96,84 +85,32 @@ export function askListAhead(direct: DirectNow): XtreamReplayAhead {
         const url = urls.constructLiveUrl(now.playlist, id);
         return isKind(url, PlaybackSourceKind.Hls) ? url : null;
     };
-    /** The channel a click there starts; 0 for none. */
-    const channelAt = ({ target }: PointerEvent): number => {
-        if (!(target instanceof Element)) return 0;
+    const pressed = (event: PointerEvent): void => {
+        if (!isMousePress(event) || !(event.target instanceof Element)) return;
         // The row's star, its version and its programme are buttons too; the
         // player's « previous channel » names its own.
-        const button = target.closest('button');
-        if (button?.matches('[data-return-to-live]'))
-            return untracked(direct.channel) ?? 0;
-        if (button && !button.matches('.channel-content, [data-live-channel]'))
-            return 0;
-        const channel = target.closest('[data-live-channel]');
-        return Number(channel?.getAttribute('data-live-channel') ?? 0);
-    };
-    /** Under the mouse, where, and the wait until it has rested there. */
-    let under = 0;
-    let x = 0;
-    let y = 0;
-    let rest: ReturnType<typeof setTimeout> | undefined;
-    const pressed = (event: PointerEvent): void => {
-        if (!isMousePress(event)) return;
-        clearTimeout(rest);
-        const id = channelAt(event);
-        const url = id ? untracked(() => urlOf(id)) : null;
+        const button = event.target.closest('button');
+        const back = button?.matches('[data-return-to-live]');
+        if (
+            button &&
+            !back &&
+            !button.matches('.channel-content, [data-live-channel]')
+        )
+            return;
+        const id = back
+            ? untracked(direct.channel)
+            : event.target
+                  .closest('[data-live-channel]')
+                  ?.getAttribute('data-live-channel');
+        const url = id ? untracked(() => urlOf(Number(id))) : null;
         if (url) lists.ask(url);
     };
-    /** A channel plays by its list: the only one tried with the mouse alone. */
-    const playsByItsList = (): boolean => {
-        const playback = direct.playback();
-        return (
-            !!playback?.isLive &&
-            !streams.plays &&
-            isKind(playback.streamUrl, PlaybackSourceKind.Hls)
-        );
-    };
-    const rested = (event: PointerEvent): void => {
-        // Scrolled, its row may show another channel by now: that one.
-        const id = channelAt(event);
-        const url = id && playsByItsList() ? urlOf(id) : null;
-        if (url) lists.askAtRest(url);
-    };
-    const moved = (event: PointerEvent): void => {
-        const isNear =
-            Math.hypot(event.clientX - x, event.clientY - y) <= LIST_REST_PX;
-        if (isNear && event.type === 'pointermove') return;
-        // Held down, it drags.
-        const isFree = event.pointerType === 'mouse' && event.buttons === 0;
-        const id = isFree ? channelAt(event) : 0;
-        // From a channel's logo to its name.
-        if (isNear && id === under) return;
-        under = id;
-        x = event.clientX;
-        y = event.clientY;
-        clearTimeout(rest);
-        if (id)
-            rest = setTimeout(
-                () => untracked(() => rested(event)),
-                LIST_REST_MS
-            );
-    };
-    const left = (event: PointerEvent): void => {
-        // Out of the window, not on to something else in it.
-        if (event.relatedTarget) return;
-        under = 0;
-        clearTimeout(rest);
-    };
-    zone.runOutsideAngular(() => {
-        page.addEventListener('pointerdown', pressed, { passive: true });
-        page.addEventListener('pointerover', moved, { passive: true });
-        page.addEventListener('pointermove', moved, { passive: true });
-        page.addEventListener('pointerout', left, { passive: true });
-    });
-    inject(DestroyRef).onDestroy(() => {
-        clearTimeout(rest);
-        page.removeEventListener('pointerdown', pressed);
-        page.removeEventListener('pointerover', moved);
-        page.removeEventListener('pointermove', moved);
-        page.removeEventListener('pointerout', left);
-    });
+    zone.runOutsideAngular(() =>
+        page.addEventListener('pointerdown', pressed, { passive: true })
+    );
+    inject(DestroyRef).onDestroy(() =>
+        page.removeEventListener('pointerdown', pressed)
+    );
 
     return (event, program, item) => {
         const now = isMousePress(event) ? untracked(playing) : null;

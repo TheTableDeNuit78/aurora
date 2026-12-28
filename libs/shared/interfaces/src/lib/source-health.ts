@@ -1,11 +1,6 @@
 import { isHostConnectivityFastFailMessage } from './host-connectivity.util';
 import { isStalkerAuthFailureMessage } from './stalker-auth-failure.util';
 import type { PlaylistMeta } from './playlist-meta.type';
-import {
-    resolveXtreamPortalExpiration,
-    resolveXtreamPortalStatus,
-    type XtreamPortalStatusResponseLike,
-} from './xtream-portal.utils';
 
 export type SourceHealthState =
     'unknown' | 'checking' | 'active' | 'inactive' | 'expired' | 'unavailable';
@@ -100,25 +95,6 @@ export function accountHealth(
         };
     }
     return sourceHealthUnknown();
-}
-/**
- * An Xtream account as its provider answers. Accepted, it is active whatever
- * its date: « expired » offers it for deletion. The date is the only word left
- * when the provider neither accepts nor refuses it.
- */
-export function xtreamAccountHealth(
-    response: XtreamPortalStatusResponseLike | null | undefined
-): SourceHealthResult {
-    const info = response?.user_info;
-    const expiration = resolveXtreamPortalExpiration(response) ?? undefined;
-    if (resolveXtreamPortalStatus(response) === 'active') {
-        return { ...accountHealth('active'), expiresAtSeconds: expiration };
-    }
-    return accountHealth(
-        info?.status,
-        expiration,
-        info?.auth === true || info?.auth === 1 || info?.auth === '1'
-    );
 }
 export function sourceHealthError(error: unknown): SourceHealthResult {
     const text = error instanceof Error ? error.message : String(error);

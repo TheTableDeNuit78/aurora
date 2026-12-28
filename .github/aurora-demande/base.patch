@@ -1,207 +1,672 @@
-diff --git a/apps/web-e2e/src/age-ratings.e2e.ts b/apps/web-e2e/src/age-ratings.e2e.ts
-index 274a36506..f332698e4 100644
---- a/apps/web-e2e/src/age-ratings.e2e.ts
-+++ b/apps/web-e2e/src/age-ratings.e2e.ts
-@@ -59,7 +59,7 @@ test('@web @metadata Xtream age classifications: the country kept without TMDB,
-         await expect(ageRating(page)).toHaveText('PG-13 · US');
-         await expect(ageRating(page).getByRole('button')).toHaveAttribute(
-             'aria-label',
--            /^Age classification: PG-13 · US\.(?!.*(Source|TMDB))/
-+            /Source: Provider/
-         );
-         expect(tmdb.requests()).toBe(0);
+diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+index 97a24ebf4..a75a2b74b 100644
+--- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+@@ -517,23 +517,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
+             ],
+             ...catalogue('Films', 'vod'),
+             ...catalogue('Séries', 'series'),
+-            // Seule l'app du téléphone a « Rafraîchir » à droite du titre
+-            // (Hugo, 28 déc. 2026, #3070).
+-            [
+-                'Films dans l’app',
+-                async () => {
+-                    await page.addInitScript(() => {
+-                        Object.assign(window, {
+-                            AuroraPhone: { tell: () => undefined },
+-                        });
+-                    });
+-                    await ouvrir(
+-                        page,
+-                        `${base}/vod`,
+-                        '[data-test-id="catalog-refresh"]'
+-                    );
+-                },
+-            ],
+         ]);
      });
-@@ -109,11 +109,7 @@ test('@web @metadata Xtream age classifications: the country kept without TMDB,
-             const ratingTooltip = page
-                 .locator('.mat-mdc-tooltip-show')
-                 .filter({ hasText: 'Age classification:' });
--            await expect(ratingTooltip).toContainText(
--                'No classification for France'
--            );
--            // No screen names where its data come from (Hugo, #3070).
--            await expect(ratingTooltip).not.toContainText(/Source|TMDB/);
-+            await expect(ratingTooltip).toContainText('Source: TMDB');
-             await button.press('Enter');
-             await expect(ratingTooltip).toBeHidden();
-             if (type === 'vod') {
-diff --git a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-index 3406a626a..b6a50c46f 100644
---- a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-@@ -449,9 +449,8 @@ describe('SettingsTmdbSectionComponent', () => {
-             // No text of the app names where its data come from: neither
-             // JustWatch nor « … (TMDB) » (Hugo, 28 Dec 2026, #3068, #3070).
-             // TMDB stays where its name serves: its key, what is sent to it.
--            // Nor the site a rating or an age comes from (`Source: {{source}}`).
-             expect(raw).not.toMatch(
--                /JustWatch|IMDb|Kinopoisk|Source\s?: ?\{\{|Movie Database|\(TMDB|popularit[éy] TMDB|TMDB popularity|(selon|via|matched by|according to) TMDB/i
-+                /JustWatch|Movie Database|\(TMDB|popularit[éy] TMDB|TMDB popularity|(selon|via|matched by|according to) TMDB/i
-             );
-             // The badge is the TMDB logo picture, whose words textContent
-             // never holds.
+ 
+diff --git a/apps/web-e2e/src/aurora-telephone-films.e2e.ts b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
+index 4567b1794..4b03c3bbd 100644
+--- a/apps/web-e2e/src/aurora-telephone-films.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
+@@ -24,9 +24,6 @@ import {
+ const LANGUE = 'iptvnator:preferred-language';
+ const COMPTE = { username: 'marketing', password: 'marketing' };
+ const TELEPHONE = { width: 390, height: 844 };
+-/** Le nom de chaque carte de la grille. */
+-const TITRES =
+-    'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title';
+ /**
+  * Où la vitrine prend ses 5 titres (pickCatalogHeroSources) : les plus récents
+  * avec une image d'abord, puis ceux que l'Accueil montre déjà (5 au plus) —
+@@ -112,12 +109,6 @@ async function doigtAppuye(page: Page, x: number, y: number): Promise<void> {
+     }
+ }
+ 
+-/** L'image de l'écran, gardée avec l'essai. */
+-async function image(page: Page, nom: string): Promise<void> {
+-    const path = test.info().outputPath(`${nom}.png`);
+-    await page.screenshot({ path, animations: 'disabled' });
+-}
+-
+ /** Le compte ajouté (Films s'ouvre), l'app en français, Films relu. */
+ async function ouvrirFilms(page: Page): Promise<void> {
+     await addXtreamPortal(page, COMPTE);
+@@ -196,43 +187,16 @@ async function servirPlateformes(page: Page): Promise<void> {
+     });
+ }
+ 
+-/** Le bord des lettres : le titre de la vitrine a sa marge en dedans. */
+-async function lettresDe(titre: Locator) {
+-    return titre.evaluate((element) => {
+-        const texte = document.createRange();
+-        texte.selectNodeContents(element);
+-        const { left, right, top, bottom } = texte.getBoundingClientRect();
+-        return { left, right, top, bottom };
+-    });
+-}
+-
+-/** « Rafraîchir » : sur la ligne du titre, à sa droite, au bord du champ. */
+-async function surLaLigneDuTitre(page: Page): Promise<void> {
+-    const bouton = page.getByTestId('catalog-refresh');
+-    await expect(bouton).toBeVisible();
+-    await expect(async () => {
+-        const lettres = await lettresDe(page.locator('h1.catalog-page-title'));
+-        const boite = await bouton.boundingBox();
+-        const champ = await page
+-            .getByTestId('catalog-list-search')
+-            .boundingBox();
+-        if (!boite || !champ) throw new Error('« Rafraîchir » ou le champ');
+-        expect(boite.x - lettres.right).toBeGreaterThanOrEqual(8);
+-        expect(
+-            Math.abs(boite.x + boite.width - (champ.x + champ.width))
+-        ).toBeLessThanOrEqual(1);
+-        expect(
+-            Math.abs(
+-                boite.y + boite.height / 2 - (lettres.top + lettres.bottom) / 2
+-            )
+-        ).toBeLessThanOrEqual(6);
+-    }).toPass({ timeout: 10_000 });
+-}
+-
+ /** La rangée des plateformes : sous le titre, sur son bord gauche, sans le toucher. */
+ async function sousLeTitre(titre: Locator, bouton: Locator): Promise<void> {
+     await expect(async () => {
+-        const lettres = await lettresDe(titre);
++        // Le bord des lettres : le titre de la vitrine a sa marge en dedans.
++        const lettres = await titre.evaluate((element) => {
++            const texte = document.createRange();
++            texte.selectNodeContents(element);
++            const { left, bottom } = texte.getBoundingClientRect();
++            return { left, bottom };
++        });
+         const boite = await bouton.boundingBox();
+         expect(Math.abs((boite?.x ?? -99) - lettres.left)).toBeLessThanOrEqual(
+             2
+@@ -378,9 +342,8 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+             expect(lignes.montres).toBeGreaterThanOrEqual(3);
+             expect(lignes.ecart).toBeLessThanOrEqual(2);
+             expect(lignes.glisse).toBe('auto');
+-            // Pas ici : « Rafraîchir » (la page que sert le PC ne peut rien
+-            // demander ; l'app du téléphone l'a, plus bas), et les tailles des
+-            // affiches.
++            // Inutiles au téléphone : « Rafraîchir » (un compte Xtream ne se
++            // rafraîchit que dans l'app du PC) et les tailles des affiches.
+             await expect(page.getByTestId('catalog-refresh')).toBeHidden();
+             await expect(page.getByTestId('catalog-size-toggle')).toBeHidden();
+ 
+@@ -938,7 +901,9 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+             await allumerTmdb(page, TELEPHONE);
+             await page.goto(series);
+             const tri = page.getByTestId('catalog-sort-pill');
+-            const titres = page.locator(TITRES);
++            const titres = page.locator(
++                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
++            );
+             await expect(pastille).toBeVisible({ timeout: 20_000 });
+             await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+             await importFini(page);
+@@ -1010,13 +975,17 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+                 'Starfall Academy',
+                 'Alley Mask',
+             ]);
+-            await image(page, 'plateformes-vitrine-netflix');
++            await page.screenshot({
++                path: test.info().outputPath('plateformes-vitrine-netflix.png'),
++                animations: 'disabled',
++            });
+         });
+ 
+-        // Hugo, 28 déc. 2026 à 15:28, #3070 : « remet rafraichir dans le tel
+-        // serie et films stp ». Dans l'app, que son petit serveur dit par
+-        // `AuroraPhone`, il demande lui-même les listes au fournisseur.
+-        await test.step('dans l’app, sans PC : « Rafraîchir » à droite du titre, le film neuf arrive sans quitter Films, une liste ratée ne dit jamais « à jour »', async () => {
++        // 4.46 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
++        // mobiles ») : Android ferme l'app quand il veut, le PC ne fait que
++        // cacher sa fenêtre. Relue, la page a la même étape de l'historique que
++        // celle que l'app rouvre, et plus rien d'autre en mémoire.
++        await test.step('l’app rouverte par Android : Films a encore « Non vus » et Netflix', async () => {
+             await page.setViewportSize(TELEPHONE);
+             await page.addInitScript(() => {
+                 Object.assign(window, {
+@@ -1024,94 +993,14 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+                 });
+             });
+             await page.reload();
+-            await page.getByTestId('bottom-tab-movies').tap();
+-            await expect(page).toHaveURL(/\/vod/);
+-            const titres = page.locator(TITRES);
+-            const bouton = page.getByTestId('catalog-refresh');
+-            const message = (dit: string) =>
+-                page.locator('mat-snack-bar-container', { hasText: dit });
+-            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+-            await importFini(page);
+-            await image(page, 'rafraichir-tel-films');
+-            for (const width of [360, TELEPHONE.width]) {
+-                await page.setViewportSize({ ...TELEPHONE, width });
+-                await surLaLigneDuTitre(page);
+-            }
+-
+-            // Un film de plus, premier par sa date et par son nom (le tri choisi
+-            // plus haut est gardé) ; il attend que « Maj… » ait été vu.
+-            const NEUF = 'A Harbor Lantern';
+-            let rate = false;
+-            let repondre: () => void = () => undefined;
+-            const retenue = new Promise<void>((fin) => {
+-                repondre = fin;
+-            });
+-            const lesFilms = async (route: Route) => {
+-                const demande = new URL(route.request().url());
+-                if (demande.searchParams.get('action') !== 'get_vod_streams')
+-                    return route.fallback();
+-                if (rate) return route.abort();
+-                await retenue;
+-                const adresse = new URL(`${MOCK_SERVER}/xtream`);
+-                adresse.search = demande.search;
+-                adresse.searchParams.delete('targetId');
+-                const response = await route.fetch({ url: adresse.toString() });
+-                const json = (await response.json()) as {
+-                    payload: Array<{ added?: string }>;
+-                };
+-                const dernier = Math.max(
+-                    ...json.payload.map((film) => Number(film.added ?? 0))
+-                );
+-                json.payload.push({
+-                    ...json.payload[0],
+-                    ...{ stream_id: 9_000_001, name: NEUF },
+-                    added: String(dernier + 60),
+-                });
+-                return route.fulfill({ response, json });
+-            };
+-            await page.route('**/localhost:3000/xtream**', lesFilms);
+-            const films = page.url();
+-            await bouton.tap();
+-            await expect(bouton).toHaveText(/^\s*Maj…\s*$/);
+-            await expect(bouton).toBeDisabled();
+-            await surLaLigneDuTitre(page);
+-            repondre();
+-            await expect(message('est à jour : 1 nouveau film')).toBeVisible({
+-                timeout: 30_000,
+-            });
+-            await expect(titres.first()).toHaveText(NEUF);
+-            expect(page.url()).toBe(films);
+-            await expect(bouton).toBeEnabled();
+-            await image(page, 'rafraichir-tel-film-neuf');
+-
+-            // Les films ne viennent plus, les chaînes et les séries oui.
+-            rate = true;
+-            await bouton.tap();
+-            await expect(message('une partie des listes')).toBeVisible({
+-                timeout: 30_000,
+-            });
+-            await expect(message('est à jour')).toHaveCount(0);
+-            await expect(titres.first()).toHaveText(NEUF);
+-            await page.unroute('**/localhost:3000/xtream**', lesFilms);
+-
+-            await page.getByTestId('bottom-tab-series').tap();
+-            await expect(page).toHaveURL(/\/series/);
+-            await surLaLigneDuTitre(page);
+-            await expect(bouton).toBeEnabled();
+-            await image(page, 'rafraichir-tel-series');
+-        });
+-
+-        // 4.46 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
+-        // mobiles ») : Android ferme l'app quand il veut, le PC ne fait que
+-        // cacher sa fenêtre. Relue, la page a la même étape de l'historique que
+-        // celle que l'app rouvre, et plus rien d'autre en mémoire.
+-        await test.step('l’app rouverte par Android : Films a encore « Non vus » et Netflix', async () => {
+             await page.getByTestId('bottom-tab-movies').tap();
+             await expect(page).toHaveURL(/\/vod/);
+             const vus = page.getByTestId('catalog-watch-pill');
+             const plateforme = page.getByTestId('catalog-platform-pill');
+             const lignes = page.getByTestId('catalog-choice-row');
+-            const titres = page.locator(TITRES);
++            const titres = page.locator(
++                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
++            );
+             const gardes = ['Quantum Comet', 'Crimson Skylark', 'Nova Relay'];
+             await expect(plateforme).toBeVisible({ timeout: 20_000 });
+             await expect(titres.first()).toBeVisible({ timeout: 20_000 });
 diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index f1adf0b0b..73c7c1dad 100644
+index faf5d6b9a..cdac758da 100644
 --- a/apps/web/src/assets/i18n/en.json
 +++ b/apps/web/src/assets/i18n/en.json
-@@ -1342,7 +1342,8 @@
-         "SERIES_STATUS_PILOT": "Pilot",
-         "EPISODE_RUN_TIME_MINUTES": "{{minutes}} min/ep",
-         "RATING": "Rating",
--        "KINOPOISK_RATING": "Other rating",
-+        "IMDB_RATING": "IMDb rating",
-+        "KINOPOISK_RATING": "Rating Kinopoisk",
-         "RESUME": "Resume",
-         "RESTART": "Start Over",
-         "RESUME_TOOLTIP_INLINE": "Resumes at {{time}} — the player also offers to start from the beginning",
-@@ -1724,7 +1725,7 @@
-             "HIDDEN_FROM_CONTINUE_WATCHING": "Hidden from Continue Watching",
-             "AGE_RATING_UNKNOWN": "Age: no data",
-             "AGE_RATING_PROVIDER": "Provider",
--            "AGE_RATING_DESCRIPTION": "Age classification: {{rating}}.",
-+            "AGE_RATING_DESCRIPTION": "Age classification: {{rating}}. Source: {{source}}.",
-             "AGE_RATING_COUNTRY_FALLBACK": "No classification for {{country}}; showing {{fallback}}.",
-             "AGE_RATING_MULTIPLE": "Classifications differ between releases.",
-             "NEXT_EPISODE": "Next episode: {{code}}, {{day}}",
+@@ -175,7 +175,6 @@
+                 "UPDATED": "{{name}} is up to date.",
+                 "UPDATED_NEW": "{{name}} is up to date: {{titles}}",
+                 "NOT_READ": "{{name}}: a list could not be read. Your catalog is kept as it is; try again later.",
+-                "NOT_READ_PARTLY": "{{name}}: some lists could not be read and stay as they were; the others are updated. Try again later.",
+                 "NOTHING_SELECTED": "{{name}}: no content is selected, so there is nothing to update.",
+                 "IN_PROGRESS": "Refreshing playlist...",
+                 "COLLECTING_DATA": "Collecting favorites and recently viewed...",
 diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 334540afa..37f5d041f 100644
+index f20db69dc..856fb1aba 100644
 --- a/apps/web/src/assets/i18n/fr.json
 +++ b/apps/web/src/assets/i18n/fr.json
-@@ -1342,7 +1342,8 @@
-         "SERIES_STATUS_PILOT": "Pilote",
-         "EPISODE_RUN_TIME_MINUTES": "{{minutes}} min/ép.",
-         "RATING": "Note",
--        "KINOPOISK_RATING": "Autre note",
-+        "IMDB_RATING": "Note IMDb",
-+        "KINOPOISK_RATING": "Note Kinopoisk",
-         "RESUME": "Reprendre",
-         "RESTART": "Recommencer",
-         "RESUME_TOOLTIP_INLINE": "Reprend à {{time}} — le lecteur propose aussi de repartir du début",
-@@ -1724,7 +1725,7 @@
-             "HIDDEN_FROM_CONTINUE_WATCHING": "Masqué de « Reprendre »",
-             "AGE_RATING_UNKNOWN": "Âge : aucune donnée",
-             "AGE_RATING_PROVIDER": "Fournisseur",
--            "AGE_RATING_DESCRIPTION": "Classification par âge : {{rating}}.",
-+            "AGE_RATING_DESCRIPTION": "Classification par âge : {{rating}}. Source : {{source}}.",
-             "AGE_RATING_COUNTRY_FALLBACK": "Aucune classification pour {{country}} ; données affichées : {{fallback}}.",
-             "AGE_RATING_MULTIPLE": "Les classifications diffèrent selon les versions.",
-             "NEXT_EPISODE": "Prochain épisode : {{code}}, {{day}}",
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
-index b1d73ffda..762c04712 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
-@@ -954,7 +954,7 @@
-                          page (#5, 20 Nov 2026). -->
-                         <div
-                             class="rating"
--                            [matTooltip]="'XTREAM.RATING' | translate"
-+                            [matTooltip]="ratingLabelKey(i) | translate"
-                         >
-                             <span
-                                 class="mat-icon notranslate mat-icon-no-color"
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts
-index 629627298..6c742b531 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts
-@@ -116,17 +116,16 @@ describe('GridListComponent', () => {
-         expect(activate).toHaveBeenCalledTimes(2);
-     });
- 
--    // Hugo, 28 Dec 2026 (#3070): a rating never names the site it comes from.
-     it.each([
--        { rating: '7.5', rating_imdb: '8.2' },
--        { rating: '7.5' },
--        { rating: '7.5', rating_imdb: '  ' },
--    ])('labels a rating without naming its source: %j', (item) => {
-+        [{ rating: '7.5', rating_imdb: '8.2' }, 'XTREAM.IMDB_RATING'],
-+        [{ rating: '7.5' }, 'XTREAM.RATING'],
-+        [{ rating: '7.5', rating_imdb: '  ' }, 'XTREAM.RATING'],
-+    ])('labels a rating according to its available source: %j', (item, key) => {
-         fixture.componentRef.setInput('items', [{ name: 'Movie', ...item }]);
-         fixture.detectChanges();
- 
-         const rating = fixture.debugElement.query(By.css('.rating'));
--        expect(rating.injector.get(MatTooltip).message).toBe('XTREAM.RATING');
-+        expect(rating.injector.get(MatTooltip).message).toBe(key);
-     });
- 
-     // #5 (20 Nov 2026): the rating star is a plain span, as the veil chevron
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-index a15c7e84b..a5c17000c 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-@@ -50,7 +50,7 @@ import {
-     gridCardTooltip,
- } from './grid-card-labels';
- import { createGridCardCountries } from './grid-card-countries';
--import { resolveGridRating } from './grid-card-rating';
-+import { formatGridRating, resolveGridRating } from './grid-card-rating';
- import { createGridChannelTiles } from './grid-channel-tiles';
- import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
- import { revealGridCard } from './grid-top-title';
-@@ -418,6 +418,10 @@ export class GridListComponent {
-         return gridCardName(title, labels, badge, rating, this.postersOnly());
-     }
-     protected readonly resolveRating = resolveGridRating;
-+    protected readonly ratingLabelKey = (item: GridListItem): string =>
-+        formatGridRating(item.rating_imdb)
-+            ? 'XTREAM.IMDB_RATING'
-+            : 'XTREAM.RATING';
-     protected readonly resolvePoster = (
-         item: GridListItem
-     ): string | undefined =>
-diff --git a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts
-index 24d143724..36171a2de 100644
---- a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts
-+++ b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts
-@@ -23,7 +23,8 @@ describe('AgeRatingChipComponent', () => {
-                 DETAIL: {
-                     AGE_RATING_UNKNOWN: 'Age: no data',
-                     AGE_RATING_PROVIDER: 'Provider',
--                    AGE_RATING_DESCRIPTION: 'Age classification: {{rating}}.',
-+                    AGE_RATING_DESCRIPTION:
-+                        'Age classification: {{rating}}. Source: {{source}}.',
-                     AGE_RATING_COUNTRY_FALLBACK:
-                         'No classification for {{country}}; showing {{fallback}}.',
-                     AGE_RATING_MULTIPLE:
-@@ -45,10 +46,10 @@ describe('AgeRatingChipComponent', () => {
-         const control = fixture.nativeElement.querySelector(
-             'button'
-         ) as HTMLButtonElement;
--        // Hugo, 28 Dec 2026 (#3070): no screen names where its data come from.
--        expect(control.getAttribute('aria-label')).toBe(
--            'Age classification: PG-13 · US. No classification for FR; showing US.'
-+        expect(control.getAttribute('aria-label')).toContain(
-+            'No classification for FR'
-         );
-+        expect(control.getAttribute('aria-label')).toContain('TMDB');
-         // C107 A (Hugo, 23 Nov 2026): « Âge : aucune donnée » told nothing
-         // and took a place under the title. Nothing known, no chip — and no
-         // empty host left in the row of chips.
-diff --git a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
-index 896384c03..c172472f9 100644
---- a/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
-+++ b/libs/ui/components/src/lib/detail-ui/age-rating-chip.component.ts
-@@ -51,9 +51,14 @@ export class AgeRatingChipComponent {
-     readonly description = computed(() => {
-         const selected = this.selected();
-         if (!selected) return this.label();
-+        const source =
-+            selected.source === 'tmdb'
-+                ? 'TMDB'
-+                : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER');
-         const parts = [
-             this.text('PORTALS.DETAIL.AGE_RATING_DESCRIPTION', {
-                 rating: this.label(),
-+                source,
-             }),
-         ];
-         if (selected.isCountryFallback) {
-@@ -62,7 +67,7 @@ export class AgeRatingChipComponent {
-                     country: this.ratings.countryName(this.ratings.country()),
-                     fallback: selected.countryCode
-                         ? this.ratings.countryName(selected.countryCode)
--                        : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER'),
-+                        : source,
-                 })
-             );
+@@ -175,7 +175,6 @@
+                 "UPDATED": "{{name}} est à jour.",
+                 "UPDATED_NEW": "{{name}} est à jour : {{titles}}",
+                 "NOT_READ": "{{name}} : une liste n'a pas pu être lue. Ton catalogue est gardé tel quel ; réessaie plus tard.",
+-                "NOT_READ_PARTLY": "{{name}} : une partie des listes n'a pas pu être lue et reste comme avant ; les autres sont mises à jour. Réessaie plus tard.",
+                 "NOTHING_SELECTED": "{{name}} : aucun contenu n'est sélectionné, il n'y a rien à mettre à jour.",
+                 "IN_PROGRESS": "Actualisation du compte…",
+                 "COLLECTING_DATA": "Collecte des favoris et des éléments récemment consultés…",
+@@ -901,9 +900,9 @@
+             "RESTART_FROM_START": "Recommencer à 0:00",
+             "RESUME_REFUSED": "Ce film ne peut pas reprendre à {{time}} : son serveur ne permet pas d'avancer. Il part du début.",
+             "JUMPS_REFUSED": "Le serveur de ce film ne permet pas d'avancer.",
+-            "SOUND_UNREAD": "Ton téléphone ne sait pas lire le son de ce film ({{sound}}) : il joue sans son.",
++            "SOUND_UNREAD": "Ton téléphone ne sait pas lire le son de ce film ({{sound}}) : il joue sans son.",
+             "OPEN_ELSEWHERE": "Ouvrir dans un autre lecteur",
+-            "PICTURE_ON_PROCESSOR": "Le processeur de ton téléphone décode cette image, pas sa puce vidéo : plus de batterie.",
++            "PICTURE_ON_PROCESSOR": "Le processeur de ton téléphone décode cette image, pas sa puce vidéo : plus de batterie.",
+             "PAUSE_WATCHING": "Tu regardes",
+             "PAUSE_EPISODE": "Saison {{season}}, épisode {{episode}}",
+             "ENDS_AT": "fini à {{time}}"
+@@ -974,7 +973,7 @@
+             "EXPIRED": {
+                 "TITLE": "Abonnement fini",
+                 "HEADLINE": "Ton abonnement est arrivé à sa fin",
+-                "DESCRIPTION": "Ton fournisseur répond, mais la date de ce compte est passée : il n’enverra plus rien tant que ton abonnement n’est pas renouvelé.",
++                "DESCRIPTION": "Ton fournisseur répond, mais la date de ce compte est passée : il n’enverra plus rien tant que ton abonnement n’est pas renouvelé.",
+                 "RETRY_HINT": "Réessaie une fois ton abonnement renouvelé"
+             },
+             "CLOSED": {
+@@ -986,13 +985,13 @@
+             "FULL": {
+                 "TITLE": "Compte plein",
+                 "HEADLINE": "Plus de place libre sur ton compte pour l’instant",
+-                "DESCRIPTION": "Ton fournisseur refuse cette lecture : quelqu’un regarde déjà ailleurs avec ce compte. Attends que l’autre lecture s’arrête, puis réessaie.",
++                "DESCRIPTION": "Ton fournisseur refuse cette lecture : quelqu’un regarde déjà ailleurs avec ce compte. Attends que l’autre lecture s’arrête, puis réessaie.",
+                 "RETRY_HINT": "Réessaie une fois l’autre lecture arrêtée"
+             },
+             "NETWORK": {
+                 "TITLE": "Ton fournisseur refuse ce réseau",
+                 "HEADLINE": "Ça marchait en Wi-Fi, pas sur ce réseau",
+-                "DESCRIPTION": "Ton abonnement est en règle et une place est libre : c’est ce réseau que ton fournisseur refuse, pas toi. Repasse sur ton Wi-Fi habituel pour regarder.",
++                "DESCRIPTION": "Ton abonnement est en règle et une place est libre : c’est ce réseau que ton fournisseur refuse, pas toi. Repasse sur ton Wi-Fi habituel pour regarder.",
+                 "RETRY_HINT": "Réessaie une fois sur ton Wi-Fi habituel"
+             }
+         },
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+index e27d52ae0..c0ee3f0f6 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+@@ -118,8 +118,6 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+     // arreire plan de la barrede recherche categoris tout ajout srevent il y
+     // a un fond noir »).
+     .category-content-header.catalog-toolbar {
+-        // « Rafraîchir » is placed from it, on the title's line above.
+-        position: relative;
+         gap: 12px;
+         padding: 0 0 16px;
+         background: transparent;
+@@ -164,22 +162,6 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+             @include pill;
          }
+ 
+-        // « Rafraîchir » (Hugo, 28 Dec 2026 at 15:28, #3070: « remet
+-        // rafraichir dans le tel serie et films stp »), at the right of the
+-        // title's line: at the end of this row, full at 360px, it was past
+-        // the screen's edge. Out of the row, nothing moves when it reads
+-        // « Maj… ». Not shown where a press does nothing: the page a PC
+-        // serves (`WorkspaceShellHeaderService.canRefreshPlaylist`).
+-        [data-test-id='catalog-refresh'] {
+-            position: absolute;
+-            right: 0;
+-            bottom: 100%;
+-
+-            &:disabled:not(.is-busy) {
+-                display: none;
+-            }
+-        }
+-
+         // The sort and the watch status as the mock's `.pastille.menu`
+         // (`films.html:34, 191-192`): an icon, the value, a dim ▾; each
+         // opens its sheet from the bottom (`catalog-phone-sheets.ts`)
+@@ -255,10 +237,13 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         font-weight: 650;
+     }
+ 
+-    // Useless on a phone (Hugo, 7 Dec 2026 at 21:36, #2188): the grid's fixed
++    // Useless on a phone (Hugo, 7 Dec 2026 at 21:36, #2188): an Xtream
++    // account refreshes in the PC app's database only
++    // (`PlaylistRefreshActionService.canRefresh`), and the grid's fixed
+     // columns leave the cover sizes nothing to change. « Catégories » of the
+     // tools too: the column, opened by the pills' « Catégories (N) », keeps
+     // the managing there (its ⚙, workspace-context-panel.component.html).
++    [data-test-id='catalog-refresh'],
+     [data-test-id='catalog-manage-categories'],
+     .catalog-toolbar__sizes {
+         display: none;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
+index 9404382cd..131746e69 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
+@@ -202,25 +202,11 @@ describe('CategoryContentViewComponent — Films on a phone held upright', () =>
+         );
+     });
+ 
+-    // Hugo, 28 Dec 2026 at 15:28, #3070: « remet rafraichir dans le tel serie
+-    // et films stp ». The screen is measured by the e2e, at 390 and 360px.
+-    it('puts Refresh on the title’s line, out of the row; hides it only where it does nothing', () => {
++    it('hides what a phone cannot use: Refresh and the cover sizes', () => {
+         // Sass writes the attribute's value without its quotes.
+-        const refresh =
+-            '.catalog-toolbar__tools [data-test-id=catalog-refresh]';
+-        expect(phone(refresh)).toBe(
+-            'position: absolute; right: 0; bottom: 100%;'
+-        );
+-        expect(phone('.category-content-header.catalog-toolbar')).toContain(
+-            'position: relative;'
+-        );
+-        expect(phone(`${refresh}:disabled:not(.is-busy)`)).toBe(
++        expect(phone('[data-test-id=catalog-refresh]')).toContain(
+             'display: none;'
+         );
+-        expect(phone('[data-test-id=catalog-refresh]')).toBe('');
+-    });
+-
+-    it('hides what a phone cannot use: the cover sizes', () => {
+         expect(phone('.catalog-toolbar__sizes')).toContain('display: none;');
+     });
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
+index deb3b8f1f..4d211467f 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
+@@ -151,16 +151,19 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+         expect(asked()).toEqual([]);
+     });
+ 
+-    it('the open screens read them again once, at once: a film in the small player does not keep his old list under « à jour »', async () => {
++    it('the open screens read them again once, and not under a film', async () => {
++        let closeFilm: () => void = () => undefined;
+         await keepAll();
+-        // What the day's update waits for never comes: the film still plays.
+-        newPage(() => new Promise<void>(() => undefined));
++        newPage(() => new Promise((resolve) => (closeFilm = resolve)));
+         const mine = openCatalog(ACCOUNT);
+         TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
+         for (const type of TYPES) await list(type);
+ 
+         expect(await prepare()).toMatchObject({ whole: true });
+         await settle();
++        expect(mine.reloadCategories).not.toHaveBeenCalled();
++        closeFilm();
++        await settle();
+         expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+         expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
+     });
+@@ -174,12 +177,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+             movie: [],
+             series: rows('series', 1, 2),
+         };
+-        expect(await prepare()).toEqual({
+-            whole: false,
+-            partly: true,
+-            movies: 0,
+-            series: 1,
+-        });
++        expect(await prepare()).toEqual({ whole: false, movies: 0, series: 1 });
+         // One that fails does not stop the next.
+         expect(asked().slice(-3)).toEqual(TYPES);
+         expect(titles(await list('movie'))).toEqual(['movie 1', 'movie 2']);
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index 5bcd123b4..6d4ab63d0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -14,8 +14,6 @@ import { cachedContentIdentity } from './pwa-collection-identity';
+ export interface PreparedLists {
+     /** Each list asked came; else the ones he had stay in its place. */
+     readonly whole: boolean;
+-    /** Not each, yet one at least: his catalog changed all the same. */
+-    readonly partly?: true;
+     /** One came much shorter than the one he keeps (`refuseShorter`). */
+     readonly shorter?: true;
+     /** The titles he had not, as his screens list them; never a channel. */
+@@ -57,13 +55,13 @@ export async function prepareProviderLists(
+         if (before)
+             added[type] = countNew(owner, playlistId, type, lists, before);
+     }
+-    // The open screens read them again once, at once, as the PC does when he
+-    // asks: the day's update waits for a minute without a film, and « à jour »
+-    // would be said over the list he had (#3070).
+-    if (came > 0) owner.reloadOpenCatalogs(playlistId);
++    // The open screens read them again once, and never under a film.
++    if (came > 0)
++        void owner
++            .catalogReloadGate()
++            .then(() => owner.reloadOpenCatalogs(playlistId));
+     return {
+         whole: came === types.length,
+-        ...(came > 0 && came < types.length ? { partly: true } : {}),
+         ...(shorter ? { shorter } : {}),
+         movies: added.movie,
+         series: added.series,
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
+index f1e1c1b23..4eda4e854 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts
+@@ -9,10 +9,6 @@ import {
+     WorkspaceHeaderContextService,
+ } from '@iptvnator/portal/shared/util';
+ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
+-import {
+-    PhonePrepareService,
+-    phonePrepares,
+-} from '../../workspace-sources/phone-prepare.service';
+ import { WorkspaceHeaderSidebarToggle } from './helpers/workspace-shell-constants';
+ import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+ 
+@@ -25,7 +21,6 @@ export class WorkspaceShellHeaderService {
+     private readonly playlistRefreshAction = inject(
+         PlaylistRefreshActionService
+     );
+-    private readonly phonePrepare = inject(PhonePrepareService);
+     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
+ 
+     private readonly languageTick = injectTranslationTick();
+@@ -78,31 +73,13 @@ export class WorkspaceShellHeaderService {
+                 ),
+             };
+         });
+-    /**
+-     * The account the phone app updates itself, without a PC: its
+-     * « Rafraîchir » is « Préparer » of « Comptes » (Hugo, 28 Dec 2026, #3070:
+-     * « remet rafraichir dans le tel serie et films stp »). `null`: the PC's way.
+-     */
+-    private readonly phoneAccount = computed(() => {
+-        const playlist = this.routeState.activePlaylist();
+-        return playlist && phonePrepares(playlist) ? playlist : null;
+-    });
+-    readonly canRefreshPlaylist = computed(() => {
+-        const phone = this.phoneAccount();
+-        return phone
+-            ? !this.phonePrepare.isPreparing(phone._id) &&
+-                  !this.playlistRefreshAction.isBlocked(phone._id)
+-            : this.playlistRefreshAction.canRefresh(
+-                  this.routeState.activePlaylist()
+-              );
+-    });
++    readonly canRefreshPlaylist = computed(() =>
++        this.playlistRefreshAction.canRefresh(this.routeState.activePlaylist())
++    );
+     /** True while a playlist refresh runs (Films' "Refresh" spins). */
+-    readonly isRefreshingPlaylist = computed(() => {
+-        const phone = this.phoneAccount();
+-        return phone
+-            ? this.phonePrepare.isPreparing(phone._id)
+-            : this.playlistRefreshAction.isRefreshing();
+-    });
++    readonly isRefreshingPlaylist = computed(() =>
++        this.playlistRefreshAction.isRefreshing()
++    );
+ 
+     openAddPlaylistDialog(): void {
+         this.workspaceActions.openAddPlaylistDialog();
+@@ -126,8 +103,7 @@ export class WorkspaceShellHeaderService {
+             return;
+         }
+ 
+-        if (this.phoneAccount()) void this.phonePrepare.prepare(playlist);
+-        else this.playlistRefreshAction.refresh(playlist);
++        this.playlistRefreshAction.refresh(playlist);
+     }
+ 
+     private translateText(
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
+index 5ac95d94c..f8a833d65 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
+@@ -25,7 +25,6 @@ import {
+     WorkspaceStartupPreferencesService,
+     WORKSPACE_SHELL_ACTIONS,
+ } from '@iptvnator/workspace/shell/util';
+-import { PhonePrepareService } from '../../workspace-sources/phone-prepare.service';
+ import { AURORA_LOADING_SCREEN_DELAY_MS } from './helpers/aurora-loading-screen';
+ import { WorkspaceShellFacade } from './workspace-shell.facade';
+ import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
+@@ -260,7 +259,6 @@ describe('WorkspaceShellFacade', () => {
+                     provide: PlaylistRefreshActionService,
+                     useValue: {
+                         canRefresh: jest.fn(() => true),
+-                        isBlocked: jest.fn(() => false),
+                         isRefreshing: signal(false),
+                         isWorking: signal(false),
+                         refreshPreparation:
+@@ -336,59 +334,6 @@ describe('WorkspaceShellFacade', () => {
+         refresh.isRefreshing.set(false);
+     });
+ 
+-    // Hugo, 28 Dec 2026 at 15:28, #3070: « remet rafraichir dans le tel serie
+-    // et films stp ». Without a PC, it is « Préparer » of « Comptes » (4.15).
+-    it('in the phone app, asks the provider itself, once, and says it runs', () => {
+-        const phone = globalThis as { AuroraPhone?: unknown };
+-        phone.AuroraPhone = { tell: jest.fn() };
+-        try {
+-            const pc = TestBed.inject(
+-                PlaylistRefreshActionService
+-            ) as unknown as Record<
+-                'canRefresh' | 'isBlocked' | 'refresh',
+-                jest.Mock
+-            >;
+-            // A phone has not the PC's database.
+-            pc.canRefresh.mockReturnValue(false);
+-            const blocked = signal(false);
+-            pc.isBlocked.mockImplementation(() => blocked());
+-            const preparing = signal(false);
+-            const phonePrepare = TestBed.inject(PhonePrepareService);
+-            jest.spyOn(phonePrepare, 'isPreparing').mockImplementation(
+-                (id) => id === 'pl-1' && preparing()
+-            );
+-            const prepare = jest
+-                .spyOn(phonePrepare, 'prepare')
+-                .mockImplementation(async () => preparing.set(true));
+-
+-            expect(facade.canRefreshPlaylist()).toBe(true);
+-            expect(facade.isRefreshingPlaylist()).toBe(false);
+-            facade.refreshCurrentPlaylist();
+-            facade.refreshCurrentPlaylist();
+-            expect(prepare.mock.calls).toEqual([[activePlaylistSignal()]]);
+-            expect(facade.isRefreshingPlaylist()).toBe(true);
+-            expect(facade.canRefreshPlaylist()).toBe(false);
+-            preparing.set(false);
+-            expect(facade.isRefreshingPlaylist()).toBe(false);
+-            expect(facade.canRefreshPlaylist()).toBe(true);
+-
+-            // The account is being deleted, or taken over.
+-            blocked.set(true);
+-            expect(facade.canRefreshPlaylist()).toBe(false);
+-            expect(pc.refresh).not.toHaveBeenCalled();
+-
+-            // A list by its address keeps the way it had.
+-            const m3u = createPlaylistMeta('pl-3', 'Playlist C');
+-            pc.canRefresh.mockReturnValue(true);
+-            activePlaylistSignal.set(m3u);
+-            facade.refreshCurrentPlaylist();
+-            expect(pc.refresh.mock.calls).toEqual([[m3u]]);
+-            expect(prepare).toHaveBeenCalledTimes(1);
+-        } finally {
+-            delete phone.AuroraPhone;
+-        }
+-    });
+-
+     it('exposes the global active download count when supported', () => {
+         downloadsActiveCountSignal.set(3);
+ 
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+index 7b8e2a4c0..5593fbe18 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+@@ -34,9 +34,8 @@ export const phonePrepares = (
+     !!account.serverUrl && phoneApp() !== null && !pcCatalogueUrl(account);
+ 
+ /**
+- * « Préparer » in the phone app (4.15), and « Rafraîchir » of its Films, Séries
+- * and Direct (#3070): the provider's lists asked again at once
+- * (`provider-catalog-now`), then said as on the PC (`sayXtreamUpdated`).
++ * « Préparer » in the phone app (4.15): the provider's lists asked again at
++ * once (`provider-catalog-now`), then said as on the PC (`sayXtreamUpdated`).
+  * It goes on when he leaves the page, which shows it still busy on his return.
+  */
+ @Injectable({ providedIn: 'root' })
+@@ -71,8 +70,6 @@ export class PhonePrepareService {
+                 .get(PwaXtreamDataSource)
+                 .prepareKeptLists(id, types);
+             if (lists?.shorter) this.say('SHRUNK', account, 6000);
+-            // « Gardé tel quel » is said only when no list came (#3070).
+-            else if (lists?.partly) this.say('NOT_READ_PARTLY', account, 8000);
+             else if (!lists?.whole) this.say('NOT_READ', account, 6000);
+             else this.sayUpdated(account, lists.movies, lists.series);
+         } finally {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
+index 9f36b76f1..b70c7eca2 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
+@@ -1298,19 +1298,13 @@ describe('WorkspaceSourcesComponent', () => {
+                     };
+                     const lists = { whole: true, movies: 0, series: 0 };
+                     expect(await press(lists)).toEqual(['UPDATING', 'UPDATED']);
+-                    // « Gardé tel quel » only when no list came (#3070).
+-                    const none = { ...lists, whole: false };
+-                    for (const [missing, words] of [
+-                        [
+-                            { ...none, partly: true, movies: 3 },
+-                            'NOT_READ_PARTLY',
+-                        ],
+-                        [none, 'NOT_READ'],
+-                        [null, 'NOT_READ'],
+-                    ] as const)
++                    for (const missing of [
++                        { ...lists, whole: false, movies: 3 },
++                        null,
++                    ])
+                         expect(await press(missing)).toEqual([
+                             'UPDATING',
+-                            words,
++                            'NOT_READ',
+                         ]);
+                     // Much shorter than his: the words of the PC.
+                     expect(

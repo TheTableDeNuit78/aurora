@@ -33,9 +33,16 @@ import {
  * A film's name must hold its year (94.9 % do): « Heat » alone may be another
  * film. A series or a channel needs none (0.7 % of his series share a name).
  */
-interface NamedTitle {
+export interface NamedTitle {
     readonly xtreamId: number;
     readonly title: string;
+}
+
+/** A list of titles, in memory or in the base: only what is asked is read. */
+export interface NamedTitles {
+    all(): Iterable<NamedTitle>;
+    /** The rows that bear one of these numbers. */
+    numbered(xtreamIds: ReadonlySet<number>): Iterable<NamedTitle>;
 }
 
 export interface ReplacedTitle {
@@ -79,7 +86,7 @@ function hisTitles(
     db: AppDatabase,
     playlistId: string,
     type: CatalogType,
-    kept: readonly NamedTitle[],
+    kept: Pick<NamedTitles, 'numbered'>,
     gone: readonly GoneTitle[]
 ): Map<number, HisTitle> {
     const titles = new Map<number, HisTitle>(
@@ -124,7 +131,10 @@ function hisTitles(
                   .map((row) => row.xtreamId)
     );
     const listed = new Set<number>();
-    for (const { xtreamId, title } of kept) {
+    const asked = new Set([...titles.keys(), ...watched.keys()]);
+    for (const xtreamId of begun) if (xtreamId !== null) asked.add(xtreamId);
+    for (const { xtreamId } of gone) asked.add(xtreamId);
+    for (const { xtreamId, title } of kept.numbered(asked)) {
         listed.add(xtreamId);
         if (
             titles.has(xtreamId) ||
@@ -153,8 +163,8 @@ export function planReplacedTitles(
     db: AppDatabase,
     playlistId: string,
     type: CatalogType,
-    kept: readonly NamedTitle[],
-    incoming: readonly NamedTitle[]
+    kept: Pick<NamedTitles, 'numbered'>,
+    incoming: NamedTitles
 ): ReplacedTitle[] {
     const remembered = readGoneTitles(db, playlistId);
     const others = remembered.filter((title) => title.type !== type);
@@ -169,7 +179,7 @@ export function planReplacedTitles(
 
     const listed = new Map<number, string>();
     const sameName = new Set<number>();
-    for (const { xtreamId, title } of incoming) {
+    for (const { xtreamId, title } of incoming.numbered(new Set(his.keys()))) {
         const mine = his.get(xtreamId);
         if (!mine) continue;
         listed.set(xtreamId, title);
@@ -183,7 +193,7 @@ export function planReplacedTitles(
         if (type !== 'movie' || namesItsYear(title))
             bearers.set(wholeTitleKey(title), new Set());
     if (bearers.size > 0)
-        for (const { xtreamId, title } of incoming)
+        for (const { xtreamId, title } of incoming.all())
             bearers.get(wholeTitleKey(title))?.add(xtreamId);
     // The name each of those numbers had until now, if it was there already.
     const alone = new Set(
@@ -193,8 +203,8 @@ export function planReplacedTitles(
     );
     const before = new Map<number, string>();
     if (alone.size > 0)
-        for (const { xtreamId, title } of kept)
-            if (alone.has(xtreamId)) before.set(xtreamId, wholeTitleKey(title));
+        for (const { xtreamId, title } of kept.numbered(alone))
+            before.set(xtreamId, wholeTitleKey(title));
 
     const replaced: ReplacedTitle[] = [];
     const found: GoneTitle[] = [];

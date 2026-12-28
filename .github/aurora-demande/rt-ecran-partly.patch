@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index 5bcd123..aab4582 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -63,7 +63,6 @@ export async function prepareProviderLists(
+     if (came > 0) owner.reloadOpenCatalogs(playlistId);
+     return {
+         whole: came === types.length,
+-        ...(came > 0 && came < types.length ? { partly: true } : {}),
+         ...(shorter ? { shorter } : {}),
+         movies: added.movie,
+         series: added.series,

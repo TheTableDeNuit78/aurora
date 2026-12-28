@@ -35,6 +35,7 @@ export type CatalogPhoneList = Pick<
     | 'isPaginatedContentLoading'
     | 'hasMore'
     | 'loadMore'
+    | 'platforms'
 >;
 
 /**
@@ -44,7 +45,8 @@ export type CatalogPhoneList = Pick<
  * the place is kept with the history entry; the page that wrote it still has
  * the other, and goes by that one.
  *
- * Xtream only: its list is all in memory, and grows to the same cards at once.
+ * Xtream only: its list is all in memory, and grows to the same cards at once
+ * — a platform's, as TMDB gives its titles.
  * Built in the page's injection context; returns what keeps a new place.
  */
 export function createCatalogPhonePlace(
@@ -66,6 +68,11 @@ export function createCatalogPhonePlace(
             !catalog.isPaginatedContentLoading() &&
             !!catalog.paginatedContent()?.length &&
             list() === place.list;
+        const short = () =>
+            (catalog.paginatedContent()?.length ?? 0) < place.count &&
+            catalog.platforms?.chosen() != null &&
+            catalog.platforms.more() &&
+            !catalog.platforms.appendFailed();
         const stop = () => {
             waiting = false;
             wait.destroy();
@@ -76,11 +83,14 @@ export function createCatalogPhonePlace(
         // Once the list is the right one, a frame later: the page sets its
         // category as it opens, which brings the list back to its first cards.
         const wait = effect(() => {
+            // Read here too: the last titles may come and change nothing.
+            short();
             if (!ready()) return;
             requestAnimationFrame(() => {
                 if (!waiting || !untracked(ready)) return;
-                stop();
                 untracked(() => grow(catalog, place.count));
+                if (untracked(short)) return;
+                stop();
                 requestAnimationFrame(() => restore(place));
             });
         });
