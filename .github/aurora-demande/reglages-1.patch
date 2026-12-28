@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-options.ts b/apps/web/src/app/settings/settings-options.ts
+index dca6474..5f2f4e2 100644
+--- a/apps/web/src/app/settings/settings-options.ts
++++ b/apps/web/src/app/settings/settings-options.ts
+@@ -101,7 +101,7 @@ export function buildSettingsSectionNavItems({
+         'pc-layout': supportsPcLayout,
+         'backup-page': supportsPcLayout || phoneApp() !== null,
+         'phone-app': phoneApp() !== null,
+-        'pc-link': phoneApp() === null,
++        'pc-link': true,
+     };
+     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
+         id: section.id,

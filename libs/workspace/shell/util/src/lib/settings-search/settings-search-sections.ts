@@ -87,6 +87,7 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             navLabelKey: 'SOURCE_SYNC.TITLE',
             phoneNavLabelKey: SETTINGS_SERVER_PHONE_LABEL_KEY,
             icon: 'dns',
+            requires: ['pc-link'],
             group: 'data',
         },
         {

@@ -65,6 +65,7 @@ export class SettingsSearchService {
             'backup-page': !this.phone() || phoneApp() !== null,
             'hover-pointer': !this.fingerPhone(),
             'phone-app': phoneApp() !== null,
+            'pc-link': phoneApp() === null,
         };
     }
 

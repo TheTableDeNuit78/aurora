@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/hosted-audio-relay-bridge.ts b/libs/services/src/lib/hosted-audio-relay-bridge.ts
+index fa0334e..cc4d639 100644
+--- a/libs/services/src/lib/hosted-audio-relay-bridge.ts
++++ b/libs/services/src/lib/hosted-audio-relay-bridge.ts
+@@ -77,7 +77,7 @@ export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
+             redirect: 'error',
+             signal: AbortSignal.timeout(timeoutMs),
+             headers: {
+-                ...(left ? leftPcCode(left) : sourceAuthorization(url)),
++                ...sourceAuthorization(url),
+                 'Content-Type': 'application/json',
+                 'X-IPTVnator-Instance-Id': connection.instanceId,
+             },

@@ -4,17 +4,25 @@ import {
     type AudioRelayOpenPayload,
     type AudioRelayOpenResult,
     type AudioRelaySubtitlesUpdate,
+    type SourceServerConnection,
 } from '@iptvnator/shared/interfaces';
 import {
     assertSourceRequestAllowed,
     sourceAuthorization,
     sourceVerificationRefusal,
 } from './source-sync/source-authorization';
-import { sourceConnection } from './source-sync/source-connection';
+import {
+    assertSourceInstance,
+    leftSourceConnection,
+    readSourceToken,
+    sourceConnection,
+} from './source-sync/source-connection';
 
 /** The same shape as the PC's `window.electron` relay. */
 export interface HostedAudioRelayBridge {
-    openAudioRelay(payload: AudioRelayOpenPayload): Promise<AudioRelayOpenResult>;
+    openAudioRelay(
+        payload: AudioRelayOpenPayload
+    ): Promise<AudioRelayOpenResult>;
     /** C416 A: the film's sound tracks, read by the PC; null when unread. */
     listAudioRelayTracks(
         payload: AudioRelayOpenPayload
@@ -44,6 +52,8 @@ const answers = () => import('./hosted-audio-relay-answers');
  *
  * The film's address carries the provider's credentials: it goes only to the
  * server this device verified (`assertSourceRequestAllowed`), as the sync does.
+ * The mobile app left its PC (4.51), but for this sound until its own player
+ * has it (6.5): that PC says who it is before each film (`assertLeftPc`).
  */
 export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
     if (
@@ -51,7 +61,8 @@ export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
         (window as { electron?: unknown }).electron
     )
         return null;
-    const connection = sourceConnection();
+    const left = leftSourceConnection();
+    const connection = sourceConnection() ?? left;
     if (
         !connection ||
         connection.instanceId.startsWith('pending:') ||
@@ -60,13 +71,13 @@ export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
         return null;
     const base = `${connection.apiUrl}${HOSTED_AUDIO_RELAY_PATH}`;
     const call = (url: string, init: RequestInit, timeoutMs: number) => {
-        assertSourceRequestAllowed(url);
+        if (!left) assertSourceRequestAllowed(url);
         return fetch(url, {
             ...init,
             redirect: 'error',
             signal: AbortSignal.timeout(timeoutMs),
             headers: {
-                ...sourceAuthorization(url),
+                ...(left ? leftPcCode(left) : sourceAuthorization(url)),
                 'Content-Type': 'application/json',
                 'X-IPTVnator-Instance-Id': connection.instanceId,
             },
@@ -79,6 +90,7 @@ export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
             try {
                 // Read first: no relay opens whose answer could not be read.
                 const read = await answers();
+                if (left) await assertLeftPc(left);
                 const response = await call(
                     base,
                     { method: 'POST', body: filmBody(payload) },
@@ -95,6 +107,7 @@ export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
         async listAudioRelayTracks(payload) {
             try {
                 const read = await answers();
+                if (left) await assertLeftPc(left);
                 const response = await call(
                     `${base}/tracks`,
                     { method: 'POST', body: filmBody(payload) },
@@ -130,6 +143,23 @@ export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
             }
         },
     };
+}
+
+/** Another PC at that address never gets a film's: it carries the password. */
+async function assertLeftPc(pc: SourceServerConnection): Promise<void> {
+    const response = await fetch(`${pc.apiUrl}/v1/instance`, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(SHORT_TIMEOUT_MS),
+    });
+    const info: unknown = await response.json();
+    assertSourceInstance(info);
+    if (info.instanceId !== pc.instanceId)
+        throw new Error('SOURCE_SYNC.INSTANCE_CHANGED');
+}
+
+function leftPcCode(pc: SourceServerConnection): Record<string, string> {
+    const code = readSourceToken(pc);
+    return code ? { Authorization: `Bearer ${code}` } : {};
 }
 
 /** The film the PC reads, as the server takes it. */

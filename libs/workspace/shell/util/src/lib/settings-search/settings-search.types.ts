@@ -33,7 +33,9 @@ export type SettingsSearchRequirement =
      */
     | 'hover-pointer'
     /** In the phone app (`phoneApp()`), never in a browser. */
-    | 'phone-app';
+    | 'phone-app'
+    /** Not in the phone app: it goes by no PC (the mobile app, 4.51). */
+    | 'pc-link';
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>

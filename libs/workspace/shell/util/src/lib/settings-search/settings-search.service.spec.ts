@@ -524,18 +524,20 @@ describe('SettingsSearchService', () => {
         const offered = () => {
             TestBed.resetTestingModule();
             const { service } = setup();
+            const sections = service.visibleSections().map(({ id }) => id);
             return {
-                section: service
-                    .visibleSections()
-                    .some(({ id }) => id === 'phone-app'),
+                section: sections.includes('phone-app'),
+                // « Connexion au PC »: the app goes by none (4.51).
+                pc: sections.includes('server'),
                 found: service.search('vlc').map(({ entry }) => entry.id),
             };
         };
-        expect(offered()).toEqual({ section: false, found: [] });
+        expect(offered()).toEqual({ section: false, pc: true, found: [] });
         app.AuroraPhone = { tell: jest.fn() };
         try {
             expect(offered()).toEqual({
                 section: true,
+                pc: false,
                 found: ['phone-other-player', 'phone-player'],
             });
         } finally {

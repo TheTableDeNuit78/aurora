@@ -1,6 +1,5 @@
 import type { Injector, NgZone } from '@angular/core';
 import { NavigationEnd, type Router } from '@angular/router';
-import { oncePhoneRests } from '@iptvnator/services';
 import { filter, take } from 'rxjs';
 import { BLACK_PICTURE } from './black-picture';
 
@@ -167,7 +166,7 @@ export function warmBarPages(
             | 'loadBarPages'
         >
     > = () => import('@iptvnator/portal/xtream/feature'),
-    schedule: (run: () => void) => void = afterPhoneRests
+    schedule?: (run: () => void) => void
 ): void {
     const load = async () => {
         const {
@@ -180,15 +179,8 @@ export function warmBarPages(
         await drawGridAhead(injector);
         keepNewTitlesReady(injector);
     };
+    // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
     warmPlayerChunk(router, load, schedule);
-}
-
-/**
- * The same rest, on a phone neither hot nor short of battery (4.76): for what
- * only saves time at a click, never for what the page would jump without.
- */
-export function afterPhoneRests(run: () => void): void {
-    oncePhoneRests(() => afterSettling(run));
 }
 
 function afterSettling(run: () => void): void {

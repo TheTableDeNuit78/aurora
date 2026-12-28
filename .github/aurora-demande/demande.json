@@ -1,159 +1,281 @@
 {
- "source": "b7e8c1f9fc5ba61ff00b797bc5e79bfe36b5be1c",
+ "source": "c77150efcb9d851bfdb64e07e7c0273edfbf4612",
  "lots": [
   "commit",
-  "freiner.json"
+  "sans-pc.json",
+  "ecran.json"
  ],
  "base": "de9a87d5d983b078f98803c96b43e0f604eb6033",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-reglages-app-sans-pc-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2
+  }
+ ],
+ "fausses": [
+  {
+   "id": "ecran-ancien",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "patch": "ecran-ancien.patch",
+   "nom": "L'ANCIEN CODE : « Connexion au PC » est dans l'app",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 503,
+    "a": 506
+   },
+   "captures": "avant",
+   "images": [
+    "tel-reglages-app-sans-pc-avant.png"
+   ]
+  },
+  {
+   "id": "ecran-partage",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "patch": "ecran-partage.patch",
+   "nom": "LE PARTAGE AVEC LE PC NE S'ARRÊTE JAMAIS",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 506,
+    "a": 511
+   }
+  },
+  {
+   "id": "ecran-demande",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "patch": "ecran-demande.patch",
+   "nom": "L'APP DEMANDE ENCORE À SON PC",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 511,
+    "a": 512
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/services/src/lib/phone-calm.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "apps/web/src/app/early-theme.spec.ts",
+   "apps/web/src/app/forget-muted-titles.spec.ts",
+   "apps/web/src/app/services/activity-consent-state.spec.ts",
+   "apps/web/src/app/services/activity-consent-transition.spec.ts",
+   "apps/web/src/app/services/activity-disable-transition.spec.ts",
+   "apps/web/src/app/services/favorites-opt-out.spec.ts",
+   "apps/web/src/app/services/favorites-runtime-client.spec.ts",
+   "apps/web/src/app/services/favorites-sync-runtime.spec.ts",
+   "apps/web/src/app/services/history-runtime-owner.spec.ts",
+   "apps/web/src/app/services/history-sync-runtime.spec.ts",
+   "apps/web/src/app/settings/settings-options.spec.ts",
+   "apps/web/src/app/settings/settings.component.search.spec.ts",
+   "apps/web/src/pin-base-href.spec.ts",
+   "apps/web/src/qr-pairing.spec.ts",
+   "libs/playback/data-access/src/lib/playback-history-gate.service.spec.ts",
+   "libs/playback/data-access/src/lib/playback-history-source.spec.ts",
+   "libs/portal/stalker/data-access/src/lib/stalker-collection-metadata.service.spec.ts",
+   "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/with-recent-items.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/services/src/lib/hosted-audio-relay-bridge.spec.ts",
+   "libs/services/src/lib/source-sync/source-connection.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "calme-1",
+    "id": "porte-1",
     "specs": [
-     "libs/services/src/lib/phone-calm.spec.ts"
+     "libs/services/src/lib/source-sync/source-connection.spec.ts"
     ],
-    "tombe": "lets what can wait run at once, or once the phone rests, one time",
-    "dit": "le téléphone chaud prépare quand même"
+    "tombe": "leaves the PC in the phone app, and still names what the app keeps",
+    "dit": "la base ne porte plus le nom du PC quitté : l’app s’ouvre vide"
    },
    {
-    "id": "calme-2",
+    "id": "porte-2",
     "specs": [
-     "libs/services/src/lib/phone-calm.spec.ts"
+     "libs/services/src/lib/source-sync/source-connection.spec.ts"
     ],
-    "tombe": "lets what can wait run at once, or once the phone rests, one time",
-    "dit": "ce qui attend repart à chaque sortie du calme"
+    "tombe": "leaves the PC in the phone app, and still names what the app keeps",
+    "dit": "un PC qui n’a jamais répondu nomme la base"
    },
    {
-    "id": "calme-3",
+    "id": "porte-3",
     "specs": [
-     "libs/services/src/lib/phone-calm.spec.ts"
+     "libs/services/src/lib/source-sync/source-connection.spec.ts"
     ],
-    "tombe": "lets what can wait run at once, or once the phone rests, one time",
-    "dit": "un autre mot de l’app passe pour la fin du calme"
+    "tombe": "leaves the PC in the phone app, and still names what the app keeps",
+    "dit": "l’app reste reliée au PC"
    },
    {
-    "id": "pages-1",
+    "id": "favoris-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+     "apps/web/src/app/services/favorites-sync-runtime.spec.ts"
     ],
-    "tombe": "loads and reads nothing ahead while the phone is hot or short of battery",
-    "dit": "les pages de la barre chargées pendant le calme"
+    "tombe": "keeps the shared favorites once the phone app left its PC, and asks it nothing",
+    "dit": "les favoris d’avant la synchro reviennent"
    },
    {
-    "id": "pages-2",
+    "id": "favoris-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+     "apps/web/src/app/services/favorites-sync-runtime.spec.ts"
     ],
-    "tombe": "loads and reads nothing ahead while the phone is hot or short of battery",
-    "dit": "les Nouveautés lues pendant le calme"
+    "tombe": "keeps the shared favorites once the phone app left its PC, and asks it nothing",
+    "dit": "le magasin des favoris ne s’ouvre plus"
    },
    {
-    "id": "pages-3",
+    "id": "historique-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+     "apps/web/src/app/services/history-sync-runtime.spec.ts"
     ],
-    "tombe": "is asked for at rest on the PC and the phone, never on the TV",
-    "dit": "la page de Films dessinée pendant le calme"
+    "tombe": "keeps the shared history once the phone app left its PC, and asks it nothing",
+    "dit": "l’historique d’avant la synchro revient"
    },
    {
-    "id": "coque-1",
+    "id": "historique-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/web/src/app/services/history-sync-runtime.spec.ts"
     ],
-    "tombe": "gets nothing ready on a phone hot or short of battery, but the showcase",
-    "dit": "la vitrine attend aussi : la page de Films sauterait"
+    "tombe": "keeps the shared history once the phone app left its PC, and asks it nothing",
+    "dit": "le magasin de l’historique ne s’ouvre plus"
    },
    {
-    "id": "coque-2",
+    "id": "reprises-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/web/src/app/services/activity-disable-transition.spec.ts"
     ],
-    "tombe": "gets nothing ready on a phone hot or short of battery, but the showcase",
-    "dit": "la préparation des pages part pendant le calme"
+    "tombe": "copies the shared progress on the phone once the app left its PC, and asks it nothing",
+    "dit": "les reprises d’avant la synchro reviennent"
    },
    {
-    "id": "coque-3",
+    "id": "reprises-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/web/src/app/services/activity-disable-transition.spec.ts"
     ],
-    "tombe": "gets nothing ready on a phone hot or short of battery, but the showcase",
-    "dit": "le lecteur chargé pendant le calme"
+    "tombe": "copies the shared progress on the phone once the app left its PC, and asks it nothing",
+    "dit": "les reprises ne s’arrêtent jamais"
    },
    {
-    "id": "titres-1",
+    "id": "son-1",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "libs/services/src/lib/hosted-audio-relay-bridge.spec.ts"
     ],
-    "tombe": "leaves the last list for later on a phone hot or short of battery",
-    "dit": "chaque liste gardée, pas la dernière seule"
+    "tombe": "asks the PC the phone app left for a sound only once it says who it is",
+    "dit": "un autre PC à la même adresse reçoit le mot de passe"
    },
    {
-    "id": "titres-2",
+    "id": "son-2",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "libs/services/src/lib/hosted-audio-relay-bridge.spec.ts"
     ],
-    "tombe": "leaves the last list for later on a phone hot or short of battery",
-    "dit": "les noms des chaînes attendent : Direct s’affiche sans eux"
+    "tombe": "asks the PC the phone app left for a sound only once it says who it is",
+    "dit": "la liste des sons part sans rien demander"
    },
    {
-    "id": "doigt-1",
+    "id": "son-3",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
+     "libs/services/src/lib/hosted-audio-relay-bridge.spec.ts"
     ],
-    "tombe": "asks for a channel on Direct",
-    "dit": "le doigt qui défile demande la place"
+    "tombe": "asks the PC the phone app left for a sound only once it says who it is",
+    "dit": "le PC ne reçoit plus son code"
    },
    {
-    "id": "doigt-2",
+    "id": "quitter-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
+     "apps/web/src/qr-pairing.spec.ts"
     ],
-    "tombe": "asks for a channel on Direct",
-    "dit": "le doigt repris par le défilement compte encore"
+    "tombe": "stops each sync left on, a failed one too, and loads no other",
+    "dit": "une synchro éteinte est chargée quand même"
    },
    {
-    "id": "doigt-3",
+    "id": "quitter-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
+     "apps/web/src/qr-pairing.spec.ts"
     ],
-    "tombe": "asks for a channel on Direct",
-    "dit": "la page fermée demande encore"
+    "tombe": "stops each sync left on, a failed one too, and loads no other",
+    "dit": "une synchro qui rate empêche les suivantes"
    },
    {
-    "id": "doigt-4",
+    "id": "reglages-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
+     "apps/web/src/app/settings/settings-options.spec.ts"
     ],
-    "tombe": "asks for a channel on Direct",
-    "dit": "un clic de souris demande une 2e fois"
+    "tombe": "offers « L’app » in the phone app only (APK-MOBILE.md, 3.16)",
+    "dit": "« Connexion au PC » reste dans l’app"
+   },
+   {
+    "id": "recherche-1",
+    "specs": [
+     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+    ],
+    "tombe": "offers « L’app » in the phone app, never in a browser",
+    "dit": "la recherche mène encore à « Connexion au PC »"
    }
   ],
   "formes": [
-   "libs/services/src/lib/phone-calm.ts",
-   "libs/services/src/lib/phone-calm.spec.ts",
-   "libs/portal/xtream/feature/src/lib/load-bar-pages.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+   "libs/services/src/lib/source-sync/source-connection.ts",
+   "apps/web/src/app/services/favorites-consent.ts",
+   "apps/web/src/app/services/history-consent.ts",
+   "apps/web/src/app/services/activity-consent.ts",
+   "apps/web/src/app/services/favorites-runtime-client.ts",
+   "apps/web/src/app/services/activity-runtime-client.ts",
+   "apps/web/src/app/services/activity-consent-transition.ts",
+   "apps/web/src/app/services/favorites-sync-runtime.ts",
+   "apps/web/src/app/services/history-sync-runtime.ts",
+   "apps/web/src/app/services/source-sync.providers.ts",
+   "apps/web/src/main.ts",
+   "libs/services/src/lib/source-sync/source-pending-restore-key.ts",
+   "libs/services/src/lib/hosted-audio-relay-bridge.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts",
+   "apps/web/src/app/settings/settings-options.ts",
+   "libs/services/src/lib/source-sync/source-connection.spec.ts",
+   "libs/services/src/lib/hosted-audio-relay-bridge.spec.ts",
+   "apps/web/src/app/services/favorites-sync-runtime.spec.ts",
+   "apps/web/src/app/services/history-sync-runtime.spec.ts",
+   "apps/web/src/app/services/activity-disable-transition.spec.ts",
+   "apps/web/src/qr-pairing.spec.ts",
+   "apps/web/src/app/settings/settings-options.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
+   "libs/playback/data-access/src/lib/playback-history-source.spec.ts",
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "libs/playback/data-access/src/lib/playback-history-gate.service.ts",
+   "libs/portal/stalker/data-access/src/lib/stalker-collection-metadata.service.ts",
+   "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/with-recent-items.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-recent-history.ts",
+   "apps/web/src/app/leave-pc.ts"
   ]
  }
 }

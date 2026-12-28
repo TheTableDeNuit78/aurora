@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/hosted-audio-relay-bridge.ts b/libs/services/src/lib/hosted-audio-relay-bridge.ts
+index fa0334e..cb3f736 100644
+--- a/libs/services/src/lib/hosted-audio-relay-bridge.ts
++++ b/libs/services/src/lib/hosted-audio-relay-bridge.ts
+@@ -153,8 +153,6 @@ async function assertLeftPc(pc: SourceServerConnection): Promise<void> {
+     });
+     const info: unknown = await response.json();
+     assertSourceInstance(info);
+-    if (info.instanceId !== pc.instanceId)
+-        throw new Error('SOURCE_SYNC.INSTANCE_CHANGED');
+ }
+ 
+ function leftPcCode(pc: SourceServerConnection): Record<string, string> {

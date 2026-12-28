@@ -101,6 +101,7 @@ export function buildSettingsSectionNavItems({
         'pc-layout': supportsPcLayout,
         'backup-page': supportsPcLayout || phoneApp() !== null,
         'phone-app': phoneApp() !== null,
+        'pc-link': phoneApp() === null,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
         id: section.id,

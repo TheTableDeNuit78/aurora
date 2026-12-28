@@ -353,8 +353,8 @@ test.describe('au téléphone tenu debout', () => {
     test('@telephone relié : « Ton PC », son état et son adresse, puis « Chercher un autre PC » et « Oublier ce PC » (reglages.html:165-177)', async ({
         page,
     }) => {
-        // Se relier, puis oublier : l'app redémarre deux fois.
-        test.setTimeout(90_000);
+        // Se relier, oublier, puis ouvrir l'app : trois redémarrages.
+        test.setTimeout(120_000);
         await fauxPc(page);
         await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
         await page.goto('/workspace/settings/server');
@@ -458,6 +458,57 @@ test.describe('au téléphone tenu debout', () => {
                 () => document.scrollingElement?.scrollWidth ?? 0
             )
         ).toBeLessThanOrEqual(TELEPHONE.width);
+
+        // Relié de nouveau, puis ouvert dans l'app (l'app mobile, 4.51 et
+        // 4.52) : ses Réglages ne proposent plus le PC, elle arrête ce
+        // qu'elle partageait avec lui, et ne lui demande plus rien.
+        const partage = 'iptvnator-server:pc-du-salon:history-consent-v1';
+        await page.evaluate(
+            ({ pc, cle, code }) => {
+                const relie = {
+                    apiUrl: `${pc}/api`,
+                    instanceId: 'pc-du-salon',
+                };
+                localStorage.setItem(
+                    'iptvnator:source-server',
+                    JSON.stringify(relie)
+                );
+                // Son code aussi (tokenKey, source-connection.ts) : sans lui,
+                // une app encore reliée n'ouvrirait que le champ du code.
+                const cles = JSON.stringify([relie.apiUrl, relie.instanceId]);
+                localStorage.setItem(`iptvnator:server-token:${cles}`, code);
+                localStorage.setItem(
+                    cle,
+                    JSON.stringify({
+                        enabled: true,
+                        generation: 'avant',
+                        deviceId: 'telephone',
+                    })
+                );
+            },
+            { pc: PC, cle: partage, code: CODE }
+        );
+        await page.addInitScript(() => {
+            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+        });
+        const demandes: string[] = [];
+        page.on('request', (r) => {
+            if (r.url().startsWith(PC)) demandes.push(r.url());
+        });
+        await page.goto('/workspace/settings/overview');
+        await expect(
+            page.getByTestId('settings-section-phone-app')
+        ).toBeVisible({ timeout: 30_000 });
+        await image(page, 'tel-reglages-app-sans-pc');
+        await expect(page.getByTestId('settings-section-server')).toHaveCount(
+            0
+        );
+        await expect
+            .poll(() =>
+                page.evaluate((cle) => localStorage.getItem(cle), partage)
+            )
+            .toContain('"enabled":false');
+        expect(demandes).toEqual([]);
     });
 
     test("@telephone dans l'app : connecté à sa sauvegarde Firebase depuis la Bienvenue, ses comptes et sa clé TMDB arrivent, sans le PC (l'app mobile, 4.2)", async ({

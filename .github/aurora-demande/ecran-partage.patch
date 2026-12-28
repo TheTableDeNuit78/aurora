@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
+index ca39ccc..38d0f4a 100644
+--- a/apps/web/src/main.ts
++++ b/apps/web/src/main.ts
+@@ -117,7 +117,7 @@ Promise.all([
+         if (pcPage && localStorage.getItem(QR_SYNC_PENDING_KEY))
+             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
+         // The mobile app linked before 4.52: what it shared stays with it.
+-        if (leftSourceConnection())
++        if (!leftSourceConnection())
+             void import('./app/leave-pc').then(({ leavePc }) =>
+                 leavePc(syncLoaders(appRef.injector))
+             );
