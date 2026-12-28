@@ -12,6 +12,7 @@ import {
     timeRanges,
 } from './phone-video.model';
 import { PhoneVideoClock } from './phone-video-clock';
+import * as fromReport from './phone-video-read';
 import type { SubtitleCuePicture } from '../web-video-support/web-video-subtitle-pictures';
 
 /**
@@ -27,19 +28,6 @@ import type { SubtitleCuePicture } from '../web-video-support/web-video-subtitle
  * {@link PhoneVideoReport} after each order and at each change. Nothing hangs
  * on one of them being heard: the next one says everything again.
  */
-
-/** `HTMLMediaElement.readyState`. */
-const HAVE_NOTHING = 0;
-const HAVE_METADATA = 1;
-const HAVE_CURRENT_DATA = 2;
-const HAVE_FUTURE_DATA = 3;
-const HAVE_ENOUGH_DATA = 4;
-
-/** `HTMLMediaElement.networkState`. */
-const NETWORK_EMPTY = 0;
-const NETWORK_IDLE = 1;
-const NETWORK_LOADING = 2;
-const NETWORK_NO_SOURCE = 3;
 
 /** `MediaError.MEDIA_ERR_NETWORK`: its connection was cut. */
 const CUT = 2;
@@ -97,12 +85,19 @@ export class PhoneVideo {
             seeking: { get: () => this.seeking },
             error: { get: () => this.error },
             readyState: { get: () => this.readyState() },
-            networkState: { get: () => this.networkState() },
+            networkState: {
+                get: () =>
+                    fromReport.networkStateOf(
+                        this.film,
+                        !!this.error,
+                        this.opened()
+                    ),
+            },
             videoWidth: { get: () => this.opened()?.width ?? 0 },
             videoHeight: { get: () => this.opened()?.height ?? 0 },
-            buffered: { get: () => this.buffered() },
+            buffered: { get: () => fromReport.bufferedOf(this.opened()) },
             played: { get: () => this.played() },
-            seekable: { get: () => this.seekable() },
+            seekable: { get: () => fromReport.seekableOf(this.opened()) },
             play: { value: () => this.play() },
             pause: { value: () => this.pause() },
             // Its source taken away, as `clearNativeVideoSources` does.
@@ -112,7 +107,9 @@ export class PhoneVideo {
         };
         const { video } = config;
         PLAYED_BY_ANDROID.add(video);
-        NEEDED_BY_ANDROID.set(video, () => this.needed());
+        NEEDED_BY_ANDROID.set(video, () =>
+            fromReport.neededOf(this.opened(), !!config.stopped)
+        );
         for (const [name, descriptor] of Object.entries(this.face)) {
             Object.defineProperty(video, name, {
                 ...descriptor,
@@ -329,7 +326,9 @@ export class PhoneVideo {
             this.paused = false;
             this.ask('play');
             this.sayLater('play');
-            if (this.readyState() < HAVE_FUTURE_DATA) this.sayLater('waiting');
+            if (this.readyState() < fromReport.HAVE_FUTURE_DATA) {
+                this.sayLater('waiting');
+            }
         }
         return played;
     }
@@ -423,52 +422,19 @@ export class PhoneVideo {
         return report ? (report.duration ?? Infinity) : NaN;
     }
 
-    private needed(): number | null {
-        const report = this.opened();
-        // A channel has no end: what came of it, for what is held of it.
-        const seconds = this.config.stopped ? report?.heldTo : report?.duration;
-        if (!report?.bytes || !seconds) return null;
-        return (report.bytes * 8) / 1_000_000 / seconds;
-    }
-
     private ended(): boolean {
         return this.report?.state === 'ended' && !this.seeking && !this.cut;
     }
 
     private readyState(): number {
-        if (!this.opened()) return HAVE_NOTHING;
-        if (this.seeking || !this.told.has('shown')) return HAVE_METADATA;
-        if (this.cut) return HAVE_CURRENT_DATA;
-        const state = this.report?.state;
-        return state === 'ready' || state === 'ended'
-            ? HAVE_ENOUGH_DATA
-            : HAVE_CURRENT_DATA;
-    }
-
-    private networkState(): number {
-        if (!this.film) return NETWORK_EMPTY;
-        if (!this.error) return NETWORK_LOADING;
-        return this.opened() ? NETWORK_IDLE : NETWORK_NO_SOURCE;
-    }
-
-    private buffered(): TimeRanges {
-        const report = this.opened();
-        return report && report.heldTo > report.heldFrom
-            ? timeRanges(report.heldFrom, report.heldTo)
-            : timeRanges(0, null);
+        const shown = !this.seeking && this.told.has('shown');
+        return fromReport.readyStateOf(this.opened(), shown, this.cut);
     }
 
     /** One range, from 0: only its length is read (`secondsPlayed`). */
     private played(): TimeRanges {
         const seconds = this.clock.played();
         return timeRanges(0, seconds > 0 ? seconds : null);
-    }
-
-    /** [0, 0] is Chromium's own word for « nowhere » (`canJumpNowhere`). */
-    private seekable(): TimeRanges {
-        const report = this.opened();
-        if (!report || report.duration === null) return timeRanges(0, null);
-        return timeRanges(0, report.seekable ? report.duration : 0);
     }
 
     private dropPlays(name: 'AbortError' | 'NotSupportedError'): void {

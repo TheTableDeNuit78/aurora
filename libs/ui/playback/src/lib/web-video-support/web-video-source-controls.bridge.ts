@@ -2,10 +2,8 @@ import type {
     PlayerFilmSubtitlesState,
     PlayerTrack,
 } from '../player-controls/player-controls.model';
-import type {
-    WebVideoControlsAdapter,
-    WebVideoTimeline,
-} from '../player-controls/web-video-controls.adapter';
+import type { WebVideoControlsAdapter } from '../player-controls/web-video-controls.adapter';
+import type { WebVideoTimeline } from '../player-controls/web-video-timeline';
 import { pickExternalSubtitleFile } from './web-video-external-subtitles';
 import { WebVideoSubtitleStyle } from './web-video-subtitle-style';
 import {

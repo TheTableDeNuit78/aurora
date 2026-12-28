@@ -1,5 +1,8 @@
 import type { DecodedByteCounters } from './html-video-audio-relay.types';
-import { NEEDED_BY_ANDROID } from '../phone-player/phone-video.model';
+import {
+    NEEDED_BY_ANDROID,
+    PLAYED_BY_ANDROID,
+} from '../phone-player/phone-video.model';
 import { isNoPictureFilm } from './html-video-no-picture';
 
 /**
@@ -136,8 +139,9 @@ export class SlowPlaybackWatch {
             now - this.settledFrom < SETTLED_MS ||
             video.paused ||
             !comesFromInternet(address()) ||
-            // The PC draws its picture again: the slowness may be ours.
-            isNoPictureFilm(address() ?? '')
+            // The PC draws its picture again: the slowness may be ours. The
+            // phone gives that same film to Android, which plays it as it is.
+            (!PLAYED_BY_ANDROID.has(video) && isNoPictureFilm(address() ?? ''))
         ) {
             return;
         }
@@ -164,8 +168,15 @@ export class SlowPlaybackWatch {
         if (!(Math.abs(moved) < NUDGE_SECONDS)) this.onChange();
     };
 
-    /** A pause waits for nothing; what was seen before it still counts. */
-    private readonly onPause = (): void => this.stop();
+    /**
+     * A pause waits for nothing; what was seen before it still counts. Android
+     * may close its film meanwhile (the app left, a long pause): the wait that
+     * follows is then its loading, as after a start.
+     */
+    private readonly onPause = (): void => {
+        if (PLAYED_BY_ANDROID.has(this.config.video)) this.settledFrom = null;
+        this.stop();
+    };
 
     private readonly listeners: ReadonlyArray<readonly [string, () => void]> = [
         ['playing', this.onPlaying],
