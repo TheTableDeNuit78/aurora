@@ -9,6 +9,7 @@ import {
     HLS_LIVE_FIRST_PIECE,
     showFirstPieceAsItComes,
 } from '../web-video-support/hls-live-first-piece';
+import { HlsListAgain } from '../web-video-support/hls-list-again';
 import type { HlsListAhead } from '../web-video-support/hls-list-ahead';
 import {
     HLS_LIVE_HELD,
@@ -81,12 +82,13 @@ export class HtmlVideoHls {
         // What played before by a relay is over first: its ffmpeg holds the
         // account's one place. A list takes none: its pieces alone wait.
         const closing = relayClosing();
+        const list = isLive ? new HlsListAgain(url) : undefined;
         const hls: Hls = this.handover.start({
-            ...(isLive
+            ...(list
                 ? {
                       ...HLS_LIVE_HELD,
                       ...HLS_LIVE_FIRST_PIECE,
-                      pLoader: this.ahead.loader(),
+                      pLoader: list.loader(this.ahead.loader()),
                       fLoader: firstPieceTold((sound) => {
                           if (this.player === hls)
                               this.unheard(hls, url, sound);
@@ -103,6 +105,7 @@ export class HtmlVideoHls {
             onReconnecting: () => this.config.onReconnecting?.(),
             askPlace: this.config.askPlace?.(),
             pausedCut: new PausedCut(this.config),
+            list,
         });
         this.longPause = new LongPause(this.config.video(), () =>
             this.recovery?.rest(LEFT_IN_PAUSE, () =>

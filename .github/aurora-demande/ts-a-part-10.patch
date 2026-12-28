@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index c4a6db91e..e61e9acc4 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -295,7 +295,7 @@ export class HtmlVideoMpegTs {
+             // channel in pause waits for « Lecture ».
+             if (
+                 this.hasShown() &&
+-                (!this.config.isLive() || this.config.paused())
++                this.config.isLive()
+             ) {
+                 const { type, details, info } = CLOSED_FOR_GOOD;
+                 return failed(type, details, info);
