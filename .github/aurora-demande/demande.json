@@ -1,31 +1,44 @@
 {
- "source": "63e1f08bd87fa35d21638d80b1e6dfe8c72389c0",
+ "source": "5ec53133e43910d125a8f463be9ef69b20448ccb",
  "lots": [
   "commit",
-  "xtream-live-channel-recall.spec.ts",
-  "rafale-regarder-e2e.json"
+  "live-start-slow-notice.spec.ts",
+  "mesure-e2e.json"
  ],
- "base": "964889c4ac1f258e15e9b7007e3dada25bf7fb36",
+ "base": "332edb248a710879da77576d2390fbe5000c5124",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-guide-avance.e2e.ts",
    "sorte": "electron",
    "telephone": false,
+   "machine": 1,
    "images": [
-    "rafale-passe.png",
-    "rafale-passe-2.png",
-    "rafale-arrivee.png"
-   ],
-   "machine": 1
+    "guide-avance.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/electron-backend-e2e/src/f3-guide-avance.e2e.ts",
+   "apps/electron-backend-e2e/src/f5-mesures.support.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.directive.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts"
+  ]
  }
 }

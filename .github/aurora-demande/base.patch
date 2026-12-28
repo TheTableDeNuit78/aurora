@@ -1,0 +1,417 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index 26926ef3f..090205daf 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -253,12 +253,7 @@
+         }
+         <!-- 5-GUIDE-ROUVRIR-PLEIN-F5: closed, it leaves the page and stays built. -->
+         <app-epg-guide
+-            *appEpgGuideKept="
+-                guide.isOpen();
+-                for: guide.keptFor();
+-                ready: guide.built();
+-                let shown
+-            "
++            *appEpgGuideKept="guide.isOpen(); for: guide.keptFor(); let shown"
+             class="epg-guide-host"
+             tabindex="-1"
+             [arrival]="guide.arrival()"
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+index 276c9a356..86b01f8e2 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+@@ -359,14 +359,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+         );
+     }
+ 
+-    /**
+-     * The rows a guide built before its first opening waits with. Once: at
+-     * each channel opened in Direct, they would all be worked out again.
+-     */
+-    holdRows(): void {
+-        if (!this.session()) this.scopedRows.set(this.liveRows());
+-    }
+-
+     close(): void {
+         this.session()?.abort();
+         this.schedules.stop();
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+index 4f09045b1..a984ae34e 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+@@ -371,7 +371,8 @@ export function injectXtreamGuideSchedules(
+             window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+         ): EpgProgram[] | undefined {
+             const item = scopedRows().get(id);
+-            if (!item || !memory.isFrom(revision().origin)) return undefined;
++            if (!item || !session() || !memory.isFrom(revision().origin))
++                return undefined;
+             return known(item, window);
+         },
+         open: () => memory.open(),
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
+index b64e92454..280981485 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
+@@ -51,7 +51,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
+         isLive: signal(true),
+         opensOn: signal('7|101'),
+         readAhead: jest.fn(async () => undefined),
+-        holdRows: jest.fn(),
+         open: jest.fn(),
+         close: jest.fn(),
+     };
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+index ab2e660b1..cb3a0366d 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -82,9 +82,6 @@ export class XtreamLiveGuideService {
+             : null
+     );
+ 
+-    /** What the guide opens on is read: it is built, off the page. */
+-    readonly built = signal(false);
+-
+     constructor() {
+         effect((onCleanup) => {
+             const playlistId = this.playlistId();
+@@ -280,47 +277,8 @@ export class XtreamLiveGuideService {
+         effect((onCleanup) => {
+             this.source.opensOn();
+             if (phone() || !this.keptFor() || this.isOpen()) return;
+-            let isDue = true;
+-            const build = () => {
+-                if (!isDue || this.destroyRef.destroyed || this.built()) return;
+-                const f3 = globalThis as unknown as Record<string, unknown>;
+-                const video = document.querySelector('video');
+-                const lost = () =>
+-                    video?.getVideoPlaybackQuality().droppedVideoFrames ?? 0;
+-                const before = lost();
+-                const start = performance.now();
+-                let last = start;
+-                let worst = 0;
+-                const image = () => {
+-                    const now = performance.now();
+-                    worst = Math.max(worst, now - last);
+-                    last = now;
+-                    if (now - start < 800) requestAnimationFrame(image);
+-                    else {
+-                        f3['__f3Pire'] = worst;
+-                        f3['__f3Perdues'] = lost() - before;
+-                    }
+-                };
+-                requestAnimationFrame(image);
+-                if (f3['__f3Temoin']) return;
+-                f3['__f3Bati'] = 1;
+-                this.source.holdRows();
+-                this.built.set(true);
+-            };
+-            const cancel = whenQuiet(
+-                () =>
+-                    void this.source
+-                        .readAhead()
+-                        .catch(() => undefined)
+-                        .then(() => whenIdle(build))
+-            );
+-            onCleanup(() => {
+-                isDue = false;
+-                cancel();
+-            });
+-        });
+-        effect(() => {
+-            if (!this.keptFor()) this.built.set(false);
++            const read = () => this.source.readAhead().catch(() => undefined);
++            onCleanup(whenQuiet(read));
+         });
+     }
+ 
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.directive.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.directive.ts
+index 9787d58ac..3b8bb57ea 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.directive.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.directive.ts
+@@ -21,9 +21,6 @@ interface EpgGuideKeptContext {
+  * Angular, only its elements leave the page: it goes on rendering, or its list
+  * would come back at the wrong place, and it goes with the page it was on.
+  * Kept as long as `for` keeps its value; null, or another, throws it away.
+- *
+- * 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: once `ready`, one never opened yet is built off the
+- * page too, so its first opening only puts it there.
+  */
+ @Directive({ selector: '[appEpgGuideKept]' })
+ export class EpgGuideKeptDirective {
+@@ -31,7 +28,6 @@ export class EpgGuideKeptDirective {
+     readonly owner = input<string | null>(null, {
+         alias: 'appEpgGuideKeptFor',
+     });
+-    readonly ready = input(false, { alias: 'appEpgGuideKeptReady' });
+ 
+     private readonly place = inject(ViewContainerRef);
+     private readonly template =
+@@ -45,8 +41,7 @@ export class EpgGuideKeptDirective {
+         effect(() => {
+             const open = this.open();
+             const owner = this.owner();
+-            const ready = this.ready();
+-            untracked(() => this.follow(open, owner, ready));
++            untracked(() => this.follow(open, owner));
+         });
+     }
+ 
+@@ -57,7 +52,7 @@ export class EpgGuideKeptDirective {
+         return true;
+     }
+ 
+-    private follow(open: boolean, owner: string | null, ready: boolean): void {
++    private follow(open: boolean, owner: string | null): void {
+         const isSameOwner = owner !== null && owner === this.lastOwner;
+         this.lastOwner = owner;
+         if (this.isAway && !isSameOwner) this.throwAway();
+@@ -66,16 +61,7 @@ export class EpgGuideKeptDirective {
+             if (isSameOwner && !this.isUnderAnOverlay())
+                 this.putAway(this.view);
+             else this.throwAway();
+-        } else if (!this.view && ready && owner !== null) this.buildAhead();
+-    }
+-
+-    /** Never drawn: its elements leave the page in the task that makes them. */
+-    private buildAhead(): void {
+-        this.view = this.place.createEmbeddedView(this.template, {
+-            $implicit: false,
+-        });
+-        this.isAway = true;
+-        for (const root of this.roots()) root.remove();
++        }
+     }
+ 
+     private show(): void {
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts
+index 954d74aa2..77d121b60 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts
+@@ -4,7 +4,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { MatDialog } from '@angular/material/dialog';
+ import { By } from '@angular/platform-browser';
+ import { SettingsStore } from '@iptvnator/services';
+-import type { EpgProgram } from '@iptvnator/shared/interfaces';
+ import { TranslateService } from '@ngx-translate/core';
+ import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
+ import { EpgGuideKeptDirective } from './epg-guide-kept.directive';
+@@ -33,7 +32,7 @@ const LIST_HEIGHT_PX = 510;
+     changeDetection: ChangeDetectionStrategy.OnPush,
+     template: `
+         <app-epg-guide
+-            *appEpgGuideKept="open(); for: owner(); ready: ready(); let shown"
++            *appEpgGuideKept="open(); for: owner(); let shown"
+             [shown]="shown"
+             (close)="open.set(false)"
+         />
+@@ -42,7 +41,6 @@ const LIST_HEIGHT_PX = 510;
+ class DirectComponent {
+     readonly open = signal(true);
+     readonly owner = signal<string | null>('account');
+-    readonly ready = signal(false);
+ }
+ 
+ // 5-GUIDE-ROUVRIR-PLEIN-F5: opened again, the guide was built again whole, as
+@@ -51,7 +49,6 @@ describe('EpgGuideKeptDirective', () => {
+     const channels = signal<EpgGuideChannel[]>([]);
+     const activeChannelId = signal<string | null>(null);
+     const activate = jest.fn<void, Parameters<EpgGuideSource['activate']>>();
+-    const known = jest.fn<EpgProgram[] | undefined, [string]>();
+     const loadPrograms = jest.fn(
+         async ({ channels: asked }: { channels: readonly EpgGuideChannel[] }) =>
+             new Map(asked.map(({ id }) => [id, [nowProgram(id)]]))
+@@ -99,7 +96,6 @@ describe('EpgGuideKeptDirective', () => {
+                 .mockImplementation(measured(LIST_WIDTH_PX))
+         );
+         activate.mockReset();
+-        known.mockReset();
+         loadPrograms.mockClear();
+         channels.set(
+             Array.from({ length: 100 }, (_unused, index) =>
+@@ -113,7 +109,6 @@ describe('EpgGuideKeptDirective', () => {
+             scopeId: signal('all'),
+             setScope: jest.fn(),
+             loadPrograms,
+-            knownPrograms: known,
+             loadCoverage: async () => new Set(),
+             activeChannelId,
+             livePlayback: signal(true),
+@@ -350,47 +345,6 @@ describe('EpgGuideKeptDirective', () => {
+         }
+     });
+ 
+-    // 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: its first opening built it whole, at
+-    // the click, while a channel played.
+-    it('is built off the page once ready: its first opening only puts it there', async () => {
+-        direct().owner.set(null);
+-        await close();
+-        await settle(fixture);
+-        expect(guide()).toBeUndefined();
+-        loadPrograms.mockClear();
+-        known.mockImplementation((id) => [nowProgram(id)]);
+-
+-        direct().ready.set(true);
+-        await pastTheImage(fixture);
+-        // Nothing plays: there is no guide to open.
+-        expect(guide()).toBeUndefined();
+-        direct().owner.set('account');
+-        await pastTheImage(fixture);
+-        const built = guide();
+-        const rows = rowsOf(list());
+-        expect(page().querySelector('app-epg-guide')).toBeNull();
+-        expect(rows[0].getAttribute('aria-rowindex')).toBe('58');
+-        expect(built.statusFor('c60')).toBe('loaded');
+-        expect(loadPrograms).not.toHaveBeenCalled();
+-
+-        reopen();
+-        expect(guide()).toBe(built);
+-        // The very rows built before, and none made at the click.
+-        const shown = rowsOf(page());
+-        expect(shown).toHaveLength(10);
+-        expect(shown.every((row) => rows.includes(row))).toBe(true);
+-        expect(list().scrollTop).toBe(57 * 51);
+-        await pastTheImage(fixture);
+-        expect(rowsDrawn(fixture)).toHaveLength(28);
+-        expect(built.view.scrollLeft()).toBe(
+-            guideNowScrollLeft(
+-                LIST_WIDTH_PX,
+-                built.view.nowLeftPx() ?? NaN,
+-                built.channelColumnPx
+-            )
+-        );
+-    });
+-
+     it('is kept for one account, and never under a menu of its own', async () => {
+         const isKept = async (
+             before: () => void,
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+index 2f5bd7097..41e6beb36 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+@@ -9,8 +9,6 @@ type EpgGuideList = Pick<HTMLElement, 'clientHeight' | 'scrollTop'>;
+ /** What the viewport asks for the rows drawn, and says of its list. */
+ export interface EpgGuideRowPrograms {
+     ensureLoaded(channels: readonly EpgGuideChannel[]): void;
+-    /** The rows a closed guide waits with: nothing is asked for them. */
+-    showAtRest(channels: readonly EpgGuideChannel[]): void;
+     readonly knownReading: Pick<EpgGuideKnownReading, 'moved' | 'placed'>;
+ }
+ 
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index a35e2a86d..c1c4c2342 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -179,13 +179,6 @@ export class EpgGuideProgramsService {
+         this.rows.refreshExpiry();
+     }
+ 
+-    /** Closed, its rows are full of what the host already read, no more. */
+-    showAtRest(channels: readonly EpgGuideChannel[]): void {
+-        if (!this.range || !this.isResting) return;
+-        this.visibleRows = new Set(channels.map(({ id }) => id));
+-        this.showKnown(channels, this.range, Date.now());
+-    }
+-
+     /** Request programmes for rows that are idle, discarding obsolete per-stream work. */
+     ensureLoaded(channels: readonly EpgGuideChannel[]): void {
+         const range = this.range;
+@@ -273,7 +266,6 @@ export class EpgGuideProgramsService {
+         channels: readonly EpgGuideChannel[],
+         range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+     ): void {
+-        if (this.isResting) return;
+         const rows = channels.filter(({ id }) => this.visibleRows.has(id));
+         const awaited = rows
+             .map(({ id }) => id)
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+index 75b0d38b8..65d5590f8 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+@@ -132,11 +132,7 @@ function harness(rowCount = 100): Harness {
+         activeRow: () => 40,
+         arrivalRow: () => -1,
+         openingLeftPx: () => null,
+-        programs: {
+-            ensureLoaded,
+-            showAtRest: jest.fn(),
+-            knownReading: { moved, placed },
+-        },
++        programs: { ensureLoaded, knownReading: { moved, placed } },
+         setScrollLeft,
+         setLaneWidth,
+         drawNearRows,
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+index b450cfa1a..e3e7a3f88 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -91,13 +91,6 @@ export class EpgGuideViewportController {
+             if (!viewport) return;
+             untracked(() => {
+                 this.watch(viewport, destroyRef);
+-                if (this.away) {
+-                    // The CDK draws the top rows first: those it opens on.
+-                    this.whenRowsRendered(viewport, destroyRef, () =>
+-                        this.host.afterRender(() => this.drawResting())
+-                    );
+-                    return;
+-                }
+                 this.expectFirstRows(viewport.elementRef.nativeElement);
+                 const held = this.holdNearRows();
+                 this.whenRowsRendered(viewport, destroyRef, () =>
+@@ -183,22 +176,6 @@ export class EpgGuideViewportController {
+         this.drawNearRowsAfterTheImage();
+     }
+ 
+-    /**
+-     * 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: built off the page, before its first
+-     * opening. It never had a size: the window's stands until it comes back.
+-     */
+-    bornAway(): void {
+-        const view = this.host.guideElement().ownerDocument.defaultView;
+-        if (!view) return;
+-        this.away = true;
+-        this.size = view.innerHeight;
+-        this.lanePx = Math.max(
+-            0,
+-            view.innerWidth - this.host.channelColumnPx()
+-        );
+-        this.host.setLaneWidth(this.lanePx);
+-    }
+-
+     /**
+      * 5-GUIDE-ROUVRIR-PLEIN-F5: the guide left the page and stays built. It
+      * waits where it would open, with the rows on screen there and no other:
+@@ -211,7 +188,7 @@ export class EpgGuideViewportController {
+         this.pendingFocus = null;
+         this.nearRowsDue?.();
+         this.nearRowsDue = null;
+-        this.size = this.host.viewport()?.getViewportSize() || this.size;
++        this.size = this.host.viewport()?.getViewportSize() ?? 0;
+         this.expectNow(this.lanePx + this.host.channelColumnPx());
+         // After the render: with another list, the CDK draws from the offset
+         // it reads, which is 0 there. Its buffers stay: changed, they would
+@@ -225,7 +202,6 @@ export class EpgGuideViewportController {
+         if (!this.away || !viewport || !this.size) return;
+         const { range } = guideListAt(this.host, this.openingTop(), this.size);
+         drawGuideRows(viewport, range, this.host.rowHeightPx());
+-        this.host.programs.showAtRest(this.rowsWanted());
+     }
+ 
+     /** Back on the page: its first view, as after a new guide's first rows. */
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+index a8a4fe9e7..8dfcc2519 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -294,11 +294,6 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+ 
+     /** The day it opens on, before its first render asks for programmes. */
+     ngOnInit(): void {
+-        if (!this.shown()) {
+-            // Built before its first opening: nothing is asked for it.
+-            this.programsService.rest();
+-            this.viewportController.bornAway();
+-        }
+         if (this.arrival()) this.openingLeftPx();
+     }
+ 
