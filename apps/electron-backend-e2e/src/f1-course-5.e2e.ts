@@ -1,16 +1,19 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
     appendFileSync,
     cpSync,
+    existsSync,
     mkdirSync,
     readFileSync,
     readdirSync,
     renameSync,
     rmSync,
+    writeFileSync,
 } from 'node:fs';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { basename, join } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import sharp = require('sharp');
 import {
@@ -41,18 +44,40 @@ import {
 // click. The judge (juger.cjs) wants nothing slower in D, and every click
 // slower in L. It reads the numbers of the six machines together; a machine
 // is green when it has made them.
+//
+// With f1-course-avant.json beside it, the race judges A PAIR the PC has
+// already judged: A, the app before the change, takes the place of L; C is the
+// app with the change, D the same files again.
 // ---------------------------------------------------------------------------
 
-type Side = 'C' | 'D' | 'L';
+type Side = 'A' | 'C' | 'D' | 'L';
+/** The files as the app before had them; null: it did not have the file. */
+const BEFORE_FILE = join(__dirname, 'f1-course-avant.json');
+const BEFORE = existsSync(BEFORE_FILE)
+    ? (JSON.parse(readFileSync(BEFORE_FILE, 'utf8')) as {
+          backend: boolean;
+          files: Record<string, string | null>;
+      })
+    : null;
+const THIRD: Side = BEFORE ? 'A' : 'L';
 /** Every order once over the six machines, each then played backwards. */
 const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
 const MACHINE = Number(/-(\d)\.e2e\./.exec(basename(__filename))?.[1] ?? 1);
-const ORDER = ORDERS[(MACHINE - 1) % ORDERS.length].split('') as Side[];
+const ORDER = ORDERS[(MACHINE - 1) % ORDERS.length]
+    .replace('L', THIRD)
+    .split('') as Side[];
 const PASSES: Side[] = [...ORDER, ...[...ORDER].reverse()];
 const LAST_START_MS = 15.5 * 60_000;
 const SLOWER_MS = 40;
 const WEB = join(workspaceRoot, 'dist/apps/web');
 const SIDES = join(workspaceRoot, 'dist/course');
+/** What a side is made of: the page, and the backend when the pair moves it. */
+const BUILT: Record<string, string> = {
+    web: WEB,
+    ...(BEFORE?.backend
+        ? { backend: join(workspaceRoot, 'dist/apps/electron-backend') }
+        : {}),
+};
 const ELECTRON = join(
     workspaceRoot,
     'node_modules/electron/dist',
@@ -195,6 +220,63 @@ async function move(from: string, to: string): Promise<void> {
     }
 }
 
+/** One side's folders put in place, or taken back. */
+async function place(side: Side, inPlace: boolean): Promise<void> {
+    mkdirSync(join(SIDES, side), { recursive: true });
+    for (const [part, folder] of Object.entries(BUILT)) {
+        const kept = join(SIDES, side, part);
+        await (inPlace ? move(kept, folder) : move(folder, kept));
+    }
+}
+
+/** The page in production; the backend as every other test builds it. */
+function buildApp(): void {
+    for (const target of [
+        'web:build:production',
+        ...(BEFORE?.backend
+            ? ['electron-backend:build-worker', 'electron-backend:build-e2e']
+            : []),
+    ])
+        execFileSync(
+            `pnpm nx run ${target} --excludeTaskDependencies --output-style=static`,
+            [],
+            { cwd: workspaceRoot, shell: true, stdio: 'inherit' }
+        );
+}
+
+/** The files of the app before in place; gives back what undoes it. */
+function goBack(files: Record<string, string | null>): () => void {
+    const after = Object.keys(files).map((file) => {
+        const path = join(workspaceRoot, file);
+        return { content: existsSync(path) ? readFileSync(path) : null, path };
+    });
+    for (const [file, content] of Object.entries(files)) {
+        const path = join(workspaceRoot, file);
+        if (content === null) rmSync(path);
+        else writeFileSync(path, content);
+    }
+    return () => {
+        for (const { content, path } of after)
+            if (content === null) rmSync(path, { force: true });
+            else writeFileSync(path, content);
+    };
+}
+
+/** One number for a side's files, names and contents. */
+function digest(side: Side): string {
+    const folder = join(SIDES, side);
+    const hash = createHash('sha1');
+    for (const path of readdirSync(folder, {
+        recursive: true,
+        withFileTypes: true,
+    })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+        .sort())
+        hash.update(relative(folder, path)).update(readFileSync(path));
+    return hash.digest('hex');
+}
+
 /** The PC's probe on one launch of the app; it closes the app itself. */
 async function probe(
     dataDir: string,
@@ -273,13 +355,15 @@ async function draw(path: string, lines: string[]): Promise<void> {
         .toFile(path);
 }
 
-test('@electron @aurora la course de vitesse, la même app deux fois et une ralentie (la 1, une mesure)', async ({
+test(`@electron @aurora la course de vitesse, la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'} (la 1, une mesure)`, async ({
     dataDir,
 }) => {
     test.setTimeout(19 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
-    const lines = [`COURSE ${JSON.stringify({ machine: MACHINE, PASSES })}`];
+    const lines = [
+        `COURSE ${JSON.stringify({ machine: MACHINE, paire: !!BEFORE, PASSES })}`,
+    ];
     const missed: string[] = [];
     const note = (what: string) => lines.push(`${seconds()} s : ${what}`);
     const { origin, server } = await serveCatalog();
@@ -331,34 +415,45 @@ test('@electron @aurora la course de vitesse, la même app deux fois et une rale
             await closeElectronApp(app);
         }
 
-        execFileSync(
-            'pnpm nx run web:build:production --excludeTaskDependencies --output-style=static',
-            [],
-            { cwd: workspaceRoot, shell: true, stdio: 'inherit' }
-        );
+        buildApp();
         rmSync(SIDES, { force: true, recursive: true });
         mkdirSync(SIDES, { recursive: true });
-        for (const side of ['D', 'L'])
-            cpSync(WEB, join(SIDES, side), { recursive: true });
-        await move(WEB, join(SIDES, 'C'));
-        const mains = readdirSync(join(SIDES, 'L')).filter((file) =>
-            /^main[.-].*\.js$/.test(file)
-        );
-        expect(mains, 'the page has one main script').toHaveLength(1);
-        appendFileSync(
-            join(SIDES, 'L', mains[0]),
-            `\n;addEventListener('click',()=>{const t=performance.now();while(performance.now()-t<${SLOWER_MS});},true);\n`
-        );
-        note('bâtie, trois copies');
+        for (const side of BEFORE ? ['D'] : ['D', 'L'])
+            for (const [part, folder] of Object.entries(BUILT))
+                cpSync(folder, join(SIDES, side, part), { recursive: true });
+        await place('C', false);
+        if (BEFORE) {
+            const comeBack = goBack(BEFORE.files);
+            try {
+                buildApp();
+            } finally {
+                comeBack();
+            }
+            await place('A', false);
+            expect(digest('D'), 'D is C').toBe(digest('C'));
+            expect(digest('A'), 'A is another app').not.toBe(digest('C'));
+            note('bâties, la paire');
+        } else {
+            const page = join(SIDES, 'L', 'web');
+            const mains = readdirSync(page).filter((file) =>
+                /^main[.-].*\.js$/.test(file)
+            );
+            expect(mains, 'the page has one main script').toHaveLength(1);
+            appendFileSync(
+                join(page, mains[0]),
+                `\n;addEventListener('click',()=>{const t=performance.now();while(performance.now()-t<${SLOWER_MS});},true);\n`
+            );
+            note('bâtie, trois copies');
+        }
 
         let port = 9400;
         const play = async (side: Side, from: string, launchOnly = false) => {
             copy(from, dataDir);
-            await move(join(SIDES, side), WEB);
+            await place(side, true);
             try {
                 return await probe(dataDir, ++port, launchOnly);
             } finally {
-                await move(WEB, join(SIDES, side));
+                await place(side, false);
             }
         };
         // What the app does once after an import is done before anything is
@@ -366,7 +461,7 @@ test('@electron @aurora la course de vitesse, la même app deux fois et une rale
         copy(dataDir, kept('importe'));
         await play('C', kept('importe'));
         copy(dataDir, kept('pret'));
-        for (const side of ['C', 'D', 'L'] as const) {
+        for (const side of ['C', 'D', THIRD] as const) {
             await play(side, kept('pret'), true);
             copy(dataDir, kept(side));
         }
@@ -410,7 +505,7 @@ test('@electron @aurora la course de vitesse, la même app deux fois et une rale
         await draw(test.info().outputPath('sonde-mesures.png'), lines);
         server.closeAllConnections();
         server.close();
-        for (const name of ['importe', 'pret', 'C', 'D', 'L'])
+        for (const name of ['importe', 'pret', 'C', 'D', THIRD])
             rmSync(kept(name), { force: true, recursive: true });
     }
 });
