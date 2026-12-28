@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index acf97eb93..24cdaa2ee 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -96,7 +96,7 @@ export class FilmAhead {
+         const asked = this.ask(playback, stands);
+         if (!asked) return draw();
+         return asked.gone.then(() => {
+-            if (stands()) return draw();
++            if (stands() || playback) return draw();
+             if (this.asked === asked && !asked.stands()) this.giveBack();
+         });
+     }

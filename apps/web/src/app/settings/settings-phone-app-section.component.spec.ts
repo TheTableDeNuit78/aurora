@@ -25,7 +25,6 @@ const STATE = {
     mobileBytes: 0,
     smallWindow: true,
     otherPlayer: true,
-    wifiOnly: true,
     webDebug: false,
     player: '',
     players: [{ id: 'org.videolan.vlc', label: 'VLC' }],
@@ -100,11 +99,10 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
     it('has no line for what Android did not tell', () => {
         const { version, openedAt, memory, diagnostics } = STATE;
-        const { smallWindow, otherPlayer, wifiOnly, webDebug } = STATE;
+        const { smallWindow, otherPlayer, webDebug } = STATE;
         say('appState', {
             ...{ version, openedAt, memory, diagnostics },
-            ...{ smallWindow, otherPlayer, wifiOnly, webDebug },
-            ...{ player: '', players: [] },
+            ...{ smallWindow, otherPlayer, webDebug, player: '', players: [] },
         });
 
         expect(lines('phone-space')).toEqual([]);
@@ -121,7 +119,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
         flip('phone-small-window');
         flip('phone-other-player');
-        flip('phone-wifi-only');
         flip('phone-web-debug');
         const [ask, vlc] = [
             ...(find('phone-players')?.querySelectorAll('button') ?? []),
@@ -133,7 +130,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
         expect(told).toEqual([
             ['smallWindowAuto', false],
             ['setApp', 'otherPlayer', false],
-            ['wifiOnly', false],
             ['setApp', 'webDebug', true],
             ['setApp', 'player', 'org.videolan.vlc'],
         ]);

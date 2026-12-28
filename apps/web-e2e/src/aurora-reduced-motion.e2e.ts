@@ -1,4 +1,4 @@
-import type { Page, Request } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { createPwaMockIdentity } from './pwa-mock-state';
@@ -91,29 +91,11 @@ function watchAnimations(): void {
 /**
  * Every request of the screen over — its lists, its posters, its fonts —
  * before the hunt: a poster that lands late starts its own fade, and no one
- * element says « all of it is in ». One that never ends is named: once out
- * of three, two tests at a time, the 180 s ran out here without a word.
+ * element says « all of it is in ».
  */
 async function settled(page: Page): Promise<void> {
-    try {
-        // eslint-disable-next-line playwright/no-networkidle -- the screen's every request, not one element (see above)
-        await page.waitForLoadState('networkidle', { timeout: 30_000 });
-    } catch {
-        const urls = [...(waiting.get(page) ?? [])].map((r) => r.url());
-        throw new Error(`still waited for: ${urls.join(' ') || 'nothing'}`);
-    }
-}
-
-/** What each page asked and has not had yet. */
-const waiting = new WeakMap<Page, Set<Request>>();
-
-/** Asked for before the page opens. */
-function watchRequests(page: Page): void {
-    const asked = new Set<Request>();
-    waiting.set(page, asked);
-    page.on('request', (request) => asked.add(request));
-    page.on('requestfinished', (request) => asked.delete(request));
-    page.on('requestfailed', (request) => asked.delete(request));
+    // eslint-disable-next-line playwright/no-networkidle -- the screen's every request, not one element (see above)
+    await page.waitForLoadState('networkidle');
 }
 
 async function moved(page: Page): Promise<Moved[]> {
@@ -200,7 +182,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
     const { username, password } = createPwaMockIdentity(
         testInfo.parallelIndex
     );
-    watchRequests(page);
     await page.addInitScript(watchAnimations);
     await configureMockProviderBackend(page);
     await page.goto('/');

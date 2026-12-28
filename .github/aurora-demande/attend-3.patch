@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index acf97eb93..ad54ba741 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -120,7 +120,7 @@ export class FilmAhead {
+         const said: string[] = [];
+         let go!: () => void;
+         const gone = new Promise<void>((resolve) => (go = resolve));
+-        const patience = setTimeout(go, REQUEST_LEAVES_MS);
++        const patience = setTimeout(() => undefined, REQUEST_LEAVES_MS);
+         // At its second before its player plays it: no moment of its start is
+         // heard, and the bytes of that second come first.
+         const hear = ({ type }: Event): void => {

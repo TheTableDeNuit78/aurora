@@ -657,14 +657,14 @@ function pictures({ HTMLImageElement }) {
     });
 }
 
-test("the showcase's first image counts loaded, or drawn by the last visit; never a frame with no drawing, nor its second image's; its thumbnails, those drawn over every place", async () => {
+test("the showcase's first image counts loaded, or drawn by the last visit; never a frame with no drawing, nor its second image's", async () => {
     const IMAGE = 'class="hero__backdrop-image"';
     // The second image's frame (C261) has the first one's class.
-    const showcase = (first, row = '') =>
+    const showcase = (first) =>
         '<div class="catalog-showcase-lead" data-test-id="catalog-showcase-lead"><div class="hero" style="opacity: 1">' +
         `<div class="hero__backdrop hero__backdrop--active">${first}<div class="hero__second">` +
         `<div ${IMAGE}><img class="hero__second-image"></div></div></div>` +
-        `<div class="hero__vignette"><img></div>${row}</div></div>`;
+        '<div class="hero__vignette"><img></div></div></div>';
     const drawn = showcase(`<div ${IMAGE}><canvas></canvas></div>`);
     const seen = { loaded: showcase(`<img ${IMAGE}>`), drawn };
     const unseen = {
@@ -674,26 +674,17 @@ test("the showcase's first image counts loaded, or drawn by the last visit; neve
         absent: showcase(''),
     };
 
-    const look = (html) => {
+    const picture = (html) => {
         const { window } = new JSDOM(html, { runScripts: 'outside-only' });
         pictures(window);
-        const now = window.eval(`(${lire})()`);
+        const { image } = window.eval(`(${lire})()`);
         window.close();
-        return now;
+        return image;
     };
     for (const [name, html] of Object.entries(seen))
-        assert.equal(look(html).image, true, name);
+        assert.equal(picture(html), true, name);
     for (const [name, html] of Object.entries(unseen))
-        assert.equal(look(html).image, false, name);
-
-    // A place that waits for its title counts, a picture on its way does not (Movies' 5th, 25 Dec 2026).
-    const place = (inside) =>
-        `<span class="hero__dot"><span class="hero__vignette">${inside}</span></span>`;
-    const thumbnails = (...inside) =>
-        look(showcase('', inside.map(place).join(''))).petites;
-    assert.equal(thumbnails('<img>', '<img>', '<img data-late>', ''), '2/4');
-    assert.equal(thumbnails('<img>', '<img>'), '2/2');
-    assert.equal(thumbnails(), null);
+        assert.equal(picture(html), false, name);
 
     const named = (steps, name) => steps.find(({ geste }) => geste === name);
     const { vu } = named(

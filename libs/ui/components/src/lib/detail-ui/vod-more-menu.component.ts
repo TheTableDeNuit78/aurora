@@ -153,15 +153,6 @@ export class VodMoreMenuComponent {
         menuPlace('end', 'above'),
     ];
 
-    /**
-     * What it leaves free of the window: at both sides, a phone's sheet's own
-     * 16 px, that its `max-width` counts twice; the 4 px above are added once
-     * it is pushed inside. `end` stays 0: the CDK already takes `start` off
-     * the right side too, and counted again, a menu opened from a button on
-     * the right was pushed 16 px too far, against the left edge.
-     */
-    protected readonly edges = { top: 18, bottom: 18, start: 16, end: 0 };
-
     toggle(): void {
         if (this.isOpen()) {
             this.close();

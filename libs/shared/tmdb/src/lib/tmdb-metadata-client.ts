@@ -119,7 +119,6 @@ export class TmdbMetadataClient {
             return show ?? (await searched);
         } catch {
             this.report(`TMDB ${mediaType} enrichment failed.`);
-            query.onUnanswered?.();
             return null;
         }
     }

@@ -1,6 +1,8 @@
 import type { Signal } from '@angular/core';
 import {
     createPhoneAppFilmTeller,
+    isRefusalClip,
+    leastTitleSeconds,
     type PlaybackPositionData,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
@@ -103,6 +105,11 @@ export interface InlinePlaybackPositionWriter {
      */
     handleTimeUpdate(event: InlinePlaybackTime): boolean;
     /**
+     * Whether what plays is a provider's refusal clip, not the title
+     * (DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6): its end starts nothing.
+     */
+    playsRefusalClip(): boolean;
+    /**
      * Writes the last believed position the throttle held back, under the key
      * it was seen with (the playback may already be cleared). Call it before
      * `reset` whenever the viewer leaves a playback — closing the player,
@@ -135,6 +142,8 @@ export function createInlinePlaybackPositionWriter(
     const page = typeof window === 'undefined' ? null : window;
     /** Whether the page-exit listener is on `page` right now. */
     let hooked = false;
+    /** The last file whose length was read is a refusal clip. */
+    let refused = false;
     const phoneFilm = createPhoneAppFilmTeller();
 
     /**
@@ -204,6 +213,19 @@ export function createInlinePlaybackPositionWriter(
                 return resumeSettled;
             }
 
+            // Before the latch, which a file shorter than `startTime` opens.
+            // What is held back stays: a restart after a cut can bring the
+            // clip while the place before it is not written yet.
+            if (event.duration > 0) {
+                refused = isRefusalClip(
+                    event.duration,
+                    leastTitleSeconds(playback)
+                );
+            }
+            if (refused) {
+                return false;
+            }
+
             // A resuming engine can emit timeupdates at ~0 before it finishes
             // seeking to startTime. Writing one would overwrite the very
             // position being resumed from — which a source switch then
@@ -260,6 +282,8 @@ export function createInlinePlaybackPositionWriter(
             return true;
         },
 
+        playsRefusalClip: () => refused,
+
         flush() {
             writeHeld();
         },
@@ -267,6 +291,7 @@ export function createInlinePlaybackPositionWriter(
         reset() {
             lastSaveTime = 0;
             resumeSettled = false;
+            refused = false;
             hold(null);
             lastSeen = null;
             phoneFilm.forget();

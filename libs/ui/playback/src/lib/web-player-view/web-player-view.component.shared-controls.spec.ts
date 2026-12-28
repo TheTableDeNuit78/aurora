@@ -5,11 +5,7 @@ import {
     signal,
     type Type,
 } from '@angular/core';
-import {
-    ComponentFixture,
-    DeferBlockBehavior,
-    TestBed,
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -53,7 +49,6 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         showCaptionsSetting.set(false);
 
         await TestBed.configureTestingModule({
-            deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
                 {
@@ -364,9 +359,9 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         });
         const hostFixture = TestBed.createComponent(RootHostComponent);
         try {
-            // Let the @defer block settle first: its completion marks the
-            // tree for refresh on its own, which would mask the bug if the
-            // header promise resolved in the same microtask flush.
+            // Let the mount settle first: what it still has to mark would
+            // mask the bug if the header promise resolved in the same
+            // microtask flush.
             hostFixture.detectChanges();
             await hostFixture.whenStable();
             hostFixture.detectChanges();

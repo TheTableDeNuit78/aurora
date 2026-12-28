@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index acf97eb93..8ea18c696 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -109,7 +109,6 @@ export class FilmAhead {
+         const { streamUrl: url, startTime: start = 0 } = playback;
+         // Clicked twice while its player loads: on its way already.
+         if (this.asked?.url === url && this.asked.start === start) {
+-            this.asked.stands = stands;
+             return this.asked;
+         }
+         this.giveBack();

@@ -151,62 +151,6 @@ function epgIndex(sqlite: Database.Database) {
         .get();
 }
 
-/** The indexes another one covers, gone since C717, and a read of each. */
-const COVERED_INDEXES = [
-    ['idx_epg_programs_channel', 'epg_programs', 'channel_id'],
-    ['idx_epg_programs_source', 'epg_programs', 'source_url'],
-    ['idx_content_category', 'content', 'category_id'],
-] as const;
-
-/** Those an Aurora of before made in the base, where its tables allow them. */
-function makeCoveredIndexes(sqlite: Database.Database) {
-    for (const [name, table, column] of COVERED_INDEXES) {
-        const columns = sqlite.pragma(`table_info(${table})`) as {
-            name: string;
-        }[];
-        if (columns.some((item) => item.name === column))
-            sqlite.exec(
-                `CREATE INDEX IF NOT EXISTS ${name} ON ${table}(${column})`
-            );
-    }
-}
-
-/** Gone, and what read through them still searches an index. */
-function verifyCoveredIndexesGone(sqlite: Database.Database) {
-    for (const [name, table, column] of COVERED_INDEXES) {
-        const plan = sqlite
-            .prepare(
-                `EXPLAIN QUERY PLAN SELECT id FROM ${table} WHERE ${column} = ?`
-            )
-            .all('x') as { detail: string }[];
-        assert.match(
-            plan.map(({ detail }) => detail).join('\n'),
-            new RegExp(`^SEARCH ${table} USING .*INDEX (?!${name} )`),
-            name
-        );
-        assert.equal(
-            sqlite
-                .prepare('SELECT 1 FROM sqlite_master WHERE name = ?')
-                .get(name),
-            undefined,
-            `${name} is covered by another index`
-        );
-    }
-    // Kept, though `idx_content_type_added` starts with its column: without it
-    // the channels are sorted at each read, 30 → 38 ms for 21,850 of them.
-    assert.doesNotMatch(
-        JSON.stringify(
-            sqlite
-                .prepare(
-                    "EXPLAIN QUERY PLAN SELECT * FROM content WHERE type = 'live' ORDER BY id"
-                )
-                .all()
-        ),
-        /TEMP B-TREE/,
-        'idx_content_type gives the order of the ids'
-    );
-}
-
 function foreignKeyViolations(sqlite: Database.Database) {
     // Rebuilding a table can reorder its FK definitions without changing the
     // affected row or parent, so compare identities rather than FK ordinals.
@@ -276,7 +220,6 @@ async function main() {
     legacy.pragma('foreign_keys = ON');
     if (fixture !== 'fresh') legacy.exec(readFileSync(fixture, 'utf8'));
     seed(legacy);
-    makeCoveredIndexes(legacy);
     if (process.argv[3] === 'orphans') {
         legacy.pragma('foreign_keys = OFF');
         legacy.exec(`INSERT INTO favorites (id, content_id, playlist_id, added_at)
@@ -302,7 +245,6 @@ async function main() {
             const sqlite = new Database(databasePath);
             try {
                 verifyCurrentSchema(sqlite);
-                verifyCoveredIndexesGone(sqlite);
                 const policy = sqlite
                     .prepare(
                         "SELECT auto_import_epg AS value FROM playlists WHERE id = 'saved'"

@@ -187,7 +187,6 @@ describe('SerialDetailsComponent — « Liste » and « Bande-annonce »', () =>
                 {
                     embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
                     title: 'Series One',
-                    year: null,
                 },
             ],
         ]);

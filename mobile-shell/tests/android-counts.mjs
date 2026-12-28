@@ -551,18 +551,7 @@ try {
     await page.evaluate((place) => {
         new Image().src = `http://10.0.2.2:${place}`;
     }, `${provider.address().port}${OUTSIDE}`);
-    let counted = await until(
-        bytes,
-        (count) => count > 0,
-        'Android must count the bytes.'
-    );
-    const more = async () => {
-        const last = counted;
-        await delay(1000);
-        counted = bytes();
-        return counted - last;
-    };
-    await until(more, (count) => count === 0, 'That picture must end.');
+    await until(bytes, (count) => count > 0, 'Android must count the bytes.');
     await until(
         () => (Date.now() - Math.max(lastAsked, openedAt)) / 1000,
         (quietFor) =>

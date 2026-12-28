@@ -33,16 +33,10 @@ export default defineConfig({
         '**/favorites-offline-first-edit.e2e.ts',
     ],
     timeout: 180000,
-    /* A click with no limit waited the 180 s out, then the closing of the
-     * devices put its own « Test ended » over the error: the step that hangs
-     * now stops first, and names itself. */
-    use: { ...base.use, actionTimeout: 30000, navigationTimeout: 60000 },
     webServer: [
         ...mockServers,
         {
-            /* Without hot reload, as in apps/web-e2e: with it, a page asks for
-             * 193 more modules, and three devices open their pages here. */
-            command: `pnpm nx run web:serve:e2e --port=${process.env['SOURCE_SYNC_WEB_PORT']}`,
+            command: `pnpm nx run web:serve --port=${process.env['SOURCE_SYNC_WEB_PORT']}`,
             url: frontendUrl,
             reuseExistingServer: false,
             cwd: workspaceRoot,
