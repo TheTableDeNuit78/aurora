@@ -35,6 +35,7 @@ describe('EpgGuideRowComponent', () => {
     let axis: EpgGuideDayAxis;
     /** Fixed "now" in the middle of the rendered day, so no case is clock-dependent. */
     let nowMs: number;
+    const ahead = jest.fn();
 
     function program(
         title: string,
@@ -70,7 +71,7 @@ describe('EpgGuideRowComponent', () => {
         fixture.componentRef.setInput(
             'catchUp',
             overrides.catchUpAvailable
-                ? { canWatch: () => true, watch: jest.fn() }
+                ? { canWatch: () => true, watch: jest.fn(), ahead }
                 : undefined
         );
         fixture.componentRef.setInput(
@@ -189,8 +190,9 @@ describe('EpgGuideRowComponent', () => {
         expect(card.closest('[data-live-channel]')).toBeNull();
     });
 
-    it('reports a catch-up click as watch only, not as details', () => {
-        render([program('earlier', -180, -120)], { catchUpAvailable: true });
+    it('reports a catch-up click as watch only, not as details, told before as the button goes down', () => {
+        const earlier = program('earlier', -180, -120);
+        render([earlier], { catchUpAvailable: true });
         const details = jest.fn();
         const watch = jest.fn();
         component.detailsRequested.subscribe(details);
@@ -200,6 +202,15 @@ describe('EpgGuideRowComponent', () => {
             By.css('.epg-guide-row__watch')
         );
         expect(button).toBeTruthy();
+        // 5-EMISSION-PASSEE-DEMARRE-F5: the button alone, not its card.
+        const press = new MouseEvent('pointerdown', { bubbles: true });
+        ahead.mockClear();
+        button.nativeElement
+            .closest('.epg-guide-row__block')
+            .dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        button.nativeElement.dispatchEvent(press);
+        expect(ahead.mock.calls).toEqual([[press, CHANNEL, earlier]]);
+        expect(watch).not.toHaveBeenCalled();
         button.nativeElement.click();
 
         expect(watch).toHaveBeenCalledWith(
@@ -389,6 +400,25 @@ describe('EpgGuideRowComponent', () => {
             expect(slot().querySelector('img')?.getAttribute('src')).toBe(
                 'https://logo.test/c8.png'
             );
+
+            // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: broken by a missing
+            // network, asked again once it is back.
+            const onLine = jest.spyOn(navigator, 'onLine', 'get');
+            const network = (there: boolean) => {
+                onLine.mockReturnValue(there);
+                window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+                TestBed.tick();
+                fixture.detectChanges();
+            };
+            network(false);
+            slot().querySelector('img')?.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+            expect(slot().querySelector('img')).toBeNull();
+            network(true);
+            expect(slot().querySelector('img')?.getAttribute('src')).toBe(
+                'https://logo.test/c8.png'
+            );
+            onLine.mockRestore();
         });
     });
 

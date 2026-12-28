@@ -99,6 +99,19 @@ export function entersBetweenKeyframes(url: string): boolean {
 }
 
 /**
+ * A raw MPEG-TS, by its name or by the panel's script that gives a programme
+ * again, unless asked for a list. It has no table: where the provider serves
+ * ranges, ffmpeg reads its last seconds for its length, and gropes for a place.
+ */
+export function isRawTs(url: string): boolean {
+    return (
+        entersBetweenKeyframes(url) ||
+        (/^[^?#]*\/timeshift\.php\?/i.test(url) &&
+            !/[?&]extension=m3u8(?:[&#]|$)/i.test(url))
+    );
+}
+
+/**
  * The certificate of an https source: checked, as ffmpeg does by itself since
  * 9.1 (the 6.1.1 took any), unless `IPTVNATOR_ALLOW_INSECURE_TLS` says
  * otherwise, as for the playlists. Never before an http address: ffmpeg then
@@ -344,7 +357,12 @@ export function buildAudioRelayArgs(
             : source.rewrapVideo === true
               ? 'rewrap'
               : 'copy';
+    // DEFAUT-REPLAY-SON-AC3-F7: a raw `.ts` read straight on, once. ffmpeg would
+    // ask for its last seconds first, which a play from 0 does without: an
+    // account of one place may be refused them, and the film with them.
+    const straightOn = endsWhenCut && start === 0 && isRawTs(source.url);
     return [
+        ...(straightOn ? ['-seekable', '0'] : []),
         ...relayInputArgs(source, start, sounds, video, endsWhenCut, near),
         ...(near
             ? ['-metadata:s:v:0', `handler_name=${RELAY_START_UNKNOWN}`]
@@ -358,6 +376,23 @@ export function buildAudioRelayArgs(
         'mp4',
         'pipe:1',
         ...subtitleOutputArgs(subtitleTracks, start),
+    ];
+}
+
+/**
+ * DEFAUT-CHAINE-SON-AC3-F7: a channel from now on, as MPEG-TS for mpegts.js,
+ * its picture copied, its first sound in AAC. Its tracks known after 1 s of
+ * it at most, not 5: the picture waits for that. Cut, it ends
+ * (`endsWhenCut`): the page asks for the place before it opens it again.
+ */
+export function buildAudioRelayLiveArgs(source: AudioRelaySource): string[] {
+    return [
+        '-analyzeduration',
+        '1000000',
+        ...relayInputArgs(source, 0, false, 'copy', true),
+        '-f',
+        'mpegts',
+        'pipe:1',
     ];
 }
 

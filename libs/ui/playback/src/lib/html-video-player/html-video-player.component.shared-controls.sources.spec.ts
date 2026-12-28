@@ -187,7 +187,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(JSON.stringify(issues)).not.toContain(secret);
     });
 
-    it('owns one MPEG-TS source between media attachment and loading', () => {
+    it('owns one MPEG-TS source between media attachment and loading', async () => {
+        const { TsAhead } = await import('../web-video-support/ts-ahead');
         mpegTsIsSupported.mockReturnValue(true);
         const { component } = renderSharedControls(
             HtmlVideoPlayerComponent,
@@ -196,11 +197,16 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         );
         const setSource = observeBridgeSourceBinding(component);
         lifecycle.length = 0;
+        // What a press asked for already (5-EMISSION-PASSEE-DEMARRE-F5).
+        const ahead = jest.spyOn(TestBed.inject(TsAhead), 'load');
 
         component.playChannel({
             ...TEST_CHANNEL,
             url: 'https://example.test/raw.ts',
         });
+        expect(ahead.mock.calls).toEqual([
+            ['https://example.test/raw.ts', mpegTsInstances[0]],
+        ]);
 
         const internals = readHtmlPlayerInternals(component);
         expect(setSource).toHaveBeenCalledTimes(1);
@@ -218,6 +224,14 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(lifecycle.indexOf('bridge:mpegts')).toBeLessThan(
             lifecycle.indexOf('mpegts:load')
         );
+
+        // Gone: a press may ask for a programme again.
+        const closes = jest.spyOn(TestBed.inject(TsAhead), 'closes');
+        component.playChannel({
+            ...TEST_CHANNEL,
+            url: 'https://example.test/movie.mp4',
+        });
+        expect(closes.mock.calls).toEqual([[mpegTsInstances[0]]]);
     });
 
     it('owns one Shaka source for DASH (.mpd) streams', () => {

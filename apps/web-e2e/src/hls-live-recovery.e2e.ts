@@ -371,6 +371,41 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
         expect(said, 'the channel says it is down').toBe(true);
         await expect(cut).toContainText('La chaîne est coupée, je réessaie');
 
+        // DEFAUT-CHAINE-COUPEE-ARRETER-SUR-PAUSE-F8: in a low player, the
+        // round and the words go up and leave « Arrêter » its room (12px
+        // under them, 34px tall) over the dock; in a tall one, nothing moves.
+        const size = page.viewportSize();
+        const places = () =>
+            cut.evaluate((panel) => {
+                const box = (selector: string) =>
+                    (
+                        document.querySelector(selector) as Element
+                    ).getBoundingClientRect();
+                const player = panel.getBoundingClientRect();
+                const round = box('.web-player-reconnecting__round');
+                const words = box('.web-player-reconnecting__text');
+                return {
+                    height: player.height,
+                    aboveRound: round.top - player.top,
+                    offMiddle: Math.round(
+                        round.top + round.bottom - player.top - player.bottom
+                    ),
+                    underRound: Math.round(words.top - round.bottom),
+                    underWords: box('.player-controls__bar').top - words.bottom,
+                };
+            });
+        const tall = await places();
+        expect(tall).toMatchObject({ offMiddle: 0, underRound: 16 });
+        await page.setViewportSize({ width: 1264, height: 400 });
+        await expect
+            .poll(async () => (await places()).height)
+            .toBeLessThan(330);
+        const low = await places();
+        expect(low.underRound).toBe(16);
+        expect(low.aboveRound).toBeGreaterThanOrEqual(4);
+        expect(low.underWords).toBeGreaterThanOrEqual(46);
+        if (size) await page.setViewportSize(size);
+
         // Its engine's thirty tries last over 3 min: only for the pictures.
         if (process.env['CAPTURE_DIR']) {
             test.setTimeout(1_080_000);
@@ -383,10 +418,14 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
             await expect(back).toHaveCount(1);
             await expect(back).toBeHidden();
             await pictureForCase(page, 'IDEE-46-chaine-attendue');
-            const size = page.viewportSize();
             await page.setViewportSize({ width: 390, height: 844 });
             await pictureForCase(page, 'IDEE-46-chaine-attendue-telephone');
             await expect(stop).toBeInViewport({ ratio: 1 });
+            await page.setViewportSize({ width: 1264, height: 400 });
+            await pictureForCase(
+                page,
+                'DEFAUT-CHAINE-COUPEE-ARRETER-SUR-PAUSE-F8'
+            );
             if (size) await page.setViewportSize(size);
         }
 

@@ -1,0 +1,14 @@
+diff --git a/libs/shared/interfaces/src/lib/xtream-portal.utils.ts b/libs/shared/interfaces/src/lib/xtream-portal.utils.ts
+index a576df1..c558795 100644
+--- a/libs/shared/interfaces/src/lib/xtream-portal.utils.ts
++++ b/libs/shared/interfaces/src/lib/xtream-portal.utils.ts
+@@ -94,7 +94,8 @@ export function resolveXtreamPortalStatus(
+         normalizedStatus === 'active' ||
+         (auth === true && normalizedStatus.length === 0)
+     ) {
+-        return 'active';
++        const ends = parseXtreamExpiration(userInfo.exp_date);
++        return ends !== null && ends * 1000 < Date.now() ? 'expired' : 'active';
+     }
+ 
+     return normalizedStatus ? 'inactive' : 'unavailable';

@@ -91,14 +91,15 @@ describe('Xtream tune requests', () => {
                 confirmInline: jest.fn(),
                 tune: jest.fn(),
                 playArchive: jest.fn(),
+                replayAhead: jest.fn(),
             };
             requests.bindGuide(
                 { bind } as unknown as XtreamEpgGuideSourceService,
                 view
             );
             expect(bind).toHaveBeenCalledTimes(1);
-            const [play, canRetuneActive, playArchive] = bind.mock.calls[0];
-            return { view, play, canRetuneActive, playArchive };
+            const [play, canRetuneActive, ...archive] = bind.mock.calls[0];
+            return { view, play, canRetuneActive, archive };
         }
 
         it.each([
@@ -141,9 +142,9 @@ describe('Xtream tune requests', () => {
             expect(canRetuneActive?.()).toBe(false);
         });
 
-        it('hands a catch-up programme to the view', () => {
-            const { view, playArchive } = bindGuide(news);
-            expect(playArchive).toBe(view.playArchive);
+        it('hands a catch-up programme to the view, and its button as it goes down', () => {
+            const { view, archive } = bindGuide(news);
+            expect(archive).toEqual([view.playArchive, view.replayAhead]);
         });
     });
 });

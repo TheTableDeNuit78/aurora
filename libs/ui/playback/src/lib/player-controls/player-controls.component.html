@@ -121,6 +121,7 @@
                 type="button"
                 class="player-controls__button"
                 data-test-id="player-controls-start-over"
+                (pointerdown)="topChrome.startOverAhead($event)"
                 (click)="topChrome.startOver()"
                 [attr.aria-label]="
                     'EMBEDDED_MPV.PLAYER.START_OVER' | translate: { title }

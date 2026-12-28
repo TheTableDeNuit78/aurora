@@ -49,10 +49,8 @@ import {
     dashboardXtreamFavoriteTarget,
     GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
-import {
-    dashboardPosterUrl,
-    dashboardWideCardImages,
-} from './dashboard-image-quality';
+import { dashboardPosterUrl } from './dashboard-image-quality';
+import { injectDashboardWideCards } from './dashboard-wide-cards';
 import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
 import { injectDashboardRailsBelow } from './dashboard-rails-below';
@@ -194,18 +192,24 @@ export class WorkspaceDashboardRailsComponent {
     /** The height kept for the rows under the window, until the first image. */
     protected readonly roomBelow = injectDashboardRailsBelow();
 
-    readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
-        this.languageTick();
-        return this.data
+    private readonly continueWatchingShown = computed(() =>
+        this.data
             .continueWatchingItems()
             .filter(isContinueWatchingRecentItem)
             .slice(0, CONTINUE_WATCHING_RAIL_LIMIT)
-            .map((item) => ({
-                ...this.toRecentCard(item),
-                // A 16:9 card: the wide image, framed for it, when the
-                // title has one (Hugo, 17 Nov 2026 at 20:30: « bien cadre »).
-                ...dashboardWideCardImages(item),
-            }));
+    );
+    private readonly wideCardImages = injectDashboardWideCards(
+        this.continueWatchingShown
+    );
+
+    readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
+        this.languageTick();
+        return this.continueWatchingShown().map((item) => ({
+            ...this.toRecentCard(item),
+            // A 16:9 card: the wide image, framed for it, when the
+            // title has one (Hugo, 17 Nov 2026 at 20:30: « bien cadre »).
+            ...this.wideCardImages(item),
+        }));
     });
 
     readonly continueWatchingCards = computed<DashboardRailCard[]>(() =>

@@ -138,6 +138,13 @@
                 <button
                     type="button"
                     class="epg-guide-row__watch"
+                    (pointerdown)="
+                        catchUp()?.ahead?.(
+                            $event,
+                            channel(),
+                            item.block.program
+                        )
+                    "
                     (click)="onWatchClick($event, item)"
                     [attr.aria-label]="'EPG.TIMELINE.WATCH' | translate"
                 >

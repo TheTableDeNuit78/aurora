@@ -66,6 +66,15 @@ const streamOf = (video: Locator) =>
 /** What the player shows on the picture for a key: « 95% » for the volume. */
 const shown = (page: Page) => page.locator('.player-controls__feedback span');
 
+/** What the list of channels draws for the keyboard: its ring, twice. */
+const listRing = (page: Page) =>
+    page.locator('#live-channels').evaluate((list) => ({
+        focused: list.matches(':focus-visible'),
+        outline: getComputedStyle(list).outlineStyle,
+        frame: getComputedStyle(list.parentElement as Element, '::after')
+            .outlineStyle,
+    }));
+
 const inFullscreen = (page: Page) =>
     page.evaluate(() => document.fullscreenElement !== null);
 
@@ -213,6 +222,23 @@ test.describe('Aurora: the player of Direct (C151, ideas 34 and 10)', () => {
                 await expect(playingTitle(page)).toHaveText('FR - TF1 FHD', {
                     timeout: 30_000,
                 });
+                await page.screenshot({
+                    path: testInfo.outputPath('liste-apres-retour.png'),
+                });
+                // DEFAUT-LISTE-CADRE-MAUVE-APRES-RETOUR-F8: the list clicked
+                // into keeps the keyboard, and ⌫ ringed the whole of it. Its
+                // own keys still do.
+                await expect
+                    .poll(() => listRing(page))
+                    .toEqual({ focused: true, outline: 'none', frame: 'none' });
+                await page.keyboard.press('ArrowDown');
+                await expect
+                    .poll(() => listRing(page))
+                    .toEqual({
+                        focused: true,
+                        outline: 'solid',
+                        frame: 'solid',
+                    });
                 await page.keyboard.press('Backspace');
                 await expect(playingTitle(page)).toHaveText('FR - FRANCE 2', {
                     timeout: 30_000,

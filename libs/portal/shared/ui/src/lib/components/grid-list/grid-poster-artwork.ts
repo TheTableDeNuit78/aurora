@@ -1,5 +1,7 @@
-import { signal } from '@angular/core';
-import type { TmdbCardPostersService } from '@iptvnator/services';
+import {
+    FailedUntilBack,
+    type TmdbCardPostersService,
+} from '@iptvnator/services';
 import type { PosterTwins } from '@iptvnator/ui/components';
 
 /**
@@ -45,8 +47,9 @@ export function tmdbPosterOf(
  * gave its name (`last`), before its letters — asked only then.
  */
 export class GridPosterArtwork {
-    private readonly failedUrls = signal<ReadonlySet<string>>(new Set());
+    private readonly failedUrls = new FailedUntilBack();
 
+    /** Made in an injection context (`FailedUntilBack`). */
     constructor(private readonly twins: PosterTwins) {}
 
     /**
@@ -59,7 +62,7 @@ export class GridPosterArtwork {
         ownOnly: boolean,
         last?: () => string | undefined
     ): string | undefined {
-        const failed = this.failedUrls();
+        const failed = this.failedUrls.now();
         if (ownOnly) return poster && !failed.has(poster) ? poster : undefined;
         const alive = (url: string | undefined) =>
             this.twins
@@ -69,17 +72,12 @@ export class GridPosterArtwork {
     }
 
     hasFailed(address: string): boolean {
-        return this.failedUrls().has(address);
+        return this.failedUrls.has(address);
     }
 
     /** An image's `error`: its address is remembered, told, and hidden. */
     broke(event: Event, address: string): void {
-        this.failedUrls.update((failedUrls) => {
-            const nextFailedUrls = new Set(failedUrls);
-            nextFailedUrls.add(address);
-
-            return nextFailedUrls;
-        });
+        this.failedUrls.add(address);
         this.twins.broke(address);
         (event.target as HTMLImageElement | null)?.style.setProperty(
             'display',

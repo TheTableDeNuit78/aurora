@@ -66,7 +66,6 @@ describe('LiveStreamLayoutComponent', () => {
     const categories = signal([{ category_id: 1, category_name: 'News' }]);
     const categoryItemCounts = signal(new Map<number, number>([[1, 1]]));
     const epgItems = signal<EpgItem[]>([]);
-    const currentEpgItem = signal<EpgItem | null>(null);
     const isLoadingEpg = signal(false);
     const selectedTypeContentLoading = signal(false);
     const selectedCategoryId = signal<number | null>(1);
@@ -84,7 +83,6 @@ describe('LiveStreamLayoutComponent', () => {
         getPaginatedContent: paginatedContent,
         hasMoreContent,
         epgItems,
-        currentEpgItem,
         isLoadingEpg,
         selectedTypeContentLoading,
         selectedTypeContentReady: signal(true),
@@ -140,6 +138,7 @@ describe('LiveStreamLayoutComponent', () => {
         jest.useFakeTimers();
         jest.setSystemTime(fixedNow);
         settingsStore.resolvedEpgViewMode.set('timeline');
+        settingsStore.resolvedEpgOffsetMinutes.set(0);
         localStorage.removeItem(LIVE_CHANNEL_SORT_STORAGE_KEY);
         localStorage.removeItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY);
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
@@ -165,7 +164,6 @@ describe('LiveStreamLayoutComponent', () => {
         xtreamUrlService.startCatchup.mockClear();
 
         epgItems.set([]);
-        currentEpgItem.set(null);
         isLoadingEpg.set(false);
         categories.set([{ category_id: 1, category_name: 'News' }]);
         categoryItemCounts.set(new Map<number, number>([[1, 1]]));
@@ -760,7 +758,6 @@ describe('LiveStreamLayoutComponent', () => {
                 '2026-04-05T12:30:00.000Z'
             ),
         ]);
-        currentEpgItem.set(epgItems()[0]);
 
         component.playLive(sampleChannel);
         fixture.detectChanges();
@@ -775,7 +772,9 @@ describe('LiveStreamLayoutComponent', () => {
         ).toContain('EPG.CURRENT_PROGRAM');
     });
 
-    it('uses currentEpgItem instead of assuming the first schedule item is current', () => {
+    // DEFAUT-PANNEAU-EMISSION-FINIE-F2: the header kept naming the programme
+    // that had ended, until the guide was read again.
+    it('names the programme on air, not the first of the schedule, then the next one as it starts', () => {
         epgItems.set([
             buildEpgItem(
                 'past',
@@ -789,17 +788,32 @@ describe('LiveStreamLayoutComponent', () => {
                 '2026-04-05T11:30:00.000Z',
                 '2026-04-05T12:30:00.000Z'
             ),
+            buildEpgItem(
+                'next',
+                'Next Show',
+                '2026-04-05T12:30:00.000Z',
+                '2026-04-05T13:30:00.000Z'
+            ),
         ]);
-        currentEpgItem.set(epgItems()[1]);
 
         component.playLive(sampleChannel);
         fixture.detectChanges();
 
-        const summary = fixture.nativeElement.querySelector(
-            '.live-epg-panel-summary'
-        ).textContent;
-        expect(summary).toContain('Current Show');
-        expect(summary).not.toContain('Past Show');
+        const summary = () =>
+            fixture.nativeElement
+                .querySelector('.live-epg-panel-summary')
+                .textContent.trim();
+        expect(summary()).toBe('Current Show');
+
+        jest.setSystemTime(new Date('2026-04-05T12:29:30.000Z'));
+        jest.advanceTimersByTime(30_000);
+        fixture.detectChanges();
+        expect(summary()).toBe('Next Show');
+
+        // A guide an hour behind: moved on by an hour, the one before is on.
+        settingsStore.resolvedEpgOffsetMinutes.set(60);
+        fixture.detectChanges();
+        expect(summary()).toBe('Current Show');
     });
 
     it('resolves a catchup url for archived program activation, and plays it in the app', async () => {
@@ -953,15 +967,13 @@ describe('LiveStreamLayoutComponent', () => {
                 archivedProgram.start,
                 archivedProgram.stop
             ),
-        ]);
-        currentEpgItem.set(
             buildEpgItem(
                 'current',
                 'Current Show',
                 '2026-04-05T11:30:00.000Z',
                 '2026-04-05T12:30:00.000Z'
-            )
-        );
+            ),
+        ]);
 
         component.playLive(sampleChannel);
         await component.onProgramActivated({
@@ -996,14 +1008,14 @@ describe('LiveStreamLayoutComponent', () => {
 
     it('returns archive playback to the selected live stream from the panel action', async () => {
         const archivedProgram = buildArchivedProgram();
-        currentEpgItem.set(
+        epgItems.set([
             buildEpgItem(
                 'current',
                 'Current Show',
                 '2026-04-05T11:30:00.000Z',
                 '2026-04-05T12:30:00.000Z'
-            )
-        );
+            ),
+        ]);
 
         component.playLive(sampleChannel);
         await component.onProgramActivated({

@@ -325,12 +325,13 @@ describe('PlayerControlsComponent settings panel', () => {
                     option.textContent?.trim(),
                     option.getAttribute('aria-checked'),
                     // What Direct reads as the button goes down
-                    // (5-CHAINE-VERSIONS-DES-L-APPUI-F5).
+                    // (5-CHAINE-VERSIONS-DES-L-APPUI-F5): the one playing is
+                    // not started again.
                     option.getAttribute('data-live-channel'),
                 ])
             ).toEqual([
                 ['4K', 'false', '8'],
-                ['HD', 'true', '9'],
+                ['HD', 'true', null],
             ]);
             // An arrow only moves: each version played is a stream opened.
             options[1].focus();

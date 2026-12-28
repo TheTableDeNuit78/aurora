@@ -45,6 +45,9 @@ export function keepEpgGuide(
     guide: KeptEpgGuide,
     parts: KeptEpgGuideParts
 ): void {
+    guide.view.atMidnight = () => {
+        if (guide.shown()) goOnToToday(guide, parts);
+    };
     let wasShown = true;
     effect(() => {
         const shown = guide.shown();
@@ -84,4 +87,17 @@ function comeBack(
     programs.resume();
     view.goToToday();
     viewport.comeBack();
+}
+
+/**
+ * DEFAUT-GUIDE-RESTE-SUR-LA-VEILLE-F8: left open on now past midnight, the
+ * guide goes on with it, on the rows it shows. Closed, it does as it comes back.
+ */
+function goOnToToday(
+    { view }: KeptEpgGuide,
+    { viewport }: KeptEpgGuideParts
+): void {
+    view.goToToday();
+    viewport.showNewList();
+    viewport.scrollToNow(view.nowLeftPx(), false, false);
 }

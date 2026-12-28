@@ -5,8 +5,8 @@
         "ecran": "frise-replier",
         "tour": 2,
         "mesure": "contenu",
-        "reduitMax": 24,
-        "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 3 (3–3), sans animations 4 (3–4)"
+        "reduitMax": 21,
+        "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 3 (2–5), sans animations 1 (1–1)"
     },
     "verrous": [
         {
@@ -15,10 +15,10 @@
             "ecran": "direct-changer",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 53,
+            "coutMax": 31,
             "reduitMax": 277,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 270 (265–289), sans animations 237 (221–238)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 260 (252–262), sans animations 249 (244–255)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Direct, changer encore de chaîne",
@@ -28,8 +28,8 @@
             "mesure": "contenu",
             "coutMax": 42,
             "reduitMax": 268,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 252 (251–269), sans animations 230 (230–245)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 262 (249–263), sans animations 238 (232–250)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Direct, changer de chaîne, son programme affiché",
@@ -38,8 +38,8 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 45,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 24 (19–25), sans animations 25 (24–26)",
+            "reduitMax": 44,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 22 (18–26), sans animations 24 (21–26)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -48,10 +48,54 @@
             "ecran": "direct-changer-programme",
             "tour": 2,
             "mesure": "complet",
-            "coutMax": 51,
+            "coutMax": 42,
             "reduitMax": 258,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 252 (243–263), sans animations 221 (221–263)",
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 261 (231–270), sans animations 239 (235–251)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+        },
+        {
+            "nom": "Direct, changer le zoom de la frise du programme",
+            "ligne": 91,
+            "ecran": "frise-zoom",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 26,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 6 (4–8), sans animations 6 (4–6)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Direct, passer au jour suivant dans la frise",
+            "ligne": 91,
+            "ecran": "frise-jour-suivant",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 24,
+            "reduitMax": 21,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 5 (4–5), sans animations 1 (1–2)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Direct, revenir à maintenant dans la frise",
+            "ligne": 91,
+            "ecran": "frise-maintenant",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 21,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 1 (1–3), sans animations 1 (1–2)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Direct, replier la frise du programme",
+            "ligne": 91,
+            "ecran": "frise-replier",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 22,
+            "reduitMax": 21,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 3 (2–5), sans animations 1 (1–1)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; c’est aussi le témoin de ce fichier : sans animations au-dessus de sa limite, la série sort « à refaire », jamais verte"
         },
         {
             "nom": "Direct, déplier la frise du programme",
@@ -60,8 +104,41 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 24,
-            "reduitMax": 33,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 17 (14–24), sans animations 13 (9–14)",
+            "reduitMax": 28,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 13 (11–16), sans animations 8 (6–9)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+        },
+        {
+            "nom": "Direct, revoir une émission passée depuis la frise, la 1re fois",
+            "ligne": 91,
+            "ecran": "frise-revoir-une-emission",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 298,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 259 (259–263), sans animations 255 (255–264)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "normalMax": 302
+        },
+        {
+            "nom": "Direct, revoir une émission passée depuis la frise",
+            "ligne": 91,
+            "ecran": "frise-revoir-une-emission",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 26,
+            "reduitMax": 209,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 185 (176–185), sans animations 179 (178–181)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Direct, revenir au direct depuis la frise",
+            "ligne": 91,
+            "ecran": "frise-revenir-au-direct",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 34,
+            "reduitMax": 385,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 344 (334–355), sans animations 330 (327–344)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -70,9 +147,10 @@
             "ecran": "guide-ouvrir-en-lecture",
             "tour": 1,
             "mesure": "contenu",
+            "coutMax": 40,
             "reduitMax": 86,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 71 (58–90), sans animations 66 (60–77)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 88 (69–93), sans animations 68 (67–88)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Guide TV en lecture, l’ouvrir",
@@ -80,21 +158,54 @@
             "ecran": "guide-ouvrir-en-lecture",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 28,
-            "reduitMax": 60,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 48 (45–52), sans animations 40 (37–57)",
+            "coutMax": 22,
+            "reduitMax": 54,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 36 (34–45), sans animations 34 (32–49)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
-            "nom": "Guide TV en lecture, reprendre l’émission depuis le début, la 1re fois",
+            "nom": "Guide TV en lecture, déplier le lecteur",
             "ligne": 90,
-            "ecran": "guide-depuis-le-debut",
-            "tour": 1,
+            "ecran": "guide-deplier-le-lecteur",
+            "tour": 2,
             "mesure": "contenu",
-            "reduitMax": 279,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 241 (240–246), sans animations 239 (239–258)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
-            "normalMax": 281
+            "coutMax": 20,
+            "reduitMax": 21,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 1 (1–1), sans animations 1 (1–1)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Guide TV en lecture, replier le lecteur",
+            "ligne": 90,
+            "ecran": "guide-replier-le-lecteur",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 21,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 1 (1–4), sans animations 1 (1–1)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Guide TV en lecture, ouvrir la fiche d’une émission",
+            "ligne": 89,
+            "ecran": "guide-une-emission",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 30,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 9 (7–9), sans animations 10 (8–11)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Guide TV en lecture, fermer la fiche d’une émission",
+            "ligne": 89,
+            "ecran": "guide-fermer-sa-fiche",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 23,
+            "reduitMax": 26,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 9 (7–9), sans animations 6 (6–6)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Guide TV en lecture, reprendre l’émission depuis le début",
@@ -102,10 +213,10 @@
             "ecran": "guide-depuis-le-debut",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 21,
+            "coutMax": 20,
             "reduitMax": 208,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 179 (177–184), sans animations 178 (177–182)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 176 (173–184), sans animations 187 (175–194)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Guide TV en lecture, passer à une autre chaîne",
@@ -115,8 +226,8 @@
             "mesure": "contenu",
             "coutMax": 20,
             "reduitMax": 390,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 329 (328–333), sans animations 334 (331–348)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 348 (346–348), sans animations 342 (329–360)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Guide TV en lecture, le fermer",
@@ -124,9 +235,31 @@
             "ecran": "guide-fermer-en-lecture",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 23,
+            "coutMax": 22,
             "reduitMax": 47,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 30 (29–42), sans animations 27 (22–34)",
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 36 (29–64), sans animations 34 (34–35)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+        },
+        {
+            "nom": "Guide TV en lecture, regarder une émission passée",
+            "ligne": 89,
+            "ecran": "guide-regarder",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 211,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 175 (172–191), sans animations 181 (176–186)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Guide TV en lecture, revenir en direct",
+            "ligne": 90,
+            "ecran": "guide-revenir-en-direct",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 399,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 341 (341–343), sans animations 342 (332–343)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -135,10 +268,10 @@
             "ecran": "direct-chaine-precedente",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 47,
+            "coutMax": 25,
             "reduitMax": 261,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 251 (250–268), sans animations 224 (219–253)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 257 (244–268), sans animations 252 (237–269)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Direct, passer à une autre version de la chaîne, la 1re fois",
@@ -146,10 +279,10 @@
             "ecran": "direct-autre-version",
             "tour": 1,
             "mesure": "contenu",
+            "coutMax": 20,
             "reduitMax": 413,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 365 (364–390), sans animations 354 (340–358)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
-            "normalMax": 426
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 371 (360–376), sans animations 378 (344–382)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Direct, passer à une autre version de la chaîne",
@@ -157,10 +290,10 @@
             "ecran": "direct-autre-version",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 36,
+            "coutMax": 31,
             "reduitMax": 408,
-            "mesure_du": "exe 8f2cd1e0cd, 2026-12-25 12:01 : normal 366 (363–387), sans animations 350 (346–362)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 369 (355–370), sans animations 358 (357–359)",
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         }
     ]
 }
