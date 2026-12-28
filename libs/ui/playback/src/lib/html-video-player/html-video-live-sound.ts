@@ -104,28 +104,15 @@ export class LiveSoundRelay {
 
     /** False in a browser: only the PC's window reaches the relay so. */
     get available(): boolean {
-        return !this.gaveNothing && this.reachable;
+        return !this.gaveNothing && this.bridge() !== null;
     }
 
-    /** The same, whatever it gave of this channel before. */
-    get reachable(): boolean {
-        return this.bridge() !== null;
-    }
-
-    /**
-     * Connects nobody: ffmpeg starts when its address is read. `convertVideo`:
-     * a channel in MPEG-2, its picture converted as well.
-     */
-    async open(url: string, convertVideo = false): Promise<boolean> {
+    /** Connects nobody: ffmpeg starts when its address is read. */
+    async open(url: string): Promise<boolean> {
         this.close();
         const { turn } = this;
         const opened = await this.bridge()
-            ?.openAudioRelay({
-                ...this.headers(),
-                url,
-                live: true,
-                ...(convertVideo ? { convertVideo } : {}),
-            })
+            ?.openAudioRelay({ ...this.headers(), url, live: true })
             .catch(() => null);
         if (!opened?.ok) return false;
         if (turn !== this.turn) {

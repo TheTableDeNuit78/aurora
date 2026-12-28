@@ -204,13 +204,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             ...TEST_CHANNEL,
             url: 'https://example.test/raw.ts',
         });
-        // Its first bytes name an old picture (DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6).
         expect(ahead.mock.calls).toEqual([
-            [
-                'https://example.test/raw.ts',
-                mpegTsInstances[0],
-                expect.any(Function),
-            ],
+            ['https://example.test/raw.ts', mpegTsInstances[0]],
         ]);
 
         const internals = readHtmlPlayerInternals(component);

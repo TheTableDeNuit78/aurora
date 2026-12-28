@@ -14,18 +14,13 @@ import {
     isSoundlessFilm,
     rememberSoundlessFilm,
 } from './html-video-audio-relay-sound';
-import { type ListedSound, streamTableTold } from './html-video-list-sound';
+import type { ListedSound } from './html-video-list-sound';
 import {
     isDroppedSound,
     type LiveSoundRelay,
     type ToldSound,
     watchDroppedSound,
 } from './html-video-live-sound';
-import {
-    isNoPictureFilm,
-    noPictureNotice,
-    rememberNoPictureFilm,
-} from './html-video-no-picture';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
 
 export interface HtmlVideoMpegTsConfig {
@@ -51,16 +46,10 @@ export interface HtmlVideoMpegTsConfig {
     readonly onAnsweredEmpty?: () => void;
     /** Reads a channel whose sound the browser drops, in its place. */
     readonly liveSound?: LiveSoundRelay;
-    /**
-     * The channel may have a `.ts`, for a list played without its sound or
-     * its picture. False: it stays on its list.
-     */
-    readonly playTs?: (sound: ListedSound) => boolean | undefined;
-    /**
-     * A programme watched again, or a film, plays without its sound or its
-     * picture. False: no relay takes it.
-     */
-    readonly relayFile?: (url: string) => boolean;
+    /** The channel may have a `.ts`, for a list played without its sound. */
+    readonly playTs?: (sound: ListedSound) => void;
+    /** A programme watched again, or a film, plays without its sound. */
+    readonly relayFile?: (url: string) => void;
 }
 
 /** What a stream the provider closed for good tells the panel. */
@@ -108,8 +97,6 @@ export class HtmlVideoMpegTs {
     private unwatchSound: (() => void) | null = null;
     /** The engine is about to go: what it still says is not the channel's. */
     private replacing = false;
-    /** See {@link convert}: asked once already for the source playing now. */
-    private converted = false;
 
     constructor(private readonly config: HtmlVideoMpegTsConfig) {}
 
@@ -127,7 +114,6 @@ export class HtmlVideoMpegTs {
     start(url: string, beforeLoad?: () => void): void {
         this.stop();
         this.shown = false;
-        this.converted = false;
         this.recovery = new MpegTsLiveRecovery({
             isLive: () => this.config.isLive(),
             restart: () => {
@@ -189,53 +175,14 @@ export class HtmlVideoMpegTs {
      */
     private relay(url: string, beforeLoad?: () => void): void {
         const { recovery } = this;
-        const converts = isNoPictureFilm(url);
-        void this.config.liveSound?.open(url, converts).then((opened) => {
+        void this.config.liveSound?.open(url).then((opened) => {
             // Another channel, or none, came since; or it was cut, and its
             // restart, on its way, reads the relay.
             if (this.recovery !== recovery || recovery?.inCharge) return;
-            if (!opened && this.player) {
-                if (converts) this.sayNoPicture(url);
-                return;
-            }
+            if (!opened && this.player) return;
             this.destroyEngine();
             this.startEngine(url, beforeLoad);
         });
-    }
-
-    /**
-     * DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: an MPEG-2 picture, which mpegts.js
-     * leaves out without a word: black for ever, its sound alone. Its relay
-     * converts it. The first time, whatever that relay gave before: known from
-     * an earlier start, it may only have been refused the place of the channel
-     * before, just given back. Then as {@link canRelay}, or never again.
-     */
-    private convert(url: string): void {
-        const { recovery } = this;
-        const { liveSound, relayFile } = this.config;
-        const live = this.config.isLive();
-        const relays = this.converted ? this.canRelay() : liveSound?.reachable;
-        this.converted = true;
-        rememberNoPictureFilm(url);
-        rememberSoundlessFilm(url);
-        if (live && relays) {
-            // Its provider answers: a relay refused is asked once more.
-            recovery?.markPlaying();
-            this.shown = true;
-            this.relay(url);
-            return;
-        }
-        // Never inside the engine's own reading.
-        setTimeout(() => {
-            if (this.recovery !== recovery) return;
-            if (live || !relayFile?.(url)) this.sayNoPicture(url);
-        });
-    }
-
-    /** Nothing converts it: the panel says so, never a black player. */
-    private sayNoPicture(url: string): void {
-        this.destroyEngine();
-        this.config.emitPlaybackIssue(noPictureNotice(url));
     }
 
     /**
@@ -355,13 +302,7 @@ export class HtmlVideoMpegTs {
             this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
         });
         this.watchSound(engine, url);
-        this.ahead.load(
-            url,
-            engine,
-            streamTableTold(({ oldPicture }) => {
-                if (oldPicture && current()) this.convert(url);
-            })
-        );
+        this.ahead.load(url, engine);
         this.config.play();
     }
 
