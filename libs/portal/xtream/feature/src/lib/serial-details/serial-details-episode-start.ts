@@ -66,16 +66,24 @@ export class SerialDetailsEpisodeStart {
         if (keepsMark) this.marked = playback;
     }
 
+    /** Still the newest start, its player not closed. */
+    awaits(playback: ResolvedPortalPlayback): boolean {
+        return playback === this.awaited();
+    }
+
     /** Its first picture; the late one of the episode before ends nothing. */
     pictureCame(playback: ResolvedPortalPlayback): void {
         if (playback === this.marked) this.drop();
         if (playback === this.awaited()) this.awaited.set(null);
     }
 
-    /** A failure before the first picture: nothing more starts, the mark goes. */
+    /**
+     * A failure before the first picture: nothing more starts, the mark goes.
+     * The late one of the episode before ends nothing either.
+     */
     failed(playback: ResolvedPortalPlayback | null): void {
         if (this.marked === playback) this.drop();
-        this.awaited.set(null);
+        if (playback === this.awaited()) this.awaited.set(null);
     }
 
     /** The player closes: nothing is awaited any more. */

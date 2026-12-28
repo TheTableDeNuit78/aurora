@@ -67,7 +67,7 @@ const openDownloadHere = jest.fn();
 /** Idea 131: the row of an episode, whatever its download is at. */
 const getDownloadByContent = jest.fn();
 /** The film asked in the click, before its player is drawn (`FilmAhead`). */
-const askFilm = jest.fn();
+const startFilm = jest.fn<void, Parameters<FilmAhead['start']>>();
 /** The TV (C228 d): off, as in the web page, unless a test turns it on. */
 const tvCast = { available: false, sendToTv: jest.fn() };
 
@@ -76,6 +76,8 @@ beforeEach(() => {
     activeSession.set(null);
     tvCast.available = false;
     beforeStart.mockReturnValue(true);
+    // Nothing to ask ahead, unless a test says so: drawn at once.
+    startFilm.mockImplementation((_film, _stands, draw) => draw());
     selectedItem.set(seriesView(103));
     savePlaybackPosition.mockResolvedValue(undefined);
 });
@@ -132,7 +134,7 @@ function createPage(
             { provide: AccountFullCheckService, useValue: { beforeStart } },
             {
                 provide: FilmAhead,
-                useValue: { prepare: jest.fn(), ask: askFilm },
+                useValue: { prepare: jest.fn(), start: startFilm },
             },
             { provide: XTREAM_SERIES_RESUME_TARGET, useValue: signal(null) },
             {
@@ -232,16 +234,17 @@ describe('episode start on a full account', () => {
         expect(service.inlinePlayback()).toBeNull();
         expect(defer).not.toHaveBeenCalled();
         // Nor is its film asked for, before the answer or after.
-        expect(askFilm).not.toHaveBeenCalled();
+        expect(startFilm).not.toHaveBeenCalled();
     });
 
     it('starts the episode once on « Lancer quand même », without asking again', async () => {
         const answer = sheet();
         const service = createPage();
         const drawnThen: unknown[] = [];
-        askFilm.mockImplementation(() =>
-            drawnThen.push(service.inlinePlayback())
-        );
+        startFilm.mockImplementation((_film, _stands, draw) => {
+            drawnThen.push(service.inlinePlayback());
+            draw();
+        });
         const started = service.playEpisode(episode(1001));
         answer(true);
         await started;
@@ -251,11 +254,46 @@ describe('episode start on a full account', () => {
         // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: its film is asked
         // for once, before the player that takes it is drawn.
         expect(drawnThen).toEqual([null]);
-        expect(askFilm).toHaveBeenCalledWith(service.inlinePlayback());
+        expect(startFilm.mock.calls[0][0]).toBe(service.inlinePlayback());
         expect(TestBed.inject(PlaybackHistoryGate).defer).toHaveBeenCalledTimes(
             1
         );
         expect(beforeStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws a player only for the newest start of the page on screen', () => {
+        const service = createPage();
+        // Every film is on its way: its player is drawn a moment later.
+        startFilm.mockReset();
+        const play = (id: number) => {
+            service.playEpisode(episode(id));
+            const [, stands, draw] = startFilm.mock.calls.slice(-1)[0];
+            return { stands, draw };
+        };
+
+        const first = play(1001);
+        // The rows wait from the click on, not from its player.
+        expect(service.pictureAwaited()).toBe(true);
+        expect(service.inlinePlayback()).toBeNull();
+        expect(first.stands()).toBe(true);
+        const second = play(1002);
+        expect(first.stands()).toBe(false);
+        second.draw();
+        expect(service.inlinePlayback()?.contentInfo).toEqual(
+            expect.objectContaining({ contentXtreamId: 1002 })
+        );
+
+        // The one drawn failed: not the one on its way.
+        const third = play(1001);
+        service.handleInlinePlaybackFailed();
+        expect(third.stands()).toBe(true);
+        service.closeInlinePlayer();
+        expect(third.stands()).toBe(false);
+
+        const left = play(1002);
+        expect(left.stands()).toBe(true);
+        TestBed.resetTestingModule();
+        expect(left.stands()).toBe(false);
     });
 
     it('plays nothing when the answer comes after the page moved on to another series', async () => {

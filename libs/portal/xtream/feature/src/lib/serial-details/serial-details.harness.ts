@@ -193,7 +193,11 @@ export async function configureSerialDetailsTestBed(
             // No film is asked ahead: jsdom loads none.
             {
                 provide: FilmAhead,
-                useValue: { prepare: jest.fn(), ask: jest.fn() },
+                useValue: {
+                    prepare: jest.fn(),
+                    start: (_: unknown, _stands: unknown, draw: () => void) =>
+                        draw(),
+                },
             },
             {
                 provide: ActivatedRoute,

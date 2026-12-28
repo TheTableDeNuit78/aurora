@@ -972,7 +972,11 @@ describe('HtmlVideoPlayerComponent', () => {
         ahead.prepare();
         await new Promise((answered) => setTimeout(answered));
 
-        ahead.ask({ streamUrl: url, title: 'Episode 4', startTime: 1601 });
+        void ahead.start(
+            { streamUrl: url, title: 'Episode 4', startTime: 1601 },
+            () => true,
+            () => undefined
+        );
         expect(loaded).toEqual([url]);
         const [asked] = elements;
         Object.defineProperty(asked, 'currentTime', {
