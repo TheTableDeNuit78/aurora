@@ -1,5 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+import type { ListedSound } from '../html-video-player/html-video-list-sound';
 import type {
     HearPlayerTime,
     PlayerTimeUpdate,
@@ -39,6 +40,8 @@ export class StubHtmlVideoPlayerComponent {
     readonly askPlace = input<(() => Promise<unknown>) | null>(null);
     /** DEFAUT-CHAINE-MUETTE-SANS-RELEVE: asked of a channel that is silent. */
     readonly anotherVersion = input<(() => boolean) | null>(null);
+    /** DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: a list without its sound. */
+    readonly playTs = input<((sound: ListedSound) => void) | null>(null);
     /** Handed as a function; `startTime()` is what it answers now. */
     readonly startsAt = input<() => number>(() => 0, { alias: 'startTime' });
     readonly startTime = (): number => this.startsAt()();

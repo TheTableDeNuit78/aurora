@@ -348,7 +348,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
     }
 
     jumpNow(animate = true): void {
-        this.viewportController.showNewListIf(this.view.goToToday());
+        if (this.view.goToToday()) this.viewportController.showNewList();
         this.viewportController.scrollToNow(this.view.nowLeftPx(), animate);
     }
 
@@ -407,13 +407,15 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
 
     /**
      * The focus is not cleared here: `reconcileFocus` moves it to the filtered
-     * row's new index, or drops it when the filter hid that channel.
+     * row's new index, or drops it when the filter hid that channel. Emptied,
+     * the list opens on the channel of `hit`, when there is one.
      */
-    setFilter(value: string): void {
+    setFilter(value: string, hit?: EpgGuideSearchHit): void {
         const { length } = this.rows();
-        this.view.filter.set(value);
+        const emptied = this.view.putWords(value);
         // A letter more that hides no channel: the rows stay.
-        this.viewportController.showNewListIf(this.rows().length !== length);
+        if (emptied || this.rows().length !== length)
+            this.viewportController.showWords(value, this.dialogs.rowOf(hit));
     }
 
     onSearchQueryChange(query: string): void {
@@ -436,9 +438,8 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
      * whole list opens on the channel of `hit`, when there is one.
      */
     clearField(hit?: EpgGuideSearchHit): void {
-        this.view.filter.set('');
         this.search.setQuery('');
-        this.viewportController.showNewList(this.dialogs.rowOf(hit));
+        this.setFilter('', hit);
     }
 
     private hiddenByField(hit: EpgGuideSearchHit): boolean {

@@ -20,8 +20,14 @@ const T = (id) => `[data-test-id="${id}"]`;
 // par « saut » : une liste défilée loin d'un coup, jusqu'à ce que les lignes que ce PC connaît (connuesDuPC) aient toutes ce qui les remplit (« plein »).
 // par « arret » : de vrais crans de souris, puis du dernier pas de la liste jusqu'à ce que plus aucune ligne à l'écran n'attende (« plein », ou « dit » qu'elle n'a rien).
 //   Aucune n'attendait, ou aucune n'a d'émission : plus loin, « places » fois au plus.
-// duPC : en plus, « duPC », quand les lignes que ce PC connaît ont toutes leurs émissions ; « complet » attend aussi le fournisseur (37 à 58 ms contre 178 à 790, 26 déc. 2026).
+// duPC : en plus, « duPC », le dernier bloc d'émission arrivé ou parti dans une ligne que ce PC connaît ; « complet » attend aussi le fournisseur (37 à 58 ms contre 178 à 790,
+//   26 déc. 2026) : aucune limite du Guide TV ne se pose sur lui, sauf la recherche d'une émission, faite dans la base de ce PC.
 // attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
+const LIGNES_DU_PC = {
+    duPC: true,
+    lignes: 'app-epg-guide-row',
+    plein: '.epg-guide-row__block',
+};
 const SUITE = [
     {
         va: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
@@ -151,6 +157,7 @@ const SUITE = [
         ligne: 84,
         sur: '[data-test-id="xtream-epg-guide"]',
         vu: 'app-epg-guide .epg-guide-row__block',
+        ...LIGNES_DU_PC,
     },
     {
         geste: 'guide-jour-suivant',
@@ -186,6 +193,7 @@ const SUITE = [
         par: 'ecrire',
         texte: 'z',
         montre: '.epg-guide-row__name',
+        ...LIGNES_DU_PC,
     },
     {
         va: '.guide-toolbar__input--search button',
@@ -205,6 +213,7 @@ const SUITE = [
         ligne: 87,
         sur: '.guide-toolbar__input--search button',
         parti: '.epg-guide__search-results',
+        ...LIGNES_DU_PC,
     },
     {
         geste: 'guide-chercher-autre',
@@ -271,6 +280,7 @@ const SUITE = [
         ligne: 84,
         sur: '[data-test-id="xtream-epg-guide"]',
         vu: 'app-epg-guide .epg-guide-row__block',
+        ...LIGNES_DU_PC,
     },
     {
         geste: 'guide-refermer',
@@ -321,9 +331,7 @@ const SUITE = [
         ligne: 88,
         sur: '.guide-toolbar__scope-menu [role="menuitemradio"][aria-checked="false"]',
         montre: '.epg-guide__corner',
-        duPC: true,
-        lignes: 'app-epg-guide-row',
-        plein: '.epg-guide-row__block',
+        ...LIGNES_DU_PC,
         neuf: true,
     },
     // Every channel is listed only here: each opening goes back to the category of Direct.
@@ -360,6 +368,7 @@ const SUITE = [
         ligne: 87,
         sur: '.epg-guide__search-result',
         vu: '.now-playing__close-sheet, mat-dialog-container',
+        ...LIGNES_DU_PC,
         neuf: true,
     },
     {
@@ -568,22 +577,27 @@ function gesteDansLaPage({
                     fois > 1 ? `${ligne} (${fois} fois)` : ligne
                 );
         };
-        /** La dernière émission arrivée dans une ligne que ce PC connaît ; pleines dès « contenu », c'est lui ; aucune à l'écran, rien. Cherchée une fois le geste fini. */
+        /**
+         * Le dernier bloc d'émission arrivé ou parti dans une ligne que ce PC connaît ; aucun après « contenu », c'est lui ; aucune de ces lignes pleine à l'écran, rien.
+         * Un bloc qui part compte aussi : à la 2e ouverture, c'est lui qui finit l'écran (26 déc. 2026). Cherché une fois le geste fini.
+         */
         const dernierDuPC = () => {
-            const sue = (n) => {
-                const l = n.nodeType === 1 && n.closest(lignes);
-                return (
-                    l &&
-                    connues.includes(chaine(l)) &&
-                    (n.matches(plein) || n.querySelector(plein))
-                );
-            };
+            const sue = (l) => l && connues.includes(chaine(l));
+            const bloc = (n) =>
+                n.nodeType === 1 &&
+                (n.matches(plein) || n.querySelector(plein));
             const quand = vus
-                .filter(([, signe, [n]]) => signe === '+' && sue(n))
+                .filter(([, , noeuds, ou]) =>
+                    [...noeuds].some(
+                        (n) =>
+                            bloc(n) &&
+                            sue(n.closest(lignes) ?? ou.closest(lignes))
+                    )
+                )
                 .map(([arrivee]) => arrivee);
             if (quand.length) return Math.round(Math.max(...quand));
             return [...document.querySelectorAll(lignes)].some(
-                (l) => vis(l) && sue(l)
+                (l) => vis(l) && sue(l) && l.querySelector(plein)
             )
                 ? r.contenu
                 : null;

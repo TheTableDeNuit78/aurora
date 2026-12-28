@@ -1,213 +1,70 @@
-diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
-index 5d2c38783..46aa8cd08 100644
---- a/tools/aurora-speed/measure-gestes.test.cjs
-+++ b/tools/aurora-speed/measure-gestes.test.cjs
-@@ -23,7 +23,7 @@ const GRID_PROBES = {
-     pages: require('./measure-pages.cjs').etapeDansLaPage,
- };
- /** Those that say what moved last, too. */
--const NAMING = ['gestes', 'listes', 'direct-guide'];
-+const NAMING = ['gestes', 'direct-guide'];
- /** Every probe that says when the page last moved: the same watch, written in each (a function sent to the page brings nothing with it). */
- const PROBES = {
-     ...GRID_PROBES,
-@@ -84,7 +84,6 @@ function ownClock(window) {
-  * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
-  * `slow` ms, as the layout of a change does.
-  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
-- * A picture of `later` marked `data-loads` is there 20 ms after it comes: asked for 60 ms after the click, received at 290.
-  */
- async function play(
-     top,
-@@ -157,11 +156,6 @@ async function play(
-             };
-         };
-         pictures(window);
--        // Nor any list of what the network gave.
--        window.performance.setResourceTimingBufferSize = () => undefined;
--        window.performance.getEntriesByName = () => [
--            { startTime: clicked + 60, responseEnd: clicked + 290 },
--        ];
-         const style = window.getComputedStyle.bind(window);
-         window.getComputedStyle = (element) => {
-             const { visibility, display, opacity } = style(element);
-@@ -183,14 +177,6 @@ async function play(
-                         into.append(what);
-                     }
-                     window.document.body.insertAdjacentHTML('beforeend', later);
--                    for (const picture of window.document.querySelectorAll(
--                        '[data-loads]'
--                    ))
--                        setTimeout(
--                            () =>
--                                picture.dispatchEvent(new window.Event('load')),
--                            20
--                        );
-                     came = window.performance.now() - clicked;
-                     dirty = slow > 0;
-                 }, 250);
-@@ -568,12 +554,6 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
-                         ).join(''),
-                         probe,
-                     })),
--                picture:
--                    name === 'listes' &&
--                    (await play(300, {
--                        later: '<img class="poster" src="http://iptv.example/ACCOUNT/SECRET/1.jpg" data-loads>',
--                        probe,
--                    })),
-                 spacer: await play(300, { gone: '.grid-list__spacer', probe }),
-                 words: await play(300, {
-                     comes,
-@@ -610,17 +590,6 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
-             const last = named(grid.many);
-             assert.equal(last.length, 12, heard);
-             assert.equal(last.at(-1), '+ i.c13.n dans body', heard);
--            // Four sheets of films ended late, and nothing told the app from the network (26 Dec 2026). Never the address: a provider's holds the account.
--            if (grid.picture) {
--                const [came, loaded] = named(grid.picture);
--                assert.equal(came, '+ img.poster dans body', heard);
--                assert.match(
--                    loaded,
--                    /^image img\.poster dans body \[autre serveur, demandée à 6\d, reçue à 29\d\]$/,
--                    heard
--                );
--                assert.doesNotMatch(heard, /ACCOUNT|SECRET|iptv\.example/);
+diff --git a/apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts
+index 095e154fe..ef2321c31 100644
+--- a/apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts
+@@ -11,7 +11,6 @@ import {
+ } from './electron-test-fixtures';
+ import { closeDesktopMini } from './playable-stream-fixture';
+ import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
+-import { streamsAsked } from './support/streams-asked';
+ import {
+     configureLiveFormat,
+     expectLiveFormatPlaying,
+@@ -65,24 +64,6 @@ const pressKey = (page: Page, action: MediaKey) =>
+         handler({ action: key } as MediaSessionActionDetails);
+     }, action);
+ 
+-/** A burst, 120 ms apart as a finger goes: the presses a handler took. */
+-const pressQuickly = (page: Page, action: MediaKey, presses: number) =>
+-    page.evaluate(
+-        async ([key, count]) => {
+-            let taken = 0;
+-            for (let press = 0; press < count; press++) {
+-                const handler = (window as KeyWindow).__auroraMediaKeys?.[key];
+-                if (typeof handler === 'function') {
+-                    handler({ action: key } as MediaSessionActionDetails);
+-                    taken++;
+-                }
+-                await new Promise((resolve) => setTimeout(resolve, 120));
 -            }
-         }
-         if (grid) {
-             // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
-diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
-index 1576b1f81..320b86f17 100644
---- a/tools/aurora-speed/measure-listes.cjs
-+++ b/tools/aurora-speed/measure-listes.cjs
-@@ -5,8 +5,7 @@
- //   - « contenu » : la 1re image où l'effet attendu est là (la liste a changé, le menu est ouvert) ;
- //   - « apresImage » : cette image est peinte ;
- //   - « place » (fiche-quitter) : la carte quittée est revenue à la hauteur qu'elle avait, à 2 px près, ET y reste jusqu'au calme ;
--//   - « complet » : le dernier changement visible, affiches arrivées comprises, une fois 1 s sans rien de neuf ; null si ça bouge encore 8 s après ;
--//   - « derniers » : les derniers changements, nommés, l'origine d'une image avec eux.
-+//   - « complet » : le dernier changement visible, affiches arrivées comprises, une fois 1 s sans rien de neuf ; null si ça bouge encore 8 s après.
- // L'effet attendu déjà là AVANT le geste : une erreur, jamais un temps.
- // PAS ICI : « Actualiser la source » (ligne 40) — il relit tout chez le fournisseur ; les images de la vitrine venues du réseau (43) ont la leur ; déjà sur le PC, elles sont ici. Une lettre tapée (38, 63) : ici
- // une seule, pour son plafond ; toute une frappe, de vraies touches, la liste vide et le gel compris : measure-frappe.cjs.
-@@ -646,59 +645,9 @@ function gesteDansLaListe({
-         const attente = egal ? 2000 : 8000;
-         let dernier = 0;
-         const bouges = [];
--        const vus = [];
--        /**
--         * Ce qui a bougé en dernier à l'œil, nommé une fois le geste fini (rien de plus pendant), comme dans measure-gestes.cjs. Une image dit aussi
--         * qui la sert, quand elle est demandée et reçue : une fiche finie tard, c'est l'app, ou internet (5-LISTES-FICHE-DERNIERE-IMAGE-F3).
--         * Jamais son adresse : celle d'un fournisseur peut porter le compte.
--         */
--        const derniers = () => {
--            const nom = (n) =>
--                n.nodeType === 1
--                    ? [n.localName, ...n.classList].join('.')
--                    : n.nodeName;
--            const venue = (i) => {
--                const adresse = i.currentSrc || i.src;
--                if (!adresse) return '';
--                const { protocol, hostname, href } = new URL(
--                    adresse,
--                    location.href
--                );
--                const serveur = !protocol.startsWith('http')
--                    ? protocol
--                    : /(^|\.)tmdb\.org$/.test(hostname)
--                      ? 'tmdb'
--                      : 'autre serveur';
--                // Moins de 0 : demandée avant le geste. Aucune : jamais demandée, l'image était en mémoire.
--                const [p] = performance.getEntriesByName(href).slice(-1);
--                return p
--                    ? ` [${serveur}, demandée à ${Math.round(p.startTime - t0)}, reçue à ${Math.round(p.responseEnd - t0)}]`
--                    : ` [${serveur}, en mémoire]`;
--            };
--            const lignes = new Map();
--            for (const [quand, signe, noeuds, ou] of vus) {
--                const ligne =
--                    [
--                        `${Math.round(quand)} ms :`,
--                        signe,
--                        ...[...noeuds].map(nom),
--                        'dans',
--                        nom(ou),
--                    ]
--                        .join(' ')
--                        .slice(0, 200) +
--                    (signe === 'image' ? venue(noeuds[0]) : '');
--                lignes.set(ligne, (lignes.get(ligne) ?? 0) + 1);
--            }
--            return [...lignes]
--                .slice(-12)
--                .map(([ligne, fois]) =>
--                    fois > 1 ? `${ligne} (${fois} fois)` : ligne
--                );
--        };
-         let t0 = 0;
-         const ms = () => performance.now() - t0;
--        const noter = (n, ...quoi) => {
-+        const noter = (n) => {
-             const e = n.nodeType === 1 ? n : n.parentElement;
-             // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
-             if (
-@@ -709,35 +658,31 @@ function gesteDansLaListe({
-                 return;
-             // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
-             // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
--            if (e && r.contenu !== null) bouges.push([e, ms(), quoi]);
-+            if (e && r.contenu !== null) bouges.push([e, ms()]);
-         };
-         const guet = new MutationObserver((liste) => {
-             for (const m of liste) {
--                if (m.type !== 'childList')
--                    noter(m.target, m.attributeName ?? 'texte', [], m.target);
-+                if (m.type !== 'childList') noter(m.target);
-                 for (const n of m.addedNodes)
-                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
--                        noter(n, '+', [n], m.target);
-+                        noter(n);
-                 const cale = [...m.removedNodes].some((n) =>
-                     n.classList?.contains('grid-list__spacer')
-                 );
-                 if (cale) r.cale = Math.round(ms());
-                 else if (m.removedNodes.length && !m.addedNodes.length)
--                    noter(m.target, '−', m.removedNodes, m.target);
-+                    noter(m.target);
-             }
-         });
--        const image = ({ target: i }) =>
--            i?.tagName === 'IMG' &&
--            noter(i, 'image', [i], i.parentElement ?? i);
-+        const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
-         if (retrouve) r.place = null;
-         const tour = () => {
-             const t = ms();
--            for (const [e, quand, quoi] of bouges.splice(0))
-+            for (const [e, quand] of bouges.splice(0))
-                 if (vis(e)) {
-                     // Son arrivée, plus la mise en page qu'il demande, faite ici.
-                     dernier = quand + ms() - t;
-                     r.changements++;
--                    vus.push([quand, ...quoi]);
-                 }
-             if (retrouve) {
-                 const c = carte(retrouve, quittee.cle);
-@@ -767,7 +712,6 @@ function gesteDansLaListe({
-                 guet.disconnect();
-                 document.removeEventListener('load', image, true);
-                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
--                r.derniers = derniers();
-                 // Aucune carte entière à l'écran : l'app remontre la carte coupée, son « écart » ne juge rien
-                 if (quittee?.coupee) r.coupee = true;
-                 if (images) r.images = images.map((sel) => neuves(sel).length);
-@@ -817,8 +761,6 @@ function gesteDansLaListe({
-             if (prend) prend.focus({ preventScroll: true });
-             else document.activeElement?.blur?.();
-         }
--        // Chrome n'en garde que 250 : après vingt gestes, une image n'y était plus (« derniers »)
--        performance.setResourceTimingBufferSize(5000);
-         t0 = performance.now();
-         if (par === 'choisir' || par === 'ecrire') {
-             element.value = valeur;
+-            return taken;
+-        },
+-        [action, presses] as const
+-    );
+-
+ const overlayTitle = (page: Page) =>
+     page.evaluate(() => navigator.mediaSession.metadata?.title ?? null);
+ 
+@@ -201,23 +182,6 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
+             // (`MiniPlayerService.leavePage`).
+             await expect.poll(() => streamOf(video)).not.toBe(before);
+             await expectLiveFormatPlaying(page, 'html5');
+-
+-            await test.step('five quick « suivant » ask the provider for the first channel and the last, for none between', async () => {
+-                const asked = () => streamsAsked(request, 'cadres');
+-                const already = await asked();
+-                // In the order they were first played, above.
+-                const [tf1, , disney] = [...new Set(already)];
+-                expect(await pressQuickly(page, 'nexttrack', 5)).toBe(5);
+-                await expect(playingTitle(page)).toHaveText('FR - TF1 FHD');
+-                await expect
+-                    .poll(async () => (await asked()).slice(already.length))
+-                    .toEqual([disney, tf1]);
+-                await expectLiveFormatPlaying(page, 'html5');
+-                expect((await asked()).slice(already.length)).toEqual([
+-                    disney,
+-                    tf1,
+-                ]);
+-            });
+             await openSettings(page);
+             await expect(
+                 page.locator('[data-testid="mini-desktop"]')
+@@ -226,7 +190,7 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
+             await expect
+                 .poll(() => heldKeys(page))
+                 .toEqual(['nexttrack', 'pause', 'play', 'previoustrack']);
+-            await expect.poll(() => overlayTitle(page)).toBe('FR - TF1 FHD');
++            await expect.poll(() => overlayTitle(page)).toBe('FR - FRANCE 2');
+ 
+             // Part B left with the embedded mpv (C318 c): it drew outside the
+             // page, so the desktop took the keys from the system while it

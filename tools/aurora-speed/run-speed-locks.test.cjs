@@ -133,8 +133,8 @@ function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
             path.join(__dirname, 'main-folder.sh'),
             path.join(speed, 'main-folder.sh')
         );
-        for (const file of ceilings) {
-            fs.writeFileSync(path.join(speed, file), '{}');
+        for (const [file, text = '{}'] of ceilings.map((c) => [c].flat())) {
+            fs.writeFileSync(path.join(speed, file), text);
         }
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
@@ -158,6 +158,7 @@ function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
                     `echo "${name.split('-')[0]} \${SPEED_CEILINGS:-none}" >> "$TRACE.ceilings"\n` +
                     `[ "\${MESURE_DEMARRAGE_SEUL:-}\${MESURE_SERVEUR_TELEPHONE:-}\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = 11measure.cjsphone-server-on.cjs ] && nom=$nom-serveur-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${CACHEE_EXE:+-exe}\${AURORA_MAIN:+-main}" = measure-cachee.cjs-exe-main ] && nom=$nom-cachee-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `nom=$nom\${SPEED_ROUNDS:+-tours-$SPEED_ROUNDS}\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
@@ -548,6 +549,13 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
             r.out
         );
         assert.equal(r.code, 0);
+        // Its ceilings posed on four rounds: one launch a side, and the probe is told
+        const four = run([`--parties=${part}`], {}, [[file, '{ "tours": 4 }']]);
+        assert.deepEqual(
+            four.ran,
+            [...both.map((x) => `${x}-tours-4`), `juge-${part}`],
+            four.out
+        );
         const fell = { [`juge-${part}`]: 1 };
         assert.equal(run([`--parties=import,${part}`], fell, [file]).code, 1);
         assert.equal(
@@ -1083,14 +1091,15 @@ test("the pages' probe refuses a content already there before the click: it woul
     assert.equal(clicks, 0);
 });
 
-test("Movies' big picture: a thumbnail that moves, a picture built again and the time without it are counted; nothing seen is an error, never a zero", () => {
+test("Movies' big picture: a thumbnail that moves or comes after the others, a picture built again and the time without it are counted; nothing seen is an error, never a zero", () => {
     const { jugerDepart, jugerCategorie } = require('./measure-vitrine.cjs');
-    const seen = (ms, hero, image, rangee, cartes) => ({
+    const seen = (ms, hero, image, rangee, cartes, petites = null) => ({
         ms,
         hero,
         image,
         rangee,
         cartes,
+        petites,
     });
     const start = (...l) => jugerDepart({ l, fin: 7000 });
     const moved = start(
@@ -1114,6 +1123,29 @@ test("Movies' big picture: a thumbnail that moves, a picture built again and the
     assert.deepEqual([still.sauts, still.posee], [0, 900]);
     assert.match(start(seen(0, 1, true, null, 'a')).erreur, /vignette/);
     assert.match(start(seen(0, 1, true, '500+500', null)).erreur, /affiche/);
+
+    // Its small pictures, seen on 25 Dec 2026: four at 324 ms, the 5th at 381.
+    const drawn = (...counts) =>
+        start(
+            seen(0, null, false, null, null),
+            ...counts.map(([ms, n]) => seen(ms, 1, true, '500+500', 'a', n))
+        );
+    const fifth = drawn([236, '0/5'], [324, '4/5'], [350, '4/5'], [381, '5/5']);
+    assert.deepEqual(
+        [fifth.ecartImages, fifth.images],
+        [57, ['236 ms 0/5', '324 ms 4/5', '381 ms 5/5']]
+    );
+    assert.equal(drawn([202, '0/5'], [268, '5/5']).ecartImages, 0);
+    // One gone and come back is still on its way.
+    assert.equal(
+        drawn([268, '5/5'], [900, '4/5'], [950, '5/5']).ecartImages,
+        682
+    );
+    // One that never came: no time, and the row is judged all the same.
+    const never = drawn([236, '0/5'], [324, '4/5']);
+    assert.deepEqual([never.ecartImages, never.sauts], [null, 0]);
+    assert.equal(drawn([236, '0/5']).ecartImages, null);
+    assert.equal(still.ecartImages, null);
 
     const opened = (...l) =>
         jugerCategorie('vitrine-categorie', { l, fin: 2500 });

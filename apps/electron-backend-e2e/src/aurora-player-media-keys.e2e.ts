@@ -11,6 +11,7 @@ import {
 } from './electron-test-fixtures';
 import { closeDesktopMini } from './playable-stream-fixture';
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
+import { streamsAsked } from './support/streams-asked';
 import {
     configureLiveFormat,
     expectLiveFormatPlaying,
@@ -63,6 +64,24 @@ const pressKey = (page: Page, action: MediaKey) =>
         }
         handler({ action: key } as MediaSessionActionDetails);
     }, action);
+
+/** A burst, 120 ms apart as a finger goes: the presses a handler took. */
+const pressQuickly = (page: Page, action: MediaKey, presses: number) =>
+    page.evaluate(
+        async ([key, count]) => {
+            let taken = 0;
+            for (let press = 0; press < count; press++) {
+                const handler = (window as KeyWindow).__auroraMediaKeys?.[key];
+                if (typeof handler === 'function') {
+                    handler({ action: key } as MediaSessionActionDetails);
+                    taken++;
+                }
+                await new Promise((resolve) => setTimeout(resolve, 120));
+            }
+            return taken;
+        },
+        [action, presses] as const
+    );
 
 const overlayTitle = (page: Page) =>
     page.evaluate(() => navigator.mediaSession.metadata?.title ?? null);
@@ -182,6 +201,23 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
             // (`MiniPlayerService.leavePage`).
             await expect.poll(() => streamOf(video)).not.toBe(before);
             await expectLiveFormatPlaying(page, 'html5');
+
+            await test.step('five quick « suivant » ask the provider for the first channel and the last, for none between', async () => {
+                const asked = () => streamsAsked(request, 'cadres');
+                const already = await asked();
+                // In the order they were first played, above.
+                const [tf1, , disney] = [...new Set(already)];
+                expect(await pressQuickly(page, 'nexttrack', 5)).toBe(5);
+                await expect(playingTitle(page)).toHaveText('FR - TF1 FHD');
+                await expect
+                    .poll(async () => (await asked()).slice(already.length))
+                    .toEqual([disney, tf1]);
+                await expectLiveFormatPlaying(page, 'html5');
+                expect((await asked()).slice(already.length)).toEqual([
+                    disney,
+                    tf1,
+                ]);
+            });
             await openSettings(page);
             await expect(
                 page.locator('[data-testid="mini-desktop"]')
@@ -190,7 +226,7 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
             await expect
                 .poll(() => heldKeys(page))
                 .toEqual(['nexttrack', 'pause', 'play', 'previoustrack']);
-            await expect.poll(() => overlayTitle(page)).toBe('FR - FRANCE 2');
+            await expect.poll(() => overlayTitle(page)).toBe('FR - TF1 FHD');
 
             // Part B left with the embedded mpv (C318 c): it drew outside the
             // page, so the desktop took the keys from the system while it

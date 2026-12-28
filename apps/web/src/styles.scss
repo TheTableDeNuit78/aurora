@@ -550,6 +550,12 @@ body.dark-theme {
     @include focus-ring.focus-ring-declarations($offset: -2px);
 }
 
+// Clicked into, not reached by a key: no ring at a key that is not the
+// list's own, ⌫ for the previous channel (`channel-scroll-focus.directive.ts`).
+.channel-scroll-focus--pointer:focus-visible {
+    outline: none;
+}
+
 // That outline is painted under whatever the rows put on a layer: the whole of
 // a virtual list (its wrapper is positioned), the channel that plays and the
 // logos elsewhere. The box around the list draws the same ring over them, at
@@ -576,6 +582,12 @@ body.dark-theme {
         z-index: 4;
         pointer-events: none;
         @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+
+    .channel-scroll-frame:has(
+            > .channel-scroll-focus--pointer:focus-visible
+        )::after {
+        outline: none;
     }
 }
 

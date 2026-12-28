@@ -514,11 +514,15 @@ describe('what a relayed film keeps of its two ends', () => {
         });
     });
 
-    it('is for a film in one file, never a list, a .ts or a proxy', () => {
+    it('is for a film in one file, a raw .ts too, never a list or a proxy', () => {
         expect(keepsSourceEnds('http://p/movie/u/p/1.mkv', '')).toBe(true);
         expect(keepsSourceEnds('https://p/movie/u/p/1.MP4?t=1', '')).toBe(true);
         expect(keepsSourceEnds('http://p/movie/u/p/1.m3u8', '')).toBe(false);
-        expect(keepsSourceEnds('http://p/movie/u/p/1.ts', '')).toBe(false);
+        expect(keepsSourceEnds('http://p/movie/u/p/1.ts', '')).toBe(true);
+        const again = 'http://p/streaming/timeshift.php?stream=1';
+        expect(keepsSourceEnds(again, '')).toBe(true);
+        expect(keepsSourceEnds(`${again}&extension=ts`, '')).toBe(true);
+        expect(keepsSourceEnds(`${again}&extension=m3u8`, '')).toBe(false);
         expect(keepsSourceEnds('http://p/live/u/p/1', '')).toBe(false);
         expect(keepsSourceEnds('http://p/get?f=1.mkv', '')).toBe(false);
         expect(keepsSourceEnds('http://p/1.mkv', 'http://proxy:80')).toBe(
@@ -780,6 +784,93 @@ describe('what a relayed film keeps of its two ends', () => {
             provider.instead = () => false;
             provider.film = Buffer.concat([film, Buffer.alloc(9)]);
             expect((await resume()).status).toBe(502);
+        }, 60000);
+
+        // DEFAUT-REPLAY-SON-AC3-F7: ffmpeg alone opens each of its connections
+        // before it closes the last; refused the end of a `.ts`, it makes a
+        // length up (6 s for 60).
+        it('reads a raw .ts on an account of one place, the same bytes out; its end refused, it plays from 0 and says no length', async () => {
+            const file = join(folder, 'film.ts');
+            const copied = spawnSync(
+                FFMPEG as string,
+                // prettier-ignore
+                ['-loglevel', 'error', '-y', '-i', join(folder, 'film.mkv'), '-c', 'copy', file],
+                { windowsHide: true }
+            );
+            expect(copied.status).toBe(0);
+            const raw = readFileSync(file);
+            provider.film = raw;
+            provider.type = 'video/mp2t';
+            const url = filmUrl.replace(
+                'film.mkv',
+                'timeshift/u/p/1/2026-12-26:15-57/7.ts'
+            );
+            const relayed = (kept: boolean) =>
+                new AudioRelayServer({
+                    binary: () => FFMPEG,
+                    endsWhenCut: true,
+                    ...(kept
+                        ? {
+                              sources: unhurried(),
+                              films: new AudioRelayFilms(() =>
+                                  join(folder, 'raw')
+                              ),
+                          }
+                        : {}),
+                });
+            /** The start of the film, then its 20th second. */
+            const starts = async (relay: AudioRelayServer) => {
+                const opened = await relay.open({ url }, 1);
+                const bodies: Buffer[] = [];
+                for (const start of [0, 20]) {
+                    const from = `${opened?.url}?start=${start}`;
+                    const { status, body } = await read(from, {}, 2e5);
+                    expect(status).toBe(200);
+                    bodies.push(body.subarray(0, 2e5));
+                }
+                return bodies;
+            };
+            const refuseWhen = (refused: (asked: Asked) => boolean) => {
+                provider.asked = [];
+                provider.instead = (_req, res) => {
+                    const asked = provider.asked[provider.asked.length - 1];
+                    return refused(asked) && !!res.writeHead(403).end('no');
+                };
+            };
+            const alone = relayed(false);
+            const before = await starts(alone).finally(() => alone.shutdown());
+
+            refuseWhen(({ beside }) => beside > 0);
+            const now = relayed(true);
+            try {
+                const listed = await now.inspectDetails({ url });
+                expect(listed.durationSeconds).toBeCloseTo(60, 0);
+                const [first, second] = await starts(now);
+                expect(first.equals(before[0])).toBe(true);
+                expect(second.equals(before[1])).toBe(true);
+                expect(provider.asked.every((one) => !one.beside)).toBe(true);
+            } finally {
+                now.shutdown();
+            }
+
+            refuseWhen(({ from }) => from > raw.length / 2);
+            const refused = relayed(true);
+            try {
+                const listed = await refused.inspectDetails({ url });
+                expect(listed.verdict).toBe('relay');
+                expect(listed.durationSeconds).toBeNull();
+                const opened = await refused.open({ url }, 1);
+                refused.remember(opened?.token ?? '', listed);
+                const played = await read(`${opened?.url}`, {}, 2e5);
+                expect(played.body.subarray(0, 2e5).equals(before[0])).toBe(
+                    true
+                );
+                // Listed again at its next opening: its end may be given then.
+                await refused.close(opened?.token ?? '');
+                expect(await refused.recall({ url })).toBeNull();
+            } finally {
+                refused.shutdown();
+            }
         }, 60000);
 
         // ffmpeg, refused a place of a film it holds open, reads on from where

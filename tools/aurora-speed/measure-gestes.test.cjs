@@ -657,14 +657,14 @@ function pictures({ HTMLImageElement }) {
     });
 }
 
-test("the showcase's first image counts loaded, or drawn by the last visit; never a frame with no drawing, nor its second image's", async () => {
+test("the showcase's first image counts loaded, or drawn by the last visit; never a frame with no drawing, nor its second image's; its thumbnails, those drawn over every place", async () => {
     const IMAGE = 'class="hero__backdrop-image"';
     // The second image's frame (C261) has the first one's class.
-    const showcase = (first) =>
+    const showcase = (first, row = '') =>
         '<div class="catalog-showcase-lead" data-test-id="catalog-showcase-lead"><div class="hero" style="opacity: 1">' +
         `<div class="hero__backdrop hero__backdrop--active">${first}<div class="hero__second">` +
         `<div ${IMAGE}><img class="hero__second-image"></div></div></div>` +
-        '<div class="hero__vignette"><img></div></div></div>';
+        `<div class="hero__vignette"><img></div>${row}</div></div>`;
     const drawn = showcase(`<div ${IMAGE}><canvas></canvas></div>`);
     const seen = { loaded: showcase(`<img ${IMAGE}>`), drawn };
     const unseen = {
@@ -674,17 +674,26 @@ test("the showcase's first image counts loaded, or drawn by the last visit; neve
         absent: showcase(''),
     };
 
-    const picture = (html) => {
+    const look = (html) => {
         const { window } = new JSDOM(html, { runScripts: 'outside-only' });
         pictures(window);
-        const { image } = window.eval(`(${lire})()`);
+        const now = window.eval(`(${lire})()`);
         window.close();
-        return image;
+        return now;
     };
     for (const [name, html] of Object.entries(seen))
-        assert.equal(picture(html), true, name);
+        assert.equal(look(html).image, true, name);
     for (const [name, html] of Object.entries(unseen))
-        assert.equal(picture(html), false, name);
+        assert.equal(look(html).image, false, name);
+
+    // A place that waits for its title counts, a picture on its way does not (Movies' 5th, 25 Dec 2026).
+    const place = (inside) =>
+        `<span class="hero__dot"><span class="hero__vignette">${inside}</span></span>`;
+    const thumbnails = (...inside) =>
+        look(showcase('', inside.map(place).join(''))).petites;
+    assert.equal(thumbnails('<img>', '<img>', '<img data-late>', ''), '2/4');
+    assert.equal(thumbnails('<img>', '<img>'), '2/2');
+    assert.equal(thumbnails(), null);
 
     const named = (steps, name) => steps.find(({ geste }) => geste === name);
     const { vu } = named(
@@ -733,8 +742,8 @@ test("the showcase's first image counts loaded, or drawn by the last visit; neve
         assert.match(erreur ?? '', /jamais venu/, name);
 });
 
-/** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails. */
-async function playSeries(suite, { lost = [], late = [] } = {}) {
+/** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails; `rounds`: SPEED_ROUNDS. */
+async function playSeries(suite, { lost = [], late = [], rounds } = {}) {
     const place = (selector) => ({
         all: async () => [{ isVisible: async () => true }],
         isVisible: async () => false,
@@ -746,6 +755,8 @@ async function playSeries(suite, { lost = [], late = [] } = {}) {
     });
     const played = [];
     const steps = [];
+    if (rounds === undefined) delete process.env.SPEED_ROUNDS;
+    else process.env.SPEED_ROUNDS = rounds;
     await jouer(
         {
             locator: place,
@@ -769,6 +780,17 @@ async function playSeries(suite, { lost = [], late = [] } = {}) {
     );
     return { steps, played };
 }
+
+test('a pass plays two rounds, or as many as SPEED_ROUNDS says, and refuses what is no number of rounds', async () => {
+    const suite = [{ geste: 'films', sur: '#films', vu: '.card' }];
+    const played = async (rounds) =>
+        (await playSeries(suite, { rounds })).steps.map(({ tour }) => tour);
+    assert.deepEqual(await played(undefined), [1, 2]);
+    assert.deepEqual(await played(''), [1, 2]);
+    assert.deepEqual(await played('4'), [1, 2, 3, 4]);
+    for (const wrong of ['1', '7', '2.5', 'quatre'])
+        await assert.rejects(played(wrong), /SPEED_ROUNDS/, wrong);
+});
 
 test('a new gesture that fails is told apart: no time of its own, and the pass of the others stays good', async () => {
     const { stat } = await import('./check-speed-locks.mjs');
@@ -946,7 +968,7 @@ test('what the page does as soon as the handle is taken counts too: its first fr
     assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
 });
 
-test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {
+test('no ceiling of this probe reads « complet », which the short wait no longer says; one alone of the TV guide waits for the provider', () => {
     const at = (name) => path.join(__dirname, name);
     const files = new Set(
         fs
@@ -973,6 +995,35 @@ test('no ceiling of this probe reads « complet », which the short wait no long
     assert.ok(read.length > 0);
     for (const [name, measures] of read)
         assert.ok(!measures.includes('complet'), name);
+
+    // The TV guide: wherever the provider may answer, the time judged is that of the rows this PC knows, and the probe takes it. Looking for a
+    // programme reads this PC's own. « guide-arret » alone waits for the provider: the rows it stops on are known to nobody else. Its ceiling
+    // leaves room above the worst pass, far under the 2.4 s of the hidden rows asked for first.
+    const { SUITE } = require('./measure-direct-guide.cjs');
+    const { verrous } = JSON.parse(
+        fs.readFileSync(at('direct-guide-ceilings-f5.json'), 'utf8')
+    );
+    const judged = (measure) =>
+        [
+            ...new Set(
+                verrous
+                    .filter(
+                        ({ ecran, mesure }) =>
+                            ecran.startsWith('guide-') && mesure === measure
+                    )
+                    .map(({ ecran }) => ecran)
+            ),
+        ].sort();
+    assert.deepEqual(judged('complet'), [
+        'guide-chercher',
+        'guide-chercher-autre',
+    ]);
+    assert.deepEqual(
+        judged('duPC'),
+        SUITE.filter((e) => e.duPC)
+            .map((e) => e.geste)
+            .sort()
+    );
 });
 
 test('the TV guide scrolled far at once: timed when the rows read on this PC have their programmes, never on those already in memory; by the wheel, from its last step until no row on screen waits', async () => {
@@ -1205,6 +1256,23 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         // Not one known row on screen: no time at all, never the provider's.
         top = 800;
         assert.equal((await jump(page, choose, known)).duPC, null);
+        // A known row that loses a programme later still moves: the time is that one, still not the provider's.
+        top = 430;
+        provider = (at) => {
+            window.setTimeout(
+                () =>
+                    box
+                        .querySelector('[data-live-channel="433"]')
+                        .nextElementSibling.remove(),
+                250
+            );
+            window.setTimeout(() => fill([at]), 400);
+        };
+        const less = await jump(page, choose, known);
+        assert.ok(
+            less.duPC >= 230 && less.duPC <= less.complet - 50,
+            `${less.duPC} ms, the provider at ${less.complet}`
+        );
 
         // A list that cannot scroll shows its first rows, ready before.
         end = 400;

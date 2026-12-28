@@ -4,7 +4,13 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    RuntimeCapabilitiesService,
+    SettingsStore,
+    tellTmdbTitleChoice,
+    tmdbMatchTitleKey,
+    type TmdbMatchChoice,
+} from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
@@ -15,6 +21,7 @@ import {
     type DashboardFavoriteItem,
     type GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
+import { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import {
     CONTINUE_WATCHING_RAIL_LIMIT,
@@ -49,14 +56,17 @@ describe('dashboard rail lengths', () => {
             xtream_id: n,
             type,
             title: `Title ${n}`,
+            poster_url: `https://p/poster-${n}.jpg`,
+            backdrop_url: `https://p/wide-${n}.jpg`,
             viewed_at: '2026-01-01',
         }) as unknown as GlobalRecentItem;
     const many = <T>(make: (n: number) => T) =>
         Array.from({ length: MANY }, (_, i) => make(i + 1));
 
-    function rails(): WorkspaceDashboardRailsComponent {
+    function rails(tmdb = {}): WorkspaceDashboardRailsComponent {
         TestBed.configureTestingModule({
             providers: [
+                { provide: DashboardHeroTmdbService, useValue: tmdb },
                 ...[
                     MatSnackBar,
                     Router,
@@ -123,5 +133,36 @@ describe('dashboard rail lengths', () => {
         expect(component.liveFavoriteCards()).toHaveLength(24);
         expect(component.recentLiveCards()).toHaveLength(24);
         expect(component.continueWatchingCards()).toHaveLength(20);
+    });
+
+    // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: a row keeps the wide image of
+    // the first match, the one he then put right on the sheet.
+    it('wears in « Reprendre » the wide image of the film chosen on the sheet', () => {
+        const chosen = { backdropUrl: 'https://tmdb/chosen.jpg' };
+        const component = rails({
+            answers: new Map([['Title 1', chosen]]),
+            isEnabled: () => true,
+            keyFor: ({ title }: { title: string }) => title,
+        });
+        const images = () =>
+            component
+                .continueWatchingCards()
+                .slice(0, 2)
+                .map((card) => card.imageUrl);
+        const choose = (choice: TmdbMatchChoice | null) => {
+            const key = tmdbMatchTitleKey('movie', 'Title 1') as string;
+            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+            else localStorage.removeItem(key);
+            const title = 'Title 1';
+            tellTmdbTitleChoice({ mediaType: 'movie', title, choice });
+        };
+        const second = 'https://p/wide-2.jpg';
+        expect(images()).toEqual(['https://p/wide-1.jpg', second]);
+        choose({ mode: 'manual', tmdbId: 2, title: 'Chosen' });
+        expect(images()).toEqual(['https://tmdb/chosen.jpg', second]);
+        choose({ mode: 'provider' });
+        expect(images()).toEqual(['https://p/poster-1.jpg', second]);
+        choose(null);
+        expect(images()).toEqual(['https://p/wide-1.jpg', second]);
     });
 });
