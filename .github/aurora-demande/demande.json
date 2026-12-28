@@ -1,5 +1,5 @@
 {
- "source": "255b645f4c8a8e891f16e4d67174fcd422809618",
+ "source": "7883c4e474b0c5ae204fa5a3e697620bf5f0f536",
  "lots": [
   "commit",
   "lot-pile.json"
@@ -53,6 +53,7 @@
    "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
    "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
    "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
    "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
    "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-browser-support.util.spec.ts",
    "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.browser-support.spec.ts",
@@ -222,12 +223,20 @@
   ],
   "fausses": [
    {
-    "id": "pile-cut",
+    "id": "chutes-1",
     "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts"
     ],
-    "tombe": null,
-    "dit": "la petite fenêtre passe un seul côté : la taille du sous-titre en image n'est plus un nombre"
+    "tombe": "waits 400 ms for a photo, 1.5 s for one of a film Android plays, no longer",
+    "dit": "la photo d’un film d’Android n’est attendue que 400 ms"
+   },
+   {
+    "id": "chutes-2",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts"
+    ],
+    "tombe": "waits 400 ms for a photo, 1.5 s for one of a film Android plays, no longer",
+    "dit": "toute photo est attendue 1,5 s, au PC aussi"
    }
   ],
   "formes": [
@@ -455,14 +464,17 @@
    "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss",
    "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
    "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts",
@@ -471,11 +483,13 @@
    "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
    "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
    "libs/ui/playback/src/lib/phone-player/html-video-phone.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
    "libs/ui/playback/src/lib/phone-player/phone-films.ts",
    "libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts",
    "libs/ui/playback/src/lib/phone-player/phone-video-clock.ts",
    "libs/ui/playback/src/lib/phone-player/phone-video-lines.ts",
    "libs/ui/playback/src/lib/phone-player/phone-video-pictures.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video-read.ts",
    "libs/ui/playback/src/lib/phone-player/phone-video-window.ts",
    "libs/ui/playback/src/lib/phone-player/phone-video.model.ts",
    "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
@@ -485,6 +499,7 @@
    "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
    "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
    "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/channel-tuned-again.ts",
    "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
    "libs/ui/playback/src/lib/player-controls/controls-end-time.ts",
    "libs/ui/playback/src/lib/player-controls/controls-jumps.ts",
@@ -493,6 +508,7 @@
    "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
    "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
    "libs/ui/playback/src/lib/player-controls/controls-title-memory.ts",
+   "libs/ui/playback/src/lib/player-controls/index.ts",
    "libs/ui/playback/src/lib/player-controls/picture-enlarged.ts",
    "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
    "libs/ui/playback/src/lib/player-controls/picture-format.ts",
@@ -509,7 +525,9 @@
    "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
    "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
    "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-timeline.ts",
    "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-box.ts",
    "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",

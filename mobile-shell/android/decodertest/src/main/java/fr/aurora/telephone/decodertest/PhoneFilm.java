@@ -38,7 +38,7 @@ import java.util.Map;
  * is to know ({@code PhoneVideoReport}). One at a time: the next one opens once this one gave its connection back.
  */
 @UnstableApi
-public final class PhoneFilm implements Player.Listener, AnalyticsListener {
+public final class PhoneFilm implements Player.Listener {
 
     /** Who hears it: the page. */
     public interface Page {
@@ -60,6 +60,15 @@ public final class PhoneFilm implements Player.Listener, AnalyticsListener {
     private final Handler clock = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::tick;
     private final PhonePictures pictures = new PhonePictures(tick);
+    /** Who decodes its picture. Not this class: the app would have to know ExoPlayer to call it. */
+    private final AnalyticsListener decoding = new AnalyticsListener() {
+        @Override
+        public void onVideoDecoderInitialized(AnalyticsListener.EventTime at, String decoder, long doneAtMs, long tookMs) {
+            if (player == null) return;
+            onProcessor = PhoneDecoders.named(decoder, /* sound= */ false) == PhoneDecoders.Who.PROCESSOR;
+            tick();
+        }
+    };
     /** Its sounds and subtitles, as they are met: a place in here is their number for the whole film. */
     private final List<TrackGroup> known = new ArrayList<>();
     private ExoPlayer player;
@@ -145,7 +154,7 @@ public final class PhoneFilm implements Player.Listener, AnalyticsListener {
         weight = new FilmWeight(channel);
         player = PhonePlayer.film(context, keptMs, channel, decoders, weight);
         player.addListener(this);
-        player.addAnalyticsListener(this);
+        player.addAnalyticsListener(decoding);
         Object url = said.get("url");
         Uri uri = Uri.parse(url instanceof String ? (String) url : "");
         if (!"http".equalsIgnoreCase(uri.getScheme()) && !"https".equalsIgnoreCase(uri.getScheme())) {
@@ -251,13 +260,6 @@ public final class PhoneFilm implements Player.Listener, AnalyticsListener {
         Format picture = PhoneDecoders.unread(tracks, C.TRACK_TYPE_VIDEO);
         // Media3 would play its sound alone, or stop on it (Fight Club, 3.49): the page's own player may read it.
         if (picture != null) fail(UNREADABLE, "picture " + picture.sampleMimeType);
-    }
-
-    @Override
-    public void onVideoDecoderInitialized(EventTime at, String decoder, long doneAtMs, long tookMs) {
-        if (player == null) return;
-        onProcessor = PhoneDecoders.named(decoder, /* sound= */ false) == PhoneDecoders.Who.PROCESSOR;
-        tick();
     }
 
     /** A call, or another app that plays: it stays paused after it, until « Lecture » (C643). */

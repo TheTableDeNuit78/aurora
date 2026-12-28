@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/picture-enlarged.ts b/libs/ui/playback/src/lib/player-controls/picture-enlarged.ts
+--- a/libs/ui/playback/src/lib/player-controls/picture-enlarged.ts
++++ b/libs/ui/playback/src/lib/player-controls/picture-enlarged.ts
+@@ -80,7 +80,7 @@ async function barsOf(
+     ratio: number
+ ): Promise<PictureBarsAnswer> {
+     if (PLAYED_BY_ANDROID.has(video)) {
+-        return inTime(filmBars(), ANDROID_PATIENCE_MS);
++        return inTime(filmBars());
+     }
+     const own = ownStill(video);
+     return own

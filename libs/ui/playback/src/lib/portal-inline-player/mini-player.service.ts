@@ -15,8 +15,8 @@ import { MiniPlayerBackHold } from './mini-player-back-hold';
 import {
     MiniPlayerBox,
     clampMiniBox,
-    defaultMiniBox,
-    readMiniBox,
+    placedMiniBox,
+    readMiniStorage,
     readMiniViewport,
     saveMiniBox,
 } from './mini-player-box';
@@ -146,7 +146,7 @@ export class MiniPlayerService {
      */
     readonly pc = new MiniDesktopPlace(
         this.document,
-        () => this.storage(),
+        () => readMiniStorage(this.document),
         (box) => this.boxSignal.set(box),
         () => this.desktop && this.stateSignal() === 'mini',
         inject(MiniPlayerObstacles)
@@ -384,7 +384,7 @@ export class MiniPlayerService {
         const placed = clampMiniBox(box, readMiniViewport(this.document));
         this.boxSignal.set(placed);
         if (save) {
-            saveMiniBox(this.storage(), placed);
+            saveMiniBox(readMiniStorage(this.document), placed);
         }
     }
 
@@ -485,14 +485,6 @@ export class MiniPlayerService {
         });
     }
 
-    private storage(): Storage | null {
-        try {
-            return this.document.defaultView?.localStorage ?? null;
-        } catch {
-            return null;
-        }
-    }
-
     /**
      * Full screen on a phone: the back gesture shrinks before it leaves.
      * Never on a PC: its back leaves the page, the router makes the mini.
@@ -553,9 +545,7 @@ export class MiniPlayerService {
      * halfway up once upright) must not stay.
      */
     private placeOnPhone(): void {
-        const viewport = readMiniViewport(this.document);
-        const box = readMiniBox(this.storage()) ?? defaultMiniBox(viewport);
-        this.boxSignal.set(clampMiniBox(box, viewport));
+        this.boxSignal.set(placedMiniBox(this.document));
     }
 
     /** Another film, episode or channel starts: it replaces the mini. */

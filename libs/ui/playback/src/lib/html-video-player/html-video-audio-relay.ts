@@ -3,8 +3,8 @@ import type { PlayerFilmSubtitlesState } from '../player-controls/player-control
 import { WebVideoFilmSubtitles } from '../web-video-support/web-video-film-subtitles';
 import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
 import {
-    type AudioRelayBridge,
     readAudioRelayBridge,
+    readsFilmSubtitles,
 } from './html-video-audio-relay-bridge';
 import {
     decodedPictureWithoutSound,
@@ -271,7 +271,7 @@ export class HtmlVideoAudioRelay {
             return listed === null && this.subtitlesAsked ? 'loading' : null;
         }
         if (this.subtitlesAskOpening) return 'loading';
-        if (!this.subtitleBridge()) return null;
+        if (!readsFilmSubtitles(this.config.bridge)) return null;
         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC read none — nothing to ask.
         const known = this.filmAudio.filmSubtitles();
         if (known?.length === 0) return this.filmAudio.noSubtitleState();
@@ -301,7 +301,7 @@ export class HtmlVideoAudioRelay {
         // Any relay opening (a language chosen, a sound or a picture the
         // phone lacks): it lists the subtitles too; a second would double.
         if (!this.source || this.active || this.opening) return;
-        if (!this.subtitleBridge()) return;
+        if (!readsFilmSubtitles(this.config.bridge)) return;
         this.filmSubtitles.want(index);
         this.filmAudio.wantSubtitle(index);
         this.subtitlesAsked = true;
@@ -309,13 +309,6 @@ export class HtmlVideoAudioRelay {
         this.subtitlesAskFailed = false;
         this.config.onChange();
         void this.takeOver(undefined, 'subtitles');
-    }
-
-    private subtitleBridge(): AudioRelayBridge | null {
-        const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        return typeof bridge?.readAudioRelaySubtitles === 'function'
-            ? bridge
-            : null;
     }
 
     /**

@@ -427,7 +427,9 @@ async function essaisDeLApp(serie) {
         fermer();
         await attendre(500);
         const t = Date.now();
-        const sortie = await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, env: { SHOTS: path.resolve(VUES) }, muet: true });
+        // un essai long dit sa limite dans son en-tête, « Takes up to 600 s. » (android-film.mjs) ; les autres : 240 s
+        const limite = /Takes up to (\d{3}) s\./.exec(readFileSync(path.join(APP, 'tests', f), 'utf8'))?.[1] ?? 240;
+        const sortie = await etape(f, `timeout ${limite} node ${APP}/tests/${f} ${serie}`, { vitale: false, env: { SHOTS: path.resolve(VUES) }, muet: true });
         if (sortie === null) await photo(f.replace(/\.mjs$/, ''));
         else justes.push(`${f} : JUSTE (${((Date.now() - t) / 1000).toFixed(0)} s)\n${lignes(/^(PASS|SEEN)/)(sortie)}`);
     }

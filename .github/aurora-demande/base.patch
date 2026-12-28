@@ -12132,11 +12132,71 @@ index 219047095..33e6837af 100644
      );
  
      readonly matchKindLabelKey = computed(() =>
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts
+index 870287ea7..0db478deb 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts
+@@ -60,13 +60,6 @@ function followClosing(asked: Promise<void>): Promise<void> {
+     return asked;
+ }
+ 
+-/** Whether the page's bridge reads the subtitles inside a film. */
+-export function readsFilmSubtitles(
+-    bridge: () => AudioRelayBridge | null = readAudioRelayBridge
+-): boolean {
+-    return typeof bridge()?.readAudioRelaySubtitles === 'function';
+-}
+-
+ /** The Electron bridge, or null on the web build and in older preloads. */
+ export function readAudioRelayBridge(): AudioRelayBridge | null {
+     const api =
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
-index cda8d4ceb..f5e1444a7 100644
+index 640648bf5..f5e1444a7 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
-@@ -393,7 +393,7 @@ export class HtmlVideoAudioRelay {
+@@ -3,8 +3,8 @@ import type { PlayerFilmSubtitlesState } from '../player-controls/player-control
+ import { WebVideoFilmSubtitles } from '../web-video-support/web-video-film-subtitles';
+ import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
+ import {
++    type AudioRelayBridge,
+     readAudioRelayBridge,
+-    readsFilmSubtitles,
+ } from './html-video-audio-relay-bridge';
+ import {
+     decodedPictureWithoutSound,
+@@ -271,7 +271,7 @@ export class HtmlVideoAudioRelay {
+             return listed === null && this.subtitlesAsked ? 'loading' : null;
+         }
+         if (this.subtitlesAskOpening) return 'loading';
+-        if (!readsFilmSubtitles(this.config.bridge)) return null;
++        if (!this.subtitleBridge()) return null;
+         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC read none — nothing to ask.
+         const known = this.filmAudio.filmSubtitles();
+         if (known?.length === 0) return this.filmAudio.noSubtitleState();
+@@ -301,7 +301,7 @@ export class HtmlVideoAudioRelay {
+         // Any relay opening (a language chosen, a sound or a picture the
+         // phone lacks): it lists the subtitles too; a second would double.
+         if (!this.source || this.active || this.opening) return;
+-        if (!readsFilmSubtitles(this.config.bridge)) return;
++        if (!this.subtitleBridge()) return;
+         this.filmSubtitles.want(index);
+         this.filmAudio.wantSubtitle(index);
+         this.subtitlesAsked = true;
+@@ -311,6 +311,13 @@ export class HtmlVideoAudioRelay {
+         void this.takeOver(undefined, 'subtitles');
+     }
+ 
++    private subtitleBridge(): AudioRelayBridge | null {
++        const bridge = (this.config.bridge ?? readAudioRelayBridge)();
++        return typeof bridge?.readAudioRelaySubtitles === 'function'
++            ? bridge
++            : null;
++    }
++
+     /**
+      * Restarts the relay at a second of the film — a burst of jumps once
+      * more, 400 ms after its last; a refused jump is tried again
+@@ -386,7 +393,7 @@ export class HtmlVideoAudioRelay {
      private takeOverSoundless(): void {
          const source = this.source;
          const bridge = (this.config.bridge ?? readAudioRelayBridge)();
@@ -12145,7 +12205,7 @@ index cda8d4ceb..f5e1444a7 100644
          rememberSoundlessFilm(source.url);
          const place = relayElement.elementPlace(this.config.video);
          this.emptyAndTakeOver({
-@@ -427,8 +427,7 @@ export class HtmlVideoAudioRelay {
+@@ -420,8 +427,7 @@ export class HtmlVideoAudioRelay {
      private convertPicture(): void {
          const source = this.source;
          const bridge = (this.config.bridge ?? readAudioRelayBridge)();
@@ -12155,7 +12215,7 @@ index cda8d4ceb..f5e1444a7 100644
          this.pictureAttempted = true;
          noPicture.rememberNoPictureFilm(source.url);
          const place = noPicture.noPictureRestart(
-@@ -448,7 +447,6 @@ export class HtmlVideoAudioRelay {
+@@ -441,7 +447,6 @@ export class HtmlVideoAudioRelay {
          if (video.currentTime - from < AUDIO_RELAY_SILENCE_SECONDS) return;
          this.silenceCheckFrom = null;
          if (decodedPictureWithoutSound(video)) {
@@ -12179,6 +12239,74 @@ index 11de96242..3a18deeff 100644
  }
  
  export interface ActiveRelay {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts
+index ca68c337d..b03b5b748 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts
+@@ -9,10 +9,6 @@ import {
+     forgetNoPictureFilms,
+     rememberNoPictureFilm,
+ } from './html-video-no-picture';
+-import {
+-    NEEDED_BY_ANDROID,
+-    PLAYED_BY_ANDROID,
+-} from '../phone-player/phone-video.model';
+ import { forgetReadSources } from './html-video-read-sources';
+ import {
+     SPEED_ANSWER_MS,
+@@ -436,8 +432,6 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
+         /** Plays well for `ms`. */
+         play(ms: number): Promise<void>;
+         word(): string | null;
+-        /** Android plays it, on the phone: 4 Mbit/s. */
+-        byAndroid(): void;
+     }
+ 
+     function film(address = URL): Film {
+@@ -487,10 +481,6 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
+                 const host = fixture.nativeElement as HTMLElement;
+                 return host.querySelector('p')?.textContent?.trim() ?? null;
+             },
+-            byAndroid() {
+-                PLAYED_BY_ANDROID.add(video);
+-                NEEDED_BY_ANDROID.set(video, () => 4);
+-            },
+         };
+     }
+ 
+@@ -608,19 +598,6 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
+         f.fire('playing');
+         await f.waitFor(800);
+         expect(f.word()).toBe(PROVIDER);
+-
+-        // Android may close its film in a pause: the wait after it only loads
+-        // it again. The two stops of before still count.
+-        const phone = await settled();
+-        phone.byAndroid();
+-        await phone.waitFor(800);
+-        await phone.waitFor(800);
+-        phone.fire('pause');
+-        await phone.waitFor(LONG_WAIT_MS + 1_000);
+-        expect(phone.word()).toBeNull();
+-        await phone.play(SETTLED_MS);
+-        await phone.waitFor(800);
+-        expect(phone.word()).toBe(PROVIDER);
+     });
+ 
+     it('stays long enough to be read once the film moves on, then leaves', async () => {
+@@ -750,12 +727,6 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
+             await (await settled(address)).waitFor(10_000);
+         }
+         expect(asked).toEqual([]);
+-
+-        // On the phone, Android plays that last film as it is: not our doing.
+-        const phone = await settled('http://provider.test/movie/u/p/7.mkv');
+-        phone.byAndroid();
+-        await phone.waitFor(LONG_WAIT_MS + 1_000);
+-        expect(phone.word()).toBe(PROVIDER);
+     });
+ 
+     it('measures once for five minutes, whatever plays, then again', async () => {
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
 index 749effc93..271213183 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
@@ -12226,7 +12354,7 @@ index d38a6949e..3728b8f91 100644
      }
  
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-index 85e7c3030..1a440eb54 100644
+index 4f7373a3b..1a440eb54 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
 @@ -1,13 +1,8 @@
@@ -12251,7 +12379,7 @@ index 85e7c3030..1a440eb54 100644
 -    /** The phone app's own player, asked first for what plays mute here. */
 -    readonly phone?: () => Pick<
 -        PhoneFilms,
--        'isThere' | 'mayTake' | 'playWhole'
+-        'isThere' | 'mayTake' | 'playWhole' | 'changedHands' | 'takesBack'
 -    >;
      /** A programme watched again, or a film, plays without its sound. */
      readonly relayFile?: (url: string) => void;
@@ -12274,7 +12402,17 @@ index 85e7c3030..1a440eb54 100644
  /**
   * 5-TS-DEMANDE-DES-LE-DEPART-F5: how long the element has to say an empty
   * answer itself. Asked for at once, that answer can end before the element's
-@@ -184,14 +188,12 @@ export class HtmlVideoMpegTs {
+@@ -122,9 +126,6 @@ export class HtmlVideoMpegTs {
+             askPlace: this.config.askPlace?.(),
+             pausedCut: new PausedCut(this.config),
+         });
+-        // Back from Android's player, whose place may count a moment yet:
+-        // refused or cut, it played here before.
+-        if (this.config.phone?.().changedHands()) this.recovery.markPlaying();
+         this.longPause = new LongPause(this.config.video(), () =>
+             this.recovery?.rest(
+                 () => this.player?.unload(),
+@@ -187,14 +188,12 @@ export class HtmlVideoMpegTs {
      /**
       * A channel whose picture plays without the sound it has goes to its
       * relay. The relay is not watched, nor a channel it gave nothing. What is
@@ -12292,7 +12430,7 @@ index 85e7c3030..1a440eb54 100644
          const told: ToldSound = {};
          engine.on(mpegts.Events.MEDIA_INFO, (info: ToldSound['info']) => {
              told.info = info;
-@@ -207,7 +209,6 @@ export class HtmlVideoMpegTs {
+@@ -210,7 +209,6 @@ export class HtmlVideoMpegTs {
              // refused the place just given back is asked again.
              this.recovery?.markPlaying();
              rememberSoundlessFilm(url);
@@ -12373,7 +12511,7 @@ index 9e9cc7045..b1968a3d2 100644
          it('never of a channel he left, nor of a film', () => {
              const { component, fixture, hls, playTs } = plays();
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-index e157badea..50f551c38 100644
+index 09cdc55d4..50f551c38 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
 @@ -212,7 +212,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
@@ -12396,7 +12534,7 @@ index e157badea..50f551c38 100644
  
          it.each([
              ['ac-3', 0.6, 0, true],
-@@ -520,47 +516,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+@@ -520,74 +516,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
              expect(issues).toEqual([]);
          });
  
@@ -12415,7 +12553,7 @@ index e157badea..50f551c38 100644
 -                    played.component.playChannel(LIVE_TS);
 -                    return { ...played, engine: mpegTsInstances[1] };
 -                };
--                const { component, engine, issues } = await opens(
+-                const { component, engine, issues, video } = await opens(
 -                    null,
 -                    { codec },
 -                    phone
@@ -12438,13 +12576,40 @@ index e157badea..50f551c38 100644
 -                expect(opened()).toHaveLength(2);
 -                expect(addresses()).toEqual([LIVE_TS.url, LIVE_TS.url]);
 -                expect(issues).toEqual([]);
+-
+-                // Handed over again, and silent twice: back in the page, where
+-                // the place it just gave back is refused. A cut, not the panel.
+-                component.playChannel(LIVE_TS, 0);
+-                await jest.advanceTimersByTimeAsync(26_000);
+-                expect(opened()).toHaveLength(4);
+-                expect(addresses()).toHaveLength(3);
+-                last().emit('error', 'NetworkError', status, { code: 403 });
+-                await jest.advanceTimersByTimeAsync(5_000);
+-                expect(addresses()).toHaveLength(4);
+-
+-                // The phone locked, then unlocked: the page's still, mute.
+-                window.dispatchEvent(
+-                    new CustomEvent('aurora:leave', {
+-                        detail: { playing: [video], waitUntil: jest.fn() },
+-                    })
+-                );
+-                window.dispatchEvent(
+-                    new CustomEvent('aurora:app', {
+-                        detail: { order: 'back', args: [] },
+-                    })
+-                );
+-                await settle();
+-                await moves(video, last(), { codec });
+-                expect(addresses()).toHaveLength(5);
+-                expect(opened()).toHaveLength(4);
+-                expect(issues).toEqual([]);
 -            }
 -        );
 -
          // DEFAUT-REPLAY-SON-AC3-F7: no channel, a file. The films' relay
          // reads it, from its second and with its length.
          describe('a programme watched again', () => {
-@@ -577,9 +532,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+@@ -604,9 +532,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
              ) {
                  const test = await opens(answer, sound, () => {
                      const played = playLive(REPLAY, false);
@@ -12455,7 +12620,7 @@ index e157badea..50f551c38 100644
                      componentRef.setInput('startTime', () => START);
                      componentRef.setInput('timelineSegments', [
                          { startSeconds: 0, endSeconds: 3_600, title: null },
-@@ -693,29 +646,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+@@ -720,29 +646,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
                  expect(addresses()).toEqual([REPLAY.url]);
                  expect(issues).toEqual([]);
              });
@@ -12939,6 +13104,139 @@ index 886827ee4..30f6f2494 100644
          it('a film keeps its source, and its place', () => {
              const { video, load } = open(FILM, false);
  
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts
+index 2b8a96be0..bd6706455 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts
+@@ -1,18 +1,10 @@
+-import { signal } from '@angular/core';
+-import { TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+ import {
+-    PLAYER_TITLE_SOURCE,
+     PlayerControlsComponent,
+-    TITLE_MEMORY_STORAGE_KEY,
+     WebVideoControlsAdapter,
+ } from '../player-controls';
+ import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
+ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-player/series-playback-navigation-controls.component';
+-import {
+-    forgetSoundlessFilms,
+-    rememberSoundlessFilm,
+-} from './html-video-audio-relay-sound';
+ import type { HtmlVideoPlayerComponent as HtmlVideoPlayerComponentInstance } from './html-video-player.component';
+ import {
+     TEST_CHANNEL,
+@@ -292,109 +284,6 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
+         expect(setContext).toHaveBeenCalledTimes(1);
+     });
+ 
+-    // APK-MOBILE.md, 4.24: locked, the phone gives the channel's connection
+-    // back; unlocked, Android opens it on the same player, by the settings.
+-    it('asks Android again for the sound and the subtitle picked in a channel, once the phone is unlocked', () => {
+-        const page = globalThis as { AuroraPhone?: unknown };
+-        const { lang } = document.documentElement;
+-        document.documentElement.lang = 'fr';
+-        let last = { film: 0, order: 0 };
+-        const tell: jest.Mock = jest.fn((to, _name, details) => {
+-            if (to === 'engine') last = details;
+-        });
+-        page.AuroraPhone = { tell, player: true };
+-        const url = 'https://example.test/live/two-sounds.ts';
+-        rememberSoundlessFilm(url);
+-        TestBed.configureTestingModule({
+-            providers: [
+-                {
+-                    provide: PLAYER_TITLE_SOURCE,
+-                    useValue: {
+-                        playbackSessionKey: signal('4:live|2:p1|2:42|0:|0:|0:'),
+-                    },
+-                },
+-            ],
+-        });
+-        const says = (order: string, ...args: object[]) =>
+-            window.dispatchEvent(
+-                new CustomEvent('aurora:app', { detail: { order, args } })
+-            );
+-        const track = (id: number, language: string, on = false) => ({
+-            id,
+-            label: '',
+-            language,
+-            on,
+-        });
+-        try {
+-            const { component, controls, fixture } = renderSharedControls(
+-                HtmlVideoPlayerComponent,
+-                fixtures
+-            );
+-            // The only box Android's picture shows through (4.19).
+-            fixture.nativeElement.classList.add('player-shell--phone');
+-            fixture.componentRef.setInput('channel', { ...TEST_CHANNEL, url });
+-            fixture.detectChanges();
+-            /** Android says what it reads: the tracks it is asked for. */
+-            const read = (captioned = false) => {
+-                tell.mockClear();
+-                says('engine', {
+-                    film: last.film,
+-                    order: last.order,
+-                    state: 'ready',
+-                    wanted: true,
+-                    moving: true,
+-                    at: 0,
+-                    duration: 0,
+-                    seekable: false,
+-                    heldFrom: 0,
+-                    heldTo: 0,
+-                    width: 0,
+-                    height: 0,
+-                    sounds: [track(1, 'fr', true), track(2, 'en')],
+-                    captions: [{ ...track(3, 'fr', captioned), forced: true }],
+-                });
+-                fixture.detectChanges();
+-                return tell.mock.calls
+-                    .filter(([, name]) => ['sound', 'caption'].includes(name))
+-                    .map(([, name, { id }]) => [name, id]);
+-            };
+-            const unlocked = () => {
+-                window.dispatchEvent(
+-                    new CustomEvent('aurora:leave', {
+-                        detail: {
+-                            playing: [component.videoPlayer.nativeElement],
+-                            waitUntil: jest.fn(),
+-                        },
+-                    })
+-                );
+-                says('back');
+-                fixture.detectChanges();
+-            };
+-            expect(read()).toEqual([]);
+-            const commands = controls?.titleMemory.controller().commands;
+-            commands?.setAudioTrack(2);
+-            commands?.setSubtitleTrack(3);
+-            unlocked();
+-            expect(read()).toEqual([
+-                ['sound', 2],
+-                ['caption', 3],
+-            ]);
+-
+-            // « None », where the settings show one: asked for as soon as
+-            // there, Android says it is on one report later.
+-            fixture.componentRef.setInput('showCaptions', true);
+-            commands?.setSubtitleTrack(-1);
+-            unlocked();
+-            expect(read()).toContainEqual(['caption', 3]);
+-            expect(read(true)).toContainEqual(['caption', -1]);
+-        } finally {
+-            document.documentElement.lang = lang;
+-            delete page.AuroraPhone;
+-            forgetSoundlessFilms();
+-            localStorage.removeItem(TITLE_MEMORY_STORAGE_KEY);
+-        }
+-    });
+-
+     it('leaves caption state to the controls bridge when playback starts', async () => {
+         const { component } = renderSharedControls(
+             HtmlVideoPlayerComponent,
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
 index d1200058f..28a637525 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
@@ -12968,7 +13266,7 @@ index d1200058f..28a637525 100644
              const relayed: AudioRelayOpenResult = {
                  ok: true,
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-index 2577b0eea..e6dacc4ab 100644
+index c92ee6986..e6dacc4ab 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
 @@ -53,8 +53,10 @@ import { WebVideoSourceTracks } from '../web-video-support/web-video-source-trac
@@ -13040,11 +13338,13 @@ index 2577b0eea..e6dacc4ab 100644
          cut: () => {
              this.stopSource();
              // « Lecture » stays: it asks for a source, played or not.
-@@ -216,7 +216,11 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+@@ -215,8 +215,12 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+             this.connectionLetGo.emit();
          },
          askPlace: () => this.askPlace(),
-         tune: () => this.playChannel(this.channel),
+-        tune: () => this.playChannel(this.channel, this.phone.films.keptAt()),
 -        fail: () => this.phone.sayNotReopened(),
++        tune: () => this.playChannel(this.channel),
 +        fail: () =>
 +            emitChannelNotReopened(
 +                this.channel.url + (this.channel.epgParams ?? ''),
@@ -13203,10 +13503,18 @@ index a71f4dc7b..d55e59c99 100644
 -    return { languages, sound: () => titleWantedSound(title, languages) };
 -}
 diff --git a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
-index 98a33a627..4dfdf4902 100644
+index 9c4555b97..4dfdf4902 100644
 --- a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
-@@ -11,15 +11,6 @@ export const PHONE_RETURN_ASK_AGAIN_MS = 2_000;
+@@ -1,7 +1,5 @@
+ import { DestroyRef, inject } from '@angular/core';
+ import { phoneApp } from '@iptvnator/shared/interfaces';
+-import { ChannelTunedAgain } from '../player-controls/channel-tuned-again';
+-import { PLAYER_TITLE_SOURCE } from '../player-controls/controls-title-memory';
+ import {
+     PlaceBeforeRestart,
+     type AskPlaceBeforeRestart,
+@@ -13,15 +11,6 @@ export const PHONE_RETURN_ASK_AGAIN_MS = 2_000;
  /** So many times more, then the channel shows as cut. */
  export const PHONE_RETURN_ASKS_MORE = 3;
  
@@ -13222,7 +13530,7 @@ index 98a33a627..4dfdf4902 100644
  export interface PhoneLiveDeps {
      /** The element, read when something happens (a static view child). */
      readonly video: () => HTMLVideoElement;
-@@ -50,12 +41,6 @@ export interface PhoneLive {
+@@ -52,34 +41,19 @@ export interface PhoneLive {
   * cuts the first (measured on 22 Dec 2026 at 21:52): the account is asked
   * before the channel starts again, « Lecture » included.
   *
@@ -13235,7 +13543,14 @@ index 98a33a627..4dfdf4902 100644
   * An injection context; nothing in a browser.
   */
  export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
-@@ -68,14 +53,7 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+     if (!phoneApp()) {
+         return { forget: () => undefined };
+     }
+-    const tunedAgain = inject(ChannelTunedAgain);
+-    const title = inject(PLAYER_TITLE_SOURCE, { optional: true });
+     // A player made once the app is hidden: a channel that comes back late.
+     let hidden = document.visibilityState === 'hidden';
+     let cut = false;
      let playedOn = false;
      let question: PlaceBeforeRestart | null = null;
      let askAgain: ReturnType<typeof setTimeout> | null = null;
@@ -13250,7 +13565,7 @@ index 98a33a627..4dfdf4902 100644
      const dropQuestion = () => {
          question?.drop();
          question = null;
-@@ -84,7 +62,6 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+@@ -88,7 +62,6 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
      };
      const forget = () => {
          cut = false;
@@ -13258,7 +13573,15 @@ index 98a33a627..4dfdf4902 100644
          dropQuestion();
      };
  
-@@ -120,26 +97,8 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+@@ -110,7 +83,6 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+                 restart: () => {
+                     forget();
+                     deps.tune();
+-                    tunedAgain.say(title?.playbackSessionKey());
+                 },
+                 tryLater: () => {
+                     if (left === 0) return false;
+@@ -125,26 +97,8 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
              });
          ask();
      };
@@ -13285,7 +13608,7 @@ index 98a33a627..4dfdf4902 100644
          dropQuestion();
          if (!deps.isLive()) return;
          const playing = (
-@@ -151,9 +110,7 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+@@ -156,9 +110,7 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
          else if (playing) playedOn = true;
      };
      const onApp = (event: Event) => {
@@ -13296,7 +13619,7 @@ index 98a33a627..4dfdf4902 100644
              return;
          }
          hidden = false;
-@@ -170,27 +127,16 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+@@ -175,27 +127,16 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
              letGo(true);
          } else if (cut) {
              comeBack();
@@ -13325,16 +13648,19 @@ index 98a33a627..4dfdf4902 100644
  
      return { forget };
 diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
-index 1fc9789a1..52d45c8a9 100644
+index 43751debf..52d45c8a9 100644
 --- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
-@@ -1,5 +1,4 @@
+@@ -1,8 +1,4 @@
  import type { DecodedByteCounters } from './html-video-audio-relay.types';
--import { NEEDED_BY_ANDROID } from '../phone-player/phone-video.model';
+-import {
+-    NEEDED_BY_ANDROID,
+-    PLAYED_BY_ANDROID,
+-} from '../phone-player/phone-video.model';
  import { isNoPictureFilm } from './html-video-no-picture';
  
  /**
-@@ -53,18 +52,15 @@ export interface SlowPlaybackWatchConfig {
+@@ -56,18 +52,15 @@ export interface SlowPlaybackWatchConfig {
  
  /** Megabits a second this film asks for; null: not known (yet). */
  export function neededSpeed(video: HTMLVideoElement): number | null {
@@ -13357,6 +13683,36 @@ index 1fc9789a1..52d45c8a9 100644
      return ((picture + (sound ?? 0)) * 8) / 1_000_000 / seconds;
  }
  
+@@ -139,9 +132,8 @@ export class SlowPlaybackWatch {
+             now - this.settledFrom < SETTLED_MS ||
+             video.paused ||
+             !comesFromInternet(address()) ||
+-            // The PC draws its picture again: the slowness may be ours. The
+-            // phone gives that same film to Android, which plays it as it is.
+-            (!PLAYED_BY_ANDROID.has(video) && isNoPictureFilm(address() ?? ''))
++            // The PC draws its picture again: the slowness may be ours.
++            isNoPictureFilm(address() ?? '')
+         ) {
+             return;
+         }
+@@ -168,15 +160,8 @@ export class SlowPlaybackWatch {
+         if (!(Math.abs(moved) < NUDGE_SECONDS)) this.onChange();
+     };
+ 
+-    /**
+-     * A pause waits for nothing; what was seen before it still counts. Android
+-     * may close its film meanwhile (the app left, a long pause): the wait that
+-     * follows is then its loading, as after a start.
+-     */
+-    private readonly onPause = (): void => {
+-        if (PLAYED_BY_ANDROID.has(this.config.video)) this.settledFrom = null;
+-        this.stop();
+-    };
++    /** A pause waits for nothing; what was seen before it still counts. */
++    private readonly onPause = (): void => this.stop();
+ 
+     private readonly listeners: ReadonlyArray<readonly [string, () => void]> = [
+         ['playing', this.onPlaying],
 diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
 index 5cdc0383d..f83401d35 100644
 --- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
@@ -14139,10 +14495,18 @@ index 137c3c262..078c49a13 100644
                      canJump = x === 150;
                      fullscreen = false;
 diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
-index 68c3e03bf..c0bc57bbd 100644
+index bfcda2c5a..c0bc57bbd 100644
 --- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
 +++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
-@@ -27,7 +27,6 @@ import type {
+@@ -5,7 +5,6 @@ import {
+     type WritableSignal,
+ } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import { ChannelTunedAgain } from './channel-tuned-again';
+ import {
+     ControlsTitleMemory,
+     TITLE_MEMORY_LIMIT,
+@@ -28,7 +27,6 @@ import type {
  // `lumen:player:prefs`). Here, behind the shared controls of every engine.
  
  const FILM = '4:vod|2:p1|2:42|0:|0:|0:';
@@ -14150,7 +14514,7 @@ index 68c3e03bf..c0bc57bbd 100644
  const EPISODE_1 = '7:episode|2:p1|3:501|2:77|1:1|1:1';
  const EPISODE_2 = '7:episode|2:p1|3:502|2:77|1:1|1:2';
  
-@@ -334,23 +333,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
+@@ -335,49 +333,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
          expect(calls).toEqual(['speed 1.5']);
      });
  
@@ -14171,14 +14535,71 @@ index 68c3e03bf..c0bc57bbd 100644
 -        expect(past.calls).toEqual(['aspect 16:9', 'speed 1.5']);
 -    });
 -
+-    // APK-MOBILE.md, 4.24: the phone was locked, or in another app.
+-    it('asks again for the sound and the subtitles picked, each time its channel opens again on the same player', () => {
+-        const { memory, state, calls } = player(memoryStore(), CHANNEL);
+-        const reopened = (title: string) => {
+-            calls.length = 0;
+-            playing(state, { audioTracks: [], subtitleTracks: [] });
+-            TestBed.inject(ChannelTunedAgain).say(title);
+-            TestBed.tick();
+-            [0, 1, 2].forEach((positionSeconds) =>
+-                playing(state, { positionSeconds, subtitlesEnabled: false })
+-            );
+-            return [...calls];
+-        };
+-        playing(state);
+-        const { commands } = memory.controller();
+-        commands.setAudioTrack(1);
+-        commands.setSubtitleTrack(1);
+-        commands.setAspectRatio('16:9');
+-        expect(reopened(CHANNEL)).toEqual(['audio 1', 'subtitles 1']);
+-
+-        commands.setSubtitleTrack(-1);
+-        expect(reopened(CHANNEL)).toEqual(['audio 1', 'subtitles -1']);
+-        // Another player's.
+-        expect(reopened(FILM)).toEqual([]);
+-    });
+-
      it('reads the device memory once per title, not on each snapshot', () => {
          const store = memoryStore();
          store.write(FILM, { speed: 1.5, audio: 'Deutsch' });
 diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
-index 578b9801a..282356df6 100644
+index 630f77e00..282356df6 100644
 --- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
 +++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
-@@ -266,10 +266,7 @@ export class ControlsTitleMemory {
+@@ -10,7 +10,6 @@ import {
+     signal,
+     untracked,
+ } from '@angular/core';
+-import { channelTunedAgain } from './channel-tuned-again';
+ import {
+     PLAYER_PREFERRED_LANGUAGES,
+     type PlayerPreferredLanguages,
+@@ -209,10 +208,8 @@ export class ControlsTitleMemory {
+             const key = this.sessionKey();
+             return key ? titleMemoryKeys(key) : null;
+         });
+-        const tunedAgain = channelTunedAgain(this.sessionKey);
+         effect(() => {
+             const keys = this.keys();
+-            const anew = tunedAgain();
+             if (keys?.file !== this.appliedFor) {
+                 // A new title: each of its choices may be applied once.
+                 this.appliedFor = keys?.file ?? null;
+@@ -221,11 +218,6 @@ export class ControlsTitleMemory {
+                 this.memory = keys
+                     ? untracked(() => this.readMemory(keys))
+                     : NO_MEMORY;
+-            } else if (keys && anew) {
+-                // Its engine starts by the settings, its tracks not listed yet.
+-                this.applied.delete('audio');
+-                this.applied.delete('subtitles');
+-                this.memory = untracked(() => this.readMemory(keys));
+             }
+             // Nothing left to apply: the effect stops following the engine
+             // (it reads no state) until the next title.
+@@ -274,10 +266,7 @@ export class ControlsTitleMemory {
                  raw.chooseFilmSubtitle?.(index);
              },
              setPlaybackSpeed: (speed) => {
@@ -14190,7 +14611,20 @@ index 578b9801a..282356df6 100644
                  raw.setPlaybackSpeed(speed);
              },
              setAspectRatio: (value) => {
-@@ -418,10 +415,7 @@ export class ControlsTitleMemory {
+@@ -398,9 +387,9 @@ export class ControlsTitleMemory {
+                 return false;
+             }
+             if (title?.subtitles === '') {
+-                // Even with none on: the settings' own may be on its way, and
+-                // told on a moment later (Android's player).
+-                commands.setSubtitleTrack(-1);
++                if (state.subtitlesEnabled) {
++                    commands.setSubtitleTrack(-1);
++                }
+                 return true;
+             }
+             const kept = trackByLabel(state.subtitleTracks, title?.subtitles);
+@@ -426,10 +415,7 @@ export class ControlsTitleMemory {
              if (!capabilities.playbackSpeed || !running) {
                  return false;
              }
@@ -14201,8 +14635,17 @@ index 578b9801a..282356df6 100644
                  title?.speed !== undefined &&
                  state.playbackSpeed !== title.speed
              ) {
+diff --git a/libs/ui/playback/src/lib/player-controls/index.ts b/libs/ui/playback/src/lib/player-controls/index.ts
+index 2e5cfa04c..696cd9ca2 100644
+--- a/libs/ui/playback/src/lib/player-controls/index.ts
++++ b/libs/ui/playback/src/lib/player-controls/index.ts
+@@ -33,4 +33,3 @@ export * from './controls-volume';
+ export * from './controls-format.utils';
+ export * from './web-player-controls.flag';
+ export * from './web-video-controls.adapter';
+-export * from './web-video-timeline';
 diff --git a/libs/ui/playback/src/lib/player-controls/picture-enlarged.ts b/libs/ui/playback/src/lib/player-controls/picture-enlarged.ts
-index 1d75346ad..9f94a1b7b 100644
+index 1f8af60e9..9f94a1b7b 100644
 --- a/libs/ui/playback/src/lib/player-controls/picture-enlarged.ts
 +++ b/libs/ui/playback/src/lib/player-controls/picture-enlarged.ts
 @@ -1,5 +1,3 @@
@@ -14211,7 +14654,19 @@ index 1d75346ad..9f94a1b7b 100644
  import {
      hasPictureBars,
      measurePictureBars,
-@@ -63,32 +61,16 @@ export async function readPictureBars(
+@@ -20,11 +18,6 @@ import type { PlayerControlsCommands } from './player-controls.model';
+ 
+ /** Past it, the press answers with the cut of the widest film. */
+ const PATIENCE_MS = 400;
+-/**
+- * For the photo of a film Android plays. Android always answers, with it or
+- * with nothing: a slow phone gets the right cut late, not a wrong one at once.
+- */
+-const ANDROID_PATIENCE_MS = 1500;
+ /** The size of a still: a 1080p picture, one pixel in two. */
+ const STILL = { width: 960, height: 540 };
+ /** The shapes films and series are made in; another one was misread. */
+@@ -68,32 +61,16 @@ export async function readPictureBars(
          return null;
      }
      const film = video.currentSrc;
@@ -14231,7 +14686,7 @@ index 1d75346ad..9f94a1b7b 100644
 -    ratio: number
 -): Promise<PictureBarsAnswer> {
 -    if (PLAYED_BY_ANDROID.has(video)) {
--        return inTime(filmBars());
+-        return inTime(filmBars(), ANDROID_PATIENCE_MS);
 -    }
 -    const own = ownStill(video);
 -    return own
@@ -14248,7 +14703,7 @@ index 1d75346ad..9f94a1b7b 100644
  /** Whether what is left between the bars has the shape of a film. */
  function isFilmShape(bars: PictureBars, ratio: number): boolean {
      const shape = (ratio * (1 - 2 * bars.width)) / (1 - 2 * bars.height);
-@@ -120,7 +102,7 @@ function ownStill(video: HTMLVideoElement): PictureStill | null {
+@@ -125,7 +102,7 @@ function ownStill(video: HTMLVideoElement): PictureStill | null {
      }
  }
  
@@ -14257,7 +14712,7 @@ index 1d75346ad..9f94a1b7b 100644
  async function photographedBars(
      video: HTMLVideoElement,
      ratio: number
-@@ -129,8 +111,7 @@ async function photographedBars(
+@@ -134,8 +111,7 @@ async function photographedBars(
          // Its bars are already off the screen: what it cuts stays.
          return 'keep';
      }
@@ -14267,8 +14722,22 @@ index 1d75346ad..9f94a1b7b 100644
      const shown = shownPicture(video, ratio);
      if (
          !shown ||
+@@ -206,11 +182,10 @@ function shownPicture(
+ }
+ 
+ function inTime(
+-    answer: Promise<PictureBarsAnswer>,
+-    patience = PATIENCE_MS
++    answer: Promise<PictureBarsAnswer>
+ ): Promise<PictureBarsAnswer> {
+     return new Promise((resolve) => {
+-        const late = setTimeout(() => resolve(null), patience);
++        const late = setTimeout(() => resolve(null), PATIENCE_MS);
+         void answer
+             .catch(() => null)
+             .then((value) => {
 diff --git a/libs/ui/playback/src/lib/player-controls/picture-format.spec.ts b/libs/ui/playback/src/lib/player-controls/picture-format.spec.ts
-index 421ae4542..b7ba4baa0 100644
+index 210f99edf..b7ba4baa0 100644
 --- a/libs/ui/playback/src/lib/player-controls/picture-format.spec.ts
 +++ b/libs/ui/playback/src/lib/player-controls/picture-format.spec.ts
 @@ -1,4 +1,3 @@
@@ -14276,7 +14745,45 @@ index 421ae4542..b7ba4baa0 100644
  import { measurePictureBars, type PictureStill } from './picture-bars';
  import { lightThrough, shadeStops } from './picture-drawn-over';
  import { readPictureBars } from './picture-enlarged';
-@@ -620,30 +619,6 @@ describe('the bars of the picture that shows (idea 3)', () => {
+@@ -576,29 +575,16 @@ describe('the bars of the picture that shows (idea 3)', () => {
+         expect(await asked).toBe('keep');
+     });
+ 
+-    it('waits 400 ms for a photo, 1.5 s for one of a film Android plays, no longer', async () => {
++    it('waits 400 ms for a photo, no longer', async () => {
+         jest.useFakeTimers();
+         photograph.mockReturnValue(new Promise(() => undefined));
+-        const page = globalThis as { AuroraPhone?: unknown };
+-        page.AuroraPhone = { tell: jest.fn(), photograph };
+-        const byAndroid = shownFilm();
+-        PLAYED_BY_ANDROID.add(byAndroid);
+-        try {
+-            for (const [video, patience] of [
+-                [shownFilm(), 400],
+-                [byAndroid, 1500],
+-            ] as const) {
+-                const heard = jest.fn();
+-                const asked = readPictureBars(video).then(heard);
+-                await jest.advanceTimersByTimeAsync(patience - 1);
+-                expect(heard).not.toHaveBeenCalled();
+-                await jest.advanceTimersByTimeAsync(1);
+-                await asked;
+-                expect(heard).toHaveBeenCalledWith(null);
+-            }
+-        } finally {
+-            delete page.AuroraPhone;
+-        }
++        const heard = jest.fn();
++        const asked = readPictureBars(shownFilm()).then(heard);
++        await jest.advanceTimersByTimeAsync(399);
++        expect(heard).not.toHaveBeenCalled();
++        await jest.advanceTimersByTimeAsync(1);
++        await asked;
++        expect(heard).toHaveBeenCalledWith(null);
+     });
+ 
+     it('believes no bars that leave the shape of no film', async () => {
+@@ -633,30 +619,6 @@ describe('the bars of the picture that shows (idea 3)', () => {
          expect(photograph).not.toHaveBeenCalled();
      });
  
@@ -14933,7 +15440,7 @@ index ea0060aa6..7a2320512 100644
 -    });
  });
 diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
-index 2c8d1487a..cbbd2a96c 100644
+index 6bebef2b6..cbbd2a96c 100644
 --- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
 +++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
 @@ -16,7 +16,6 @@ import type {
@@ -14944,7 +15451,7 @@ index 2c8d1487a..cbbd2a96c 100644
      PlayerFilmSubtitlesState,
      PlayerSubtitleStyle,
      PlayerTrack,
-@@ -48,7 +47,6 @@ import {
+@@ -48,13 +47,11 @@ import {
      readVideoDuration,
      readVideoIsLive,
      readVideoVolume,
@@ -14952,7 +15459,13 @@ index 2c8d1487a..cbbd2a96c 100644
      toggleVideoPlay,
      type WebVideoMetadataOptions,
      WEB_VIDEO_EVENTS,
-@@ -72,8 +70,6 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
+ } from './web-video-controls.media-helpers';
+ import { WebVideoPictureInPictureController } from './web-video-picture-in-picture.controller';
+-import type { WebVideoTimeline } from './web-video-timeline';
+ 
+ /**
+  * Engine-agnostic accessors a web engine injects so the adapter can read/select
+@@ -73,8 +70,6 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
      /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: the phone's lines, and their choice. */
      getFilmSubtitleLines?: () => PlayerTrack[];
      chooseFilmSubtitle?: (index: number) => void;
@@ -14961,19 +15474,39 @@ index 2c8d1487a..cbbd2a96c 100644
      /** C416 A: ⚙ opened — the PC reads the film's sounds for the phone. */
      listFilmTracks?: () => void;
      getSubtitleDelay?: () => number;
-@@ -95,11 +91,6 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
+@@ -96,11 +91,28 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
       * element's own clock is the film's.
       */
      timeline?: () => WebVideoTimeline | null;
--    /**
++}
++
++export interface WebVideoTimeline {
++    /** The film's second at the element's 0. */
++    readonly offsetSeconds: number;
++    /** The whole film; the element only knows what it was handed. */
++    readonly durationSeconds: number;
++    /** Where its resume really started, when not the second asked. */
++    readonly resumedSeconds?: number;
+     /**
 -     * A channel no jump moves (Android's player, 4.24): what opens it again,
 -     * the only way to its present. Null: jumps move it, as in the page.
--     */
++     * Moves the source to an absolute second of the film; `pointed`: a place
++     * chosen on the bar, not a step from here (C658 B).
+      */
 -    toPresent?: () => (() => void) | null;
++    seek(seconds: number, pointed?: boolean): void;
++    /** The source can start nowhere else: its jumps go (C491 A). */
++    readonly jumpsBlocked?: boolean;
++    /** A burst of jumps holds the element empty until its last restart (C1). */
++    readonly restarting?: boolean;
++    /** While restarting: whether that restart plays. */
++    readonly restartPlays?: boolean;
++    /** While restarting: Play/Pause goes to the restart, not the empty element (C2). */
++    toggleRestartPlay?(): void;
  }
  
- export interface WebVideoTimeline {
-@@ -195,8 +186,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+ interface WebVideoControlsContext {
+@@ -174,8 +186,7 @@ export class WebVideoControlsAdapter implements PlayerController {
          return {
              ...DEFAULT_PLAYER_CAPABILITIES,
              seek: !isLive,
@@ -14983,7 +15516,7 @@ index 2c8d1487a..cbbd2a96c 100644
              volume: true,
              playbackSpeed: true,
              fullscreen: true,
-@@ -253,9 +243,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+@@ -232,9 +243,7 @@ export class WebVideoControlsAdapter implements PlayerController {
              canSeek &&
              (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
          const liveHeld =
@@ -14994,7 +15527,7 @@ index 2c8d1487a..cbbd2a96c 100644
  
          return {
              // C1, C2: a burst of jumps holds the element empty until its
-@@ -280,7 +268,6 @@ export class WebVideoControlsAdapter implements PlayerController {
+@@ -259,7 +268,6 @@ export class WebVideoControlsAdapter implements PlayerController {
                  ? {}
                  : { resumedSeconds: timeline.resumedSeconds }),
              ...(liveHeld ? { liveHeld } : {}),
@@ -15002,7 +15535,7 @@ index 2c8d1487a..cbbd2a96c 100644
              volume: readVideoVolume(video),
              audioTracks,
              subtitleTracks,
-@@ -419,10 +406,9 @@ export class WebVideoControlsAdapter implements PlayerController {
+@@ -398,10 +406,9 @@ export class WebVideoControlsAdapter implements PlayerController {
          },
          togglePictureInPicture: () => this.pictureInPicture.toggle(),
          goToLive: (behindSeconds) => {
@@ -15016,7 +15549,7 @@ index 2c8d1487a..cbbd2a96c 100644
          },
      };
  
-@@ -433,9 +419,8 @@ export class WebVideoControlsAdapter implements PlayerController {
+@@ -412,9 +419,8 @@ export class WebVideoControlsAdapter implements PlayerController {
          this.video = video;
          this.opts = opts;
  
@@ -15127,6 +15660,33 @@ index f802ea2fd..4752a0e55 100644
 +    }
 +    return found;
 +}
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player-box.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player-box.ts
+index f85f23f41..14f7200e0 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player-box.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player-box.ts
+@@ -148,22 +148,6 @@ export function saveMiniBox(storage: Storage | null, box: MiniPlayerBox): void {
+     }
+ }
+ 
+-/** Null where the browser refuses it. */
+-export function readMiniStorage(doc: Document): Storage | null {
+-    try {
+-        return doc.defaultView?.localStorage ?? null;
+-    } catch {
+-        return null;
+-    }
+-}
+-
+-/** Where it belongs on this screen: its kept place, else bottom right. */
+-export function placedMiniBox(doc: Document): MiniPlayerBox {
+-    const viewport = readMiniViewport(doc);
+-    const box = readMiniBox(readMiniStorage(doc)) ?? defaultMiniBox(viewport);
+-    return clampMiniBox(box, viewport);
+-}
+-
+ /** The screen as the mini sees it, with the top of the app's bottom bar. */
+ export function readMiniViewport(doc: Document): MiniViewport {
+     const view = doc.defaultView;
 diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts
 index 02ade4978..be1a60148 100644
 --- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts
@@ -15178,9 +15738,29 @@ index 02ade4978..be1a60148 100644
          localStorage.setItem(MINI_PLAYER_STORAGE_KEY, '{pas du json');
          service.open(player);
 diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
-index f7e54333a..93ae0fccb 100644
+index 338ea39a4..93ae0fccb 100644
 --- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
 +++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+@@ -15,8 +15,8 @@ import { MiniPlayerBackHold } from './mini-player-back-hold';
+ import {
+     MiniPlayerBox,
+     clampMiniBox,
+-    placedMiniBox,
+-    readMiniStorage,
++    defaultMiniBox,
++    readMiniBox,
+     readMiniViewport,
+     saveMiniBox,
+ } from './mini-player-box';
+@@ -146,7 +146,7 @@ export class MiniPlayerService {
+      */
+     readonly pc = new MiniDesktopPlace(
+         this.document,
+-        () => readMiniStorage(this.document),
++        () => this.storage(),
+         (box) => this.boxSignal.set(box),
+         () => this.desktop && this.stateSignal() === 'mini',
+         inject(MiniPlayerObstacles)
 @@ -300,7 +300,11 @@ export class MiniPlayerService {
          if (this.desktop) {
              this.pc.open();
@@ -15194,7 +15774,31 @@ index f7e54333a..93ae0fccb 100644
          }
          this.stateSignal.set('mini');
          this.park();
-@@ -534,30 +538,12 @@ export class MiniPlayerService {
+@@ -384,7 +388,7 @@ export class MiniPlayerService {
+         const placed = clampMiniBox(box, readMiniViewport(this.document));
+         this.boxSignal.set(placed);
+         if (save) {
+-            saveMiniBox(readMiniStorage(this.document), placed);
++            saveMiniBox(this.storage(), placed);
+         }
+     }
+ 
+@@ -485,6 +489,14 @@ export class MiniPlayerService {
+         });
+     }
+ 
++    private storage(): Storage | null {
++        try {
++            return this.document.defaultView?.localStorage ?? null;
++        } catch {
++            return null;
++        }
++    }
++
+     /**
+      * Full screen on a phone: the back gesture shrinks before it leaves.
+      * Never on a PC: its back leaves the page, the router makes the mini.
+@@ -526,28 +538,12 @@ export class MiniPlayerService {
          if (this.pc.refit()) {
              return;
          }
@@ -15220,9 +15824,7 @@ index f7e54333a..93ae0fccb 100644
 -     * halfway up once upright) must not stay.
 -     */
 -    private placeOnPhone(): void {
--        const viewport = readMiniViewport(this.document);
--        const box = readMiniBox(this.storage()) ?? defaultMiniBox(viewport);
--        this.boxSignal.set(clampMiniBox(box, viewport));
+-        this.boxSignal.set(placedMiniBox(this.document));
 -    }
 -
      /** Another film, episode or channel starts: it replaces the mini. */
@@ -16596,10 +17198,23 @@ index 03c04bf18..ac1ca000d 100644
  
  // 3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5: a file picked in ⚙ on a
 diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
-index b4a86548a..8d313d5d3 100644
+index 0a3fbb12e..8d313d5d3 100644
 --- a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
 +++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
-@@ -52,8 +52,6 @@ export class WebVideoSourceControlsBridge {
+@@ -2,8 +2,10 @@ import type {
+     PlayerFilmSubtitlesState,
+     PlayerTrack,
+ } from '../player-controls/player-controls.model';
+-import type { WebVideoControlsAdapter } from '../player-controls/web-video-controls.adapter';
+-import type { WebVideoTimeline } from '../player-controls/web-video-timeline';
++import type {
++    WebVideoControlsAdapter,
++    WebVideoTimeline,
++} from '../player-controls/web-video-controls.adapter';
+ import { pickExternalSubtitleFile } from './web-video-external-subtitles';
+ import { WebVideoSubtitleStyle } from './web-video-subtitle-style';
+ import {
+@@ -50,8 +52,6 @@ export class WebVideoSourceControlsBridge {
      private attached = false;
      private destroyed = false;
  
@@ -16608,7 +17223,7 @@ index b4a86548a..8d313d5d3 100644
      constructor(config: WebVideoSourceControlsBridgeConfig) {
          this.config = config;
          this.tracks = new WebVideoSourceTracks({
-@@ -103,12 +101,7 @@ export class WebVideoSourceControlsBridge {
+@@ -101,12 +101,7 @@ export class WebVideoSourceControlsBridge {
              getQualityLevels: () => this.tracks.getQualityLevels(),
              setQualityLevel: (id) => this.tracks.setQualityLevel(id),
              isAutoQualityEnabled: () => this.tracks.isAutoQualityEnabled(),
@@ -16621,7 +17236,7 @@ index b4a86548a..8d313d5d3 100644
              getFilmSubtitles: () => this.config.filmSubtitles?.state() ?? null,
              loadFilmSubtitles: () => this.config.filmSubtitles?.load(),
              getFilmSubtitleLines: () =>
-@@ -128,7 +121,6 @@ export class WebVideoSourceControlsBridge {
+@@ -126,7 +121,6 @@ export class WebVideoSourceControlsBridge {
              return;
          }
  
@@ -16629,7 +17244,7 @@ index b4a86548a..8d313d5d3 100644
          this.tracks.setSource(source);
          this.config.adapter.refresh();
      }
-@@ -147,7 +139,6 @@ export class WebVideoSourceControlsBridge {
+@@ -145,7 +139,6 @@ export class WebVideoSourceControlsBridge {
              return;
          }
  

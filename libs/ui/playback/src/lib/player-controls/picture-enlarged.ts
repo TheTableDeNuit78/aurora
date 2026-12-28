@@ -20,6 +20,11 @@ import type { PlayerControlsCommands } from './player-controls.model';
 
 /** Past it, the press answers with the cut of the widest film. */
 const PATIENCE_MS = 400;
+/**
+ * For the photo of a film Android plays. Android always answers, with it or
+ * with nothing: a slow phone gets the right cut late, not a wrong one at once.
+ */
+const ANDROID_PATIENCE_MS = 1500;
 /** The size of a still: a 1080p picture, one pixel in two. */
 const STILL = { width: 960, height: 540 };
 /** The shapes films and series are made in; another one was misread. */
@@ -75,7 +80,7 @@ async function barsOf(
     ratio: number
 ): Promise<PictureBarsAnswer> {
     if (PLAYED_BY_ANDROID.has(video)) {
-        return inTime(filmBars());
+        return inTime(filmBars(), ANDROID_PATIENCE_MS);
     }
     const own = ownStill(video);
     return own
@@ -201,10 +206,11 @@ function shownPicture(
 }
 
 function inTime(
-    answer: Promise<PictureBarsAnswer>
+    answer: Promise<PictureBarsAnswer>,
+    patience = PATIENCE_MS
 ): Promise<PictureBarsAnswer> {
     return new Promise((resolve) => {
-        const late = setTimeout(() => resolve(null), PATIENCE_MS);
+        const late = setTimeout(() => resolve(null), patience);
         void answer
             .catch(() => null)
             .then((value) => {
