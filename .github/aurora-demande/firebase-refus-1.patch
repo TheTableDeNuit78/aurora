@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.words.ts b/apps/web/src/app/settings/settings-firebase-backup.words.ts
+index 25f4c7248..edb5b0536 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.words.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.words.ts
+@@ -22,7 +22,7 @@ export function stateKeyOf(status: FirebaseBackupStatus | null): string | null {
+     // DEFAUT-FIREBASE-A-JOUR-APRES-REFUS-F1 (Hugo #3070): connected, but the
+     // last send failed: never « À jour ». The app tries again by itself.
+     if (status.state === 'ready')
+-        return status.lastError ? `${BASE}STATE_FAILED` : `${BASE}STATE_READY`;
++        return `${BASE}STATE_READY`;
+     // The app's base did not open: the backup is set, not signed out.
+     if (
+         status.state === 'off' &&

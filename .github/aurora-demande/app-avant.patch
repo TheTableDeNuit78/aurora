@@ -1,0 +1,230 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.html b/apps/web/src/app/settings/settings-firebase-backup.component.html
+index c8eb7bc..846bcde 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.html
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.html
+@@ -118,17 +118,6 @@
+                                 }
+                             </p>
+                         }
+-                        <!-- An automatic send that failed says why, quietly:
+-                             pushed alone, it interrupts nobody. The error of
+-                             a click, below, takes its place. -->
+-                        @if (!errorKey() && failedReasonKey(); as key) {
+-                            <p
+-                                class="firebase-backup__message firebase-backup__error"
+-                                data-test="failed-reason"
+-                            >
+-                                {{ key | translate }}
+-                            </p>
+-                        }
+                         @if (errorKey(); as key) {
+                             <p
+                                 class="firebase-backup__message firebase-backup__error"
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.ts b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+index 214325d..ad546b4 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+@@ -37,10 +37,8 @@ import {
+ } from './settings-firebase-backup.bridge';
+ import {
+     CANCELLED_KEY,
+-    failedReasonKeyOf,
+     importNoteKeyOf,
+     KNOWN_ERRORS,
+-    stateKeyOf,
+ } from './settings-firebase-backup.words';
+ import { SettingsLastStatus } from './settings-last-status.service';
+ 
+@@ -159,12 +157,6 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+     readonly sendingNow = signal(false);
+     /** « Annuler » asked, its answer not back: a 2nd click is dropped. */
+     readonly cancelling = signal(false);
+-    /**
+-     * The error shown is « Envoyer maintenant »'s: the next send that goes
+-     * through takes it away. « Pas de connexion » stayed in red under
+-     * « À jour » once the app had sent everything by itself.
+-     */
+-    private sendRefused = false;
+ 
+     /**
+      * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1: the file import of the section above
+@@ -257,10 +249,28 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+             this.status()?.configured === true
+     );
+ 
+-    readonly stateKey = computed(() => stateKeyOf(this.status()));
+-
+-    /** Why the last automatic send failed, under the state that says so. */
+-    readonly failedReasonKey = computed(() => failedReasonKeyOf(this.status()));
++    readonly stateKey = computed(() => {
++        const status = this.status();
++        if (status === null) return null;
++        const base = 'SETTINGS.FIREBASE_BACKUP.';
++        if (status.state === 'needs-sign-in')
++            return `${base}STATE_NEEDS_SIGN_IN`;
++        if (status.state === 'needs-backup-key')
++            return `${base}STATE_NEEDS_KEY`;
++        if (status.lastError === 'offline' || status.lastError === 'timeout')
++            return `${base}STATE_OFFLINE`;
++        if (status.state === 'sending') return `${base}STATE_SENDING`;
++        if (status.state === 'restoring') return `${base}STATE_RESTORING`;
++        if (status.state === 'ready') return `${base}STATE_READY`;
++        // The app's base did not open: the backup is set, not signed out.
++        if (
++            status.state === 'off' &&
++            status.configured === true &&
++            status.lastError === 'local'
++        )
++            return `${base}STATE_LOCAL`;
++        return `${base}STATE_OFF`;
++    });
+ 
+     readonly errorKey = computed(() => {
+         const code = this.error();
+@@ -274,13 +284,9 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+     ngOnInit(): void {
+         const bridge = this.bridge;
+         if (bridge === null) return;
+-        const stop = bridge.onFirebaseBackupStatus?.((status) => {
+-            const lastSuccessAt = this.status()?.lastSuccessAt;
+-            this.show(status);
+-            // The app tried again by itself and it went through.
+-            if (this.sendRefused && status.lastSuccessAt !== lastSuccessAt)
+-                this.forgetAnswer();
+-        });
++        const stop = bridge.onFirebaseBackupStatus?.((status) =>
++            this.show(status)
++        );
+         if (stop) this.destroyRef.onDestroy(stop);
+         if (this.last.backup) this.show(this.last.backup);
+         void bridge.firebaseBackupStatus().then(
+@@ -351,7 +357,6 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+                 (bridge) => bridge.firebaseBackupSendNow(),
+                 'SETTINGS.FIREBASE_BACKUP.SENT'
+             );
+-            this.sendRefused = this.error() !== null;
+         } finally {
+             this.sendingNow.set(false);
+         }
+@@ -393,7 +398,8 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+      */
+     askChangePassword(): void {
+         if (this.busy() || this.askingSignOut()) return;
+-        this.forgetAnswer();
++        this.done.set(null);
++        this.error.set(null);
+         this.changingPassword.set(true);
+     }
+ 
+@@ -446,7 +452,8 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+         const bridge = this.bridge;
+         if (bridge === null || this.busy()) return;
+         this.busy.set(true);
+-        this.forgetAnswer();
++        this.done.set(null);
++        this.error.set(null);
+         try {
+             const answer = await command(bridge);
+             this.show(answer.status);
+@@ -467,13 +474,6 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+         }
+     }
+ 
+-    /** The last command's answer, good or bad, is over. */
+-    private forgetAnswer(): void {
+-        this.done.set(null);
+-        this.error.set(null);
+-        this.sendRefused = false;
+-    }
+-
+     /**
+      * The fields open, the error sits at the card's top, far above « Se
+      * connecter »: the page scrolls just enough to show it (nothing if it
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.words.ts b/apps/web/src/app/settings/settings-firebase-backup.words.ts
+index 25f4c72..9a336f1 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.words.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.words.ts
+@@ -1,54 +1,10 @@
+-import type {
+-    FirebaseBackupFileRestore,
+-    FirebaseBackupStatus,
+-} from '@iptvnator/shared/interfaces';
++import type { FirebaseBackupFileRestore } from '@iptvnator/shared/interfaces';
+ 
+ /*
+  * The Firebase card's words (3R-FIREBASE). Out of the card's file since
+  * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1 (max-lines).
+  */
+ 
+-const BASE = 'SETTINGS.FIREBASE_BACKUP.';
+-
+-/** The card's state in words; `null`: not known yet. */
+-export function stateKeyOf(status: FirebaseBackupStatus | null): string | null {
+-    if (status === null) return null;
+-    if (status.state === 'needs-sign-in') return `${BASE}STATE_NEEDS_SIGN_IN`;
+-    if (status.state === 'needs-backup-key') return `${BASE}STATE_NEEDS_KEY`;
+-    if (status.lastError === 'offline' || status.lastError === 'timeout')
+-        return `${BASE}STATE_OFFLINE`;
+-    if (status.state === 'sending') return `${BASE}STATE_SENDING`;
+-    if (status.state === 'restoring') return `${BASE}STATE_RESTORING`;
+-    // DEFAUT-FIREBASE-A-JOUR-APRES-REFUS-F1 (Hugo #3070): connected, but the
+-    // last send failed: never « À jour ». The app tries again by itself.
+-    if (status.state === 'ready')
+-        return status.lastError ? `${BASE}STATE_FAILED` : `${BASE}STATE_READY`;
+-    // The app's base did not open: the backup is set, not signed out.
+-    if (
+-        status.state === 'off' &&
+-        status.configured === true &&
+-        status.lastError === 'local'
+-    )
+-        return `${BASE}STATE_LOCAL`;
+-    return `${BASE}STATE_OFF`;
+-}
+-
+-/**
+- * Why the last send, or the start's read-back, failed while the app tries
+- * again by itself; `null`: nothing failed, or the state already says it (no
+- * network, a sign-in to do again).
+- */
+-export function failedReasonKeyOf(
+-    status: FirebaseBackupStatus | null
+-): string | null {
+-    if (status === null) return null;
+-    if (status.state !== 'ready' && status.state !== 'restoring') return null;
+-    const error = status.lastError;
+-    if (!error || error === 'offline' || error === 'timeout') return null;
+-    if (error === 'quota') return `${BASE}ERROR_QUOTA`;
+-    return error === 'local' ? `${BASE}FAILED_LOCAL` : `${BASE}FAILED_SERVER`;
+-}
+-
+ /** The error codes the card names; any other reads as « unknown ». */
+ export const KNOWN_ERRORS = [
+     'missing-fields',
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 266267b..d970625 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -359,9 +359,6 @@
+             "STATE_NEEDS_KEY": "Type the password again (encryption key)",
+             "STATE_OFF": "Not signed in",
+             "STATE_LOCAL": "The app's database does not open: the backup resumes at the next start",
+-            "STATE_FAILED": "Send failed: everything is kept on the PC, the app tries again by itself",
+-            "FAILED_SERVER": "Firebase answered with an error.",
+-            "FAILED_LOCAL": "The error comes from this PC, not from Firebase.",
+             "STOPPED_SIGN_IN": "Your Firebase backup has stopped: it needs your password.",
+             "STOPPED_SILENT": "Nothing has reached your Firebase backup for more than three days.",
+             "SEND_NOW": "Send now",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index a7e3d15..b08a7f7 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -359,9 +359,6 @@
+             "STATE_NEEDS_KEY": "Mot de passe à retaper (clé de chiffrement)",
+             "STATE_OFF": "Pas connecté",
+             "STATE_LOCAL": "La base de l'app ne s'ouvre pas : la sauvegarde reprend au prochain démarrage",
+-            "STATE_FAILED": "Envoi raté : tout est gardé sur le PC, l'app réessaie toute seule",
+-            "FAILED_SERVER": "Firebase a répondu par une erreur.",
+-            "FAILED_LOCAL": "L'erreur vient de ce PC, pas de Firebase.",
+             "STOPPED_SIGN_IN": "Ta sauvegarde Firebase s'est arrêtée : elle attend ton mot de passe.",
+             "STOPPED_SILENT": "Rien n'est parti vers ta sauvegarde Firebase depuis plus de trois jours.",
+             "SEND_NOW": "Envoyer maintenant",

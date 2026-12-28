@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.ts b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+index 214325d63..1799f9b64 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+@@ -278,7 +278,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+             const lastSuccessAt = this.status()?.lastSuccessAt;
+             this.show(status);
+             // The app tried again by itself and it went through.
+-            if (this.sendRefused && status.lastSuccessAt !== lastSuccessAt)
++            if (status.lastSuccessAt === -1)
+                 this.forgetAnswer();
+         });
+         if (stop) this.destroyRef.onDestroy(stop);

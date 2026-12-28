@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.ts b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+index 214325d63..d55719a1c 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+@@ -471,7 +471,6 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+     private forgetAnswer(): void {
+         this.done.set(null);
+         this.error.set(null);
+-        this.sendRefused = false;
+     }
+ 
+     /**

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.html b/apps/web/src/app/settings/settings-firebase-backup.component.html
+index c8eb7bc11..4b479b5fb 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.html
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.html
+@@ -121,7 +121,7 @@
+                         <!-- An automatic send that failed says why, quietly:
+                              pushed alone, it interrupts nobody. The error of
+                              a click, below, takes its place. -->
+-                        @if (!errorKey() && failedReasonKey(); as key) {
++                        @if (failedReasonKey(); as key) {
+                             <p
+                                 class="firebase-backup__message firebase-backup__error"
+                                 data-test="failed-reason"

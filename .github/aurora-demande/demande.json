@@ -1,63 +1,120 @@
 {
- "source": "e141d5c35466060df9c7229d98762ecb24f63845",
+ "source": "99f16e2cd4cb37a2ff2beb76e9aac596738ff686",
  "lots": [
   "commit",
-  "lots.cjs"
+  "lots.cjs",
+  "ecran.json"
  ],
- "base": "23f8393a0120593bbfd3de76cb1849408082f20a",
+ "base": "eeb6f72e2d5d29e92d78193763b6c25afafb3346",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/firebase-refus-image.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "firebase-refus.png"
+   ],
+   "machine": 1,
+   "captures": "apres"
+  }
+ ],
+ "fausses": [
+  {
+   "id": "app-avant",
+   "e2e": "apps/electron-backend-e2e/src/firebase-refus-image.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "firebase-refus.png"
+   ],
+   "machine": 2,
+   "captures": "avant",
+   "nom": "L’APP D’AVANT : la carte dit « À jour » alors que le quota Firebase est atteint",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/firebase-refus-image.e2e.ts",
+    "de": 45,
+    "a": 49
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
-   "libs/services/src/lib/xtream-daily-refresh.service.spec.ts"
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.cancel.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.import-offer.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.key-changed.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.password.spec.ts",
+   "apps/web/src/aurora-name.spec.ts"
   ],
   "fausses": [
    {
-    "id": "rafraichir-ancienne-liste-1",
+    "id": "firebase-refus-1",
     "specs": [
-     "libs/services/src/lib/xtream-daily-refresh.service.spec.ts"
+     "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts"
     ],
-    "tombe": "« Actualiser » meanwhile runs and reloads at once",
-    "dit": "l'ancien code : un clic sans changement ne relit pas la liste qui attend"
+    "tombe": "says it failed and why, quietly",
+    "dit": "l'ancien code : « À jour » après un envoi raté"
    },
    {
-    "id": "rafraichir-ancienne-liste-2",
+    "id": "firebase-refus-2",
     "specs": [
-     "libs/services/src/lib/xtream-daily-refresh.service.spec.ts"
+     "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts"
     ],
-    "tombe": "an update stopped by an error",
-    "dit": "l'ancien code, après une base en erreur"
+    "tombe": "says it failed and why, quietly",
+    "dit": "la raison reste après la réussite"
    },
    {
-    "id": "rafraichir-ancienne-liste-3",
+    "id": "firebase-refus-3",
     "specs": [
-     "libs/services/src/lib/xtream-daily-refresh.service.spec.ts"
+     "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts"
     ],
-    "tombe": "« Actualiser » meanwhile runs and reloads at once",
-    "dit": "l'attente finie relit une deuxième fois"
+    "tombe": "quota: says it failed",
+    "dit": "le quota dit comme une erreur de Firebase"
    },
    {
-    "id": "rafraichir-ancienne-liste-4",
+    "id": "firebase-refus-4",
     "specs": [
-     "libs/services/src/lib/xtream-daily-refresh.service.spec.ts"
+     "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts"
     ],
-    "tombe": "an update stopped by an error",
-    "dit": "l'erreur de la base est oubliée"
+    "tombe": "local: says it failed",
+    "dit": "l'erreur du PC dite comme celle de Firebase"
    },
    {
-    "id": "rafraichir-ancienne-liste-5",
+    "id": "firebase-refus-5",
     "specs": [
-     "libs/services/src/lib/xtream-daily-refresh.service.spec.ts"
+     "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts"
     ],
-    "tombe": "« Actualiser » meanwhile runs and reloads at once",
-    "dit": "jamais dit : chaque clic relit pour rien"
+    "tombe": "« Envoyer maintenant » refused: its error alone",
+    "dit": "l'erreur d'un clic dite deux fois"
+   },
+   {
+    "id": "firebase-refus-6",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts"
+    ],
+    "tombe": "« Envoyer maintenant » refused: its error alone",
+    "dit": "l'ancien code : l'erreur du clic reste sous « À jour »"
+   },
+   {
+    "id": "firebase-refus-7",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts"
+    ],
+    "tombe": "the error of another command stays",
+    "dit": "l'erreur d'une autre commande s'efface aussi"
    }
   ],
   "formes": [
-   "libs/services/src/lib/xtream-daily-refresh.service.spec.ts",
-   "libs/services/src/lib/xtream-daily-refresh.service.ts"
+   "apps/electron-backend-e2e/src/firebase-refus-image.e2e.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.cancel.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.component.html",
+   "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.component.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.words.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json"
   ]
  }
 }
