@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+@@ -421,7 +421,6 @@ export class ControlsTitleMemory {
+             // Nor one kept for a channel before that. A programme of its
+             // past plays under the same key, and has its speed.
+             if (
+-                !state.isLive &&
+                 title?.speed !== undefined &&
+                 state.playbackSpeed !== title.speed
+             ) {

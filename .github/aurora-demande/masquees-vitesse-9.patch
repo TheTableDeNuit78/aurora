@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+@@ -268,7 +268,7 @@ export class ControlsTitleMemory {
+             setPlaybackSpeed: (speed) => {
+                 // APK-MOBILE.md, 4.24: a channel opens at the pace it comes
+                 // in. Faster, it would run dry each time.
+-                const kept = source.state().isLive ? undefined : speed;
++                const kept = source.state().isLive ? speed : speed;
+                 this.remember('speed', kept);
+                 raw.setPlaybackSpeed(speed);
+             },

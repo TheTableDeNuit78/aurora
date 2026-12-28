@@ -1,144 +1,110 @@
 {
- "source": "de9a87d5d983b078f98803c96b43e0f604eb6033",
+ "source": "e4e67622ca7c33c101ce79c8f682afe24fdb0af5",
  "lots": [
   "commit",
-  "phone-firebase.spec.ts",
-  "mobile-e2e.json"
+  "masquees-vitesse.json"
  ],
- "base": "d4c3ebf4574f851b5c7ad3e9c9fc88d21939ed36",
+ "base": "7c8f40d58eaeec1dd4d52c48596d78cf863d4324",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-recherche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "masquees-vitesse-1",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "signs in, reads with the password, and gives it all to the import",
+    "dit": "le téléphone ne prend pas les titres masqués"
+   },
+   {
+    "id": "masquees-vitesse-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts"
+    ],
+    "tombe": "reads the list again once a new PC took it from its backup",
+    "dit": "une chaîne masquée ailleurs se jette"
+   },
+   {
+    "id": "masquees-vitesse-3",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts"
+    ],
+    "tombe": "reads the list again once a new PC took it from its backup",
+    "dit": "la liste arrivée ne se voit qu’à l’ouverture d’après"
+   },
+   {
+    "id": "masquees-vitesse-4",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "a channel run dry goes on at 1x",
+    "dit": "tout évènement ralentit une chaîne"
+   },
+   {
+    "id": "masquees-vitesse-5",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "a slower channel keeps its speed",
+    "dit": "une chaîne plus lente repart à 1x"
+   },
+   {
+    "id": "masquees-vitesse-6",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "a channel that jumps keeps its speed",
+    "dit": "un saut remet la vitesse à 1x"
+   },
+   {
+    "id": "masquees-vitesse-7",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "a film that waits keeps its speed",
+    "dit": "un film qui attend repart à 1x"
+   },
+   {
+    "id": "masquees-vitesse-8",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "a channel run dry goes on at 1x",
+    "dit": "vide, la chaîne repart aussi vite"
+   },
+   {
+    "id": "masquees-vitesse-9",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
+    ],
+    "tombe": "keeps no speed of a channel, nor gives back one kept before; a programme of its past has it",
+    "dit": "la vitesse d’une chaîne se garde"
+   },
+   {
+    "id": "masquees-vitesse-10",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
+    ],
+    "tombe": "keeps no speed of a channel, nor gives back one kept before; a programme of its past has it",
+    "dit": "une vitesse gardée avant revient"
+   }
+  ],
   "formes": []
  }
 }

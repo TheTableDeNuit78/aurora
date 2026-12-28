@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+@@ -118,7 +118,7 @@ export function slowDryChannel(
+         event?.type === 'waiting' &&
+         video.playbackRate > 1 &&
+         !video.seeking &&
+-        readVideoIsLive(video, options)
++        (readVideoIsLive(video, options) || true)
+     ) {
+         applyVideoSpeed(video, 1);
+     }

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts
+@@ -110,7 +110,7 @@ export class XtreamHiddenTitlesService {
+ 
+     constructor() {
+         // A new PC took its list from the backup, this service already there.
+-        const again = () => this.list.set(readHiddenTitles());
++        const again = () => void readHiddenTitles();
+         window.addEventListener(AURORA_LISTS_TAKEN_EVENT, again);
+         inject(DestroyRef).onDestroy(() =>
+             window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, again)

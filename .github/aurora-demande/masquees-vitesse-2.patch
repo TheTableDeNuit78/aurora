@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts
+@@ -54,7 +54,7 @@ export function hiddenTitleKey(name: string): string {
+ }
+ 
+ const isHiddenType = (type: unknown): type is HiddenTitleType =>
+-    type === 'vod' || type === 'series' || type === 'live';
++    type === 'vod' || type === 'series' || (type === 'live' && false);
+ 
+ /** What tells an entry from the others of its type; '' for no name. */
+ const entryKey = ({ type, name }: HiddenTitle) =>

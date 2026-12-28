@@ -202,4 +202,22 @@ describe('WebVideoControlsAdapter — going back on a live channel (idea 43)', (
         expect(adapter.capabilities().liveBack).toBe(false);
         expect(adapter.state().liveHeld).toBeUndefined();
     });
+
+    // APK-MOBILE.md, 4.24.
+    it.each([
+        ['a channel run dry goes on at 1x', true, false, 1.5, 1],
+        ['a channel that jumps keeps its speed', true, true, 1.5, 1.5],
+        ['a slower channel keeps its speed', true, false, 0.5, 0.5],
+        ['a film that waits keeps its speed', false, false, 1.5, 1.5],
+    ])('%s', (_what, isLive, seeking, speed, after) => {
+        const video = createLiveVideo({ currentTime: 100, paused: false });
+        Object.defineProperty(video, 'seeking', { value: seeking });
+        adapter.attach(video, { isLive: () => isLive });
+        adapter.commands.setPlaybackSpeed(speed);
+
+        video.dispatchEvent(new Event('timeupdate'));
+        expect(adapter.state().playbackSpeed).toBe(speed);
+        video.dispatchEvent(new Event('waiting'));
+        expect(adapter.state().playbackSpeed).toBe(after);
+    });
 });

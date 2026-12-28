@@ -119,7 +119,8 @@ const KEY_TEXT = 'the key, as text';
 const SHEET = `${AURORA_SHEET_CHOICE_KEY_PREFIX}film-1`;
 const LISTS: Record<string, string> = {
     homeHidden: '["movie:1"]',
-    hiddenTitles: '[{"key":"movie-1"}]',
+    hiddenTitles:
+        '[{"type":"vod","name":"Dune"},{"type":"live","name":"FR - TF1"}]',
     waitedSearches: '[{"term":"dune"}]',
     liveVersions: '[["fr|tf1","fr - tf1 hd"]]',
     titleLists: auroraTitleListsText(
