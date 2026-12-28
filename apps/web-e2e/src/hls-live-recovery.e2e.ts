@@ -20,6 +20,10 @@ import { openAddPlaylist } from './workspace-bar.helpers';
  * row: that is the fatal error the player used to turn into its panel. One
  * refused from the start still shows it.
  *
+ * DEFAUT-CHAINE-REFUSEE-RECHARGEE-TROP-TOT-F3 (TF1, 28 Dec 2026): it plays on
+ * with the picture it holds meanwhile. jest holds its rules
+ * (`hls-fatal-recovery.spec.ts`); here, a real picture that never stops.
+ *
  * IDEE-46 (Hugo, 22 Dec 2026 at 17:40): down for longer than a few seconds,
  * the channel says so instead of a black picture, and comes back by itself.
  * jest holds its rules (`web-player-view.component.cut-restart.spec.ts`);
@@ -90,7 +94,8 @@ function heavySegment() {
  * while `state.down`, the provider does not answer at all. With
  * `state.bySession`, as CANAL+ on Hugo's account (25 Dec 2026), its address
  * opens a session, whose own playlist is read from then on; the pieces of the
- * sessions up to `state.frozen` never answer, their playlist going on.
+ * sessions up to `state.frozen` never answer, their playlist going on. Its
+ * playlist names its pieces in `state.folder`.
  */
 async function routeLiveChannel(page: Page) {
     const state = {
@@ -101,6 +106,7 @@ async function routeLiveChannel(page: Page) {
         bySession: false,
         sessions: 0,
         frozen: 0,
+        folder: '',
         piece: segment as Buffer,
     };
     const startedAt = Date.now();
@@ -144,7 +150,7 @@ async function routeLiveChannel(page: Page) {
             lines.push(
                 '#EXT-X-DISCONTINUITY',
                 `#EXTINF:${SEGMENT_SECONDS}.0,`,
-                `segment-${index}.ts`
+                `${state.folder}segment-${index}.ts`
             );
         }
         return route.fulfill({
@@ -269,21 +275,59 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
         expect((await counters(page)).emptied).toBe(emptied);
     });
 
-    await test.step('refused for a few seconds while it plays, it comes back without the failure panel', async () => {
+    await test.step('refused for a few seconds while it plays, its picture never stops and keeps its speed', async () => {
         await expect
             .poll(() => currentTime(video), { timeout: 30_000 })
             .toBeGreaterThan(1);
+        await page.evaluate(() => {
+            (window as unknown as MediaCounters).__emptied = 0;
+        });
+        const speeds = (speed: number) =>
+            video.evaluate((v: HTMLVideoElement, wanted) => {
+                v.playbackRate = wanted;
+            }, speed);
+        // Slower: faster, it goes back to 1x by itself, this near the present
+        // (`LiveChannelPace`). Loaded again, it would be at 1x too.
+        await speeds(0.75);
+
+        // Three requests in a row, past hls.js's two retries
+        // (playlistLoadPolicy), which makes the error fatal; its source then
+        // answers, as TF1's did, with a new session: another folder.
+        state.folder = 'renewed/';
+        state.refuse = 3;
+        await expect.poll(() => state.refused, { timeout: 30_000 }).toBe(3);
+        const held = await video.evaluate((v: HTMLVideoElement) =>
+            v.buffered.end(v.buffered.length - 1)
+        );
+        // Past all it held then: its pieces came again.
+        await expect
+            .poll(() => currentTime(video), { timeout: 40_000 })
+            .toBeGreaterThan(held + 1);
+        // read once: both only add up; it has just played past what it held
+        expect(await counters(page)).toMatchObject({
+            emptied: 0,
+            failurePanelSeen: false,
+        });
+        // read once: loaded again, it would already be at 1x here
+        expect(
+            await video.evaluate((v: HTMLVideoElement) => v.playbackRate)
+        ).toBe(0.75);
+        await speeds(1);
+    });
+
+    await test.step('refused for longer than its picture lasts, it comes back without the failure panel', async () => {
         await page.evaluate(() => {
             const c = window as unknown as MediaCounters;
             c.__emptied = 0;
             c.__playingAfterEmptied = 0;
         });
-
-        // The provider refuses the playlist for a few seconds: five requests in
-        // a row, past hls.js's two retries (playlistLoadPolicy), which makes the
-        // error fatal; then the first reloads from the source are refused too.
-        state.refuse = 5;
-        await expect.poll(() => state.refused, { timeout: 30_000 }).toBe(5);
+        state.refuse = 1_000;
+        await expect
+            .poll(async () => (await counters(page)).emptied, {
+                timeout: 60_000,
+            })
+            .toBeGreaterThan(0);
+        state.refuse = 0;
         // The element was reloaded from the source, and plays again…
         await expect
             .poll(async () => (await counters(page)).playingAfterEmptied, {

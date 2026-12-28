@@ -128,7 +128,17 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
             action,
             url.searchParams.get('vod_id') ?? '1',
             'mp4'
-        );
+        ) as { info?: object } | null;
+        // The sheet's own poster, at the card's address: without one the app
+        // draws the title's letters, and « complet » never comes.
+        if (answer?.info) {
+            const start = `http://${request.headers.host}/affiches/`;
+            const film = url.searchParams.get('vod_id') ?? '1';
+            answer.info = {
+                ...answer.info,
+                movie_image: `${start}${film.padStart(76 - start.length, '0')}.jpg`,
+            };
+        }
         return answer ? json(answer) : json({}, 404);
     });
     await new Promise<void>((ready) =>
