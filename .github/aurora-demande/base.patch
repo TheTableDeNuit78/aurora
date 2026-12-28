@@ -148,7 +148,7 @@ index 9c4555b97..98a33a627 100644
                  tryLater: () => {
                      if (left === 0) return false;
 diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
-index 2cfe715ef..c0bc57bbd 100644
+index f63ff408d..c0bc57bbd 100644
 --- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
 +++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
 @@ -5,7 +5,6 @@ import {
@@ -159,7 +159,15 @@ index 2cfe715ef..c0bc57bbd 100644
  import {
      ControlsTitleMemory,
      TITLE_MEMORY_LIMIT,
-@@ -334,32 +333,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
+@@ -28,7 +27,6 @@ import type {
+ // `lumen:player:prefs`). Here, behind the shared controls of every engine.
+ 
+ const FILM = '4:vod|2:p1|2:42|0:|0:|0:';
+-const CHANNEL = '4:live|2:p1|2:42|0:|0:|0:';
+ const EPISODE_1 = '7:episode|2:p1|3:501|2:77|1:1|1:1';
+ const EPISODE_2 = '7:episode|2:p1|3:502|2:77|1:1|1:2';
+ 
+@@ -335,32 +333,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
          expect(calls).toEqual(['speed 1.5']);
      });
  

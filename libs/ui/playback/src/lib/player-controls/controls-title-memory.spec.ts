@@ -28,6 +28,7 @@ import type {
 // `lumen:player:prefs`). Here, behind the shared controls of every engine.
 
 const FILM = '4:vod|2:p1|2:42|0:|0:|0:';
+const CHANNEL = '4:live|2:p1|2:42|0:|0:|0:';
 const EPISODE_1 = '7:episode|2:p1|3:501|2:77|1:1|1:1';
 const EPISODE_2 = '7:episode|2:p1|3:502|2:77|1:1|1:2';
 
