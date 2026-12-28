@@ -12,7 +12,7 @@ import {
     buildCatalogTitleIndex,
     lookupCatalogRows,
 } from '../tmdb-similar.util';
-import type { CatalogPlatform } from './known-platforms';
+import { type CatalogPlatform, LISTED_PLATFORMS } from './known-platforms';
 import {
     type PlatformKind,
     type PlatformTitle,
@@ -22,19 +22,22 @@ import {
 /** One key per screen: `…movie`, `…tv`. */
 export const CATALOG_PLATFORMS_STORAGE_PREFIX = 'aurora-catalog-platforms-';
 
-/** The platforms that screen showed last; none before its first visit. */
-function lastPlatforms(kind: PlatformKind): CatalogPlatform[] {
+/** The platforms that screen showed last; the usual before its first visit. */
+function lastPlatforms(kind: PlatformKind): readonly CatalogPlatform[] {
     try {
         const saved: unknown = JSON.parse(
             localStorage.getItem(CATALOG_PLATFORMS_STORAGE_PREFIX + kind) ??
-                '[]'
+                'null'
         );
-        return Array.isArray(saved)
-            ? saved.filter((own) => own?.key && own.label && own.ids?.length)
-            : [];
+        if (Array.isArray(saved)) {
+            return saved.filter(
+                (own) => own?.key && own.label && own.ids?.length
+            );
+        }
     } catch {
-        return [];
+        // A damaged list, or a storage that refuses: as on a first visit.
     }
+    return LISTED_PLATFORMS;
 }
 
 function keepPlatforms(
@@ -120,8 +123,9 @@ export function createXtreamPlatforms(
     });
     const lists = signal<Partial<Record<PlatformKind, CatalogPlatform[]>>>({});
     /**
-     * Those of the last visit until TMDB answers: the row stands with the
-     * page. Come after the cards, it pushed them 48 px down (23 Dec 2026).
+     * Those of the last visit until TMDB answers, the usual on the first: the
+     * row stands with the page. Come after the cards, it pushed them 48 px
+     * down (23 Dec 2026).
      */
     const offered = computed<readonly CatalogPlatform[]>(() => {
         const of = kind();

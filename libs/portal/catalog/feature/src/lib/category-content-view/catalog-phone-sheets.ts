@@ -23,9 +23,8 @@ type WatchFilterOption = (typeof CATALOG_WATCH_FILTER_OPTIONS)[number];
 const SORT_SHEET_MOVIES = 'WORKSPACE.SHOWCASE_TOOLBAR.SORT_SHEET_MOVIES';
 const SORT_SHEET_SERIES = 'WORKSPACE.SHOWCASE_TOOLBAR.SORT_SHEET_SERIES';
 const WATCH_SHEET = 'WORKSPACE.SHOWCASE_TOOLBAR.WATCH_SHEET';
-/** Its title names JustWatch, as TMDB asks (idea 65). */
-const PLATFORM_SHEET = 'WORKSPACE.PLATFORMS.SHEET';
-const PLATFORM_NONE = 'WORKSPACE.PLATFORMS.PILL';
+/** The pill without a choice, and its sheet's title (idea 65). */
+const PLATFORM_NAME = 'WORKSPACE.PLATFORMS.PILL';
 const PLATFORM_ALL = 'WORKSPACE.PLATFORMS.ALL';
 /** A sort outside the list (`catalogSortLabels`): read as custom. */
 const CUSTOM_SORT = 'WORKSPACE.SORT_CUSTOM';
@@ -115,14 +114,14 @@ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
          */
         platformLabelKey: computed(() =>
             platforms?.options().length
-                ? (platforms.chosen()?.label ?? PLATFORM_NONE)
+                ? (platforms.chosen()?.label ?? PLATFORM_NAME)
                 : null
         ),
         openPlatform(): void {
             if (!platforms) return;
             openSheet<string | null>(
                 {
-                    titleKey: PLATFORM_SHEET,
+                    titleKey: PLATFORM_NAME,
                     options: [
                         { value: null, labelKey: PLATFORM_ALL },
                         ...platforms.options().map(({ key, label }) => ({

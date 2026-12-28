@@ -13,6 +13,7 @@ export type SettingsSearchRequirement =
     | 'epg-display'
     | 'startup-window-mode'
     | 'portal-connectivity-guard'
+    | 'wait-during-games'
     | 'vod-multi-source'
     /**
      * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,

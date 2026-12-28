@@ -33,6 +33,17 @@
             }}</span>
         </button>
     }
+    @if (showHide()) {
+        <button
+            mat-menu-item
+            type="button"
+            data-testid="channel-hide"
+            (click)="hideChannel.emit()"
+        >
+            <mat-icon svgIcon="visibility_off" />
+            <span>{{ 'CHANNELS.HIDE_CHANNEL' | translate }}</span>
+        </button>
+    }
     @if (showRemoveFromHistory()) {
         @if (hasLeadingRows()) {
             <mat-divider />

@@ -6,6 +6,7 @@ import {
     TrailerDialogComponent,
     type TrailerDialogData,
 } from './trailer-dialog.component';
+import { TrailerFrameAhead } from './trailer-frame-ahead';
 
 export const TRAILER_DIALOG_PANEL_CLASS = 'app-trailer-dialog-panel';
 
@@ -14,6 +15,12 @@ export const TRAILER_DIALOG_PANEL_CLASS = 'app-trailer-dialog-panel';
 export class TrailerDialogService {
     private readonly dialog = inject(MatDialog);
     private readonly state = inject(TrailerDialogState);
+    private readonly ahead = inject(TrailerFrameAhead);
+
+    /** The pointer rests on the button: the player loads, without playing. */
+    prepare({ embedUrl, title }: TrailerDialogData): void {
+        this.ahead.prepare(embedUrl, title);
+    }
 
     open(data: TrailerDialogData): MatDialogRef<TrailerDialogComponent> {
         const ref = this.dialog.open(TrailerDialogComponent, {

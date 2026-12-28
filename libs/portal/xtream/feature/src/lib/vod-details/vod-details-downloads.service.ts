@@ -171,7 +171,7 @@ export class VodDetailsDownloadsService {
                   context.vodId,
                   context.playlistId,
                   'vod'
-              ) || this.toPc.row()?.status === 'paused'
+              )
             : false;
     });
 
@@ -185,6 +185,20 @@ export class VodDetailsDownloadsService {
                   'vod'
               )
             : undefined;
+    });
+
+    /**
+     * What its button says. One that failed goes on from where it stopped,
+     * here as from the phone: « Réessayer », without the whole film's size.
+     */
+    readonly startKey = computed(() => {
+        if (this.isAdding()) return 'DOWNLOADS.MOVIE_ADDING';
+        if (this.toPc.available()) return this.toPc.startKey();
+        if (this.activeDownload()?.status === 'failed')
+            return 'DOWNLOADS.RETRY';
+        return this.sizeText()
+            ? 'DOWNLOADS.DOWNLOAD_ABOUT'
+            : 'DOWNLOADS.DOWNLOAD';
     });
 
     /**
@@ -208,7 +222,7 @@ export class VodDetailsDownloadsService {
         const item = this.activeDownload();
         return item && item.totalBytes
             ? this.downloadsService.getProgressPercent(item)
-            : this.toPc.percent();
+            : null;
     });
 
     /** 2πr of the r=15.5 progress-ring circle in its 36×36 viewBox. */

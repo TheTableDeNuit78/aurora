@@ -25,6 +25,13 @@ async function openAccountSearch(page: Page): Promise<void> {
 // several accounts to search, the closing country stays as written (D798).
 // ---------------------------------------------------------------------------
 
+/** A wide logo, as « M6 MUSIC »: three times wider than high. */
+const WIDE_LOGO =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100">' +
+    '<rect width="300" height="100" fill="#c8102e"/>' +
+    '<text x="150" y="68" font-size="52" font-family="sans-serif" ' +
+    'text-anchor="middle" fill="#fff">M6 MUSIC</text></svg>';
+
 test.describe('Aurora: a search result is named as Films names it', () => {
     test('writes the name without « FR - » and frames « FR » on the poster', async ({
         dataDir,
@@ -39,6 +46,14 @@ test.describe('Aurora: a search result is named as Films names it', () => {
         );
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
+            await page.route(
+                (url) => /\/seed\/live-/u.test(url.pathname),
+                (route) =>
+                    route.fulfill({
+                        contentType: 'image/svg+xml',
+                        body: WIDE_LOGO,
+                    })
+            );
             await addXtreamPortal(page, { username: 'pays', password: 'pays' });
             await waitForXtreamWorkspaceReady(page);
             // The global search page left the app (R3, C215 a): the
@@ -92,6 +107,40 @@ test.describe('Aurora: a search result is named as Films names it', () => {
             await page.mouse.move(0, 0);
             await page.screenshot({
                 path: test.info().outputPath('recherche-noms-et-langue.png'),
+            });
+            await expect(us.locator('img.poster')).toHaveCSS(
+                'object-fit',
+                'cover'
+            );
+
+            // DEFAUT-LOGO-CHAINE-RECHERCHE (24 Dec 2026): a channel's logo
+            // filled the 2/3 poster and was cut (« W9 » without its 9).
+            await fillWorkspaceSearch(page, 'TF1');
+            const channel = cards.filter({
+                has: page.locator('h3', { hasText: /TF1 \(FR\)/u }),
+            });
+            const logo = channel.locator('img.poster');
+            await expect(logo).toHaveCount(1, { timeout: 30_000 });
+            await expect
+                .poll(() =>
+                    logo.evaluate(
+                        (image: HTMLImageElement) => image.naturalWidth
+                    )
+                )
+                .toBe(300);
+            // Soft: the picture is taken even when it is cut, to compare.
+            await expect.soft(logo).toHaveCSS('object-fit', 'contain');
+            // The card keeps the poster's 2/3 frame, the logo inside it.
+            const card = await channel
+                .locator('.thumbnail-wrapper')
+                .boundingBox();
+            expect(card).not.toBeNull();
+            if (card) {
+                expect(card.height / card.width).toBeCloseTo(1.5, 1);
+            }
+            await page.mouse.move(0, 0);
+            await page.screenshot({
+                path: test.info().outputPath('recherche-logo-chaine.png'),
             });
         } finally {
             await closeElectronApp(app);

@@ -83,8 +83,67 @@ describe('ElectronStreamHeadersService', () => {
         delete (window as unknown as { electron?: unknown }).electron;
 
         expect(service.apply(GATED_PLAYBACK, PLAYER)).toBeNull();
+        service.prepare();
+        expect(service.needsNothing(GATED_PLAYBACK)).toBe(true);
         expect(setUserAgent).not.toHaveBeenCalled();
     });
+
+    // 5-DIRECT-F5: a channel waited for an answer nothing depended on.
+    it('waits for nothing between two playbacks without a header', async () => {
+        const plain = { streamUrl: STREAM_URL, title: 'Plain Channel' };
+        // What the slot holds is not known before the first one.
+        await expect(service.apply(plain, PLAYER)).resolves.toBe(true);
+        expect(service.apply(plain, OTHER_PLAYER)).toBeNull();
+        // Told all the same: the slot has other owners (M3U).
+        expect(setUserAgent).toHaveBeenCalledTimes(2);
+
+        // The headers of the one before could still be there.
+        expect(service.apply(GATED_PLAYBACK, PLAYER)).not.toBeNull();
+        service.clear(PLAYER);
+        expect(service.apply(plain, OTHER_PLAYER)).not.toBeNull();
+        expect(service.apply(plain, PLAYER)).toBeNull();
+    });
+
+    // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: the film asked in the
+    // click cannot wait for that first answer.
+    it('waits for nothing at the first playback either, once prepared', async () => {
+        const plain = { streamUrl: STREAM_URL, title: 'Plain Film' };
+        expect(service.needsNothing(plain)).toBe(false);
+        service.prepare();
+        service.prepare();
+        // No scope of its own, the global override (M3U) left alone.
+        expect(setUserAgent.mock.calls).toEqual([[undefined, undefined, '']]);
+        expect(service.needsNothing(plain)).toBe(false);
+        await new Promise((answered) => setTimeout(answered));
+        expect(service.needsNothing(plain)).toBe(true);
+        expect(service.needsNothing(GATED_PLAYBACK)).toBe(false);
+        expect(service.apply(plain, PLAYER)).toBeNull();
+
+        // A playback that sets its headers says what the slot holds.
+        void service.apply(GATED_PLAYBACK, PLAYER);
+        service.prepare();
+        expect(setUserAgent).toHaveBeenCalledTimes(3);
+        expect(service.needsNothing(plain)).toBe(false);
+    });
+
+    it('leaves the last word to a playback that came while it was prepared', async () => {
+        service.prepare();
+        const gated = service.apply(GATED_PLAYBACK, PLAYER);
+        await expect(gated).resolves.toBe(true);
+        expect(
+            service.needsNothing({ streamUrl: STREAM_URL, title: 'Plain Film' })
+        ).toBe(false);
+    });
+
+    it.each(['User-Agent', 'Referer', 'Origin', 'Cookie', 'Authorization'])(
+        'waits for its %s alone',
+        (name) => {
+            const plain = { streamUrl: STREAM_URL, title: 'Plain Channel' };
+            void service.apply(plain, PLAYER);
+            const gated = { ...plain, headers: { [name]: 'one' } };
+            expect(service.apply(gated, PLAYER)).not.toBeNull();
+        }
+    );
 
     it('extracts the full header set and scopes it to the stream URL', async () => {
         await expect(service.apply(GATED_PLAYBACK, PLAYER)).resolves.toBe(true);

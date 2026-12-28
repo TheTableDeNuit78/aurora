@@ -1,6 +1,7 @@
 import { Locator, Page } from '@playwright/test';
 import {
     addXtreamPortal,
+    bringCategoryIntoWindow,
     closeElectronApp,
     expect,
     launchElectronApp,
@@ -162,30 +163,71 @@ function groupHead(page: Page, prefix: string): Locator {
 }
 
 /**
- * On Films the column starts below the showcase and rises with the grid's
- * scroll until it stays under the bar (T7a): its last lines are below the
- * window until then, as Hugo sees it — the grid is scrolled first, as he
- * does.
+ * The page and the column on screen: whether each is turned to its end (up,
+ * or `down`) and where the mouse turns it; whether the column's categories
+ * all stand in it; how far the column's last category
+ * is under the window, how far the page has risen, and how much further than
+ * the column's rise it goes, in px.
  */
-async function raiseColumnUnderBar(page: Page): Promise<void> {
-    const card = page.locator('app-grid-list mat-card').first();
-    await card.waitFor({ timeout: 30_000 });
-    const box = await card.boundingBox();
-    if (box) {
-        await page.mouse.move(box.x + box.width / 2, box.y + 10);
-    }
-    const last = groupHead(page, 'VOD');
-    await expect
-        .poll(
-            async () => {
-                await page.mouse.wheel(0, 400);
-                const head = await last.boundingBox();
-                const height = await page.evaluate(() => innerHeight);
-                return head ? head.y + head.height <= height : false;
+async function readEnds(page: Page, down: boolean) {
+    return page.evaluate(async (down) => {
+        // The column's rise is an animation: a scroll shows in the next frame.
+        await new Promise((shown) =>
+            requestAnimationFrame(() => requestAnimationFrame(shown))
+        );
+        const of = (selector: string) =>
+            document.querySelector<HTMLElement>(selector)!;
+        const grid = of('app-grid-list');
+        const list = of('app-workspace-context-category-view');
+        const range = grid.scrollHeight - grid.clientHeight;
+        const isAtEnd = (box: HTMLElement) =>
+            down
+                ? box.scrollHeight - box.clientHeight - box.scrollTop <= 1
+                : box.scrollTop <= 1;
+        const bar = parseFloat(
+            getComputedStyle(grid).getPropertyValue('--workspace-bar-band')
+        );
+        const lead = of('[data-test-id="catalog-showcase-lead"]');
+        const lines = list.querySelectorAll('.category-item');
+        const last = lines[lines.length - 1];
+        return {
+            page: {
+                ended: isAtEnd(grid),
+                x: innerWidth * 0.75,
+                y: innerHeight / 2,
             },
-            { timeout: 15_000 }
-        )
-        .toBe(true);
+            column: {
+                ended: isAtEnd(list),
+                x: list.getBoundingClientRect().left + 40,
+                y: innerHeight - 20,
+            },
+            under: last.getBoundingClientRect().bottom - innerHeight,
+            whole: list.scrollHeight <= list.clientHeight,
+            risen: grid.scrollTop,
+            spare: Math.round(range - (lead.offsetHeight - bar)),
+        };
+    }, down);
+}
+
+/** The page then the column, or one of them, turned to their ends. */
+async function turnToEnds(
+    page: Page,
+    notch: number,
+    boxes: readonly ('page' | 'column')[] = ['page', 'column']
+) {
+    const read = () => readEnds(page, notch > 0);
+    await expect
+        .poll(async () => {
+            const at = await read();
+            for (const box of boxes) {
+                await page.mouse.move(at[box].x, at[box].y);
+                await page.mouse.wheel(0, notch);
+            }
+            const turned = await read();
+            return boxes.filter((box) => !turned[box].ended);
+        })
+        .toEqual([]);
+    return read();
 }
 
 test.describe("Electron Xtream: the old column's prefix groups", () => {
@@ -219,7 +261,7 @@ test.describe("Electron Xtream: the old column's prefix groups", () => {
             await expect(policier).toHaveAttribute('title', 'FR - Policier');
 
             // Folded, its categories leave; unfolded, they come back.
-            await raiseColumnUnderBar(page);
+            await bringCategoryIntoWindow(page, groupHead(page, 'VOD'));
             await fr.click();
             await expect(fr).toHaveAttribute('aria-expanded', 'false');
             await expect(policier).toHaveCount(0);
@@ -230,8 +272,122 @@ test.describe("Electron Xtream: the old column's prefix groups", () => {
             const fiction = column(page).locator('.category-item', {
                 hasText: 'Science-fiction',
             });
+            await bringCategoryIntoWindow(page, fiction);
             await fiction.click();
             await expect(fiction).toHaveAttribute('aria-current', 'true');
+
+            // Its two films do not fill the page, and the column rises with
+            // the page alone: its last categories stayed under the window's
+            // foot, out of reach. The page goes as far as the column, no more.
+            await expect(page.locator('app-grid-list mat-card')).toHaveCount(2);
+
+            // The mouse on the column alone: its last category comes above
+            // the window's foot, the showcase still there. The old column
+            // stood in its page, which took over the wheel at its end.
+            await turnToEnds(page, -2_000);
+            const alone = await turnToEnds(page, 2_000, ['column']);
+            await page.screenshot({
+                path: test.info().outputPath('colonne-molette-seule.png'),
+            });
+            expect(alone.under).toBeLessThan(1);
+            expect(alone.risen).toBe(0);
+
+            // The page turned then: the column rises, and its lines come back
+            // to the window's foot, no lower; or they all stand there.
+            await turnToEnds(page, 2_000, ['page']);
+            const gap = async () => {
+                const { whole, under } = await readEnds(page, true);
+                return whole ? 0 : Math.abs(under);
+            };
+            await expect.poll(gap).toBeLessThan(1);
+
+            // Tab goes to the last one in sight too.
+            await turnToEnds(page, -2_000);
+            await fiction.focus();
+            await page.keyboard.press('Shift+Tab');
+            await page.keyboard.press('Tab');
+            await expect(fiction).toBeFocused();
+            const under = () =>
+                fiction.evaluate(
+                    (line) => line.getBoundingClientRect().bottom - innerHeight
+                );
+            await expect.poll(under).toBeLessThan(1);
+
+            await turnToEnds(page, -2_000);
+            const turned = await turnToEnds(page, 2_000);
+            await page.screenshot({
+                path: test.info().outputPath('petite-categorie-en-bas.png'),
+            });
+            expect(turned.under).toBeLessThan(1);
+            expect(Math.abs(turned.spare)).toBeLessThanOrEqual(1);
+
+            // Back from a screen without the column, it is built again at the
+            // top, its category chosen, then goes down with the showcase's
+            // height: the chosen one stayed under the window's foot.
+            await turnToEnds(page, -2_000);
+            await page.getByTestId('bar-tab-home').click();
+            await expect(fiction).toHaveCount(0);
+            await page.goBack();
+            await expect(fiction).toHaveAttribute('aria-current', 'true');
+            // Down for good, the showcase there: two looks alike.
+            let before = '';
+            await expect
+                .poll(async () => {
+                    const { bottom, line } = await fiction.evaluate((line) => ({
+                        bottom:
+                            line
+                                .closest('app-workspace-context-category-view')!
+                                .getBoundingClientRect().bottom - innerHeight,
+                        line: line.getBoundingClientRect().bottom,
+                    }));
+                    const now = `${bottom} ${line}`;
+                    const still = now === before;
+                    before = now;
+                    return still && bottom > 100;
+                })
+                .toBe(true);
+            await page.screenshot({
+                path: test.info().outputPath('retour-categorie-choisie.png'),
+            });
+            const off = async () => Math.abs(await under());
+            await expect.poll(off).toBeLessThan(1);
+
+            // No network: the page starts under the notice, its column with
+            // it (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7); the column rises
+            // up to the notice, its last category still in sight.
+            const noticed = page.locator('.catalog-showcase--noticed');
+            await page.context().setOffline(true);
+            await expect(noticed).toHaveCount(1);
+            const cut = await turnToEnds(page, 2_000);
+            await page.screenshot({
+                path: test.info().outputPath('sans-internet-en-bas.png'),
+            });
+            expect(cut.under).toBeLessThan(1);
+            expect(Math.abs(cut.spare)).toBeLessThanOrEqual(1);
+            const offNotice = () =>
+                page.evaluate(() => {
+                    const box = (selector: string) =>
+                        document
+                            .querySelector(selector)!
+                            .getBoundingClientRect();
+                    const foot = box(
+                        'app-workspace-shell-offline-banner'
+                    ).bottom;
+                    return Math.max(
+                        Math.abs(box('app-grid-list').top - foot),
+                        Math.abs(
+                            box('app-workspace-shell-context-sidebar').top -
+                                foot
+                        )
+                    );
+                });
+            await expect.poll(offNotice).toBeLessThanOrEqual(1);
+            // The column first, while it stands under the mouse: with the page
+            // back at its top, it starts lower by the notice.
+            await turnToEnds(page, -2_000, ['column']);
+            await turnToEnds(page, -2_000, ['page']);
+            await page.context().setOffline(false);
+            await expect(noticed).toHaveCount(0);
 
             // Nothing masked: « Categories », unlit.
             const categories = page.getByTestId('catalog-manage-categories');

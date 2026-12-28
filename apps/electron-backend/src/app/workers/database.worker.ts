@@ -1,6 +1,8 @@
 import { getWorkerSqlite } from './database.worker-connection';
 import {
+    beginCatalogChangeApart,
     catalogRevision,
+    endCatalogChangeApart,
     noteCatalogChange,
     trackCatalogRevision,
 } from './catalog-revision';
@@ -109,6 +111,7 @@ import {
     getAppPlaylistFavoriteChannels,
     getAppPlaylistMetas,
     getAppPlaylists,
+    getStoredAppPlaylist,
     getAppState,
     getPlaylist,
     setAppState,
@@ -194,7 +197,11 @@ import {
     getXtreamDetailAnswers,
     keepXtreamDetailAnswer,
 } from '../database/operations/xtream-detail-answers.operations';
-import { syncXtreamCatalogAnswers } from '../database/operations/xtream-catalog-answers';
+import {
+    besideTheClicks,
+    canSyncCatalogApart,
+    syncXtreamCatalogAnswers,
+} from '../database/operations/xtream-catalog-answers';
 import {
     deleteXtreamContent,
     restoreXtreamUserData,
@@ -731,7 +738,25 @@ async function executeRequest(
             );
         }
 
-        case 'DB_SYNC_XTREAM_CATALOG': {
+        // Around an update another worker writes (`xtream-catalog-sync-apart.ts`).
+        case 'DB_BEGIN_CATALOG_SYNC_APART': {
+            const { playlistId, type, mark } = message.payload as {
+                playlistId: string;
+                type: 'live' | 'movie' | 'series';
+                mark: string;
+            };
+            const apart = await canSyncCatalogApart(db, playlistId, type);
+            if (apart) beginCatalogChangeApart(mark);
+            return apart;
+        }
+
+        case 'DB_END_CATALOG_SYNC_APART':
+            endCatalogChangeApart((message.payload as { mark: string }).mark);
+            return true;
+
+        case 'DB_SYNC_XTREAM_CATALOG':
+        case 'DB_SYNC_XTREAM_CATALOG_APART': {
+            const apart = message.operation === 'DB_SYNC_XTREAM_CATALOG_APART';
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
@@ -764,8 +789,13 @@ async function executeRequest(
                         payload.type,
                         payload.categories,
                         payload.streams,
-                        controller.control,
-                        payload.acceptShrunk === true
+                        apart
+                            ? besideTheClicks(controller.control)
+                            : controller.control,
+                        {
+                            acceptShrunk: payload.acceptShrunk === true,
+                            apart,
+                        }
                     );
                     controller.emitCompleted({
                         phase: DB_OPERATION_PHASES.SAVING_CONTENT,
@@ -938,7 +968,10 @@ async function executeRequest(
             return placeholderPlaylists.visible(await getAppPlaylistMetas(db));
 
         case 'DB_GET_APP_PLAYLIST': {
-            const payload = message.payload as { playlistId: string };
+            const payload = message.payload as {
+                playlistId: string;
+                asStored?: boolean;
+            };
             const capturePhase: AppPlaylistGetPhaseCapture | undefined =
                 performanceCapture
                     ? {
@@ -958,7 +991,9 @@ async function executeRequest(
                               ),
                       }
                     : undefined;
-            return getAppPlaylist(db, payload.playlistId, capturePhase);
+            return payload.asStored
+                ? getStoredAppPlaylist(db, payload.playlistId, capturePhase)
+                : getAppPlaylist(db, payload.playlistId, capturePhase);
         }
 
         case 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS': {

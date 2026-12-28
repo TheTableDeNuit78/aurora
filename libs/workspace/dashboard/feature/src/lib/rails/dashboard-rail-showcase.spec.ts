@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { encapsulateStyle } from '@angular/compiler';
 import { DASHBOARD_RAIL_DEFAULT_ORDER } from '@iptvnator/shared/interfaces';
+import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 
 const ROOT = resolve(__dirname, '../../../../../../..');
 const ROWS = ['lib-dashboard-rail', 'lib-dashboard-rail-skeleton'];
@@ -199,6 +200,15 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
         expect(styles).toMatch(/transform: translateY\(6px\);/);
     });
 
+    it("puts the PC's film above the showcase only where that one is the phone's (idea 174)", () => {
+        const card = read('dashboard-pc-film.component.scss');
+        expect(card.match(/order: /g)).toHaveLength(1);
+        expect(card).toMatch(
+            /@media #\{geometry\.\$phone-media\} \{\s*\.dashboard-pc-film \{\s*order: -1;/
+        );
+        expect(geometry).toContain(`$phone-media: '${TOUCH_PHONE_MEDIA}';`);
+    });
+
     // 4-FONDU: counted among all the page's children, the rows of a page
     // without the showcase (a setting, nothing to feature, no network: 4-26)
     // took the places the showcase's rows have, and the first two or three
@@ -207,15 +217,18 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
     it("counts a row's place among the rows alone, whatever stands above them", () => {
         const rules = rowRules(pageSheet());
         // What can stand above the rows, each there or not: the showcase,
-        // the provider's strip (4-2), the offline rail (4-26), the empty note.
+        // the PC's film (idea 174), the provider's strip (4-2), the offline
+        // rail (4-26), the empty note.
         const above = [
             'lib-dashboard-hero',
+            'lib-dashboard-pc-film',
             'lib-dashboard-provider-notice',
             'lib-dashboard-offline-rail',
             'div',
         ];
         const tags = [
             '<lib-dashboard-hero />',
+            '<lib-dashboard-pc-film />',
             '<lib-dashboard-provider-notice />',
             '<lib-dashboard-offline-rail />',
             'class="rails-empty"',
@@ -237,7 +250,7 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
             (list, tag) => list.flatMap((tops) => [tops, [...tops, tag]]),
             [[]]
         );
-        expect(pages).toHaveLength(16);
+        expect(pages).toHaveLength(32);
         for (const tops of pages) {
             const children = ['h1', ...tops, ...rows];
             // 40 ms apart, the sixth and later together.

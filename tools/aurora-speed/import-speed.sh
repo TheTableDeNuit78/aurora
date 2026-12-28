@@ -19,7 +19,7 @@ mkdir -p "$OUT"
 # `joue`: hugo-joue.sh (window 1, 27 Nov 2026 at 18:02: the full-power note ignored, an incomplete read read again, « joue » when
 # nobody can tell).
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
+if joue; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
 echo "import des séries : $(date +%T) ; $ROUNDS tours ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
 # Electron is a Windows program: every path it gets is written C:/… (`pwd` gives /c/…, which a file:/// URL and an environment
 # variable do not convert).

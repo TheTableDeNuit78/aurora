@@ -27,6 +27,23 @@ export function mirrorDeviceId(): string {
 export const playlists = () =>
     databaseWorkerClient.request<Playlist[]>('DB_GET_APP_PLAYLISTS', {});
 
+/**
+ * Idea 174: an account's id on the PC's server, the one its phone knows it by:
+ * most often the PC's own, another when the server already had the account.
+ */
+export function remoteAccountId(pcId: string): string {
+    return store.get(HOSTED_MIRROR_LINKS, {})[pcId]?.remoteId ?? pcId;
+}
+
+/** The other way: the PC's own id of an account its phone names. */
+export function pcAccountId(remoteId: string): string {
+    const links = store.get(HOSTED_MIRROR_LINKS, {});
+    return (
+        Object.keys(links).find((id) => links[id].remoteId === remoteId) ??
+        remoteId
+    );
+}
+
 /** The PC's Xtream accounts its server holds: PC id and the server's id. */
 export async function sharedXtreamAccounts() {
     const links = store.get(HOSTED_MIRROR_LINKS, {});

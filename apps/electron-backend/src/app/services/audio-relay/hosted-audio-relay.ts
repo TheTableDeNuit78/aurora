@@ -1,5 +1,6 @@
 import {
     parseAuroraPcDownloadAsk,
+    parsePcLibraryPlace,
     type AuroraPcDownload,
     type AuroraPcDownloadAsk,
     type AuroraPcDownloadResult,
@@ -14,6 +15,8 @@ import type {
     HostedServerParentMessage,
     HostedStreamProbeAsk,
     HostedStreamProbeResponse,
+    PcLibraryContents,
+    PcLibraryPlaceSaid,
 } from '@iptvnator/shared/interfaces';
 import type { AudioRelayServer } from './audio-relay.server';
 
@@ -32,6 +35,14 @@ export interface PcFilms {
     downloads(): Promise<readonly AuroraPcDownload[]>;
     /** Does it as this PC's own button; never throws. */
     download(asked: AuroraPcDownloadAsk): Promise<AuroraPcDownloadResult>;
+}
+
+/** « Mes fichiers »: the films of the PC's disks, for its phone. */
+export interface PcFiles {
+    contents(): Promise<PcLibraryContents>;
+    /** The file's address on this PC alone; null when it is gone. */
+    open(id: string): Promise<string | null>;
+    savePlace(id: string, place: PcLibraryPlaceSaid): Promise<void>;
 }
 
 export interface HostedAudioRelayDeps {
@@ -183,6 +194,19 @@ export function parseHostedAudioRelayRequest(
             const asked = parseAuroraPcDownloadAsk(request['asked']);
             return asked ? { id, kind: 'download', asked } : null;
         }
+        case 'library':
+            return { id, kind: 'library' };
+        case 'library-file': {
+            const file = request['file'];
+            return isText(file) ? { id, kind: 'library-file', file } : null;
+        }
+        case 'library-place': {
+            const file = request['file'];
+            const place = parsePcLibraryPlace(request['place']);
+            return isText(file) && place
+                ? { id, kind: 'library-place', file, place }
+                : null;
+        }
         default:
             return null;
     }
@@ -201,7 +225,8 @@ export class HostedAudioRelay {
 
     async answer(
         value: unknown,
-        pcFilms?: PcFilms
+        pcFilms?: PcFilms,
+        pcFiles?: PcFiles
     ): Promise<HostedAudioRelayAnswer | null> {
         const request = parseHostedAudioRelayRequest(value);
         if (!request) return null;
@@ -286,6 +311,33 @@ export class HostedAudioRelay {
                     result: result ?? { success: false },
                 };
             }
+            case 'library': {
+                const contents = await pcFiles?.contents().catch(() => null);
+                return {
+                    id: request.id,
+                    kind: 'library',
+                    contents: contents ?? null,
+                };
+            }
+            case 'library-file': {
+                const url = await pcFiles?.open(request.file).catch(() => null);
+                return {
+                    id: request.id,
+                    kind: 'library-file',
+                    url: url ?? null,
+                };
+            }
+            case 'library-place': {
+                const saved = await pcFiles
+                    ?.savePlace(request.file, request.place)
+                    .then(() => true)
+                    .catch(() => false);
+                return {
+                    id: request.id,
+                    kind: 'library-place',
+                    saved: saved ?? false,
+                };
+            }
         }
     }
 
@@ -298,7 +350,11 @@ export class HostedAudioRelay {
      * Answers the server's requests while it runs; when it exits, every relay
      * of the phone closes, and one opened too late closes as it arrives.
      */
-    attach(worker: HostedAudioRelayWorker, pcFilms?: PcFilms): void {
+    attach(
+        worker: HostedAudioRelayWorker,
+        pcFilms?: PcFilms,
+        pcFiles?: PcFiles
+    ): void {
         let alive = true;
         worker.on('message', (message: unknown) => {
             if (
@@ -307,7 +363,11 @@ export class HostedAudioRelay {
                 !('audioRelayRequest' in message)
             )
                 return;
-            const answering = this.answer(message.audioRelayRequest, pcFilms);
+            const answering = this.answer(
+                message.audioRelayRequest,
+                pcFilms,
+                pcFiles
+            );
             void answering.then((answer) => {
                 if (!answer) return;
                 if (!alive) {

@@ -1,10 +1,9 @@
 import type { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
 import type { EpgItem } from '@iptvnator/shared/interfaces';
-import { epgQueueEntryFor } from './epg-refresh-coordinator.service';
+import type { epgQueueEntryFor } from './epg-refresh-coordinator.service';
 
 interface OnScreenChannel {
     readonly xtream_id: number;
-    readonly epg_channel_id?: string | null;
 }
 
 /** The rows or the tiles that show what {@link ThisPcGuide} finds. */
@@ -17,6 +16,11 @@ export interface ThisPcGuideView<T extends OnScreenChannel> {
     playlistId(): string | null;
     /** The channels on screen now, a scroll still under way or not. */
     onScreen(): readonly T[];
+    /** What the queue is asked for it: its own guide, or its sister's. */
+    entryOf(
+        channel: T,
+        playlistId: string
+    ): ReturnType<typeof epgQueueEntryFor>;
     /** Nothing under it yet, or a programme that is over. */
     lacks(streamId: number): boolean;
     /** Shows them in one render; false when none was worth one. */
@@ -101,7 +105,9 @@ export class ThisPcGuide<T extends OnScreenChannel> {
         for (const { xtream_id } of channels) this.asked.add(xtream_id);
         try {
             const programs = await this.view.queue.showFromThisPc(
-                channels.map((channel) => epgQueueEntryFor(channel, playlistId))
+                channels.map((channel) =>
+                    this.view.entryOf(channel, playlistId)
+                )
             );
             // Another account's channels bear the same numbers.
             if (!this.stopped && this.view.playlistId() === playlistId) {

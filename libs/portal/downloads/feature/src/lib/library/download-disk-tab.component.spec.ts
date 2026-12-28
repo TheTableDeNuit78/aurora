@@ -3,8 +3,14 @@ import { join } from 'node:path';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import {
+    type Event as RouterEvent,
+    NavigationStart,
+    Router,
+} from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { DownloadItem } from '@iptvnator/services';
+import type { Subject } from 'rxjs';
 import type {
     DownloadLibraryEntity,
     DownloadSeriesCardViewModel,
@@ -339,6 +345,48 @@ describe('DownloadDiskTabComponent', () => {
         ).click();
         await next.whenStable();
         expect(localStorage.getItem(LIBRARY_VIEW_STORAGE_KEY)).toBe('posters');
+    });
+
+    it('opens on a Back as it was left, its box named for its place, and on « Tout » at a new visit (DEFAUT-FAVORIS-HISTORIQUE-TELECHARGEMENTS-PLACE)', async () => {
+        const visit = async () => {
+            fixture.destroy();
+            fixture = TestBed.createComponent(DownloadDiskTabComponent);
+            fixture.componentRef.setInput('entities', ENTITIES);
+            await fixture.whenStable();
+        };
+        const says = () => [
+            (byTestId('downloads-disk-filter') as HTMLInputElement).value,
+            ...['kind-movies', 'view-list'].map((pill) =>
+                byTestId(`downloads-disk-${pill}`)?.getAttribute('aria-pressed')
+            ),
+        ];
+        window.history.replaceState({ navigationId: 7 }, document.title);
+        expect(
+            fixture.nativeElement.querySelector(
+                '.downloads-disk__content[data-workspace-scroll-key="downloads-disk"]'
+            )
+        ).not.toBeNull();
+
+        byTestId('downloads-disk-kind-movies')?.click();
+        byTestId('downloads-disk-view-list')?.click();
+        const field = byTestId('downloads-disk-filter') as HTMLInputElement;
+        field.value = 'maree';
+        field.dispatchEvent(new Event('input'));
+        await fixture.whenStable();
+        (TestBed.inject(Router).events as Subject<RouterEvent>).next(
+            new NavigationStart(8, '/workspace/downloads/10')
+        );
+        // « Affiches » chosen since, elsewhere: the list was left as a list.
+        localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, 'posters');
+
+        await visit();
+        expect(window.history.state).toMatchObject({ navigationId: 7 });
+        expect(says()).toEqual(['maree', 'true', 'true']);
+
+        window.history.replaceState({ navigationId: 9 }, document.title);
+        await visit();
+        expect(says()).toEqual(['', 'false', 'false']);
+        window.history.replaceState({}, document.title);
     });
 
     it('opens on « Affiches » when the storage holds nothing it knows or refuses', async () => {

@@ -6,6 +6,7 @@ import {
     waitForStatus as waitForResumeStatus,
     type ResumeHarness,
     type ResumeHarnessOptions,
+    type ResumeHarnessResponse,
 } from './download-resume.test-helpers';
 
 describe('retained completed partials', () => {
@@ -226,7 +227,8 @@ describe('partials kept when the disk refuses the writing', () => {
     });
 
     async function downloadOnto(
-        disk: Writable,
+        /** Asked more than once, a film needs a new one each time. */
+        disk: Writable | (() => Writable),
         options: Partial<ResumeHarnessOptions>,
         task: Partial<DownloadTask> = {},
         /** The disk was unplugged: what reading its file answers then. */
@@ -243,7 +245,9 @@ describe('partials kept when the disk refuses the writing', () => {
             },
             ...options,
         });
-        harness.createWriteStream.mockReturnValue(disk);
+        harness.createWriteStream.mockImplementation(() =>
+            typeof disk === 'function' ? disk() : disk
+        );
         const fs = await import('node:fs');
         (fs.existsSync as jest.Mock).mockImplementation(
             (path: string) => !sizeOnceUnplugged && path === '/downloads'
@@ -703,6 +707,153 @@ describe('partials kept when the disk refuses the writing', () => {
             });
             expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(
                 1
+            );
+        }
+    );
+
+    // DEFAUT-TELECHARGEMENT-ECRASE: 1,684 of the 2,116 MB of a film were
+    // emptied for a file of 30 MB that came at its address (24 Dec 2026).
+    const other = (length: number, etag?: string) => ({
+        data: bytes(length / 10),
+        headers: { 'content-length': String(length), ...(etag && { etag }) },
+        status: 200,
+    });
+    const part = (length: number, range: string) => ({
+        ...other(length),
+        headers: { 'content-range': range },
+        status: 206,
+    });
+    const endsBefore = {
+        requestError: Object.assign(
+            new Error('Request failed with status code 416'),
+            {
+                response: {
+                    headers: { 'content-range': 'bytes */30' },
+                    status: 416,
+                },
+            }
+        ),
+    };
+    const cutOnceWhole = async function* () {
+        yield Buffer.alloc(30, 'r');
+        await new Promise((resolve) => setImmediate(resolve));
+        throw Object.assign(new Error('socket hang up'), {
+            code: 'ECONNRESET',
+        });
+    };
+    const reset = () => ({
+        ...other(30),
+        data: Readable.from(cutOnceWhole(), { objectMode: false }),
+    });
+    const had = (length: number, byte = 'k') => Buffer.alloc(length, byte);
+    it.each<
+        [
+            string,
+            string | null,
+            Buffer,
+            (asked: number) => ResumeHarnessResponse,
+            boolean?,
+        ]
+    >([
+        // Hardly begun, it is no reason to save the clip as the film.
+        ['a shorter file', '"etag-disk"', had(2), () => other(30, '"new"')],
+        ['a longer file', '"etag-disk"', had(40), () => other(200, '"new"')],
+        [
+            'a file of an unsaid size',
+            '"etag-disk"',
+            had(40),
+            () => ({ ...other(30), headers: {} }),
+        ],
+        [
+            'a shorter file, said to be its rest,',
+            '"etag-disk"',
+            had(40),
+            () => part(30, 'bytes 0-29/30'),
+        ],
+        // `If-Range` not looked at: it would go after the film's bytes.
+        [
+            'the rest of a longer file',
+            '"etag-disk"',
+            had(40),
+            (asked: number) =>
+                asked > 1 ? other(200) : part(160, 'bytes 40-199/200'),
+        ],
+        [
+            'a file that ends before it',
+            '"etag-disk"',
+            had(40),
+            () => endsBefore,
+        ],
+        // Sent whole to who asks for the rest: nothing to compare it with.
+        [
+            'a shorter file, from its beginning,',
+            null,
+            had(300_000),
+            () => other(30),
+        ],
+        // Without a validator, its bytes are compared with the film's first.
+        ['a file of other bytes', null, had(40), () => other(30)],
+        ['a file cut from the same bytes', null, had(40, 'r'), () => other(30)],
+        ['a whole shorter file, then a reset,', null, had(40, 'r'), reset],
+        // The film's size is not forgotten before the bytes are compared: any
+        // file could then take its place.
+        [
+            'a longer file that hides its size',
+            null,
+            had(40),
+            () => part(200, 'bytes 0-199/*'),
+        ],
+        // Nor when the byte after them was asked, to know if the film ends.
+        [
+            'the rest of a shorter file, then its beginning,',
+            null,
+            had(40),
+            (asked: number) =>
+                asked > 1 ? other(60) : part(20, 'bytes 40-59/60'),
+            true,
+        ],
+    ])(
+        'keeps a film begun earlier when %s comes in its place',
+        async (_label, resumeValidator, onDisk, answers, probeEof = false) => {
+            const responses: ResumeHarnessResponse[] = [1, 2, 3, 4].map(
+                (asked) => answers(asked)
+            );
+            // Its validator not confirmed, or more bytes after its own, the
+            // film is asked again without it; refused then, it is asked like
+            // one that was coming.
+            const askedAgain =
+                probeEof || (!!resumeValidator && 'data' in responses[0]);
+            const requests = askedAgain ? 4 : 1;
+            const totalBytes = onDisk.length + 60;
+            const { failed, harness } = await downloadOnto(
+                soundDisk,
+                {
+                    partialSize: onDisk.length,
+                    partialTail: onDisk,
+                    responses,
+                },
+                { ...begun, probeEof, resumeValidator, totalBytes }
+            );
+
+            expect(harness.createWriteStream).not.toHaveBeenCalledWith(
+                '/downloads/movie.mp4.part',
+                { flags: 'w' }
+            );
+            expect(harness.truncate).not.toHaveBeenCalled();
+            expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
+            // Left open, it would keep the account's place.
+            for (const response of responses.slice(0, requests)) {
+                expect(response).not.toHaveProperty('data.destroyed', false);
+            }
+            expect(failed).toMatchObject({
+                bytesDownloaded: onDisk.length,
+                errorMessage: expect.stringContaining('DOWNLOAD_ANOTHER_FILE'),
+                filePath: '/downloads/movie.mp4',
+                resumeValidator: askedAgain ? null : resumeValidator,
+                totalBytes,
+            });
+            expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(
+                requests
             );
         }
     );

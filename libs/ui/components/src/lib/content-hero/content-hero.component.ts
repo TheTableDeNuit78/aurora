@@ -1,6 +1,7 @@
 import {
     Component,
     DestroyRef,
+    afterRenderEffect,
     computed,
     effect,
     inject,
@@ -15,6 +16,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NetworkAbsences } from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
 import { HeroTrailerBackdropComponent } from '../detail-ui/hero-trailer-backdrop.component';
 import { MiniPlayerKeepClearDirective } from '../mini-player-keep-clear/mini-player-keep-clear.directive';
@@ -344,6 +346,18 @@ export class ContentHeroComponent {
             this.shownPosterUrl();
             untracked(() => this.posterError.set(false));
         });
+        const absences = inject(NetworkAbsences);
+        effect(() => {
+            // A missing network is back: what it broke here is asked again,
+            // the letters under it meanwhile.
+            if (absences.rounds() === 0) return;
+            untracked(() => {
+                this.brokenPosters.set(NO_BROKEN_POSTER);
+                this.posterError.set(false);
+                this.failedHanded.set(null);
+                this.failedBackdropUrl.set(undefined);
+            });
+        });
         this.followPosterChanges();
         effect(() => {
             // C160 b: a drawn poster keeps its site alive for this session.
@@ -367,19 +381,25 @@ export class ContentHeroComponent {
             });
         });
         this.destroyRef.onDestroy(() => this.headGlide?.stop());
-        effect(() => {
-            // Re-measure whenever description content or the element changes.
-            this.description();
-            const el = this.descriptionEl()?.nativeElement;
-            if (!el) return;
+        // After the render, as `ExpandableTextComponent`: a plain `effect`
+        // runs before the new summary is drawn and measured the one before,
+        // so « Plus » came, or went, one image late and pushed what follows
+        // (5-TEL-FICHE-LIRE-LA-SUITE-1RE-IMAGE-F1).
+        afterRenderEffect({
+            read: () => {
+                // Re-measure whenever description content or the element changes.
+                this.description();
+                const el = this.descriptionEl()?.nativeElement;
+                if (!el) return;
 
-            // untracked: measureOverflow reads isDescriptionExpanded();
-            // tracking it would re-run this effect (and rebuild the
-            // ResizeObserver) on every expand/collapse click.
-            untracked(() => {
-                this.measureOverflow(el);
-                this.observeOverflow(el);
-            });
+                // untracked: measureOverflow reads isDescriptionExpanded();
+                // tracking it would re-run this effect (and rebuild the
+                // ResizeObserver) on every expand/collapse click.
+                untracked(() => {
+                    this.measureOverflow(el);
+                    this.observeOverflow(el);
+                });
+            },
         });
 
         this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());

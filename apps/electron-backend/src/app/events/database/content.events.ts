@@ -13,15 +13,14 @@ import {
     signalCatalogImported,
 } from '../../services/catalog-imported-signal';
 import { getDatabase } from '../../database/connection';
-import { databaseWorkerClient } from '../../services/database-worker-client';
 import {
     readXtreamList,
     updateXtreamCatalog,
 } from '../../services/xtream-catalog-update';
+import { syncXtreamCatalogApart } from '../../services/xtream-catalog-sync-apart';
 import type {
     ContentMetadataPatch,
     ProgrammeSearchRequest,
-    XtreamCatalogSyncResult,
     XtreamCatalogUpdateRequest,
     XtreamCatalogUpdateTypeOutcome,
 } from '@iptvnator/shared/interfaces';
@@ -145,16 +144,13 @@ ipcMain.handle(
                         streams,
                         acceptShrunk
                     ) =>
-                        databaseWorkerClient.request<XtreamCatalogSyncResult>(
-                            'DB_SYNC_XTREAM_CATALOG',
-                            {
-                                playlistId,
-                                type,
-                                categories,
-                                streams,
-                                ...(acceptShrunk ? { acceptShrunk: true } : {}),
-                            }
-                        ),
+                        syncXtreamCatalogApart({
+                            playlistId,
+                            type,
+                            categories,
+                            streams,
+                            ...(acceptShrunk ? { acceptShrunk } : {}),
+                        }),
                     log: (message) => console.warn(message),
                 });
                 // New films or series: their French sound is listened to soon (C142 a).

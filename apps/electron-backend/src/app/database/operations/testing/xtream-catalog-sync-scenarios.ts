@@ -14,6 +14,7 @@ import {
     importCatalog,
     rows,
 } from './xtream-catalog-sync-fixtures';
+import { apart } from './xtream-catalog-sync-apart-scenario';
 import { deleted } from './xtream-catalog-sync-deletion-scenario';
 import { history } from './xtream-catalog-sync-history-scenario';
 import { replaced } from './xtream-catalog-sync-replaced-scenario';
@@ -152,15 +153,8 @@ async function guards(db: AppDatabase) {
     await setAppState(db, 'xtream-import-status:p:movie', 'importing');
     assert.equal((await sync(categories, films)).skipped, 'not-imported');
     await setAppState(db, 'xtream-import-status:p:movie', 'completed');
-    // A never imported one is imported whole (3B-COMPTE-NEUF-PREPARE,
-    // xtream-catalog-first-import.sqlite.spec.ts); an import that completed
-    // with no row is not.
-    await setAppState(db, 'xtream-import-status:p:series', 'completed');
-    assert.equal(
-        (await syncXtreamCatalog(db, 'p', 'series', categories, films)).skipped,
-        'not-imported',
-        'an empty completed catalog is only ever filled by an import'
-    );
+    // A never imported one is imported whole, one completed empty is filled:
+    // xtream-catalog-first-import.sqlite.spec.ts.
 }
 
 /** New, renamed and gone categories; a hidden choice stays. */
@@ -355,7 +349,7 @@ async function accepted(db: AppDatabase) {
             bytes(categories),
             bytes(streams),
             undefined,
-            acceptShrunk
+            { acceptShrunk }
         );
 
     assert.equal((await send(films.slice(0, 47), false)).skipped, 'shrunk');
@@ -398,6 +392,7 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
     history,
     replaced,
     deleted,
+    apart,
     prepares,
     importPrepares,
 };

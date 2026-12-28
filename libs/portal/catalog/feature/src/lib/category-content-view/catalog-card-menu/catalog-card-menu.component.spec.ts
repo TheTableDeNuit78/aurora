@@ -8,14 +8,15 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { Subject } from 'rxjs';
+import { CatalogHiddenToastComponent } from '@iptvnator/portal/shared/ui';
 import type {
     PortalCatalogCardActions,
     PortalCatalogGridFavorites,
     PortalCatalogHiddenTitle,
     PortalCatalogHiddenTitles,
+    PortalCatalogTitleLists,
 } from '@iptvnator/portal/shared/util';
 import { CatalogCardMenuComponent } from './catalog-card-menu.component';
-import { CatalogHiddenToastComponent } from './catalog-hidden-toast.component';
 
 // C73 B (Hugo, 18 Nov 2026 at 20:05): the old card's « Masquer ce titre »
 // (`MediaCard.tsx:236-263`): its right-click menu, then « Masqué » and its
@@ -503,6 +504,41 @@ describe('CatalogCardMenuComponent', () => {
                 'catalog-card-open',
                 'catalog-card-hide',
             ]);
+        });
+
+        // Idea 122 (Hugo, 22 Dec 2026): his own lists, on the phone too.
+        it('adds the lists of the title right after its favourite, where the page has them', async () => {
+            const listed = signal<ReadonlySet<string> | null>(new Set());
+            const titleLists = {
+                ids: listed,
+                mark: jest.fn(),
+                choose: jest.fn(),
+            } satisfies PortalCatalogTitleLists;
+            fixture.componentRef.setInput('titleLists', titleLists);
+            fixture.detectChanges();
+            await opened(request(dune));
+
+            expect(
+                rows()
+                    .slice(0, 4)
+                    .map((row) => row.dataset['testId'])
+            ).toEqual([
+                'catalog-card-open',
+                'catalog-card-favorite',
+                'catalog-card-lists',
+                'catalog-card-watched',
+            ]);
+            expect(iconOf(rowOf('lists'))).toBe('bookmark_border');
+            expect(labelOf(rowOf('lists'))).toBe('TITLE_LISTS.ADD');
+
+            listed.set(new Set(['11']));
+            fixture.detectChanges();
+            expect(labelOf(rowOf('lists'))).toBe('TITLE_LISTS.CHANGE_LISTS');
+            rowOf('lists')?.click();
+            // The menu opens the choice: only the bookmark adds at one click.
+            expect(titleLists.choose.mock.calls).toEqual([[dune]]);
+            expect(titleLists.mark).not.toHaveBeenCalled();
+            expect(favorites.toggle).not.toHaveBeenCalled();
         });
 
         it('hands each row to what the page already does, with the card', async () => {

@@ -230,7 +230,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
             async (_playlistId: string, type: StreamType) =>
                 type === 'series' ? 'idle' : 'completed'
         );
-        store.openPage('live');
+        store.setOpenScope('live');
         const loading: boolean[] = [];
         dataSource.getContent.mockImplementation(
             (_playlistId: string, _credentials: unknown, type: StreamType) => {
@@ -249,7 +249,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
         expect(typesOf(dataSource.getContent, 2)).toEqual(['live']);
         expect(dataSource.getCachedContent).not.toHaveBeenCalled();
 
-        store.openPage('series');
+        store.setOpenScope('series');
         liveGate.resolve(LIVE);
         await initialization;
 
@@ -518,6 +518,99 @@ describe('withContent warm start reads the saved catalogs together', () => {
 
             expect(store.vodStreams()).toEqual([]);
             expect(store.contentLoadStateByType().vod).not.toBe('ready');
+        });
+
+        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: these questions left the page empty
+        // for one image, its films already in memory.
+        describe('its questions asked as the pointer reaches the tab', () => {
+            let still: ReturnType<typeof createDeferred<boolean>>;
+            let aheadStillTrue: jest.Mock;
+            const statuses = () =>
+                databaseService.getXtreamImportStatus.mock.calls.length;
+
+            beforeEach(async () => {
+                still = createDeferred<boolean>();
+                aheadStillTrue = jest.fn(() => still.promise);
+                Object.assign(dataSource, {
+                    askAhead: jest.fn().mockResolvedValue(undefined),
+                    aheadStillTrue,
+                });
+                await store.askWarmContentAhead('playlist-1');
+                expect(statuses()).toBe(3);
+                databaseService.getXtreamImportStatus.mockClear();
+            });
+            afterEach(() => jest.restoreAllMocks());
+
+            it.each([true, false])(
+                'shows the films with no question left, still true: %s',
+                async (same) => {
+                    await store.prefetchWarmContent('vod');
+                    await store.publishWarmContent();
+                    expect(store.vodStreams()).toEqual(MOVIES);
+                    expect(statuses()).toBe(0);
+
+                    liveGate.resolve(LIVE);
+                    await store.initializeContent();
+                    const changed = [{ stream_id: 9, name: 'Film changé' }];
+                    dataSource.getContent.mockImplementation(
+                        async (_id: string, _to: unknown, type: StreamType) =>
+                            type === 'movie' ? changed : ROWS[type]
+                    );
+                    still.resolve(same);
+                    await flush();
+                    expect(store.vodStreams()).toEqual(same ? MOVIES : changed);
+                }
+            );
+
+            it('checks the lists of a page that shows none ahead, once all are read', async () => {
+                await store.prefetchWarmContent('search');
+                await flush();
+                expect(aheadStillTrue).not.toHaveBeenCalled();
+                liveGate.resolve(LIVE);
+                await flush();
+                expect(aheadStillTrue).toHaveBeenCalledTimes(1);
+            });
+
+            it('asks them again for another account, once late, and the next time', async () => {
+                const clock = jest.spyOn(Date, 'now');
+                clock.mockReturnValue(Date.now() + 60_000);
+                await store.prefetchWarmContent('vod');
+                expect(statuses()).toBe(3);
+                clock.mockRestore();
+
+                await store.askWarmContentAhead('playlist-2');
+                databaseService.getXtreamImportStatus.mockClear();
+                await store.prefetchWarmContent('vod');
+                expect(statuses()).toBe(3);
+
+                await store.askWarmContentAhead('playlist-1');
+                await store.prefetchWarmContent('vod');
+                databaseService.getXtreamImportStatus.mockClear();
+                await store.prefetchWarmContent('vod');
+                expect(statuses()).toBe(3);
+            });
+
+            it('shows nothing ahead of an import left halfway', async () => {
+                databaseService.getXtreamImportStatus.mockResolvedValue('idle');
+                await store.askWarmContentAhead('playlist-1');
+                await store.prefetchWarmContent('vod');
+                await store.publishWarmContent();
+                expect(store.vodStreams()).toEqual([]);
+            });
+
+            it('asks nothing for the account already on screen, nor before a restore', async () => {
+                pendingRestoreService.getOrThrow.mockReturnValueOnce(
+                    PENDING_RESTORE_STATE
+                );
+                await store.askWarmContentAhead('playlist-1');
+                expect(statuses()).toBe(0);
+
+                liveGate.resolve(LIVE);
+                await store.initializeContent();
+                databaseService.getXtreamImportStatus.mockClear();
+                await store.askWarmContentAhead('playlist-1');
+                expect(statuses()).toBe(0);
+            });
         });
 
         it('reads the shown section again when a restore arrived since', async () => {

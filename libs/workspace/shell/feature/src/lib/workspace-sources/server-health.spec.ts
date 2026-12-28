@@ -115,7 +115,17 @@ describe('serverHealthRows (4-19)', () => {
         const cause = (facts: AccountFacts, backups?: string[]) =>
             oneRow(facts, backups).cause;
 
-        expect(cause(ok(-3, 10))).toEqual({ key: 'CAUSE_EXPIRED' });
+        expect(cause(ok(-3, 10, { reportedExpired: true }))).toEqual({
+            key: 'CAUSE_EXPIRED',
+        });
+        // Past its date, still accepted: the server does not refuse it.
+        const late = oneRow(ok(-3, 10));
+        expect([late.left.kind, late.cause, late.usable, late.urgent]).toEqual([
+            'overdue',
+            null,
+            true,
+            true,
+        ]);
         expect(cause(ok(30, 10, { disabled: true }))).toEqual({
             key: 'CAUSE_DISABLED',
         });

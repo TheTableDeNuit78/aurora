@@ -18,9 +18,10 @@ import { LogoLoadedDirective } from '@iptvnator/pipes';
 import { EpgProgrammeDialogService, getProgramTimeMs } from '@iptvnator/ui/epg';
 import {
     channelNameWithoutFrames,
+    channelNameWithoutQuality,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
-import { SettingsStore } from '@iptvnator/services';
+import { NetworkAbsences, SettingsStore } from '@iptvnator/services';
 import {
     applyChannelNameStrip,
     channelInitials,
@@ -50,15 +51,22 @@ export class ChannelListItemComponent {
 
     readonly isDraggable = input(false);
     readonly logo = input<string | null | undefined>('');
-    /** The logo's address, or none: the template tracks its picture by it. */
+    private readonly absences = inject(NetworkAbsences);
+    /**
+     * This address failed; another one starts afresh, and this one too once a
+     * missing network is back.
+     */
+    readonly logoFailed = linkedSignal({
+        source: () => `${this.absences.rounds()} ${this.logo() ?? ''}`,
+        computation: () => false,
+    });
+    /**
+     * The logo's address, or none (it failed too: its picture goes, to be
+     * asked again by another): the template tracks its picture by it.
+     */
     readonly logoAddresses = computed(() => {
         const address = this.logo();
-        return address ? [address] : [];
-    });
-    /** This address failed; another one starts afresh. */
-    readonly logoFailed = linkedSignal({
-        source: () => this.logo(),
-        computation: () => false,
+        return address && !this.logoFailed() ? [address] : [];
     });
     readonly name = input('');
     readonly disabled = input(false);
@@ -81,12 +89,19 @@ export class ChannelListItemComponent {
     private readonly shownName = computed(() =>
         channelNameWithoutFrames(this.name())
     );
-    readonly displayName = computed(() =>
-        applyChannelNameStrip(
+    readonly displayName = computed(() => {
+        const name = applyChannelNameStrip(
             this.shownName(),
             this.settingsStore.stripCountryPrefix?.()
-        )
-    );
+        );
+        return this.version() === null ? name : channelNameWithoutQuality(name);
+    });
+    /**
+     * Idea 44: « FHD », the button that asks for the channel's other versions,
+     * '' when this one says no quality; the name then leaves its quality to
+     * it. Null: a single version, no button.
+     */
+    readonly version = input<string | null>(null);
     /** The logo slot's letters when the channel has no picture (TF1, DA1). */
     readonly initials = computed(() => channelInitials(this.shownName()));
     readonly showFavoriteButton = input(false);
@@ -116,6 +131,8 @@ export class ChannelListItemComponent {
     /** Explicit keyboard playback (Enter or Space on the row's button). */
     readonly keyboardActivated = output<void>();
     readonly favoriteToggled = output<MouseEvent>();
+    /** The version's button, for the menu to open under it. */
+    readonly versionClicked = output<HTMLElement>();
     readonly auxActionClicked = output<MouseEvent>();
     readonly contextMenuRequested = output<MouseEvent>();
 
@@ -143,6 +160,11 @@ export class ChannelListItemComponent {
     /** Programme boundary in display time (raw time + the EPG display offset). */
     programDisplayMs(value: string, timestamp?: number | null): number {
         return getProgramTimeMs(value, timestamp, this.epgOffsetMinutes());
+    }
+
+    onVersionClick(event: MouseEvent): void {
+        event.stopPropagation();
+        this.versionClicked.emit(event.currentTarget as HTMLElement);
     }
 
     onFavoriteClick(event: MouseEvent): void {

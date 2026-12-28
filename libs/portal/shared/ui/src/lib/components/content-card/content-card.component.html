@@ -15,7 +15,11 @@
         (keydown.enter)="onCardKey($event)"
         (keydown.space)="onCardKey($event)"
     >
-        <div class="thumbnail-wrapper">
+        <!-- A channel's logo is shown whole, as on Home; a poster fills. -->
+        <div
+            class="thumbnail-wrapper"
+            [class.thumbnail-wrapper--channel]="type() === 'live' && !!poster()"
+        >
             @if (poster(); as src) {
                 <!-- One <img> per address, as Films' cards: a broken one is
                      hidden, the next one is drawn by its own. -->
@@ -117,7 +121,7 @@
                 [attr.aria-label]="removeTooltip() || ('REMOVE' | translate)"
                 (click)="onRemoveClick($event)"
             >
-                <mat-icon svgIcon="star" /></button
+                <mat-icon [svgIcon]="removeIcon()" /></button
         ></span>
     } @else if (showRemoveButton()) {
         <button

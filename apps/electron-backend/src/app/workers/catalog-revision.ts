@@ -17,6 +17,8 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
     new Set<WorkerOperation>([
         'DB_ADD_FAVORITE',
         'DB_ADD_RECENT_ITEM',
+        // It and its end move the revision themselves, below.
+        'DB_BEGIN_CATALOG_SYNC_APART',
         'DB_CHECK_XTREAM_CATALOG_CONNECTION',
         'DB_CLEAR_PLAYBACK_POSITION',
         'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
@@ -26,6 +28,7 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
         'DB_CLEAR_VOD_SOURCE_PIN',
         'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
         'DB_COUNT_CONTENT_BY_TYPE',
+        'DB_END_CATALOG_SYNC_APART',
         'DB_FIND_TITLE_SOURCES',
         'DB_FRENCH_AUDIO_CANDIDATES',
         'DB_GET_ALL_CATEGORIES',
@@ -40,6 +43,7 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
         'DB_GET_CATEGORIES',
         'DB_GET_CONTENT',
         'DB_GET_CONTENT_BY_XTREAM_ID',
+        'DB_GET_CONTENT_BY_XTREAM_IDS',
         'DB_GET_FAVORITES',
         'DB_GET_FAVORITES_FOR_BACKUP',
         'DB_GET_GLOBAL_RECENTLY_ADDED',
@@ -80,6 +84,9 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
         'DB_SEARCH_CONTENT',
         'DB_SEARCH_PROGRAMMES',
         'DB_SERIES_BACKDROP_FILL_ACCOUNTS',
+        // What a sheet opened fills of its title's row (the wide image, the
+        // TMDB number, the year, the original title): no list carries it.
+        'DB_SET_CONTENT_METADATA_IF_MISSING',
         'DB_SET_TMDB_CARD_TITLES',
         'DB_SET_TMDB_METADATA',
         'DB_SET_VOD_SOURCE_PIN',
@@ -91,6 +98,8 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
 // give the number of the one before it.
 let revision = Date.now();
 let changesUnderWay = 0;
+/** The updates another worker writes now, each by its own mark. */
+const changesApart = new Set<string>();
 
 /**
  * The saved catalogs' revision, null while one may be changing: rows read in
@@ -98,7 +107,23 @@ let changesUnderWay = 0;
  * read mean its rows are still the ones the database would give.
  */
 export function catalogRevision(): number | null {
-    return changesUnderWay > 0 ? null : revision;
+    return changesUnderWay > 0 || changesApart.size > 0 ? null : revision;
+}
+
+/**
+ * 5-ACTUALISER-CATALOGUE-A-PART-F3: « Actualiser » writes the catalog in a
+ * worker of its own, this one keeps the revision. By mark, not by count: a
+ * worker started again after a crash knows no mark, and the end it is told
+ * still gives a new number to the rows read meanwhile.
+ */
+export function beginCatalogChangeApart(mark: string): void {
+    changesApart.add(mark);
+}
+
+/** Its end, even failed: the chunks it committed are kept. */
+export function endCatalogChangeApart(mark: string): void {
+    changesApart.delete(mark);
+    revision += 1;
 }
 
 /** A change with no operation of its own (the French filter, a swapped base). */
