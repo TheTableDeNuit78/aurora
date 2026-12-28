@@ -1,28 +1,31 @@
 {
- "source": "0cec23fa1a5fe7b22a6095fccda8b0ab46065918",
+ "source": "63e1f08bd87fa35d21638d80b1e6dfe8c72389c0",
  "lots": [
   "commit",
-  "live-stream-layout.remote-playback.spec.ts",
-  "rafale-rouge-e2e.json"
+  "xtream-live-channel-recall.spec.ts",
+  "rafale-regarder-e2e.json"
  ],
- "base": "332edb248a710879da77576d2390fbe5000c5124",
+ "base": "964889c4ac1f258e15e9b7007e3dada25bf7fb36",
  "copie": null,
  "verts": [
   {
    "e2e": "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts",
    "sorte": "electron",
    "telephone": false,
+   "images": [
+    "rafale-passe.png",
+    "rafale-passe-2.png",
+    "rafale-arrivee.png"
+   ],
    "machine": 1
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts"
-  ]
+  "formes": []
  }
 }

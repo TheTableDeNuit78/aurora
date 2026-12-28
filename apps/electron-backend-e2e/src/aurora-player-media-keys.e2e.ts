@@ -208,11 +208,16 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
                 // In the order they were first played, above.
                 const [tf1, , disney] = [...new Set(already)];
                 expect(await pressQuickly(page, 'nexttrack', 5)).toBe(5);
+                await page.mouse.move(800, 400);
+                await page.screenshot({ path: test.info().outputPath('rafale-passe.png') });
+                await page.waitForTimeout(1_200);
+                await page.screenshot({ path: test.info().outputPath('rafale-passe-2.png') });
                 await expect(playingTitle(page)).toHaveText('FR - TF1 FHD');
                 await expect
                     .poll(async () => (await asked()).slice(already.length))
                     .toEqual([disney, tf1]);
                 await expectLiveFormatPlaying(page, 'html5');
+                await page.screenshot({ path: test.info().outputPath('rafale-arrivee.png') });
                 expect((await asked()).slice(already.length)).toEqual([
                     disney,
                     tf1,

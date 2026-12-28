@@ -25,6 +25,10 @@ import {
     type FilmRested,
 } from '../html-video-player/html-video-rest';
 import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
+import {
+    PLAYER_CHANNEL_ZAP,
+    type PlayerChannelZapDirection,
+} from '../player-controls/player-channel-zap';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
@@ -64,6 +68,8 @@ export function cutFilmView() {
     const forgetsAppPaused = jest.fn();
     /** The films the page says asleep to the PC. */
     const filmsRested = jest.fn();
+    /** The page's list: whether a press of « suivant » tuned a channel. */
+    const zaps = jest.fn<boolean, [PlayerChannelZapDirection, boolean?]>();
     const ask = jest.fn(() =>
         place instanceof Error ? Promise.reject(place) : Promise.resolve(place)
     );
@@ -79,6 +85,7 @@ export function cutFilmView() {
         failures.length = 0;
         notes.length = 0;
         ask.mockClear();
+        zaps.mockReset().mockReturnValue(false);
         forgetsAppPaused.mockClear();
         filmsRested.mockClear();
         page.electron = {
@@ -98,6 +105,10 @@ export function cutFilmView() {
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
                 { provide: ASK_PLACE_AFTER_CUT, useValue: ask },
+                {
+                    provide: PLAYER_CHANNEL_ZAP,
+                    useValue: { zapChannel: zaps },
+                },
                 {
                     provide: NOTE_PLAYBACK_CUT,
                     useValue: (cut: PlaybackCut) => notes.push(cut),
@@ -185,6 +196,7 @@ export function cutFilmView() {
         stopButton,
         wants,
         words,
+        zaps,
     };
 
     /** What the engine asks before each of its own tries. */
