@@ -7,19 +7,20 @@
     <div class="web-player-diagnostic__content">
         <div class="web-player-diagnostic__badge">
             <mat-icon aria-hidden="true" svgIcon="warning" />
-            <span>{{ titleKey(issue) | translate }}</span>
+            <span>{{ wordsFor(titleKey(issue)) | translate }}</span>
         </div>
 
         <h2 class="web-player-diagnostic__headline">
-            {{ diagnosticHeadlineKey() | translate }}
+            {{ wordsFor(diagnosticHeadlineKey()) | translate }}
         </h2>
 
         <div class="web-player-diagnostic__description">
-            {{ getDiagnosticDescriptionKey(issue) | translate }}
+            {{ wordsFor(getDiagnosticDescriptionKey(issue)) | translate }}
         </div>
 
         @if (
             !offline() &&
+                !refused() &&
                 !providerSilent() &&
                 !providerUnreachable() &&
                 getDiagnosticCodecHint(issue);
@@ -30,7 +31,7 @@
                 data-test-id="playback-codec-hint"
             >
                 {{
-                    'PLAYBACK_DIAGNOSTICS.CODEC_HINT'
+                    wordsFor('PLAYBACK_DIAGNOSTICS.CODEC_HINT')
                         | translate: { codecs: codecHint }
                 }}
             </div>
@@ -123,7 +124,10 @@
                             </span>
                         </span>
                         <span class="web-player-diagnostic__player-hint">
-                            {{ reasonKeyFor(recommendation) | translate }}
+                            {{
+                                wordsFor(reasonKeyFor(recommendation))
+                                    | translate
+                            }}
                         </span>
                     </button>
                 }
@@ -186,7 +190,24 @@
                 <mat-icon aria-hidden="true" svgIcon="content_copy" />
                 {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_DIAGNOSTIC' | translate }}
             </button>
-            @if (!playback().localFile) {
+            @if (inApp) {
+                @if (
+                    !playback().localFile && playbackExternallyTransferable()
+                ) {
+                    <button
+                        class="web-player-diagnostic__utility-button"
+                        type="button"
+                        (click)="openInAnotherPlayer()"
+                        data-test-id="playback-other-player"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="open_in_new" />
+                        {{
+                            'PLAYBACK_DIAGNOSTICS.APP.ACTION_OTHER_PLAYER'
+                                | translate
+                        }}
+                    </button>
+                }
+            } @else if (!playback().localFile) {
                 <button
                     class="web-player-diagnostic__utility-button"
                     type="button"
@@ -220,7 +241,8 @@
                             <dd>
                                 {{
                                     detail.valueKey
-                                        ? (detail.valueKey | translate)
+                                        ? (wordsFor(detail.valueKey)
+                                          | translate)
                                         : detail.value
                                 }}
                             </dd>

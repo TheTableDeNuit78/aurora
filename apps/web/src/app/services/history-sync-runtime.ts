@@ -23,7 +23,10 @@ import {
     requestSourceServer,
     SourceSyncService,
 } from '@iptvnator/services/source-sync';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import {
+    sourceConnection,
+    sourceProfileId,
+} from '@iptvnator/services/source-sync/connection';
 import {
     HistorySyncClient,
     IndexedDbHistoryStore,
@@ -94,7 +97,7 @@ export class HistorySyncRuntime {
     }
     private ensure(): HistorySyncClient {
         if (this.client && this.client.options.active()) return this.client;
-        const instanceId = sourceConnection()?.instanceId;
+        const instanceId = sourceProfileId();
         const consent = readHistoryConsent();
         if (!instanceId || !consent)
             throw new Error('History profile unavailable');
@@ -113,14 +116,14 @@ export class HistorySyncRuntime {
                         captureHistoryOwner(
                             instanceId,
                             scope.sourceId,
-                            () => sourceConnection()?.instanceId
+                            sourceProfileId
                         )
                     );
         };
         rememberOwners(saved);
         // Retirement renews the context cache; verified writes retain their own source fence.
         const active = (scope?: HistoryScope) =>
-            sourceConnection()?.instanceId === instanceId &&
+            sourceProfileId() === instanceId &&
             (scope
                 ? (owners.get(scope.sourceId)?.() ?? false)
                 : localStorage.getItem(retirementKey) === epoch);
@@ -132,8 +135,7 @@ export class HistorySyncRuntime {
                 contexts: saved,
                 active,
                 consent: () =>
-                    sourceConnection()?.instanceId === instanceId &&
-                    historyEnabled()
+                    sourceProfileId() === instanceId && historyEnabled()
                         ? readHistoryConsent()!.generation
                         : null,
                 request: requestSourceServer,

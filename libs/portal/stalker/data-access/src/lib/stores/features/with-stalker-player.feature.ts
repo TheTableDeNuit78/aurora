@@ -1,5 +1,5 @@
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 import { StalkerFavoritePlaybackResolver } from '../../stalker-favorite-playback.service';
 import { inject, Injector } from '@angular/core';
@@ -112,9 +112,9 @@ export function withStalkerPlayer() {
                     const playlistId = storeState.currentPlaylist()?._id;
                     const contentType = storeState.selectedContentType();
                     const current = captureHistoryOwner(
-                        sourceConnection()?.instanceId,
+                        sourceProfileId(),
                         playlistId ?? '',
-                        () => sourceConnection()?.instanceId
+                        sourceProfileId
                     );
                     return (
                         streamUrl: string,

@@ -148,6 +148,22 @@ export function saveMiniBox(storage: Storage | null, box: MiniPlayerBox): void {
     }
 }
 
+/** Null where the browser refuses it. */
+export function readMiniStorage(doc: Document): Storage | null {
+    try {
+        return doc.defaultView?.localStorage ?? null;
+    } catch {
+        return null;
+    }
+}
+
+/** Where it belongs on this screen: its kept place, else bottom right. */
+export function placedMiniBox(doc: Document): MiniPlayerBox {
+    const viewport = readMiniViewport(doc);
+    const box = readMiniBox(readMiniStorage(doc)) ?? defaultMiniBox(viewport);
+    return clampMiniBox(box, viewport);
+}
+
 /** The screen as the mini sees it, with the top of the app's bottom bar. */
 export function readMiniViewport(doc: Document): MiniViewport {
     const view = doc.defaultView;
