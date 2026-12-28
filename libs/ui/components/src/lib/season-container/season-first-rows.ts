@@ -129,9 +129,17 @@ export function createSeasonFirstRows(list: {
                             if (more > 0) {
                                 buildNow(waiting ? all : rows + more);
                             } else if (!waiting) {
-                                timer = view.setTimeout(() =>
-                                    build(rows + ROWS_AN_IMAGE)
-                                );
+                                timer = view.setTimeout(() => {
+                                    const next = () =>
+                                        build(rows + ROWS_AN_IMAGE);
+                                    const wait = (
+                                        globalThis as {
+                                            __f4lots?: Promise<void>;
+                                        }
+                                    ).__f4lots;
+                                    if (wait) void wait.then(next);
+                                    else next();
+                                });
                             }
                         });
                     },

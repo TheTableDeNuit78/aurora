@@ -89,23 +89,6 @@ export async function drawGridAhead(injector: Injector): Promise<void> {
     } catch {
         // The click draws it as before.
     }
-    (globalThis as { __f4repeter?: unknown }).__f4repeter = (
-        idle: () => Promise<void>
-    ) => drawPlayerAhead(injector, idle);
-}
-
-/** Then the player, once too (`player-rehearsal.ts`); never on the TV. */
-export async function drawPlayerAhead(
-    injector: Injector,
-    idle: () => Promise<void> = nextIdle
-): Promise<void> {
-    if (document.documentElement.classList.contains('tv-shell')) return;
-    try {
-        const { rehearsePlayer } = await import('./player-rehearsal');
-        await rehearsePlayer(injector, idle);
-    } catch {
-        // The click draws it as before.
-    }
 }
 
 /** « Nouveautés » opens on titles read ahead, the pages' code once there. */
