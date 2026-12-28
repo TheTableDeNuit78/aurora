@@ -30,7 +30,10 @@ import {
     requestSourceServer,
     SourceSyncService,
 } from '@iptvnator/services/source-sync';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import {
+    sourceConnection,
+    sourceProfileId,
+} from '@iptvnator/services/source-sync/connection';
 import {
     FavoritesSyncClient,
     FavoriteSupersededError,
@@ -97,8 +100,7 @@ export class FavoritesSyncRuntime {
     }
     private ensureClient(): FavoritesSyncClient {
         if (
-            this.client?.options.instanceId !==
-                sourceConnection()?.instanceId ||
+            this.client?.options.instanceId !== sourceProfileId() ||
             this.client?.options.profileActive?.() === false
         ) {
             this.sourceNames.clear();
@@ -340,9 +342,9 @@ export class FavoritesSyncRuntime {
     private readonly sourceNames = new Map<string, string>();
     sourceTitle = (id: string): string => this.sourceNames.get(id) ?? id;
     private async sourceRows() {
-        const instance = sourceConnection()?.instanceId;
+        const instance = sourceProfileId();
         const rows = await firstValueFrom(this.playlists.getAllPlaylists());
-        if (sourceConnection()?.instanceId !== instance) return rows;
+        if (sourceProfileId() !== instance) return rows;
         for (const row of rows)
             this.sourceNames.set(row._id, row.title || row.filename || row._id);
         return rows;
@@ -354,7 +356,7 @@ export class FavoritesSyncRuntime {
         const summary = await readFavoriteSummary(client, generation);
         if (
             this.client !== client ||
-            sourceConnection()?.instanceId !== client.options.instanceId ||
+            sourceProfileId() !== client.options.instanceId ||
             readFavoritesConsent()?.generation !== generation
         )
             return;

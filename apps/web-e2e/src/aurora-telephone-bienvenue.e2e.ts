@@ -160,7 +160,9 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
             const c = await boite(cadenas);
             expect(c.y + c.height).toBeLessThanOrEqual(barreDuBas.y + 1);
 
-            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone.
+            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone
+            // dans un navigateur ; l'app, elle, l'offre
+            // (aurora-telephone-reglages-section.e2e.ts).
             await expect(
                 page.getByTestId('welcome-restore-backup')
             ).toBeHidden();

@@ -4,8 +4,11 @@ import { phoneAppPage } from './phone-app-page';
 /** In the state of a history entry: where its page's lists were. */
 export const PLACE_STATE_KEY = 'auroraPlace';
 
-/** Who keeps a place there, each its own: the shell's scroller, a catalog's grid. */
-export type PhoneAppPlaceName = 'shell' | 'list';
+/**
+ * Who keeps a place there, each its own: the shell's scroller, a catalog's
+ * grid, and what that catalog's list was narrowed to.
+ */
+export type PhoneAppPlaceName = 'shell' | 'list' | 'refinements';
 
 /**
  * In the phone app, keeps a page's place with its history entry: Android may

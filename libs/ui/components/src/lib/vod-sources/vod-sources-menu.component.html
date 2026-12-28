@@ -10,9 +10,13 @@
                 {{ 'PORTALS.MULTI_SOURCE.SOURCE' | translate }}
             }
         </h3>
-        @if (resumeLabel(); as resume) {
-            <span class="sources-menu__hint">{{ resume }}</span>
-        }
+        <span class="sources-menu__hint">
+            @if (resumeLabel(); as resume) {
+                {{ resume }}
+            } @else {
+                {{ matchKindLabelKey() | translate }}
+            }
+        </span>
     </div>
 
     @if (showFilter() || uncheckedCount() > 0) {
@@ -64,18 +68,20 @@
             <span>{{ 'PORTALS.MULTI_SOURCE.FILTER_ALL' | translate }}</span>
             <b class="filter-chip__count">{{ totalCount() }}</b>
         </button>
-        <button
-            type="button"
-            class="filter-chip"
-            [class.filter-chip--on]="filters().availableOnly"
-            [attr.aria-pressed]="filters().availableOnly"
-            (click)="toggleAvailableFilter()"
-        >
-            <mat-icon class="filter-chip__icon" svgIcon="check" />
-            <span>{{
-                'PORTALS.MULTI_SOURCE.FILTER_AVAILABLE' | translate
-            }}</span>
-        </button>
+        @if (canCheck) {
+            <button
+                type="button"
+                class="filter-chip"
+                [class.filter-chip--on]="filters().availableOnly"
+                [attr.aria-pressed]="filters().availableOnly"
+                (click)="toggleAvailableFilter()"
+            >
+                <mat-icon class="filter-chip__icon" svgIcon="check" />
+                <span>{{
+                    'PORTALS.MULTI_SOURCE.FILTER_AVAILABLE' | translate
+                }}</span>
+            </button>
+        }
         <button
             type="button"
             class="filter-chip"

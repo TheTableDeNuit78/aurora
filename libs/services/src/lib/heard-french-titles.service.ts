@@ -5,6 +5,7 @@ import {
     heardFrenchKey,
     isAlsoInFrenchCategory,
     parseHeardFrench,
+    phoneApp,
 } from '@iptvnator/shared/interfaces';
 import { contentLanguageRevision } from './content-language-changes';
 
@@ -32,6 +33,9 @@ type AppStateBridge = {
  * there, and its category says so wherever the row goes — before, the phone
  * hid it, and its « Tout vider » never removed it (Hugo, 3 Dec 2026 at 15:08:
  * « tout est partie mais sauf "la comtesse de monte cristo" »).
+ *
+ * The phone app (4.7) has the row itself: it takes from Hugo's backup what his
+ * PCs heard, and keeps it in the page under the same key.
  */
 @Injectable({ providedIn: 'root' })
 export class HeardFrenchTitles {
@@ -69,7 +73,7 @@ export class HeardFrenchTitles {
             !playlistId ||
             (type !== 'movie' && type !== 'series') ||
             typeof title !== 'string' ||
-            !this.bridge?.dbGetAppState
+            !(this.bridge?.dbGetAppState || phoneApp())
         ) {
             return false;
         }
@@ -86,9 +90,8 @@ export class HeardFrenchTitles {
     }
 
     private read(playlistId: string, revision: number): void {
-        const read = this.bridge?.dbGetAppState?.(
-            `${HEARD_FRENCH_PREFIX}${playlistId}`
-        );
+        const key = `${HEARD_FRENCH_PREFIX}${playlistId}`;
+        const read = this.bridge?.dbGetAppState?.(key) ?? keptInPage(key);
         void Promise.resolve(read).then(
             (raw) => {
                 // A later change asked again: its read decides.
@@ -109,6 +112,14 @@ export class HeardFrenchTitles {
                 // Unread: its foreign titles stay hidden, as before.
             }
         );
+    }
+}
+
+function keptInPage(key: string): string | null {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
     }
 }
 

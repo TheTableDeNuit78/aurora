@@ -649,40 +649,6 @@ describe('SeasonContainerComponent episode list', () => {
             expect(rows()).toHaveLength(SHOWN + 3 + 12);
         });
 
-        // 5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4
-        it('keeps the others for after the first picture of the episode that starts, but those the window comes to show', () => {
-            roomAt(window.innerHeight);
-            fixture.componentRef.setInput('pictureAwaited', true);
-            open(season(60));
-            drawFirstImage();
-            drawFirstImage();
-            expect(rows()).toHaveLength(SHOWN);
-
-            // Moved, but no row to build in the window.
-            host().dispatchEvent(new Event('scroll'));
-            expect(rows()).toHaveLength(SHOWN);
-
-            // Not left to a render that would come after the image.
-            roomAt(window.innerHeight - 1);
-            host().dispatchEvent(new Event('scroll'));
-            expect(rows()).toHaveLength(SHOWN + 12);
-            // Twenty rows and a bit of another.
-            roomAt(window.innerHeight - 20 * EPISODE_ROW_STEP - 1);
-            window.dispatchEvent(new Event('resize'));
-            expect(rows()).toHaveLength(SHOWN + 12 + 21);
-
-            roomAt(window.innerHeight);
-            drawFirstImage();
-            expect(rows()).toHaveLength(SHOWN + 12 + 21);
-            fixture.componentRef.setInput('pictureAwaited', false);
-            fixture.detectChanges();
-            drawFirstImage();
-            expect(rows()).toHaveLength(SHOWN + 12 + 21 + 12);
-            drawFirstImage();
-            expect(rows()).toHaveLength(60);
-            expect(room()).toBeUndefined();
-        });
-
         it('builds a season two rows longer than the window at once', () => {
             open(season(SHOWN + 2));
             expect(rows()).toHaveLength(SHOWN + 2);

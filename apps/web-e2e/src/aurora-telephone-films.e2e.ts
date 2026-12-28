@@ -1,4 +1,5 @@
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { setSwitch } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -23,6 +24,9 @@ import {
 const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const TELEPHONE = { width: 390, height: 844 };
+/** Le nom de chaque carte de la grille. */
+const TITRES =
+    'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title';
 /**
  * Où la vitrine prend ses 5 titres (pickCatalogHeroSources) : les plus récents
  * avec une image d'abord, puis ceux que l'Accueil montre déjà (5 au plus) —
@@ -108,6 +112,12 @@ async function doigtAppuye(page: Page, x: number, y: number): Promise<void> {
     }
 }
 
+/** L'image de l'écran, gardée avec l'essai. */
+async function image(page: Page, nom: string): Promise<void> {
+    const path = test.info().outputPath(`${nom}.png`);
+    await page.screenshot({ path, animations: 'disabled' });
+}
+
 /** Le compte ajouté (Films s'ouvre), l'app en français, Films relu. */
 async function ouvrirFilms(page: Page): Promise<void> {
     await addXtreamPortal(page, COMPTE);
@@ -186,16 +196,43 @@ async function servirPlateformes(page: Page): Promise<void> {
     });
 }
 
+/** Le bord des lettres : le titre de la vitrine a sa marge en dedans. */
+async function lettresDe(titre: Locator) {
+    return titre.evaluate((element) => {
+        const texte = document.createRange();
+        texte.selectNodeContents(element);
+        const { left, right, top, bottom } = texte.getBoundingClientRect();
+        return { left, right, top, bottom };
+    });
+}
+
+/** « Rafraîchir » : sur la ligne du titre, à sa droite, au bord du champ. */
+async function surLaLigneDuTitre(page: Page): Promise<void> {
+    const bouton = page.getByTestId('catalog-refresh');
+    await expect(bouton).toBeVisible();
+    await expect(async () => {
+        const lettres = await lettresDe(page.locator('h1.catalog-page-title'));
+        const boite = await bouton.boundingBox();
+        const champ = await page
+            .getByTestId('catalog-list-search')
+            .boundingBox();
+        if (!boite || !champ) throw new Error('« Rafraîchir » ou le champ');
+        expect(boite.x - lettres.right).toBeGreaterThanOrEqual(8);
+        expect(
+            Math.abs(boite.x + boite.width - (champ.x + champ.width))
+        ).toBeLessThanOrEqual(1);
+        expect(
+            Math.abs(
+                boite.y + boite.height / 2 - (lettres.top + lettres.bottom) / 2
+            )
+        ).toBeLessThanOrEqual(6);
+    }).toPass({ timeout: 10_000 });
+}
+
 /** La rangée des plateformes : sous le titre, sur son bord gauche, sans le toucher. */
 async function sousLeTitre(titre: Locator, bouton: Locator): Promise<void> {
     await expect(async () => {
-        // Le bord des lettres : le titre de la vitrine a sa marge en dedans.
-        const lettres = await titre.evaluate((element) => {
-            const texte = document.createRange();
-            texte.selectNodeContents(element);
-            const { left, bottom } = texte.getBoundingClientRect();
-            return { left, bottom };
-        });
+        const lettres = await lettresDe(titre);
         const boite = await bouton.boundingBox();
         expect(Math.abs((boite?.x ?? -99) - lettres.left)).toBeLessThanOrEqual(
             2
@@ -256,7 +293,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
         page,
         request,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(150_000);
         await ouvrirFilms(page);
 
         await test.step('la vitrine du compte : ses cartes, sur ses ajouts les plus récents', async () => {
@@ -341,8 +378,9 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             expect(lignes.montres).toBeGreaterThanOrEqual(3);
             expect(lignes.ecart).toBeLessThanOrEqual(2);
             expect(lignes.glisse).toBe('auto');
-            // Inutiles au téléphone : « Rafraîchir » (un compte Xtream ne se
-            // rafraîchit que dans l'app du PC) et les tailles des affiches.
+            // Pas ici : « Rafraîchir » (la page que sert le PC ne peut rien
+            // demander ; l'app du téléphone l'a, plus bas), et les tailles des
+            // affiches.
             await expect(page.getByTestId('catalog-refresh')).toBeHidden();
             await expect(page.getByTestId('catalog-size-toggle')).toBeHidden();
 
@@ -900,9 +938,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await allumerTmdb(page, TELEPHONE);
             await page.goto(series);
             const tri = page.getByTestId('catalog-sort-pill');
-            const titres = page.locator(
-                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
-            );
+            const titres = page.locator(TITRES);
             await expect(pastille).toBeVisible({ timeout: 20_000 });
             await expect(titres.first()).toBeVisible({ timeout: 20_000 });
             await importFini(page);
@@ -916,16 +952,19 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
                 animations: 'disabled',
             });
 
-            // La feuille : celles que TMDB dit en France, la boutique ôtée.
+            // La feuille : celles que TMDB dit en France, la boutique ôtée ;
+            // son titre nomme JustWatch, la condition de TMDB.
             const feuille = page.getByTestId('catalog-choice-sheet');
             const lignes = feuille.getByTestId('catalog-choice-row');
             await pastille.tap();
+            await expect(feuille.locator('h2')).toHaveText(
+                'Plateforme (source : JustWatch)'
+            );
             await expect(lignes).toHaveText(['Toutes', 'Netflix', 'Disney+']);
             await page.screenshot({
                 path: test.info().outputPath('plateformes-tel-feuille.png'),
                 animations: 'disabled',
             });
-            await expect(feuille.locator('h2')).toHaveText('Plateforme');
 
             // Netflix : ses titres du compte, la 6e page de TMDB comprise,
             // dans son ordre ; plus de tri à choisir.
@@ -971,10 +1010,126 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
                 'Starfall Academy',
                 'Alley Mask',
             ]);
-            await page.screenshot({
-                path: test.info().outputPath('plateformes-vitrine-netflix.png'),
-                animations: 'disabled',
+            await image(page, 'plateformes-vitrine-netflix');
+        });
+
+        // Hugo, 28 déc. 2026 à 15:28, #3070 : « remet rafraichir dans le tel
+        // serie et films stp ». Dans l'app, que son petit serveur dit par
+        // `AuroraPhone`, il demande lui-même les listes au fournisseur.
+        await test.step('dans l’app, sans PC : « Rafraîchir » à droite du titre, le film neuf arrive sans quitter Films, une liste ratée ne dit jamais « à jour »', async () => {
+            await page.setViewportSize(TELEPHONE);
+            await page.addInitScript(() => {
+                Object.assign(window, {
+                    AuroraPhone: { tell: () => undefined },
+                });
             });
+            await page.reload();
+            await page.getByTestId('bottom-tab-movies').tap();
+            await expect(page).toHaveURL(/\/vod/);
+            const titres = page.locator(TITRES);
+            const bouton = page.getByTestId('catalog-refresh');
+            const message = (dit: string) =>
+                page.locator('mat-snack-bar-container', { hasText: dit });
+            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+            await importFini(page);
+            await image(page, 'rafraichir-tel-films');
+            for (const width of [360, TELEPHONE.width]) {
+                await page.setViewportSize({ ...TELEPHONE, width });
+                await surLaLigneDuTitre(page);
+            }
+
+            // Un film de plus, premier par sa date et par son nom (le tri choisi
+            // plus haut est gardé) ; il attend que « Maj… » ait été vu.
+            const NEUF = 'A Harbor Lantern';
+            let rate = false;
+            let repondre: () => void = () => undefined;
+            const retenue = new Promise<void>((fin) => {
+                repondre = fin;
+            });
+            const lesFilms = async (route: Route) => {
+                const demande = new URL(route.request().url());
+                if (demande.searchParams.get('action') !== 'get_vod_streams')
+                    return route.fallback();
+                if (rate) return route.abort();
+                await retenue;
+                const adresse = new URL(`${MOCK_SERVER}/xtream`);
+                adresse.search = demande.search;
+                adresse.searchParams.delete('targetId');
+                const response = await route.fetch({ url: adresse.toString() });
+                const json = (await response.json()) as {
+                    payload: Array<{ added?: string }>;
+                };
+                const dernier = Math.max(
+                    ...json.payload.map((film) => Number(film.added ?? 0))
+                );
+                json.payload.push({
+                    ...json.payload[0],
+                    ...{ stream_id: 9_000_001, name: NEUF },
+                    added: String(dernier + 60),
+                });
+                return route.fulfill({ response, json });
+            };
+            await page.route('**/localhost:3000/xtream**', lesFilms);
+            const films = page.url();
+            await bouton.tap();
+            await expect(bouton).toHaveText(/^\s*Maj…\s*$/);
+            await expect(bouton).toBeDisabled();
+            await surLaLigneDuTitre(page);
+            repondre();
+            await expect(message('est à jour : 1 nouveau film')).toBeVisible({
+                timeout: 30_000,
+            });
+            await expect(titres.first()).toHaveText(NEUF);
+            expect(page.url()).toBe(films);
+            await expect(bouton).toBeEnabled();
+            await image(page, 'rafraichir-tel-film-neuf');
+
+            // Les films ne viennent plus, les chaînes et les séries oui.
+            rate = true;
+            await bouton.tap();
+            await expect(message('une partie des listes')).toBeVisible({
+                timeout: 30_000,
+            });
+            await expect(message('est à jour')).toHaveCount(0);
+            await expect(titres.first()).toHaveText(NEUF);
+            await page.unroute('**/localhost:3000/xtream**', lesFilms);
+
+            await page.getByTestId('bottom-tab-series').tap();
+            await expect(page).toHaveURL(/\/series/);
+            await surLaLigneDuTitre(page);
+            await expect(bouton).toBeEnabled();
+            await image(page, 'rafraichir-tel-series');
+        });
+
+        // 4.46 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
+        // mobiles ») : Android ferme l'app quand il veut, le PC ne fait que
+        // cacher sa fenêtre. Relue, la page a la même étape de l'historique que
+        // celle que l'app rouvre, et plus rien d'autre en mémoire.
+        await test.step('l’app rouverte par Android : Films a encore « Non vus » et Netflix', async () => {
+            await page.getByTestId('bottom-tab-movies').tap();
+            await expect(page).toHaveURL(/\/vod/);
+            const vus = page.getByTestId('catalog-watch-pill');
+            const plateforme = page.getByTestId('catalog-platform-pill');
+            const lignes = page.getByTestId('catalog-choice-row');
+            const titres = page.locator(TITRES);
+            const gardes = ['Quantum Comet', 'Crimson Skylark', 'Nova Relay'];
+            await expect(plateforme).toBeVisible({ timeout: 20_000 });
+            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+            await importFini(page);
+            await vus.tap();
+            await lignes.nth(1).tap();
+            await expect(vus).toHaveText(/^\s*Non vus\s*$/);
+            await expect(lignes).toHaveCount(0);
+            await plateforme.tap();
+            await lignes.nth(1).tap();
+            await expect(titres).toHaveText(gardes);
+
+            await page.reload();
+            await expect.soft(titres).toHaveText(gardes, { timeout: 20_000 });
+            await pictureForCase(page, 'tel-films-rouvert');
+            await expect(vus).toHaveText(/^\s*Non vus\s*$/);
+            await expect(vus).toHaveClass(/is-on/);
+            await expect(plateforme).toHaveText(/^\s*Netflix\s*$/);
         });
     });
 
@@ -1266,6 +1421,7 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
             await expect(boutons).toHaveText(['Toutes', 'Netflix', 'Disney+'], {
                 timeout: 20_000,
             });
+            await expect(rangee).toContainText('JustWatch');
             await expect(choisi).toHaveText('Toutes');
             await expect(titres.first()).toBeVisible({ timeout: 20_000 });
             await importFini(page);
@@ -1276,10 +1432,6 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
                 path: test.info().outputPath('plateformes-pc-toutes.png'),
                 animations: 'disabled',
             });
-            // Rien que les boutons : aucune source nommée (Hugo, #3068).
-            await expect(rangee).toHaveText(
-                /^\s*Toutes\s*Netflix\s*Disney\+\s*$/
-            );
 
             await boutons.nth(1).click();
             await expect(choisi).toHaveText('Netflix');

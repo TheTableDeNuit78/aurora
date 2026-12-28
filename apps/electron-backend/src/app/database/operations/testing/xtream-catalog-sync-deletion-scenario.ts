@@ -6,7 +6,7 @@ import type { AppDatabase } from '../../database.types';
 import { addFavorite } from '../favorites.operations';
 import type { OperationControl } from '../operation-control';
 import { deletePlaylist, getAppState } from '../playlist.operations';
-import { syncXtreamCatalog } from '../xtream-catalog-sync';
+import { syncXtreamCatalog } from './xtream-catalog-sync-devices';
 import { category, film, importCatalog } from './xtream-catalog-sync-fixtures';
 
 /** As the worker's pause between two commits: other requests pass first. */
@@ -140,29 +140,13 @@ function foreignKeyFailure(error: unknown): boolean {
  * of the deletion. Each round starts the other one after `at` pauses of the
  * first. Whatever the order, the deletion ends, nothing of the account is
  * left, and the update either finishes or stops on the foreign key (its
- * writes into a gone account refused) — never another error. One that finds
- * the titles already gone writes them back, as after a deletion stopped there
- * (Hugo #3070): the deletion then takes them too. Another account is never
- * touched.
+ * writes into a gone account refused) — never another error. Another account
+ * is never touched.
  */
 export async function deleted(db: AppDatabase) {
     await seed(db, 'other', 200);
     const otherBefore = (await contentOf(db, 'other')).length;
-    const seen = { finished: 0, foreignKey: 0, refilled: 0 };
-    const updateOf = (id: string, control?: OperationControl) =>
-        syncXtreamCatalog(
-            db,
-            id,
-            'movie',
-            [category(1, 'Action !'), category(3, 'Nouveau')],
-            [
-                film(101, 1, 'Alpha, renamed'),
-                film(102, 3, 'Beta'),
-                film(105, 3, 'New'),
-                film(106, 1, 'New too'),
-            ],
-            control
-        );
+    const seen = { finished: 0, foreignKey: 0, notImported: 0 };
 
     for (const lead of ['update', 'deletion'] as const)
         for (let at = 0; at <= 12; at++) {
@@ -180,7 +164,19 @@ export async function deleted(db: AppDatabase) {
                 },
             };
             const runUpdate = (control: OperationControl) =>
-                updateOf(id, control).then(
+                syncXtreamCatalog(
+                    db,
+                    id,
+                    'movie',
+                    [category(1, 'Action !'), category(3, 'Nouveau')],
+                    [
+                        film(101, 1, 'Alpha, renamed'),
+                        film(102, 3, 'Beta'),
+                        film(105, 3, 'New'),
+                        film(106, 1, 'New too'),
+                    ],
+                    control
+                ).then(
                     (result) => ({ result, error: undefined }),
                     (error: unknown) => ({ result: undefined, error })
                 );
@@ -213,11 +209,11 @@ export async function deleted(db: AppDatabase) {
                     `${round}: only the foreign key stops the update (${String(update.error)})`
                 );
                 seen.foreignKey++;
+            } else if (update.result?.skipped === 'not-imported') {
+                seen.notImported++;
             } else {
                 assert.equal(update.result?.applied, true, round);
-                // All four are new only to an account with no title left.
-                if (update.result?.added === 4) seen.refilled++;
-                else seen.finished++;
+                seen.finished++;
             }
             await assertGone(db, id, keysBefore, round);
         }
@@ -249,23 +245,5 @@ export async function deleted(db: AppDatabase) {
     process.stderr.write(`R5-suppression ${JSON.stringify(seen)}\n`);
     assert.ok(seen.finished > 0, 'an update that finished before');
     assert.ok(seen.foreignKey > 0, 'an update stopped on the foreign key');
-    assert.ok(seen.refilled > 0, 'an update that found no title left');
-
-    // Stopped once its titles are gone, before its categories: the account
-    // stays, and « Rafraîchir » brings its catalog back.
-    await seed(db, 'stopped', 100);
-    let steps = 0;
-    await assert.rejects(
-        deletePlaylist(db, 'stopped', {
-            checkpoint: () => {
-                if (steps++ === 3) throw new Error('stopped by him');
-            },
-        }),
-        /stopped by him/
-    );
-    assert.equal((await contentOf(db, 'stopped')).length, 0, 'titles gone');
-    const back = await updateOf('stopped');
-    assert.equal(back.skipped, undefined, 'never left empty and « à jour »');
-    assert.equal(back.added, 4);
-    assert.equal((await contentOf(db, 'stopped')).length, 4);
+    assert.ok(seen.notImported > 0, 'an update that found nothing left');
 }

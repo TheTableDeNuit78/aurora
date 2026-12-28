@@ -164,11 +164,7 @@ export function xtreamSubscriptionLine(
         };
     const detail: WelcomeTextPart[] = [];
     if (account?.expiresAt !== undefined)
-        detail.push(
-            // Accepted past its date: it can be added, the date is told.
-            key(account.expiresAt < Date.now() ? 'ACTIVE_PAST' : 'UNTIL'),
-            { text: formatDate(account.expiresAt) }
-        );
+        detail.push(key('UNTIL'), { text: formatDate(account.expiresAt) });
     if (account?.maxConnections !== undefined) {
         if (detail.length) detail.push({ text: '·' });
         detail.push(

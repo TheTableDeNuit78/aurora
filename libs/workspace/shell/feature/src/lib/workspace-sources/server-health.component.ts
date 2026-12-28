@@ -192,8 +192,6 @@ export class ServerHealthComponent {
                 );
             case 'expired':
                 return this.t('STATE_EXPIRED');
-            case 'overdue':
-                return this.t('CARD_OVERDUE');
             case 'disabled':
                 return this.t('STATE_DISABLED');
             case 'checking':

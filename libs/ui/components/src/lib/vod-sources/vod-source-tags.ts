@@ -23,8 +23,6 @@ export interface VodSourceRowTag {
     text?: string;
     /** Translation key, used for app copy such as probe outcomes. */
     labelKey?: string;
-    /** Translation key of the sentence a short label stands for, on hover. */
-    titleKey?: string;
     /** `~` marks a value that was guessed from the title rather than stated. */
     prefix?: string;
     /** Trailing detail such as `· 0.4s`. */
@@ -45,8 +43,6 @@ export const VOD_SOURCE_TAG_KEYS = {
     probeOk: 'PORTALS.MULTI_SOURCE.PROBE_OK',
     probeFail: 'PORTALS.MULTI_SOURCE.PROBE_FAIL',
     probeChecking: 'PORTALS.MULTI_SOURCE.PROBE_CHECKING',
-    probePlaceTaken: 'PORTALS.MULTI_SOURCE.PROBE_PLACE_TAKEN',
-    probePlaceTakenTitle: 'PORTALS.MULTI_SOURCE.PROBE_PLACE_TAKEN_TITLE',
     matchByTitle: 'PORTALS.MULTI_SOURCE.MATCH_BY_TITLE',
 } as const;
 
@@ -91,12 +87,10 @@ function fieldTag(
 
 /**
  * `idle` and `unknown` both mean "not checked". Neither may ever be shown as
- * offline, so both produce no probe tag and let the check chip take the slot —
- * save a copy the app did not open to check, its account in use: it says why,
- * next to the chip that asks again.
+ * offline, so both produce no probe tag and let the check chip take the slot.
  */
 function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
-    const { status, latencyMs, placeTaken } = source.probe;
+    const { status, latencyMs } = source.probe;
 
     if (status === 'probing') {
         return {
@@ -124,16 +118,6 @@ function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
             tone: 'bad',
             icon: 'close',
             labelKey: VOD_SOURCE_TAG_KEYS.probeFail,
-        };
-    }
-
-    if (placeTaken) {
-        return {
-            id: 'probe',
-            tone: 'warn',
-            // Short: a longer one pushes the row’s first tags out of sight.
-            labelKey: VOD_SOURCE_TAG_KEYS.probePlaceTaken,
-            titleKey: VOD_SOURCE_TAG_KEYS.probePlaceTakenTitle,
         };
     }
 

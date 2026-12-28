@@ -197,9 +197,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             rows ?? previous?.value ?? new Map<string, XtreamLiveChannelItem>(),
     });
 
-    /** A closed guide has other rows to wait with (`holdRows`). */
-    readonly held = signal(0);
-
     private readonly scopedItems = computed(() => [
         ...this.scopedRows().values(),
     ]);
@@ -208,7 +205,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.scopedItems().map((item, index) => ({
             id: String(item.xtream_id),
             number: index + 1,
-            name: this.channelName()(item),
+            name: this.displayChannelName(item),
             logoUrl: item.poster_url || item.stream_icon || null,
             epgKey: channelEpgKey(item),
         }))
@@ -322,6 +319,10 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         )
     );
 
+    private displayChannelName(item: XtreamLiveChannelItem): string {
+        return this.channelName()(item);
+    }
+
     bind(
         play: NonNullable<XtreamEpgGuideSourceService['play']>,
         canRetuneActive?: (watchLive?: boolean) => boolean,
@@ -356,16 +357,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             item,
             this.settings.resolvedEpgOffsetMinutes()
         );
-    }
-
-    /**
-     * The rows a closed guide waits with, those it would open on. Called at
-     * rest: at each channel opened, they would all be worked out at its click.
-     */
-    holdRows(): void {
-        if (this.session()) return;
-        this.scopedRows.set(this.liveRows());
-        this.held.update((times) => times + 1);
     }
 
     close(): void {
@@ -444,7 +435,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             hitOf: (channel, program) => ({
                 channelId: String(channel.xtream_id),
                 channelEpgKey: channelEpgKey(channel),
-                channelName: this.channelName()(channel),
+                channelName: this.displayChannelName(channel),
                 program,
             }),
             report,

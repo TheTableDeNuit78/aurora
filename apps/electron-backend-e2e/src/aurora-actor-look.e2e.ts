@@ -464,6 +464,9 @@ test('@electron @aurora draws the head of an actor sheet, then the IPTV row and 
             'Movies · 9',
             'Series · 1',
         ]);
+        await expect(allRow.locator('.actor-view__split')).toHaveText(
+            '4 in your IPTV, 6 not · best known first (TMDB popularity)'
+        );
         await expect(cardTitles(allRow)).toHaveText([
             'Black Harbor',
             ...titles,
@@ -477,9 +480,6 @@ test('@electron @aurora draws the head of an actor sheet, then the IPTV row and 
         await page.screenshot({
             path: test.info().outputPath('actor-rows-1280.png'),
         });
-        await expect(allRow.locator('.actor-view__split')).toHaveText(
-            '4 in your IPTV, 6 not'
-        );
 
         // `.rangee-titre` 18px 600, `.compte` #8b8b94 500, 6px from it.
         const rowTitle = allRow.locator('.actor-view__row-title');

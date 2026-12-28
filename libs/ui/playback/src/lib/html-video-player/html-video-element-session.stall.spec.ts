@@ -9,6 +9,10 @@ import {
     forgetNoPictureFilms,
     rememberNoPictureFilm,
 } from './html-video-no-picture';
+import {
+    NEEDED_BY_ANDROID,
+    PLAYED_BY_ANDROID,
+} from '../phone-player/phone-video.model';
 import { forgetReadSources } from './html-video-read-sources';
 import {
     SPEED_ANSWER_MS,
@@ -432,6 +436,8 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
         /** Plays well for `ms`. */
         play(ms: number): Promise<void>;
         word(): string | null;
+        /** Android plays it, on the phone: 4 Mbit/s. */
+        byAndroid(): void;
     }
 
     function film(address = URL): Film {
@@ -480,6 +486,10 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
                 fixture.detectChanges();
                 const host = fixture.nativeElement as HTMLElement;
                 return host.querySelector('p')?.textContent?.trim() ?? null;
+            },
+            byAndroid() {
+                PLAYED_BY_ANDROID.add(video);
+                NEEDED_BY_ANDROID.set(video, () => 4);
             },
         };
     }
@@ -598,6 +608,19 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
         f.fire('playing');
         await f.waitFor(800);
         expect(f.word()).toBe(PROVIDER);
+
+        // Android may close its film in a pause: the wait after it only loads
+        // it again. The two stops of before still count.
+        const phone = await settled();
+        phone.byAndroid();
+        await phone.waitFor(800);
+        await phone.waitFor(800);
+        phone.fire('pause');
+        await phone.waitFor(LONG_WAIT_MS + 1_000);
+        expect(phone.word()).toBeNull();
+        await phone.play(SETTLED_MS);
+        await phone.waitFor(800);
+        expect(phone.word()).toBe(PROVIDER);
     });
 
     it('stays long enough to be read once the film moves on, then leaves', async () => {
@@ -727,6 +750,12 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
             await (await settled(address)).waitFor(10_000);
         }
         expect(asked).toEqual([]);
+
+        // On the phone, Android plays that last film as it is: not our doing.
+        const phone = await settled('http://provider.test/movie/u/p/7.mkv');
+        phone.byAndroid();
+        await phone.waitFor(LONG_WAIT_MS + 1_000);
+        expect(phone.word()).toBe(PROVIDER);
     });
 
     it('measures once for five minutes, whatever plays, then again', async () => {

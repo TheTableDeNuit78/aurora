@@ -78,7 +78,7 @@ describe('NextEpisodeLineComponent', () => {
                     NEXT_EPISODE_TOMORROW: 'demain',
                     NEXT_EPISODE_ON: 'le {{date}}',
                     NEXT_EPISODE_HINT:
-                        'Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.',
+                        'Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.',
                 },
             },
         });
@@ -112,7 +112,7 @@ describe('NextEpisodeLineComponent', () => {
             'Prochain épisode : S03E07, demain (États-Unis)'
         );
         expect(line?.getAttribute('title')).toBe(
-            'Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.'
+            'Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.'
         );
     });
 
@@ -179,7 +179,7 @@ describe('The next episode hint, in French', () => {
         ) as { PORTALS: { DETAIL: Record<string, string> } };
 
         expect(strings.PORTALS.DETAIL['NEXT_EPISODE_HINT']).toBe(
-            'Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.'
+            'Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.'
         );
     });
 });
