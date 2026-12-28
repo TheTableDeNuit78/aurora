@@ -48,7 +48,6 @@ import {
     injectXtreamRecentHistory,
     xtreamPlayedDetail,
 } from '../xtream-recent-history';
-import { SerialDetailsEpisodeStart } from './serial-details-episode-start';
 import { SerialDetailsLocalEpisodes } from './serial-details-local-episodes';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
 import { injectKnownSeriesRows } from './serial-details-known-rows';
@@ -85,8 +84,7 @@ export class SerialDetailsPlaybackService {
         visit: () => this.pageToken(),
         readsDisk: () => !!this.inlinePlayback()?.localFile,
         positionOf: (id) => this.episodePlaybackPositions().get(id) ?? null,
-        showStarting: (episode) =>
-            void this.episodeStart.show(Number(episode.id), {}),
+        showStarting: (episode) => void this.showStarting(episode, {}),
         start: (episode, fromStart, copy) =>
             this.startEpisode(episode, fromStart, null, copy),
     });
@@ -165,10 +163,19 @@ export class SerialDetailsPlaybackService {
     });
     readonly inlinePlaybackSessionEpisodeState =
         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
-    /** The episode on its way: its row's spinner, and what waits for its picture. */
-    private readonly episodeStart = new SerialDetailsEpisodeStart();
-    readonly startingEpisodeId = this.episodeStart.episodeId.asReadonly();
-    readonly pictureAwaited = this.episodeStart.pictureAwaited;
+    /**
+     * 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the episode whose start waits —
+     * on « Compte plein »'s answer, then on its first picture, or on the end
+     * of its file while it downloads (idea 131) — spinning on
+     * its row, as a channel does in Direct (3R-CASE-ROND-SONDE). A start that
+     * asks nothing (this app already reads from the account) shows none, as
+     * a zap in Direct: its player takes it in the same tick.
+     */
+    readonly startingEpisodeId = signal<number | null>(null);
+    /** The start that owns the mark: a newer one, « Annuler » or leaving drop it. */
+    private startingFor: object | null = null;
+    /** Its playback, once « Compte plein » let it through: its first picture ends the mark. */
+    private startingPlayback: ResolvedPortalPlayback | null = null;
     readonly episodePlaybackPositions = this.playbackPositionState.positions;
     readonly episodePositionsRead = this.playbackPositionState.answered;
     readonly seasonWatchBatchRunning = this.seasonWatch.batchRunning;
@@ -337,14 +344,15 @@ export class SerialDetailsPlaybackService {
             // « Annuler », a newer start or another visit: nothing started,
             // so its mark goes — a newer start's own stays.
             return asking.then(
-                this.episodeStart.show(Number(episode.id), mark),
+                this.showStarting(episode, mark),
                 (error: unknown) => {
-                    this.episodeStart.dropOwn(mark);
+                    if (this.startingFor === mark) this.dropStarting();
                     throw error;
                 }
             );
         }
-        const keepsMark = this.episodeStart.keeps(answered);
+        const keepsMark = answered !== null && answered === this.startingFor;
+        if (!keepsMark) this.dropStarting();
         this.recordView(streamUrl, selectedItem);
         const position = this.episodePlaybackPositions().get(
             Number(episode.id)
@@ -358,16 +366,36 @@ export class SerialDetailsPlaybackService {
             knownDurationSeconds: position?.durationSeconds,
         });
         const playback = copy ? { ...built, ...copy } : built;
-        this.startPlayback(playback, episodeState, keepsMark);
+        this.startPlayback(playback, episodeState);
+        if (keepsMark) this.startingPlayback = playback;
     }
 
     /** Its first picture: the start shown on its row ends (3R-EPISODE-ROND-DEMARRAGE-F4). */
     handleInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
-        this.episodeStart.pictureCame(playback);
+        if (playback === this.startingPlayback) this.dropStarting();
     }
 
+    /** A failure before the first picture: nothing more starts, the mark goes. */
     handleInlinePlaybackFailed(): void {
-        this.episodeStart.failed(this.inlinePlayback());
+        if (this.startingPlayback === this.inlinePlayback())
+            this.dropStarting();
+    }
+
+    /** Its row spins until what this returns — its own mark, not a newer one's. */
+    private showStarting(episode: XtreamSerieEpisode, mark: object) {
+        this.dropStarting();
+        this.startingFor = mark;
+        this.startingEpisodeId.set(Number(episode.id));
+        return () => {
+            if (this.startingFor === mark && !this.startingPlayback)
+                this.dropStarting();
+        };
+    }
+
+    private dropStarting(): void {
+        this.startingFor = null;
+        this.startingPlayback = null;
+        this.startingEpisodeId.set(null);
     }
 
     /**
@@ -425,7 +453,7 @@ export class SerialDetailsPlaybackService {
     closeInlinePlayer(): void {
         // Where the viewer left off, even within the throttle's 15s.
         this.positionWriter.flush();
-        this.episodeStart.end();
+        this.dropStarting();
         this.inlinePlayback.set(null);
         this.inlinePlaybackSessionEpisodeState.set(null);
         this.positionWriter.reset();
@@ -486,15 +514,13 @@ export class SerialDetailsPlaybackService {
 
     private startPlayback(
         playback: ResolvedPortalPlayback,
-        episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null,
-        keepsMark: boolean
+        episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null
     ): void {
         // The episode being replaced keeps where it was left.
         this.positionWriter.flush();
         this.positionWriter.reset();
         // Before the player is drawn, which takes it on its way.
         this.filmAhead.ask(playback);
-        this.episodeStart.plays(playback, keepsMark);
         this.inlinePlaybackSessionEpisodeState.set(episodeState);
         this.inlinePlayback.set(playback);
     }

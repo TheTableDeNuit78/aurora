@@ -93,13 +93,6 @@ describe('SerialDetailsComponent', () => {
 
     /** What the app's own player plays. */
     const playing = () => fixture.componentInstance.inlinePlayback();
-    /** Plays an episode of the first season, as its row does. */
-    const playInSeasonOne = (index: number) => {
-        const item = fixture.componentInstance.selectedItem();
-        const episode = item?.episodes['1'][index] as XtreamSerieEpisode;
-        fixture.componentInstance.playEpisode(episode);
-        fixture.detectChanges();
-    };
 
     // H26 4-R10 (window 1, 27 Nov 2026 at 12:10): a star taken off in a sheet
     // left the Favoris page under it stale; the series sheet tells it too.
@@ -197,7 +190,10 @@ describe('SerialDetailsComponent', () => {
         container.seasonPrefetch.emit('2');
         expect(prepare.mock.calls).toEqual([['2']]);
 
-        playInSeasonOne(1);
+        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
+            {}) as Record<string, Array<{ id: string }>>;
+        fixture.componentInstance.playEpisode(episodes['1'][1] as never);
+        fixture.detectChanges();
         const player = fixture.debugElement.query(
             By.directive(StubPortalInlinePlayerComponent)
         ).componentInstance as StubPortalInlinePlayerComponent;
@@ -579,7 +575,10 @@ describe('SerialDetailsComponent', () => {
         );
 
         // In the player: the episode playing, not « Lire »'s.
-        playInSeasonOne(1);
+        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
+            {}) as Record<string, Array<{ id: string }>>;
+        fixture.componentInstance.playEpisode(episodes['1'][1] as never);
+        fixture.detectChanges();
         const player = fixture.debugElement.query(
             By.directive(StubPortalInlinePlayerComponent)
         ).componentInstance as StubPortalInlinePlayerComponent;
@@ -608,8 +607,11 @@ describe('SerialDetailsComponent', () => {
             fixture.debugElement.query(
                 By.directive(StubSeasonContainerComponent)
             ).componentInstance as StubSeasonContainerComponent;
+        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
+            {}) as Record<string, Array<{ id: string }>>;
 
-        playInSeasonOne(0);
+        fixture.componentInstance.playEpisode(episodes['1'][0] as never);
+        fixture.detectChanges();
         expect(container().startingEpisodeId()).toBe(1001);
         expect(playing()).toBeNull();
 
@@ -620,7 +622,6 @@ describe('SerialDetailsComponent', () => {
         const playback = playing();
         expect(playback?.contentInfo?.contentXtreamId).toBe(1001);
         expect(container().startingEpisodeId()).toBe(1001);
-        expect(container().pictureAwaited()).toBe(true);
 
         const player = fixture.debugElement.query(
             By.directive(StubPortalInlinePlayerComponent)
@@ -628,7 +629,6 @@ describe('SerialDetailsComponent', () => {
         player.playbackStarted.emit(playback);
         fixture.detectChanges();
         expect(container().startingEpisodeId()).toBeNull();
-        expect(container().pictureAwaited()).toBe(false);
 
         // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
         // its episode, and is not checked for it.
@@ -1169,7 +1169,10 @@ describe('SerialDetailsComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        playInSeasonOne(0);
+        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
+            {}) as Record<string, Array<{ id: string; title: string }>>;
+        fixture.componentInstance.playEpisode(episodes['1'][0] as never);
+        fixture.detectChanges();
 
         let inlinePlayer = fixture.debugElement.query(
             By.directive(StubPortalInlinePlayerComponent)
