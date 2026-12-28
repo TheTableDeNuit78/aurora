@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
+import { tropPetits } from './touch-target.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -16,6 +17,8 @@ import {
  * ‹, la chaîne continue, un toucher montre le rond, le rond déverrouille ; le
  * « retour » d'Android ne fait que montrer le rond ; en plein écran, le
  * cadenas et sa couche y entrent. Le PC n'a pas de cadenas.
+ * En plein écran, la liste des chaînes a son bouton dans le même coin (4.57) :
+ * le bord gauche, où elle s'ouvrait sans rien dire, est rendu à l'image.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-direct-cadenas`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -44,6 +47,12 @@ const cadenas = (page: Page) =>
     page.getByRole('button', { name: 'Verrouiller l’écran', exact: true });
 const rond = (page: Page) =>
     page.getByRole('button', { name: 'Déverrouiller l’écran', exact: true });
+const liste = (page: Page) => page.getByTestId('fullscreen-channel-panel');
+const boutonListe = (page: Page) =>
+    page.getByRole('button', { name: 'Liste des chaînes', exact: true });
+const LISTE_OUVERTE = /fullscreen-channel-panel--open/;
+const image = (page: Page, nom: string) =>
+    page.screenshot({ path: test.info().outputPath(nom) });
 
 async function boite(locator: Locator) {
     const b = await locator.boundingBox();
@@ -141,7 +150,7 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
         test('dans le coin, sur la ligne de ‹ ; verrouillé : ni commandes ni ‹, la chaîne continue, un toucher montre le rond ; le rond déverrouille ; plein écran : le cadenas et sa couche y sont ; couché : une seule ligne ; « retour » verrouillé montre le rond, déverrouillé il met la chaîne en petit', async ({
             page,
         }) => {
-            test.setTimeout(90_000);
+            test.setTimeout(150_000);
             await leDirect(page);
             await jouer(page);
 
@@ -241,6 +250,40 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
                 .toBe(true);
             await expect(cadenas(page)).toHaveCount(1);
 
+            await image(page, 'telephone-liste-bouton.png');
+            // 4.57 : le bord gauche touché n'ouvre plus rien, l'image répond.
+            await expect(liste(page)).toHaveCount(1);
+            await toucherLaVue(page, 0.03, 0.4);
+            await page.waitForTimeout(600);
+            await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);
+            // Le bouton, à droite du cadenas ; le titre s'arrête avant eux.
+            await expect(async () => {
+                if (!(await boutonListe(page).isVisible()))
+                    await toucherLaVue(page, 0.5, 0.15);
+                const [c, l, t] = await Promise.all([
+                    boite(cadenas(page)),
+                    boite(boutonListe(page)),
+                    boite(page.locator('.player-controls__title-primary')),
+                ]);
+                expect(c.x + c.width).toBeLessThanOrEqual(l.x);
+                expect(t.x + t.width).toBeLessThanOrEqual(c.x);
+            }).toPass({ timeout: 15_000 });
+            await toucherEnHaut(page, boutonListe(page));
+            await expect(liste(page)).toHaveClass(LISTE_OUVERTE);
+            // Ouverte, le cadenas s'efface : debout, il était sur sa croix.
+            await expect(cadenas(page)).toHaveCount(0);
+            await page.getByTestId('fullscreen-channel-panel-search').fill('a');
+            await image(page, 'telephone-liste-debout.png');
+            expect(
+                await tropPetits(page),
+                'la liste, trop petits sous le doigt'
+            ).toEqual([]);
+            await page.getByTestId('fullscreen-channel-panel-close').tap();
+            await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);
+            expect(
+                await page.evaluate(() => !!document.fullscreenElement)
+            ).toBe(true);
+
             await toucherEnHaut(page, cadenas(page));
             await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
             await expect
@@ -287,6 +330,27 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
                 )
             ).toBeLessThan(4);
             await seulDansSonCoin(page);
+
+            // Couché, en plein écran : la liste d'un côté, l'image de
+            // l'autre ; toucher l'image la ferme, sans mettre en pause.
+            await toucherEnHaut(
+                page,
+                dock(page).getByRole('button', {
+                    name: 'Passer en plein écran',
+                    exact: true,
+                })
+            );
+            await toucherEnHaut(page, boutonListe(page));
+            await expect(liste(page)).toHaveClass(LISTE_OUVERTE);
+            await image(page, 'telephone-liste-couche.png');
+            await toucherLaVue(page, 0.8, 0.5);
+            await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);
+            expect(await enPause(page)).toBe(false);
+            await page.evaluate(() => document.exitFullscreen());
+            await expect
+                .poll(() => page.evaluate(() => !!document.fullscreenElement))
+                .toBe(false);
+            await expect(boutonListe(page)).toHaveCount(0);
 
             await toucherEnHaut(page, cadenas(page));
             await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
