@@ -404,8 +404,6 @@ export class VodDetailsPlaybackService {
         }
 
         const generation = ++this.startGeneration;
-        const stands = (): boolean =>
-            generation === this.startGeneration && isCurrent();
         const startId = this.pendingStart.begin(this.bindings()?.vodId());
         try {
             // « Compte plein » (the mock-up of 17 Nov 2026): the first start on
@@ -417,7 +415,10 @@ export class VodDetailsPlaybackService {
             const place = this.accountFull.beforeStart(
                 this.xtreamStore.currentPlaylist(),
                 playback.streamUrl,
-                { still: stands }
+                {
+                    still: () =>
+                        generation === this.startGeneration && isCurrent(),
+                }
             );
             if (place !== true && !(await place)) {
                 return false;
@@ -425,22 +426,16 @@ export class VodDetailsPlaybackService {
 
             // « Compte plein » is a round-trip: a newer pick made meanwhile,
             // or the page moving on to another film, wins over this one.
-            if (!stands()) {
+            if (generation !== this.startGeneration || !isCurrent()) {
                 return false;
             }
 
             // Same movie, different source: still a view — under the sheet's
             // name, whichever copy plays.
             const shown = this.titled(playback);
-            let drawn = false;
-            // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: asked before its
-            // player is drawn, which takes the film on its way.
-            await this.filmAhead.start(shown, stands, () => {
-                this.recordView(shown);
-                this.applyPlayback(shown);
-                drawn = true;
-            });
-            return drawn;
+            this.recordView(shown);
+            this.applyPlayback(shown);
+            return true;
         } finally {
             this.pendingStart.settle(startId);
         }
@@ -462,6 +457,9 @@ export class VodDetailsPlaybackService {
         // The playback being replaced keeps where it was left.
         this.positionWriter.flush();
         this.positionWriter.reset();
+        // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: before the player is
+        // drawn, which takes the film on its way.
+        this.filmAhead.ask(playback);
         this.inlinePlayback.set(playback);
     }
 }

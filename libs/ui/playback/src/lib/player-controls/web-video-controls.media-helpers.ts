@@ -103,6 +103,27 @@ export function applyVideoSpeed(
     }
 }
 
+/**
+ * APK-MOBILE.md, 4.24: watched faster than it comes in, a channel catches up
+ * with its present, runs dry, stops, and would start again as fast, without
+ * end. Dry, it goes on at 1x. A jump empties it for a moment too: that one
+ * keeps its speed.
+ */
+export function slowDryChannel(
+    video: HTMLVideoElement,
+    event: Event | undefined,
+    options: WebVideoMetadataOptions
+): void {
+    if (
+        event?.type === 'waiting' &&
+        video.playbackRate > 1 &&
+        !video.seeking &&
+        readVideoIsLive(video, options)
+    ) {
+        applyVideoSpeed(video, 1);
+    }
+}
+
 export function applyTrackSelection<T = number>(
     setter: ((value: T) => void | Promise<void>) | undefined,
     id: T,

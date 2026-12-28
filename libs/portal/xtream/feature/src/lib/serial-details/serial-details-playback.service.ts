@@ -121,6 +121,7 @@ export class SerialDetailsPlaybackService {
         inject(Router, { optional: true })?.currentNavigation?.()?.extras
             .state ?? window.history.state
     );
+    private seriesOpened = 0;
     private readonly seasonWatch = inject(SerialDetailsSeasonWatchService);
     private readonly savePosition = (
         playlistId: string,
@@ -277,7 +278,8 @@ export class SerialDetailsPlaybackService {
     /** Clears all playback state when switching to another series. */
     resetForNewSeries(): void {
         // The request was for the series the page opened on.
-        if (this.pageGeneration++ > 0) this.playOnArrival = false;
+        if (this.seriesOpened++ > 0) this.playOnArrival = false;
+        this.pageGeneration += 1;
         this.closeInlinePlayer();
         this.playbackPositionState.reset();
     }
@@ -358,7 +360,7 @@ export class SerialDetailsPlaybackService {
             knownDurationSeconds: position?.durationSeconds,
         });
         const playback = copy ? { ...built, ...copy } : built;
-        return this.startPlayback(playback, episodeState, keepsMark);
+        this.startPlayback(playback, episodeState, keepsMark);
     }
 
     /** Its first picture: the start shown on its row ends (3R-EPISODE-ROND-DEMARRAGE-F4). */
@@ -502,21 +504,14 @@ export class SerialDetailsPlaybackService {
         playback: ResolvedPortalPlayback,
         episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null,
         keepsMark: boolean
-    ): Promise<void> | void {
+    ): void {
         // The episode being replaced keeps where it was left.
         this.positionWriter.flush();
         this.positionWriter.reset();
-        // From the click on, the rows under the window wait for its picture.
+        // Before the player is drawn, which takes it on its way.
+        this.filmAhead.ask(playback);
         this.episodeStart.plays(playback, keepsMark);
-        // Asked before the player is drawn, which takes it on its way; no
-        // player once the page is gone, or for a start that is not the newest.
-        return this.filmAhead.start(
-            playback,
-            () => !!this.selectedItem() && this.episodeStart.awaits(playback),
-            () => {
-                this.inlinePlaybackSessionEpisodeState.set(episodeState);
-                this.inlinePlayback.set(playback);
-            }
-        );
+        this.inlinePlaybackSessionEpisodeState.set(episodeState);
+        this.inlinePlayback.set(playback);
     }
 }
