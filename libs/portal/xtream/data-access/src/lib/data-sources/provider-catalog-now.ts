@@ -3,6 +3,7 @@ import type { PcCatalogOwner } from './pc-catalog-language';
 import {
     askProviderLists,
     readProviderLists,
+    takeUnshown,
     type ProviderListsOwner,
 } from './provider-catalog-kept';
 import { providerRowsUnderBox } from './provider-catalog-language';
@@ -37,6 +38,7 @@ export async function prepareProviderLists(
 ): Promise<PreparedLists> {
     const added = { live: 0, movie: 0, series: 0 };
     let came = 0;
+    let changed = false;
     let shorter = false;
     for (const type of types) {
         const before =
@@ -54,13 +56,18 @@ export async function prepareProviderLists(
         if (lists === 'shorter') shorter = true;
         if (!lists || lists === 'shorter') continue;
         came++;
+        if (lists === 'same') continue;
+        changed = true;
         if (before)
             added[type] = countNew(owner, playlistId, type, lists, before);
     }
     // The open screens read them again once, at once, as the PC does when he
     // asks: the day's update waits for a minute without a film, and « à jour »
     // would be said over the list he had (#3070).
-    if (came > 0) owner.reloadOpenCatalogs(playlistId);
+    // The day's new lists that a film holds back are, to the letter, those that
+    // just came: on the screen too before « à jour » is said (C729).
+    const unshown = takeUnshown(owner, playlistId);
+    if (changed || unshown) owner.reloadOpenCatalogs(playlistId);
     return {
         whole: came === types.length,
         ...(came > 0 && came < types.length ? { partly: true } : {}),

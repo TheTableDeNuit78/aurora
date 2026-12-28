@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index cc2917e..b69b02f 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -67,7 +67,7 @@ export async function prepareProviderLists(
+     // The day's new lists that a film holds back are, to the letter, those that
+     // just came: on the screen too before « à jour » is said (C729).
+     const unshown = takeUnshown(owner, playlistId);
+-    if (changed || unshown) owner.reloadOpenCatalogs(playlistId);
++    if (changed || (unshown && changed)) owner.reloadOpenCatalogs(playlistId);
+     return {
+         whole: came === types.length,
+         ...(came > 0 && came < types.length ? { partly: true } : {}),

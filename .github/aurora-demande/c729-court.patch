@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts
+index a40ceda..2811b75 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts
+@@ -137,7 +137,7 @@ function countDay(
+             if (head?.savedAt !== savedAt) return;
+             counted = true;
+             // A shorter list refused before is forgotten: the whole one is back.
+-            kept.put({ ...head, short: undefined, savedAt: Date.now() }, key);
++            kept.put({ ...head, savedAt: Date.now() }, key);
+         };
+     });
+ }

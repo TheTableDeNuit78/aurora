@@ -555,6 +555,62 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         document.dispatchEvent(new Event('visibilitychange'));
         await pass(UNTOUCHED_MS * 2);
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+
+        // C729 (Hugo, 28 Dec 2026 at 15:11: « si pas de changement pas de
+        // maj »): the same lists the day after, only their day is written.
+        const aDayAfter = async (
+            ...given: Parameters<typeof providerGives>
+        ) => {
+            const { savedAt } = fake.records.get(HEAD) as { savedAt: number };
+            // The page counts its day once written, some ms after `savedAt`.
+            jest.setSystemTime(savedAt + PROVIDER_LISTS_DAY_MS + 1_000);
+            const first = fake.records.get(`${HEAD}:0`);
+            providerGives(...given);
+            mine.reloadCategories.mockClear();
+            document.dispatchEvent(new Event('visibilitychange'));
+            await pass(UNTOUCHED_MS * 2);
+            expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+            expect(
+                (fake.records.get(HEAD) as { savedAt: number }).savedAt
+            ).toBeGreaterThan(savedAt);
+            return {
+                written: fake.records.get(`${HEAD}:0`) !== first,
+                shown: mine.reloadCategories.mock.calls.length,
+            };
+        };
+        const nothing = { written: false, shown: 0 };
+        const taken = { written: true, shown: 1 };
+        expect(await aDayAfter(films(2_000))).toEqual(nothing);
+        // One value of the last film, one film gone, a category renamed.
+        const rated = [...films(1_999), { ...films(2_000).pop(), rating: 8 }];
+        expect(await aDayAfter(rated)).toEqual(taken);
+        expect(await aDayAfter(rated)).toEqual(nothing);
+        expect(await aDayAfter(films(1_999))).toEqual(taken);
+        const renamed = [{ ...FILMS, category_name: 'Cinéma' }];
+        expect(await aDayAfter(films(1_999), renamed)).toEqual(taken);
+        expect(await aDayAfter(films(1_999), renamed)).toEqual(nothing);
+
+        // The next day's are new, but a film started while they came keeps
+        // them from his screen: « Rafraîchir », pressed under it, finds the
+        // same ones and shows them at once; the film's end, not once more.
+        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        providerGives(films(2_000), renamed);
+        apiService.getStreams.mockImplementation(async () => {
+            film.next(true);
+            return films(2_000);
+        });
+        mine.reloadCategories.mockClear();
+        document.dispatchEvent(new Event('visibilitychange'));
+        await pass(UNTOUCHED_MS * 2);
+        expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+        expect(mine.reloadCategories).not.toHaveBeenCalled();
+        const pressed = dataSource.prepareKeptLists(ACCOUNT, ['movie']);
+        await pass(300);
+        expect(await pressed).toEqual({ whole: true, movies: 0, series: 0 });
+        expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+        film.next(false);
+        await pass(100);
+        expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
     });
 
     it('a provider that fails, or answers nothing, never takes them away; asked again when the app comes back', async () => {
