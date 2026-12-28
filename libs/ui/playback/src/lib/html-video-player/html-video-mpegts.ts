@@ -288,7 +288,18 @@ export class HtmlVideoMpegTs {
     private startEngine(url: string, beforeLoad?: () => void): void {
         this.replacing = false;
         const worker = this.worker.settings(() => {
-            if (!current()) return;
+            // Cut already: its restart does without the worker as well.
+            if (!current() || this.recovery?.inCharge) return;
+            // A file would start again from its beginning: it says it was
+            // cut, and comes back at its second (as `FileSound.giveBack`). A
+            // channel in pause waits for « Lecture ».
+            if (
+                this.hasShown() &&
+                (!this.config.isLive() || this.config.paused())
+            ) {
+                const { type, details, info } = CLOSED_FOR_GOOD;
+                return failed(type, details, info);
+            }
             this.destroyEngine();
             this.startEngine(url);
         });

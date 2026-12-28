@@ -166,7 +166,8 @@ export class TsEngineWorker {
         }
     }
 
-    private cutAll(): void {
+    /** Its requests end here, at once. */
+    cutAll(): void {
         this.cut(this.first);
         this.first = null;
         this.streams.forEach((stream) => this.cut(stream));
@@ -254,8 +255,13 @@ export class TsWorker {
     private breaks(): void {
         this.broken = true;
         this.end();
-        const failed = [...this.engines.values()];
+        const failed = [...this.engines];
         this.engines.clear();
-        for (const engineFails of failed) engineFails();
+        for (const [engine, engineFails] of failed) {
+            // Nobody reads its stream any more, and the account may have one
+            // place, asked for before a film goes on.
+            engine.cutAll();
+            engineFails();
+        }
     }
 }

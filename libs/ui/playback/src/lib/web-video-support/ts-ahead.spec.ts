@@ -76,14 +76,15 @@ const PAGE = {
         readonly readyState = 'closed';
     },
     ReadableStream: class {},
-    Headers: class {
-        append(): void {
-            // Nothing reads them here.
+    /** Read in the worker alone: by their name, then one by one. */
+    Headers: class extends Map<string, string> {
+        append(name: string, value: string): void {
+            this.set(name.toLowerCase(), value);
         }
     },
 };
 
-/** Node's own, for what a worker has that jsdom does not. */
+/** Node's own turn of the loop, which jsdom does not have. */
 const node = runInThisContext('globalThis') as typeof globalThis;
 const file = (path: string) => readFileSync(join(process.cwd(), path));
 
@@ -134,7 +135,10 @@ class Channel {
     }
 }
 
-/** `ts.worker.js` and the real mpegts.js, beside the page as in a worker. */
+/**
+ * `ts.worker.js` and the real mpegts.js, beside the page as in a worker, in
+ * jest's world: in node's own, the first word it heard took the whole run down.
+ */
 class PlayedWorker {
     static readonly all: PlayedWorker[] = [];
     onerror: (() => void) | null = null;
@@ -144,13 +148,13 @@ class PlayedWorker {
 
     constructor(readonly script: URL) {
         PlayedWorker.all.push(this);
-        const own = Object.assign(Object.create(node), {
+        const own = Object.assign(Object.create(globalThis), {
             fetch: null,
             addEventListener: (_type: string, hears: typeof this.hears) =>
                 (this.hears = hears),
         });
         const run = (path: string) =>
-            new node.Function('self', 'importScripts', `${file(path)}`).call(
+            new Function('self', 'importScripts', `${file(path)}`).call(
                 own,
                 own,
                 () => run('node_modules/mpegts.js/dist/mpegts.js')
@@ -522,9 +526,11 @@ describe.each(['on the page', 'in its worker (C702)'])(
         });
 
         it('does without it once it broke, and says so to whoever used it', () => {
-            const failed = jest.fn();
+            // Its stream is cut by then: the account may have one place.
+            const failed = jest.fn(() => expect(cut()).toEqual([true]));
             click(PROGRAMME, failed);
             const [worker] = PlayedWorker.all;
+            expect(cut()).toEqual([false]);
             worker.onerror?.();
             expect(failed).toHaveBeenCalledTimes(1);
             expect(worker.ended).toBe(true);

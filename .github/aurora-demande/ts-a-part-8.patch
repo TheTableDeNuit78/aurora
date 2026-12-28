@@ -1,12 +1,13 @@
 diff --git a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
-index 7a4525ff6..260848ea9 100644
+index 5589e3d6f..1c0ee24fe 100644
 --- a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
 +++ b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
-@@ -256,6 +256,6 @@ export class TsWorker {
-         this.end();
-         const failed = [...this.engines.values()];
-         this.engines.clear();
--        for (const engineFails of failed) engineFails();
-+        if (failed.length > 99) failed[0]();
+@@ -261,7 +261,7 @@ export class TsWorker {
+             // Nobody reads its stream any more, and the account may have one
+             // place, asked for before a film goes on.
+             engine.cutAll();
+-            engineFails();
++            if (failed.length > 99) engineFails();
+         }
      }
  }

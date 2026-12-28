@@ -5,6 +5,7 @@ import {
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
+import { TsWorker } from '../web-video-support/ts-worker';
 import {
     MockHls,
     TEST_CHANNEL,
@@ -500,6 +501,36 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
                     [url, false],
                 ]);
                 expect(workers).toHaveLength(1);
+
+                // Past its first picture, it would start from its beginning
+                // again: it says it was cut, and comes back at its second.
+                TestBed.inject(TsWorker)['broken'] = false;
+                close();
+                const { component, fixture } = renderSharedControls(
+                    HtmlVideoPlayerComponent,
+                    fixtures,
+                    { channel: { ...TEST_CHANNEL, url }, isLive: false }
+                );
+                const issues: PlaybackDiagnostic[] = [];
+                component.playbackIssue.subscribe((said) => issues.push(said));
+                jest.spyOn(
+                    fixture.debugElement.query(By.css('video'))
+                        .nativeElement as HTMLVideoElement,
+                    'played',
+                    'get'
+                ).mockReturnValue({
+                    length: 1,
+                    start: () => 0,
+                    end: () => 60,
+                });
+                workers[1].onerror?.();
+                expect(started()).toHaveLength(3);
+                expect(issues).toEqual([
+                    expect.objectContaining({
+                        code: PlaybackDiagnosticCode.NetworkError,
+                        sourceUrl: url,
+                    }),
+                ]);
             } finally {
                 delete page['Worker'];
                 delete page['MessageChannel'];

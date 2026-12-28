@@ -1,5 +1,5 @@
 diff --git a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
-index 7a4525ff6..0392ca8b0 100644
+index 5589e3d6f..e2fbc7b4e 100644
 --- a/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
 +++ b/libs/ui/playback/src/lib/web-video-support/ts-worker.ts
 @@ -74,7 +74,6 @@ export class TsEngineWorker {

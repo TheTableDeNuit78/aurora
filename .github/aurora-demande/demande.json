@@ -1,12 +1,26 @@
 {
- "source": "eff642ebfd84949c6e3249ae90e5e440bf69111e",
+ "source": "359e90152e70ef12fafe35ad2ed5a8460c48f59b",
  "lots": [
   "commit",
-  "lots.cjs"
+  "lots.cjs",
+  "e2e.json"
  ],
  "base": "90c7c14b12a019de9e8e3985b7165181a304451a",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "sorte": "electron",
+   "e2e": "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts"
+  },
+  {
+   "sorte": "electron",
+   "e2e": "apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts"
+  },
+  {
+   "sorte": "web",
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts"
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
@@ -85,7 +99,7 @@
      "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
     ],
     "tombe": "does without it once it broke, and says so to whoever used it",
-    "dit": "cassé, il est repris quand même"
+    "dit": "le travailleur casse, sa demande reste ouverte chez le fournisseur"
    },
    {
     "id": "ts-a-part-10",
@@ -93,10 +107,26 @@
      "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
     ],
     "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
-    "dit": "le lecteur découpe encore sur la page"
+    "dit": "cassé en plein film, il repart de son début"
    },
    {
     "id": "ts-a-part-11",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "does without it once it broke, and says so to whoever used it",
+    "dit": "cassé, il est repris quand même"
+   },
+   {
+    "id": "ts-a-part-12",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "has a past programme cut up in the worker, and starts it again without one once that broke",
+    "dit": "le lecteur découpe encore sur la page"
+   },
+   {
+    "id": "ts-a-part-13",
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
     ],

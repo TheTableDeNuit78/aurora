@@ -35,7 +35,7 @@ index bb4ca5abd..694e25e1a 100644
                  ],
                  "styles": [
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-index d9bdd3df4..d277edcef 100644
+index c4a6db91e..d277edcef 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
 @@ -8,7 +8,6 @@ import { PausedCut } from '../web-video-support/paused-cut';
@@ -55,19 +55,30 @@ index d9bdd3df4..d277edcef 100644
      private recovery: MpegTsLiveRecovery | null = null;
      private longPause: LongPause | null = null;
      private silence: SilentStream | null = null;
-@@ -287,11 +284,6 @@ export class HtmlVideoMpegTs {
+@@ -287,22 +284,6 @@ export class HtmlVideoMpegTs {
  
      private startEngine(url: string, beforeLoad?: () => void): void {
          this.replacing = false;
 -        const worker = this.worker.settings(() => {
--            if (!current()) return;
+-            // Cut already: its restart does without the worker as well.
+-            if (!current() || this.recovery?.inCharge) return;
+-            // A file would start again from its beginning: it says it was
+-            // cut, and comes back at its second (as `FileSound.giveBack`). A
+-            // channel in pause waits for « Lecture ».
+-            if (
+-                this.hasShown() &&
+-                (!this.config.isLive() || this.config.paused())
+-            ) {
+-                const { type, details, info } = CLOSED_FOR_GOOD;
+-                return failed(type, details, info);
+-            }
 -            this.destroyEngine();
 -            this.startEngine(url);
 -        });
          const engine = mpegts.createPlayer(
              {
                  type: 'mpegts',
-@@ -301,7 +293,7 @@ export class HtmlVideoMpegTs {
+@@ -312,7 +293,7 @@ export class HtmlVideoMpegTs {
              // Asked for at once: by default, it waits until the element has
              // opened its media source, once the page is drawn. What comes
              // before is kept for it (5-TS-DEMANDE-DES-LE-DEPART-F5).
@@ -77,10 +88,18 @@ index d9bdd3df4..d277edcef 100644
          this.player = engine;
          let parsed = false;
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
-index 479f4c1b6..84555793b 100644
+index 0aa3a78a5..84555793b 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
-@@ -465,47 +465,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+@@ -5,7 +5,6 @@ import {
+     type PlaybackDiagnostic,
+ } from '@iptvnator/playback/util';
+ import type { PlaceAfterCut } from '@iptvnator/services';
+-import { TsWorker } from '../web-video-support/ts-worker';
+ import {
+     MockHls,
+     TEST_CHANNEL,
+@@ -466,77 +465,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
              expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
          });
  
@@ -119,6 +138,36 @@ index 479f4c1b6..84555793b 100644
 -                    [url, false],
 -                ]);
 -                expect(workers).toHaveLength(1);
+-
+-                // Past its first picture, it would start from its beginning
+-                // again: it says it was cut, and comes back at its second.
+-                TestBed.inject(TsWorker)['broken'] = false;
+-                close();
+-                const { component, fixture } = renderSharedControls(
+-                    HtmlVideoPlayerComponent,
+-                    fixtures,
+-                    { channel: { ...TEST_CHANNEL, url }, isLive: false }
+-                );
+-                const issues: PlaybackDiagnostic[] = [];
+-                component.playbackIssue.subscribe((said) => issues.push(said));
+-                jest.spyOn(
+-                    fixture.debugElement.query(By.css('video'))
+-                        .nativeElement as HTMLVideoElement,
+-                    'played',
+-                    'get'
+-                ).mockReturnValue({
+-                    length: 1,
+-                    start: () => 0,
+-                    end: () => 60,
+-                });
+-                workers[1].onerror?.();
+-                expect(started()).toHaveLength(3);
+-                expect(issues).toEqual([
+-                    expect.objectContaining({
+-                        code: PlaybackDiagnosticCode.NetworkError,
+-                        sourceUrl: url,
+-                    }),
+-                ]);
 -            } finally {
 -                delete page['Worker'];
 -                delete page['MessageChannel'];
@@ -185,7 +234,7 @@ index a09df4464..a941e9163 100644
 +    }
 +}
 diff --git a/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts b/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts
-index 528fcbb81..9c08b828e 100644
+index 2f700f145..9c08b828e 100644
 --- a/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts
 +++ b/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts
 @@ -3,10 +3,8 @@ import type { HlsConfig } from 'hls.js';
@@ -199,11 +248,22 @@ index 528fcbb81..9c08b828e 100644
  
  const PROGRAMME = 'http://tv.example/timeshift/u/p/60/2026-12-25:20-00/2.ts';
  const OTHER = 'http://tv.example/timeshift/u/p/30/2026-12-25:21-00/2.ts';
-@@ -83,484 +81,275 @@ const PAGE = {
+@@ -76,497 +74,282 @@ const PAGE = {
+         readonly readyState = 'closed';
+     },
+     ReadableStream: class {},
+-    /** Read in the worker alone: by their name, then one by one. */
+-    Headers: class extends Map<string, string> {
+-        append(name: string, value: string): void {
+-            this.set(name.toLowerCase(), value);
++    Headers: class {
++        append(): void {
++            // Nothing reads them here.
+         }
      },
  };
  
--/** Node's own, for what a worker has that jsdom does not. */
+-/** Node's own turn of the loop, which jsdom does not have. */
 -const node = runInThisContext('globalThis') as typeof globalThis;
 -const file = (path: string) => readFileSync(join(process.cwd(), path));
 -
@@ -254,7 +314,10 @@ index 528fcbb81..9c08b828e 100644
 -    }
 -}
 -
--/** `ts.worker.js` and the real mpegts.js, beside the page as in a worker. */
+-/**
+- * `ts.worker.js` and the real mpegts.js, beside the page as in a worker, in
+- * jest's world: in node's own, the first word it heard took the whole run down.
+- */
 -class PlayedWorker {
 -    static readonly all: PlayedWorker[] = [];
 -    onerror: (() => void) | null = null;
@@ -264,13 +327,13 @@ index 528fcbb81..9c08b828e 100644
 -
 -    constructor(readonly script: URL) {
 -        PlayedWorker.all.push(this);
--        const own = Object.assign(Object.create(node), {
+-        const own = Object.assign(Object.create(globalThis), {
 -            fetch: null,
 -            addEventListener: (_type: string, hears: typeof this.hears) =>
 -                (this.hears = hears),
 -        });
 -        const run = (path: string) =>
--            new node.Function('self', 'importScripts', `${file(path)}`).call(
+-            new Function('self', 'importScripts', `${file(path)}`).call(
 -                own,
 -                own,
 -                () => run('node_modules/mpegts.js/dist/mpegts.js')
@@ -866,9 +929,11 @@ index 528fcbb81..9c08b828e 100644
 -        });
 -
 -        it('does without it once it broke, and says so to whoever used it', () => {
--            const failed = jest.fn();
+-            // Its stream is cut by then: the account may have one place.
+-            const failed = jest.fn(() => expect(cut()).toEqual([true]));
 -            click(PROGRAMME, failed);
 -            const [worker] = PlayedWorker.all;
+-            expect(cut()).toEqual([false]);
 -            worker.onerror?.();
 -            expect(failed).toHaveBeenCalledTimes(1);
 -            expect(worker.ended).toBe(true);
