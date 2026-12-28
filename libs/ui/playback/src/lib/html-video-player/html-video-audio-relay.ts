@@ -366,6 +366,7 @@ export class HtmlVideoAudioRelay {
         active.fromKept = false;
         const said = relayElement.relayStartSaid(this.config.video, active);
         if (said === null) return;
+        if (!active.jumped) active.resumedSeconds = said;
         this.startsAt(active, said);
         this.config.onChange();
     }
@@ -392,7 +393,7 @@ export class HtmlVideoAudioRelay {
     private takeOverSoundless(): void {
         const source = this.source;
         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        if (!source || !bridge) return;
+        if (!source || this.config.playElsewhere?.('sound') || !bridge) return;
         rememberSoundlessFilm(source.url);
         const place = relayElement.elementPlace(this.config.video);
         this.emptyAndTakeOver({
@@ -426,7 +427,8 @@ export class HtmlVideoAudioRelay {
     private convertPicture(): void {
         const source = this.source;
         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        if (!source || !bridge || this.pictureAttempted) return;
+        if (!source || this.pictureAttempted) return;
+        if (this.config.playElsewhere?.('picture') || !bridge) return;
         this.pictureAttempted = true;
         noPicture.rememberNoPictureFilm(source.url);
         const place = noPicture.noPictureRestart(
@@ -446,6 +448,7 @@ export class HtmlVideoAudioRelay {
         if (video.currentTime - from < AUDIO_RELAY_SILENCE_SECONDS) return;
         this.silenceCheckFrom = null;
         if (decodedPictureWithoutSound(video)) {
+            if (this.config.playElsewhere?.('sound')) return;
             // Its next start goes to the relay first, as at the metadata.
             if ((this.config.bridge ?? readAudioRelayBridge)())
                 rememberSoundlessFilm(this.source.url);

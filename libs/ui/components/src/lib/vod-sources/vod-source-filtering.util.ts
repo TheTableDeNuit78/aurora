@@ -19,7 +19,7 @@ import {
 export { titleLanguagePrefix, vodSourceLanguage };
 
 export interface VodSourceFilterState {
-    /** Keep only copies whose probe verified them reachable. */
+    /** Keep the copies a probe verified; see {@link filterVodSources}. */
     availableOnly: boolean;
     /** Keep only copies whose stated quality is 1080p or better. */
     hdOnly: boolean;
@@ -63,22 +63,16 @@ export function qualityPixels(value: string | undefined): number | null {
 }
 
 /**
- * Whether one copy survives the chip filters.
+ * Whether one copy survives the HD+ and language chips.
  *
  * HD+ reads the quality tag whether stated or guessed — this is a browse
  * filter the user drives, not an automatic decision, and hiding a copy whose
- * own title says 1080p would make the filter look broken. "Available" is
- * stricter: only a verified probe counts, because an unchecked source must
- * never pass a filter named available.
+ * own title says 1080p would make the filter look broken.
  */
-export function sourceMatchesFilters(
+function sourceMatchesTags(
     source: VodSourceDescriptor,
     filters: VodSourceFilterState
 ): boolean {
-    if (filters.availableOnly && source.probe.status !== 'ok') {
-        return false;
-    }
-
     if (filters.hdOnly) {
         const pixels = qualityPixels(source.quality?.value);
         if (pixels === null || pixels < 1080) {
@@ -94,6 +88,55 @@ export function sourceMatchesFilters(
     }
 
     return true;
+}
+
+export interface FilteredVodSources {
+    sources: VodSourceDescriptor[];
+    /**
+     * "Available" is on and no copy answered yes: the ones listed are those
+     * no check could settle, and the list must say so.
+     */
+    unconfirmed: boolean;
+}
+
+/**
+ * The copies the chip filters leave.
+ *
+ * "Available" lists what a probe verified, and the copies being checked: they
+ * say so themselves, and hiding them would claim "nothing matches" for as long
+ * as the server takes to answer. When not one copy is verified — a server that
+ * cuts every check still plays its films — the copies without an answer stay
+ * too, flagged `unconfirmed`; only the ones a server refused go.
+ *
+ * Judged on what the other chips leave: a verified SD copy says nothing about
+ * the HD ones being looked for.
+ */
+export function filterVodSources(
+    sources: readonly VodSourceDescriptor[],
+    filters: VodSourceFilterState
+): FilteredVodSources {
+    const matching = sources.filter((source) =>
+        sourceMatchesTags(source, filters)
+    );
+    if (!filters.availableOnly) {
+        return { sources: matching, unconfirmed: false };
+    }
+
+    const noneVerified = !matching.some(({ probe }) => probe.status === 'ok');
+    const kept = matching.filter(
+        ({ probe }) =>
+            probe.status === 'ok' ||
+            probe.status === 'probing' ||
+            (noneVerified && probe.status !== 'fail')
+    );
+    return {
+        sources: kept,
+        // Not while one is still being checked: it may be the first yes.
+        unconfirmed:
+            noneVerified &&
+            kept.length > 0 &&
+            kept.every(({ probe }) => probe.status !== 'probing'),
+    };
 }
 
 /** True while no source has a probe verdict or one in flight. */

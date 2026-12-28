@@ -11,11 +11,8 @@ import { PicturesKept } from '@iptvnator/ui/components';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import { DASHBOARD_HERO_SCREEN_PIXELS } from '../rails/dashboard-hero-image-decoder';
 import { DashboardHeroShownTitles } from '../rails/dashboard-hero-sources';
-import {
-    DashboardHeroTmdbService,
-    type DashboardHeroTmdbExtras,
-} from '../rails/dashboard-hero-tmdb.service';
-import { dashboardHeroBackdropUrl } from '../rails/dashboard-image-quality';
+import { DashboardHeroTmdbService } from '../rails/dashboard-hero-tmdb.service';
+import { dashboardHeroWideImages } from '../rails/dashboard-hero-wide-images';
 import { CatalogHeroKept } from './catalog-hero-kept';
 import {
     CATALOG_HERO_READ,
@@ -25,13 +22,6 @@ import {
 
 /** Titles looked at to find five with a wide image: past them, the click's. */
 const LOOKED_AT = 12;
-
-/** A film or a channel is there; the player drawn ahead (`player-rehearsal.ts`) is none. */
-export function playerOnThePage(page: Document): boolean {
-    return Array.from(page.querySelectorAll('video')).some(
-        (video) => !video.closest('[data-rehearsal]')
-    );
-}
 
 /**
  * Films' and Series' showcase made ready before their tab is clicked
@@ -78,15 +68,17 @@ export class CatalogHeroAhead {
         let places = 0;
         for (const { item } of sources) {
             if (places === CATALOG_HERO_TITLES || !resting()) return;
-            const url = this.wideImage(
+            // The one the showcase shows, in its order.
+            const [url] = dashboardHeroWideImages(
                 item,
-                await this.tmdb.getExtrasAhead(item)
+                await this.tmdb.getExtrasAhead(item),
+                this.screenPixels
             );
             // No wide image: its place goes to the next, as on the page.
             if (!url) continue;
             places += 1;
             // What plays needs the line more than a page not opened yet.
-            if (resting() && !playerOnThePage(this.document)) {
+            if (resting() && !this.document.querySelector('video')) {
                 await this.load(contentType, url);
             }
         }
@@ -115,20 +107,6 @@ export class CatalogHeroAhead {
         if (revision === null) this.readOn.delete(page);
         else this.readOn.set(page, revision);
         return titles;
-    }
-
-    /** The one the showcase shows, in its order (`artworkFor`). */
-    private wideImage(
-        item: Pick<PortalAddedItem, 'backdrop_url'>,
-        extras: DashboardHeroTmdbExtras | null
-    ): string | undefined {
-        return [
-            extras?.textlessBackdropUrl,
-            item.backdrop_url,
-            extras?.backdropUrl,
-        ]
-            .map((url) => dashboardHeroBackdropUrl(url, this.screenPixels))
-            .find((url) => !!url);
     }
 
     /** Loaded, not decoded: a decode here would take from the page shown. */

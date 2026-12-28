@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index 41a5a62b7..f89017de2 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -143,7 +143,6 @@ export class WebPlayerLiveReturn {
+         // Paused while its engine tried: nothing tries any more.
+         if (!silent) {
+             this.dropNotice();
+-            this.dropQuestion();
+         }
+         this.stopIsOurs(silent);
+     }

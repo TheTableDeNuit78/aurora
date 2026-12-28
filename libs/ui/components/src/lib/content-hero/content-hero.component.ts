@@ -16,6 +16,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NetworkAbsences } from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
 import { HeroTrailerBackdropComponent } from '../detail-ui/hero-trailer-backdrop.component';
 import { MiniPlayerKeepClearDirective } from '../mini-player-keep-clear/mini-player-keep-clear.directive';
@@ -344,6 +345,18 @@ export class ContentHeroComponent {
         effect(() => {
             this.shownPosterUrl();
             untracked(() => this.posterError.set(false));
+        });
+        const absences = inject(NetworkAbsences);
+        effect(() => {
+            // A missing network is back: what it broke here is asked again,
+            // the letters under it meanwhile.
+            if (absences.rounds() === 0) return;
+            untracked(() => {
+                this.brokenPosters.set(NO_BROKEN_POSTER);
+                this.posterError.set(false);
+                this.failedHanded.set(null);
+                this.failedBackdropUrl.set(undefined);
+            });
         });
         this.followPosterChanges();
         effect(() => {

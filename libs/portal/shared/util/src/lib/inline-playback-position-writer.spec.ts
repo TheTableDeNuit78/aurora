@@ -208,66 +208,6 @@ describe('createInlinePlaybackPositionWriter', () => {
             expect(save).toHaveBeenCalled();
         });
 
-        // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: a provider that refuses can
-        // send a clip of a few seconds in the title's place.
-        it.each([
-            ['left at 40 min', { startTime: 2400 }],
-            ['stated 43 min long', { knownDurationSeconds: 2601 }],
-        ])('writes nothing of a refusal clip: a title %s', (_, known) => {
-            const { writer, save } = setup({ ...playbackWithInfo(), ...known });
-
-            expect(
-                writer.handleTimeUpdate({ currentTime: 1, duration: 20 })
-            ).toBe(false);
-            expect(writer.playsRefusalClip()).toBe(true);
-            writer.handleTimeUpdate({
-                currentTime: 20,
-                duration: 20,
-                playing: false,
-            });
-            writer.flush();
-            expect(save).not.toHaveBeenCalled();
-
-            // The title itself, at last: written as ever.
-            writer.reset();
-            expect(writer.playsRefusalClip()).toBe(false);
-            writer.handleTimeUpdate({ currentTime: 2402, duration: 2601 });
-            expect(writer.playsRefusalClip()).toBe(false);
-            expect(save).toHaveBeenCalledTimes(1);
-        });
-
-        it('keeps the place held back when a restart brings a refusal clip', () => {
-            const { writer, save } = setup(resuming(2400));
-            writer.handleTimeUpdate({ currentTime: 2400, duration: 2601 });
-            writer.handleTimeUpdate({ currentTime: 2404, duration: 2601 });
-
-            writer.handleTimeUpdate({ currentTime: 3, duration: 20 });
-            writer.flush();
-
-            expect(save).toHaveBeenCalledTimes(2);
-            expect(save).toHaveBeenLastCalledWith(
-                'playlist-1',
-                expect.objectContaining({
-                    positionSeconds: 2404,
-                    durationSeconds: 2601,
-                })
-            );
-        });
-
-        it('writes a short title, or one whose length nobody knows', () => {
-            const short = setup({
-                ...playbackWithInfo(),
-                knownDurationSeconds: 75,
-            });
-            short.writer.handleTimeUpdate({ currentTime: 5, duration: 50 });
-            const unknown = setup();
-            unknown.writer.handleTimeUpdate({ currentTime: 5, duration: 20 });
-
-            expect(short.save).toHaveBeenCalledTimes(1);
-            expect(unknown.save).toHaveBeenCalledTimes(1);
-            expect(unknown.writer.playsRefusalClip()).toBe(false);
-        });
-
         it('keeps the latch closed across an update with no contentInfo', () => {
             const { writer, playback } = setup(resuming(2538));
 

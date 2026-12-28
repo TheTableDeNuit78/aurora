@@ -11,6 +11,7 @@ import {
     type XtreamOpenCatalog,
 } from '@iptvnator/services';
 import type { Playlist } from '@iptvnator/shared/interfaces';
+import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import {
     XtreamApiService,
@@ -67,7 +68,7 @@ export interface FakeIndexedDb {
 }
 
 const later = (run: () => void) => setTimeout(run, 0);
-const copy = (value: unknown): unknown =>
+export const copy = (value: unknown): unknown =>
     value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 
 /**
@@ -190,12 +191,15 @@ export function loadCatalogPage({
     store,
     gate,
     frenchOnly,
+    playlists,
 }: {
     readonly apiService: CatalogApiMock;
     readonly account: () => Partial<Playlist> | undefined;
     readonly store: PwaCatalogStore;
     readonly gate?: () => Promise<void>;
     readonly frenchOnly?: WritableSignal<boolean>;
+    /** All his accounts, for what looks in each. */
+    readonly playlists?: readonly Partial<Playlist>[];
 }): { dataSource: PwaXtreamDataSource; http: HttpTestingController } {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -219,6 +223,14 @@ export function loadCatalogPage({
                       {
                           provide: SettingsStore,
                           useValue: { showFrenchContentOnly: frenchOnly },
+                      },
+                  ]
+                : []),
+            ...(playlists
+                ? [
+                      {
+                          provide: Store,
+                          useValue: { select: () => of(playlists) },
                       },
                   ]
                 : []),

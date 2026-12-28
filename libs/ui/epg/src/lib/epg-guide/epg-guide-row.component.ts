@@ -5,6 +5,7 @@ import {
     Component,
     computed,
     ElementRef,
+    inject,
     input,
     linkedSignal,
     output,
@@ -13,6 +14,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NetworkAbsences } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { channelInitials } from '@iptvnator/shared/m3u-utils';
 import { LogoLoadedDirective } from '@iptvnator/pipes';
@@ -124,16 +126,15 @@ export class EpgGuideRowComponent {
      */
     readonly focusRequested = output<number | null>();
 
+    private readonly absences = inject(NetworkAbsences);
     /**
      * The address whose picture did not load. Kept by address, not as a
      * flag: a row given another channel shows its logo again, with nothing
-     * to reset. A guide opened again asks for it once more, as a new one.
+     * to reset. A guide opened again asks for it once more, as a new one; so
+     * does a missing network, back.
      */
-    private readonly failedLogo = linkedSignal<
-        boolean | undefined,
-        string | null
-    >({
-        source: () => this.shown()?.(),
+    private readonly failedLogo = linkedSignal<string, string | null>({
+        source: () => `${this.absences.rounds()} ${this.shown()?.()}`,
         computation: () => null,
     });
     /** The channel's logo; none if it failed to load: then its letters. */

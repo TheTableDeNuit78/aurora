@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds de la grande image de Films (measure-vitrine.cjs ; la fenêtre 6 seule écrit ce fichier). « sauts » : combien de fois la rangée des vignettes change de place une fois montrée ; « posee » : du clic à sa place pour de bon, en ms ; « refaites » : 1 si la grande image est détruite puis refaite ; « sansImage » : le temps sans elle, en ms. Jugés par run-speed-locks.sh, partie « vitrine » ; aucun glob ceilings-*.json ne le prend. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds de la grande image de Films (measure-vitrine.cjs ; la fenêtre 6 seule écrit ce fichier). « sauts » : combien de fois la rangée des vignettes change de place une fois montrée ; « posee » : du clic à sa place pour de bon, en ms ; « ecartImages » : de la première petite image dessinée à la dernière, en ms ; « refaites » : 1 si la grande image est détruite puis refaite ; « sansImage » : le temps sans elle, en ms. Jugés par run-speed-locks.sh, partie « vitrine » ; aucun glob ceilings-*.json ne le prend. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
     "temoin": {
         "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que la grande image ne touche pas",
         "ecran": "reglages-page",
@@ -32,6 +32,18 @@
             "commit": "5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6 (c7298810c6)",
             "mesure_du": "l'exe 73f97395e du 26 déc. 2026, 02:14 (1226-0213) : avec les animations 139 (129–175), sans 752 (694–755) ; l'exe edfa57931, sans la correction : 353 (353–353) et 1119 (1119–1119)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Films ouvert juste après le démarrage : de la première petite image dessinée à la dernière",
+            "ligne": 1,
+            "ecran": "vitrine-depart",
+            "tour": 1,
+            "mesure": "ecartImages",
+            "normalMax": 20,
+            "seulAvecAnimations": true,
+            "commit": "5-FILMS-5E-VIGNETTE-APRES-LES-AUTRES-F6 (aba2e8b7e0)",
+            "mesure_du": "l'exe ab2642833 du 26 déc. 2026, 18:01 (20261226-1801) : avec les animations 0 (0–0) ; l'exe bf08377ff, sans la correction, à 18:08 (20261226-1808) : 114 (68–119)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Sans animations, le clic part avant que l'app ait préparé la vitrine : ses images y suivent les réponses de TMDB (214 ms, 0 à 242, le même jour), normalMax seul le juge"
         },
         {
             "nom": "Films, une catégorie ouverte depuis « Tout », tour 1 : la grande image détruite puis refaite (1 : oui)",

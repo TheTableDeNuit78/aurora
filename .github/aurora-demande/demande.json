@@ -1,46 +1,151 @@
 {
- "source": "c5ec9bc1e26989483cb9167c2e6fda2ac9523ba5",
+ "source": "662bc526651d0b530cc6ceda72a758a0809a7ab3",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "fausses.cjs"
  ],
- "base": "54412d81331df514ef8cdfe9437140ee1ea7649b",
+ "base": "de9a87d5d983b078f98803c96b43e0f604eb6033",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-cause-2-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png",
-    "sonde-profil-vitrine.png",
-    "sonde-profil-20.png",
-    "sonde-profil-300.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-cause-2-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png",
-    "sonde-profil-vitrine.png",
-    "sonde-profil-20.png",
-    "sonde-profil-300.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "tunnel-1",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "starts nothing without a network, and asks nobody",
+    "dit": "le PC attend aussi"
+   },
+   {
+    "id": "tunnel-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "tries nothing until the network is back, then asks as after its own stop",
+    "dit": "le téléphone n’attend plus"
+   },
+   {
+    "id": "tunnel-3",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "hidden or left meanwhile, it does not take back a place it has not",
+    "dit": "l’app cachée ne lâche pas la question"
+   },
+   {
+    "id": "tunnel-4",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "hidden or left meanwhile, it does not take back a place it has not",
+    "dit": "une autre chaîne ne lâche pas la question"
+   },
+   {
+    "id": "tunnel-5",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "cut again long before the network goes, somebody may hold its place",
+    "dit": "les 5 s ôtées : toujours le réseau"
+   },
+   {
+    "id": "tunnel-6",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "cut again as the network goes, its place was nobody else’s",
+    "dit": "les 5 s ôtées : jamais le réseau"
+   },
+   {
+    "id": "tunnel-7",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "sees the network back when Chromium does not say so",
+    "dit": "la relecture de 2 s ôtée"
+   },
+   {
+    "id": "tunnel-8",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "tries nothing until the network is back, then asks as after its own stop",
+    "dit": "la place pas dite rendue"
+   },
+   {
+    "id": "tunnel-9",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "sees the network back when Chromium does not say so",
+    "dit": "l’écran ne dit rien"
+   },
+   {
+    "id": "tunnel-10",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "tries nothing until the network is back, then asks as after its own stop",
+    "dit": "l’écran dit « coupée », pas « pas de connexion »"
+   },
+   {
+    "id": "tunnel-11",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "tries nothing until the network is back, then asks as after its own stop",
+    "dit": "« online » pas écouté"
+   },
+   {
+    "id": "tunnel-12",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "hidden or left meanwhile, it does not take back a place it has not",
+    "dit": "cachée pendant l’attente : la question part quand même"
+   },
+   {
+    "id": "tunnel-13",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "hidden or left meanwhile, it does not take back a place it has not",
+    "dit": "cachée pendant la question : la place reprise"
+   }
+  ],
+  "formes": [
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts"
+  ]
  }
 }

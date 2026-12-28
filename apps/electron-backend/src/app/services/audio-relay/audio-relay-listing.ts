@@ -2,10 +2,7 @@ import type {
     AudioRelayAudioTrack,
     AudioRelaySubtitleTrack,
 } from '@iptvnator/shared/interfaces';
-import {
-    type AudioRelaySource,
-    buildAudioRelayProbeArgs,
-} from './audio-relay-args';
+import { buildAudioRelayProbeArgs, isRawTs } from './audio-relay-args';
 import {
     type AudioRelayVerdict,
     type AudioRelayVideoSize,
@@ -14,6 +11,7 @@ import {
     parseAudioRelayDuration,
     parseAudioRelayProbe,
 } from './audio-relay-probe';
+import type { RelayRead } from './audio-relay-source';
 import { listedSubtitles } from './audio-relay-subtitles';
 import { listedAudioTracks } from './audio-relay-track-listing';
 import type { RelayProcess, SpawnRelayProcess } from './audio-relay.server';
@@ -58,7 +56,7 @@ export interface RelayLister {
  */
 export function listRelaySource(
     lister: RelayLister,
-    source: AudioRelaySource
+    { source, refused }: RelayRead
 ): Promise<AudioRelayInspection> {
     const binary = lister.binary();
     if (!binary) {
@@ -73,10 +71,13 @@ export function listRelaySource(
             clearTimeout(timer);
             const read = verdict !== 'unknown';
             const probe = read ? parseAudioRelayProbe(stderr) : null;
+            // A raw `.ts` says its length by its last seconds alone: refused
+            // them, ffmpeg makes one up of what it read (6 s for 60).
+            const sized = read && !(isRawTs(source.url) && refused?.());
             resolve({
                 verdict,
-                durationSeconds: read ? parseAudioRelayDuration(stderr) : null,
-                bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
+                durationSeconds: sized ? parseAudioRelayDuration(stderr) : null,
+                bitRateKbps: sized ? parseAudioRelayBitRate(stderr) : null,
                 video: probe?.video ?? null,
                 ...(probe?.videoSize ? { videoSize: probe.videoSize } : {}),
                 ...(read && lister.filmSubtitles
