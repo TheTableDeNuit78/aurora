@@ -1617,6 +1617,8 @@
             "PROBE_OK": "available",
             "PROBE_FAIL": "unavailable",
             "PROBE_CHECKING": "checking",
+            "PROBE_PLACE_TAKEN": "account in use",
+            "PROBE_PLACE_TAKEN_TITLE": "Not checked: this account is in use, or its place is not free yet. Try again later.",
             "AUTO_FAILOVER": "Auto-switch on error",
             "PLAYING_FROM": "Playing from:",
             "SWITCH_AUDIO_WARNING": "the dub may differ",
