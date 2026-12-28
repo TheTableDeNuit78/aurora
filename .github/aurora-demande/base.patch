@@ -1,841 +1,215 @@
-diff --git a/apps/electron-backend-e2e/src/vod-multi-source.e2e.ts b/apps/electron-backend-e2e/src/vod-multi-source.e2e.ts
-index b560ee291..95cdc6683 100644
---- a/apps/electron-backend-e2e/src/vod-multi-source.e2e.ts
-+++ b/apps/electron-backend-e2e/src/vod-multi-source.e2e.ts
-@@ -6,7 +6,6 @@ import {
-     expect,
-     launchElectronApp,
-     resetMockServers,
--    saveSettings,
-     test,
-     waitForXtreamWorkspaceReady,
- } from './electron-test-fixtures';
-@@ -15,7 +14,7 @@ import {
-     getXtreamTitle,
-     pickDistinctTitles,
- } from './portal-mock-fixtures';
--import { navigateWithinWorkspace } from './workspace-route.e2e-support';
-+import { expectTextContrast } from './theme-contrast';
- 
- /**
-  * `multisrc1` and `multisrc2` are two distinct credential pairs that share one
-@@ -114,40 +113,32 @@ test.describe('VOD multi-source', () => {
-                 rows.filter({ hasText: 'Multi Source B' })
-             ).toHaveCount(1);
- 
--            // The picture of the case, in French, on accounts in use.
--            const page = app.mainWindow;
--            const { pathname } = new URL(page.url());
--            const sheet = pathname.slice(pathname.lastIndexOf('/workspace'));
--            await page.keyboard.press('Escape');
--            await navigateWithinWorkspace(page, '/workspace/settings/general');
--            await page.getByTestId('select-language').click();
--            await page.getByTestId('fr').click();
--            await saveSettings(page);
--            await navigateWithinWorkspace(page, sheet);
--            await expect(more).toBeVisible({ timeout: 20000 });
--            await more.click();
--            await sourcesRow.click();
--            await expect(rows).toHaveCount(2);
--            // The « saved » message must not sit on the picture.
--            await expect(
--                page.locator('.mat-mdc-snack-bar-container')
--            ).toHaveCount(0, { timeout: 15000 });
--            await page.locator('.sources-menu__check-all').click();
--            const other = rows.filter({ hasText: 'Multi Source A' });
--            await expect(other).toContainText(/disponible|compte occupé/, {
--                timeout: 20000,
--            });
--            await expect(rows.filter({ hasText: 'vérification' })).toHaveCount(
--                0,
--                { timeout: 20000 }
-+            // The sources are wider than the menu they replace: the panel is
-+            // placed again, whole inside the window.
-+            const panel = app.mainWindow.locator(
-+                '[data-test-id="vod-more-menu"]'
-             );
--            await page.mouse.move(1, 1);
--            await page.locator('[data-test-id="vod-more-menu"]').screenshot({
--                path: test.info().outputPath('versions-compte-occupe.png'),
--            });
--            await expect(other).toContainText(/pas vérifiée\s: compte occupé/, {
--                timeout: 2000,
--            });
-+            const box = await panel.boundingBox();
-+            const width = await app.mainWindow.evaluate(() => innerWidth);
-+            expect(box?.x).toBeGreaterThanOrEqual(12);
-+            expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
-+                width
-+            );
-+
-+            await app.mainWindow.keyboard.press('Escape');
-+            await expect(panel).toHaveCount(0);
-+            await app.mainWindow.locator('.play-btn').first().click();
-+            const trigger = app.mainWindow.locator(
-+                'app-portal-inline-player .sources-chip'
-+            );
-+            await expect(trigger).toBeVisible();
-+            await trigger.click();
-+            await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-+            await expect(trigger).toHaveCSS('border-top-left-radius', '10px');
-+            await expectTextContrast(trigger.locator('.sources-chip__label'));
-+            await expectTextContrast(trigger.locator('.sources-chip__count'));
-+            await app.mainWindow.keyboard.press('Escape');
-+            await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-         } finally {
-             await closeElectronApp(app);
-         }
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index b476a1a65..a5d78c64d 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -1617,7 +1617,6 @@
-             "PROBE_OK": "available",
-             "PROBE_FAIL": "unavailable",
-             "PROBE_CHECKING": "checking",
--            "PROBE_PLACE_TAKEN": "not checked: account in use",
-             "AUTO_FAILOVER": "Auto-switch on error",
-             "PLAYING_FROM": "Playing from:",
-             "SWITCH_AUDIO_WARNING": "the dub may differ",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index dd614779f..d78096bb6 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -1617,7 +1617,6 @@
-             "PROBE_OK": "disponible",
-             "PROBE_FAIL": "indisponible",
-             "PROBE_CHECKING": "vérification",
--            "PROBE_PLACE_TAKEN": "pas vérifiée : compte occupé",
-             "AUTO_FAILOVER": "Bascule automatique en cas d'erreur",
-             "PLAYING_FROM": "Lecture depuis :",
-             "SWITCH_AUDIO_WARNING": "le doublage peut être différent",
-diff --git a/apps/xtream-mock-server/src/app/server.ts b/apps/xtream-mock-server/src/app/server.ts
-index 25695c7c6..3b80f73dc 100644
---- a/apps/xtream-mock-server/src/app/server.ts
-+++ b/apps/xtream-mock-server/src/app/server.ts
-@@ -299,14 +299,6 @@ function installStreamRoutes(
-             response.status(410).json({ error: 'performance-media-disabled' });
-             return;
-         }
--        // Refuses the question (HEAD), serves the film (GET).
--        if (String(request.params['username']).startsWith('multisrc')) {
--            response
--                .status(request.method === 'HEAD' ? 405 : 206)
--                .type('video/x-matroska')
--                .send(Buffer.alloc(4096));
--            return;
--        }
-         const fixture = downloadStreamFixtureOf(request);
-         if (fixture === 'muted-titles') {
-             answerMuted(request, response);
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-others.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-others.service.ts
-index 1a4075282..ab12b0f63 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/account-others.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/account-others.service.ts
-@@ -88,7 +88,7 @@ export class AccountOthersService {
-      * place he took back meanwhile (« Lancer quand même ») goes with the
-      * doubt: when they come back they cut his film, and are seen again.
-      */
--    his(account: StreamAccount): string[] {
-+    private his(account: StreamAccount): string[] {
-         const nowMs = Date.now();
-         return [
-             ...this.streams.placesHeld(),
-@@ -112,7 +112,7 @@ export class AccountOthersService {
- }
- 
- /** The places it counts; `null`: not said, which reads as zero elsewhere. */
--export function counted(userInfo: AccountAnswer): number | null {
-+function counted(userInfo: AccountAnswer): number | null {
-     const said = String(userInfo?.active_cons ?? '').trim();
-     return /^\d+$/.test(said) ? Number(said) : null;
- }
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts
-index 57d38dbf4..205d51d2d 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts
-@@ -1,7 +1,7 @@
- import { signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
--import { DownloadsService, StreamProbeService } from '@iptvnator/services';
-+import { DownloadsService } from '@iptvnator/services';
- import {
-     DownloadsJustEndedService,
-     OTHERS_SEEN_KEY,
-@@ -10,7 +10,6 @@ import {
-     SeenThisEveningService,
- } from '@iptvnator/ui/playback';
- import { DOUBT_ASKED_AGAIN_MS } from './account-others.service';
--import { FreePlaceService } from './free-place.service';
- import {
-     OTHERS_SEEN_DOUBTS_KEY,
-     OthersSeenService,
-@@ -56,14 +55,7 @@ describe('PlaceAfterCutService', () => {
-                 {
-                     provide: PlayingStreamsService,
-                     useValue: {
--                        // As the real one: what a probe opened too.
--                        stoppedWithin: (withinMs: number, nowMs: number) => [
--                            ...stopped,
--                            ...TestBed.inject(StreamProbeService).openedWithin(
--                                withinMs,
--                                nowMs
--                            ),
--                        ],
-+                        stoppedWithin: () => stopped,
-                         placesHeld: () => held,
-                         losses: { within: () => losses, mayCount: () => true },
-                     },
-@@ -393,134 +385,4 @@ describe('PlaceAfterCutService', () => {
-         await expect(ask({}, url)).resolves.toBe('unknown');
-         expect(getAccountInfo).not.toHaveBeenCalled();
-     });
--
--    // DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1: « Vérifier » and
--    // « Disponibles », on a provider of one place whose server refuses the
--    // question that opens nothing (HEAD).
--    describe('FreePlaceService: a version opened to be checked', () => {
--        const version = (n: number) =>
--            `http://x.example:8080/movie/u/p%40ss/${n}.mkv`;
--        const TAKEN = { status: 'unknown', placeTaken: true };
--        const host = window as unknown as { electron?: unknown };
--        /** The films opened (GET), and the most open at once. */
--        let opened: string[];
--        let most: number;
--        /** What the provider counts on the account; the films it lacks. */
--        let active: unknown;
--        let missing: string[];
--
--        beforeEach(() => {
--            opened = [];
--            most = 0;
--            active = '0';
--            missing = [];
--            let open = 0;
--            getAccountInfo.mockImplementation(async () => ({
--                user_info: { active_cons: active, max_connections: '1' },
--            }));
--            host.electron = {
--                probeStreamUrl: async (url: string, method: string) => {
--                    if (method === 'HEAD') return { status: 405, url };
--                    opened.push(url);
--                    most = Math.max(most, ++open);
--                    await new Promise((resolve) => setTimeout(resolve, 5));
--                    open--;
--                    return { status: missing.includes(url) ? 404 : 206, url };
--                },
--            };
--        });
--
--        afterEach(() => {
--            delete host.electron;
--        });
--
--        const check = (streamUrl: string) =>
--            TestBed.inject(StreamProbeService).probe(
--                streamUrl,
--                'HEAD',
--                undefined,
--                undefined,
--                TestBed.inject(FreePlaceService).whenFree({ streamUrl })
--            );
--
--        it('opens it on a free account, and one only of four asked at once', async () => {
--            const answers = await Promise.all(
--                [1, 2, 3, 4].map(version).map(check)
--            );
--            expect(opened).toEqual([version(1)]);
--            expect(answers[0]).toEqual(
--                expect.objectContaining({ status: 'ok' })
--            );
--            // Its place is not given back yet, though the provider says zero.
--            expect(answers.slice(1)).toEqual([TAKEN, TAKEN, TAKEN]);
--        });
--
--        it('opens the next one after a film that did not open, never beside it', async () => {
--            missing = [version(1), version(2)];
--            const answers = await Promise.all(
--                [1, 2, 3].map(version).map(check)
--            );
--            expect(opened).toEqual([version(1), version(2), version(3)]);
--            expect(most).toBe(1);
--            expect(answers.map(({ status }) => status)).toEqual([
--                'fail',
--                'fail',
--                'ok',
--            ]);
--        });
--
--        it.each<[string, () => void]>([
--            ['a film plays here', () => (held = [FILM])],
--            ['a film was just closed', () => (stopped = [FILM])],
--            [
--                'a download runs',
--                () => downloads.set([{ status: 'downloading', url: FILM }]),
--            ],
--            ['a download just ended', () => (ended = [FILM])],
--            ['his phone reads', () => (phoneReads = [FILM])],
--            ['his phone just stopped', () => (elsewhere = [FILM])],
--            [
--                'his PC reads, seen from his phone',
--                () =>
--                    refreshElsewhereStops.mockImplementation(async () => {
--                        pcReads = [FILM];
--                    }),
--            ],
--            ['somebody else is on it', () => (active = '1')],
--            [
--                'he starts a film while the provider answers',
--                () =>
--                    getAccountInfo.mockImplementation(async () => {
--                        held = [FILM];
--                        return { user_info: { active_cons: '0' } };
--                    }),
--            ],
--        ])('never opens it when %s: « account in use »', async (_, given) => {
--            given();
--            await expect(check(version(1))).resolves.toEqual(TAKEN);
--            expect(opened).toEqual([]);
--        });
--
--        it('never opens it on an account that does not answer: only « not checked »', async () => {
--            getAccountInfo.mockRejectedValue(new Error('down'));
--            await expect(check(version(1))).resolves.toEqual({
--                status: 'unknown',
--            });
--            expect(opened).toEqual([]);
--        });
--
--        it('still opens it when nothing says the place is in use', async () => {
--            // Another account's film; a panel that never counts its places.
--            held = [ANOTHER_ACCOUNT];
--            active = undefined;
--            await check(version(1));
--            expect(opened).toEqual([version(1)]);
--
--            // A film served outside its account: no place, nobody asked.
--            getAccountInfo.mockClear();
--            await check('https://cdn.example/films/42.mkv');
--            expect(opened).toHaveLength(2);
--            expect(getAccountInfo).not.toHaveBeenCalled();
--        });
--    });
- });
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts
-index 927eb5b56..2fa2e08b6 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts
-@@ -19,7 +19,6 @@ import {
-     CURRENT_A_ID,
-     MOVIE_A,
-     MOVIE_B,
--    FREE_PLACE_STUB,
-     PROBE_OK,
-     createDeferred,
-     resolveWith,
-@@ -96,7 +95,6 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
-                 { provide: VodSourceResolverService, useValue: resolver },
-                 { provide: VodSourcePinService, useValue: pins },
-                 { provide: StreamProbeService, useValue: probes },
--                FREE_PLACE_STUB,
-                 { provide: SettingsStore, useValue: { vodAutoFailover } },
-             ],
+diff --git a/libs/services/src/lib/xtream-daily-refresh.service.spec.ts b/libs/services/src/lib/xtream-daily-refresh.service.spec.ts
+index af410f47f..083d336b0 100644
+--- a/libs/services/src/lib/xtream-daily-refresh.service.spec.ts
++++ b/libs/services/src/lib/xtream-daily-refresh.service.spec.ts
+@@ -486,48 +486,23 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
+             expect(catalog.updatePlaylist).toHaveBeenCalledTimes(1);
          });
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts
-index 526d82ed4..0f963e802 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts
-@@ -9,7 +9,6 @@ import {
-     StreamProbeService,
-     VodSourcePinService,
- } from '@iptvnator/services';
--import { FreePlaceService } from '../account-full/free-place.service';
- import { VodMultiSourceHostService } from './vod-multi-source-host.service';
- /**
-  * Shared fixtures for the multi-source host specs, extracted so the
-@@ -53,12 +52,6 @@ export const API_LANG_ENG: VodSourceField = {
- };
- export const PROBE_OK = { status: 'ok', httpStatus: 200, latencyMs: 42 };
  
--/** The real one asks the account its places: no host spec opens a film. */
--export const FREE_PLACE_STUB = {
--    provide: FreePlaceService,
--    useValue: { whenFree: () => undefined },
--};
--
- export type DiscoveryResult = {
-     sources: VodSourceCandidate[];
-     matchKind: string;
-@@ -175,7 +168,6 @@ export function setupVodMultiSourceHost() {
-                     { provide: VodSourceResolverService, useValue: resolver },
-                     { provide: VodSourcePinService, useValue: pins },
-                     { provide: StreamProbeService, useValue: probes },
--                    FREE_PLACE_STUB,
-                     { provide: SettingsStore, useValue: { vodAutoFailover } },
+-        it('« Actualiser » meanwhile runs and reloads at once, even with nothing new, and only once (Hugo #3070); a wait that fails reloads all the same; nothing changed, nothing waits', async () => {
+-            let over: () => void = () => undefined;
++        it('« Actualiser » meanwhile runs and reloads at once; a wait that fails reloads all the same; nothing changed, nothing waits', async () => {
+             let fail: (error: Error) => void = () => undefined;
+             const waitBeforeReload = () =>
+-                new Promise<void>((resolve, reject) => {
+-                    over = resolve;
++                new Promise<void>((_resolve, reject) => {
+                     fail = reject;
+                 });
+-            const added: XtreamCatalogUpdateOutcome = {
++            answer({
+                 types: [
+                     { type: 'movie', downloaded: true, ...unchanged, added: 1 },
                  ],
+-            };
+-            const same: XtreamCatalogUpdateOutcome = {
+-                types: [{ type: 'movie', downloaded: true, ...unchanged }],
+-            };
+-            answer(added);
++            });
+             await service.updateAccount(account, { waitBeforeReload });
+             await flush();
+             expect(catalog.reloadCategories).not.toHaveBeenCalled();
+ 
+-            // Hugo's « Actualiser » while the film plays: the database already
+-            // holds the new titles, the screen does not. « Est à jour » is
+-            // said over lists read again.
+-            answer(same);
+-            await expect(service.updateAccount(account)).resolves.toEqual(
+-                expect.objectContaining({ status: 'done', changed: false })
+-            );
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+-            expect(service.changed()?.playlistId).toBe('p');
+-
+-            // Told once: neither the end of the film nor a second click
+-            // reads them again.
+-            over();
+-            await flush();
+-            await service.updateAccount(account);
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+-
+-            // Another film, and a click that finds titles changed: never
+-            // « busy », and its lists read again at once, only once too.
+-            answer(added);
+-            await service.updateAccount(account, { waitBeforeReload });
++            // Hugo's « Actualiser » while the film plays: never « busy »,
++            // and its lists read again at once.
+             answer({
+                 types: [
+                     {
+@@ -541,22 +516,16 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
+             await expect(service.updateAccount(account)).resolves.toEqual(
+                 expect.objectContaining({ status: 'done', changed: true })
+             );
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
+-            await flush();
+-            over();
+-            await flush();
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
++            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+ 
+-            answer(added);
+-            await service.updateAccount(account, { waitBeforeReload });
+-            await flush();
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
+             fail(new Error('the wait failed'));
+             await flush();
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(3);
++            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
+ 
+             // Read in full, nothing changed: the day alone, told at once.
+-            answer(same);
++            answer({
++                types: [{ type: 'movie', downloaded: true, ...unchanged }],
++            });
+             const never = jest.fn(() => new Promise<void>(() => undefined));
+             const quiet = await service.updateAccount(account, {
+                 waitBeforeReload: never,
+@@ -566,43 +535,6 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
+             expect(catalog.updatePlaylist).toHaveBeenLastCalledWith({
+                 updateDate: (quiet as { updateDate: number }).updateDate,
              });
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts
-index 6433af384..9964a3873 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts
-@@ -10,7 +10,6 @@ import {
-     VodSourcePinService,
- } from '@iptvnator/services';
- import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
--import { FreePlaceService } from '../account-full/free-place.service';
- import { VodMultiSourceHostService } from './vod-multi-source-host.service';
- import type { VodMultiSourceMovie } from './vod-multi-source-identity';
- 
-@@ -48,7 +47,6 @@ describe('VodMultiSourceHostService', () => {
-     const resolver = { resolve: jest.fn() };
-     const pins = { get: jest.fn(), set: jest.fn(), clear: jest.fn() };
-     const probes = { probe: jest.fn() };
--    const places = { whenFree: jest.fn() };
- 
-     async function loadMovie(
-         sources: VodSourceCandidate[],
-@@ -103,7 +101,6 @@ describe('VodMultiSourceHostService', () => {
-         pins.set.mockResolvedValue(true);
-         pins.clear.mockResolvedValue(true);
-         probes.probe.mockResolvedValue(PROBE_OK);
--        places.whenFree.mockImplementation(({ streamUrl }) => streamUrl);
- 
-         TestBed.configureTestingModule({
-             providers: [
-@@ -112,7 +109,6 @@ describe('VodMultiSourceHostService', () => {
-                 { provide: VodSourceResolverService, useValue: resolver },
-                 { provide: VodSourcePinService, useValue: pins },
-                 { provide: StreamProbeService, useValue: probes },
--                { provide: FreePlaceService, useValue: places },
-                 { provide: SettingsStore, useValue: { vodAutoFailover } },
-             ],
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(3);
+-        });
+-
+-        it('an update stopped by an error, a first catalog perhaps written: the next one reads the lists again, even with nothing new, and only once (Hugo #3070)', async () => {
+-            const refused = () =>
+-                bridge.xtreamUpdateCatalog.mockRejectedValueOnce(
+-                    new Error('disk full')
+-                );
+-            answer({
+-                types: [{ type: 'movie', downloaded: true, ...unchanged }],
+-            });
+-            refused();
+-            await expect(service.updateAccount(account)).rejects.toThrow(
+-                'disk full'
+-            );
+-            expect(service.isUpdating('p')).toBe(false);
+-            expect(catalog.reloadCategories).not.toHaveBeenCalled();
+-
+-            await service.updateAccount(account);
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+-            await service.updateAccount(account);
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+-
+-            // The day's update after the error: once its film is over.
+-            refused();
+-            await expect(service.updateAccount(account)).rejects.toThrow();
+-            let over: () => void = () => undefined;
+-            await service.updateAccount(account, {
+-                waitBeforeReload: () =>
+-                    new Promise<void>((resolve) => {
+-                        over = resolve;
+-                    }),
+-            });
+-            await flush();
+-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+-            over();
+-            await flush();
+             expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
          });
-@@ -412,12 +408,7 @@ describe('VodMultiSourceHostService', () => {
-         expect(probes.probe).toHaveBeenCalledWith(
-             `http://${ALT_TWO.playlistId}/${ALT_TWO.contentId}.mkv`,
-             'HEAD',
--            expect.objectContaining({ userAgent: undefined }),
--            undefined,
--            // The guard of this very version: a server that refuses the check
--            // has the film opened only while its account is free
--            // (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
--            `http://${ALT_TWO.playlistId}/${ALT_TWO.contentId}.mkv`
-+            expect.objectContaining({ userAgent: undefined })
-         );
-         expect(rowFor(ALT_TWO.id)?.probe).toEqual(PROBE_OK);
-     });
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-index 8ad46d5e4..3bac01444 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-@@ -3,7 +3,6 @@ import {
-     effect,
-     inject,
-     Injectable,
--    Injector,
-     signal,
-     type Signal,
- } from '@angular/core';
-@@ -19,7 +18,6 @@ import {
-     StreamProbeService,
-     VodSourcePinService,
- } from '@iptvnator/services';
--import { FreePlaceService } from '../account-full/free-place.service';
- import {
-     vodMultiSourceMovieKey,
-     vodMultiSourceSessionKey,
-@@ -107,7 +105,6 @@ export class VodMultiSourceHostService {
-     private readonly resolver = inject(VodSourceResolverService);
-     private readonly pins = inject(VodSourcePinService);
-     private readonly probes = inject(StreamProbeService);
--    private readonly injector = inject(Injector);
-     private readonly probeCache = inject(VodSourceProbeCacheService);
-     private readonly settingsStore = inject(SettingsStore);
  
-@@ -505,8 +502,6 @@ export class VodMultiSourceHostService {
-                 controller: this.controller,
-                 resolver: this.resolver,
-                 probes: this.probes,
--                // Built at the first check: opening the sheet asks it nothing.
--                places: this.injector.get(FreePlaceService),
-                 isCurrent: (session) => session === this.sessionToken,
-                 session: this.sessionToken,
-                 publish: () => this.publish(),
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-probe.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-probe.ts
-index bf814298d..3ae8a78c5 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-probe.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-probe.ts
-@@ -4,7 +4,6 @@ import type {
- } from '@iptvnator/portal/shared/data-access';
- import type { StreamProbeService } from '@iptvnator/services';
- import type { VodSourceProbeResult } from '@iptvnator/shared/interfaces';
--import type { FreePlaceService } from '../account-full/free-place.service';
+diff --git a/libs/services/src/lib/xtream-daily-refresh.service.ts b/libs/services/src/lib/xtream-daily-refresh.service.ts
+index 5163be1e2..978cc5767 100644
+--- a/libs/services/src/lib/xtream-daily-refresh.service.ts
++++ b/libs/services/src/lib/xtream-daily-refresh.service.ts
+@@ -231,15 +231,6 @@ export class XtreamDailyRefreshService {
+     } | null>(null);
+     /** The last account whose catalog changed: open lists read it again. */
+     readonly changed = this.changedState.asReadonly();
+-    /**
+-     * The accounts whose catalog changed in the database while the screens
+-     * still show the lists from before: a reload waiting for the end of a
+-     * film (`tellOnceWaited`), or an update stopped by an error once a first
+-     * catalog was written. The next update reads their lists again, even when
+-     * it finds nothing new (Hugo #3070, 28 Dec 2026): « est à jour » was said
+-     * over the old list.
+-     */
+-    private readonly untold = new Set<string>();
  
- /**
-  * The on-demand availability check for a single row.
-@@ -18,8 +17,6 @@ export interface ProbeSourceDeps {
-     controller: VodMultiSourceController;
-     resolver: Pick<VodSourceResolverService, 'resolve'>;
-     probes: Pick<StreamProbeService, 'probe'>;
--    /** A server that refuses the check has the film opened only through it. */
--    places: Pick<FreePlaceService, 'whenFree'>;
-     session: number;
-     isCurrent: (session: number) => boolean;
-     publish: () => void;
-@@ -67,9 +64,7 @@ export async function probeSource(
-             userAgent: resolved.playback.userAgent,
-             referer: resolved.playback.referer,
-             origin: resolved.playback.origin,
--        },
--        undefined,
--        deps.places.whenFree(resolved.playback)
-+        }
-     );
-     deps.cacheResult?.(sourceId, result);
-     if (!isCurrent(session)) {
-diff --git a/libs/services/src/lib/stream-probe.service.spec.ts b/libs/services/src/lib/stream-probe.service.spec.ts
-index ee2c8ab1f..7e046c64e 100644
---- a/libs/services/src/lib/stream-probe.service.spec.ts
-+++ b/libs/services/src/lib/stream-probe.service.spec.ts
-@@ -1,6 +1,6 @@
- import { computed, Injector, runInInjectionContext } from '@angular/core';
- import type { StreamProbeHeaders } from '@iptvnator/shared/interfaces';
--import { StreamProbeService, type OpenWhenFree } from './stream-probe.service';
-+import { StreamProbeService } from './stream-probe.service';
- 
- type ProbeFn = jest.Mock<
-     Promise<{
-@@ -211,62 +211,6 @@ describe('StreamProbeService', () => {
-         }
-     );
- 
--    // DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1: the GET opens the film.
--    it.each([
--        ['taken', { status: 'unknown', placeTaken: true }],
--        ['unsaid', { status: 'unknown' }],
--    ] as const)(
--        'opens nothing after a refused HEAD when its account is « %s », and asks again next time',
--        async (refused, answer) => {
--            const url = 'http://x/movie/u/p/6.mp4';
--            const probe = jest.fn(
--                async (_: string, method?: 'GET' | 'HEAD') => ({
--                    status: method === 'GET' ? 206 : 403,
--                    url,
--                })
--            );
--            const service = withBridge(probe as unknown as ProbeFn);
--            const check = (whenFree: OpenWhenFree) =>
--                service.probe(url, 'HEAD', undefined, undefined, whenFree);
--            const gets = () =>
--                probe.mock.calls.filter(([, method]) => method === 'GET')
--                    .length;
--
--            await expect(check(async () => ({ refused }))).resolves.toEqual(
--                answer
--            );
--            expect(gets()).toBe(0);
--            expect(service.openedWithin(60_000, Date.now())).toEqual([]);
--            // Never the 403 of the question for the film's own answer.
--            expect(service.lastAnswer(url)).toBeNull();
--
--            // Free since: opened once, and known as opened by this app before
--            // the guard lets the next one of the account ask.
--            let known: string[] = [];
--            await expect(
--                check(async (open) => {
--                    const opened = await open();
--                    known = service.openedWithin(60_000, Date.now());
--                    return { answer: opened };
--                })
--            ).resolves.toEqual(expect.objectContaining({ status: 'ok' }));
--            expect(gets()).toBe(1);
--            expect(known).toEqual([url]);
--        }
--    );
--
--    it('never asks the guard when the server answers the HEAD', async () => {
--        const whenFree = jest.fn();
--        await withBridge(ok(200)).probe(
--            'http://x/y.mkv',
--            'HEAD',
--            undefined,
--            undefined,
--            whenFree
--        );
--        expect(whenFree).not.toHaveBeenCalled();
--    });
--
-     it('does not retry a status that names the resource, not the method', async () => {
-         // 404 is about this URL; retrying it with another verb proves nothing.
-         const probe = ok(404);
-diff --git a/libs/services/src/lib/stream-probe.service.ts b/libs/services/src/lib/stream-probe.service.ts
-index 3087dc174..33c21b61e 100644
---- a/libs/services/src/lib/stream-probe.service.ts
-+++ b/libs/services/src/lib/stream-probe.service.ts
-@@ -58,21 +58,6 @@ export interface StreamProbeAnswer {
-     readonly at: number;
- }
- 
--/**
-- * What {@link OpenWhenFree} gives back: the stream's answer, or why it was not
-- * opened — a place of its account is `taken`, or the account did not say.
-- */
--export type OpenedWhenFree<T> =
--    { readonly answer: T } | { readonly refused: 'taken' | 'unsaid' };
--
--/**
-- * Runs `open`, which opens a stream for a moment, only while its account has
-- * nothing else open (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
-- */
--export type OpenWhenFree = <T>(
--    open: () => Promise<T>
--) => Promise<OpenedWhenFree<T>>;
--
- /** The server part of an address (never its path: it holds the account). */
- function serverOf(url: string | undefined): string | null {
-     if (!url) return null;
-@@ -178,21 +163,18 @@ export class StreamProbeService {
-      * that requires them answers 401/403 without them, and a source that plays
-      * fine must never be reported as dead.
-      * @param options `detectEmptyBody` (C72 A) waits for the first byte.
--     * @param whenFree asked before the GET that follows a refused HEAD: it
--     * opens the stream, which takes a place of the account.
+     /**
+      * `period`: {@link XTREAM_DAILY_UPDATE_MS}, or
+@@ -270,8 +261,7 @@ export class XtreamDailyRefreshService {
+      * open lists and `changed`; the day's update hands it the end of a
+      * playback. The database, the open account's day and the result come at
+      * the same moment as without it, and the account is no longer « en cours »
+-     * meanwhile: « Actualiser » stays usable, and reloads at once, without it,
+-     * even with nothing new (`untold`).
++     * meanwhile: « Actualiser » stays usable, and reloads at once, without it.
       */
-     async probe(
-         url: string,
-         method: 'GET' | 'HEAD' = 'HEAD',
-         headers?: StreamProbeHeaders,
--        options?: StreamProbeOptions,
--        whenFree?: OpenWhenFree
-+        options?: StreamProbeOptions
-     ): Promise<VodSourceProbeResult> {
-         if (!this.isAvailable || !url) {
-             // Not "offline" — we are simply unable to find out.
-             return { status: 'unknown' };
+     async updateAccount(
+         playlist: PlaylistMeta,
+@@ -341,14 +331,13 @@ export class XtreamDailyRefreshService {
+                 updateDate = Date.now();
+                 await this.db.updateXtreamPlaylistDetails({ id, updateDate });
+             }
+-            const reload = changed || this.untold.has(id);
+-            if (reload || updateDate !== undefined) {
++            if (changed || updateDate !== undefined) {
+                 const update: XtreamAccountUpdated = {
+                     playlistId: id,
+-                    changed: reload,
++                    changed,
+                     ...(updateDate === undefined ? {} : { updateDate }),
+                 };
+-                if (reload && options.waitBeforeReload) {
++                if (changed && options.waitBeforeReload) {
+                     // The day now, as without the wait: the open account
+                     // takes it before the store does (R5-cache-vide).
+                     if (updateDate !== undefined)
+@@ -369,10 +358,6 @@ export class XtreamDailyRefreshService {
+                 shrunk,
+                 changed,
+             };
+-        } catch (error) {
+-            // A catalog may be written before what failed.
+-            this.untold.add(id);
+-            throw error;
+         } finally {
+             this.setUpdating(id, false);
          }
--        return this.askOnce(url, method, headers, options, undefined, whenFree);
-+        return this.askOnce(url, method, headers, options);
+@@ -475,7 +460,6 @@ export class XtreamDailyRefreshService {
+      */
+     private tell(update: XtreamAccountUpdated, dayTold = false): void {
+         if (update.changed) {
+-            this.untold.delete(update.playlistId);
+             this.changedState.set({
+                 playlistId: update.playlistId,
+                 at: Date.now(),
+@@ -499,15 +483,10 @@ export class XtreamDailyRefreshService {
+         wait: () => Promise<void>,
+         update: XtreamAccountUpdated
+     ): void {
+-        this.untold.add(update.playlistId);
+         void Promise.resolve()
+             .then(wait)
+             .catch(() => undefined)
+-            .then(() => {
+-                // A click told it meanwhile: not read a second time.
+-                if (!this.untold.has(update.playlistId)) return;
+-                this.tell(update, true);
+-            });
++            .then(() => this.tell(update, true));
      }
  
      /**
-@@ -220,8 +202,7 @@ export class StreamProbeService {
-         method: 'GET' | 'HEAD',
-         headers?: StreamProbeHeaders,
-         options?: StreamProbeOptions,
--        bridge?: HostedStreamProbeBridge,
--        whenFree?: OpenWhenFree
-+        bridge?: HostedStreamProbeBridge
-     ): Promise<VodSourceProbeResult> {
-         const key = this.cacheKey(url, method, headers, options);
-         const cached = this.peek(url, method, headers, options);
-@@ -238,8 +219,7 @@ export class StreamProbeService {
-             method,
-             headers,
-             options,
--            bridge,
--            whenFree
-+            bridge
-         ).finally(() => {
-             this.inFlight.delete(key);
-         });
-@@ -360,10 +340,11 @@ export class StreamProbeService {
-         method: 'GET' | 'HEAD',
-         headers?: StreamProbeHeaders,
-         options?: StreamProbeOptions,
--        bridge?: HostedStreamProbeBridge,
--        whenFree?: OpenWhenFree
-+        bridge?: HostedStreamProbeBridge
-     ): Promise<VodSourceProbeResult> {
-         let result: VodSourceProbeResult;
-+        // The method of the request that gave the answer (a HEAD may retry).
-+        let answeredBy = method;
-         // Without an option, the bridge is asked exactly as before.
-         const ask = (asked: 'GET' | 'HEAD') =>
-             // C510 B: the phone's probe, asked of its PC.
-@@ -372,36 +353,17 @@ export class StreamProbeService {
-                 : options?.detectEmptyBody === true
-                   ? window.electron.probeStreamUrl(url, asked, headers, options)
-                   : window.electron.probeStreamUrl(url, asked, headers);
--        // A GET the provider answered opened the stream (`openedWithin`):
--        // noted before the next one of its account may ask (`whenFree`).
--        const open = async () => {
--            const answer = await ask('GET');
--            if (toProbeStatus(answer.status) === 'ok') this.noteOpened(url);
--            return answer;
--        };
- 
-         try {
--            let response = await (method === 'GET' ? open() : ask(method));
-+            let response = await ask(method);
- 
-             // Plenty of stream servers reject HEAD outright yet serve the media
-             // happily over GET. Reporting those as unavailable would be a
-             // confident lie, so retry once with the ranged GET the main process
--            // already supports — which opens the film: never on an account
--            // that serves, when the caller asks it (`whenFree`).
-+            // already supports.
-             if (method === 'HEAD' && refusesHeadRequests(response.status)) {
--                const opened = whenFree
--                    ? await whenFree(open)
--                    : { answer: await open() };
--                if ('refused' in opened) {
--                    this.noteReach(url, 'answered');
--                    return {
--                        status: 'unknown',
--                        ...(opened.refused === 'taken'
--                            ? { placeTaken: true as const }
--                            : {}),
--                    };
--                }
--                response = opened.answer;
-+                answeredBy = 'GET';
-+                response = await ask('GET');
-             }
- 
-             result = {
-@@ -433,6 +395,11 @@ export class StreamProbeService {
-         if (result.unreachable || (result.httpStatus ?? 0) > 0)
-             this.noteAnswer(url, result);
- 
-+        // A GET the provider answered opened the stream (`openedWithin`).
-+        if (answeredBy === 'GET' && result.status === 'ok') {
-+            this.noteOpened(url);
-+        }
-+
-         // Only cache answers. An 'unknown' is a failure to measure, and
-         // caching it would keep a perfectly good source looking unverified
-         // for the whole TTL.
-diff --git a/libs/shared/interfaces/src/lib/vod-source.interface.ts b/libs/shared/interfaces/src/lib/vod-source.interface.ts
-index cf040a370..10dd6428b 100644
---- a/libs/shared/interfaces/src/lib/vod-source.interface.ts
-+++ b/libs/shared/interfaces/src/lib/vod-source.interface.ts
-@@ -266,12 +266,6 @@ export interface VodSourceProbeResult {
-      * (3R-PC-REPRENDRE-CONTENEUR-F5) — the provider is down, not the title.
-      */
-     unreachable?: true;
--    /**
--     * With « unknown » only: the server answers nothing without opening the
--     * film, and it was not opened — a place of its account is in use, or not
--     * given back yet (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
--     */
--    placeTaken?: true;
- }
- 
- /**
-diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.spec.ts b/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.spec.ts
-index 771cc54e1..00460a5af 100644
---- a/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.spec.ts
-+++ b/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.spec.ts
-@@ -101,18 +101,6 @@ describe('filterVodSources', () => {
-             left: ['ok', 'probing'],
-             unconfirmed: false,
-         });
--
--        // Not opened, its account in use: kept, beside the verified one too.
--        const taken = source({
--            id: 'taken',
--            probe: { status: 'unknown', placeTaken: true },
--        });
--        const yes = source({ id: 'ok', probe: { status: 'ok' } });
--        const filters = { ...EMPTY_VOD_SOURCE_FILTERS, availableOnly: true };
--        expect(filterVodSources([taken, yes], filters)).toEqual({
--            sources: [taken, yes],
--            unconfirmed: false,
--        });
-     });
- 
-     it('available keeps the copies no check could settle when none is verified, and says so', () => {
-diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts b/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts
-index cd9e11b50..e3c0e3fcf 100644
---- a/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts
-+++ b/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts
-@@ -108,9 +108,6 @@ export interface FilteredVodSources {
-  * cuts every check still plays its films — the copies without an answer stay
-  * too, flagged `unconfirmed`; only the ones a server refused go.
-  *
-- * A copy the app would not open to check, its account in use, always stays:
-- * its row says so, and hiding it would read as « it does not work ».
-- *
-  * Judged on what the other chips leave: a verified SD copy says nothing about
-  * the HD ones being looked for.
-  */
-@@ -130,7 +127,6 @@ export function filterVodSources(
-         ({ probe }) =>
-             probe.status === 'ok' ||
-             probe.status === 'probing' ||
--            probe.placeTaken === true ||
-             (noneVerified && probe.status !== 'fail')
-     );
-     return {
-diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-tags.ts b/libs/ui/components/src/lib/vod-sources/vod-source-tags.ts
-index 184754fa4..ea1b6705a 100644
---- a/libs/ui/components/src/lib/vod-sources/vod-source-tags.ts
-+++ b/libs/ui/components/src/lib/vod-sources/vod-source-tags.ts
-@@ -43,7 +43,6 @@ export const VOD_SOURCE_TAG_KEYS = {
-     probeOk: 'PORTALS.MULTI_SOURCE.PROBE_OK',
-     probeFail: 'PORTALS.MULTI_SOURCE.PROBE_FAIL',
-     probeChecking: 'PORTALS.MULTI_SOURCE.PROBE_CHECKING',
--    probePlaceTaken: 'PORTALS.MULTI_SOURCE.PROBE_PLACE_TAKEN',
-     matchByTitle: 'PORTALS.MULTI_SOURCE.MATCH_BY_TITLE',
- } as const;
- 
-@@ -88,12 +87,10 @@ function fieldTag(
- 
- /**
-  * `idle` and `unknown` both mean "not checked". Neither may ever be shown as
-- * offline, so both produce no probe tag and let the check chip take the slot —
-- * save a copy the app did not open to check, its account in use: it says why,
-- * next to the chip that asks again.
-+ * offline, so both produce no probe tag and let the check chip take the slot.
-  */
- function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
--    const { status, latencyMs, placeTaken } = source.probe;
-+    const { status, latencyMs } = source.probe;
- 
-     if (status === 'probing') {
-         return {
-@@ -124,14 +121,6 @@ function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
-         };
-     }
- 
--    if (placeTaken) {
--        return {
--            id: 'probe',
--            tone: 'warn',
--            labelKey: VOD_SOURCE_TAG_KEYS.probePlaceTaken,
--        };
--    }
--
-     return null;
- }
- 
-diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts
-index a82386f3d..1d0237cbb 100644
---- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts
-+++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts
-@@ -37,7 +37,6 @@ class FakeTranslateLoader implements TranslateLoader {
-                     PROBE_OK: 'available',
-                     PROBE_FAIL: 'unavailable',
-                     PROBE_CHECKING: 'checking',
--                    PROBE_PLACE_TAKEN: 'not checked: account in use',
-                     OPEN_SOURCES: 'Show alternative sources',
-                     CHECK_ALL: 'check all',
-                     FILTER_PLACEHOLDER: 'Filter by playlist',
-@@ -186,16 +185,6 @@ describe('VodSourcesMenuComponent', () => {
-         ).toBe(0);
-         expect(tagTexts().join(' | ')).not.toContain('unavailable');
-         expect(checkChip()).not.toBeNull();
--
--        // Not opened, its account in use: the row says why, and asks again.
--        render([
--            createSource({ probe: { status: 'unknown', placeTaken: true } }),
--        ]);
--        expect(
--            fixture.debugElement.queryAll(By.css('.source-tag--bad')).length
--        ).toBe(0);
--        expect(tagTexts()).toContain('not checked: account in use');
--        expect(checkChip()).not.toBeNull();
-     });
- 
-     it('renders a successful probe with its latency in seconds', () => {

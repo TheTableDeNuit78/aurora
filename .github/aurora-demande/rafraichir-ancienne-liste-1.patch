@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/xtream-daily-refresh.service.ts b/libs/services/src/lib/xtream-daily-refresh.service.ts
+index 5163be1e2..30f0d3435 100644
+--- a/libs/services/src/lib/xtream-daily-refresh.service.ts
++++ b/libs/services/src/lib/xtream-daily-refresh.service.ts
+@@ -341,7 +341,7 @@ export class XtreamDailyRefreshService {
+                 updateDate = Date.now();
+                 await this.db.updateXtreamPlaylistDetails({ id, updateDate });
+             }
+-            const reload = changed || this.untold.has(id);
++            const reload = changed;
+             if (reload || updateDate !== undefined) {
+                 const update: XtreamAccountUpdated = {
+                     playlistId: id,

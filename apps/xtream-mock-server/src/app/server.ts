@@ -299,14 +299,6 @@ function installStreamRoutes(
             response.status(410).json({ error: 'performance-media-disabled' });
             return;
         }
-        // Refuses the question (HEAD), serves the film (GET).
-        if (String(request.params['username']).startsWith('multisrc')) {
-            response
-                .status(request.method === 'HEAD' ? 405 : 206)
-                .type('video/x-matroska')
-                .send(Buffer.alloc(4096));
-            return;
-        }
         const fixture = downloadStreamFixtureOf(request);
         if (fixture === 'muted-titles') {
             answerMuted(request, response);

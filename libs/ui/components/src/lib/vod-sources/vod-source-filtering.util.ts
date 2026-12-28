@@ -108,9 +108,6 @@ export interface FilteredVodSources {
  * cuts every check still plays its films — the copies without an answer stay
  * too, flagged `unconfirmed`; only the ones a server refused go.
  *
- * A copy the app would not open to check, its account in use, always stays:
- * its row says so, and hiding it would read as « it does not work ».
- *
  * Judged on what the other chips leave: a verified SD copy says nothing about
  * the HD ones being looked for.
  */
@@ -130,7 +127,6 @@ export function filterVodSources(
         ({ probe }) =>
             probe.status === 'ok' ||
             probe.status === 'probing' ||
-            probe.placeTaken === true ||
             (noneVerified && probe.status !== 'fail')
     );
     return {
