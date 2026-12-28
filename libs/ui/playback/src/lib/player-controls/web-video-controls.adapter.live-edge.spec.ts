@@ -210,7 +210,12 @@ describe('WebVideoControlsAdapter — going back on a live channel (idea 43)', (
         ['a slower channel keeps its speed', true, false, 0.5, 0.5],
         ['a film that waits keeps its speed', false, false, 1.5, 1.5],
     ])('%s', (_what, isLive, seeking, speed, after) => {
-        const video = createLiveVideo({ currentTime: 100, paused: false });
+        const video = createLiveVideo({
+            currentTime: 100,
+            paused: false,
+            // Those that keep their speed keep it nearly dry too.
+            buffered: speed === after ? ranges([0, 100.4]) : ranges(),
+        });
         Object.defineProperty(video, 'seeking', { value: seeking });
         adapter.attach(video, { isLive: () => isLive });
         adapter.commands.setPlaybackSpeed(speed);
@@ -219,5 +224,122 @@ describe('WebVideoControlsAdapter — going back on a live channel (idea 43)', (
         expect(adapter.state().playbackSpeed).toBe(speed);
         video.dispatchEvent(new Event('waiting'));
         expect(adapter.state().playbackSpeed).toBe(after);
+    });
+});
+
+// DEFAUT-CHAINE-PLUS-VITE-FIGE-UNE-FOIS-F3: at 1.5x, a real channel stopped
+// for 0.8 s once it had caught up with its present. The channel is played
+// here a quarter of a second at a time, as its events come.
+describe('WebVideoControlsAdapter — a channel watched faster than it comes in', () => {
+    let adapter: WebVideoControlsAdapter;
+    let video: HTMLVideoElement;
+    let end: number;
+    let live: boolean;
+
+    const ahead = () => end - video.currentTime;
+    const say = (type: string) => video.dispatchEvent(new Event(type));
+
+    /**
+     * `every`: a piece of that many seconds, that many seconds apart.
+     * Returns the least it ever held ahead.
+     */
+    function play(seconds: number, every: number): number {
+        let lowest = ahead();
+        for (let at = 0.25; at <= seconds; at += 0.25) {
+            jest.advanceTimersByTime(250);
+            video.currentTime += Math.min(ahead(), 0.25 * video.playbackRate);
+            lowest = Math.min(lowest, ahead());
+            if (at % every === 0) end += every;
+            say(ahead() > 0 ? 'timeupdate' : 'waiting');
+        }
+        return lowest;
+    }
+
+    /** Plays until it is back at 1x; returns what it still held then. */
+    function playUntilSlowed(every: number): number {
+        for (let at = 0; at < 200 && video.playbackRate > 1; at += every) {
+            play(every, every);
+        }
+        expect(video.playbackRate).toBe(1);
+        return ahead();
+    }
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        adapter = new WebVideoControlsAdapter();
+        // Real ones held 36 to 46 s, on 28 Dec 2026. In 10 s pieces, this
+        // one leaves 3.25 s before a piece: a margin of 3 s is not enough.
+        end = 138.25;
+        live = true;
+        video = createLiveVideo({ currentTime: 100, paused: false });
+        Object.defineProperty(video, 'buffered', {
+            get: () => ranges([0, end]),
+        });
+        adapter.attach(video, { isLive: () => live });
+        adapter.commands.setPlaybackSpeed(1.5);
+    });
+
+    afterEach(() => {
+        adapter.detach();
+        jest.useRealTimers();
+    });
+
+    it.each([
+        ['in pieces of 10 s', 10],
+        ['in pieces of 6 s', 6],
+        ['in pieces of 2 s', 2],
+    ])('never stops when it comes %s', (_what, every) => {
+        expect(play(180, every)).toBeGreaterThan(0);
+        expect(adapter.state().playbackSpeed).toBe(1);
+    });
+
+    it('catches up nearly to its present when it comes without a break', () => {
+        const held = playUntilSlowed(0.25);
+        expect(held).toBeGreaterThan(0.5);
+        expect(held).toBeLessThan(2);
+    });
+
+    it('slows down while a silence grows longer than any before', () => {
+        play(5, 0.25);
+        // Of 35.75 s ahead, 1.5x all along would leave 5.75.
+        expect(play(20, 100)).toBeGreaterThan(7);
+        expect(video.playbackRate).toBe(1);
+    });
+
+    it('counts neither a pause, nor a jump, nor the channel before', () => {
+        play(5, 0.25);
+        Object.defineProperty(video, 'paused', { value: true });
+        say('pause');
+        jest.advanceTimersByTime(12_000);
+        say('volumechange');
+        jest.advanceTimersByTime(12_000);
+        Object.defineProperty(video, 'paused', { value: false });
+        say('play');
+
+        const seeking = jest.spyOn(video, 'seeking', 'get');
+        seeking.mockReturnValue(true);
+        say('seeking');
+        jest.advanceTimersByTime(12_000);
+        say('progress');
+        jest.advanceTimersByTime(12_000);
+        seeking.mockReturnValue(false);
+        say('seeked');
+        expect(playUntilSlowed(0.25)).toBeLessThan(2);
+
+        play(12, 100);
+        end = video.currentTime + 40;
+        // A film came in between.
+        live = false;
+        say('emptied');
+        live = true;
+        adapter.commands.setPlaybackSpeed(1.5);
+        expect(playUntilSlowed(0.25)).toBeLessThan(2);
+    });
+
+    it('takes a long outage for no more than 15 s', () => {
+        end = 240;
+        play(40, 100);
+        expect(video.playbackRate).toBe(1.5);
+        expect(playUntilSlowed(0.25)).toBeLessThan(16.5);
     });
 });
