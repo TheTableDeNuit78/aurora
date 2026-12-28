@@ -1097,6 +1097,10 @@ async function listen() {
     );
     await page.evaluate(() => {
         window.filmReports = [];
+        window.said = [];
+        document.addEventListener('iptvnator:playback-issue', (event) =>
+            window.said.push([event.detail.code, event.target.innerText])
+        );
         window.addEventListener('aurora:app', ({ detail }) => {
             if (detail.order !== 'engine') return;
             const heard = performance.now();
@@ -1161,6 +1165,11 @@ async function goesOn(what) {
     await hears(plays, what);
     const { at } = await player();
     await sees((one) => !one.paused && one.at > at + 1, `${what}, its clock`);
+}
+/** The page told no failure, not even for a moment: Android's window, which offers another player, stays over the film. */
+async function saidNothing(what) {
+    const said = await page.evaluate(() => window.said);
+    assert.equal(said.length, 0, `${what}: ${JSON.stringify({ said, calls })}`);
 }
 /** How much of a place of the screen is in bright colours, in percent, for each of its `parts`, side by side. */
 async function bright(file, place, parts = 1) {
@@ -1596,6 +1605,7 @@ async function checkChannel() {
     const needed = heard.bytes / heard.heldTo / usual;
     assert.ok(needed > 0.5 && needed < 2, `what it asks: ${needed}`);
     await screenshot('101 une chaîne au son Dolby, par Android.png');
+    await saidNothing('the channel');
 
     calls.length = 0;
     for (const res of channels) res.destroy();
@@ -1708,6 +1718,7 @@ async function checkAgain() {
             assert.equal(channels.size, 1, 'it holds one place');
             await screenshot('102 une émission revue, par Android.png');
         }
+        await saidNothing(`its programme, ${how}`);
         seen[how] = { ...bar, most, opened: whose() };
 
         calls.length = 0;
@@ -1720,6 +1731,7 @@ async function checkAgain() {
         await goesOn('the channel, back from its programme');
         assert.equal(whose().at(-1), 'android', 'the channel, by Android');
         assert.equal(channels.size, 1, 'back, it holds one place');
+        await saidNothing(`the channel, back, ${how}`);
     }
     assert.deepEqual(askedOfPc, [], 'the PC this phone left was asked');
     return seen;

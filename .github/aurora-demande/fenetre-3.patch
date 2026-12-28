@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index 906b80c1d..0ccc7a283 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -70,7 +70,7 @@ const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
+  * sound): its server refused nothing, and its connection is still open.
+  */
+ const wasRead = ({ mpegTs }: PlaybackDiagnostic) =>
+-    mpegTs?.stage === MpegTsPlaybackStage.MediaSource;
++    mpegTs?.stage !== MpegTsPlaybackStage.Loader && !!mpegTs;
+ 
+ export interface PhoneFilmsHost {
+     readonly phone: Pick<HtmlVideoPhone, 'isThere' | 'plays' | 'refused'>;

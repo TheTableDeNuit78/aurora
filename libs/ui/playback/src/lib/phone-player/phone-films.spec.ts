@@ -2,6 +2,9 @@ import {
     createPlaybackDiagnostic,
     createPlaybackSourceMetadata,
     InlinePlaybackPlayer,
+    MpegTsPlaybackEngineDetails,
+    MpegTsPlaybackEngineType,
+    type PlaybackDiagnostic,
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
 } from '@iptvnator/playback/util';
@@ -15,6 +18,7 @@ import {
     NO_PICTURE_GRACE_MS,
     NO_PICTURE_POLL_MS,
 } from '../html-video-player/html-video-no-picture';
+import { emitMpegTsPlaybackError } from '../html-video-player/html-video-player-diagnostics';
 import { forgetPhoneFilms, PHONE_FILMS_KEPT, PhoneFilms } from './phone-films';
 
 const FILM = 'http://provider.test/movie/film.mkv';
@@ -168,6 +172,42 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
             expect(films.takes()).toBe(false);
         }
     );
+
+    it('one the page was reading when Chromium refused its sound holds that place itself: Android has it, nothing asked nor said', async () => {
+        const { FormatUnsupported, MediaMseError } =
+            MpegTsPlaybackEngineDetails;
+        const told = jest.fn((issue: PlaybackDiagnostic) =>
+            films.makesUpFor(issue)
+        );
+        const fails = (details: MpegTsPlaybackEngineDetails) =>
+            emitMpegTsPlaybackError(
+                FILM,
+                { type: MpegTsPlaybackEngineType.Media, details, info: {} },
+                told
+            );
+        askPlace.mockResolvedValue('full');
+        play();
+        // No video at all: a server that refuses may answer a page of text.
+        fails(FormatUnsupported);
+        await answered();
+        expect([askPlace, say].map(({ mock }) => mock.calls.length)).toEqual([
+            1, 1,
+        ]);
+        expect(by).toBe('page');
+
+        fails(MediaMseError);
+        expect(told.mock.results.map(({ value }) => value)).toEqual([
+            true,
+            true,
+        ]);
+        // Never inside the engine's own event: it still reads what it got.
+        expect(play).toHaveBeenCalledTimes(1);
+        await answered();
+        expect(play).toHaveBeenLastCalledWith(WANTED);
+        expect(by).toBe('phone');
+        expect(askPlace).toHaveBeenCalledTimes(1);
+        expect(say).toHaveBeenCalledTimes(1);
+    });
 
     it('something else opened before the account answered: that film is forgotten', async () => {
         play();

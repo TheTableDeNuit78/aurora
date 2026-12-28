@@ -1,4 +1,5 @@
 import {
+    MpegTsPlaybackStage,
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
@@ -63,6 +64,13 @@ const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
     // A page only reads what a server lets pages read: no player has that rule (4.50).
     PlaybackDiagnosticCode.BrowserAccessError,
 ];
+
+/**
+ * mpegts.js had its media in hand when Chromium refused a track of it (a Dolby
+ * sound): its server refused nothing, and its connection is still open.
+ */
+const wasRead = ({ mpegTs }: PlaybackDiagnostic) =>
+    mpegTs?.stage === MpegTsPlaybackStage.MediaSource;
 
 export interface PhoneFilmsHost {
     readonly phone: Pick<HtmlVideoPhone, 'isThere' | 'plays' | 'refused'>;
@@ -196,11 +204,14 @@ export class PhoneFilms {
     /**
      * Chromium says « not supported » of a connection its server refused, too:
      * asked for again, the film could take the place of whoever holds it.
+     * Not when the page was reading it: the place its account counts is ours.
      */
     private askThenPlay(url: string, issue: PlaybackDiagnostic): void {
         const at = this.place();
         this.question?.drop();
-        this.question = new PlaceBeforeRestart(this.host.askPlace());
+        this.question = new PlaceBeforeRestart(
+            wasRead(issue) ? async () => 'free' : this.host.askPlace()
+        );
         this.question.before({
             restart: () => {
                 unreadable.add(url);

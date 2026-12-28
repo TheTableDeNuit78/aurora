@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index 906b80c1d..a8c47610f 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -210,7 +210,7 @@ export class PhoneFilms {
+         const at = this.place();
+         this.question?.drop();
+         this.question = new PlaceBeforeRestart(
+-            wasRead(issue) ? async () => 'free' : this.host.askPlace()
++            wasRead(issue) ? null : this.host.askPlace()
+         );
+         this.question.before({
+             restart: () => {
