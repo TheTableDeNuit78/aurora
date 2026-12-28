@@ -1,7 +1,7 @@
 @for (application of renderedApplications(); track application.token) {
     @if (application.binding; as binding) {
         @defer (on immediate) {
-            @if (channel(); as channel) {
+            @if (tunedChannel(); as channel) {
                 <app-html-video-player
                     #player
                     [channel]="$any(channel)"

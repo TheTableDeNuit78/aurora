@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -217,7 +217,6 @@ export class HtmlVideoMpegTs {
+         const relays = this.converted ? this.canRelay() : liveSound?.reachable;
+         this.converted = true;
+         rememberNoPictureFilm(url);
+-        rememberSoundlessFilm(url);
+         if (live && relays) {
+             // Its provider answers: a relay refused is asked once more.
+             recovery?.markPlaying();

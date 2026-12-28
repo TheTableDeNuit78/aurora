@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -228,7 +228,7 @@ export class HtmlVideoMpegTs {
+         // Never inside the engine's own reading.
+         setTimeout(() => {
+             if (this.recovery !== recovery) return;
+-            if (live || !relayFile?.(url)) this.sayNoPicture(url);
++            if (!live || !relayFile?.(url)) this.sayNoPicture(url);
+         });
+     }
+ 

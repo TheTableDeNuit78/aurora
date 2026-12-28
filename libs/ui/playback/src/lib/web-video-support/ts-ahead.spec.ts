@@ -182,6 +182,52 @@ describe('TsAhead (5-EMISSION-PASSEE-DEMARRE-F5)', () => {
         expect(told).toEqual([]);
     });
 
+    // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: the table of a channel's streams is
+    // in its first bytes, and mpegts.js says nothing of what it leaves out.
+    it.each(['asked as the button went down', 'asked by the click'])(
+        'tells the first bytes of a stream %s before mpegts.js has them, then no more',
+        async (how) => {
+            const pieces = [1, 2, 3].map((byte) => Uint8Array.of(byte));
+            const events: unknown[] = [];
+            const answer = {
+                ok: true,
+                body: {
+                    getReader: () => {
+                        const left = [...pieces];
+                        return {
+                            read: async () => {
+                                const value = left.shift();
+                                return { done: !value, value };
+                            },
+                        };
+                    },
+                },
+            };
+            page['fetch'] = async () => answer;
+            if (how === 'asked as the button went down') ahead.ask(PROGRAMME);
+
+            let over!: Promise<void>;
+            /** As mpegts.js does: one reader, read until its end. */
+            const load = () => {
+                over = fetch(PROGRAMME).then(async ({ body }) => {
+                    const reader = body?.getReader();
+                    for (;;) {
+                        const { done, value } = (await reader?.read()) ?? {};
+                        if (done) return;
+                        events.push(value);
+                    }
+                });
+            };
+            ahead.load(PROGRAMME, { load }, (bytes) => {
+                events.push(`told ${bytes[0]}`);
+                return bytes[0] === 2;
+            });
+            await over;
+            const [first, second, third] = pieces;
+            expect(events).toEqual(['told 1', first, 'told 2', second, third]);
+        }
+    );
+
     it('leaves any other request alone, and cuts the one nothing took', () => {
         ahead.ask(PROGRAMME);
         ahead.load(PROGRAMME, { load: () => fetch(OTHER) });

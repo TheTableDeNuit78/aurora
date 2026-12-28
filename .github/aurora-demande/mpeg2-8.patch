@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+@@ -159,7 +159,7 @@ export class WebPlayerLiveAutoFormat {
+             return false;
+         // Its engine then asks the relay at once.
+         if (relayed) rememberSoundlessFilm(ts);
+-        if (oldPicture) rememberNoPictureFilm(ts);
++        if (!oldPicture) rememberNoPictureFilm(ts);
+         return this.remount(true, [...tried, ts], !black);
+     }
+ 

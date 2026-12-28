@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -93,7 +93,7 @@ export class HtmlVideoHls {
+                       }),
+                   }
+                 : {}),
+-            ...(closing ? { autoStartLoad: false } : {}),
++            ...(closing ? {} : {}),
+         });
+         this.player = hls;
+         this.recovery = new HlsFatalRecovery(hls, {

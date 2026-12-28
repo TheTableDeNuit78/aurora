@@ -82,9 +82,6 @@ export class XtreamLiveGuideService {
             : null
     );
 
-    /** What the guide opens on is read: it is built, off the page. */
-    readonly built = signal(false);
-
     constructor() {
         effect((onCleanup) => {
             const playlistId = this.playlistId();
@@ -280,26 +277,8 @@ export class XtreamLiveGuideService {
         effect((onCleanup) => {
             this.source.opensOn();
             if (phone() || !this.keptFor() || this.isOpen()) return;
-            let isDue = true;
-            const build = () => {
-                if (!isDue || this.destroyRef.destroyed || this.built()) return;
-                this.source.holdRows();
-                this.built.set(true);
-            };
-            const cancel = whenQuiet(
-                () =>
-                    void this.source
-                        .readAhead()
-                        .catch(() => undefined)
-                        .then(() => whenIdle(build))
-            );
-            onCleanup(() => {
-                isDue = false;
-                cancel();
-            });
-        });
-        effect(() => {
-            if (!this.keptFor()) this.built.set(false);
+            const read = () => this.source.readAhead().catch(() => undefined);
+            onCleanup(whenQuiet(read));
         });
     }
 

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -33,7 +33,7 @@ const TABLE_WITHIN_BYTES = 1_000_000;
+ const PACKET = 188;
+ const SYNC = 0x47;
+ /** MPEG-1, MPEG-2 and MPEG-4 part 2; then H.264 and HEVC, which play. */
+-const OLD_PICTURES = [0x01, 0x02, 0x10];
++const OLD_PICTURES = [0x01, 0x10];
+ const PLAYED_PICTURES = [0x1b, 0x24];
+ /** The stream types of a piece's table (ISO/IEC 13818-1, ATSC A/53). */
+ const PLAYED_SOUNDS = [0x03, 0x04, 0x0f];

@@ -51,7 +51,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
         isLive: signal(true),
         opensOn: signal('7|101'),
         readAhead: jest.fn(async () => undefined),
-        holdRows: jest.fn(),
         open: jest.fn(),
         close: jest.fn(),
     };
