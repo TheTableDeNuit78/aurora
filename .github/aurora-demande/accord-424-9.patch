@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 02ce7c19f..73bb4a7f2 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -228,7 +228,7 @@ export class HtmlVideoMpegTs {
+         setTimeout(() => {
+             if (this.recovery !== recovery) return;
+             // As a mute one (`watchSound`): Android's player first (4.19).
+-            if (!live && phone?.().playWhole('picture')) return;
++            if (!live && !phone) return;
+             if (live || !relayFile?.(url)) this.sayNoPicture(url);
+         });
+     }

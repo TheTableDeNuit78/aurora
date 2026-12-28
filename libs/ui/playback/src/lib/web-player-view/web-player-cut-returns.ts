@@ -6,6 +6,7 @@ import {
     type Signal,
 } from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+import { ASK_PLACE_AFTER_CUT, NOTE_PLAYBACK_CUT } from '@iptvnator/services';
 import { phoneApp } from '@iptvnator/shared/interfaces';
 import {
     FILM_RESTED,
@@ -57,11 +58,13 @@ export interface WebPlayerCutReturns {
     cancel(): void;
 }
 
-export type WebPlayerCutReturnsDeps = WebPlayerCutRestartDeps &
-    WebPlayerLiveReturnDeps & {
-        /** What the network's return starts, said late: it came unseen. */
-        readonly networkBack: () => void;
-    };
+export type WebPlayerCutReturnsDeps = Omit<
+    WebPlayerCutRestartDeps & WebPlayerLiveReturnDeps,
+    'ask' | 'note'
+> & {
+    /** What the network's return starts, said late: it came unseen. */
+    readonly networkBack: () => void;
+};
 
 /**
  * The phone app is hidden, or its screen off (`phone.js`). Android stops the
@@ -80,10 +83,15 @@ function followPhoneApp(leave: () => void, back: () => void): () => void {
     };
 }
 
-/** Called where the view is built: it holds an `effect`. */
+/** Called where the view is built: it injects, and holds an `effect`. */
 export function createWebPlayerCutReturns(
-    deps: WebPlayerCutReturnsDeps
+    given: WebPlayerCutReturnsDeps
 ): WebPlayerCutReturns {
+    const deps = {
+        ...given,
+        ask: inject(ASK_PLACE_AFTER_CUT),
+        note: inject(NOTE_PLAYBACK_CUT),
+    };
     let paused = false;
     // The phone app is hidden: a film it was opening may still say « play ».
     let away = false;
