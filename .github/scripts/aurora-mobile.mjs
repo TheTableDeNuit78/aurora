@@ -345,6 +345,10 @@ async function essayer(serie) {
         // Android donne à ses connexions un port au hasard, les cinq de l'app compris : 43332 pris deux fois le 23 déc. (la sonde de la 4,
         // run 51430344561). Réservés, il ne les donne plus ; adb et l'app les prennent toujours.
         adb('shell', 'sysctl', '-w', 'net.ipv4.ip_local_reserved_ports=43330-43334');
+        // Une connexion ouverte avant garde le sien (Google, 43330 puis 43332, le 28 déc. : runs 52276267970 et 52322863421) : fermée, elle se
+        // rouvre ailleurs. Prouvé sur les deux téléphones (run 52341789112) : notes/fenetre-2-travail/mobile-2812/ports/sonde-ports.mjs.
+        const rendus = adb('shell', "ss -K -t 'sport >= :43330 and sport <= :43334'");
+        if (/:433\d\d/.test(rendus)) console.log(`les ports de l’app, rendus :\n${rendus}`);
         fermer();
         const prefs = `/data/data/${id}/shared_prefs/tvshell.xml`;
         const avant = adb('shell', 'cat', prefs);

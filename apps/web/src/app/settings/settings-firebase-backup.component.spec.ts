@@ -402,8 +402,13 @@ describe('SettingsFirebaseBackupComponent', () => {
             'SETTINGS.FIREBASE_BACKUP.STATE_RESTORING',
         ],
         [
-            { state: 'ready', configured: true, lastError: 'local' },
+            { state: 'ready', configured: true, lastError: null },
             'SETTINGS.FIREBASE_BACKUP.STATE_READY',
+        ],
+        // DEFAUT-FIREBASE-A-JOUR-APRES-REFUS-F1: it read « À jour » here.
+        [
+            { state: 'ready', configured: true, lastError: 'local' },
+            'SETTINGS.FIREBASE_BACKUP.STATE_FAILED',
         ],
         [
             { state: 'needs-sign-in', configured: true, lastError: 'local' },
@@ -1009,6 +1014,121 @@ describe('SettingsFirebaseBackupComponent', () => {
         expect(find('state')?.textContent).toContain(`${KEY}STATE_SENDING`);
         fixture.destroy();
         expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    // DEFAUT-FIREBASE-A-JOUR-APRES-REFUS-F1 (Hugo #3070, 28 Dec 2026 at
+    // 15:28: « voir sil marche vraiment sur pc sans qu'il me dit oui mais
+    // enfaite non »): « À jour » stood over a send Firebase had refused, and
+    // the error of a click over a send gone through since.
+    describe('a send that failed, tried again by the app', () => {
+        const failed = (
+            lastError: string,
+            over: Partial<FirebaseBackupStatus> = {}
+        ): FirebaseBackupStatus => ({ ...SIGNED_IN, lastError, ...over });
+        const wentThrough = (): FirebaseBackupStatus => ({
+            ...SIGNED_IN,
+            lastSuccessAt: new Date(2026, 11, 28, 17, 0).getTime(),
+        });
+        const said = (test: string): string | undefined =>
+            find(test)?.textContent?.trim();
+
+        it.each([
+            ['quota', 'ERROR_QUOTA'],
+            ['server', 'FAILED_SERVER'],
+            ['too-many-attempts', 'FAILED_SERVER'],
+            ['bad-response', 'FAILED_SERVER'],
+            ['local', 'FAILED_LOCAL'],
+        ])(
+            '%s: says it failed and why, quietly, then « À jour » once it went through',
+            async (error, reason) => {
+                const { bridge, push } = makeBridge(SIGNED_IN);
+                await mount(bridge);
+                expect(find('failed-reason')).toBeNull();
+                push(failed(error));
+                await settle();
+                expect(said('state')).toBe(`${KEY}STATE_FAILED`);
+                expect(said('failed-reason')).toBe(`${KEY}${reason}`);
+                expect(card().contains(find('failed-reason'))).toBe(true);
+                expect(find('failed-reason')?.hasAttribute('role')).toBe(false);
+                expect(find('error')).toBeNull();
+                push(wentThrough());
+                await settle();
+                expect(said('state')).toBe(`${KEY}STATE_READY`);
+                expect(find('failed-reason')).toBeNull();
+            }
+        );
+
+        it.each([
+            ['restoring', 'server', 'STATE_RESTORING', `${KEY}FAILED_SERVER`],
+            ['sending', 'server', 'STATE_SENDING', undefined],
+            ['ready', 'offline', 'STATE_OFFLINE', undefined],
+            ['ready', 'timeout', 'STATE_OFFLINE', undefined],
+            ['needs-sign-in', 'denied', 'STATE_NEEDS_SIGN_IN', undefined],
+        ] as const)(
+            '%s + %s reads %s, its reason: %s',
+            async (state, error, key, reason) => {
+                const { bridge } = makeBridge(failed(error, { state }));
+                await mount(bridge);
+                expect(said('state')).toBe(`${KEY}${key}`);
+                expect(said('failed-reason')).toBe(reason);
+            }
+        );
+
+        it('« Envoyer maintenant » refused: its error alone, until a send goes through', async () => {
+            const { bridge, push } = makeBridge(SIGNED_IN);
+            bridge.firebaseBackupSendNow.mockImplementationOnce(() =>
+                answer(false, 'server', failed('server'))
+            );
+            await mount(bridge);
+            await click('send-now');
+            for (const next of [
+                failed('server', { state: 'sending' }),
+                failed('server'),
+            ]) {
+                push(next);
+                await settle();
+                expect(said('error')).toBe(`${KEY}ERROR_SERVER`);
+                expect(find('failed-reason')).toBeNull();
+            }
+            expect(said('state')).toBe(`${KEY}STATE_FAILED`);
+            push(wentThrough());
+            await settle();
+            expect(said('state')).toBe(`${KEY}STATE_READY`);
+            expect(find('error')).toBeNull();
+        });
+
+        it('the error of another command stays when a send goes through', async () => {
+            const { bridge, push } = makeBridge(SIGNED_IN);
+            bridge.firebaseBackupSendNow.mockImplementationOnce(() =>
+                answer(false, 'server', failed('server'))
+            );
+            bridge.firebaseBackupDisconnect.mockImplementationOnce(() =>
+                answer(false, 'busy', failed('server'))
+            );
+            await mount(bridge);
+            await click('send-now');
+            await click('sign-out');
+            await confirmSignOut();
+            push(wentThrough());
+            await settle();
+            expect(said('error')).toBe(`${KEY}ERROR_BUSY`);
+        });
+
+        it('its words are there, in French and English', () => {
+            for (const lang of ['fr', 'en'] as const) {
+                const texts = i18nText(lang).SETTINGS.FIREBASE_BACKUP;
+                for (const key of [
+                    'STATE_FAILED',
+                    'FAILED_SERVER',
+                    'FAILED_LOCAL',
+                ])
+                    expect({ lang, key, text: texts[key] }).toEqual({
+                        lang,
+                        key,
+                        text: expect.stringMatching(/\S/),
+                    });
+            }
+        });
     });
 
     // 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3: at every visit,
