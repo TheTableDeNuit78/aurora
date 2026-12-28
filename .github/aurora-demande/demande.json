@@ -1,22 +1,21 @@
 {
- "source": "9871c0638c167436214392a30a1f56f9fa261a44",
+ "source": "3f6124b1158ba446b466d05002b269a5f8b8cf7e",
  "lots": [
   "commit",
   "live-start-slow-notice.spec.ts",
-  "mpeg2-paire-e2e.json"
+  "zap-mesure-e2e.json"
  ],
- "base": "35e2a4595ff7e9dc3efda09f2069fb18b3f951cd",
+ "base": "a4f168b448002e0d4b30f83ac3fe32c75372d650",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-guide-zap.e2e.ts",
    "sorte": "electron",
    "telephone": false,
+   "machine": 1,
    "images": [
-    "mpeg2-paire-0.png",
-    "mpeg2-paire-1.png"
-   ],
-   "machine": 1
+    "guide-zap.png"
+   ]
   }
  ],
  "fausses": [],
@@ -26,8 +25,9 @@
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-live-format.fixture.ts"
+   "apps/electron-backend-e2e/src/f3-guide-zap.e2e.ts",
+   "apps/electron-backend-e2e/src/f5-mesures.support.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts"
   ]
  }
 }

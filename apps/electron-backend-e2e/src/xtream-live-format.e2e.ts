@@ -1,4 +1,5 @@
 import {
+    channelItemByTitle,
     closeElectronApp,
     expect,
     launchElectronApp,
@@ -140,13 +141,50 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
             serverUrl: dolby.origin,
             account: MPEG2_ACCOUNT,
         });
+        const pictures = () =>
+            video.evaluate(
+                (v: HTMLVideoElement) =>
+                    v.getVideoPlaybackQuality().totalVideoFrames
+            );
         for (const at of [0, 1]) {
+            const before = dolby.pieces();
             await liveChannels(page).nth(at).click();
-            await page.waitForTimeout(8_000);
-            await page.screenshot({
-                path: test.info().outputPath(`mpeg2-paire-${at}.png`),
-            });
+            if (at)
+                await expect
+                    .poll(dolby.pieces, { timeout: 30_000 })
+                    .toBeGreaterThan(before);
+            await expect
+                .poll(pictures, { timeout: 30_000 })
+                .toBeGreaterThan(25);
+            await expect
+                .poll(soundBytes, { timeout: 30_000 })
+                .toBeGreaterThan(0);
+            expect(dolby.together()).toEqual([]);
         }
+
+        // DEFAUT-REPLAY-SON-AC3-F7: a programme watched again played its
+        // picture alone. The films' relay reads it, once the connection that
+        // told so is over.
+        await openSettings(page);
+        await closeDesktopMini(page);
+        await addLiveFormatPortal(page, {
+            title: 'Dolby archive',
+            serverUrl: dolby.origin,
+            account: 'epg',
+        });
+        await channelItemByTitle(page, 'Timezone News').first().click();
+        await expectLiveFormatPlaying(page, 'html5');
+        await page
+            .locator('app-epg-timeline .epg-timeline__block')
+            .filter({ hasText: 'Earlier Bulletin' })
+            .first()
+            .click();
+        await expect
+            .poll(dolby.programmes, { timeout: 30_000 })
+            .toBeGreaterThan(0);
+        await expectLiveFormatPlaying(page, 'html5');
+        await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(dolby.together()).toEqual([]);
     } finally {
         await closeElectronApp(app);
         dolby.close();
