@@ -283,6 +283,13 @@ describe('EpgGuideKeptDirective', () => {
         reopen();
         await pastTheImage(fixture);
         expect(loadPrograms).toHaveBeenCalled();
+        // Open, the keys are its own: → enters the row on what the lane shows.
+        const entry = jest.spyOn(opened.view, 'entryBlock');
+        document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+        );
+        expect(entry).toHaveBeenCalledTimes(1);
+        expect(opened.focus()).toEqual({ row: 60, block: 0 });
         // The channel asked for before starts only now.
         confirm();
         expect(direct().open()).toBe(true);

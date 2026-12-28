@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
+index 541e60553..7b190fb3e 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
+@@ -262,7 +262,7 @@ export class EpgGuideKeyboardController {
+     private jumpNow(): boolean {
+         const active = this.host.activeRow();
+         const listed = active >= 0 && active < this.host.rowCount();
+-        const row = listed ? active : this.focus()?.row;
++        const row = listed ? active : undefined;
+         if (row !== undefined) {
+             this.focus.set({ row, block: null });
+         }
