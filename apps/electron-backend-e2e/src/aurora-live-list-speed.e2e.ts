@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import {
     addXtreamPortal,
     clickCategoryByNameExact,
@@ -20,6 +20,8 @@ import {
     type XtreamCategory,
     type XtreamLiveStream,
 } from './portal-mock-fixtures';
+import { navigateWithinWorkspace } from './workspace-route.e2e-support';
+import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
 // H26 5-10 b (window 5, 27 Nov 2026): the speed lock of Direct's side list.
@@ -69,7 +71,9 @@ import {
 // before the probe: the fixture's category until its tile shows its
 // programme (the guide queue's cache holds it — the path every passage
 // measured: « attenteTuile » 0 ms), then a category without it
-// (`categoryWithout`), so the witness's click lays its tile out anew.
+// (`categoryWithout`), so the witness's click lays its tile out anew, on a
+// page opened again (`reopenDirectOn`): the first one had shown the
+// programme and kept it, so the lock could not fall (17 to 28 Dec 2026).
 //   AURORA_LISTE_VITESSE_MESURE_SEULE=1  measure and write, judge nothing
 //   AURORA_MODE_JEU_CJS=<mode-jeu.cjs>   redo a launch taken while Hugo plays
 //   AURORA_E2E_SORTIE=<path>             also write <path>-liste-vitesse.json
@@ -210,6 +214,28 @@ function armProbe(args: { kind: 'witness' | 'list'; title: string }): void {
             )
         ).find((list) => !before.has(list)) ?? null;
     if (args.kind === 'witness') probe.alreadyShown = tileShowsProgramme();
+    const holder = window as unknown as { __tuiles?: [number, string][] };
+    const note = (what: string): void => {
+        holder.__tuiles = [
+            ...(holder.__tuiles ?? []),
+            [performance.now(), what],
+        ];
+    };
+    if (args.kind === 'witness') {
+        let was = '';
+        new MutationObserver(() => {
+            const tile = Array.from(
+                document.querySelectorAll(
+                    '#live-channel-tiles mat-card.grid-card--tile'
+                )
+            ).find((card) => card.getAttribute('title') === args.title);
+            const now = tile
+                ? `page : la tuile, programme ${!!tile.querySelector('.channel-tile-now-title')}`
+                : 'page : pas de tuile';
+            if (now !== was) note(now);
+            was = now;
+        }).observe(document.body, { childList: true, subtree: true });
+    }
     let frame = 0;
     const tick = (): void => {
         frame++;
@@ -224,6 +250,10 @@ function armProbe(args: { kind: 'witness' | 'list'; title: string }): void {
                 probe.tile = at;
                 probe.tileFrame = frame;
             }
+            if (frame <= 12)
+                note(
+                    `image ${frame} : tuile ${fixtureTiles().length > 0}, programme ${tileShowsProgramme()}`
+                );
             if (tileShowsProgramme()) {
                 probe.witness = at;
                 probe.witnessFrame = frame;
@@ -327,6 +357,35 @@ async function categoryWithout(
     return other.category_name;
 }
 
+/**
+ * Direct left for Movies, then opened again on `categoryName`. The page keeps
+ * each programme its tiles have shown, from one category to the next
+ * (`shown`, live-tile-epg.ts): on the page that primed the guide queue, the
+ * tile had its programme at once even with the 300 ms wait back. A new page
+ * has only the queue's cache. By an address naming the category: the bar's
+ * tab opens « all channels », which holds the tile.
+ */
+async function reopenDirectOn(page: Page, categoryName: string): Promise<void> {
+    const playlistId = xtreamPlaylistIdFromUrl(page.url()) ?? '';
+    // The app selects by its own id; the column shows the provider's.
+    const categoryId = await page.evaluate(
+        async ({ id, name }) => {
+            const rows = (await window.electron.dbGetCategories(
+                id,
+                'live'
+            )) as { id: number; name: string }[];
+            return rows.find((row) => row.name === name)?.id ?? null;
+        },
+        { id: playlistId, name: categoryName }
+    );
+    expect(categoryId, `no « ${categoryName} » in the database`).not.toBeNull();
+    await openWorkspaceSection(page, 'Movies');
+    await navigateWithinWorkspace(
+        page,
+        `/workspace/xtreams/${playlistId}/live/${categoryId}`
+    );
+}
+
 function median(values: number[]): number | null {
     if (values.length === 0) return null;
     const sorted = [...values].sort((a, b) => a - b);
@@ -358,6 +417,7 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
         const otherCategory = await categoryWithout(request, name);
 
         const passages: Passage[] = [];
+        const traces: string[] = [];
         for (const [index, mode] of modes.entries()) {
             let jeuRefait = 0;
             let dejaVuRefait = 0;
@@ -405,9 +465,14 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
                     await expect(fixtureTile).toHaveCount(0, {
                         timeout: 30_000,
                     });
+                    await reopenDirectOn(page, otherCategory);
                     await expect(tiles.first()).toBeVisible({
                         timeout: 30_000,
                     });
+                    await expect(fixtureTile).toHaveCount(0);
+                    // A list laid out under 300 ms after the last one told
+                    // waits on purpose (grid-visible-items.ts, `readFresh`).
+                    await page.waitForTimeout(500);
 
                     // The witness: the category, until the channel's tile shows
                     // its programme (and the guide queue's cache holds it).
@@ -417,6 +482,27 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
                     });
                     await clickCategoryByNameExact(page, fixture.categoryName);
                     const witness = await probeWhenDone(page);
+                    const trace = await page.evaluate(() => {
+                        const holder = window as unknown as {
+                            __tuiles?: [number, string][];
+                            __auroraListSpeed: { clickAt: number | null };
+                        };
+                        const start = holder.__auroraListSpeed.clickAt ?? 0;
+                        const all = (holder.__tuiles ?? []).map(
+                            ([at, what]): [number, string] => [
+                                Math.round((at - start) * 10) / 10,
+                                what,
+                            ]
+                        );
+                        return [
+                            ...all.filter(([at]) => at < -20).slice(-9),
+                            ...all.filter(([at]) => at >= -20).slice(0, 24),
+                        ].map(([at, what]) => `${at} ${what}`);
+                    });
+                    traces.push(
+                        `== ${index + 1} ${mode} : tuile image ${witness.tileFrame}, programme image ${witness.witnessFrame}, chaîne ${fixture.stream.stream_id}`,
+                        ...trace
+                    );
                     await page.waitForTimeout(500);
 
                     // The side list: the click on the tile plays the channel.
@@ -505,6 +591,9 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
             }
         }
 
+        // Diagnostic: always falls, its list says everything.
+        expect(traces).toEqual([]);
+
         type Key = 'tuileVue' | 'tuile' | 'lignes' | Measure;
         const of = (mode: Mode, key: Key) =>
             passages
@@ -526,6 +615,11 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
             imagesMax: Math.max(
                 ...passages.map((p) =>
                     p.images === null ? Infinity : p.images
+                )
+            ),
+            imagesTuileMax: Math.max(
+                ...passages.map((p) =>
+                    p.imagesTuile === null ? Infinity : p.imagesTuile
                 )
             ),
         };
@@ -587,9 +681,16 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
         expect(ceilings, `${ceilingsPath} is missing`).not.toBeNull();
         if (!ceilings) return;
         // Soft: every lock gives its verdict, even after one fell.
-        // The cause, whatever the load: the programme comes with the rows.
+        // The cause, whatever the load: the programme comes with the rows,
+        // and with the tile.
         expect
             .soft(result.imagesMax, 'frames from the rows to their programme')
+            .toBeLessThanOrEqual(ceilings.cause.imagesMax);
+        expect
+            .soft(
+                result.imagesTuileMax,
+                'frames from the tile to its programme'
+            )
             .toBeLessThanOrEqual(ceilings.cause.imagesMax);
         if (verdict === 'Hugo joue') {
             test.info().annotations.push({

@@ -66,6 +66,14 @@ export interface GridVisibleItemsWatch {
 /** What one reading of the grid found. */
 type GridReading = 'off' | 'unmeasured' | 'same' | 'reported';
 
+/** Diagnostic only, never for master. */
+function note(what: string): void {
+    const holder = globalThis as unknown as {
+        __tuiles?: [number, string][];
+    };
+    holder.__tuiles = [...(holder.__tuiles ?? []), [performance.now(), what]];
+}
+
 /** The same values, an array compared item by item (`layout` builds a new one). */
 function sameShape(previous: unknown, next: unknown): boolean {
     if (Array.isArray(previous) && Array.isArray(next)) {
@@ -146,13 +154,21 @@ export function watchGridVisibleItems<T extends object>(
         if (destroyRef.destroyed || !untracked(isOn)) return 'off';
         geometry = measure();
         // Loading (skeletons, no card yet), hidden or empty: nothing to say.
-        if (!geometry) return 'unmeasured';
+        if (!geometry) {
+            note('grille : rien à mesurer');
+            return 'unmeasured';
+        }
         const slice = sliceOf(geometry);
         // The same tiles on screen: the caller already asked for them.
-        if (last && sameSlice(last, slice)) return 'same';
+        if (last && sameSlice(last, slice)) {
+            note('grille : les mêmes');
+            return 'same';
+        }
         last = passed = slice;
         reportedAt = performance.now();
+        note(`grille : dit ${slice.length}`);
         report(slice);
+        note('grille : dit, fini');
         return 'reported';
     };
     /** The tiles now on screen, without waiting for the grid to settle. */
@@ -163,6 +179,7 @@ export function watchGridVisibleItems<T extends object>(
         const slice = sliceOf(geometry);
         if (passed && sameSlice(passed, slice)) return;
         passed = slice;
+        note(`grille : passe ${slice.length}`);
         passing(slice);
     };
     const settled = (): void => {
@@ -181,6 +198,9 @@ export function watchGridVisibleItems<T extends object>(
     /** A new list, layout or switch: read in this render, the wait kept as a backstop. */
     const readFresh = (): void => {
         geometry = null;
+        note(
+            `grille : neuve, ${Math.round(performance.now() - reportedAt)} ms après la dernière dite`
+        );
         if (performance.now() - reportedAt < GRID_VISIBLE_SETTLE_MS) {
             moved();
             return;

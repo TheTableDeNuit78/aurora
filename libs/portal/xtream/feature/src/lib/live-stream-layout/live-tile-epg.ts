@@ -74,6 +74,14 @@ export interface LiveTileEpg {
     readonly onAboutToOpen: (item: Record<string, unknown>) => void;
 }
 
+/** Diagnostic only, never for master. */
+function note(what: string): void {
+    const holder = globalThis as unknown as {
+        __tuiles?: [number, string][];
+    };
+    holder.__tuiles = [...(holder.__tuiles ?? []), [performance.now(), what]];
+}
+
 /** The tiles the queue can ask for: a provider stream id, a positive integer. */
 function tileChannels(
     items: readonly Record<string, unknown>[],
@@ -237,7 +245,14 @@ export function injectLiveTileEpg(): LiveTileEpg {
             }
             if (items) known.set(streamId, items);
         }
-        show(known);
+        note(
+            `guide : ${channels.length} tuiles, su ${[...known.keys()].slice(0, 6).join(',')}, pas su ${uncached
+                .slice(0, 6)
+                .map((channel) => channel.xtream_id)
+                .join(',')}`
+        );
+        const drawn = show(known);
+        note(`guide : montre ${drawn}`);
         request(uncached, channels);
     };
 
@@ -250,6 +265,9 @@ export function injectLiveTileEpg(): LiveTileEpg {
     }): void => {
         if (!isOn()) return;
         const program = pick(items);
+        note(
+            `guide : reçu ${streamId}, ${items.length} émission(s), ${!!program}`
+        );
         if (program) apply(streamId, program);
     };
 
@@ -363,6 +381,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
         },
         onPassing(items) {
             onScreen = tileChannels(items, lenderOf);
+            note('guide : au passage');
             thisPcGuide.follow();
         },
         onAboutToOpen(item) {

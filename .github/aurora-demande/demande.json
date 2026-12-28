@@ -1,144 +1,30 @@
 {
- "source": "723989c1e15f314728bd1e5745ef675b227a3aa3",
+ "source": "c18e51e167c7d896e9ff97dcd12e61eaad91baae",
  "lots": [
   "commit",
-  "live-list-speed.test.cjs",
-  "blanc.json",
-  "son-blanc.json",
-  "liste-blanc.json"
+  "grid-list.visible-items.spec.ts",
+  "e2e-diag.json"
  ],
- "base": "1b71df7dc29b13cea5602355159e7a7066462a62",
+ "base": "4a778fe772189e7dc66b022169a28734ebd1e4ea",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-liste.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 3
+   "machine": 1
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/live-list-speed.test.cjs"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts"
   ],
   "fausses": [],
-  "formes": [],
-  "mesures": [
-   {
-    "id": "import",
-    "banc": "tools/aurora-speed/import-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 7,
-    "dit": "à blanc"
-   },
-   {
-    "id": "guide",
-    "banc": "tools/aurora-speed/epg-refresh-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 5,
-    "dit": "à blanc"
-   },
-   {
-    "id": "actualiser",
-    "banc": "tools/aurora-speed/refresh-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 5,
-    "dit": "à blanc"
-   },
-   {
-    "id": "clic-actualiser",
-    "banc": "tools/aurora-speed/refresh-click-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 5,
-    "dit": "à blanc"
-   },
-   {
-    "id": "fond",
-    "banc": "tools/aurora-speed/backdrop-fill-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 7,
-    "dit": "à blanc"
-   },
-   {
-    "id": "clic-fond",
-    "banc": "tools/aurora-speed/background-click-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 5,
-    "dit": "à blanc"
-   },
-   {
-    "id": "noms",
-    "banc": "tools/aurora-speed/card-titles-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 9,
-    "dit": "à blanc"
-   },
-   {
-    "id": "moteur",
-    "banc": "tools/aurora-speed/engine-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 5,
-    "dit": "à blanc"
-   },
-   {
-    "id": "demandes",
-    "banc": "tools/aurora-speed/base-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 7,
-    "dit": "à blanc"
-   },
-   {
-    "id": "son",
-    "banc": "tools/aurora-speed/audio-relay-speed.mts",
-    "cle": "*",
-    "avant": "rien",
-    "attendu": "égal",
-    "fois": 7,
-    "tours": 5,
-    "dit": "à blanc"
-   }
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-visible-items.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts"
   ]
  }
 }
