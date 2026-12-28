@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-app-words.util.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-app-words.util.ts
+index 16ca147..2e7b8a3 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-app-words.util.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-app-words.util.ts
+@@ -29,7 +29,7 @@ const OWN_SENTENCES: ReadonlySet<string> = new Set([
+ 
+ /** The sentence to show for this one: the app's own, where it has one. */
+ export function wordsFor(key: string): string {
+-    if (!phoneApp() || !key.startsWith(WORDS)) return key;
++    if (phoneApp() || !key.startsWith(WORDS)) return key;
+     const own = `${WORDS}APP.${key.slice(WORDS.length)}`;
+     return OWN_SENTENCES.has(own) ? own : key;
+ }

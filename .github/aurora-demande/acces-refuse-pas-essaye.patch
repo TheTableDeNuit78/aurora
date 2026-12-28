@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index 8c6f8d9..3175639 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -62,7 +62,6 @@ const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
+     PlaybackDiagnosticCode.UnsupportedContainer,
+     PlaybackDiagnosticCode.MediaDecodeError,
+     // A page only reads what a server lets pages read: no player has that rule (4.50).
+-    PlaybackDiagnosticCode.BrowserAccessError,
+ ];
+ 
+ /**

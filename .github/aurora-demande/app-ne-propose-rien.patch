@@ -1,0 +1,12 @@
+diff --git a/mobile-shell/android/app/src/main/assets/tvshell/phone.js b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+index 5b29f83..aca9cd7 100644
+--- a/mobile-shell/android/app/src/main/assets/tvshell/phone.js
++++ b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+@@ -31,7 +31,6 @@
+         'unsupported-codec',
+         'unsupported-container',
+         'media-decode-error',
+-        'browser-access-error',
+     ];
+ 
+     function tell() {

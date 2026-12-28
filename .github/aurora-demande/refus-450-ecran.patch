@@ -1,0 +1,15 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 65dc21d..1f84641 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -296,8 +296,8 @@ export class PlaybackDiagnosticPanelComponent {
+      * 4.50: in the phone app, the address goes straight to the phone's other
+      * player, never through what it copies: it carries the account's password.
+      */
+-    readonly inApp = phoneApp() !== null;
+-    readonly wordsFor = wordsFor;
++    readonly inApp = phoneApp() === undefined;
++    readonly wordsFor = (key: string): string => wordsFor(key) && key;
+     openInAnotherPlayer(): void {
+         const { streamUrl, title } = this.playback();
+         phoneApp()?.tell(

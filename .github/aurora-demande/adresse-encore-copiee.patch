@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index 891f85e..f912645 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -190,7 +190,7 @@
+                 <mat-icon aria-hidden="true" svgIcon="content_copy" />
+                 {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_DIAGNOSTIC' | translate }}
+             </button>
+-            @if (inApp) {
++            @if (!inApp && inApp) {
+                 @if (
+                     !playback().localFile && playbackExternallyTransferable()
+                 ) {
