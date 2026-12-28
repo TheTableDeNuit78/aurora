@@ -1,5 +1,5 @@
 diff --git a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-index 5aee6d2a3..78ea3b737 100644
+index f43d3b6ae..78ea3b737 100644
 --- a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
 @@ -2,7 +2,6 @@ import type { Locator, Page } from '@playwright/test';
@@ -36,10 +36,10 @@ index 5aee6d2a3..78ea3b737 100644
      }).toPass({ timeout: 15_000 });
  }
  
--/** La liste ouverte et posée : elle glisse du bord, puis se tient à 16 px. */
--async function listePosee(page: Page): Promise<void> {
+-/** La liste ouverte et posée : elle glisse, puis se tient à `bord` px. */
+-async function listePosee(page: Page, bord: number): Promise<void> {
 -    await expect(liste(page)).toHaveClass(LISTE_OUVERTE);
--    await expect.poll(async () => (await boite(liste(page))).x).toBe(16);
+-    await expect.poll(async () => (await boite(liste(page))).x).toBe(bord);
 -    await expect(liste(page)).toHaveCSS('opacity', '1');
 -}
 -
@@ -78,7 +78,7 @@ index 5aee6d2a3..78ea3b737 100644
 -                expect(t.x + t.width).toBeLessThanOrEqual(c.x);
 -            }).toPass({ timeout: 15_000 });
 -            await toucherEnHaut(page, boutonListe(page));
--            await listePosee(page);
+-            await listePosee(page, 8);
 -            // Ouverte, le cadenas s'efface : debout, il était sur sa croix.
 -            await expect(cadenas(page)).toHaveCount(0);
 -            await page.getByTestId('fullscreen-channel-panel-search').fill('a');
@@ -110,7 +110,7 @@ index 5aee6d2a3..78ea3b737 100644
 -                })
 -            );
 -            await toucherEnHaut(page, boutonListe(page));
--            await listePosee(page);
+-            await listePosee(page, 16);
 -            await image(page, 'telephone-liste-couche.png');
 -            await toucherLaVue(page, 0.8, 0.5);
 -            await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);

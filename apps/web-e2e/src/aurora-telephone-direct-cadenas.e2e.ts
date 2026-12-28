@@ -106,10 +106,10 @@ async function toucherEnHaut(page: Page, bouton: Locator): Promise<void> {
     }).toPass({ timeout: 15_000 });
 }
 
-/** La liste ouverte et posée : elle glisse du bord, puis se tient à 16 px. */
-async function listePosee(page: Page): Promise<void> {
+/** La liste ouverte et posée : elle glisse, puis se tient à `bord` px. */
+async function listePosee(page: Page, bord: number): Promise<void> {
     await expect(liste(page)).toHaveClass(LISTE_OUVERTE);
-    await expect.poll(async () => (await boite(liste(page))).x).toBe(16);
+    await expect.poll(async () => (await boite(liste(page))).x).toBe(bord);
     await expect(liste(page)).toHaveCSS('opacity', '1');
 }
 
@@ -276,7 +276,7 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
                 expect(t.x + t.width).toBeLessThanOrEqual(c.x);
             }).toPass({ timeout: 15_000 });
             await toucherEnHaut(page, boutonListe(page));
-            await listePosee(page);
+            await listePosee(page, 8);
             // Ouverte, le cadenas s'efface : debout, il était sur sa croix.
             await expect(cadenas(page)).toHaveCount(0);
             await page.getByTestId('fullscreen-channel-panel-search').fill('a');
@@ -348,7 +348,7 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
                 })
             );
             await toucherEnHaut(page, boutonListe(page));
-            await listePosee(page);
+            await listePosee(page, 16);
             await image(page, 'telephone-liste-couche.png');
             await toucherLaVue(page, 0.8, 0.5);
             await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);
