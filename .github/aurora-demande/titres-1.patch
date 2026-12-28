@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts
+index 0e1f5e8..09d16ef 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts
+@@ -40,7 +40,7 @@ export function workOutRowsAhead(
+     oncePhoneRests(() => {
+         const last = left.get(screen);
+         left.delete(screen);
+-        if (last) workOut(screen, last);
++        if (last || rows) workOut(screen, rows);
+     });
+ }
+ 

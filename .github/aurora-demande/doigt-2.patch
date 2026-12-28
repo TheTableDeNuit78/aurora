@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts b/libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts
+index 52d2a47..20d8a16 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts
+@@ -88,7 +88,6 @@ export function askPlaceAhead(place: PagePlace): void {
+     };
+     page.addEventListener('pointerover', over, { passive: true });
+     page.addEventListener('pointerup', lifted, { passive: true });
+-    page.addEventListener('pointercancel', fingerGone, { passive: true });
+     page.addEventListener('focusin', reached);
+     inject(DestroyRef).onDestroy(() => {
+         fingerGone();

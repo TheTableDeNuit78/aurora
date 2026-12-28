@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { importFini, importRetenu } from './telephone-import.fixture';
@@ -102,6 +103,65 @@ async function reduire(page: Page): Promise<void> {
         }
         await retour(page).click({ timeout: 1_500 });
     }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * 4.49 : les boutons partis, le film avance de 3 s sans que la page change ni
+ * refasse un style ou une mise en page ; avant, la barre cachée la redessinait
+ * 4 fois par seconde. Ce qui a bougé est nommé dans l'échec.
+ */
+async function pageImmobile(page: Page): Promise<void> {
+    await expect(page.locator('.player-controls__bar--visible')).toHaveCount(
+        0,
+        { timeout: 10_000 }
+    );
+    // Le fondu des boutons : 220 ms.
+    await page.waitForTimeout(500);
+    const film = page.locator('video').first();
+    const temps = () =>
+        film.evaluate((video: HTMLVideoElement) => video.currentTime);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const compter = async () => {
+        const { metrics } = await cdp.send('Performance.getMetrics');
+        const de = (nom: string) =>
+            metrics.find((mesure) => mesure.name === nom)?.value ?? NaN;
+        return [de('RecalcStyleCount'), de('LayoutCount')];
+    };
+    const guet = await page.evaluateHandle(() => {
+        const vus: string[] = [];
+        const observateur = new MutationObserver((changements) => {
+            for (const { target, attributeName } of changements) {
+                const element =
+                    target instanceof Element ? target : target.parentElement;
+                vus.push(
+                    `${element?.tagName} .${element?.getAttribute('class')} ${attributeName ?? 'contenu'}`
+                );
+            }
+        });
+        observateur.observe(document, {
+            attributes: true,
+            characterData: true,
+            childList: true,
+            subtree: true,
+        });
+        return { observateur, vus };
+    });
+    const debut = await temps();
+    const [styles, pages] = await compter();
+    await page.waitForTimeout(3_000);
+    const [stylesApres, pagesApres] = await compter();
+    const changes = await guet.evaluate(({ observateur, vus }) => {
+        observateur.disconnect();
+        return vus;
+    });
+    expect((await temps()) - debut).toBeGreaterThan(2);
+    expect({
+        changes,
+        styles: stylesApres - styles,
+        pages: pagesApres - pages,
+    }).toEqual({ changes: [], styles: 0, pages: 0 });
+    await cdp.detach();
 }
 
 /** Le lecteur couvre tout l'écran, à (0, 0), en noir. */
@@ -515,6 +575,10 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         // Le lecteur n'a jamais été fermé en route.
         await expect(lecteur(page)).toBeVisible();
 
+        await page.setViewportSize(DEBOUT);
+        await reprendreAuDebut(page);
+        await pageImmobile(page);
+
         // T-TEL-MINI-LECTEUR : le ‹ laisse le film jouer, en petit.
         // 3R-TEL-VERTICAL-F5 (Hugo, 8 déc. 2026 à 13:04 : « verrouiller qu'il
         // soit en vertical, pas d'horizontal, sauf pour le lecteur ») : en mini,
@@ -697,6 +761,38 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await erreurSousLaBarre(page, TOURNE);
         await page.setViewportSize(DEBOUT);
         await erreurSousLaBarre(page, DEBOUT);
+
+        // 4.50 : dans l'app du téléphone, ni navigateur ni adresse à copier
+        // (elle porte le mot de passe) : la vidéo part à un autre lecteur.
+        await page.addInitScript(() => {
+            const dits: unknown[][] = [];
+            const tell = (...dit: unknown[]) => void dits.push(dit);
+            Object.assign(window, { AuroraPhone: { tell }, dits });
+        });
+        await page.reload();
+        await expect(lire).toBeVisible({ timeout: 20_000 });
+        await lire.click();
+        const erreur = page.getByTestId('playback-diagnostic-banner');
+        await expect(erreur).toBeVisible({ timeout: 20_000 });
+        await erreurSousLaBarre(page, DEBOUT);
+        await pictureForCase(page, 'tel-lecteur-refus');
+        await expect(erreur).toContainText('Ton téléphone n’a pas pu l’ouvrir');
+        await expect(erreur).not.toContainText(/navigateur|CORS|URL/);
+        await expect(page.getByTestId('playback-copy-url')).toHaveCount(0);
+        await page.getByTestId('playback-other-player').tap();
+        const partis = await page.evaluate(() =>
+            (window as unknown as { dits: unknown[][] }).dits.filter(
+                ([ordre]) => ordre === 'openExternal'
+            )
+        );
+        expect(partis).toEqual([
+            [
+                'openExternal',
+                expect.stringContaining('/movie/'),
+                expect.any(String),
+                expect.any(Number),
+            ],
+        ]);
     });
 
     // La 5, 8 déc. 2026 à 06:36 : la liste des épisodes de la fiche passait

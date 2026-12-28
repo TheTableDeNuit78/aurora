@@ -1,33 +1,159 @@
 {
- "source": "73baed8f9eca40b7a08a2b49a57faffa37782793",
+ "source": "b7e8c1f9fc5ba61ff00b797bc5e79bfe36b5be1c",
  "lots": [
   "commit",
-  "jest.json",
-  "e2e.json"
+  "freiner.json"
  ],
- "base": "1f6d0387874d36de5fec14f54465b2891215b0b4",
+ "base": "de9a87d5d983b078f98803c96b43e0f604eb6033",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/compte-date-passee-avant.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "compte-avant-films.png",
-    "compte-avant-comptes.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/xtream-mock-server/src/app/player-api-contract.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/services/src/lib/phone-calm.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "calme-1",
+    "specs": [
+     "libs/services/src/lib/phone-calm.spec.ts"
+    ],
+    "tombe": "lets what can wait run at once, or once the phone rests, one time",
+    "dit": "le téléphone chaud prépare quand même"
+   },
+   {
+    "id": "calme-2",
+    "specs": [
+     "libs/services/src/lib/phone-calm.spec.ts"
+    ],
+    "tombe": "lets what can wait run at once, or once the phone rests, one time",
+    "dit": "ce qui attend repart à chaque sortie du calme"
+   },
+   {
+    "id": "calme-3",
+    "specs": [
+     "libs/services/src/lib/phone-calm.spec.ts"
+    ],
+    "tombe": "lets what can wait run at once, or once the phone rests, one time",
+    "dit": "un autre mot de l’app passe pour la fin du calme"
+   },
+   {
+    "id": "pages-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+    ],
+    "tombe": "loads and reads nothing ahead while the phone is hot or short of battery",
+    "dit": "les pages de la barre chargées pendant le calme"
+   },
+   {
+    "id": "pages-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+    ],
+    "tombe": "loads and reads nothing ahead while the phone is hot or short of battery",
+    "dit": "les Nouveautés lues pendant le calme"
+   },
+   {
+    "id": "pages-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "is asked for at rest on the PC and the phone, never on the TV",
+    "dit": "la page de Films dessinée pendant le calme"
+   },
+   {
+    "id": "coque-1",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "gets nothing ready on a phone hot or short of battery, but the showcase",
+    "dit": "la vitrine attend aussi : la page de Films sauterait"
+   },
+   {
+    "id": "coque-2",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "gets nothing ready on a phone hot or short of battery, but the showcase",
+    "dit": "la préparation des pages part pendant le calme"
+   },
+   {
+    "id": "coque-3",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "gets nothing ready on a phone hot or short of battery, but the showcase",
+    "dit": "le lecteur chargé pendant le calme"
+   },
+   {
+    "id": "titres-1",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "leaves the last list for later on a phone hot or short of battery",
+    "dit": "chaque liste gardée, pas la dernière seule"
+   },
+   {
+    "id": "titres-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "leaves the last list for later on a phone hot or short of battery",
+    "dit": "les noms des chaînes attendent : Direct s’affiche sans eux"
+   },
+   {
+    "id": "doigt-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
+    ],
+    "tombe": "asks for a channel on Direct",
+    "dit": "le doigt qui défile demande la place"
+   },
+   {
+    "id": "doigt-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
+    ],
+    "tombe": "asks for a channel on Direct",
+    "dit": "le doigt repris par le défilement compte encore"
+   },
+   {
+    "id": "doigt-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
+    ],
+    "tombe": "asks for a channel on Direct",
+    "dit": "la page fermée demande encore"
+   },
+   {
+    "id": "doigt-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
+    ],
+    "tombe": "asks for a channel on Direct",
+    "dit": "un clic de souris demande une 2e fois"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/compte-date-passee-avant.e2e.ts",
-   "apps/xtream-mock-server/src/app/player-api-contract.spec.ts",
-   "apps/xtream-mock-server/src/app/scenarios.ts"
+   "libs/services/src/lib/phone-calm.ts",
+   "libs/services/src/lib/phone-calm.spec.ts",
+   "libs/portal/xtream/feature/src/lib/load-bar-pages.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
   ]
  }
 }

@@ -107,6 +107,7 @@ export {
     getInitialLanguage,
     PREFERRED_LANGUAGE_STORAGE_KEY,
 } from './app-language-preference';
+import { providePhoneHeardTitles } from './phone-firebase/phone-heard-start';
 
 /**
  * Conditionally provides the necessary service based on the current environment
@@ -222,6 +223,8 @@ export const appConfig: ApplicationConfig = {
         // 3R-TEL-CATALOGUE: the phone's lists take the PC's new catalog
         // once nothing plays (phone only: the desktop has its base)
         { provide: PWA_CATALOG_RELOAD_GATE, useFactory: catalogReloadGate },
+        // 4.7: the titles his PCs heard in French, once a day (phone app only)
+        providePhoneHeardTitles(),
         // 4-15 (idea 15): after « Préparer », the searches he waits for run
         // again, from their chunk (never on the startup path)
         {

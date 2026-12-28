@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts b/libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts
+index 52d2a47..a181991 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.ts
+@@ -72,7 +72,7 @@ export function askPlaceAhead(place: PagePlace): void {
+     };
+     const over = (event: Event) => {
+         fingerGone();
+-        if ((event as PointerEvent).pointerType !== 'touch') {
++        if (event) {
+             reached(event);
+             return;
+         }

@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 10ac51a..77f9558 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -103,5 +103,5 @@ export async function drawGridAhead(injector: Injector): Promise<void> {
+ 
+ /** « Nouveautés » opens on titles read ahead, the pages' code once there. */
+ export function keepNewTitlesReady(injector: Injector): void {
+-    injector.get(NewTitlesKept).follow(nextRest);
++    injector.get(NewTitlesKept).follow(nextIdle);
+ }

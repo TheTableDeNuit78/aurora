@@ -722,13 +722,12 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             'iptvnator:playback-issue',
             (event: CustomEvent) => events.push(event.detail)
         );
+        fixture.componentRef.setInput('startTime', 754.2);
         fixture.detectChanges();
         TestBed.tick();
-        const issue = {
-            code: DIAGNOSTIC.code,
-            url: PLAYBACK.streamUrl,
-            title: PLAYBACK.title,
-        };
+        const { code } = DIAGNOSTIC;
+        const { streamUrl: url, title } = PLAYBACK;
+        const issue = { code, url, title, startTime: 754.2 };
         expect(events).toEqual([issue]);
         // The next video, before it has failed: the issue shown is not its own.
         const next = {
@@ -736,6 +735,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             title: 'Next Movie',
         };
         fixture.componentRef.setInput('playback', next);
+        fixture.componentRef.setInput('startTime', 0);
         fixture.detectChanges();
         TestBed.tick();
         expect(events).toEqual([issue]);
@@ -747,7 +747,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         TestBed.tick();
         expect(events).toEqual([
             issue,
-            { code: DIAGNOSTIC.code, url: next.streamUrl, title: next.title },
+            { code, url: next.streamUrl, title: next.title, startTime: 0 },
         ]);
     });
 

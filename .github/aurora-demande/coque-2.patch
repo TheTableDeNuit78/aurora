@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index 7c828dc..68f624a 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -167,7 +167,7 @@ export function warmBarPages(
+             | 'loadBarPages'
+         >
+     > = () => import('@iptvnator/portal/xtream/feature'),
+-    schedule: (run: () => void) => void = afterPhoneRests
++    schedule: (run: () => void) => void = afterSettling
+ ): void {
+     const load = async () => {
+         const {

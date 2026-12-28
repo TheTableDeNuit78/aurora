@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index 7c828dc..da33dc4 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -17,7 +17,7 @@ export function warmPlayerChunk(
+     router: Pick<Router, 'events' | 'navigated'>,
+     load: () => Promise<unknown> = () =>
+         import('@iptvnator/playlist/m3u/feature-player'),
+-    schedule: (run: () => void) => void = afterSettling
++    schedule: (run: () => void) => void = afterPhoneRests
+ ): void {
+     const warm = () =>
+         schedule(() => {
