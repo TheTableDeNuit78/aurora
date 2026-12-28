@@ -237,10 +237,17 @@ describe('WebPlayerViewComponent recovery integration', () => {
             },
         });
         await render();
+        // The phone app hands it to another player (4.30), at the same second.
+        const told: number[] = [];
+        fixture.nativeElement.addEventListener(
+            'iptvnator:playback-issue',
+            ({ detail }: CustomEvent) => told.push(detail.startTime)
+        );
         html5().timeUpdate.emit({ currentTime: 48, duration: 120 });
         html5().timeUpdate.emit({ currentTime: Number.NaN, duration: 120 });
         html5().playbackIssue.emit(networkIssue('html5', 'movie.m3u8'));
         fixture.detectChanges();
+        TestBed.tick();
         click('playback-retry');
         fixture.detectChanges();
         await fixture.whenStable();
@@ -259,11 +266,13 @@ describe('WebPlayerViewComponent recovery integration', () => {
         html5().timeUpdate.emit({ currentTime: 74, duration: 100 });
         html5().playbackIssue.emit(networkIssue('html5', 'live-2.m3u8'));
         fixture.detectChanges();
+        TestBed.tick();
         click('playback-retry');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(html5().startTime()).toBe(0);
+        expect(told).toEqual([48, 0]);
     });
 
     it('resets the VOD handoff for a new same-key source', async () => {

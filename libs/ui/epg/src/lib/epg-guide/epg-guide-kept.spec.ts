@@ -4,7 +4,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { SettingsStore } from '@iptvnator/services';
-import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import { EpgGuideKeptDirective } from './epg-guide-kept.directive';
@@ -33,7 +32,7 @@ const LIST_HEIGHT_PX = 510;
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <app-epg-guide
-            *appEpgGuideKept="open(); for: owner(); ready: ready(); let shown"
+            *appEpgGuideKept="open(); for: owner(); let shown"
             [shown]="shown"
             (close)="open.set(false)"
         />
@@ -42,7 +41,6 @@ const LIST_HEIGHT_PX = 510;
 class DirectComponent {
     readonly open = signal(true);
     readonly owner = signal<string | null>('account');
-    readonly ready = signal(false);
 }
 
 // 5-GUIDE-ROUVRIR-PLEIN-F5: opened again, the guide was built again whole, as
@@ -51,8 +49,6 @@ describe('EpgGuideKeptDirective', () => {
     const channels = signal<EpgGuideChannel[]>([]);
     const activeChannelId = signal<string | null>(null);
     const activate = jest.fn<void, Parameters<EpgGuideSource['activate']>>();
-    const known = jest.fn<EpgProgram[] | undefined, [string]>();
-    const held = signal(0);
     const loadPrograms = jest.fn(
         async ({ channels: asked }: { channels: readonly EpgGuideChannel[] }) =>
             new Map(asked.map(({ id }) => [id, [nowProgram(id)]]))
@@ -100,7 +96,6 @@ describe('EpgGuideKeptDirective', () => {
                 .mockImplementation(measured(LIST_WIDTH_PX))
         );
         activate.mockReset();
-        known.mockReset();
         loadPrograms.mockClear();
         channels.set(
             Array.from({ length: 100 }, (_unused, index) =>
@@ -114,8 +109,6 @@ describe('EpgGuideKeptDirective', () => {
             scopeId: signal('all'),
             setScope: jest.fn(),
             loadPrograms,
-            knownPrograms: known,
-            held,
             loadCoverage: async () => new Set(),
             activeChannelId,
             livePlayback: signal(true),
@@ -350,107 +343,6 @@ describe('EpgGuideKeptDirective', () => {
         } finally {
             jest.useRealTimers();
         }
-    });
-
-    // 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: its first opening built it whole, at
-    // the click, while a channel played.
-    it('is built off the page once ready: its first opening only puts it there', async () => {
-        direct().owner.set(null);
-        await close();
-        await settle(fixture);
-        expect(guide()).toBeUndefined();
-        loadPrograms.mockClear();
-        known.mockImplementation((id) =>
-            id === 'c61' ? undefined : [nowProgram(id)]
-        );
-
-        direct().ready.set(true);
-        await pastTheImage(fixture);
-        // Nothing plays: there is no guide to open.
-        expect(guide()).toBeUndefined();
-        direct().owner.set('account');
-        await pastTheImage(fixture);
-        const built = guide();
-        const rows = rowsOf(list());
-        expect(page().querySelector('app-epg-guide')).toBeNull();
-        expect(rows[0].getAttribute('aria-rowindex')).toBe('58');
-        expect(built.statusFor('c60')).toBe('loaded');
-        // Unknown, it is asked for once the guide is there, not before.
-        expect(built.statusFor('c61')).toBe('idle');
-        expect(loadPrograms).not.toHaveBeenCalled();
-
-        reopen();
-        expect(guide()).toBe(built);
-        // The very rows built before, and none made at the click.
-        const shown = rowsOf(page());
-        expect(shown).toHaveLength(10);
-        expect(shown.every((row) => rows.includes(row))).toBe(true);
-        expect(list().scrollTop).toBe(57 * 51);
-        await pastTheImage(fixture);
-        expect(rowsDrawn(fixture)).toHaveLength(28);
-        expect(built.statusFor('c61')).toBe('loaded');
-        const isOnNow = ({ view, channelColumnPx }: EpgGuideComponent) =>
-            view.scrollLeft() ===
-            guideNowScrollLeft(
-                LIST_WIDTH_PX,
-                view.nowLeftPx() ?? NaN,
-                channelColumnPx
-            );
-        expect(isOnNow(built)).toBe(true);
-
-        // The next one is built at the size this one closed with, on now.
-        await close();
-        direct().owner.set(null);
-        await settle(fixture);
-        direct().owner.set('account');
-        await pastTheImage(fixture);
-        expect(guide()).not.toBe(built);
-        expect(rowsOf(list())).toHaveLength(10);
-        expect(guide().view.laneWidthPx()).toBe(
-            LIST_WIDTH_PX - built.channelColumnPx
-        );
-        expect(isOnNow(guide())).toBe(true);
-    });
-
-    // 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: closed, then another channel opened in
-    // Direct, it kept the rows around the one before: drawn anew at the click.
-    it('waits on the channel opened since, once its rows are there, whatever the list', async () => {
-        known.mockImplementation((id) => [nowProgram(id)]);
-        const waiting = () =>
-            rowsOf(list()).map((row) =>
-                Number(row.getAttribute('aria-rowindex'))
-            );
-        const tenFrom = (first: number) =>
-            Array.from({ length: 10 }, (_unused, index) => first + index);
-        await close();
-        loadPrograms.mockClear();
-
-        activeChannelId.set('c20');
-        await pastTheImage(fixture);
-        // Nothing is drawn with that channel's first image.
-        expect(waiting()).toEqual(tenFrom(58));
-        held.set(1);
-        await pastTheImage(fixture);
-        expect(waiting()).toEqual(tenFrom(18));
-
-        // Another category, as long.
-        channels.update((all) =>
-            [...all]
-                .reverse()
-                .map((row, index) => ({ ...row, number: index + 1 }))
-        );
-        held.set(2);
-        await pastTheImage(fixture);
-        expect(waiting()).toEqual(tenFrom(77));
-        expect(guide().statusFor('c20')).toBe('loaded');
-        expect(loadPrograms).not.toHaveBeenCalled();
-
-        const kept = rowsOf(list());
-        reopen();
-        const shown = rowsOf(page());
-        expect(shown).toHaveLength(10);
-        expect(shown.every((row, index) => row === kept[index])).toBe(true);
-        expect(list().scrollTop).toBe(76 * 51);
     });
 
     it('is kept for one account, and never under a menu of its own', async () => {

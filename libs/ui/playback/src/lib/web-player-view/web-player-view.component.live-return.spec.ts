@@ -4,7 +4,6 @@ import {
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
-import { PLAYER_CHANNEL_ZAP } from '../player-controls';
 import { PlayingStreamsService } from './playing-streams.service';
 import { cutFilmView, issue } from './web-player-cut.spec-helpers';
 import type { WebPlayerViewComponent } from './web-player-view.component';
@@ -36,74 +35,6 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
         show(CHANNEL, true);
         await after(0);
         plays(5);
-    });
-
-    // DEFAUT-CHAINE-SUIVANTE-EN-RAFALE-F6: five presses opened five streams.
-    describe('« suivant » pressed in a row', () => {
-        const address = (channel: number) =>
-            `https://example.com/live/u/p/${channel}.ts`;
-        const given = () => (player().channel() as { url: string }).url;
-        let places: PlayingStreamsService;
-        /** One press as the controls make it: what the player is given. */
-        const press = async () => {
-            const { injector } = fixture.debugElement;
-            expect(injector.get(PLAYER_CHANNEL_ZAP).zapChannel('next')).toBe(
-                true
-            );
-            await after(0);
-            return given();
-        };
-
-        beforeEach(() => {
-            places = TestBed.inject(PlayingStreamsService);
-            let channel = 7;
-            view.zaps.mockImplementation(() => {
-                show(address(++channel), true);
-                return true;
-            });
-        });
-
-        it('opens the first channel at once, then the last alone, 350 ms after the last press', async () => {
-            const opened: string[] = [];
-            const read: string[][] = [];
-            for (let presses = 0; presses < 5; presses++) {
-                await after(presses && 120);
-                opened.push(await press());
-                read.push(places.playingUrls());
-            }
-            expect(opened).toEqual([address(8), '', '', '', '']);
-            // Those walked past never held a place: the first one's is ours.
-            expect(read).toEqual(Array(5).fill([address(8)]));
-            // The page knows the channels it leaves were not watched.
-            expect(view.zaps.mock.calls.map(([, quick]) => quick)).toEqual([
-                false,
-                true,
-                true,
-                true,
-                true,
-            ]);
-
-            await after(349);
-            expect(given()).toBe('');
-            await after(1);
-            expect(given()).toBe(address(12));
-            expect(places.playingUrls()).toEqual([address(12)]);
-        });
-
-        it('never makes a press alone wait, nor the next one 350 ms later', async () => {
-            expect(await press()).toBe(address(8));
-            await after(350);
-            expect(await press()).toBe(address(9));
-            await after(350);
-            expect(await press()).toBe(address(10));
-        });
-
-        it('counts no press the page did not take: the keys do something else then', async () => {
-            const zap = fixture.debugElement.injector.get(PLAYER_CHANNEL_ZAP);
-            view.zaps.mockReturnValueOnce(false);
-            expect(zap.zapChannel('next')).toBe(false);
-            expect(await press()).toBe(address(8));
-        });
     });
 
     // IDEE-46: a channel down longer than its engine tries.
@@ -601,5 +532,60 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
             expect(await engineAsks()).toBe('unreachable');
             expect(ask).not.toHaveBeenCalled();
         });
+    });
+});
+
+// APK-MOBILE.md, 4.48. What played comes back by itself: `followPhoneLive`.
+describe('WebPlayerViewComponent: a channel awaited, the phone app hidden', () => {
+    const view = cutFilmView({ phone: true });
+    const { after, appBack, appPaused, ask, cut, plays, show, shown } = view;
+    let component: WebPlayerViewComponent;
+    let answer: (place: PlaceAfterCut) => void;
+
+    beforeEach(async () => {
+        ({ component } = view);
+        show(CHANNEL, true);
+        await after(0);
+        plays(5);
+    });
+
+    function answersLate(): void {
+        ask.mockReturnValueOnce(new Promise((say) => (answer = say)));
+    }
+
+    it('is awaited no more: « Réessayer » is his', async () => {
+        answersLate();
+        cut({ sourceUrl: CHANNEL });
+        await after(30_000);
+        expect(ask).toHaveBeenCalledTimes(1);
+        appPaused();
+        answer('free');
+        await after(60_000);
+        expect(component.reloadToken()).toBe(0);
+        expect(component.pausedByAurora()).toBe(true);
+
+        appBack();
+        await after(60_000);
+        expect(component.reloadToken()).toBe(0);
+        expect(component.pausedByAurora()).toBe(false);
+        expect(shown()).toEqual({ round: false, panel: true });
+    });
+
+    it('« Compte plein » starts nothing behind it, and goes on asking in sight', async () => {
+        view.place = 'full';
+        cut({ sourceUrl: CHANNEL });
+        await after(30_000);
+        expect(component.accountFull()).toBe(true);
+        answersLate();
+        await after(30_000);
+        appPaused();
+        answer('free');
+        await after(0);
+        expect(component.reloadToken()).toBe(0);
+
+        appBack();
+        view.place = 'free';
+        await after(30_000);
+        expect(component.reloadToken()).toBe(1);
     });
 });

@@ -1,0 +1,10 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts
+@@ -105,5 +105,5 @@ export interface PlayerWantedSound {
+ export function injectWantedSound(): PlayerWantedSound {
+     const title = inject(PLAYER_TITLE_SOURCE, { optional: true });
+     const languages = inject(PLAYER_PREFERRED_LANGUAGES, { optional: true });
+-    return { languages, sound: () => titleWantedSound(title, languages) };
++    return { languages: null, sound: () => titleWantedSound(title, languages) };
+ }

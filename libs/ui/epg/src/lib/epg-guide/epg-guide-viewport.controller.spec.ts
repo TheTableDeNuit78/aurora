@@ -132,12 +132,7 @@ function harness(rowCount = 100): Harness {
         activeRow: () => 40,
         arrivalRow: () => -1,
         openingLeftPx: () => null,
-        programs: {
-            ensureLoaded,
-            rest: jest.fn(),
-            showAtRest: jest.fn(),
-            knownReading: { moved, placed },
-        },
+        programs: { ensureLoaded, knownReading: { moved, placed } },
         setScrollLeft,
         setLaneWidth,
         drawNearRows,

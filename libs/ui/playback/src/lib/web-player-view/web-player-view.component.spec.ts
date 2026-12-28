@@ -22,7 +22,6 @@ import {
     PlaybackDiagnosticSource,
 } from '@iptvnator/playback/util';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
-import { PLAYER_CHANNEL_ZAP } from '../player-controls/player-channel-zap';
 import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey as resolveDiagnosticDescriptionKey,
@@ -96,12 +95,6 @@ describe('WebPlayerViewComponent', () => {
 
     afterEach(() => {
         fixture.destroy();
-    });
-
-    it('gives its controls no list of channels when the page has none', () => {
-        expect(
-            fixture.debugElement.injector.get(PLAYER_CHANNEL_ZAP)
-        ).toBeNull();
     });
 
     it('anchors overlay UI to the player view host', () => {

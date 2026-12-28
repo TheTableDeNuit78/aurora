@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+--- a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+@@ -36,7 +36,7 @@ export class TrailerDialogService {
+      * playing.
+      */
+     prepare({ embedUrl, title }: SheetTrailer): void {
+-        if (embedUrl) this.ahead.prepare(embedUrl, title);
++        this.ahead.prepare(embedUrl ?? '', title);
+     }
+ 
+     /**

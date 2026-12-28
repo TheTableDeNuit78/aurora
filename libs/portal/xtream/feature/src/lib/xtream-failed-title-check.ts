@@ -42,8 +42,8 @@ export function providerSendsNothing(
  * picture: its provider is asked for the first bytes, once, so the player
  * says whose fault it is (`providerSilent`) — a dead title answers « 200 »
  * without a byte even on a full account (Brothers and Le Message, measured on
- * 9 Dec 2026 at 02:15). On the phone its PC asks (C510 B). The answer is the
- * page's: nothing is kept, no card carries a mark, and nothing is ever asked
+ * 9 Dec 2026 at 02:15). On the phone its PC asks (C510 B), or the app itself
+ * (4.29). The answer is the page's: nothing is kept, no card carries a mark, and nothing is ever asked
  * before a failure (Hugo, 18 Dec 2026 at 23:19: « c'est chiant si ça fouille
  * en arrière-plan »).
  *

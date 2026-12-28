@@ -7,7 +7,6 @@ import { filter, Subscription, take } from 'rxjs';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import { EpgGuideFocus } from './epg-guide-keyboard.controller';
 import { EPG_GUIDE_ROW_BUFFER } from './epg-guide-layout.util';
-import { EpgGuideResting } from './epg-guide-resting';
 import {
     drawGuideRows,
     guideBlockRevealScrollLeft,
@@ -68,17 +67,15 @@ export class EpgGuideViewportController {
     private replacing = false;
     /** Calls off the rows due around those on screen. */
     private nearRowsDue: (() => void) | null = null;
+    /** Off the page (`rest`), where an element measures nothing. */
+    private away = false;
     /** The lane's last width. */
     private lanePx = 0;
+    /** The list's height when it left the page. */
+    private size = 0;
     /** Its first view (`follow`). */
     private arrive: () => void = () => undefined;
     private readonly slide = new EpgGuideSlide(() => this.host);
-    /** Off the page (`rest`, `bornAway`). */
-    readonly resting = new EpgGuideResting(
-        () => this.host,
-        () => this.openingTop(),
-        () => this.rowsWanted()
-    );
 
     constructor(private readonly host: EpgGuideViewportHost) {}
 
@@ -94,7 +91,6 @@ export class EpgGuideViewportController {
             if (!viewport) return;
             untracked(() => {
                 this.watch(viewport, destroyRef);
-                if (this.resting.hold(viewport, destroyRef)) return;
                 this.expectFirstRows(viewport.elementRef.nativeElement);
                 const held = this.holdNearRows();
                 this.whenRowsRendered(viewport, destroyRef, () =>
@@ -181,28 +177,36 @@ export class EpgGuideViewportController {
     }
 
     /**
-     * 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: built off the page, before its first
-     * opening. Nothing is asked for it.
+     * 5-GUIDE-ROUVRIR-PLEIN-F5: the guide left the page and stays built. It
+     * waits where it would open, with the rows on screen there and no other:
+     * each one costs its styles and its place when it comes back. Its last
+     * size stands, an element measures nothing off the page.
      */
-    bornAway(): void {
-        this.host.programs.rest();
-        this.lanePx = this.resting.born();
-        this.host.setLaneWidth(this.lanePx);
-    }
-
-    /** 5-GUIDE-ROUVRIR-PLEIN-F5: the guide left the page and stays built. */
     rest(): void {
+        this.away = true;
         this.pendingFocus?.unsubscribe();
         this.pendingFocus = null;
         this.nearRowsDue?.();
         this.nearRowsDue = null;
+        this.size = this.host.viewport()?.getViewportSize() ?? 0;
         this.expectNow(this.lanePx + this.host.channelColumnPx());
-        this.resting.leave(this.lanePx);
+        // After the render: with another list, the CDK draws from the offset
+        // it reads, which is 0 there. Its buffers stay: changed, they would
+        // make it read that offset too.
+        this.host.afterRender(() => this.drawResting());
+    }
+
+    /** The rows it waits with; again once the CDK went back to the top ones. */
+    drawResting(): void {
+        const viewport = this.host.viewport();
+        if (!this.away || !viewport || !this.size) return;
+        const { range } = guideListAt(this.host, this.openingTop(), this.size);
+        drawGuideRows(viewport, range, this.host.rowHeightPx());
     }
 
     /** Back on the page: its first view, as after a new guide's first rows. */
     comeBack(): void {
-        this.resting.comeBack();
+        this.away = false;
         this.placed = false;
         const element = this.host.viewport()?.elementRef.nativeElement;
         if (element) {
@@ -261,7 +265,7 @@ export class EpgGuideViewportController {
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(() => {
                 // The rows' own place: the lane is still at midnight.
-                if (this.arriving || this.resting.away) return;
+                if (this.arriving || this.away) return;
                 this.placed = true;
                 this.slide.scrolled(element.scrollLeft);
                 this.host.programs.knownReading.moved(element, () =>
@@ -300,7 +304,7 @@ export class EpgGuideViewportController {
             return;
         }
         const observer = new ResizeObserver(() => {
-            if (this.resting.away) return;
+            if (this.away) return;
             viewport.checkViewportSize();
             this.reportLaneWidth(element);
         });

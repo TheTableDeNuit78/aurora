@@ -196,16 +196,17 @@ export class WebPlayerRecoveryController {
     /**
      * DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: what the player of `binding`
      * tells of a list whose sound does not play. Never a player replaced:
-     * the channel shown is not its own. False: the channel stays on its list.
+     * the channel shown is not its own.
      */
-    soundUnheard(binding: PlaybackBinding): (sound: ListedSound) => boolean {
+    soundUnheard(binding: PlaybackBinding): (sound: ListedSound) => void {
         return (sound) => {
             this.syncSession();
             const token = this.deps.playbackApplicationToken();
-            if (!this.deps.applicationHandoff.owns(binding, token)) return true;
-            const leaves = this.deps.liveFormat.playTs(sound);
-            if (leaves) this.leaveAddress();
-            return leaves;
+            if (
+                this.deps.applicationHandoff.owns(binding, token) &&
+                this.deps.liveFormat.playTs(sound)
+            )
+                this.leaveAddress();
         };
     }
 

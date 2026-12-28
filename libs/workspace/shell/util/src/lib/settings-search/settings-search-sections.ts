@@ -78,7 +78,10 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
         },
         // On a phone held upright, « Serveur » is « Connexion au PC », and
         // Backup is not offered: in server mode the phone's accounts are the
-        // PC's (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+        // PC's (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c). The phone
+        // app has it, for the Firebase backup it reads itself (Hugo, 23 Dec
+        // 2026 at 03:22, #367: « Tout doit se gérer directement dans
+        // l'application »).
         {
             id: 'server',
             navLabelKey: 'SOURCE_SYNC.TITLE',
@@ -90,7 +93,7 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             id: 'backup',
             navLabelKey: 'SETTINGS.NAV_BACKUP',
             icon: 'backup',
-            requires: ['pc-layout'],
+            requires: ['backup-page'],
             group: 'data',
         },
     ];

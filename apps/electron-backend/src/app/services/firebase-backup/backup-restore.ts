@@ -7,6 +7,7 @@ import type {
     BackupRestoreResult,
     RemoteBackupItem,
 } from '@iptvnator/shared/database';
+import { withoutId } from '@iptvnator/shared/firebase-backup';
 import {
     providerOfAccount,
     shareCategoryPlaces,
@@ -123,15 +124,6 @@ const CHILD_KINDS: readonly string[] = (
         (module) => module.kind
     )
 );
-
-/** An opened value without its `id` (the key, kept apart). */
-function withoutId(tree: Record<string, unknown>): Record<string, unknown> {
-    const value: Record<string, unknown> = {};
-    for (const name of Object.keys(tree)) {
-        if (name !== 'id') value[name] = tree[name];
-    }
-    return value;
-}
 
 const COUNTS: readonly (keyof BackupRestoreResult)[] = [
     'applied',

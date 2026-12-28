@@ -164,6 +164,39 @@ describe('hostedStreamProbeBridge (C510 B, the phone asks its PC to probe)', () 
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it('in the phone app (4.29), asks the app itself, linked to a PC or not, and gives it no code', async () => {
+        const page = window as {
+            AuroraPhone?: unknown;
+            __IPTVNATOR_CONFIG__?: unknown;
+        };
+        page.AuroraPhone = { tell: jest.fn() };
+        page.__IPTVNATOR_CONFIG__ = { BACKEND_URL: '/api' };
+        try {
+            const fetchMock = answer(200, { status: 0, unreachable: true });
+            globalThis.fetch = fetchMock;
+            await expect(
+                hostedStreamProbeBridge()?.probeStreamUrl(FILM, 'GET')
+            ).resolves.toEqual({ status: 0, unreachable: true });
+            const [url, init] = fetchMock.mock.calls[0];
+            expect(url).toBe('/api/v1/aurora/stream-probe');
+            expect(init.headers).toEqual({
+                'Content-Type': 'application/json',
+            });
+            expect(JSON.parse(init.body).url).toBe(FILM);
+
+            localStorage.clear();
+            await prepareSourceConnection();
+            fetchMock.mockClear();
+            await hostedStreamProbeBridge()?.probeStreamUrl(FILM, 'HEAD');
+            expect(fetchMock.mock.calls[0][0]).toBe(
+                '/api/v1/aurora/stream-probe'
+            );
+        } finally {
+            delete page.AuroraPhone;
+            delete page.__IPTVNATOR_CONFIG__;
+        }
+    });
+
     it('is null on the PC (its own probe), without a server, before its PC is known, and while the server refuses this device', async () => {
         window.electron = {} as typeof window.electron;
         expect(hostedStreamProbeBridge()).toBeNull();

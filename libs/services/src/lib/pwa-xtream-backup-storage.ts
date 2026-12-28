@@ -13,6 +13,8 @@ import type { UserDataStorage } from './user-data-storage';
 import { XTREAM_USER_DATA_KEYS } from './xtream-user-data-keys';
 import { PwaXtreamRestoreProgress } from './pwa-xtream-restore-progress';
 import { preparePwaRestore } from './pwa-xtream-restore-ack';
+import { phoneChoices, restorePhoneSourcePins } from './phone-source-pins';
+import { restoreHiddenPhoneCategories } from './xtream-phone-categories';
 
 type StoredMap = Record<string, unknown>;
 type UserDataMap = keyof typeof XTREAM_USER_DATA_KEYS;
@@ -58,9 +60,10 @@ export class PwaXtreamBackupStorage {
     }
 
     /**
-     * The entry with the playlist's stored lists and snapshots filled in;
-     * hidden categories and pins, which the browser build does not track,
-     * stay as `entry` has them. An unreadable store fails the export: restore
+     * The entry with the playlist's stored lists and snapshots filled in,
+     * and the categories hidden (the mobile app, 4.5) and the copies pinned
+     * (4.34) on this phone once a choice was kept there; else they stay as
+     * `entry` has them. An unreadable store fails the export: restore
      * treats these lists as authoritative, so "could not read" written as
      * `[]` would turn the archive into an instruction to delete.
      */
@@ -123,6 +126,9 @@ export class PwaXtreamBackupStorage {
             ...entry,
             userState: {
                 ...entry.userState,
+                // A restore still waiting: its own are in `entry`, not kept
+                // here yet.
+                ...(pending ? {} : phoneChoices(this.storage, playlistId)),
                 favorites: [...favorites.values()],
                 recentlyViewed: [...recent.values()],
                 playbackPositions: listFor('playbackPositions')
@@ -237,6 +243,14 @@ export class PwaXtreamBackupStorage {
             progress.pendingSnapshots(required)
         );
         await progress.confirmServer();
+        // Last: once they are kept the restore is over, it is never played
+        // again over a choice made since.
+        restoreHiddenPhoneCategories(
+            this.storage,
+            playlistId,
+            state.hiddenCategories
+        );
+        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
     }
 
     private replaceLists(

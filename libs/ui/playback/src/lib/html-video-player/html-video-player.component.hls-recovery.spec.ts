@@ -5,7 +5,6 @@ import {
     type HlsConfig,
 } from 'hls.js';
 import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
-import { readAudioRelayBridge } from './html-video-audio-relay-bridge';
 import {
     AAC,
     DVB_EAC3,
@@ -765,11 +764,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         }
 
         /** Its first bytes come to hls.js, by the loader it was given. */
-        function comes(
-            hls: MockHls,
-            sound: TableStream,
-            picture: TableStream = H264
-        ): void {
+        function comes(hls: MockHls, sound: TableStream): void {
             const { fLoader: Pieces } = hls.config as HlsConfig;
             const load = jest.fn();
             const inner = function () {
@@ -784,7 +779,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
                 {} as never,
                 callbacks
             );
-            const { buffer } = piece(picture, sound);
+            const { buffer } = piece(H264, sound);
             load.mock.lastCall?.[2].onProgress({}, context, buffer, null);
             expect(onProgress).toHaveBeenCalledTimes(1);
         }
@@ -806,29 +801,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             }
         );
 
-        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: hls.js leaves an MPEG-2 picture
-        // out without a word: black for ever, its sound alone.
-        it.each([
-            ['goes to its TS, its picture in MPEG-2', true],
-            ['says it cannot be read, in MPEG-2 without a TS', false],
-        ])('%s (whatever its sound)', (_what, hasTs) => {
-            const { hls, issues, playTs } = plays();
-            playTs.mockReturnValue(hasTs);
-            comes(hls, AAC, [0x02]);
-            expect(playTs.mock.calls).toEqual([
-                [expect.objectContaining({ black: true, oldPicture: true })],
-            ]);
-            // hls.js still reads the piece that told it.
-            expect(issues).toEqual([]);
-            jest.advanceTimersByTime(60_000);
-            expect(hls.destroy).toHaveBeenCalledTimes(hasTs ? 0 : 1);
-            expect(issues).toEqual(
-                hasTs
-                    ? []
-                    : [expect.objectContaining({ code: 'media-decode-error' })]
-            );
-        });
-
         it('never of a channel he left, nor of a film', () => {
             const { component, fixture, hls, playTs } = plays();
             component.playChannel({
@@ -843,36 +815,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             component.playChannel(TEST_CHANNEL);
             const film = hlsInstances[hlsInstances.length - 1];
             expect(film.config).not.toHaveProperty('fLoader');
-        });
-
-        // A relay closed holds the account's one place until its ffmpeg is
-        // over; a list takes none.
-        it('after one read by its relay, asks for its list at once, for its pieces once that relay is over', async () => {
-            const { component } = plays();
-            let over!: () => void;
-            const closed = new Promise<void>((resolve) => (over = resolve));
-            Object.assign((window as { electron?: object }).electron ?? {}, {
-                closeAudioRelay: () => closed,
-            });
-            void readAudioRelayBridge()?.closeAudioRelay('tok');
-            for (const name of ['passed', 'next'])
-                component.playChannel({
-                    ...TEST_CHANNEL,
-                    url: `https://example.test/live/${name}.m3u8`,
-                });
-            const [, passed, next] = hlsInstances;
-            const config = next.config as HlsConfig;
-            await jest.advanceTimersByTimeAsync(10);
-            expect(next.loadSource).toHaveBeenCalledTimes(1);
-            expect(config.autoStartLoad).toBe(false);
-            expect(next.startLoad).not.toHaveBeenCalled();
-
-            over();
-            await jest.advanceTimersByTimeAsync(0);
-            expect(next.startLoad).toHaveBeenCalledTimes(1);
-            expect(passed.startLoad).not.toHaveBeenCalled();
-            // Cut, its list is loaded again: it starts by itself.
-            expect(config.autoStartLoad).toBe(true);
         });
     });
 
