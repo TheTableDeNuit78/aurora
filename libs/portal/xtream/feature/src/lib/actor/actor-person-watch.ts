@@ -6,7 +6,10 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import type { ActorFilmographyCredit } from '@iptvnator/services';
+import {
+    type ActorFilmographyCredit,
+    NetworkStatusService,
+} from '@iptvnator/services';
 import { createCappedMetadataWait } from '@iptvnator/ui/components';
 import { askUntilBack } from '../detail-failure-watch';
 import { ActorPeopleKept, type ActorPerson } from './actor-people-kept';
@@ -38,6 +41,7 @@ export function watchActorPerson(
     host: ActorPersonHost
 ) {
     const people = inject(ActorPeopleKept);
+    const network = inject(NetworkStatusService);
     const person = signal<ActorPerson | null>(null);
     const asking = signal(true);
     const isLoading = createCappedMetadataWait(asking, personId, ACTOR_WAIT_MS);
@@ -62,7 +66,8 @@ export function watchActorPerson(
     });
     // Asked again while the page fails, without its spinner.
     effect((onCleanup) => {
-        if (failed()) onCleanup(askUntilBack(() => void ask(personId())));
+        if (!failed()) return;
+        onCleanup(askUntilBack(() => void ask(personId()), network));
     });
 
     return {

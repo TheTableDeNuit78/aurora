@@ -51,6 +51,7 @@ import {
     UnifiedCollectionItem,
     collectionEpgKey,
     createLogger,
+    type ReplayTry,
 } from '@iptvnator/portal/shared/util';
 import { KeptLiveProgramsService } from './kept-live-programs.service';
 
@@ -920,6 +921,32 @@ export class StreamResolverService {
             origin: playlist.origin?.trim() || undefined,
             serverTimezone: playlist.serverTimezone,
         };
+    }
+
+    /**
+     * The same programme, to play: the forms of its address, each in its
+     * turn (`ReplayTries`). Null when credentials are missing.
+     */
+    async startXtreamCatchup(
+        item: UnifiedCollectionItem,
+        startTimestamp: number,
+        stopTimestamp: number
+    ): Promise<ReplayTry | null> {
+        const creds = await this.getXtreamCredentials(item.playlistId);
+        if (!creds || !item.xtreamId) return null;
+
+        try {
+            return await this.xtreamUrl.startCatchup(
+                item.playlistId,
+                creds,
+                item.xtreamId,
+                startTimestamp,
+                stopTimestamp,
+                creds.serverTimezone
+            );
+        } catch {
+            return null;
+        }
     }
 
     /**

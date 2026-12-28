@@ -24,6 +24,7 @@ import type {
     ResolvedPortalPlayback,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
+import { FilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import {
     SerialDetailsPlaybackService,
@@ -65,6 +66,8 @@ const getDownloadedFilePath = jest.fn();
 const openDownloadHere = jest.fn();
 /** Idea 131: the row of an episode, whatever its download is at. */
 const getDownloadByContent = jest.fn();
+/** The film asked in the click, before its player is drawn (`FilmAhead`). */
+const askFilm = jest.fn();
 /** The TV (C228 d): off, as in the web page, unless a test turns it on. */
 const tvCast = { available: false, sendToTv: jest.fn() };
 
@@ -127,6 +130,10 @@ function createPage(
             },
             { provide: PlaybackHistoryGate, useValue: { defer: jest.fn() } },
             { provide: AccountFullCheckService, useValue: { beforeStart } },
+            {
+                provide: FilmAhead,
+                useValue: { prepare: jest.fn(), ask: askFilm },
+            },
             { provide: XTREAM_SERIES_RESUME_TARGET, useValue: signal(null) },
             {
                 provide: SerialDetailsSeasonWatchService,
@@ -224,17 +231,27 @@ describe('episode start on a full account', () => {
         await started;
         expect(service.inlinePlayback()).toBeNull();
         expect(defer).not.toHaveBeenCalled();
+        // Nor is its film asked for, before the answer or after.
+        expect(askFilm).not.toHaveBeenCalled();
     });
 
     it('starts the episode once on « Lancer quand même », without asking again', async () => {
         const answer = sheet();
         const service = createPage();
+        const drawnThen: unknown[] = [];
+        askFilm.mockImplementation(() =>
+            drawnThen.push(service.inlinePlayback())
+        );
         const started = service.playEpisode(episode(1001));
         answer(true);
         await started;
         expect(service.inlinePlayback()?.contentInfo).toEqual(
             expect.objectContaining({ contentXtreamId: 1001 })
         );
+        // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: its film is asked
+        // for once, before the player that takes it is drawn.
+        expect(drawnThen).toEqual([null]);
+        expect(askFilm).toHaveBeenCalledWith(service.inlinePlayback());
         expect(TestBed.inject(PlaybackHistoryGate).defer).toHaveBeenCalledTimes(
             1
         );
@@ -605,6 +622,30 @@ describe('SerialDetailsPlaybackService autoplay setting', () => {
             expect.objectContaining({
                 startTime: 0,
                 knownDurationSeconds: 1500,
+            })
+        );
+    });
+
+    // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: 20 s sent in place of an episode
+    // left at 40 min were its place, « seen », and the next one started.
+    it('keeps the place and starts no next episode after a refusal clip', async () => {
+        const service = createPage();
+        await service.playEpisode(episode(1001));
+        service.handleInlineTimeUpdate({ currentTime: 2400, duration: 2601 });
+        service.closeInlinePlayer();
+        savePlaybackPosition.mockClear();
+
+        await service.playEpisode(episode(1001));
+        service.handleInlineTimeUpdate({ currentTime: 1, duration: 20 });
+        service.handleInlineTimeUpdate({ currentTime: 20, duration: 20 });
+        service.handleInlinePlaybackEnded();
+
+        expect(playingId(service)).toBe(1001);
+        expect(savePlaybackPosition).not.toHaveBeenCalled();
+        expect(service.episodePlaybackPositions().get(1001)).toEqual(
+            expect.objectContaining({
+                positionSeconds: 2400,
+                durationSeconds: 2601,
             })
         );
     });

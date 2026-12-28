@@ -100,6 +100,7 @@
                 <button
                     type="button"
                     class="epg-timeline__livebtn"
+                    data-return-to-live
                     (click)="returnToLive.emit()"
                 >
                     {{ 'EPG.TIMELINE.RETURN_TO_LIVE' | translate }}
@@ -218,6 +219,7 @@
                         [selectedKey]="selectedKey()"
                         [activeProgram]="activeProgram()"
                         [currentLocale]="currentLocale()"
+                        (blockPress)="onBlockPress($event)"
                         (blockClick)="onBlockClick($event)"
                         (watchClick)="onWatch($event)"
                         (infoClick)="openDetails($event)"

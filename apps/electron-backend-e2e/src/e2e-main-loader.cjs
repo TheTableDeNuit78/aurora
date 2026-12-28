@@ -23,6 +23,13 @@
  * language hint `en` when the profile has none, before the renderer's own
  * scripts run. A profile that already holds a hint keeps it, so a test that
  * switches language and relaunches sees its own choice.
+ * No preload here asks for DOM storage at the birth of the page
+ * (DEFAUT-LOCALSTORAGE-FERMETURE-F3): Chromium can refuse it to a document the
+ * browser has not registered yet ("race condition between committing the new
+ * document and binding the DOM Storage", dom_storage_context_wrapper.cc), and
+ * that page then reads it empty, and keeps nothing, for as long as it lives.
+ * They wait for `readystatechange`, between the parsing of the page and its
+ * deferred scripts: the moment the app itself first asks.
  * `IPTVNATOR_E2E_APP_LANGUAGE=app-default` leaves the app's own default, for
  * a test of the first-start language.
  *

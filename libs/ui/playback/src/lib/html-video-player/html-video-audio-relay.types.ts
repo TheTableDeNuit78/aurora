@@ -76,6 +76,8 @@ export interface ActiveRelay {
     audioTrack?: number;
     /** The sound its resume row keeps (`soundToKeep`). */
     readonly audioCodec?: string;
+    /** Opened from what the PC kept of the film, its first picture not here. */
+    fromKept?: boolean;
 }
 
 /**
@@ -97,6 +99,8 @@ export interface EmptiedStart {
      * the file is given back as it is, and its watch goes on.
      */
     readonly forSound?: boolean;
+    /** What the PC kept of the film did not start it: listed again. */
+    readonly readAnew?: boolean;
 }
 
 export interface DecodedByteCounters {

@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import {
     askCardTitle,
     followTitleChoice,
@@ -6,6 +7,7 @@ import {
     tellTmdbTitleChoice,
     titlesFollowingChoice,
     tmdbMatchTitleKey,
+    tmdbTitleChoice,
 } from './tmdb-title-choice';
 
 // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
@@ -117,6 +119,39 @@ describe('readTmdbTitleChoice', () => {
             },
         };
         expect(readTmdbTitleChoice('movie', ODYSSEY, storage)).toBeNull();
+    });
+});
+
+describe('tmdbTitleChoice', () => {
+    it('follows each choice saved, and reads the storage once between two', () => {
+        const save = (choice: typeof chosen | { mode: 'provider' } | null) => {
+            const key = tmdbMatchTitleKey('movie', ODYSSEY) as string;
+            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+            else localStorage.removeItem(key);
+            tellTmdbTitleChoice({
+                mediaType: 'movie',
+                title: ODYSSEY,
+                choice,
+            });
+        };
+        const seen = computed(() =>
+            tmdbTitleChoice('movie', 'The Odyssey (2026)')
+        );
+        save(null);
+        expect(seen()).toBeNull();
+
+        save(chosen);
+        expect(seen()).toEqual(chosen);
+        const listed = jest.spyOn(Storage.prototype, 'key');
+        expect(tmdbTitleChoice('movie', ODYSSEY)).toEqual(chosen);
+        expect(tmdbTitleChoice('tv', ODYSSEY)).toBeNull();
+        expect(tmdbTitleChoice('movie', 'The Odyssey (1997)')).toBeNull();
+        expect(listed).not.toHaveBeenCalled();
+
+        save({ mode: 'provider' });
+        expect(seen()).toEqual({ mode: 'provider' });
+        save(null);
+        expect(seen()).toBeNull();
     });
 });
 

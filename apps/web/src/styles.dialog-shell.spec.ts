@@ -35,7 +35,9 @@ const SHELL = compiled(
 /** Material's own sheets, as its library carries them. */
 const LIBRARY = resolve(ROOT, 'node_modules/@angular/material/fesm2022');
 const MATERIAL = readdirSync(LIBRARY)
-    .filter((name) => /^_?(?:menu|select|snack-bar)\b.*\.mjs$/.test(name))
+    .filter((name) =>
+        /^_?(?:menu|select|snack-bar|tooltip)\b.*\.mjs$/.test(name)
+    )
     .map((name) => readFileSync(resolve(LIBRARY, name), 'utf8'))
     .join('');
 
@@ -263,6 +265,15 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
                 ours
             );
         }
+        // A closed tooltip, 75ms: hidden at once instead, its animation left
+        // as it is, whose end alone has Material take the tooltip away
+        // (5-BULLES-FERMENT-D-UN-COUP-F4).
+        expect(MATERIAL).toContain(
+            '.mat-mdc-tooltip-hide {\\n  animation: mat-mdc-tooltip-hide 75ms cubic-bezier(0.4, 0, 1, 1) forwards;'
+        );
+        expect(
+            declarations(GLOBAL, '.cdk-overlay-pane .mat-mdc-tooltip-hide')
+        ).toBe('visibility: hidden;');
     });
 
     it("draws the shell's head, cross, body and footer from the tokens", () => {

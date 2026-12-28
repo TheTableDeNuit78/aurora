@@ -28,3 +28,4 @@ export * from './lib/backup-kind-heard-link';
 export * from './lib/heard-read-back';
 export * from './lib/backup-lists';
 export * from './lib/playback-cuts-file';
+export { DOWNLOAD_PLACE_PREFIX } from './lib/download-places';

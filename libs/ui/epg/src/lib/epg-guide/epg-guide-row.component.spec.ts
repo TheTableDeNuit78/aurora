@@ -35,6 +35,7 @@ describe('EpgGuideRowComponent', () => {
     let axis: EpgGuideDayAxis;
     /** Fixed "now" in the middle of the rendered day, so no case is clock-dependent. */
     let nowMs: number;
+    const ahead = jest.fn();
 
     function program(
         title: string,
@@ -70,7 +71,7 @@ describe('EpgGuideRowComponent', () => {
         fixture.componentRef.setInput(
             'catchUp',
             overrides.catchUpAvailable
-                ? { canWatch: () => true, watch: jest.fn() }
+                ? { canWatch: () => true, watch: jest.fn(), ahead }
                 : undefined
         );
         fixture.componentRef.setInput(
@@ -160,6 +161,9 @@ describe('EpgGuideRowComponent', () => {
             By.css('.epg-guide-row__block')
         );
         expect(card.nativeElement.classList).toContain('is-now');
+        // It starts the channel, as its cell does: `askListAhead` hears it too
+        // (5-CHAINE-VERSIONS-DES-L-APPUI-F5).
+        expect(card.nativeElement.dataset['liveChannel']).toBe(CHANNEL.id);
         card.nativeElement.click();
 
         expect(activated).toHaveBeenCalled();
@@ -173,18 +177,22 @@ describe('EpgGuideRowComponent', () => {
         component.channelActivated.subscribe(activated);
         component.detailsRequested.subscribe(details);
 
-        fixture.debugElement
-            .query(By.css('.epg-guide-row__block'))
-            .nativeElement.click();
+        const card: HTMLElement = fixture.debugElement.query(
+            By.css('.epg-guide-row__block')
+        ).nativeElement;
+        card.click();
 
         expect(details).toHaveBeenCalledWith(
             expect.objectContaining({ kind: 'block' })
         );
         expect(activated).not.toHaveBeenCalled();
+        // No channel starts: none is told as the button goes down.
+        expect(card.closest('[data-live-channel]')).toBeNull();
     });
 
-    it('reports a catch-up click as watch only, not as details', () => {
-        render([program('earlier', -180, -120)], { catchUpAvailable: true });
+    it('reports a catch-up click as watch only, not as details, told before as the button goes down', () => {
+        const earlier = program('earlier', -180, -120);
+        render([earlier], { catchUpAvailable: true });
         const details = jest.fn();
         const watch = jest.fn();
         component.detailsRequested.subscribe(details);
@@ -194,6 +202,15 @@ describe('EpgGuideRowComponent', () => {
             By.css('.epg-guide-row__watch')
         );
         expect(button).toBeTruthy();
+        // 5-EMISSION-PASSEE-DEMARRE-F5: the button alone, not its card.
+        const press = new MouseEvent('pointerdown', { bubbles: true });
+        ahead.mockClear();
+        button.nativeElement
+            .closest('.epg-guide-row__block')
+            .dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        button.nativeElement.dispatchEvent(press);
+        expect(ahead.mock.calls).toEqual([[press, CHANNEL, earlier]]);
+        expect(watch).not.toHaveBeenCalled();
         button.nativeElement.click();
 
         expect(watch).toHaveBeenCalledWith(

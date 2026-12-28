@@ -18,7 +18,11 @@ import { listedSubtitles } from './audio-relay-subtitles';
 import { listedAudioTracks } from './audio-relay-track-listing';
 import type { RelayProcess, SpawnRelayProcess } from './audio-relay.server';
 
-/** What the track listing found: the verdict, and the film's length. */
+/**
+ * What the track listing found: the verdict, and the film's length.
+ * `audio-relay-films.ts` keeps it on the disk: another shape, or a track read
+ * another way, raises its `VERSION`.
+ */
 export interface AudioRelayInspection {
     readonly verdict: AudioRelayVerdict;
     readonly durationSeconds: number | null;

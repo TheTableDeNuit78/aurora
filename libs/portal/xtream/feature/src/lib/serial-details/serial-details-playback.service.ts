@@ -39,6 +39,7 @@ import {
 import {
     getSeriesEpisodeMetadata,
     getSeriesPlaybackNavigation,
+    injectFilmAhead,
     inlineSeriesEpisodeState,
     type SeriesPlaybackEpisodeState,
 } from '@iptvnator/ui/playback';
@@ -106,6 +107,7 @@ export class SerialDetailsPlaybackService {
      */
     readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly recordRecentItem = injectXtreamRecentHistory();
+    private readonly filmAhead = injectFilmAhead();
     private readonly resumeTarget = inject(XTREAM_SERIES_RESUME_TARGET);
     /**
      * « ▶ Lire » on an actor's sheet (A2b), read once on arrival — from the
@@ -270,9 +272,7 @@ export class SerialDetailsPlaybackService {
                 })
             ) ?? null;
 
-        inject(DestroyRef).onDestroy(() => {
-            unsubscribePositionUpdates?.();
-        });
+        inject(DestroyRef).onDestroy(() => unsubscribePositionUpdates?.());
     }
 
     /** Connects the service to the owning component's reactive state. */
@@ -444,10 +444,10 @@ export class SerialDetailsPlaybackService {
         // until the player closes, up to 15 s (the throttle) behind.
         this.positionWriter.flush();
         const navigation = this.inlineSeriesNavigation();
-        if (!navigation?.autoplayEnabled || !navigation.canNext) {
-            return;
-        }
-        this.playNextEpisode();
+        const goesOn = navigation?.autoplayEnabled && navigation.canNext;
+        // A provider's refusal in its place ended, not the episode.
+        if (goesOn && !this.positionWriter.playsRefusalClip())
+            this.playNextEpisode();
     }
 
     closeInlinePlayer(): void {
@@ -519,6 +519,8 @@ export class SerialDetailsPlaybackService {
         // The episode being replaced keeps where it was left.
         this.positionWriter.flush();
         this.positionWriter.reset();
+        // Before the player is drawn, which takes it on its way.
+        this.filmAhead.ask(playback);
         this.inlinePlaybackSessionEpisodeState.set(episodeState);
         this.inlinePlayback.set(playback);
     }

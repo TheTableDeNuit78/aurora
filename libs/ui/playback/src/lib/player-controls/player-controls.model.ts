@@ -111,6 +111,8 @@ export interface PlayerUpNextItem {
     showCountdown?: boolean;
     /** Watch progress in percent (0–100); null when never started. */
     progressPercent: number | null;
+    /** The least the PLAYING episode lasts, when something tells it. */
+    playingTitleSeconds?: number;
 }
 
 /**

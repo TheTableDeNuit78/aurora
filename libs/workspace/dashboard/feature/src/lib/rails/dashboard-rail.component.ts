@@ -28,7 +28,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     PORTAL_SHEET_PREFETCH,
-    sheetTargetOfLink,
+    sheetTargetOfOpening,
 } from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
@@ -531,7 +531,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
      * the one its link opens; any other card asks nothing.
      */
     prefetchCard(card: DashboardRailCard, urgent: boolean): void {
-        const target = this.sheetPrefetch && sheetTargetOfLink(card.link);
+        const target = this.sheetPrefetch && sheetTargetOfOpening(card);
         if (target) this.sheetPrefetch?.prefetch(target, urgent);
     }
 

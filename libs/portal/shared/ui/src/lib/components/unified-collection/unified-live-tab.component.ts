@@ -1,11 +1,15 @@
 import { onWallClock } from '@iptvnator/shared/epg';
-import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
+import {
+    isCatalogUnavailable,
+    type ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
 import {
     ChangeDetectionStrategy,
     Component,
     computed,
     DestroyRef,
     effect,
+    ElementRef,
     forwardRef,
     inject,
     input,
@@ -198,12 +202,19 @@ export class UnifiedLiveTabComponent
             : this.epgVisibility.provider
     );
 
+    private readonly player = viewChild(WebPlayerViewComponent);
+    private readonly playerElement = viewChild(WebPlayerViewComponent, {
+        read: ElementRef<HTMLElement>,
+    });
     private readonly catchup = createUnifiedLiveCatchup({
         activeTimeshift: this.activeTimeshift,
         activeItem: this.activeItem,
         isM3uSelection: this.view.isM3uSelection,
         currentM3uChannel: this.view.currentM3uChannel,
         generation: this.generation,
+        player: () => this.playerElement()?.nativeElement,
+        playerWaits: () =>
+            !!this.player()?.pausedByAurora() || !!this.player()?.accountFull(),
     });
     readonly activeTimeshiftProgram = this.catchup.activeProgram;
 
@@ -397,6 +408,14 @@ export class UnifiedLiveTabComponent
 
     onTimelineProgramActivated(event: EpgProgramActivationEvent): void {
         this.catchup.handleProgramActivation(event);
+    }
+
+    onPlaybackStarted(playback: ResolvedPortalPlayback): void {
+        this.catchup.playbackStarted(playback.streamUrl);
+    }
+
+    onPlaybackFailed(code: string): void {
+        this.catchup.playbackFailed(code);
     }
 
     returnToLivePlayback(): void {

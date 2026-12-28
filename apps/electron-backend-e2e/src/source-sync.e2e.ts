@@ -69,11 +69,17 @@ async function browserClient(page: Page, apiUrl: string, token = '') {
         const { instanceId } = await (
             await fetch(`${apiUrl}/v1/instance`)
         ).json();
+        // Never at the birth of the page: e2e-main-loader.cjs says why.
         await page.addInitScript(
             ({ apiUrl, instanceId, token }) =>
-                sessionStorage.setItem(
-                    `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`,
-                    token
+                document.addEventListener(
+                    'readystatechange',
+                    () =>
+                        sessionStorage.setItem(
+                            `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`,
+                            token
+                        ),
+                    { once: true }
                 ),
             { apiUrl, instanceId, token }
         );
