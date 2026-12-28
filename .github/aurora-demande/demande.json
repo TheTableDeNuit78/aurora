@@ -1,0 +1,29 @@
+{
+ "source": "93edec470143bd4ad4d10bebf6f866ad2010296d",
+ "lots": [
+  "commit",
+  "petits.json",
+  "mesure-e2e.json"
+ ],
+ "base": "9b869775362b851f774c113eef0a117ae1578f89",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f4-direct-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}
