@@ -1,0 +1,11 @@
+diff --git a/apps/web/src/app/backup-lists.ts b/apps/web/src/app/backup-lists.ts
+--- a/apps/web/src/app/backup-lists.ts
++++ b/apps/web/src/app/backup-lists.ts
+@@ -65,7 +65,6 @@ export type BackupLists = AuroraBackupLists;
+ const OWN_LISTS = [
+     ['hiddenTitles', AURORA_HIDDEN_TITLES_STORAGE_KEY],
+     ['waitedSearches', AURORA_WAITED_SEARCHES_STORAGE_KEY],
+-    ['liveVersions', AURORA_LIVE_VERSIONS_STORAGE_KEY],
+ ] as const;
+ 
+ export type BackupListsBridge = Pick<

@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/phone-database.ts b/libs/shared/interfaces/src/lib/phone-database.ts
+--- a/libs/shared/interfaces/src/lib/phone-database.ts
++++ b/libs/shared/interfaces/src/lib/phone-database.ts
+@@ -40,7 +40,7 @@ export function databaseArguments(
+     method: string,
+     args: readonly unknown[]
+ ): readonly unknown[] {
+-    if (method !== 'dbGetAppPlaylist') return args;
++    if (method !== 'dbGetAppPlaylists') return args;
+     const [playlistId, , asStored] = args;
+     return asStored ? [playlistId, true] : [playlistId];
+ }
