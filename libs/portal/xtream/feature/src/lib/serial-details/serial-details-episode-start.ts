@@ -25,11 +25,18 @@ export class SerialDetailsEpisodeStart {
      * From an episode's start to its first picture, its failure or its end:
      * the rows the window does not show wait for it
      * (5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4). A start that asks
-     * nothing has no mark above, and is awaited all the same.
+     * nothing has no mark above, and is awaited all the same. So is the one
+     * the page was opened for, before it goes: read late, the series'
+     * positions let up to 60 rows come first (GitHub run 52214263861).
      */
     readonly pictureAwaited = computed(
-        () => this.episodeId() !== null || this.awaited() !== null
+        () =>
+            this.episodeId() !== null ||
+            this.awaited() !== null ||
+            this.askedOnArrival()
     );
+
+    constructor(private readonly askedOnArrival: () => boolean) {}
 
     /** Its row spins until what this returns — its own mark, not a newer one's. */
     show(episodeId: number, mark: object): () => void {

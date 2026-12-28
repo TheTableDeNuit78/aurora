@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts
+index 541ce2592..f4e0b6260 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts
+@@ -33,7 +33,7 @@ export class SerialDetailsEpisodeStart {
+         () =>
+             this.episodeId() !== null ||
+             this.awaited() !== null ||
+-            this.askedOnArrival()
++            (this.askedOnArrival() && false)
+     );
+ 
+     constructor(private readonly askedOnArrival: () => boolean) {}

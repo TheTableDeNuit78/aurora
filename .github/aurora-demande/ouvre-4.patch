@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+index 354760194..340f06ae6 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+@@ -475,8 +475,7 @@ export class SerialDetailsPlaybackService {
+         return (
+             !this.episodePositionsRead() &&
+             (this.playOnArrival ||
+-                this.resumeTarget()?.seriesXtreamId ===
+-                    Number(this.selectedItem()?.series_id))
++                this.resumeTarget() !== null)
+         );
+     }
+ 

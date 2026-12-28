@@ -1,0 +1,178 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+index 82ec10c9c..63a1ac325 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+@@ -230,8 +230,7 @@ describe('The player drawn once before the first film', () => {
+             .filter(
+                 (part): part is HTMLVideoElement => part.localName === 'video'
+             );
+-    /** Closed, a player empties its video with one `load()`, no film in it. */
+-    let filmsLoaded: string[];
++    let load: jest.SpyInstance;
+     let play: jest.SpyInstance;
+ 
+     beforeEach(() => {
+@@ -243,15 +242,9 @@ describe('The player drawn once before the first film', () => {
+             ],
+         });
+         made = jest.spyOn(document, 'createElement');
+-        filmsLoaded = [];
+-        jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
+-            function (this: HTMLMediaElement) {
+-                const film =
+-                    this.getAttribute('src') ??
+-                    this.querySelector('source')?.getAttribute('src');
+-                if (film) filmsLoaded.push(film);
+-            }
+-        );
++        load = jest
++            .spyOn(HTMLMediaElement.prototype, 'load')
++            .mockImplementation(() => undefined);
+         play = jest
+             .spyOn(HTMLMediaElement.prototype, 'play')
+             .mockResolvedValue(undefined);
+@@ -321,7 +314,7 @@ describe('The player drawn once before the first film', () => {
+             expect(video.getAttribute('src')).toBeNull();
+             expect(video.querySelector('source')).toBeNull();
+         }
+-        expect(filmsLoaded).toEqual([]);
++        expect(load).not.toHaveBeenCalled();
+         expect(play).not.toHaveBeenCalled();
+         expect(page()).toEqual(before);
+         expect(app.viewCount).toBe(views);
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts
+index 541ce2592..a02bea736 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-episode-start.ts
+@@ -25,19 +25,12 @@ export class SerialDetailsEpisodeStart {
+      * From an episode's start to its first picture, its failure or its end:
+      * the rows the window does not show wait for it
+      * (5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4). A start that asks
+-     * nothing has no mark above, and is awaited all the same. So is the one
+-     * the page was opened for, before it goes: read late, the series'
+-     * positions let up to 60 rows come first (GitHub run 52214263861).
++     * nothing has no mark above, and is awaited all the same.
+      */
+     readonly pictureAwaited = computed(
+-        () =>
+-            this.episodeId() !== null ||
+-            this.awaited() !== null ||
+-            this.askedOnArrival()
++        () => this.episodeId() !== null || this.awaited() !== null
+     );
+ 
+-    constructor(private readonly askedOnArrival: () => boolean) {}
+-
+     /** Its row spins until what this returns — its own mark, not a newer one's. */
+     show(episodeId: number, mark: object): () => void {
+         this.drop();
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+index 354760194..6ab2adbd2 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+@@ -166,9 +166,7 @@ export class SerialDetailsPlaybackService {
+     readonly inlinePlaybackSessionEpisodeState =
+         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
+     /** The episode on its way: its row's spinner, and what waits for its picture. */
+-    private readonly episodeStart = new SerialDetailsEpisodeStart(() =>
+-        this.askedOnArrival()
+-    );
++    private readonly episodeStart = new SerialDetailsEpisodeStart();
+     readonly startingEpisodeId = this.episodeStart.episodeId.asReadonly();
+     readonly pictureAwaited = this.episodeStart.pictureAwaited;
+     readonly episodePlaybackPositions = this.playbackPositionState.positions;
+@@ -466,20 +464,6 @@ export class SerialDetailsPlaybackService {
+         return this.bindings()?.selectedItem() ?? null;
+     }
+ 
+-    /**
+-     * The page was opened to play an episode (« Reprendre », « ▶ Lire »),
+-     * whose start waits for the rows read. Once they are, it goes in the same
+-     * pass; the read failed, it never does.
+-     */
+-    private askedOnArrival(): boolean {
+-        return (
+-            !this.episodePositionsRead() &&
+-            (this.playOnArrival ||
+-                this.resumeTarget()?.seriesXtreamId ===
+-                    Number(this.selectedItem()?.series_id))
+-        );
+-    }
+-
+     /** Distinguishes this page instance from one that replaced it. */
+     private readonly pageInstance = ++pageInstances;
+     /** Bumped for every series the page shows: a return to the same series is a new visit. */
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
+index b92bcf194..3fafdc197 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
+@@ -828,14 +828,6 @@ describe('SerialDetailsComponent', () => {
+         expect(reset()?.disabled).toBe(false);
+     });
+ 
+-    /** The episode « Reprendre » on the dashboard opens this series for. */
+-    const DASHBOARD_EPISODE = {
+-        seriesXtreamId: 103,
+-        contentXtreamId: 2001,
+-        seasonNumber: 2,
+-        episodeNumber: 1,
+-    };
+-
+     it('automatically resumes the exact dashboard episode after positions load', async () => {
+         getSeriesPlaybackPositions.mockResolvedValue([
+             {
+@@ -850,15 +842,14 @@ describe('SerialDetailsComponent', () => {
+                 updatedAt: '2026-05-10T12:00:00.000Z',
+             },
+         ]);
+-        seriesResumeTarget.set({ ...DASHBOARD_EPISODE, seriesXtreamId: 104 });
+-        fixture.detectChanges();
+-        expect(fixture.componentInstance.pictureAwaited()).toBe(false);
+-
+-        // 5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4: its rows wait for
+-        // the picture before its positions are read, not only once it starts.
+-        seriesResumeTarget.set(DASHBOARD_EPISODE);
+-        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
++        seriesResumeTarget.set({
++            seriesXtreamId: 103,
++            contentXtreamId: 2001,
++            seasonNumber: 2,
++            episodeNumber: 1,
++        });
+ 
++        fixture.detectChanges();
+         await fixture.whenStable();
+         fixture.detectChanges();
+ 
+@@ -892,17 +883,19 @@ describe('SerialDetailsComponent', () => {
+         getSeriesPlaybackPositions.mockRejectedValue(
+             new Error('storage unavailable')
+         );
+-        seriesResumeTarget.set(DASHBOARD_EPISODE);
++        seriesResumeTarget.set({
++            seriesXtreamId: 103,
++            contentXtreamId: 2001,
++            seasonNumber: 2,
++            episodeNumber: 1,
++        });
+ 
+         fixture.detectChanges();
+-        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
+         await fixture.whenStable();
+         fixture.detectChanges();
+ 
+         expect(constructEpisodeStreamUrl).not.toHaveBeenCalled();
+         expect(playing()).toBeNull();
+-        // Nothing will play: its other rows come.
+-        expect(fixture.componentInstance.pictureAwaited()).toBe(false);
+         warnSpy.mockRestore();
+     });
+ 
+@@ -936,7 +929,6 @@ describe('SerialDetailsComponent', () => {
+         reopenOnArrival({ playOnArrival: true, kept: 1 });
+ 
+         fixture.detectChanges();
+-        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
+         await fixture.whenStable();
+         fixture.detectChanges();
+ 

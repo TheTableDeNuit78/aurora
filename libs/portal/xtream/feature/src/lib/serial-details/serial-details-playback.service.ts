@@ -166,7 +166,9 @@ export class SerialDetailsPlaybackService {
     readonly inlinePlaybackSessionEpisodeState =
         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
     /** The episode on its way: its row's spinner, and what waits for its picture. */
-    private readonly episodeStart = new SerialDetailsEpisodeStart();
+    private readonly episodeStart = new SerialDetailsEpisodeStart(() =>
+        this.askedOnArrival()
+    );
     readonly startingEpisodeId = this.episodeStart.episodeId.asReadonly();
     readonly pictureAwaited = this.episodeStart.pictureAwaited;
     readonly episodePlaybackPositions = this.playbackPositionState.positions;
@@ -462,6 +464,20 @@ export class SerialDetailsPlaybackService {
 
     selectedItem(): XtreamSerieDetailsView | null {
         return this.bindings()?.selectedItem() ?? null;
+    }
+
+    /**
+     * The page was opened to play an episode (« Reprendre », « ▶ Lire »),
+     * whose start waits for the rows read. Once they are, it goes in the same
+     * pass; the read failed, it never does.
+     */
+    private askedOnArrival(): boolean {
+        return (
+            !this.episodePositionsRead() &&
+            (this.playOnArrival ||
+                this.resumeTarget()?.seriesXtreamId ===
+                    Number(this.selectedItem()?.series_id))
+        );
     }
 
     /** Distinguishes this page instance from one that replaced it. */

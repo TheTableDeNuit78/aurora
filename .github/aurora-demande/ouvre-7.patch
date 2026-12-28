@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+index d09d74c6e..fbaf1e702 100644
+--- a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+@@ -83,7 +83,7 @@ export async function rehearsePlayer(
+         // Nobody waits for it.
+     }
+     clicks.unsubscribe();
+-    player?.destroy();
++    
+     // A player never attached would leave its box behind.
+     box.remove();
+     environmentInjector.destroy();

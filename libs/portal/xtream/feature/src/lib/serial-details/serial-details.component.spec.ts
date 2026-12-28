@@ -828,6 +828,14 @@ describe('SerialDetailsComponent', () => {
         expect(reset()?.disabled).toBe(false);
     });
 
+    /** The episode « Reprendre » on the dashboard opens this series for. */
+    const DASHBOARD_EPISODE = {
+        seriesXtreamId: 103,
+        contentXtreamId: 2001,
+        seasonNumber: 2,
+        episodeNumber: 1,
+    };
+
     it('automatically resumes the exact dashboard episode after positions load', async () => {
         getSeriesPlaybackPositions.mockResolvedValue([
             {
@@ -842,14 +850,15 @@ describe('SerialDetailsComponent', () => {
                 updatedAt: '2026-05-10T12:00:00.000Z',
             },
         ]);
-        seriesResumeTarget.set({
-            seriesXtreamId: 103,
-            contentXtreamId: 2001,
-            seasonNumber: 2,
-            episodeNumber: 1,
-        });
-
+        seriesResumeTarget.set({ ...DASHBOARD_EPISODE, seriesXtreamId: 104 });
         fixture.detectChanges();
+        expect(fixture.componentInstance.pictureAwaited()).toBe(false);
+
+        // 5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4: its rows wait for
+        // the picture before its positions are read, not only once it starts.
+        seriesResumeTarget.set(DASHBOARD_EPISODE);
+        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
+
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -883,19 +892,17 @@ describe('SerialDetailsComponent', () => {
         getSeriesPlaybackPositions.mockRejectedValue(
             new Error('storage unavailable')
         );
-        seriesResumeTarget.set({
-            seriesXtreamId: 103,
-            contentXtreamId: 2001,
-            seasonNumber: 2,
-            episodeNumber: 1,
-        });
+        seriesResumeTarget.set(DASHBOARD_EPISODE);
 
         fixture.detectChanges();
+        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
         await fixture.whenStable();
         fixture.detectChanges();
 
         expect(constructEpisodeStreamUrl).not.toHaveBeenCalled();
         expect(playing()).toBeNull();
+        // Nothing will play: its other rows come.
+        expect(fixture.componentInstance.pictureAwaited()).toBe(false);
         warnSpy.mockRestore();
     });
 
@@ -929,6 +936,7 @@ describe('SerialDetailsComponent', () => {
         reopenOnArrival({ playOnArrival: true, kept: 1 });
 
         fixture.detectChanges();
+        expect(fixture.componentInstance.pictureAwaited()).toBe(true);
         await fixture.whenStable();
         fixture.detectChanges();
 

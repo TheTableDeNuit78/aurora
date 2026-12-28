@@ -230,7 +230,8 @@ describe('The player drawn once before the first film', () => {
             .filter(
                 (part): part is HTMLVideoElement => part.localName === 'video'
             );
-    let load: jest.SpyInstance;
+    /** Closed, a player empties its video with one `load()`, no film in it. */
+    let filmsLoaded: string[];
     let play: jest.SpyInstance;
 
     beforeEach(() => {
@@ -242,9 +243,15 @@ describe('The player drawn once before the first film', () => {
             ],
         });
         made = jest.spyOn(document, 'createElement');
-        load = jest
-            .spyOn(HTMLMediaElement.prototype, 'load')
-            .mockImplementation(() => undefined);
+        filmsLoaded = [];
+        jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
+            function (this: HTMLMediaElement) {
+                const film =
+                    this.getAttribute('src') ??
+                    this.querySelector('source')?.getAttribute('src');
+                if (film) filmsLoaded.push(film);
+            }
+        );
         play = jest
             .spyOn(HTMLMediaElement.prototype, 'play')
             .mockResolvedValue(undefined);
@@ -314,7 +321,7 @@ describe('The player drawn once before the first film', () => {
             expect(video.getAttribute('src')).toBeNull();
             expect(video.querySelector('source')).toBeNull();
         }
-        expect(load).not.toHaveBeenCalled();
+        expect(filmsLoaded).toEqual([]);
         expect(play).not.toHaveBeenCalled();
         expect(page()).toEqual(before);
         expect(app.viewCount).toBe(views);
