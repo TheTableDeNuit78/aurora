@@ -335,6 +335,23 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         expect(calls).toEqual(['speed 1.5']);
     });
 
+    // APK-MOBILE.md, 4.24: opened faster than it comes in, it runs dry.
+    it('keeps no speed of a channel, nor gives back one kept before; a programme of its past has it', () => {
+        const store = memoryStore();
+        store.write(CHANNEL, { speed: 1.5, aspect: '16:9' });
+        const { memory, state, calls } = player(store, CHANNEL);
+        playing(state, { isLive: true });
+        expect(calls).toEqual(['aspect 16:9']);
+
+        memory.controller().commands.setPlaybackSpeed(2);
+        expect(calls).toEqual(['aspect 16:9', 'speed 2']);
+        expect(store.all.get(CHANNEL)?.['speed']).toBe(1.5);
+
+        const past = player(store, CHANNEL);
+        playing(past.state, { isLive: false });
+        expect(past.calls).toEqual(['aspect 16:9', 'speed 1.5']);
+    });
+
     // APK-MOBILE.md, 4.24: the phone was locked, or in another app.
     it('asks again for the sound and the subtitles picked, each time its channel opens again on the same player', () => {
         const { memory, state, calls } = player(memoryStore(), CHANNEL);

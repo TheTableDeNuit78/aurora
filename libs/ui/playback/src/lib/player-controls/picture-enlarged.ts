@@ -1,3 +1,5 @@
+import { phoneApp } from '@iptvnator/shared/interfaces';
+import { PLAYED_BY_ANDROID } from '../phone-player/phone-video.model';
 import {
     hasPictureBars,
     measurePictureBars,
@@ -61,14 +63,30 @@ export async function readPictureBars(
         return null;
     }
     const film = video.currentSrc;
-    const own = ownStill(video);
-    const bars = own
-        ? measurePictureBars(own)
-        : await inTime(photographedBars(video, ratio));
+    const bars = await barsOf(video, ratio);
     if (bars === 'keep' || video.currentSrc !== film) {
         return 'keep';
     }
     return bars && isFilmShape(bars, ratio) ? bars : null;
+}
+
+async function barsOf(
+    video: HTMLVideoElement,
+    ratio: number
+): Promise<PictureBarsAnswer> {
+    if (PLAYED_BY_ANDROID.has(video)) {
+        return inTime(filmBars());
+    }
+    const own = ownStill(video);
+    return own
+        ? measurePictureBars(own)
+        : inTime(photographedBars(video, ratio));
+}
+
+/** A film Android plays: its photo has all of it, and nothing over it. */
+async function filmBars(): Promise<PictureBarsAnswer> {
+    const still = await phoneApp()?.photograph?.();
+    return still ? measurePictureBars(still) : null;
 }
 
 /** Whether what is left between the bars has the shape of a film. */
@@ -102,7 +120,7 @@ function ownStill(video: HTMLVideoElement): PictureStill | null {
     }
 }
 
-/** The PC app's photo of its own window, for a film the page may not read. */
+/** The app's photo of its window (PC, phone), for a film the page may not read. */
 async function photographedBars(
     video: HTMLVideoElement,
     ratio: number
@@ -111,7 +129,8 @@ async function photographedBars(
         // Its bars are already off the screen: what it cuts stays.
         return 'keep';
     }
-    const photograph = window.electron?.photographPicture;
+    const photograph =
+        window.electron?.photographPicture ?? phoneApp()?.photograph;
     const shown = shownPicture(video, ratio);
     if (
         !shown ||

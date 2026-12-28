@@ -1,5 +1,5 @@
 /** Between two `timeupdate`, as Chromium: the page counts, Android says nothing. */
-const TIME_UPDATE_MS = 250;
+export const TIME_UPDATE_MS = 250;
 
 /** The place of a film Android plays, counted here from its last report. */
 export class PhoneVideoClock {

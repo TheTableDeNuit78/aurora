@@ -534,6 +534,69 @@ test('the small window grows out of the picture, without its black bars', async 
     );
 });
 
+test('filled, enlarged or stretched: Android hears where the picture is seen, and where all of it goes', async () => {
+    const page = open('<main><video></video></main>');
+    const video = page.find('video');
+    hold(page);
+    video.play();
+    draw(video, [1920, 800], [10, 50, 400, 240]);
+    /** What is said once the page has drawn another format. */
+    const drawn = async (format, cut = '', sides = '') => {
+        video.style.setProperty('--picture-cut', cut);
+        video.style.setProperty('--picture-sides', sides);
+        video.setAttribute('data-picture-format', format);
+        await delay(0);
+        const [said] = await page.heard('video');
+        return [[said.x, said.y, said.w, said.h], said.whole];
+    };
+    const full = [10, 50, 400, 240];
+    assert.deepEqual(await drawn('cover'), [
+        full,
+        { x: -78, y: 50, w: 576, h: 240 },
+    ]);
+    assert.deepEqual(await drawn('zoom', '12.5%'), [
+        full,
+        { x: -174, y: 10, w: 768, h: 320 },
+    ]);
+    assert.deepEqual(await drawn('zoom', '', '20%'), [
+        full,
+        { x: -123, y: 31, w: 667, h: 278 },
+    ]);
+    assert.deepEqual(await drawn('fill'), [full, undefined]);
+    assert.deepEqual(await drawn('no'), [[10, 87, 400, 167], undefined]);
+});
+
+test('a photo of a film, or of a place of the page: each answer goes to who asked for it', async () => {
+    const page = open('<main></main>');
+    const { photograph } = page.window.AuroraPhone;
+    const place = { left: 0, top: 0.25, right: 1, bottom: 0.75 };
+    const [film, shown, none] = [photograph(), photograph(place), photograph()];
+    assert.deepEqual(
+        page.told.filter(([order]) => order === 'photo'),
+        [
+            ['photo', 1, null],
+            ['photo', 2, place],
+            ['photo', 3, null],
+        ]
+    );
+    const photo = (width, ...dots) => ({
+        width,
+        height: dots.length / width,
+        light: Buffer.from(dots).toString('base64'),
+    });
+    page.app('photo', 3, null);
+    page.app('photo', 2, photo(1, 40));
+    page.app('photo', 1, photo(3, 0, 255, 40, 7, 200, 16));
+    // Nobody waits for it any more.
+    page.app('photo', 1, null);
+    assert.equal(await none, null);
+    assert.deepEqual([...(await shown).data], [40, 40, 40, 40]);
+    const { data, width, height } = await film;
+    assert.deepEqual([width, height, data.length], [3, 2, 24]);
+    const first = [...data].filter((_, at) => at % 4 === 0);
+    assert.deepEqual(first, [0, 255, 40, 7, 200, 16]);
+});
+
 test('in the small window, the video alone, over everything', async () => {
     const page = open('<video id="a"></video><video id="b"></video>');
     const [first, second] = [page.find('#a'), page.find('#b')];

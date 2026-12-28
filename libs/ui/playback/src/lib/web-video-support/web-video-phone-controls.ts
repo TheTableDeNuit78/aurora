@@ -1,9 +1,13 @@
-import type {
-    PhoneVideoSession,
-    PhoneVideoTrack,
-    PhoneVideoTracks,
+import {
+    decodingOf,
+    type PhoneVideoSession,
+    type PhoneVideoTrack,
+    type PhoneVideoTracks,
 } from '../phone-player/phone-video.model';
-import type { PlayerTrack } from '../player-controls/player-controls.model';
+import type {
+    PlayerDecoding,
+    PlayerTrack,
+} from '../player-controls/player-controls.model';
 import type { WebVideoEngineTracks } from './web-video-engine-tracks';
 import { filmSubtitleLabel } from './web-video-film-subtitle-label';
 import { preferredFilmSubtitle } from './web-video-film-subtitles.auto';
@@ -130,6 +134,18 @@ export class WebVideoPhoneControls implements WebVideoEngineTracks {
         if (!picked && id !== SUBTITLES_OFF) return;
         this.subtitlePicked = picked;
         this.show(id);
+    }
+
+    setSubtitleLines(delay: number, dialogueOnly: boolean): void {
+        this.session?.setLines(delay, dialogueOnly);
+    }
+
+    canDelaySubtitle(): boolean {
+        return this.getSubtitleTracks().some(({ selected }) => selected);
+    }
+
+    getDecoding(): PlayerDecoding {
+        return this.session ? decodingOf(this.session.tracks()) : {};
     }
 
     private keepSound(): void {

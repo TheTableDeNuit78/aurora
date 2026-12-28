@@ -8,6 +8,8 @@
  *   AuroraPhone.film(url, sound)       where the player asks for a film (TvShellServer.java, /film)
  *   AuroraPhone.player                 the app plays films itself, under the page (FilmPlayer.java)
  *   AuroraPhone.small                  the page is in Android's small window
+ *   AuroraPhone.photograph(place)      a photo of that place of the page; without one, of the film the
+ *                                      app plays (FilmPhoto.java)
  *   window 'aurora:app' event          app → page, detail { order, args } (MainActivity.tell)
  *                                      preventDefault(): the page has carried the order out
  *   window 'aurora:leave' event        the app is hidden: detail.waitUntil(promise) keeps the page
@@ -179,6 +181,8 @@
 
     /** Its place in the page is only read when it may have moved: reading it lays the page out. */
     var places = new ResizeObserver(pictureLater);
+    /** Another picture format (picture-format.ts). */
+    var formats = new MutationObserver(pictureLater);
     function placeMayMove(event) {
         var target = event.target;
         if (current && target.contains && target.contains(current))
@@ -198,6 +202,10 @@
             if (current) places.unobserve(current);
             current = media;
             places.observe(media);
+            formats.disconnect();
+            formats.observe(media, {
+                attributeFilter: ['data-picture-format', 'style'],
+            });
             CHANGES.forEach(function (type) {
                 media.addEventListener(type, pictureLater);
             });
@@ -271,24 +279,61 @@
         tell('media', media);
     }
 
-    /** Where the picture itself is, without its black bars: the small window grows out of it. */
+    /**
+     * Where the picture itself is, without its black bars: the small window grows out of it. Filled or enlarged,
+     * its edges are cut: `whole` says where all of it goes (FilmPlayer.java draws a film of Android's there).
+     */
     function pictureNow() {
         if (!held() || !current.videoWidth) return null;
         var frame = current.getBoundingClientRect();
-        var scale = Math.min(
-            frame.width / current.videoWidth,
-            frame.height / current.videoHeight
+        var size = drawnIn(frame);
+        var whole = placed(frame, size.width, size.height);
+        var seen = placed(
+            frame,
+            Math.min(size.width, frame.width),
+            Math.min(size.height, frame.height)
         );
-        var width = current.videoWidth * scale;
-        var height = current.videoHeight * scale;
-        return {
+        var now = {
             width: current.videoWidth,
             height: current.videoHeight,
+            x: seen.x,
+            y: seen.y,
+            w: seen.w,
+            h: seen.h,
+            playing: isPlaying(current),
+        };
+        if (whole.w > seen.w || whole.h > seen.h) now.whole = whole;
+        return now;
+    }
+
+    /** The size of the whole picture in its frame, as the page's sheet draws each format of picture-format.ts. */
+    function drawnIn(frame) {
+        var format = current.getAttribute('data-picture-format');
+        if (format === 'fill' || format === '16:9' || format === '4:3')
+            return { width: frame.width, height: frame.height };
+        var ratio = current.videoWidth / current.videoHeight;
+        // Its width when the part that is seen is as wide as the frame, or as high.
+        var wide = frame.width / seenShare('--picture-sides');
+        var high = (frame.height * ratio) / seenShare('--picture-cut');
+        var fills = format === 'cover' || format === 'zoom';
+        var width = (fills ? Math.max : Math.min)(wide, high);
+        return { width: width, height: width / ratio };
+    }
+
+    /** What « enlarged » keeps of the picture between two of its sides: each loses this share of it, in percent. */
+    function seenShare(name) {
+        var enlarged = current.getAttribute('data-picture-format') === 'zoom';
+        var cut = enlarged && parseFloat(current.style.getPropertyValue(name));
+        return 1 - (2 * (cut || 0)) / 100;
+    }
+
+    /** In the middle of the frame. */
+    function placed(frame, width, height) {
+        return {
             x: Math.round(frame.left + (frame.width - width) / 2),
             y: Math.round(frame.top + (frame.height - height) / 2),
             w: Math.round(width),
             h: Math.round(height),
-            playing: isPlaying(current),
         };
     }
 
@@ -298,7 +343,7 @@
         if (small) {
             // The next video gives the window its shape; the place stays the one to go back to.
             if (!now || !saidPicture) return;
-            ['x', 'y', 'w', 'h'].forEach(function (name) {
+            ['x', 'y', 'w', 'h', 'whole'].forEach(function (name) {
                 now[name] = saidPicture[name];
             });
         }
@@ -489,6 +534,40 @@
             window.dispatchEvent(new Event('online'));
     }
 
+    // ------------------------------------------------- a photo of a film
+    /** Those asked for: who waits for each, by its number. The app answers them all. */
+    var photos = {};
+    var photoNumber = 0;
+
+    function photograph(place) {
+        photoNumber += 1;
+        var number = photoNumber;
+        return new Promise(function (resolve) {
+            photos[number] = resolve;
+            tell('photo', number, place || null);
+        });
+    }
+
+    /** One byte a dot, its strongest colour; the page reads four, as in any picture. */
+    function onPhoto(number, photo) {
+        var answer = photos[number];
+        delete photos[number];
+        if (!answer) return;
+        if (!photo) {
+            answer(null);
+            return;
+        }
+        var light = atob(photo.light);
+        var dots = new Uint32Array(light.length);
+        for (var at = 0; at < light.length; at++)
+            dots[at] = light.charCodeAt(at) * 0x01010101;
+        answer({
+            data: new Uint8Array(dots.buffer),
+            width: photo.width,
+            height: photo.height,
+        });
+    }
+
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
         else if (order === 'back') hidden = false;
@@ -500,6 +579,7 @@
         else if (order === 'smallWindow') onSmallWindow(args[0]);
         else if (order === 'calm') onCalm(args[0]);
         else if (order === 'network') onNetwork(args[0]);
+        else if (order === 'photo') onPhoto(args[0], args[1]);
         var free = window.dispatchEvent(
             new CustomEvent('aurora:app', {
                 cancelable: true,
@@ -606,6 +686,7 @@
         small: false,
         // Films played by Android, under the page (FilmPlayer.java; html-video-phone.ts).
         player: true,
+        photograph: photograph,
     };
     // A page read again: what the one before it had asked of Android is void, its player gone.
     tell('player', false);

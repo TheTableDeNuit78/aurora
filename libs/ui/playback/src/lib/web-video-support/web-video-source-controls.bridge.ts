@@ -103,6 +103,7 @@ export class WebVideoSourceControlsBridge {
             getQualityLevels: () => this.tracks.getQualityLevels(),
             setQualityLevel: (id) => this.tracks.setQualityLevel(id),
             isAutoQualityEnabled: () => this.tracks.isAutoQualityEnabled(),
+            getDecoding: () => this.tracks.getDecoding(),
             timeline: () => this.config.timeline?.() ?? null,
             toPresent: () =>
                 this.source?.kind === 'phone'

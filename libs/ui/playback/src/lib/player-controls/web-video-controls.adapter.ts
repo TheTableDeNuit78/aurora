@@ -16,6 +16,7 @@ import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
     PlayerControlsState,
+    PlayerDecoding,
     PlayerFilmSubtitlesState,
     PlayerSubtitleStyle,
     PlayerTrack,
@@ -47,6 +48,7 @@ import {
     readVideoDuration,
     readVideoIsLive,
     readVideoVolume,
+    slowDryChannel,
     toggleVideoPlay,
     type WebVideoMetadataOptions,
     WEB_VIDEO_EVENTS,
@@ -70,6 +72,8 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: the phone's lines, and their choice. */
     getFilmSubtitleLines?: () => PlayerTrack[];
     chooseFilmSubtitle?: (index: number) => void;
+    /** A film Android plays, on the phone (4.19). */
+    getDecoding?: () => PlayerDecoding;
     /** C416 A: ⚙ opened — the PC reads the film's sounds for the phone. */
     listFilmTracks?: () => void;
     getSubtitleDelay?: () => number;
@@ -276,6 +280,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 ? {}
                 : { resumedSeconds: timeline.resumedSeconds }),
             ...(liveHeld ? { liveHeld } : {}),
+            ...this.opts.getDecoding?.(),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
@@ -428,8 +433,9 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.video = video;
         this.opts = opts;
 
-        const onEvent = () => {
+        const onEvent = (event?: Event) => {
             if (this.video === video && this.bindingGeneration === generation) {
+                slowDryChannel(video, event, opts);
                 this.drawPicture(video);
                 this.refresh();
             }

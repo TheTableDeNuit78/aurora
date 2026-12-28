@@ -1,6 +1,7 @@
 package fr.aurora.telephone.ui;
 
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,9 +26,13 @@ final class FilmPlayer extends PhonePart {
     /** Made with the first film: the app starts without it. */
     private SurfaceView picture;
     private PhoneFilm film;
-    /** { x, y, w, h } of the picture in the page, in its own points; null: nowhere. */
+    /**
+     * { x, y, w, h } of the picture in the page, in its own points; null: nowhere. With its edges cut to fill the
+     * player, `whole` is where all of it goes: the screen cuts it, and around a small player the page hides it.
+     */
     private Map<?, ?> place;
     private boolean small;
+    private boolean hidden;
 
     FilmPlayer(MainActivity app) {
         super(app);
@@ -41,6 +46,10 @@ final class FilmPlayer extends PhonePart {
             place = first instanceof Map ? (Map<?, ?>) first : null;
             follow();
             return false;
+        }
+        if (order.equals("photo")) {
+            photograph(first, args.size() > 1 && args.get(1) instanceof Map ? (Map<?, ?>) args.get(1) : null);
+            return true;
         }
         if (!order.equals("engine")) return false;
         if (first instanceof String && args.size() > 1 && args.get(1) instanceof Map) {
@@ -59,6 +68,7 @@ final class FilmPlayer extends PhonePart {
             // Under the page and a full-screen video alike.
             ((FrameLayout) app.findViewById(R.id.root)).addView(picture, 0, new FrameLayout.LayoutParams(0, 0));
             film = new PhoneFilm(app, picture, report -> app.tell("engine", report));
+            if (hidden) film.hide();
         }
         film.order(name, said);
         seeThrough(film.isOpen());
@@ -104,6 +114,31 @@ final class FilmPlayer extends PhonePart {
         picture.setLayoutParams(box);
     }
 
+    /** For the page to find the black bars of a film: the one played here, or what it shows itself at that place. */
+    private void photograph(Object number, Map<?, ?> shares) {
+        FilmPhoto.Taken taken = photo -> app.tell("photo", number, photo);
+        if (shares != null) FilmPhoto.of(app.getWindow(), inWindow(shares), taken);
+        else if (film != null && film.isOpen()) FilmPhoto.of(picture, taken);
+        else taken.photo(null);
+    }
+
+    /** A place of the page, told in shares of it. */
+    private Rect inWindow(Map<?, ?> shares) {
+        View page = app.fullscreen() || app.page() == null ? app.findViewById(R.id.root) : app.page();
+        int[] corner = new int[2];
+        page.getLocationInWindow(corner);
+        return new Rect(
+            corner[0] + (int) Math.round(share(shares, "left") * page.getWidth()),
+            corner[1] + (int) Math.round(share(shares, "top") * page.getHeight()),
+            corner[0] + (int) Math.round(share(shares, "right") * page.getWidth()),
+            corner[1] + (int) Math.round(share(shares, "bottom") * page.getHeight()));
+    }
+
+    private static double share(Map<?, ?> shares, String side) {
+        Object value = shares.get(side);
+        return value instanceof Number ? ((Number) value).doubleValue() : 0;
+    }
+
     /** Clear of the camera, the page does not start at the corner of the screen; a full-screen video does. */
     private int[] pageCorner() {
         int[] page = new int[2];
@@ -115,7 +150,8 @@ final class FilmPlayer extends PhonePart {
     }
 
     private double said(String name) {
-        Object value = place.get(name);
+        Object whole = place.get("whole");
+        Object value = (whole instanceof Map ? (Map<?, ?>) whole : place).get(name);
         return value instanceof Number ? ((Number) value).doubleValue() : 0;
     }
 
@@ -132,11 +168,13 @@ final class FilmPlayer extends PhonePart {
 
     @Override
     void onStart() {
+        hidden = false;
         if (film != null) film.show();
     }
 
     @Override
     void onStop() {
+        hidden = true;
         if (film != null) film.hide();
     }
 

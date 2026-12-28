@@ -1209,6 +1209,23 @@ describe('WebPlayerViewComponent: a film cut, the phone app hidden', () => {
         expect(component.reloadToken()).toBe(1);
     });
 
+    it('asleep and wanted on as he left, it moves once when he wants it again', async () => {
+        /** It plays: the `<video>` says so. */
+        const go = jest.fn(() => pressPlay());
+        plays(2918);
+        expect(view.wants(go)).toBe(false);
+        appPaused();
+        await after(600_000);
+        expect(ask).not.toHaveBeenCalled();
+
+        appBack();
+        expect(view.wants(go)).toBe(false);
+        await after(60_000);
+        expect(go).toHaveBeenCalledTimes(1);
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(component.reloadToken()).toBe(0);
+    });
+
     it('is listened to no more once its player is gone', () => {
         const forgets = jest.spyOn(window, 'removeEventListener');
         view.fixture.destroy();

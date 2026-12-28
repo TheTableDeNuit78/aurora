@@ -1,5 +1,6 @@
 import { PHONE_SHELL_SELECTOR } from '../player-controls/controls-layout';
 import { MINI_PARKING_CLASS } from '../portal-inline-player/mini-player-parking';
+import { PHONE_LINES_CLASS } from './phone-video-lines';
 
 /**
  * On the page itself, how the film is seen: `big`, over the whole screen;
@@ -35,6 +36,7 @@ html[${PAGE}='mini'] app-root::before {
 }
 html[${PAGE}='alone'] body,
 html[${PAGE}='alone'] body * { visibility: hidden !important; }
+html[${PAGE}='alone'] .${PHONE_LINES_CLASS} * { visibility: visible !important; }
 `;
 
 type Frame = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
@@ -104,7 +106,7 @@ export class PhoneVideoWindow {
         this.follow();
     }
 
-    /** Android's small window shows the picture, and nothing of the page. */
+    /** Android's small window: the picture and its subtitles, nothing else. */
     setAlone(alone: boolean): void {
         this.alone = alone;
         this.follow();

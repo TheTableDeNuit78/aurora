@@ -107,6 +107,7 @@ describe('WebVideoSourceControlsBridge — the film subtitle lines named before 
         const film: PhoneVideoSession = {
             tracks: () => NO_TRACKS,
             pick: () => undefined,
+            setLines: () => undefined,
             subscribe: () => () => undefined,
         };
         const channel = { ...film, toPresent: () => toPresent };

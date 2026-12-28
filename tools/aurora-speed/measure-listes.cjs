@@ -10,8 +10,6 @@
 // L'effet attendu déjà là AVANT le geste : une erreur, jamais un temps.
 // PAS ICI : « Actualiser la source » (ligne 40) — il relit tout chez le fournisseur ; les images de la vitrine venues du réseau (43) ont la leur ; déjà sur le PC, elles sont ici. Une lettre tapée (38, 63) : ici
 // une seule, pour son plafond ; toute une frappe, de vraies touches, la liste vide et le gel compris : measure-frappe.cjs.
-// LES FICHES (5-LISTES-FICHE-DERNIERE-IMAGE-F3, 28 déc. 2026) : l'app en demande une dès que la souris s'y pose (sheet-prefetch.directive.ts). Le clic
-// seul comptait deux attentes d'internet qu'aucune main n'a, le fournisseur puis TMDB : un « complet » d'avant ne se compare pas à un d'après.
 // RIEN NE SORT DU PC. Une copie branchée à la sauvegarde en ligne : refusée, code 4 (la taille des affiches y partirait).
 //   node measure-listes.cjs <port> <sortie.json> [--sans-animations]      node measure-listes.cjs --liste
 // Trois réglages d'environnement, pour comparer deux façons dans le même exe (depart-fenetre.sh) :
@@ -60,7 +58,6 @@ const MENU_VU = T('catalog-card-watched');
 //   l'effet : change (le texte de ces éléments), vu, parti, bascule (un attribut de l'élément touché), compte (un nombre qui monte ou descend),
 //     images (dans l'écran qui s'ouvre, une image au moins de chaque sorte se voit, et toutes celles qui se voient sont arrivées), partie (la carte retenue n'est plus dans la liste).
 // facultatif : absent de ce compte ou à cette taille de fenêtre, il se dit sans compter pour une erreur.
-// survole : la main d'abord, hors du temps mesuré : la souris posée 300 ms sur l'élément, puis le bouton enfoncé 80 ms ; le temps part du clic.
 // titreMasque : ce titre masqué juste avant le geste, puis rendu juste après, hors du temps mesuré.
 // egal : l'effet peut ne rien changer dans ses données (un tri qui rend la même liste) : « pareil », sans temps et sans erreur.
 const tri = (nom, valeur) => ({
@@ -132,7 +129,6 @@ const DES_DEUX = [
         nom: 'fiche-ouvrir',
         ligne: 45,
         sur: CARTE,
-        survole: true,
         vu: 'app-content-hero .details__title',
         retient: CLE,
     },
@@ -347,7 +343,6 @@ const TOUT = [
             nom: 'resultat-ouvrir',
             ligne: 65,
             sur: RESULTAT_TITRE,
-            survole: true,
             vu: 'app-content-hero .details__title',
         },
         {
@@ -410,7 +405,6 @@ const TOUT = [
             nom: 'vitrine-ouvrir',
             ligne: 43,
             sur: VITRINE,
-            survole: true,
             vu: FICHE,
             facultatif: true,
         },
@@ -438,7 +432,6 @@ const TOUT = [
             nom: 'filtre-fiche-ouvrir',
             ligne: 37,
             sur: `${FILTRE_ALLUME} ${CARTE}`,
-            survole: true,
             vu: FICHE,
             retient: CLE,
             facultatif: true,
@@ -464,22 +457,13 @@ const TOUT = [
         },
     ]),
 ];
-/** Les gestes voulus, chacun avec tous les « aller » qui le préparent : deux de suite (Films tout en haut, puis Séries) se gardent tous les deux. */
+/** Les gestes voulus, et les seuls « aller » suivis d'un geste gardé. */
 function garder(suite, motif) {
     if (!motif) return suite.filter((e) => !e.glisse);
-    const voulu = new RegExp(motif);
-    const voulus = [];
-    let allers = [];
-    let avant;
-    for (const e of suite) {
-        if (!e.geste) allers = avant?.geste ? [e] : [...allers, e];
-        else if (voulu.test(e.geste)) {
-            voulus.push(...allers, e);
-            allers = [];
-        }
-        avant = e;
-    }
-    return voulus;
+    const voulus = suite.filter(
+        (e) => !e.geste || new RegExp(motif).test(e.geste)
+    );
+    return voulus.filter((e, i) => e.geste || voulus[i + 1]?.geste);
 }
 const SUITE = garder(TOUT, process.env.GESTES);
 const GESTES = SUITE.filter((e) => e.geste);
@@ -496,10 +480,9 @@ const EFFETS = [
 ];
 
 /** Le geste et sa mesure, dans la page (rien d'extérieur : la fonction y est envoyée en texte). */
-async function gesteDansLaListe({
+function gesteDansLaListe({
     geste,
     sur,
-    survole,
     par,
     valeur,
     change,
@@ -564,25 +547,6 @@ async function gesteDansLaListe({
         Promise.resolve({ ecran: geste, erreur, ...plus });
     if (!element) return rate(`rien à toucher : ${sur}`, { absent: true });
     if (element.disabled) return rate(`inerte : ${sur}`);
-    const souris = (type, bubbles, button) =>
-        element.dispatchEvent(
-            new PointerEvent(type, {
-                bubbles,
-                cancelable: bubbles,
-                button,
-                isPrimary: true,
-                pointerType: 'mouse',
-            })
-        );
-    const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
-    if (survole) {
-        souris('pointerover', true, -1);
-        souris('pointerenter', false, -1);
-        await attendre(300);
-        souris('pointerdown', true, 0);
-        await attendre(80);
-        if (!place(element)) return rate(`parti pendant le survol : ${sur}`);
-    }
     if (par === 'choisir') {
         if (![...element.options].some((o) => o.value === valeur))
             return rate(`pas de choix « ${valeur} » dans ${sur}`, {
@@ -891,14 +855,7 @@ async function gesteDansLaListe({
             );
         } else if (par === 'defiler') {
             boite.scrollTop = boite.scrollHeight;
-        } else {
-            if (survole) souris('pointerup', true, 0);
-            element.click();
-            if (survole) {
-                souris('pointerout', true, -1);
-                souris('pointerleave', false, -1);
-            }
-        }
+        } else element.click();
         requestAnimationFrame(tour);
     });
 }

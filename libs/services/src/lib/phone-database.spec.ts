@@ -33,7 +33,8 @@ describe('the database of the phone, for its page', () => {
 
         const state = database.dbGetAppState('theme');
         const stopped = database.dbSaveContent('a', [], 'movie', 'import');
-        void database.dbGetAppPlaylist('a', 'opened', true);
+        void database.dbGetAppPlaylist('a', 'opened');
+        void database.dbGetAppPlaylist('a', undefined, true);
         const [worker] = started;
         expect(started).toHaveLength(1);
         expect(worker.heard).toEqual([
@@ -44,7 +45,8 @@ describe('the database of the phone, for its page', () => {
                 args: ['a', [], 'movie', 'import'],
             },
             // The PC's bridge keeps the operation's name for itself.
-            { id: 3, channel: 'DB_GET_APP_PLAYLIST', args: ['a', true] },
+            { id: 3, channel: 'DB_GET_APP_PLAYLIST', args: ['a'] },
+            { id: 4, channel: 'DB_GET_APP_PLAYLIST', args: ['a', true] },
         ]);
 
         const error = { name: 'AbortError', message: 'Stopped' };

@@ -1,4 +1,5 @@
 import type { DecodedByteCounters } from './html-video-audio-relay.types';
+import { NEEDED_BY_ANDROID } from '../phone-player/phone-video.model';
 import { isNoPictureFilm } from './html-video-no-picture';
 
 /**
@@ -52,15 +53,18 @@ export interface SlowPlaybackWatchConfig {
 
 /** Megabits a second this film asks for; null: not known (yet). */
 export function neededSpeed(video: HTMLVideoElement): number | null {
-    const counters = video as DecodedByteCounters;
-    const picture = counters.webkitVideoDecodedByteCount;
-    const sound = counters.webkitAudioDecodedByteCount;
-    if (!picture || !video.played) return null;
+    if (!video.played) return null;
     let seconds = 0;
     for (let i = 0; i < video.played.length; i += 1) {
         seconds += video.played.end(i) - video.played.start(i);
     }
     if (seconds < NEED_PLAYED_SECONDS) return null;
+    const android = NEEDED_BY_ANDROID.get(video);
+    if (android) return android();
+    const counters = video as DecodedByteCounters;
+    const picture = counters.webkitVideoDecodedByteCount;
+    const sound = counters.webkitAudioDecodedByteCount;
+    if (!picture) return null;
     return ((picture + (sound ?? 0)) * 8) / 1_000_000 / seconds;
 }
 

@@ -1,3 +1,8 @@
+import type {
+    ElectronBridgePicturePlace,
+    ElectronBridgePictureStill,
+} from './electron-api.interface';
+
 /**
  * The phone app around the page (`mobile-shell/`). Its own server adds
  * `phone.js` before the bundle, which sets `window.AuroraPhone`; nothing else
@@ -16,6 +21,14 @@ export interface PhoneApp {
     film?(url: string, sound: string | null): string;
     /** The app plays films itself, under the page's `<video>` (4.19). */
     readonly player?: boolean;
+    /**
+     * A photo of the page at that place, as the PC's (`photographPicture`);
+     * without a place, of the film the app plays, alone and whole. Null when
+     * there is none.
+     */
+    photograph?(
+        place?: ElectronBridgePicturePlace
+    ): Promise<ElectronBridgePictureStill | null>;
     /** The page is in Android's small window. */
     readonly small?: boolean;
 }

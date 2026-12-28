@@ -1,3 +1,6 @@
+import type { PlayerDecoding } from '../player-controls/player-controls.model';
+import type { SubtitleCuePicture } from '../web-video-support/web-video-subtitle-pictures';
+
 /** A sound or a subtitle the film carries. */
 export interface PhoneVideoTrack {
     /** The same for the whole film. */
@@ -18,15 +21,44 @@ export interface PhoneVideoTracks {
     readonly sounds: readonly PhoneVideoTrack[];
     /** None is shown before the page picks one. */
     readonly captions: readonly PhoneVideoTrack[];
+    /** The sound nothing in the phone reads, by its name (« MP2 »). */
+    readonly unheard?: string | null;
+    /** Its picture is decoded by the processor, not by the video chip. */
+    readonly onProcessor?: boolean;
+}
+
+/** The same, as the controls say it. */
+export function decodingOf(tracks: PhoneVideoTracks): PlayerDecoding {
+    return {
+        ...(tracks.unheard ? { unheardSound: tracks.unheard } : {}),
+        ...(tracks.onProcessor ? { pictureOnProcessor: true } : {}),
+    };
 }
 
 export const NO_TRACKS: PhoneVideoTracks = { sounds: [], captions: [] };
+
+/** The elements whose film Android plays: they show nothing themselves. */
+export const PLAYED_BY_ANDROID = new WeakSet<HTMLVideoElement>();
+
+/**
+ * What each asks of the line, in megabits a second; null: not known. Decoded
+ * out of the page's sight, it leaves the element's own counters at nothing.
+ */
+export const NEEDED_BY_ANDROID = new WeakMap<
+    HTMLVideoElement,
+    () => number | null
+>();
 
 /** What the menus ask of the film (`WebVideoPhoneControls`). */
 export interface PhoneVideoSession {
     readonly tracks: () => PhoneVideoTracks;
     /** -1, for a subtitle: none. */
     readonly pick: (kind: 'sound' | 'caption', id: number) => void;
+    /**
+     * The panel's delay, in seconds, and « dialogue only », for the lines of
+     * the film; said again when those of a loaded file moved.
+     */
+    readonly setLines: (delay: number, dialogueOnly: boolean) => void;
     readonly subscribe: (listener: () => void) => () => void;
     /** A channel's: see `WebVideoControlsOptions.toPresent`. */
     readonly toPresent?: () => (() => void) | null;
@@ -53,9 +85,27 @@ export interface PhoneVideoReport extends PhoneVideoTracks {
     /** What the player holds around its place, in seconds. */
     readonly heldFrom: number;
     readonly heldTo: number;
+    /**
+     * What a film weighs, all of it, or what came of a channel since it opened.
+     * 0: nobody says; an app older than the page says nothing of it.
+     */
+    readonly bytes?: number;
     /** 0: no picture. */
     readonly width: number;
     readonly height: number;
+    /**
+     * The lines on now of the subtitle picked, as WebVTT writes them: `<i>`,
+     * `<b>` and `<u>`. An app older than the page says none.
+     */
+    readonly lines?: readonly string[];
+    /** Those that are pictures, ready to be drawn. */
+    readonly pictures?: readonly SubtitleCuePicture[];
+    /**
+     * Its connection was closed for longer than `kept`: nothing is asked of its
+     * provider before « Lecture » or a jump. An app older than the page says
+     * nothing of it, and opens it again by itself.
+     */
+    readonly resting?: boolean;
     /** `failed` only: 2, its connection was cut; 3 and 4, it cannot be read. */
     readonly error?: { readonly code: 2 | 3 | 4; readonly message: string };
 }
@@ -82,6 +132,7 @@ export type PhoneVideoOrder =
     | 'volume'
     | 'sound'
     | 'caption'
+    | 'delay'
     | 'close';
 
 export interface PhoneVideoConfig {

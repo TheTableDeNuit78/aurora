@@ -7,6 +7,11 @@ import {
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
 import type { PhoneVideoReport } from '../phone-player/phone-video.model';
+import {
+    FILM_WANTED,
+    type FilmWanted,
+    wantFilm,
+} from '../player-controls/film-wanted';
 import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
 import {
     MockHls,
@@ -207,13 +212,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             ...TEST_CHANNEL,
             url: 'https://example.test/raw.ts',
         });
-        // Its first bytes name an old picture (DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6).
         expect(ahead.mock.calls).toEqual([
-            [
-                'https://example.test/raw.ts',
-                mpegTsInstances[0],
-                expect.any(Function),
-            ],
+            ['https://example.test/raw.ts', mpegTsInstances[0]],
         ]);
 
         const internals = readHtmlPlayerInternals(component);
@@ -733,7 +733,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         });
 
         function open(url: string, audioCodec: string, isLive = false) {
-            const { component, fixture } = renderSharedControls(
+            const { adapter, component, fixture } = renderSharedControls(
                 HtmlVideoPlayerComponent,
                 fixtures
             );
@@ -763,6 +763,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             fixture.componentRef.setInput('audioCodec', audioCodec);
             play(url, isLive);
             return {
+                adapter,
                 askPlace,
                 fixture,
                 issues,
@@ -816,12 +817,18 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
 
         it('gives it a film whose sound the page cannot read, where it is wanted', () => {
             const url = `${film}.mkv`;
-            const { fixture, menus, source, video } = open(url, 'dts');
+            const { adapter, fixture, menus, source, video } = open(url, 'dts');
 
             expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
             expect(menus()).toBe('phone');
             expect(video.currentSrc).toBe(url);
             expect(source()).toBeNull();
+
+            report({ unheard: 'MP2', onProcessor: true });
+            expect(adapter.state()).toMatchObject({
+                unheardSound: 'MP2',
+                pictureOnProcessor: true,
+            });
 
             fixture.destroy();
             expect(asked()).toEqual(['close']);
@@ -928,6 +935,31 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
                 expect(video.currentTime).toBe(42);
             }
         );
+
+        it('says its connection closed long ago, before « Lecture » moves it', () => {
+            const { fixture, video } = open(`${film}.mkv`, 'dts');
+            const closed: Array<PlaybackDiagnosticCode | undefined> = [];
+            // Where the view above hears it (`WebPlayerCutRestart.wanted`).
+            fixture.nativeElement.addEventListener(
+                FILM_WANTED,
+                (event: Event) =>
+                    closed.push(
+                        (event as CustomEvent<FilmWanted>).detail.closed?.code
+                    )
+            );
+            const wanted = () => wantFilm(video, () => undefined);
+            report({ state: 'ready', moving: true });
+            wanted();
+            report({ state: 'ready', wanted: false, resting: true });
+            wanted();
+            report({ state: 'ready', moving: true, resting: false });
+            wanted();
+            expect(closed).toEqual([
+                undefined,
+                PlaybackDiagnosticCode.NetworkError,
+                undefined,
+            ]);
+        });
 
         it('says a film of Android’s that was cut', () => {
             const { issues } = open(`${film}.mkv`, 'dts');

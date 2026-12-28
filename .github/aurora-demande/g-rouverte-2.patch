@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+index 630f77e00..835491bdc 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+@@ -224,7 +224,6 @@ export class ControlsTitleMemory {
+             } else if (keys && anew) {
+                 // Its engine starts by the settings, its tracks not listed yet.
+                 this.applied.delete('audio');
+-                this.applied.delete('subtitles');
+                 this.memory = untracked(() => this.readMemory(keys));
+             }
+             // Nothing left to apply: the effect stops following the engine

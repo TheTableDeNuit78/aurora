@@ -1,6 +1,10 @@
 import { HtmlVideoElementSession } from '../html-video-player/html-video-element-session';
 import { forgetReadSources } from '../html-video-player/html-video-read-sources';
 import {
+    NEED_PLAYED_SECONDS,
+    neededSpeed,
+} from '../html-video-player/slow-playback-watch';
+import {
     canJumpNowhere,
     hasSeekableRange,
     mapVideoStatus,
@@ -8,7 +12,11 @@ import {
 } from '../player-controls/web-video-controls.media-helpers';
 import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
 import { PhoneVideo } from './phone-video';
-import type { PhoneVideoConfig, PhoneVideoReport } from './phone-video.model';
+import {
+    PLAYED_BY_ANDROID,
+    type PhoneVideoConfig,
+    type PhoneVideoReport,
+} from './phone-video.model';
 
 const FILM = 'http://provider.test/movie/film.mkv';
 
@@ -106,7 +114,15 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
         expect(told()).toEqual([
             [
                 'open',
-                { url: FILM, at: 42, speed: 1, volume: 1, language: 'fr' },
+                {
+                    url: FILM,
+                    at: 42,
+                    speed: 1,
+                    volume: 1,
+                    language: 'fr',
+                    delay: 0,
+                    kept: 360,
+                },
             ],
         ]);
         expect(video.currentSrc).toBe(FILM);
@@ -187,6 +203,33 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
         expect(secondsPlayed(video)).toBeCloseTo(6, 5);
         open(0);
         expect(secondsPlayed(video)).toBe(0);
+    });
+
+    it('says what it asks of the line, for whose fault a stutter is: a film by its weight, a channel by what came', async () => {
+        const playsOn = () =>
+            jest.advanceTimersByTime((NEED_PLAYED_SECONDS + 1) * 1000);
+        await playing({ bytes: 125_000_000 });
+        expect(neededSpeed(video)).toBeNull();
+        playsOn();
+        // 125 MB for its 100 s, wherever it is.
+        expect(neededSpeed(video)).toBe(10);
+        // Its provider does not say; nor does an app older than the page.
+        for (const bytes of [0, undefined]) {
+            report({ bytes });
+            expect(neededSpeed(video)).toBeNull();
+        }
+
+        phone.remove();
+        phone = new PhoneVideo({
+            video,
+            tell,
+            tracksChanged: () => undefined,
+            stopped: () => true,
+        });
+        await playing({ duration: null, seekable: false });
+        playsOn();
+        report({ bytes: 12_500_000, heldTo: 20 });
+        expect(neededSpeed(video)).toBe(5);
     });
 
     it('pauses and goes on at once, whatever Android wrote before', async () => {
@@ -308,7 +351,15 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
         expect(told().slice(1)).toEqual([
             [
                 'open',
-                { url: FILM, at: 42, speed: 1, volume: 1, language: 'fr' },
+                {
+                    url: FILM,
+                    at: 42,
+                    speed: 1,
+                    volume: 1,
+                    language: 'fr',
+                    delay: 0,
+                    kept: 360,
+                },
             ],
             ['seek', { to: 80 }],
         ]);
@@ -329,6 +380,18 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
             'loadeddata',
             'canplay',
         ]);
+    });
+
+    it('its subtitles later or sooner: its next film opens with it, and it is asked once', () => {
+        // Before any film, there is nobody to tell.
+        phone.setDelay(2);
+        expect(told()).toEqual([]);
+        open(0);
+        expect(told()).toMatchObject([['open', { delay: 2 }]]);
+        phone.setDelay(2);
+        expect(told()).toEqual([]);
+        phone.setDelay(-1);
+        expect(told()).toEqual([['delay', { delay: -1 }]]);
     });
 
     it('a place asked for before its length is known is where it starts', () => {
@@ -403,6 +466,9 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
         await playing();
         report({ state: 'failed', error: { code: 3, message: 'Broken' } });
         expect(phone.refused()).toBe(false);
+        await expect(video.play()).rejects.toMatchObject({
+            name: 'NotSupportedError',
+        });
 
         await playing({ at: 10 });
         expect(video.error).toBeNull();
@@ -419,9 +485,6 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
         expect(video.currentTime).toBe(12);
 
         video.currentTime = 50;
-        await expect(video.play()).rejects.toMatchObject({
-            name: 'NotSupportedError',
-        });
         expect(told()).toEqual([]);
     });
 
@@ -505,6 +568,31 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
         });
     });
 
+    it('cut in his pause: « Lecture » is said once, for the view above to open it again', async () => {
+        await playing({ at: 10 });
+        video.pause();
+        report({
+            state: 'failed',
+            wanted: false,
+            moving: false,
+            error: { code: 2, message: 'Cut' },
+        });
+        await later();
+        heard();
+        told();
+
+        const plays = [video.play(), video.play()].map((played) =>
+            played.catch(({ name }: DOMException) => name)
+        );
+        await later();
+        expect(video.paused).toBe(false);
+        expect(heard()).toEqual(['play']);
+        // Nothing here can go on: Android is asked for nothing.
+        expect(told()).toEqual([]);
+        video.load();
+        expect(await Promise.all(plays)).toEqual(['AbortError', 'AbortError']);
+    });
+
     it('load() lets go of the film; what Android still says of it is another film’s', async () => {
         await playing({ at: 10 });
         const before = { ...android };
@@ -535,7 +623,9 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
             ['volume', { volume: 0.4 }],
             ['volume', { volume: 0 }],
         ]);
+        expect(PLAYED_BY_ANDROID.has(video)).toBe(true);
         phone.remove();
+        expect(PLAYED_BY_ANDROID.has(video)).toBe(false);
         expect(told()).toEqual([['close', {}]]);
         expect(Object.getOwnPropertyNames(video)).not.toEqual(
             expect.arrayContaining(['currentTime'])

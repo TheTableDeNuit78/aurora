@@ -4,6 +4,7 @@ import android.content.Context;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.SurfaceView;
 
 import androidx.media3.common.C;
@@ -18,9 +19,12 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
+import androidx.media3.common.text.Cue;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.upstream.Loader;
 
 import java.util.ArrayList;
@@ -47,21 +51,46 @@ public final class PhoneFilm implements Player.Listener {
     private static final int CUT = 2;
     private static final int UNDECODED = 3;
     private static final int UNREADABLE = 4;
+    /** As the page says it (AURORA_PLAYING_STOPPED_MS), for one older than the app, which does not. */
+    private static final long KEPT_MS = 6 * 60_000;
 
     private final Context context;
     private final SurfaceView picture;
     private final Page page;
     private final Handler clock = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::tick;
+    private final PhonePictures pictures = new PhonePictures(tick);
+    /** Who decodes its picture. Not this class: the app would have to know ExoPlayer to call it. */
+    private final AnalyticsListener decoding = new AnalyticsListener() {
+        @Override
+        public void onVideoDecoderInitialized(AnalyticsListener.EventTime at, String decoder, long doneAtMs, long tookMs) {
+            if (player == null) return;
+            onProcessor = PhoneDecoders.named(decoder, /* sound= */ false) == PhoneDecoders.Who.PROCESSOR;
+            tick();
+        }
+    };
     /** Its sounds and subtitles, as they are met: a place in here is their number for the whole film. */
     private final List<TrackGroup> known = new ArrayList<>();
     private ExoPlayer player;
+    private ChipFirst decoders;
+    private FilmWeight weight;
     private long film;
     private long order;
     /** What it holds is known: its length, its tracks. */
     private boolean read;
     /** Why it stopped for good, in the page's words; null: it did not. */
     private Map<String, Object> failure;
+    /** The app cannot be seen, since when. */
+    private boolean hidden;
+    private long hiddenAt;
+    /** How long a place that was given back is still this film's. */
+    private long keptMs;
+    /** Its connection was closed for longer than that. The page asks for the place before « Lecture » opens it again. */
+    private boolean resting;
+    /** The sound nothing here reads, by its name; null: it is heard, or has none. */
+    private String unheard;
+    /** Its picture costs battery: the video chip does not decode it. */
+    private boolean onProcessor;
 
     public PhoneFilm(Context context, SurfaceView picture, Page page) {
         this.context = context;
@@ -81,6 +110,7 @@ public final class PhoneFilm implements Player.Listener {
         order = (long) number(said, "order");
         switch (name) {
             case "play":
+                wake();
                 player.play();
                 break;
             case "pause":
@@ -88,6 +118,7 @@ public final class PhoneFilm implements Player.Listener {
                 break;
             case "seek":
                 player.seekTo(milliseconds(said, "to"));
+                wake();
                 break;
             case "speed":
                 speed(said);
@@ -100,6 +131,9 @@ public final class PhoneFilm implements Player.Listener {
                 break;
             case "caption":
                 choose(C.TRACK_TYPE_TEXT, (int) number(said, "id"));
+                break;
+            case "delay":
+                FilmLines.shift(player, number(said, "delay"));
                 break;
             case "close":
                 close();
@@ -114,8 +148,13 @@ public final class PhoneFilm implements Player.Listener {
     private void open(long which, Map<?, ?> said) {
         close();
         film = which;
-        player = PhonePlayer.film(context, Boolean.TRUE.equals(said.get("live")));
+        keptMs = said.get("kept") == null ? KEPT_MS : milliseconds(said, "kept");
+        boolean channel = Boolean.TRUE.equals(said.get("live"));
+        decoders = new ChipFirst();
+        weight = new FilmWeight(channel);
+        player = PhonePlayer.film(context, keptMs, channel, decoders, weight);
         player.addListener(this);
+        player.addAnalyticsListener(decoding);
         Object url = said.get("url");
         Uri uri = Uri.parse(url instanceof String ? (String) url : "");
         if (!"http".equalsIgnoreCase(uri.getScheme()) && !"https".equalsIgnoreCase(uri.getScheme())) {
@@ -131,10 +170,13 @@ public final class PhoneFilm implements Player.Listener {
         player.setVideoSurfaceView(picture);
         speed(said);
         volume(said);
+        FilmLines.shift(player, number(said, "delay"));
         long at = milliseconds(said, "at");
         // Unset, a channel starts at its present, and a film at its beginning.
         player.setMediaItem(MediaItem.fromUri(uri), at > 0 ? at : C.TIME_UNSET);
-        player.prepare();
+        // Out of sight, it would hold the account's only place in his pocket: show() opens it.
+        if (hidden) hiddenAt = SystemClock.elapsedRealtime();
+        else player.prepare();
     }
 
     /** Its connection and its decoders are given back at once. */
@@ -145,21 +187,38 @@ public final class PhoneFilm implements Player.Listener {
         ExoPlayer leaving = player;
         player = null;
         leaving.release();
+        pictures.close();
         known.clear();
         read = false;
         failure = null;
+        resting = false;
+        unheard = null;
+        onProcessor = false;
     }
 
     /** The app cannot be seen any more: nothing plays, nothing loads, the chip is free. It keeps its place. */
     public void hide() {
+        hidden = true;
+        hiddenAt = SystemClock.elapsedRealtime();
         if (player == null || failure != null) return;
         player.pause();
         player.stop();
     }
 
-    /** Seen again, its picture is back, in pause. */
+    /** Seen again, its picture is back, in pause; not after so long that somebody else may have its place by now. */
     public void show() {
-        if (player != null && failure == null && player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
+        hidden = false;
+        if (player == null || failure != null || player.getPlaybackState() != Player.STATE_IDLE) return;
+        resting = resting || SystemClock.elapsedRealtime() - hiddenAt >= keptMs;
+        if (resting) tick();
+        else player.prepare();
+    }
+
+    /** The page has asked for its place. */
+    private void wake() {
+        if (!resting) return;
+        resting = false;
+        player.prepare();
     }
 
     private void speed(Map<?, ?> said) {
@@ -196,6 +255,8 @@ public final class PhoneFilm implements Player.Listener {
     public void onTracksChanged(Tracks tracks) {
         if (player == null || tracks.isEmpty()) return;
         read = true;
+        Format sound = PhoneDecoders.unread(tracks, C.TRACK_TYPE_AUDIO);
+        unheard = sound == null ? null : PhoneDecoders.name(context, sound.sampleMimeType);
         Format picture = PhoneDecoders.unread(tracks, C.TRACK_TYPE_VIDEO);
         // Media3 would play its sound alone, or stop on it (Fight Club, 3.49): the page's own player may read it.
         if (picture != null) fail(UNREADABLE, "picture " + picture.sampleMimeType);
@@ -216,6 +277,11 @@ public final class PhoneFilm implements Player.Listener {
             player.prepare();
             return;
         }
+        if (isOfPicture(error) && decoders.leaveChip()) {
+            // The processor goes on from there, on the same place, once.
+            player.prepare();
+            return;
+        }
         fail(kind(error), words(error));
     }
 
@@ -231,6 +297,12 @@ public final class PhoneFilm implements Player.Listener {
         failure.put("code", code);
         failure.put("message", message);
         player.stop();
+    }
+
+    /** Its picture could not be decoded. */
+    private static boolean isOfPicture(PlaybackException error) {
+        Format format = error instanceof ExoPlaybackException ? ((ExoPlaybackException) error).rendererFormat : null;
+        return error.errorCode / 1000 == 4 && format != null && MimeTypes.isVideo(format.sampleMimeType);
     }
 
     private static int kind(PlaybackException error) {
@@ -279,9 +351,17 @@ public final class PhoneFilm implements Player.Listener {
         out.put("seekable", !channel && player.isCurrentMediaItemSeekable());
         out.put("heldFrom", at / 1000.0);
         out.put("heldTo", Math.max(at, player.getBufferedPosition() + before) / 1000.0);
+        // In pieces (HLS), each answer is a piece's, and nothing says what the whole weighs.
+        out.put("bytes", player.getCurrentManifest() == null ? weight.bytes() : 0);
         shape(out);
         out.put("sounds", tracks(C.TRACK_TYPE_AUDIO));
         out.put("captions", tracks(C.TRACK_TYPE_TEXT));
+        List<Cue> lines = player.getCurrentCues().cues;
+        out.put("lines", PhoneLines.of(lines));
+        out.put("pictures", pictures.of(lines));
+        out.put("unheard", unheard);
+        out.put("onProcessor", onProcessor);
+        out.put("resting", resting);
         if (failure != null) out.put("error", failure);
         return out;
     }
@@ -330,6 +410,7 @@ public final class PhoneFilm implements Player.Listener {
         for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
             if (group.getType() != type || !group.isSupported(/* allowExceedsCapabilities= */ true)) continue;
             Format format = group.getTrackFormat(0);
+            if (isInvented(format)) continue;
             Map<String, Object> track = new LinkedHashMap<>();
             track.put("id", idOf(group));
             track.put("label", format.label == null ? "" : format.label);
@@ -360,11 +441,23 @@ public final class PhoneFilm implements Player.Listener {
         return group.isSelected();
     }
 
-    /** Read ahead, a subtitle becomes Media3's own kind; what it was is then said beside. */
     private static boolean isPicture(Format format) {
-        String kind = MimeTypes.APPLICATION_MEDIA3_CUES.equals(format.sampleMimeType) ? format.codecs : format.sampleMimeType;
+        String kind = kind(format);
         return MimeTypes.APPLICATION_PGS.equals(kind) || MimeTypes.APPLICATION_VOBSUB.equals(kind)
             || MimeTypes.APPLICATION_DVBSUBS.equals(kind);
+    }
+
+    /**
+     * In pieces (HLS), a film whose list says nothing of its subtitles gets one from Media3, in case its picture carries
+     * some (DefaultHlsExtractorFactory): without a name nor a language, and empty nearly every time.
+     */
+    private static boolean isInvented(Format format) {
+        return MimeTypes.APPLICATION_CEA608.equals(kind(format)) && format.language == null && format.label == null;
+    }
+
+    /** Read ahead, a subtitle becomes Media3's own kind; what it was is then said beside. */
+    private static String kind(Format format) {
+        return MimeTypes.APPLICATION_MEDIA3_CUES.equals(format.sampleMimeType) ? format.codecs : format.sampleMimeType;
     }
 
     /** 0 for what is not said. */

@@ -163,11 +163,19 @@ export class WebPlayerLiveReturn {
         this.lose();
         // Back in sight, with nothing on screen while the account is asked.
         if (this.ownStop) this.noticeSoon();
+        // « Compte plein » is up: its own watch would open the channel too.
+        const full = this.fullState();
+        if (full) this.dropWait();
         const { ticket } = this;
         const place = await this.askAccount();
         // Another channel since, his own start, or the phone app hidden and the
         // channel closed: no longer its place.
         if (ticket !== this.ticket || question !== this.question) return place;
+        if (full && place === 'unreachable') {
+            this.watchPlace(LIVE_RETURN_FULL_TIMES);
+            return place;
+        }
+        if (full) this.cancel();
         this.engineFull = place === 'full';
         return place === 'free' || place === 'unknown'
             ? this.engineGoes(place)

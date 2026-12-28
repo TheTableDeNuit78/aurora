@@ -1,10 +1,10 @@
 /** Films played by Android under the page (FilmPlayer.java, PhoneFilm.java; the page's half: phone-video.ts), on a
  * simulated phone: what the page is told, the picture seen through it, a jump, the sounds and the subtitles, a film
- * the phone cannot read, a film cut that nobody asks for again, one left while its provider is silent, the app
- * hidden. Then from its own page in the app: the big player, a call, the full screen, the small player, Android's
- * small window, and the page that draws nothing once its buttons are gone. Last, a channel whose sound no page plays:
- * given to Android, it comes back by itself once cut, or out of a tunnel, and to its present when asked (4.24).
- * Requires the installed app and ffmpeg-static.
+ * the phone cannot read, a film cut that nobody asks for again, one left while its provider is silent, a sound nobody
+ * reads, a film in pieces, the phone that leaves its Wi-Fi, the app hidden, then for long. Then from its own page in the app: the big player, a call, the full screen, its subtitles and its picture
+ * format, the small player, Android's small window, and the page that draws nothing once its buttons are gone. Last, a
+ * channel whose sound no page plays: given to Android, it comes back by itself once cut, or out of a tunnel (4.24).
+ * Requires the installed app, a phone that gives root (a google_apis image) and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the screen.
  */
@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { deflateSync } from 'node:zlib';
 
 import { _android } from '@playwright/test';
 
@@ -45,12 +46,18 @@ const adb = async (...args) =>
 
 const SECONDS = 30;
 /** The one of the app's own pages: long enough for all that is done there. */
-const LONG_SECONDS = 150;
+const LONG_SECONDS = 240;
+/** Where the first film opens. Media3 reads it from there: its subtitles begin after, or it would never meet them. */
+const OPENED = 4;
+const BEGUN = 6;
 const folder = mkdtempSync(join(tmpdir(), 'film-'));
 /** Every request the provider received, by its film, and its headers; and its connections still open. */
 const asked = [];
 const heads = [];
 const open = new Set();
+/** The addresses a film was sent on to, each good once, as at many providers; and whether it hangs up on who asks. */
+const tickets = new Set();
+let hangsUp = false;
 /** The channel's connections still open, the most at once, and who asked: for its list, the page, Android, or for the account. */
 const channels = new Set();
 let most = 0;
@@ -58,9 +65,60 @@ const calls = [];
 /** The phone is in a tunnel: what is asked is noted, never answered. */
 let tunnel = false;
 
-const LINES = '1\n00:00:00,000 --> 00:00:30,000\nBonjour\n';
+/** A line up to the end of a film, and one in its last second only. */
+const LINE = 'Bonjour';
+const LAST = 'Fin';
+const srt = (...lines) =>
+    lines
+        .map(([text, ...times], i) => {
+            const [from, to] = times.map((seconds) =>
+                new Date(seconds * 1000).toISOString().slice(11, 19)
+            );
+            return `${i + 1}\n${from},000 --> ${to},000\n${text}\n`;
+        })
+        .join('\n');
+/** A subtitle that is a picture, as a Blu-ray writes it (PGS): a white band, where it would put a line. */
+const PLANE = { width: 1920, height: 1080 };
+const BAND = { x: 480, y: 900, width: 960, height: 120 };
+const two = (value) => [value >> 8, value & 255];
+function segment(at, kind, bytes) {
+    const head = Buffer.alloc(13);
+    head.write('PG');
+    head.writeUInt32BE(at * 90000, 2);
+    head[10] = kind;
+    head.writeUInt16BE(bytes.length, 11);
+    return Buffer.concat([head, Buffer.from(bytes)]);
+}
+function band(from, to) {
+    const { x, y, width, height } = BAND;
+    const place = [...two(x), ...two(y)];
+    const size = [...two(width), ...two(height)];
+    const plane = [...two(PLANE.width), ...two(PLANE.height), 0x10];
+    const row = [0, 0xc0 | (width >> 8), width & 255, 1, 0, 0];
+    const dots = Array(height).fill(row).flat();
+    const long = dots.length + 4;
+    const shown = [...two(0), 0x80, 0, 0, 1, ...two(0), 0, 0, ...place];
+    const white = [0, 0, 1, 235, 128, 128, 255];
+    const drawn = [...two(0), 0, 0xc0, long >> 16, ...two(long & 65535)];
+    return Buffer.concat([
+        segment(from, 0x16, [...plane, ...shown]),
+        segment(from, 0x17, [1, 0, ...place, ...size]),
+        segment(from, 0x14, white),
+        segment(from, 0x15, [...drawn, ...size, ...dots]),
+        segment(from, 0x80, []),
+        segment(to, 0x16, [...plane, ...two(1), 0, 0, 0, 0]),
+        segment(to, 0x17, [1, 0, ...place, ...size]),
+        segment(to, 0x80, []),
+    ]);
+}
 const quiet = ['-hide_banner', '-loglevel', 'error', '-y'];
 const picture = ['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25'];
+/** Black above and below in the film's own picture, in lines of its 180: what « enlarged » cuts. */
+const BARS = 24;
+const barred = [
+    ...['-f', 'lavfi', '-i'],
+    `testsrc2=s=320x${180 - 2 * BARS}:r=25,pad=320:180:0:${BARS}`,
+];
 const tone = (hertz) => [
     ...['-f', 'lavfi', '-i', `sine=frequency=${hertz}:sample_rate=48000`],
 ];
@@ -70,34 +128,100 @@ const h264 = [
 ];
 const tenBits = ['-pix_fmt', 'yuv420p10le', '-profile:v', 'high10'];
 
-/** Two sounds no Android reads (DTS), English then French, and a French subtitle. */
+/**
+ * The same film, its subtitles squeezed by zlib, as mkvmerge does of a disc's: ffmpeg reads them, and never writes them.
+ * The words say how; the pictures leave it out, which means zlib too. Its places have moved: what told them goes.
+ */
+const element = (id, ...content) => {
+    const bytes = Buffer.concat(content);
+    const size = Buffer.alloc(8);
+    size.writeUIntBE(bytes.length, 2, 6);
+    size[0] = 1;
+    return Buffer.concat([Buffer.from(id, 'hex'), size, bytes]);
+};
+const encoding = (...how) =>
+    element('6d80', element('6240', element('5034', ...how)));
+const [WORDS, PICTURES] = [4, 5];
+const SQUEEZED = {
+    [WORDS]: encoding(element('4254', Buffer.from([0]))),
+    [PICTURES]: encoding(),
+};
+/** Matroska's own names: what is looked into (its segment, tracks, clusters, groups), then its places and checksums. */
+const INSIDE = ['18538067', '1654ae6b', '1f43b675', 'a0'];
+const PLACES = ['114d9b74', '1c53bb6b', 'ec', 'bf'];
+function squeeze(bytes) {
+    const out = [];
+    for (let at = 0; at < bytes.length;) {
+        const from = at + Math.clz32(bytes[at]) - 23;
+        const start = from + Math.clz32(bytes[from]) - 23;
+        let size = bytes[from] & (0xff >> (start - from));
+        for (const byte of bytes.subarray(from + 1, start))
+            size = size * 256 + byte;
+        const id = bytes.toString('hex', at, from);
+        const content = bytes.subarray(start, start + size);
+        const track = content[content.indexOf('d781', 0, 'hex') + 2];
+        at = start + size;
+        if (PLACES.includes(id)) continue;
+        if (INSIDE.includes(id)) out.push(element(id, squeeze(content)));
+        else if (id === 'ae' && SQUEEZED[track])
+            out.push(element(id, content, SQUEEZED[track]));
+        else if (['a1', 'a3'].includes(id) && SQUEEZED[content[0] & 0x7f])
+            // Its track, its time and its flags stay as they are.
+            out.push(
+                element(
+                    id,
+                    content.subarray(0, 4),
+                    deflateSync(content.subarray(4))
+                )
+            );
+        else out.push(element(id, content));
+    }
+    return Buffer.concat(out);
+}
+
+/** Two sounds no Android reads (DTS), English then French; a French subtitle, and an English one that is pictures. */
 async function makeFilms() {
-    const lines = join(folder, 'lines.srt');
-    writeFileSync(lines, LINES);
-    const films = { film: SECONDS, long: LONG_SECONDS };
-    for (const [name, seconds] of Object.entries(films))
+    const films = { film: [BEGUN, SECONDS], long: [0, LONG_SECONDS] };
+    for (const [name, [begun, seconds]] of Object.entries(films)) {
+        const lines = join(folder, `${name}.srt`);
+        const pictures = join(folder, `${name}.sup`);
+        const said = [[LINE, begun, seconds]];
+        if (name === 'film') said.push([LAST, seconds - 1, seconds]);
+        writeFileSync(lines, srt(...said));
+        writeFileSync(pictures, band(begun, seconds - 1));
         await run(ffmpeg, [
-            ...[...quiet, ...picture, ...tone(440), ...tone(660), '-i', lines],
-            ...['-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3:s'],
-            ...[
-                ...h264,
-                '-c:a',
-                'dca',
-                '-strict',
-                '-2',
-                '-ac',
-                '2',
-                '-c:s',
-                'srt',
-            ],
+            // Its pictures where they are: ffmpeg would bring the first one back to 0.
+            ...[...quiet, '-copyts', ...(name === 'film' ? barred : picture)],
+            ...[...tone(440), ...tone(660)],
+            ...['-i', lines, '-i', pictures],
+            ...['-map', '0:v', '-map', '1:a', '-map', '2:a'],
+            ...['-map', '3:s', '-map', '4:s', ...h264],
+            ...['-c:a', 'dca', '-strict', '-2', '-ac', '2'],
+            ...['-c:s:0', 'srt', '-c:s:1', 'copy'],
             ...['-metadata:s:a:0', 'language=eng'],
             ...['-metadata:s:a:1', 'language=fre'],
             ...['-metadata:s:s:0', 'language=fre'],
+            ...['-metadata:s:s:1', 'language=eng'],
             ...['-t', `${seconds}`, join(folder, `${name}.mkv`)],
         ]);
+    }
+    writeFileSync(
+        join(folder, 'squeezed.mkv'),
+        squeeze(readFileSync(join(folder, 'film.mkv')))
+    );
     await run(ffmpeg, [
         ...[...quiet, ...picture, ...tone(440), ...h264, ...tenBits],
         ...['-c:a', 'ac3', '-t', '5', join(folder, 'tenbits.mkv')],
+    ]);
+    await run(ffmpeg, [
+        ...[...quiet, ...picture, ...tone(440), '-c:v', 'mpeg4'],
+        ...['-c:a', 'mp2', '-t', '10', join(folder, 'old.mkv')],
+    ]);
+    await run(ffmpeg, [
+        ...[...quiet, ...picture, ...tone(440), ...h264, '-c:a', 'aac'],
+        ...['-t', '12', '-f', 'hls', '-hls_time', '4'],
+        ...['-hls_playlist_type', 'vod', '-hls_segment_filename'],
+        ...[join(folder, 'pieces%d.ts'), join(folder, 'pieces.m3u8')],
     ]);
     await run(ffmpeg, [
         ...[...quiet, ...picture, ...tone(440), ...h264, '-c:a', 'ac3'],
@@ -179,7 +303,7 @@ function answer(action) {
         case 'get_vod_info':
             return {
                 info: {
-                    ...{ plot: 'A synthetic film.', duration: '00:02:30' },
+                    ...{ plot: 'A synthetic film.', duration: '00:04:00' },
                     audio: { codec_name: 'dts', channels: 2 },
                     video: { codec_name: 'h264', width: 320, height: 180 },
                 },
@@ -217,8 +341,13 @@ function answer(action) {
 
 /**
  * As a provider does: whole, or from where it is asked. `cut.mkv` is the same film, which stops halfway; `mute.mkv`
- * never answers.
+ * never answers; `whole.mkv` is the same film, sent from its start whatever is asked.
  */
+const SERVED = /^((film|long|tenbits|old|squeezed|whole|cut|mute)\.mkv|pieces\d*\.(ts|m3u8))$/;
+const KINDS = {
+    ...{ mkv: 'video/x-matroska', ts: 'video/mp2t' },
+    m3u8: 'application/vnd.apple.mpegurl',
+};
 const server = createServer((req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://provider');
     if (pathname.startsWith('/live/')) return sendChannel(req, res);
@@ -235,7 +364,20 @@ const server = createServer((req, res) => {
     const name = pathname.startsWith('/movie/')
         ? 'long.mkv'
         : pathname.slice(1);
-    if (!/^(film|long|tenbits|cut|mute)\.mkv$/.test(name)) {
+    if (name === 'ticket/cut.mkv') {
+        if (hangsUp) {
+            // Before its ticket: on a connection already used, Android asks again by itself, and would find it spent.
+            heads.push(req.headers);
+            req.socket.destroy();
+            return;
+        }
+        const good = `${performance.now()}`;
+        tickets.add(good);
+        res.writeHead(302, { Location: `/cut.mkv?ticket=${good}` }).end();
+        return;
+    }
+    const ticket = searchParams.get('ticket');
+    if (!SERVED.test(name) || (ticket && !tickets.delete(ticket))) {
         res.writeHead(404).end();
         return;
     }
@@ -244,16 +386,16 @@ const server = createServer((req, res) => {
     open.add(res);
     res.on('close', () => open.delete(res));
     if (name === 'mute.mkv') return;
-    const file = join(folder, name === 'cut.mkv' ? 'film.mkv' : name);
+    const same = ['cut.mkv', 'whole.mkv'].includes(name);
+    const file = join(folder, same ? 'film.mkv' : name);
+    const range = name === 'whole.mkv' ? undefined : req.headers.range;
     const { size } = statSync(file);
-    const from = Number(
-        /^bytes=(\d+)-/.exec(req.headers.range ?? '')?.[1] ?? 0
-    );
-    res.writeHead(req.headers.range ? 206 : 200, {
-        'Content-Type': 'video/x-matroska',
+    const from = Number(/^bytes=(\d+)-/.exec(range ?? '')?.[1] ?? 0);
+    res.writeHead(range ? 206 : 200, {
+        'Content-Type': KINDS[name.split('.').pop()],
         'Content-Length': size - from,
-        'Accept-Ranges': 'bytes',
-        ...(req.headers.range && {
+        ...(range && {
+            'Accept-Ranges': 'bytes',
             'Content-Range': `bytes ${from}-${size - 1}/${size}`,
         }),
     });
@@ -300,6 +442,8 @@ async function hears(right, what, seconds = 25) {
     assert.fail(`${what}: ${JSON.stringify(last)}`);
 }
 const plays = (seen) => seen.state === 'ready' && seen.moving;
+/** For the page to say whose fault a stutter is. */
+const weigh = (name) => statSync(join(folder, name)).size;
 const on = (tracks) => tracks.filter((one) => one.on).map((one) => one.id);
 
 async function screenshot(name) {
@@ -313,22 +457,36 @@ async function screenshot(name) {
     return file;
 }
 
-/** How many kinds of colours a place of the screen has: a test picture has many, a page's background one. */
-async function colours(file, { x, y, w, h }) {
+/** The dots of a place of the screen, red, green and blue; made fewer to a `size`, their colours melt. */
+async function dotsOf(file, { x, y, w, h }, size) {
+    const cut = `crop=${w}:${h}:${x}:${y}`;
     const { stdout } = await run(
         ffmpeg,
         [
             ...['-hide_banner', '-loglevel', 'error', '-i', file],
-            ...['-vf', `crop=${w}:${h}:${x}:${y},scale=32:18`],
+            ...['-vf', size ? `${cut},scale=${size}` : cut],
             ...['-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
         ],
-        { encoding: 'buffer' }
+        { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 }
     );
-    const kinds = new Set();
-    for (let at = 0; at < stdout.length; at += 3)
-        kinds.add([...stdout.subarray(at, at + 3)].map((c) => c >> 6).join());
-    return kinds.size;
+    return Array.from({ length: stdout.length / 3 }, (_, at) => [
+        ...stdout.subarray(at * 3, at * 3 + 3),
+    ]);
 }
+
+/** How many kinds of colours a place of the screen has: a test picture has many, a page's background one. */
+async function colours(file, place) {
+    const dots = await dotsOf(file, place, '32:18');
+    return new Set(dots.map((dot) => dot.map((c) => c >> 6).join())).size;
+}
+
+/** How much of a place of the screen is of a colour, in percent. */
+async function share(file, place, colour) {
+    const dots = await dotsOf(file, place);
+    return Math.round((dots.filter(colour).length * 100) / dots.length);
+}
+const white = (dot) => Math.min(...dot) > 200;
+const vivid = (dot) => Math.max(...dot) > 200;
 
 /**
  * Where the page has its video, in its own points. The page starts under Android's bar, SHIFT points lower at most:
@@ -338,13 +496,17 @@ const PLACE = { x: 20, y: 160, w: 320, h: 300 };
 const SHIFT = 80;
 
 async function checkPlays() {
-    await start('film.mkv', { at: 4, language: 'fr' });
+    await start('film.mkv', { at: OPENED, language: 'fr' });
     await tell('play');
     const seen = await hears(plays, 'the film does not play');
     assert.equal(seen.duration, SECONDS);
-    assert.ok(seen.at >= 3.9, `it did not open at its place: ${seen.at}`);
+    const place = `it did not open at its place: ${seen.at}`;
+    assert.ok(seen.at >= OPENED - 0.1, place);
     assert.ok(seen.seekable && seen.heldTo > seen.at, JSON.stringify(seen));
     assert.deepEqual([seen.width, seen.height], [320, 180]);
+    assert.equal(seen.bytes, weigh('film.mkv'), 'what it weighs');
+    // Its sound is read, its picture is the video chip's: nothing to say of them.
+    assert.deepEqual([seen.unheard, seen.onProcessor], [null, false]);
     // Asked for in French from the start, never loaded twice for it.
     const languages = seen.sounds.map((one) => one.language);
     assert.deepEqual(languages, ['en', 'fr']);
@@ -390,35 +552,98 @@ async function checkPicture() {
     return { colours: seen };
 }
 
+/** The photo in which the page finds the bars of a film it does not show itself: of the film alone, all of it. */
+async function checkPhoto() {
+    const seen = await page.evaluate(async () => {
+        const from = performance.now();
+        const still = await window.AuroraPhone.photograph();
+        const after = Math.round(performance.now() - from);
+        if (!still) return { after };
+        const { data, width, height } = still;
+        const lit = Array.from({ length: height }, (_, y) => {
+            const line = data.subarray(y * width * 4, (y + 1) * width * 4);
+            return line.filter((light) => light > 24).length > line.length / 4;
+        });
+        const bars = [lit.indexOf(true), lit.reverse().indexOf(true)];
+        return { after, bars: bars.map((lines) => lines / height) };
+    });
+    const right = (bar) => Math.abs(bar - BARS / 180) < 0.01;
+    assert.ok(seen.bars?.every(right), `its bars: ${JSON.stringify(seen)}`);
+    return seen;
+}
+
+/** A subtitle picked: what the page is told to write, and how long it waited for it. */
+async function pick({ id }, right, what) {
+    const from = await page.evaluate(() => performance.now());
+    await tell('caption', { id });
+    const seen = await hears(right, what);
+    return { ...seen, after: Math.round(seen.heard - from) };
+}
+
+/** In pause at 20 s: what the page is told to write of each subtitle, then of its line later than the film says. */
+async function checkCaptions([words, pictures]) {
+    assert.deepEqual([words.picture, pictures.picture], [false, true]);
+    const none = ({ lines, pictures: drawn }) => !lines.length && !drawn.length;
+    let seen = await pick(words, ({ lines }) => lines.length, 'its line');
+    const waits = [seen.after];
+    assert.deepEqual(on(seen.captions), [words.id]);
+    assert.deepEqual([seen.lines, seen.pictures], [[LINE], []]);
+    seen = await pick(pictures, (one) => one.pictures.length, 'its picture');
+    waits.push(seen.after);
+    assert.deepEqual(on(seen.captions), [pictures.id]);
+    assert.deepEqual(seen.lines, []);
+    const [{ url, ...place }, ...others] = seen.pictures;
+    const { width: planeWidth, height: planeHeight } = PLANE;
+    const { id } = place;
+    assert.deepEqual(place, { id, ...BAND, planeWidth, planeHeight });
+    assert.deepEqual(others, []);
+    assert.match(url, /^data:image\/png;base64,/);
+    // In pause, Media3 comes back once a second: left to it, both would come a second later at least.
+    assert.ok(Math.min(...waits) < 1000, `picked, they wait: ${waits} ms`);
+    await tell('caption', { id: -1 });
+    seen = await hears(none, 'no subtitle any more');
+    assert.deepEqual(on(seen.captions), []);
+    await tell('caption', { id: words.id });
+    await hears(({ lines }) => lines.length, 'its line again');
+    await tell('delay', { delay: 25 });
+    await hears(none, '25 s later, it is not on yet');
+    await tell('delay', { delay: 3 });
+    await hears(({ lines }) => lines.length, '3 s later, it is on');
+    return waits;
+}
+
 async function checkOrders() {
     await tell('pause');
+    // All of it held: the jump asks for nothing, and its subtitles stay.
     const paused = await hears(
-        (one) => !one.wanted && !one.moving,
+        (one) => !one.wanted && !one.moving && one.heldTo > SECONDS - 1,
         '« Pause »'
     );
     await tell('seek', { to: 20 });
     await hears((one) => one.state === 'ready', 'a jump, in pause');
     await tell('sound', { id: paused.sounds[0].id });
-    await tell('caption', { id: paused.captions[0].id });
+    // Its new sound read: from here on, it is as calm as any film in pause.
+    await wait(1000);
+    await hears((one) => one.state === 'ready', 'another sound, in pause');
+    const waits = await checkCaptions(paused.captions);
     const picked = await hears(
         (one) => one.state === 'ready',
         'another sound, a subtitle'
     );
     assert.deepEqual(on(picked.sounds), [paused.sounds[0].id]);
-    assert.deepEqual(on(picked.captions), [paused.captions[0].id]);
     assert.ok(Math.abs(picked.at - 20) < 0.5, `it moved: ${picked.at}`);
-    await tell('caption', { id: -1 });
     await tell('speed', { speed: 2 });
     await tell('play');
     const from = await hears(plays, '« Lecture »');
-    assert.deepEqual(on(from.captions), []);
+    // Later than the film says, its last line is never due, so never read: it does not hold the film's end back.
+    assert.deepEqual(on(from.captions), [paused.captions[0].id]);
     // A report may be a second old: the speed is the one between two of them.
     const to = await hears(({ at }) => at > from.at + 4, 'twice as fast');
     const speed = ((to.at - from.at) * 1000) / (to.heard - from.heard);
     assert.ok(speed > 1.5, `not twice as fast: ${speed}`);
     const ended = await hears((one) => one.state === 'ended', 'its end');
     assert.ok(!ended.moving && !ended.error, JSON.stringify(ended));
-    return { ended: ended.at };
+    return { waits, ended: ended.at };
 }
 
 /** Fight Club's kind of picture (3.49): the page's own player may read it, so the page is told at once. */
@@ -430,6 +655,53 @@ async function checkUnread() {
     await wait(500);
     assert.equal(open.size, 0, 'its connection is kept');
     return seen.error;
+}
+
+/** Subtitles squeezed by zlib: Media3 refuses the film where they say so, and reads them as they are where they do not. */
+async function checkSqueezed() {
+    await start('squeezed.mkv');
+    await tell('play');
+    const { captions } = await hears(plays, 'a film with squeezed subtitles');
+    const [words, pictures] = captions;
+    let seen = await pick(words, ({ lines }) => lines.length, 'its line');
+    assert.deepEqual(seen.lines, [LINE]);
+    seen = await pick(pictures, (one) => one.pictures.length, 'its picture');
+    const { x, y, width, height } = seen.pictures[0];
+    assert.deepEqual({ x, y, width, height }, BAND);
+    return { at: seen.at };
+}
+
+/** A provider that only sends a film whole: it plays from its start, asked for once, and nothing jumps in it. */
+async function checkWhole() {
+    const before = asked.length;
+    await start('whole.mkv', { at: 20 });
+    await tell('play');
+    const seen = await hears(plays, 'a film that only comes whole');
+    assert.equal(seen.seekable, false, 'the page would let it jump');
+    assert.ok(seen.at < 5, `it is not where it says: ${seen.at}`);
+    assert.equal(seen.duration, SECONDS);
+    assert.equal(seen.bytes, weigh('film.mkv'), 'what it weighs, whole');
+    await wait(2000);
+    assert.deepEqual(asked.slice(before), ['whole.mkv'], 'read twice');
+    return { at: seen.at };
+}
+
+/** The video chip breaks in the middle of a film (HEVC on some Exynos): the processor goes on from there. */
+async function checkChip() {
+    await start('film.mkv', { at: 8 });
+    await tell('play');
+    const seen = await hears(plays, 'the film whose chip breaks');
+    assert.equal(seen.onProcessor, false, 'no video chip to break here');
+    const all = await adb('shell', 'ps', '-A', '-o', 'PID,ARGS');
+    const chip = /^\s*(\d+) (\S*media\.c2\S*goldfish\S*)/m.exec(all);
+    const near = all.split('\n').filter((line) => /media/.test(line));
+    assert.ok(chip, `its chip is not found among:\n${near.join('\n')}`);
+    await adb('shell', 'kill', '-9', chip[1]);
+    const goesOnThere = (one) => plays(one) && one.onProcessor;
+    const after = await hears(goesOnThere, 'the film, on the processor');
+    const ahead = after.at - seen.at;
+    assert.ok(ahead >= 0 && ahead < 15, `its place is lost: ${after.at}`);
+    return { from: seen.at, to: after.at, chip: chip[2] };
 }
 
 /** The provider cuts a film: what is held plays on, then the page is told; nobody asks for it again by itself. */
@@ -465,6 +737,68 @@ async function checkLeft() {
     return { gone };
 }
 
+/** A sound neither Android nor our own decoder reads, a picture the processor decodes: the page is told of both. */
+async function checkUnheard() {
+    await start('old.mkv');
+    await tell('play');
+    const seen = await hears(plays, 'an old film, without its sound');
+    const told = [seen.unheard, seen.onProcessor, seen.sounds];
+    assert.deepEqual(told, ['MP2', true, []]);
+    return { unheard: seen.unheard };
+}
+
+/** In pieces (HLS), a film that says nothing of its subtitles: the one Media3 makes up is not listed. */
+async function checkPieces() {
+    await start('pieces.m3u8');
+    await tell('play');
+    const seen = await hears(plays, 'a film in pieces');
+    assert.deepEqual([seen.sounds.length, seen.captions], [1, []]);
+    assert.equal(seen.bytes, 0, 'a piece passes for the whole');
+    return { duration: seen.duration };
+}
+
+/**
+ * The phone leaves its Wi-Fi: its place is still its own, so the film asks for its rest by itself, each time by its own
+ * address. He jumps before it comes, and is refused twice more: it goes on from there, not from where it was read before.
+ */
+async function checkNetwork() {
+    // `adb reverse` goes through no network of the phone: this address does.
+    const url = `http://10.0.2.2:${server.address().port}/ticket/cut.mkv`;
+    await start('cut.mkv', { url });
+    await tell('play');
+    await hears(plays, 'the film to take outside');
+    const before = heads.length;
+    const ranges = () => heads.slice(before).map(({ range }) => range);
+    const afterJump = () => {
+        const first = ranges().findIndex((range) => range !== ranges()[0]);
+        return first < 0 ? [] : ranges().slice(first);
+    };
+    const asks = async (requests, count, what) => {
+        for (let tries = 0; tries < 200 && requests().length < count; tries++)
+            await wait(100);
+        assert.ok(requests().length >= count, `${what}: ${ranges()}`);
+    };
+    hangsUp = true;
+    await adb('shell', 'svc', 'wifi', 'disable');
+    try {
+        await asks(ranges, 1, 'its rest is not asked for');
+        await tell('seek', { to: 25 });
+        await asks(afterJump, 2, 'its new place is not asked for again');
+        hangsUp = false;
+        const all = ({ at, heldTo }) => at >= 25 && heldTo > SECONDS - 1;
+        const seen = await hears(all, 'its rest does not come', 40);
+        assert.ok(seen.wanted && !seen.error, JSON.stringify(seen));
+        for (const range of ranges())
+            assert.match(`${range}`, /^bytes=[1-9]/, 'read from its start');
+        const places = new Set(afterJump());
+        assert.equal(places.size, 1, `not from its new place: ${ranges()}`);
+        return { ranges: ranges() };
+    } finally {
+        hangsUp = false;
+        await adb('shell', 'svc', 'wifi', 'enable');
+    }
+}
+
 /** Hidden, it gives its connection back; seen again, it is in pause where it was. */
 async function checkHidden() {
     // With a picture that plays in the page, HOME would open the small window: the app would still be seen.
@@ -488,6 +822,29 @@ async function checkHidden() {
     await wait(1000);
     assert.equal(open.size, 0, 'a page read again keeps the film before it');
     return { at: back.at };
+}
+
+/** Hidden for longer than its place is kept: somebody else may have it. Nothing is asked for before « Lecture ». */
+async function checkAway() {
+    await start('cut.mkv', { at: 6, kept: 2 });
+    await tell('play');
+    await hears(plays, 'the film to leave');
+    await adb('shell', 'input', 'keyevent', 'HOME');
+    for (let tries = 0; tries < 30 && open.size; tries++) await wait(100);
+    assert.equal(open.size, 0, 'its connection is still open 3 s after');
+    await wait(3000);
+    const before = asked.length;
+    await adb('shell', 'am', 'start', '-W', '-n', PAGE);
+    const back = await hears(({ resting }) => resting, 'it does not rest');
+    assert.ok(!back.wanted && !back.moving, JSON.stringify(back));
+    await wait(2000);
+    assert.deepEqual(asked.slice(before), [], 'asked for by itself');
+    await tell('play');
+    const seen = await hears(plays, '« Lecture », back after long');
+    assert.ok(!seen.resting && asked.length > before, JSON.stringify(seen));
+    assert.ok(seen.at >= 6 && seen.at < 14, `its place is lost: ${seen.at}`);
+    await page.evaluate(() => window.AuroraPhone.tell('engine', 'reset'));
+    return { at: seen.at };
 }
 
 const FILMS_PAGE = 'app-grid-list .grid-list__grid > mat-card';
@@ -524,12 +881,33 @@ const player = () =>
             box: box && { x: box.x, y: box.y, w: box.width, h: box.height },
             full: document.fullscreenElement !== null,
             small: window.AuroraPhone.small,
+            format: video?.dataset.pictureFormat ?? 'no',
         };
     });
-async function sees(right, what, seconds = 20) {
+/** The subtitles as the page writes them over the film, and whether its buttons are there too. */
+const written = () =>
+    page.evaluate(() => {
+        const all = (what) => [
+            ...document.querySelectorAll(`.phone-film-lines ${what}`),
+        ];
+        const place = (one) => {
+            const { x, y, width: w, height: h } = one.getBoundingClientRect();
+            return { x, y, w, h };
+        };
+        const dock = '[style*="--player-captions-lift"]';
+        return {
+            said: all('p').map((one) => one.textContent),
+            words: all('p > span').map(place),
+            pictures: all('img').map(place),
+            buttons: document.querySelector(dock) !== null,
+        };
+    });
+const says = (text) => (one) => one.said.join() === text;
+
+async function sees(right, what, seconds = 20, look = player) {
     let last;
     for (let tries = 0; tries < seconds * 5; tries++) {
-        last = await player();
+        last = await look();
         if (right(last)) return last;
         await wait(200);
     }
@@ -549,23 +927,23 @@ async function goesOn(what) {
     await sees((one) => !one.paused && one.at > at + 1, `${what}, its clock`);
 }
 /** How much of a place of the screen is in bright colours, in percent, for each of its `parts`, side by side. */
-async function bright(file, { x, y, w, h }, parts = 1) {
-    const { stdout } = await run(
-        ffmpeg,
-        [
-            ...['-hide_banner', '-loglevel', 'error', '-i', file],
-            ...['-vf', `crop=${w}:${h}:${x}:${y},scale=32:8`],
-            ...['-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
-        ],
-        { encoding: 'buffer' }
-    );
+async function bright(file, place, parts = 1) {
     const found = Array(parts).fill(0);
-    for (let at = 0; at < stdout.length; at += 3) {
-        const dot = [...stdout.subarray(at, at + 3)];
-        const part = Math.floor((((at / 3) % 32) * parts) / 32);
+    for (const [at, dot] of (await dotsOf(file, place, '32:8')).entries()) {
+        const part = Math.floor(((at % 32) * parts) / 32);
         if (Math.max(...dot) - Math.min(...dot) > 40) found[part]++;
     }
     return found.map((dots) => Math.round((dots * parts * 100) / 256));
+}
+
+/** A place of the page, on the screen. */
+async function onScreen({ x, y, w, h }, from = corner) {
+    const scale = await page.evaluate(() => devicePixelRatio);
+    const dots = (value) => Math.round(value * scale);
+    return {
+        ...{ x: from.x + dots(x), y: from.y + dots(y) },
+        ...{ w: dots(w), h: dots(h) },
+    };
 }
 
 /**
@@ -712,6 +1090,126 @@ async function checkFull() {
     return { seen };
 }
 
+/** In ⚙, the `at`th choice of subtitle: 0, none; 1, the line; 2, the picture. */
+async function pickSubtitle(at) {
+    const choices = '[data-test-id="player-settings-subtitles"]';
+    await press('[data-test-id="player-controls-settings-button"]');
+    await page
+        .locator(`${choices} .player-settings__option`)
+        .nth(at)
+        .evaluate((one) => one.click());
+    await press('[data-test-id="player-settings-close"]');
+}
+
+/** The screen once the buttons are gone, and what is written on the film. */
+async function bare(name, from = corner) {
+    const gone = ({ buttons }) => !buttons;
+    await sees(gone, 'the buttons stay', 20, written);
+    // The lines come down with them.
+    await wait(500);
+    const seen = await written();
+    const { box } = await player();
+    return { ...seen, file: await screenshot(name), box, from };
+}
+
+/**
+ * How much is in vivid colours just under the clock of the test picture, the
+ * phone lying down: wider than the film, it cuts its top to fill, and the
+ * clock with it (97 %, on 120 pictures). Stretched, the clock is still there
+ * (36 at most); whole, black is beside it too (27).
+ */
+async function underClock({ file, box, from }) {
+    const place = {
+        ...{ x: box.x + 0.03 * box.w, y: box.y + 0.185 * box.h },
+        ...{ w: 0.26 * box.w, h: 0.04 * box.h },
+    };
+    return share(file, await onScreen(place, from), vivid);
+}
+
+/**
+ * The page writes its subtitles over Android's picture: a line, that the buttons push up; those of a loaded file; one
+ * that is a picture, where the disc puts it. And, lying down, its button makes the film fill the screen: its edges cut,
+ * its shape kept.
+ */
+async function checkLines() {
+    await pickSubtitle(1);
+    await sees(says(LINE), 'its line', 20, written);
+    const whole = await bare('97a une ligne du film d’Android.png');
+    const words = await share(
+        whole.file,
+        await onScreen(whole.words[0]),
+        white
+    );
+    assert.ok(words >= 5, `its line is not on the screen: ${words}`);
+
+    // Upright, a phone offers no format: it lies down first.
+    const format = '[data-test-id="player-controls-picture-format"]';
+    assert.equal(await page.locator(format).count(), 0, 'a format, upright');
+    await press(`${FULL}"]`);
+    await sees(({ full }) => full, 'the full screen, for its format');
+    await goesOn('the film, lying down');
+    const lying = await bare('97b le film d’Android couché, entier.png', {
+        x: 0,
+        y: 0,
+    });
+    const beside = await underClock(lying);
+    assert.ok(beside <= 50, `it is not whole, lying down: ${beside}`);
+    await press(format);
+    await sees((one) => one.format === 'cover', 'it does not fill');
+    const rises = ({ buttons, words: [line] }) =>
+        buttons && line && lying.words[0].y - line.y >= 20;
+    const up = await sees(rises, 'its line over the buttons', 20, written);
+    const risen = lying.words[0].y - up.words[0].y;
+    const full = await bare('97c le film d’Android couché, rempli.png', {
+        x: 0,
+        y: 0,
+    });
+    const filled = await underClock(full);
+    assert.ok(filled >= 80, `it does not fill: ${filled}, 36 if stretched`);
+    assert.deepEqual(full.said, [LINE]);
+    // Its photo shows no bars: nothing to enlarge, one press and it is whole. Without a photo, it would stay enlarged.
+    await press(format);
+    await sees((one) => one.format === 'no', 'it is not whole again');
+    await press(`${FULL}_exit"]`);
+    await sees(({ full, how }) => !full && how === 'big', 'upright again');
+    await goesOn('the film, upright again');
+
+    await page.evaluate(() => {
+        const video = document.querySelector('video[data-phone-film-glass]');
+        window.fileTrack = video.addTextTrack('subtitles', 'Fichier');
+        window.fileTrack.addCue(new VTTCue(0, 999, 'Fichier'));
+        window.fileTrack.mode = 'showing';
+    });
+    await sees(says(`${LINE},Fichier`), 'the line of a file', 20, written);
+    await page.evaluate(() => void (window.fileTrack.mode = 'hidden'));
+    await sees(says(LINE), 'the line of a file stays', 20, written);
+
+    await pickSubtitle(2);
+    const drawn = ({ said, pictures }) => !said.length && pictures.length === 1;
+    await sees(drawn, 'its picture', 20, written);
+    const disc = await bare('97d un sous-titre en image du film d’Android.png');
+    const { box } = disc;
+    const dot = Math.min(box.w / PLANE.width, box.h / PLANE.height);
+    const expected = {
+        x: box.x + box.w / 2 + (BAND.x - PLANE.width / 2) * dot,
+        y: box.y + box.h / 2 + (BAND.y - PLANE.height / 2) * dot,
+        ...{ w: BAND.width * dot, h: BAND.height * dot },
+    };
+    for (const [side, value] of Object.entries(expected)) {
+        const found = disc.pictures[0][side];
+        const told = `its picture, ${side}: ${found}, not ${value}`;
+        assert.ok(Math.abs(found - value) < 2, told);
+    }
+    const place = await onScreen(disc.pictures[0]);
+    const lit = await share(disc.file, place, white);
+    assert.ok(lit >= 90, `its picture is not on the screen: ${lit}`);
+
+    await pickSubtitle(0);
+    const nothing = ({ said, pictures }) => !said.length && !pictures.length;
+    await sees(nothing, 'no subtitle any more', 20, written);
+    return { words, risen, beside, filled, lit };
+}
+
 async function checkMini() {
     await press('[data-testid="inline-player-phone-back"]');
     const { box } = await sees(({ how }) => how === 'mini', 'the small player');
@@ -729,8 +1227,10 @@ async function checkMini() {
     return { width: Math.round(box.w), seen };
 }
 
-/** HOME while it plays: Android's small window has the picture, and nothing of the page over it. */
+/** HOME while it plays: Android's small window has the picture and its line, and nothing else of the page. */
 async function checkSmallWindow() {
+    await pickSubtitle(1);
+    await sees(says(LINE), 'its line, before', 20, written);
     await adb('shell', 'input', 'keyevent', 'HOME');
     const alone = ({ small, how }) => small && how === 'alone';
     await sees(alone, 'Android’s small window');
@@ -750,10 +1250,20 @@ async function checkSmallWindow() {
     const size = { w: right - left - 40, h: bottom - top - 40 };
     const kinds = await colours(file, { ...inside, ...size });
     assert.ok(kinds >= 6, `no picture in the small window: ${kinds} colours`);
+    const line = await written();
+    assert.deepEqual(line.said, [LINE]);
+    const there = await onScreen(line.words[0], { x: left, y: top });
+    const holds =
+        Math.min(there.x - left, there.y - top) >= 0 &&
+        Math.min(right - there.x - there.w, bottom - there.y - there.h) >= 0;
+    assert.ok(holds, `its line is out of it: ${JSON.stringify(there)}`);
+    const words = await share(file, there, white);
+    assert.ok(words >= 5, `its line is not in the small window: ${words}`);
     await adb('shell', 'am', 'start', '-W', '-n', PAGE);
     await sees(({ small, how }) => !small && how === 'big', 'the app again');
     await goesOn('the film, back in the app');
-    return { colours: kinds };
+    await sees(says(LINE), 'its line, back in the app', 20, written);
+    return { colours: kinds, words };
 }
 
 const STILL_SECONDS = 10;
@@ -768,7 +1278,7 @@ const forgetDrawn = () => adb('shell', 'dumpsys', 'gfxinfo', APP, 'reset');
 
 /** 4.49: its buttons gone, the page draws nothing more while the film plays. */
 async function checkStill() {
-    // Away from its end, and from its only subtitle.
+    // Away from its end. Its line is on: one that stays draws nothing either.
     await page.evaluate(() => {
         document.querySelector('video[data-phone-film-glass]').currentTime = 40;
     });
@@ -827,6 +1337,9 @@ async function checkChannel() {
     assert.ok(calls.includes('list'), 'its list was not asked for first');
     assert.deepEqual(whose(), ['android'], 'who opened it');
     assert.equal(channels.size, 1, 'the page still holds its connection');
+    const usual = weigh('channel.ts') / LONG_SECONDS;
+    const needed = heard.bytes / heard.heldTo / usual;
+    assert.ok(needed > 0.5 && needed < 2, `what it asks: ${needed}`);
     await screenshot('101 une chaîne au son Dolby, par Android.png');
 
     calls.length = 0;
@@ -921,6 +1434,10 @@ try {
     await makeFilms();
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
+    // Root restarts adb on the phone, which forgets every `reverse`.
+    await adb('root');
+    await wait(1500);
+    await adb('wait-for-device');
     port = await adb('reverse', 'tcp:0', `tcp:${server.address().port}`);
     // Android's own message over the first full screen would hide the film.
     await adb(
@@ -935,14 +1452,23 @@ try {
     const checks = [
         ['a film Android alone can read', checkPlays],
         ['its picture, through the page', checkPicture],
+        ['its photo, for its black bars', checkPhoto],
         ['the page’s orders', checkOrders],
         ['a picture nobody reads', checkUnread],
+        ['subtitles squeezed by zlib', checkSqueezed],
+        ['a provider that only sends a film whole', checkWhole],
         ['a film cut by its provider', checkCut],
         ['a film left before its provider answers', checkLeft],
+        ['a sound nobody reads, a picture on the processor', checkUnheard],
+        ['a film in pieces, its subtitle made up', checkPieces],
+        ['the phone leaves its Wi-Fi', checkNetwork],
+        ['the video chip breaks', checkChip],
         ['the app hidden, and back', checkHidden],
+        ['the app hidden for long, and back', checkAway],
         ['from its page in the app, the big player', checkFiche],
         ['a call', checkCall],
         ['the full screen', checkFull],
+        ['its subtitles and its picture format', checkLines],
         ['the small player', checkMini],
         ['Android’s small window', checkSmallWindow],
         ['its buttons gone, nothing drawn', checkStill],

@@ -351,6 +351,8 @@ export class WebPlayerCutRestart {
         this.lose();
         if (!this.blind) this.tries = 0;
         this.attempts = 0;
+        // Kept by {@link appPaused} the time before: `go` moves it now, once.
+        this.held = null;
         this.go = go;
         this.awaited = issue;
         this.phaseState.set('waiting');

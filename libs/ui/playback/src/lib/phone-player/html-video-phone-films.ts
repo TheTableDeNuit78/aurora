@@ -81,6 +81,11 @@ export class HtmlVideoPhoneFilms {
         return true;
     }
 
+    /** The film Android has gave its connection back long ago. */
+    closedLongAgo(): boolean {
+        return this.phone.closedLongAgo();
+    }
+
     /** A channel let go while the app was hidden, and that stays cut. */
     sayNotReopened(): void {
         emitChannelNotReopened(addressOf(this.player.channel) ?? '', (issue) =>
