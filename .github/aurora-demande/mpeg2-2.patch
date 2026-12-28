@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -121,7 +121,7 @@ function soundOf(section: Uint8Array): ListedSound | null {
+     }
+     const mute = dropped && !played;
+     const relayed = mute && first !== LATM;
+-    if (pictures.old && !pictures.played)
++    if (pictures.old)
+         return { mute, relayed: true, black: true, oldPicture: true };
+     return { mute, relayed, black };
+ }

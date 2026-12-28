@@ -20,6 +20,7 @@ import { PausedCut } from '../web-video-support/paused-cut';
 import { hlsReceived, SilentStream } from '../web-video-support/silent-stream';
 import { firstPieceTold, type ListedSound } from './html-video-list-sound';
 import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
+import { noPictureNotice } from './html-video-no-picture';
 import {
     emitFatalHlsPlaybackError,
     emitUnsupportedHlsManifestCodecs,
@@ -83,7 +84,8 @@ export class HtmlVideoHls {
                       ...HLS_LIVE_FIRST_PIECE,
                       pLoader: this.ahead.loader(),
                       fLoader: firstPieceTold((sound) => {
-                          if (this.player === hls) this.unheard(sound);
+                          if (this.player === hls)
+                              this.unheard(hls, url, sound);
                       }),
                   }
                 : {}
@@ -149,10 +151,18 @@ export class HtmlVideoHls {
     }
 
     /** Its `.ts` may need the relay to be heard; black, it shows more anyway. */
-    private unheard(sound: ListedSound): void {
-        const { mute, relayed, black } = sound;
+    private unheard(hls: Hls, url: string, sound: ListedSound): void {
+        const { mute, relayed, black, oldPicture } = sound;
         const heard = !relayed || this.config.liveSound?.available;
-        if (black || (mute && heard)) this.config.playTs?.(sound);
+        if (!black && !(mute && heard)) return;
+        if (this.config.playTs?.(sound) || !oldPicture) return;
+        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: no `.ts` for the relay to
+        // convert. Said once hls.js is done with the piece that tells it.
+        setTimeout(() => {
+            if (this.player !== hls) return;
+            this.stop();
+            this.config.emitPlaybackIssue(noPictureNotice(url));
+        });
     }
 
     /** Silent, hls.js stops as at a fatal error: one that played reloads. */

@@ -294,11 +294,6 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
 
     /** The day it opens on, before its first render asks for programmes. */
     ngOnInit(): void {
-        if (!this.shown()) {
-            // Built before its first opening: nothing is asked for it.
-            this.programsService.rest();
-            this.viewportController.bornAway();
-        }
         if (this.arrival()) this.openingLeftPx();
     }
 

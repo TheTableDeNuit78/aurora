@@ -91,13 +91,6 @@ export class EpgGuideViewportController {
             if (!viewport) return;
             untracked(() => {
                 this.watch(viewport, destroyRef);
-                if (this.away) {
-                    // The CDK draws the top rows first: those it opens on.
-                    this.whenRowsRendered(viewport, destroyRef, () =>
-                        this.host.afterRender(() => this.drawResting())
-                    );
-                    return;
-                }
                 this.expectFirstRows(viewport.elementRef.nativeElement);
                 const held = this.holdNearRows();
                 this.whenRowsRendered(viewport, destroyRef, () =>
@@ -184,22 +177,6 @@ export class EpgGuideViewportController {
     }
 
     /**
-     * 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: built off the page, before its first
-     * opening. It never had a size: the window's stands until it comes back.
-     */
-    bornAway(): void {
-        const view = this.host.guideElement().ownerDocument.defaultView;
-        if (!view) return;
-        this.away = true;
-        this.size = view.innerHeight;
-        this.lanePx = Math.max(
-            0,
-            view.innerWidth - this.host.channelColumnPx()
-        );
-        this.host.setLaneWidth(this.lanePx);
-    }
-
-    /**
      * 5-GUIDE-ROUVRIR-PLEIN-F5: the guide left the page and stays built. It
      * waits where it would open, with the rows on screen there and no other:
      * each one costs its styles and its place when it comes back. Its last
@@ -211,7 +188,7 @@ export class EpgGuideViewportController {
         this.pendingFocus = null;
         this.nearRowsDue?.();
         this.nearRowsDue = null;
-        this.size = this.host.viewport()?.getViewportSize() || this.size;
+        this.size = this.host.viewport()?.getViewportSize() ?? 0;
         this.expectNow(this.lanePx + this.host.channelColumnPx());
         // After the render: with another list, the CDK draws from the offset
         // it reads, which is 0 there. Its buffers stay: changed, they would
@@ -225,7 +202,6 @@ export class EpgGuideViewportController {
         if (!this.away || !viewport || !this.size) return;
         const { range } = guideListAt(this.host, this.openingTop(), this.size);
         drawGuideRows(viewport, range, this.host.rowHeightPx());
-        this.host.programs.showAtRest(this.rowsWanted());
     }
 
     /** Back on the page: its first view, as after a new guide's first rows. */

@@ -179,13 +179,6 @@ export class EpgGuideProgramsService {
         this.rows.refreshExpiry();
     }
 
-    /** Closed, its rows are full of what the host already read, no more. */
-    showAtRest(channels: readonly EpgGuideChannel[]): void {
-        if (!this.range || !this.isResting) return;
-        this.visibleRows = new Set(channels.map(({ id }) => id));
-        this.showKnown(channels, this.range, Date.now());
-    }
-
     /** Request programmes for rows that are idle, discarding obsolete per-stream work. */
     ensureLoaded(channels: readonly EpgGuideChannel[]): void {
         const range = this.range;
@@ -273,7 +266,6 @@ export class EpgGuideProgramsService {
         channels: readonly EpgGuideChannel[],
         range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
     ): void {
-        if (this.isResting) return;
         const rows = channels.filter(({ id }) => this.visibleRows.has(id));
         const awaited = rows
             .map(({ id }) => id)

@@ -82,9 +82,6 @@ export class XtreamLiveGuideService {
             : null
     );
 
-    /** What the guide opens on is read: it is built, off the page. */
-    readonly built = signal(false);
-
     constructor() {
         effect((onCleanup) => {
             const playlistId = this.playlistId();
@@ -280,47 +277,8 @@ export class XtreamLiveGuideService {
         effect((onCleanup) => {
             this.source.opensOn();
             if (phone() || !this.keptFor() || this.isOpen()) return;
-            let isDue = true;
-            const build = () => {
-                if (!isDue || this.destroyRef.destroyed || this.built()) return;
-                const f3 = globalThis as unknown as Record<string, unknown>;
-                const video = document.querySelector('video');
-                const lost = () =>
-                    video?.getVideoPlaybackQuality().droppedVideoFrames ?? 0;
-                const before = lost();
-                const start = performance.now();
-                let last = start;
-                let worst = 0;
-                const image = () => {
-                    const now = performance.now();
-                    worst = Math.max(worst, now - last);
-                    last = now;
-                    if (now - start < 800) requestAnimationFrame(image);
-                    else {
-                        f3['__f3Pire'] = worst;
-                        f3['__f3Perdues'] = lost() - before;
-                    }
-                };
-                requestAnimationFrame(image);
-                if (f3['__f3Temoin']) return;
-                f3['__f3Bati'] = 1;
-                this.source.holdRows();
-                this.built.set(true);
-            };
-            const cancel = whenQuiet(
-                () =>
-                    void this.source
-                        .readAhead()
-                        .catch(() => undefined)
-                        .then(() => whenIdle(build))
-            );
-            onCleanup(() => {
-                isDue = false;
-                cancel();
-            });
-        });
-        effect(() => {
-            if (!this.keptFor()) this.built.set(false);
+            const read = () => this.source.readAhead().catch(() => undefined);
+            onCleanup(whenQuiet(read));
         });
     }
 

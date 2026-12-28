@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -359,7 +359,7 @@ export class HtmlVideoMpegTs {
+             url,
+             engine,
+             streamTableTold(({ oldPicture }) => {
+-                if (oldPicture && current()) this.convert(url);
++                if (oldPicture && !current()) this.convert(url);
+             })
+         );
+         this.config.play();
