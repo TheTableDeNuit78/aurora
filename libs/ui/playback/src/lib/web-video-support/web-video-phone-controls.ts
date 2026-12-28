@@ -1,4 +1,8 @@
-import type { PhoneVideoSession } from '../phone-player/phone-video.model';
+import type {
+    PhoneVideoSession,
+    PhoneVideoTrack,
+    PhoneVideoTracks,
+} from '../phone-player/phone-video.model';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
 import type { WebVideoEngineTracks } from './web-video-engine-tracks';
 import { filmSubtitleLabel } from './web-video-film-subtitle-label';
@@ -16,6 +20,24 @@ export interface WebVideoPhoneControlsConfig {
 const SUBTITLES_OFF = -1;
 
 /**
+ * The one picked, in a channel Android opened again (4.24): numbered anew, two
+ * that say the same of themselves are told apart by their number alone.
+ */
+function pickedAgain(
+    tracks: readonly PhoneVideoTrack[],
+    picked: PhoneVideoTrack
+): PhoneVideoTrack | undefined {
+    const alike = tracks.filter(
+        (track) =>
+            track.language === picked.language &&
+            track.label === picked.label &&
+            !track.forced === !picked.forced &&
+            !track.picture === !picked.picture
+    );
+    return alike.find(({ id }) => id === picked.id) ?? alike[0];
+}
+
+/**
  * The tracks of a film Android plays in the phone app (4.19), under the names
  * the menus give every film's. Android shows no subtitle by itself: with
  * « show subtitles » on, the one it shows is chosen here, by the PC's rule
@@ -25,8 +47,9 @@ const SUBTITLES_OFF = -1;
 export class WebVideoPhoneControls implements WebVideoEngineTracks {
     private session: PhoneVideoSession | null = null;
     private unsubscribe: (() => void) | null = null;
-    /** By the menu, « none » included: the setting no longer counts. */
-    private subtitlePicked = false;
+    private soundPicked: PhoneVideoTrack | null = null;
+    /** By the menu; null, « none »: the setting no longer counts. */
+    private subtitlePicked: PhoneVideoTrack | null | undefined;
 
     constructor(private readonly config: WebVideoPhoneControlsConfig) {}
 
@@ -34,6 +57,7 @@ export class WebVideoPhoneControls implements WebVideoEngineTracks {
         this.clear();
         this.session = session;
         this.unsubscribe = session.subscribe(() => {
+            this.keepSound();
             this.applyCaptionState();
             this.config.refresh();
         });
@@ -44,7 +68,8 @@ export class WebVideoPhoneControls implements WebVideoEngineTracks {
         this.unsubscribe?.();
         this.unsubscribe = null;
         this.session = null;
-        this.subtitlePicked = false;
+        this.soundPicked = null;
+        this.subtitlePicked = undefined;
     }
 
     refreshInputs(): void {
@@ -63,9 +88,11 @@ export class WebVideoPhoneControls implements WebVideoEngineTracks {
     }
 
     setAudioTrack(id: number): void {
-        if (this.getAudioTracks().some((track) => track.id === id)) {
-            this.session?.pick('sound', id);
-        }
+        const sounds = this.session?.tracks().sounds ?? [];
+        const picked = sounds.find((sound) => sound.id === id);
+        if (!picked) return;
+        this.soundPicked = picked;
+        this.session?.pick('sound', id);
     }
 
     /** Android picks the picture that suits the network by itself. */
@@ -98,27 +125,40 @@ export class WebVideoPhoneControls implements WebVideoEngineTracks {
     }
 
     setSubtitleTrack(id: number): void {
-        if (
-            id !== SUBTITLES_OFF &&
-            !this.getSubtitleTracks().some((track) => track.id === id)
-        ) {
-            return;
-        }
-        this.subtitlePicked = true;
+        const captions = this.session?.tracks().captions ?? [];
+        const picked = captions.find((caption) => caption.id === id) ?? null;
+        if (!picked && id !== SUBTITLES_OFF) return;
+        this.subtitlePicked = picked;
         this.show(id);
     }
 
+    private keepSound(): void {
+        if (!this.session || !this.soundPicked) return;
+        const { sounds } = this.session.tracks();
+        const kept = pickedAgain(sounds, this.soundPicked);
+        if (kept && !kept.on) this.session.pick('sound', kept.id);
+    }
+
     private applyCaptionState(): void {
-        if (!this.session || this.subtitlePicked) return;
-        const { sounds, captions } = this.session.tracks();
-        const wanted = this.config.showCaptions()
-            ? preferredFilmSubtitle(
-                  captions,
-                  documentLocale(),
-                  sounds.find(({ on }) => on)?.language ?? ''
-              )
-            : undefined;
+        if (!this.session) return;
+        const wanted = this.wantedCaption(this.session.tracks());
         this.show(wanted?.id ?? SUBTITLES_OFF);
+    }
+
+    private wantedCaption({
+        sounds,
+        captions,
+    }: PhoneVideoTracks): PhoneVideoTrack | null | undefined {
+        const picked = this.subtitlePicked;
+        if (picked !== undefined) {
+            return picked && pickedAgain(captions, picked);
+        }
+        if (!this.config.showCaptions()) return undefined;
+        return preferredFilmSubtitle(
+            captions,
+            documentLocale(),
+            sounds.find(({ on }) => on)?.language ?? ''
+        );
     }
 
     private show(id: number): void {

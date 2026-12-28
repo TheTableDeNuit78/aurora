@@ -1,1586 +1,229 @@
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-index d38a6949e..3728b8f91 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-@@ -148,14 +148,10 @@ export class HtmlVideoHls {
-         this.handover.release();
-     }
- 
--    /**
--     * Its `.ts` may need the relay to be heard, or Android's player in the
--     * phone app (4.24); black, it shows more anyway.
--     */
-+    /** Its `.ts` may need the relay to be heard; black, it shows more anyway. */
-     private unheard(sound: ListedSound): void {
-         const { mute, relayed, black } = sound;
--        const { liveSound, phone } = this.config;
--        const heard = !relayed || liveSound?.available || phone?.().isThere();
-+        const heard = !relayed || this.config.liveSound?.available;
-         if (black || (mute && heard)) this.config.playTs?.(sound);
-     }
- 
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-index 85e7c3030..1a440eb54 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-@@ -1,13 +1,8 @@
- import { inject } from '@angular/core';
- import mpegts from 'mpegts.js';
- import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
--import type { PhoneFilms } from '../phone-player/phone-films';
- import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
--import {
--    CLOSED_FOR_GOOD,
--    MpegTsLiveRecovery,
--    NOTHING_RECEIVED,
--} from '../web-video-support/mpegts-live-recovery';
-+import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
- import { LongPause } from '../web-video-support/long-pause';
- import { PausedCut } from '../web-video-support/paused-cut';
- import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
-@@ -53,15 +48,24 @@ export interface HtmlVideoMpegTsConfig {
-     readonly liveSound?: LiveSoundRelay;
-     /** The channel may have a `.ts`, for a list played without its sound. */
-     readonly playTs?: (sound: ListedSound) => void;
--    /** The phone app's own player, asked first for what plays mute here. */
--    readonly phone?: () => Pick<
--        PhoneFilms,
--        'isThere' | 'mayTake' | 'playWhole'
--    >;
-     /** A programme watched again, or a film, plays without its sound. */
-     readonly relayFile?: (url: string) => void;
- }
- 
-+/** What a stream the provider closed for good tells the panel. */
-+const CLOSED_FOR_GOOD = {
-+    type: 'NetworkError',
-+    details: 'UnrecoverableEarlyEof',
-+    info: { code: -1, msg: 'The provider closed the stream' },
-+};
-+
-+/** What mpegts.js never says of a stream open and silent. */
-+const NOTHING_RECEIVED = {
-+    type: 'NetworkError',
-+    details: 'ConnectingTimeout',
-+    info: { code: -1, msg: 'Nothing received' },
-+};
-+
- /**
-  * 5-TS-DEMANDE-DES-LE-DEPART-F5: how long the element has to say an empty
-  * answer itself. Asked for at once, that answer can end before the element's
-@@ -184,14 +188,12 @@ export class HtmlVideoMpegTs {
-     /**
-      * A channel whose picture plays without the sound it has goes to its
-      * relay. The relay is not watched, nor a channel it gave nothing. What is
--     * no channel goes to the films' (`FileSound`). In the phone app, both go
--     * to Android's player (4.19, 4.24).
-+     * no channel goes to the films' (`FileSound`).
-      */
-     private watchSound(engine: mpegts.Player, url: string): void {
--        const { liveSound, phone, relayFile } = this.config;
-+        const { liveSound, relayFile } = this.config;
-         const live = this.config.isLive();
--        const heard = this.canRelay() || phone?.().mayTake();
--        if (live ? liveSound?.address || !heard : !relayFile) return;
-+        if (live ? liveSound?.address || !this.canRelay() : !relayFile) return;
-         const told: ToldSound = {};
-         engine.on(mpegts.Events.MEDIA_INFO, (info: ToldSound['info']) => {
-             told.info = info;
-@@ -207,7 +209,6 @@ export class HtmlVideoMpegTs {
-             // refused the place just given back is asked again.
-             this.recovery?.markPlaying();
-             rememberSoundlessFilm(url);
--            if (phone?.().playWhole('sound')) return;
-             if (live) this.relay(url);
-             else relayFile?.(url);
-         });
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-index 9e9cc7045..b1968a3d2 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-@@ -739,21 +739,14 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
- 
-     // DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: hls.js leaves Dolby out.
-     describe('a channel whose first piece names its sound', () => {
--        /** Who plays what hls.js leaves out: the PC's relay, or Android. */
--        type Heard = 'relay' | 'phone' | 'nobody';
--        const page = globalThis as { AuroraPhone?: unknown };
-         const bridge = Object.getOwnPropertyDescriptor(window, 'electron');
- 
-         afterEach(() => {
-             if (bridge) Object.defineProperty(window, 'electron', bridge);
-             else Reflect.deleteProperty(window, 'electron');
--            delete page.AuroraPhone;
-         });
- 
--        function plays(by: Heard = 'relay') {
--            const relay = by === 'relay';
--            if (by === 'phone')
--                page.AuroraPhone = { tell: jest.fn(), player: true };
-+        function plays(relay = true) {
-             Object.defineProperty(window, 'electron', {
-                 configurable: true,
-                 value: relay
-@@ -765,8 +758,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
-                     : undefined,
-             });
-             const played = playLive();
--            // The only box Android's picture shows through (4.19).
--            played.fixture.nativeElement.classList.add('player-shell--phone');
-             const playTs = jest.fn();
-             played.fixture.componentRef.setInput('playTs', playTs);
-             return { ...played, playTs };
-@@ -793,21 +784,22 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
-             expect(onProgress).toHaveBeenCalledTimes(1);
-         }
- 
--        it.each<[string, Heard, TableStream, boolean]>([
--            ['a European E-AC-3', 'relay', DVB_EAC3, true],
--            // The phone app has no relay, but Android's player (4.24).
--            ['a European E-AC-3', 'phone', DVB_EAC3, true],
--            ['a European E-AC-3', 'nobody', DVB_EAC3, false],
-+        it.each([
-+            ['a European E-AC-3', DVB_EAC3, true, true],
-+            ['a European E-AC-3', DVB_EAC3, false, false],
-             // Black by its list: its TS shows its picture at least.
--            ['E-AC-3', 'nobody', EAC3, true],
-+            ['E-AC-3', EAC3, false, true],
-             // mpegts.js plays it: no relay needed.
--            ['LATM', 'nobody', LATM, true],
--            ['AAC', 'relay', AAC, false],
--        ])('%s asks for its TS (heard by: %s)', (_, by, sound, asked) => {
--            const { hls, playTs } = plays(by);
--            comes(hls, sound);
--            expect(playTs).toHaveBeenCalledTimes(asked ? 1 : 0);
--        });
-+            ['LATM', LATM, false, true],
-+            ['AAC', AAC, true, false],
-+        ])(
-+            '%s asks for its TS (a relay here: %#)',
-+            (_, sound, relay, asked) => {
-+                const { hls, playTs } = plays(relay);
-+                comes(hls, sound);
-+                expect(playTs).toHaveBeenCalledTimes(asked ? 1 : 0);
-+            }
-+        );
- 
-         it('never of a channel he left, nor of a film', () => {
-             const { component, fixture, hls, playTs } = plays();
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-index e157badea..73761069d 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-@@ -212,7 +212,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
-         const badGateway = { code: 502, msg: 'Bad Gateway' };
-         const settle = () => jest.advanceTimersByTimeAsync(1);
-         const last = () => mpegTsInstances[mpegTsInstances.length - 1];
--        const page = globalThis as { AuroraPhone?: unknown };
-         /** European broadcasts, the language first: no media info is told. */
-         const PRIVATE: Readonly<Record<string, readonly number[]>> = {
-             'a DVB ac-3': [0x0a, 4, 0x66, 0x72, 0x65, 0, 0x6a, 1, 0],
-@@ -294,10 +293,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
-             return { ...played, relay, video };
-         }
- 
--        afterEach(() => {
--            forgetSoundlessFilms();
--            delete page.AuroraPhone;
--        });
-+        afterEach(() => forgetSoundlessFilms());
- 
-         it.each([
-             ['ac-3', 0.6, 0, true],
-@@ -520,47 +516,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
-             expect(issues).toEqual([]);
-         });
- 
--        // APK-MOBILE.md, 4.24: no relay there, but Android's own player.
--        it.each(['ac-3', 'a DVB ac-3'])(
--            'is read by Android’s player in the phone app (%s), its connection over; the next time, at once',
--            async (codec) => {
--                const tell = jest.fn();
--                page.AuroraPhone = { tell, player: true };
--                const phone = () => {
--                    const played = playLive();
--                    // The only box Android's picture shows through (4.19).
--                    played.fixture.nativeElement.classList.add(
--                        'player-shell--phone'
--                    );
--                    played.component.playChannel(LIVE_TS);
--                    return { ...played, engine: mpegTsInstances[1] };
--                };
--                const { component, engine, issues } = await opens(
--                    null,
--                    { codec },
--                    phone
--                );
--                const opened = () =>
--                    tell.mock.calls
--                        .map(([, order, film], call) => ({ order, film, call }))
--                        .filter(({ order }) => order === 'open');
--                expect(opened()).toHaveLength(1);
--                expect(opened()[0].film).toMatchObject({
--                    url: LIVE_TS.url,
--                    at: 0,
--                });
--                expect(engine.destroy.mock.invocationCallOrder[0]).toBeLessThan(
--                    tell.mock.invocationCallOrder[opened()[0].call]
--                );
--
--                component.playChannel(LIVE_TS);
--                await settle();
--                expect(opened()).toHaveLength(2);
--                expect(addresses()).toEqual([LIVE_TS.url, LIVE_TS.url]);
--                expect(issues).toEqual([]);
--            }
--        );
--
-         // DEFAUT-REPLAY-SON-AC3-F7: no channel, a file. The films' relay
-         // reads it, from its second and with its length.
-         describe('a programme watched again', () => {
-@@ -570,6 +525,11 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
-             };
-             const OPENED = { ok: true, token: 'tok', url: RELAY };
-             const START = 40;
-+            const page = globalThis as { AuroraPhone?: unknown };
-+
-+            afterEach(() => {
-+                delete page.AuroraPhone;
-+            });
- 
-             async function replays(
-                 answer: object | null = OPENED,
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-index 8a1bce040..beb99aca2 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-@@ -177,8 +177,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
-         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
-         liveSound: liveSoundOf(() => this.channel),
-         playTs: (sound) => this.playTs()?.(sound),
--        phone: () => this.phone.films,
--        relayFile: (url) => this.fileSound.relay(url),
-+        // Android's player first, as for any film the page plays mute (4.19).
-+        relayFile: (url) =>
-+            this.phone.films.playWhole('sound') || this.fileSound.relay(url),
-     };
-     /** hls.js, back after a fatal error (H26-5-1). */
-     private readonly hls = new HtmlVideoHls(
-diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
-index 97d3f4457..69eb7bf36 100644
---- a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
-+++ b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
-@@ -1,8 +1,4 @@
--import {
--    type PlaybackDiagnostic,
--    PlaybackSourceKind,
--    resolvePlaybackUrlSourceKind,
--} from '@iptvnator/playback/util';
-+import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
- import type { Channel } from '@iptvnator/shared/interfaces';
- import type { HtmlVideoMpegTsConfig } from '../html-video-player/html-video-mpegts';
- import { emitChannelNotReopened } from '../html-video-player/html-video-player-diagnostics';
-@@ -29,15 +25,9 @@ function addressOf(channel: Channel | undefined): string | null {
-     return channel?.url ? channel.url + (channel.epgParams ?? '') : null;
- }
- 
--/** A channel its provider gives as one stream (`.ts`), not as a list. */
--function isOneStream(channel: Channel | undefined): boolean {
--    const kind = channel?.url && resolvePlaybackUrlSourceKind(channel.url);
--    return kind === PlaybackSourceKind.MpegTs;
--}
--
- /**
-- * Android's player and what it takes (4.19, 4.24), as the HTML5 player has
-- * it. Kept out of `html-video-player.component.ts` (its 400 lines of
-+ * Android's player and the films it takes (4.19), as the HTML5 player has
-+ * them. Kept out of `html-video-player.component.ts` (its 400 lines of
-  * `max-lines`).
-  */
- export class HtmlVideoPhoneFilms {
-@@ -45,7 +35,7 @@ export class HtmlVideoPhoneFilms {
-     private readonly phone: HtmlVideoPhone;
- 
-     constructor(
--        config: HtmlVideoMpegTsConfig,
-+        config: Pick<HtmlVideoMpegTsConfig, 'video' | 'play'>,
-         private readonly player: PhoneFilmsPlayer,
-         private readonly languages: PlayerPreferredLanguages | null,
-         /** Its tracks go to our menus, before anything is asked of Android. */
-@@ -55,11 +45,7 @@ export class HtmlVideoPhoneFilms {
-         this.films = new PhoneFilms({
-             phone: this.phone,
-             video: config.video,
--            film: () =>
--                player.isLive() && !isOneStream(player.channel)
--                    ? null
--                    : addressOf(player.channel),
--            isLive: () => player.isLive(),
-+            film: () => (player.isLive() ? null : addressOf(player.channel)),
-             audioCodec: () => player.audioCodec(),
-             videoNalLengthSize: () => player.videoNalLengthSize(),
-             startTime: () => player.startTime(),
-@@ -76,8 +62,7 @@ export class HtmlVideoPhoneFilms {
-         if (!this.films.takes()) return false;
-         const at = this.films.startTime();
-         const language = this.languages?.audio() ?? '';
--        const handedOver = this.films.changedHands();
--        this.phone.start({ url, at, language }, this.bind, handedOver);
-+        this.phone.start({ url, at, language }, this.bind);
-         return true;
-     }
- 
-diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts
-index d42a781a9..1361e41e0 100644
---- a/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts
-+++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts
-@@ -2,7 +2,6 @@ import {
-     createPlaybackDiagnostic,
-     createPlaybackSourceMetadata,
-     InlinePlaybackPlayer,
--    type PlaybackDiagnostic,
-     PlaybackDiagnosticCode,
-     PlaybackDiagnosticSource,
- } from '@iptvnator/playback/util';
-@@ -10,25 +9,14 @@ import {
-     AUDIO_RELAY_SILENCE_SECONDS,
-     HtmlVideoAudioRelay,
- } from '../html-video-player/html-video-audio-relay';
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts
+index f9401fbef..bd6706455 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts
+@@ -1,18 +1,10 @@
+-import { signal } from '@angular/core';
+-import { TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+ import {
+-    PLAYER_TITLE_SOURCE,
+     PlayerControlsComponent,
+-    TITLE_MEMORY_STORAGE_KEY,
+     WebVideoControlsAdapter,
+ } from '../player-controls';
+ import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
+ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-player/series-playback-navigation-controls.component';
 -import {
 -    forgetSoundlessFilms,
--    isSoundlessFilm,
 -    rememberSoundlessFilm,
--} from '../html-video-player/html-video-audio-relay-sound';
--import type { HtmlVideoMpegTsConfig } from '../html-video-player/html-video-mpegts';
-+import { forgetSoundlessFilms } from '../html-video-player/html-video-audio-relay-sound';
+-} from './html-video-audio-relay-sound';
+ import type { HtmlVideoPlayerComponent as HtmlVideoPlayerComponentInstance } from './html-video-player.component';
  import {
-     forgetNoPictureFilms,
-     NO_PICTURE_GRACE_MS,
-     NO_PICTURE_POLL_MS,
- } from '../html-video-player/html-video-no-picture';
--import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
--import { SILENT_S, SILENT_SOON_S } from '../web-video-support/silent-stream';
- import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
- import { HtmlVideoPhone } from './html-video-phone';
--import {
--    HtmlVideoPhoneFilms,
--    type PhoneFilmsPlayer,
--} from './html-video-phone-films';
- import { forgetPhoneFilms, PHONE_FILMS_KEPT, PhoneFilms } from './phone-films';
- import type { PhoneVideoReport, PhoneVideoTrack } from './phone-video.model';
- import { holeIn } from './phone-video-window';
-@@ -56,23 +44,8 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus
-     let showCaptions: boolean;
-     let android: Partial<PhoneVideoReport>;
-     let last: { film: number; order: number };
--    /** What the player around it is asked, a channel's alone but the first. */
--    let live: boolean;
--    let another: boolean;
--    let paused: jest.Mock;
--    let askPlace: jest.Mock;
--    let onHeld: jest.Mock;
--    let onReconnecting: jest.Mock;
--    let issues: PlaybackDiagnostic[];
--    let config: HtmlVideoMpegTsConfig;
- 
-     beforeEach(() => {
--        live = another = false;
--        paused = jest.fn(() => video.paused);
--        askPlace = jest.fn().mockResolvedValue('free');
--        onHeld = jest.fn();
--        onReconnecting = jest.fn();
--        issues = [];
-         document.documentElement.lang = 'fr';
-         tell = jest.fn();
-         page.AuroraPhone = { tell, player: true };
-@@ -88,18 +61,10 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus
-         document.body
-             .appendChild(document.createElement('app-root'))
-             .append(shell);
--        config = {
-+        phone = new HtmlVideoPhone({
-             video: () => video,
-             play: () => void video.play().catch(() => undefined),
--            isLive: () => live,
--            emitPlaybackIssue: (issue) => issues.push(issue),
--            onReconnecting,
--            askPlace: () => askPlace,
--            anotherVersion: () => another,
--            paused,
--            onHeld,
--        };
--        phone = new HtmlVideoPhone(config);
-+        });
-         refresh = jest.fn();
-         showCaptions = false;
-         menus = new WebVideoSourceTracks({
-@@ -376,333 +341,6 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus
-         phone.stop();
-         expect(now()).toEqual([false, false]);
+     TEST_CHANNEL,
+@@ -292,96 +284,6 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
+         expect(setContext).toHaveBeenCalledTimes(1);
      });
--
--    // APK-MOBILE.md, 4.24: as a channel the page plays (`HtmlVideoMpegTs`).
--    describe('a channel', () => {
--        const CHANNEL = 'http://provider.test/live/1.ts';
--        const refused = (status: number) => ({
--            code: 2 as const,
--            message: `ERROR_CODE_IO_BAD_HTTP_STATUS ${status}`,
+ 
+-    // APK-MOBILE.md, 4.24: locked, the phone gives the channel's connection
+-    // back; unlocked, Android opens it on the same player, by the settings.
+-    it('asks Android again for the sound and the subtitle picked in a channel, once the phone is unlocked', () => {
+-        const page = globalThis as { AuroraPhone?: unknown };
+-        let last = { film: 0, order: 0 };
+-        const tell: jest.Mock = jest.fn((to, _name, details) => {
+-            if (to === 'engine') last = details;
 -        });
--        const CUT = {
--            code: 2 as const,
--            message: 'ERROR_CODE_IO_NETWORK_CONNECTION_FAILED',
--        };
--
--        beforeEach(() => {
--            jest.useFakeTimers();
--            live = true;
--            android = { ...android, duration: null, seekable: false };
+-        page.AuroraPhone = { tell, player: true };
+-        const url = 'https://example.test/live/two-sounds.ts';
+-        rememberSoundlessFilm(url);
+-        TestBed.configureTestingModule({
+-            providers: [
+-                {
+-                    provide: PLAYER_TITLE_SOURCE,
+-                    useValue: {
+-                        playbackSessionKey: signal('4:live|2:p1|2:42|0:|0:|0:'),
+-                    },
+-                },
+-            ],
 -        });
--
--        afterEach(() => {
--            forgetSoundlessFilms();
--            jest.useRealTimers();
--        });
--
--        const wait = (ms: number) => jest.advanceTimersByTimeAsync(ms);
--        /** A restart due at once, and the question before it. */
--        const settle = () => wait(10);
--        const fail = (error: PhoneVideoReport['error']) =>
--            report({ state: 'failed', moving: false, error });
--        const opens = () =>
--            asked().filter((order) => (order as unknown[])[1] === 'open');
--        /** How many times Android was asked to open it, since the last time. */
--        const opened = () => opens().length;
--
--        function tune(handedOver = false): void {
--            // The film before it was watched faster: a channel never is.
--            video.playbackRate = 1.5;
--            const film = { url: CHANNEL, at: 0, language: 'fr' };
--            phone.start(film, () => undefined, handedOver);
--            expect(opens()).toMatchObject([
--                ['engine', 'open', { speed: 1, live: true }],
--            ]);
--        }
--
--        /** Its picture moves for two seconds. */
--        async function plays(): Promise<void> {
--            report({ state: 'ready', moving: true, error: undefined });
--            await wait(2_000);
--        }
--
--        it.each([
--            ['cut', () => fail(CUT)],
--            ['refused where it played', () => fail(refused(403))],
--            ['broken', () => fail({ code: 3, message: 'Decoder' })],
--            ['closed', () => report({ state: 'ended', moving: false })],
--        ])(
--            '%s, it opens again by itself, without a word to the page',
--            async (how, stop) => {
--                const heard = jest.fn();
--                video.addEventListener('error', heard);
--                video.addEventListener('ended', heard);
--                tune();
--                await plays();
--                stop();
--                await settle();
--                expect(opened()).toBe(1);
--                // A picture that broke lost no connection.
--                const asks = how === 'broken' ? 0 : 1;
--                expect(askPlace).toHaveBeenCalledTimes(asks);
--                expect(onReconnecting).toHaveBeenCalledTimes(asks);
--                await plays();
--                expect(video.paused).toBe(false);
--                expect(heard).not.toHaveBeenCalled();
--                expect(issues).toEqual([]);
--            }
--        );
--
--        it('its place taken: it opens nothing, and says so', async () => {
--            askPlace.mockResolvedValue('full');
--            tune();
--            await plays();
--            fail(refused(458));
--            await wait(600_000);
--            expect(opened()).toBe(0);
--            expect(issues).toEqual([
--                expect.objectContaining({ httpStatus: 458 }),
--            ]);
--        });
--
--        it.each([
--            [CHANNEL, true],
--            ['http://provider.test/live/1.m3u8', false],
--        ])('%s, seen mute, is Android’s to play: %s', (url, takes) => {
--            rememberSoundlessFilm(url);
--            const player = {
--                channel: { url },
--                isLive: () => true,
--                audioCodec: () => null,
--                videoNalLengthSize: () => null,
--                startTime: () => 0,
--                askPlace: () => null,
--                playbackIssue: { emit: jest.fn() },
--                playChannel: jest.fn(),
--            } as unknown as PhoneFilmsPlayer;
--            const films = new HtmlVideoPhoneFilms(
--                config,
--                player,
--                null,
--                () => undefined
+-        const says = (order: string, ...args: object[]) =>
+-            window.dispatchEvent(
+-                new CustomEvent('aurora:app', { detail: { order, args } })
 -            );
--            expect(films.start(url)).toBe(takes);
--            expect(opened()).toBe(takes ? 1 : 0);
--            films.destroy();
+-        const track = (id: number, language: string, on = false) => ({
+-            id,
+-            label: '',
+-            language,
+-            on,
 -        });
--
--        it('refused or closed before it ever played, it is said; just handed over by the page, it is tried again', async () => {
--            tune();
--            report({ state: 'ended', moving: false });
--            await wait(60_000);
--            expect(opened()).toBe(0);
--            expect(issues.splice(0)).toEqual([
--                expect.objectContaining({ code: 'network-error' }),
--            ]);
--
--            tune();
--            fail(refused(403));
--            await wait(60_000);
--            expect(opened()).toBe(0);
--            expect(issues).toEqual([
--                expect.objectContaining({
--                    code: 'network-error',
--                    httpStatus: 403,
--                }),
--            ]);
--
--            tune(true);
--            fail(refused(403));
--            await settle();
--            expect(opened()).toBe(1);
--            await plays();
--            expect(issues).toHaveLength(1);
--        });
--
--        it.each([false, true])(
--            'one Android cannot read is the page’s to try, at once (handed over: %s)',
--            async (handedOver) => {
--                const failed = jest.fn();
--                video.addEventListener('error', failed);
--                tune(handedOver);
--                fail({ code: 4, message: 'picture video/mpeg2' });
--                expect(failed).toHaveBeenCalledTimes(1);
--                expect(phone.refused()).toBe(true);
--                await wait(60_000);
--                expect(opened()).toBe(0);
--                expect(issues).toEqual([]);
--            }
--        );
--
--        it('a picture that breaks again and again is said; minutes apart, it always comes back', async () => {
--            const breaks = async () => {
--                fail({ code: 3, message: 'Decoder' });
--                await settle();
--                return opened();
--            };
--            tune();
--            for (let i = 0; i < 5; i += 1) {
--                await plays();
--                await wait(60_000);
--                expect(await breaks()).toBe(1);
--            }
--            expect(issues).toEqual([]);
--            // Without a picture in between: three in all, then its failure.
--            expect(await breaks()).toBe(1);
--            expect(await breaks()).toBe(1);
--            expect(await breaks()).toBe(0);
--            expect(issues).toEqual([
--                expect.objectContaining({
--                    code: PlaybackDiagnosticCode.MediaDecodeError,
--                }),
--            ]);
--        });
--
--        it.each([
--            [true, SILENT_SOON_S],
--            [false, SILENT_S],
--        ])(
--            'silent from its start (another version: %s), it is closed and said after %s s',
--            async (other, seconds) => {
--                rememberSoundlessFilm(CHANNEL);
--                another = other;
--                tune();
--                await wait((seconds - 1) * 1_000);
--                expect(asked()).toEqual([]);
--                await wait(1_000);
--                expect(asked()).toEqual([['engine', 'close', {}]]);
--                expect(onHeld.mock.calls).toEqual([['silent']]);
--                await wait(120_000);
--                expect(issues).toHaveLength(1);
--                expect(JSON.stringify(issues)).toContain('ConnectingTimeout');
--                // Nothing of it ever came here: the page has the next try.
--                expect(isSoundlessFilm(CHANNEL)).toBe(false);
--            }
--        );
--
--        it('handed over by the page, then silent, it is closed as soon as one that played', async () => {
--            tune(true);
--            await wait((SILENT_SOON_S - 1) * 1_000);
--            expect(asked()).toEqual([]);
--            await wait(1_000);
--            expect(asked()).toContainEqual(['engine', 'close', {}]);
--            expect(onHeld.mock.calls).toEqual([['silent']]);
--        });
--
--        it('silent once it played, it opens again; what still comes is no silence', async () => {
--            rememberSoundlessFilm(CHANNEL);
--            tune();
--            await plays();
--            for (let heldTo = 31; heldTo < 91; heldTo += 1) {
--                report({ state: 'waiting', moving: false, heldTo });
--                await wait(1_000);
--            }
--            expect(opened()).toBe(0);
--            await wait(SILENT_SOON_S * 1_000);
--            await settle();
--            expect(onHeld.mock.calls).toEqual([['silent']]);
--            expect(askPlace).toHaveBeenCalledTimes(1);
--            expect(opened()).toBe(1);
--            expect(issues).toEqual([]);
--            expect(isSoundlessFilm(CHANNEL)).toBe(true);
--        });
--
--        it('left in pause for three minutes, or cut in pause, its connection goes; « Lecture » asks for its place and opens it again', async () => {
--            tune();
--            await plays();
--            video.pause();
--            await wait(LONG_PAUSE_MS - 1);
--            expect(asked()).toEqual([['engine', 'pause', {}]]);
--            await wait(600_000);
--            expect(asked()).toEqual([['engine', 'close', {}]]);
--            expect(onHeld).toHaveBeenCalledTimes(1);
--            expect(askPlace).not.toHaveBeenCalled();
--
--            void video.play().catch(() => undefined);
--            await settle();
--            expect(askPlace).toHaveBeenCalledTimes(1);
--            expect(opened()).toBe(1);
--
--            await plays();
--            video.pause();
--            expect(asked()).toEqual([['engine', 'pause', {}]]);
--            fail(CUT);
--            await wait(60_000);
--            expect(opened()).toBe(0);
--            expect(onHeld).toHaveBeenCalledTimes(2);
--            void video.play().catch(() => undefined);
--            await settle();
--            expect(askPlace).toHaveBeenCalledTimes(2);
--            expect(opened()).toBe(1);
--            expect(issues).toEqual([]);
--        });
--
--        it('« Revenir au direct » opens it again, at its present, and plays it', async () => {
--            tune();
--            await plays();
--            phone.toPresent()?.();
--            expect(opens()).toMatchObject([
--                ['engine', 'open', { at: 0, speed: 1, live: true }],
--            ]);
--            // The place it left still counted: a cut, never a failure.
--            fail(refused(403));
--            await settle();
--            expect(askPlace).toHaveBeenCalledTimes(1);
--            expect(opened()).toBe(1);
--
--            await plays();
--            video.pause();
--            phone.toPresent()?.();
--            await settle();
--            expect(opened()).toBe(1);
--            expect(video.paused).toBe(false);
--            expect(askPlace).toHaveBeenCalledTimes(1);
--            expect(issues).toEqual([]);
--
--            // A film has its own jumps.
--            live = false;
--            phone.start(
--                { url: CHANNEL, at: 0, language: 'fr' },
--                () => undefined
+-        try {
+-            const { component, controls, fixture } = renderSharedControls(
+-                HtmlVideoPlayerComponent,
+-                fixtures
 -            );
--            expect(phone.toPresent()).toBeNull();
--        });
--
--        it.each([
--            ['cut', async () => fail(CUT)],
--            ['left for long', () => wait(LONG_PAUSE_MS)],
--        ])(
--            '%s in pause, « Revenir au direct » asks for its place and opens it once',
--            async (how, leave) => {
--                tune();
--                await plays();
--                video.pause();
--                expect(asked()).toEqual([['engine', 'pause', {}]]);
--                await leave();
--                await settle();
--                expect(opened()).toBe(0);
--
--                phone.toPresent()?.();
--                await settle();
--                expect(askPlace).toHaveBeenCalledTimes(1);
--                expect(opened()).toBe(1);
--                await plays();
--                expect(opened()).toBe(0);
--            }
--        );
--
--        it('left while a restart waits, it never opens again', async () => {
--            tune();
--            await plays();
--            fail(CUT);
--            phone.stop();
--            // The next one plays in the page, on the same element.
--            paused.mockReturnValue(false);
--            await wait(600_000);
--            expect(opened()).toBe(0);
--            expect(issues).toEqual([]);
--        });
--    });
- });
- 
- describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-@@ -718,7 +356,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-     /** Who has the film now. */
-     let by: 'page' | 'phone' | null;
-     let refused: boolean;
--    let live: boolean;
-     let askPlace: jest.Mock;
-     let play: jest.Mock;
-     let say: jest.Mock;
-@@ -742,7 +379,7 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-         videoNalLengthSize = null;
-         there = true;
-         by = null;
--        refused = live = false;
-+        refused = false;
-         askPlace = jest.fn().mockResolvedValue('free');
-         say = jest.fn();
-         // As the player does, at each start of a film.
-@@ -760,7 +397,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-             },
-             video: () => video,
-             film: () => film,
--            isLive: () => live,
-             audioCodec: () => audioCodec,
-             videoNalLengthSize: () => videoNalLengthSize,
-             startTime: () => WANTED,
-@@ -798,7 +434,7 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-         audioCodec = 'dts';
-         expect(films.takes()).toBe(true);
- 
--        // A channel's list; then a browser, or an app without a player.
-+        // A channel; then a browser, or an app without a player.
-         film = null;
-         expect(films.takes()).toBe(false);
-         film = FILM;
-@@ -865,12 +501,10 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-         expect(say).not.toHaveBeenCalled();
-     });
- 
--    it('a cut is no reason to change players, nor an answer without a byte', () => {
-+    it('a cut is no reason to change players', () => {
-         const cut = failure(PlaybackDiagnosticCode.NetworkError);
--        const empty = { ...UNREADABLE, sourceAnsweredEmpty: true as const };
-         play();
-         expect(films.makesUpFor(cut)).toBe(false);
--        expect(films.makesUpFor(empty)).toBe(false);
-         audioCodec = 'dts';
-         play();
-         expect(by).toBe('phone');
-@@ -879,21 +513,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-         expect(play).toHaveBeenCalledTimes(2);
-     });
- 
--    it('a channel is taken once it was seen mute, never for what is announced, and at its present', () => {
--        live = true;
--        audioCodec = 'dts';
--        play();
--        expect([by, films.mayTake()]).toEqual(['page', true]);
--        element = { readyState: 4, currentTime: 62 };
--        expect(films.playWhole('sound')).toBe(true);
--        expect(play).toHaveBeenLastCalledWith(0);
--        expect([by, films.mayTake()]).toEqual(['phone', false]);
--        // The page just let it go; the next time, nobody had it.
--        expect([films.startTime(), films.changedHands()]).toEqual([0, true]);
--        play();
--        expect([by, films.changedHands()]).toEqual(['phone', false]);
--    });
--
-     it('one Android cannot open goes back to the page, once', () => {
-         audioCodec = 'dts';
-         play();
-diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
-index 37664d5a7..54ad99ebf 100644
---- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
-+++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
-@@ -1,10 +1,8 @@
- import { phoneApp } from '@iptvnator/shared/interfaces';
- import type { HtmlVideoMpegTsConfig } from '../html-video-player/html-video-mpegts';
--import { PhoneLiveRecovery } from './phone-live-recovery';
- import { PhoneVideo } from './phone-video';
- import {
-     NO_TRACKS,
--    type PhoneVideoFailure,
-     type PhoneVideoFilm,
-     type PhoneVideoReport,
-     type PhoneVideoSession,
-@@ -15,16 +13,16 @@ import { PhoneVideoWindow } from './phone-video-window';
- /**
-  * The HTML5 player's engine in the phone app: Android's own player (4.19),
-  * which reads what Chromium cannot (DTS, TrueHD, AC-3), under the page's
-- * `<video>` ({@link PhoneVideo}). One film at a time, as Android has it; a
-- * channel comes back by itself ({@link PhoneLiveRecovery}).
-+ * `<video>` ({@link PhoneVideo}). One film at a time, as Android has it.
-  */
- export class HtmlVideoPhone implements PhoneVideoSession {
-     private film: PhoneVideo | null = null;
--    private live: PhoneLiveRecovery | null = null;
-     private readonly listeners = new Set<() => void>();
-     private readonly view: PhoneVideoWindow;
- 
--    constructor(private readonly config: HtmlVideoMpegTsConfig) {
-+    constructor(
-+        private readonly config: Pick<HtmlVideoMpegTsConfig, 'video' | 'play'>
-+    ) {
-         this.view = new PhoneVideoWindow(config.video);
-     }
- 
-@@ -36,31 +34,18 @@ export class HtmlVideoPhone implements PhoneVideoSession {
-         return phoneApp()?.player === true && this.view.canOpen();
-     }
- 
--    /** « Revenir au direct » on a channel; null: nothing here, or a film. */
--    toPresent(): (() => void) | null {
--        const { live } = this;
--        return live && (() => live.toPresent());
--    }
--
--    /**
--     * `beforeLoad` runs before anything is asked of Android. `handedOver`: the
--     * page had it until now ({@link PhoneLiveRecovery.start}).
--     */
-+    /** `beforeLoad` runs before anything is asked of Android. */
-     start(
-         film: PhoneVideoFilm,
--        beforeLoad: (session: PhoneVideoSession) => void,
--        handedOver = false
-+        beforeLoad: (session: PhoneVideoSession) => void
-     ): void {
-         this.stop();
--        const stopped = (why: PhoneVideoFailure | null) =>
--            this.live?.stopped(why) ?? false;
-         const playing = new PhoneVideo({
-             video: this.config.video(),
-             tell: (order, details) =>
-                 phoneApp()?.tell('engine', order, details),
-             tracksChanged: () =>
-                 this.listeners.forEach((listener) => listener()),
--            ...(this.config.isLive() ? { stopped } : {}),
-         });
-         this.film = playing;
-         window.addEventListener('aurora:app', this.onApp);
-@@ -70,23 +55,13 @@ export class HtmlVideoPhone implements PhoneVideoSession {
-             this.view.open();
-         }
-         beforeLoad(this);
--        const open = () => {
--            playing.open(film);
--            this.config.play();
--        };
--        if (!this.config.isLive()) return open();
--        this.live = new PhoneLiveRecovery(this.config, film.url, {
--            open,
--            letGo: () => playing.letGo(),
--        });
--        this.live.start(handedOver);
-+        playing.open(film);
-+        this.config.play();
-     }
- 
-     /** The element is a plain one again. */
-     stop(): void {
-         window.removeEventListener('aurora:app', this.onApp);
--        this.live?.stop();
--        this.live = null;
-         const film = this.film;
-         this.film = null;
-         film?.remove();
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
-index a5c74fce1..9178f84d3 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
-@@ -66,9 +66,8 @@ const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
- export interface PhoneFilmsHost {
-     readonly phone: Pick<HtmlVideoPhone, 'isThere' | 'plays' | 'refused'>;
-     readonly video: () => HTMLVideoElement;
--    /** Its address; null for a channel given as a list: the page's. */
-+    /** The film's address; null for a channel. */
-     readonly film: () => string | null;
--    readonly isLive: () => boolean;
-     /** Its sound and its picture, as its provider announces them. */
-     readonly audioCodec: () => string | null;
-     readonly videoNalLengthSize: () => number | null;
-@@ -84,8 +83,7 @@ export interface PhoneFilmsHost {
- /**
-  * APK-MOBILE.md, 4.19: which films Android's player takes in the phone app —
-  * those the page's own player cannot read, or plays without their sound or
-- * their picture. Every other film stays with the page. A channel too (4.24),
-- * but only once it was seen so: what its provider announces is not read.
-+ * their picture. Every other film, and every channel, stays with the page.
-  *
-  * A film changes hands at the second it had reached, once each way at most:
-  * what one player could not do is remembered for the session.
-@@ -108,34 +106,22 @@ export class PhoneFilms {
-         return this.at ?? this.host.startTime();
-     }
- 
--    /** It changes players on the way: the other one just let it go. */
--    changedHands(): boolean {
--        return this.at !== null;
--    }
--
-     /** Asked before anything loads: Android's player opens this one. */
-     takes(): boolean {
-         const url = this.reachable();
--        if (url === null) return false;
--        const seen =
--            unreadable.has(url) || isSoundlessFilm(url) || isNoPictureFilm(url);
--        if (seen || this.host.isLive()) return seen;
-         return (
--            pictureNeedsRewrap(this.host.videoNalLengthSize()) ||
--            announcedSoundIsDropped(this.host.audioCodec(), this.host.video())
-+            url !== null &&
-+            (unreadable.has(url) ||
-+                isSoundlessFilm(url) ||
-+                isNoPictureFilm(url) ||
-+                pictureNeedsRewrap(this.host.videoNalLengthSize()) ||
-+                announcedSoundIsDropped(
-+                    this.host.audioCodec(),
-+                    this.host.video()
-+                ))
-         );
-     }
- 
--    /** The phone app: a list played mute asks for its one stream (`takes`). */
--    isThere(): boolean {
--        return this.host.phone.isThere();
--    }
--
--    /** The page has it, and Android could: its sound is worth watching. */
--    mayTake(): boolean {
--        return this.reachable() !== null && !this.host.phone.plays();
--    }
--
-     /** Where the page reads one it keeps (`phoneFilmAddress`). */
-     address(url: string): string {
-         return phoneFilmAddress(url, this.host.audioCodec());
-@@ -163,8 +149,6 @@ export class PhoneFilms {
-             this.host.play(this.place());
-             return true;
-         }
--        // A server that answered without a byte: no player finds more there.
--        if (issue.sourceAnsweredEmpty) return false;
-         if (!UNREADABLE.includes(issue.code)) return false;
-         this.askThenPlay(url, issue);
-         return true;
-@@ -196,12 +180,8 @@ export class PhoneFilms {
-             : null;
-     }
- 
--    /**
--     * The second it reached; nothing read of it yet, the one it was to. A
--     * channel has none: its present.
--     */
-+    /** The second it reached; nothing read of it yet, the one it was to. */
-     private place(): number {
--        if (this.host.isLive()) return 0;
-         const { readyState, currentTime } = this.host.video();
-         return readyState > 0 ? currentTime : this.startTime();
-     }
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-clock.ts b/libs/ui/playback/src/lib/phone-player/phone-video-clock.ts
-index f1ba9bad1..fd901675d 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-video-clock.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-video-clock.ts
-@@ -8,8 +8,6 @@ export class PhoneVideoClock {
-     private since: number | null = null;
-     private end = Infinity;
-     private speed = 1;
--    /** Seconds it moved, before {@link place}. */
--    private ran = 0;
-     private timer: ReturnType<typeof setInterval> | null = null;
- 
-     constructor(private readonly tick: () => void) {}
-@@ -24,20 +22,8 @@ export class PhoneVideoClock {
-         return Math.min(this.place + seconds * this.speed, this.end);
-     }
- 
--    /** The seconds it moved since {@link restart}. */
--    played(): number {
--        return this.ran + Math.max(0, this.now() - this.place);
--    }
--
--    /** Another film, or none: at its beginning, nothing of it played. */
--    restart(): void {
--        this.moveTo(0, false, Infinity);
--        this.ran = 0;
--    }
--
-     /** `end`: never counted past it. */
-     moveTo(place: number, moving = false, end = this.end): void {
--        this.ran = this.played();
-         this.place = place;
-         this.end = end;
-         this.since = moving ? performance.now() : null;
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.model.ts b/libs/ui/playback/src/lib/phone-player/phone-video.model.ts
-index 2de35d56b..4c4917f44 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-video.model.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-video.model.ts
-@@ -28,8 +28,6 @@ export interface PhoneVideoSession {
-     /** -1, for a subtitle: none. */
-     readonly pick: (kind: 'sound' | 'caption', id: number) => void;
-     readonly subscribe: (listener: () => void) => () => void;
--    /** A channel's: see `WebVideoControlsOptions.toPresent`. */
--    readonly toPresent?: () => (() => void) | null;
- }
- 
- /** What Android's player is doing, all of it. */
-@@ -60,8 +58,6 @@ export interface PhoneVideoReport extends PhoneVideoTracks {
-     readonly error?: { readonly code: 2 | 3 | 4; readonly message: string };
- }
- 
--export type PhoneVideoFailure = NonNullable<PhoneVideoReport['error']>;
--
- export interface PhoneVideoFilm {
-     readonly url: string;
-     /** Seconds: opened there at once, never at 0 and then moved. */
-@@ -95,12 +91,6 @@ export interface PhoneVideoConfig {
-     ) => void;
-     /** Other tracks, or another one played or shown. */
-     readonly tracksChanged: () => void;
--    /**
--     * A channel's alone (4.24): Android stopped; null: its provider closed it.
--     * True: it opens again, or its failure is said already, and the page hears
--     * neither « error » nor « ended ».
--     */
--    readonly stopped?: (why: PhoneVideoFailure | null) => boolean;
- }
- 
- /** One range, or none (`end` null), as the element gives them. */
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.spec.ts b/libs/ui/playback/src/lib/phone-player/phone-video.spec.ts
-index 54406dbc0..5c0161417 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-video.spec.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-video.spec.ts
-@@ -6,9 +6,8 @@ import {
-     mapVideoStatus,
-     WEB_VIDEO_EVENTS,
- } from '../player-controls/web-video-controls.media-helpers';
--import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
- import { PhoneVideo } from './phone-video';
--import type { PhoneVideoConfig, PhoneVideoReport } from './phone-video.model';
-+import type { PhoneVideoReport } from './phone-video.model';
- 
- const FILM = 'http://provider.test/movie/film.mkv';
- 
-@@ -20,13 +19,6 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
-     let orders: Array<[string, Record<string, unknown>]>;
-     let last: { film: number; order: number };
-     let android: PhoneVideoReport;
--    const tell: PhoneVideoConfig['tell'] = (
--        name,
--        { film, order, ...details }
--    ) => {
--        last = { film, order };
--        orders.push([name, details]);
--    };
- 
-     beforeEach(() => {
-         jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
-@@ -38,7 +30,10 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
-         }
-         phone = new PhoneVideo({
-             video,
--            tell,
-+            tell: (name, { film, order, ...details }) => {
-+                last = { film, order };
-+                orders.push([name, details]);
-+            },
-             tracksChanged: () => undefined,
-         });
-         android = {
-@@ -161,11 +156,9 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
- 
-     it('counts the time itself between two reports, at the film’s speed, never past its end', async () => {
-         await playing({ at: 10 });
--        expect(video.played.length).toBe(0);
-         jest.advanceTimersByTime(1000);
-         expect(heard()).toEqual(Array(4).fill('timeupdate'));
-         expect(video.currentTime).toBeCloseTo(11, 5);
--        expect(secondsPlayed(video)).toBeCloseTo(1, 5);
- 
-         video.playbackRate = 2;
-         jest.advanceTimersByTime(1000);
-@@ -183,10 +176,6 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
-         video.pause();
-         jest.advanceTimersByTime(5000);
-         expect(video.currentTime).toBeCloseTo(51, 5);
--        // 1, 2, 2 and 1: neither its jumps nor its pause; another starts anew.
--        expect(secondsPlayed(video)).toBeCloseTo(6, 5);
--        open(0);
--        expect(secondsPlayed(video)).toBe(0);
-     });
- 
-     it('pauses and goes on at once, whatever Android wrote before', async () => {
-@@ -425,86 +414,6 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
-         expect(told()).toEqual([]);
-     });
- 
--    describe('a channel, that whoever opened it opens again (4.24)', () => {
--        const CHANNEL = { duration: null, seekable: false };
--        const CUT = { code: 2, message: 'Cut' } as const;
--        let stopped: jest.Mock;
--
--        beforeEach(() => {
--            phone.remove();
--            stopped = jest.fn().mockReturnValue(true);
--            const tracksChanged = () => undefined;
--            phone = new PhoneVideo({ video, tell, tracksChanged, stopped });
--        });
--
--        it.each<[string, Partial<PhoneVideoReport>, unknown]>([
--            ['cut', { state: 'failed', error: CUT }, CUT],
--            ['closed by its provider', { state: 'ended' }, null],
--        ])(
--            '%s: the page hears nothing but its own « Lecture » and pause, until it opens again',
--            async (_how, stop, why) => {
--                await playing(CHANNEL);
--                expect(video.currentSrc).toMatch(/^blob:\d+$/);
--                jest.advanceTimersByTime(1000);
--                heard();
--                report({ ...stop, moving: false });
--                expect(stopped.mock.calls).toEqual([[why]]);
--                expect(heard()).toEqual([]);
--                expect(video.error).toBeNull();
--                expect([video.ended, video.paused]).toEqual([false, false]);
--                expect(video.readyState).toBe(2);
--                expect(secondsPlayed(video)).toBeCloseTo(1, 5);
--
--                // What is over says nothing more.
--                report({ state: 'ready', moving: true });
--                jest.advanceTimersByTime(1000);
--                expect(heard()).toEqual([]);
--                video.pause();
--                await later();
--                expect(heard()).toEqual(['timeupdate', 'pause']);
--                const played = video.play();
--                await later();
--                expect(heard()).toEqual(['play', 'waiting']);
--
--                open(0);
--                await expect(played).rejects.toMatchObject({
--                    name: 'AbortError',
+-            // The only box Android's picture shows through (4.19).
+-            fixture.nativeElement.classList.add('player-shell--phone');
+-            fixture.componentRef.setInput('channel', { ...TEST_CHANNEL, url });
+-            fixture.detectChanges();
+-            /** Android has opened it: the tracks it is asked for. */
+-            const read = () => {
+-                tell.mockClear();
+-                says('engine', {
+-                    film: last.film,
+-                    order: last.order,
+-                    state: 'ready',
+-                    wanted: true,
+-                    moving: true,
+-                    at: 0,
+-                    duration: 0,
+-                    seekable: false,
+-                    heldFrom: 0,
+-                    heldTo: 0,
+-                    width: 0,
+-                    height: 0,
+-                    sounds: [track(1, 'fr', true), track(2, 'en')],
+-                    captions: [track(3, 'fr')],
 -                });
--                expect(video.readyState).toBe(0);
--                heard();
--                void video.play();
--                report({ ...READ, ...CHANNEL, moving: true });
--                expect(heard()).toContain('playing');
--                expect(stopped).toHaveBeenCalledTimes(1);
--            }
--        );
+-                fixture.detectChanges();
+-                return tell.mock.calls
+-                    .filter(([, name]) => ['sound', 'caption'].includes(name))
+-                    .map(([, name, { id }]) => [name, id]);
+-            };
+-            expect(read()).toEqual([]);
+-            const commands = controls?.titleMemory.controller().commands;
+-            commands?.setAudioTrack(2);
+-            commands?.setSubtitleTrack(3);
 -
--        it('its connection let go: Android closes it, once, and its picture stays', async () => {
--            await playing(CHANNEL);
--            phone.letGo();
--            phone.letGo();
--            expect(told()).toEqual([['close', {}]]);
--            jest.advanceTimersByTime(5000);
--            report({ moving: true });
--            expect(heard()).toEqual([]);
--            expect(video.videoWidth).toBe(1920);
--            expect(stopped).not.toHaveBeenCalled();
--        });
--
--        it('one nobody opens again fails as a film does', async () => {
--            stopped.mockReturnValue(false);
--            open(0);
--            // Asked for as the page asks for one, without a « Range ».
--            expect(told()).toContainEqual([
--                'open',
--                expect.objectContaining({ live: true }),
+-            window.dispatchEvent(
+-                new CustomEvent('aurora:leave', {
+-                    detail: {
+-                        playing: [component.videoPlayer.nativeElement],
+-                        waitUntil: jest.fn(),
+-                    },
+-                })
+-            );
+-            says('back');
+-            fixture.detectChanges();
+-            expect(read()).toEqual([
+-                ['sound', 2],
+-                ['caption', 3],
 -            ]);
--            report({ state: 'failed', error: { code: 4, message: 'No' } });
--            expect(heard()).toContain('error');
--            expect(phone.refused()).toBe(true);
--        });
+-        } finally {
+-            delete page.AuroraPhone;
+-            forgetSoundlessFilms();
+-            localStorage.removeItem(TITLE_MEMORY_STORAGE_KEY);
+-        }
 -    });
 -
-     it('load() lets go of the film; what Android still says of it is another film’s', async () => {
-         await playing({ at: 10 });
-         const before = { ...android };
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.ts b/libs/ui/playback/src/lib/phone-player/phone-video.ts
-index 775658b9c..ec880a5d9 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-video.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-video.ts
-@@ -1,7 +1,6 @@
+     it('leaves caption state to the controls bridge when playback starts', async () => {
+         const { component } = renderSharedControls(
+             HtmlVideoPlayerComponent,
+diff --git a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+index 9c4555b97..98a33a627 100644
+--- a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
++++ b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+@@ -1,7 +1,5 @@
+ import { DestroyRef, inject } from '@angular/core';
+ import { phoneApp } from '@iptvnator/shared/interfaces';
+-import { ChannelTunedAgain } from '../player-controls/channel-tuned-again';
+-import { PLAYER_TITLE_SOURCE } from '../player-controls/controls-title-memory';
  import {
-     NO_TRACKS,
-     type PhoneVideoConfig,
--    type PhoneVideoFailure,
-     type PhoneVideoFilm,
-     type PhoneVideoOrder,
-     type PhoneVideoReport,
-@@ -53,12 +52,7 @@ export class PhoneVideo {
-     private read = false;
-     private paused = true;
-     private seeking = false;
--    private error: PhoneVideoFailure | null = null;
--    /**
--     * A channel without a connection any more, that whoever opened it opens
--     * again: until then nothing of Android's is heard, and the page only waits.
--     */
--    private cut = false;
-+    private error: PhoneVideoReport['error'] | null = null;
-     private readonly clock = new PhoneVideoClock(() => this.say('timeupdate'));
-     /** What the page was told of this film, for each event to leave once. */
-     private readonly told = new Map<string, unknown>();
-@@ -70,14 +64,7 @@ export class PhoneVideo {
- 
-     constructor(private readonly config: PhoneVideoConfig) {
-         this.face = {
--            // As behind mpegts.js: a channel's engine says its own failures,
--            // and the session is not to read them here (`readsItself`).
--            currentSrc: {
--                get: () =>
--                    this.config.stopped && this.url
--                        ? `blob:${this.film}`
--                        : this.url,
--            },
-+            currentSrc: { get: () => this.url },
-             currentTime: {
-                 get: () => this.clock.now(),
-                 set: (seconds: number) => this.seek(seconds),
-@@ -92,7 +79,6 @@ export class PhoneVideo {
-             videoWidth: { get: () => this.opened()?.width ?? 0 },
-             videoHeight: { get: () => this.opened()?.height ?? 0 },
-             buffered: { get: () => this.buffered() },
--            played: { get: () => this.played() },
-             seekable: { get: () => this.seekable() },
-             play: { value: () => this.play() },
-             pause: { value: () => this.pause() },
-@@ -127,7 +113,6 @@ export class PhoneVideo {
-             speed,
-             volume: this.volume(),
-             language,
--            ...(this.config.stopped && { live: true }),
-         });
-         this.sayLater('loadstart');
+     PlaceBeforeRestart,
+     type AskPlaceBeforeRestart,
+@@ -64,8 +62,6 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+     if (!phoneApp()) {
+         return { forget: () => undefined };
      }
-@@ -136,7 +121,7 @@ export class PhoneVideo {
-         // Another film's, or written before our last order was carried out.
-         if (report.film !== this.film || report.order !== this.order) return;
-         // A film that failed is over: only another `open` changes that.
--        if (this.error || this.cut) return;
-+        if (this.error) return;
-         this.report = report;
-         this.clock.moveTo(
-             report.at,
-@@ -157,14 +142,6 @@ export class PhoneVideo {
-         return !!this.error && this.error.code !== 2 && !this.told.has('shown');
-     }
- 
--    /** Its connection goes now, and its picture stays, until {@link open}. */
--    letGo(): void {
--        if (!this.film || this.cut) return;
--        this.ask('close');
--        this.cut = true;
--        this.clock.moveTo(this.clock.now());
--    }
--
-     pick(kind: 'sound' | 'caption', id: number): void {
-         if (this.opened() && !this.error) this.ask(kind, { id });
-     }
-@@ -237,7 +214,6 @@ export class PhoneVideo {
- 
-     /** At its end a film is paused: Android too, or a jump back would play it. */
-     private sayEnded(): void {
--        if (this.isDealtWith(null)) return;
-         const played = !this.paused;
-         this.paused = true;
-         this.plays.splice(0).forEach(({ resolve }) => resolve());
-@@ -248,24 +224,11 @@ export class PhoneVideo {
-     }
- 
-     private fail({ error }: PhoneVideoReport): void {
--        const why = error ?? { code: 4, message: '' };
--        if (this.isDealtWith(why)) return;
--        this.error = why;
-+        this.error = error ?? { code: 4, message: '' };
-         this.dropPlays('NotSupportedError');
-         this.say('error');
-     }
- 
--    private isDealtWith(why: PhoneVideoFailure | null): boolean {
--        const { film } = this;
--        // Before it is told: what it reads of the page is a channel that waits.
--        this.cut = !!this.config.stopped;
--        const dealt = this.config.stopped?.(why) ?? false;
--        // Another one may have opened meanwhile, or none.
--        if (this.film !== film) return true;
--        this.cut = dealt;
--        return dealt;
--    }
--
-     private play(): Promise<void> {
-         if (!this.film || this.error) {
-             return Promise.reject(
-@@ -345,9 +308,8 @@ export class PhoneVideo {
-         this.paused = true;
-         this.seeking = false;
-         this.error = null;
--        this.cut = false;
-         this.told.clear();
--        this.clock.restart();
-+        this.clock.moveTo(0, false, Infinity);
-         this.dropPlays('AbortError');
-         this.say('emptied');
-     }
-@@ -377,13 +339,12 @@ export class PhoneVideo {
-     }
- 
-     private ended(): boolean {
--        return this.report?.state === 'ended' && !this.seeking && !this.cut;
-+        return this.report?.state === 'ended' && !this.seeking;
-     }
- 
-     private readyState(): number {
-         if (!this.opened()) return HAVE_NOTHING;
-         if (this.seeking || !this.told.has('shown')) return HAVE_METADATA;
--        if (this.cut) return HAVE_CURRENT_DATA;
-         const state = this.report?.state;
-         return state === 'ready' || state === 'ended'
-             ? HAVE_ENOUGH_DATA
-@@ -403,12 +364,6 @@ export class PhoneVideo {
-             : timeRanges(0, null);
-     }
- 
--    /** One range, from 0: only its length is read (`secondsPlayed`). */
--    private played(): TimeRanges {
--        const seconds = this.clock.played();
--        return timeRanges(0, seconds > 0 ? seconds : null);
--    }
--
-     /** [0, 0] is Chromium's own word for « nowhere » (`canJumpNowhere`). */
-     private seekable(): TimeRanges {
-         const report = this.opened();
-diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts
-index 1a02970b8..7a2320512 100644
---- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts
-+++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts
-@@ -107,34 +107,6 @@ describe('WebVideoControlsAdapter — goToLive (idea 10)', () => {
-         expect(video.play).not.toHaveBeenCalled();
+-    const tunedAgain = inject(ChannelTunedAgain);
+-    const title = inject(PLAYER_TITLE_SOURCE, { optional: true });
+     // A player made once the app is hidden: a channel that comes back late.
+     let hidden = document.visibilityState === 'hidden';
+     let cut = false;
+@@ -110,7 +106,6 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+                 restart: () => {
+                     forget();
+                     deps.tune();
+-                    tunedAgain.say(title?.playbackSessionKey());
+                 },
+                 tryLater: () => {
+                     if (left === 0) return false;
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
+index 2cfe715ef..c0bc57bbd 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
+@@ -5,7 +5,6 @@ import {
+     type WritableSignal,
+ } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import { ChannelTunedAgain } from './channel-tuned-again';
+ import {
+     ControlsTitleMemory,
+     TITLE_MEMORY_LIMIT,
+@@ -334,32 +333,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
+         expect(calls).toEqual(['speed 1.5']);
      });
  
--    // APK-MOBILE.md, 4.24: Android's player jumps nowhere in a channel.
--    it('opens again a channel no jump moves, and offers no jump in it', () => {
--        const toPresent = jest.fn();
--        let opens: (() => void) | null = toPresent;
--        const video = createLiveVideo({
--            currentTime: 40,
--            paused: true,
--            buffered: ranges([0, 72]),
--        });
--        adapter.attach(video, { isLive: () => true, toPresent: () => opens });
--
--        adapter.commands.goToLive?.(30);
--
--        expect(toPresent).toHaveBeenCalledTimes(1);
--        expect(video.currentTime).toBe(40);
--        expect(adapter.capabilities().liveBack).toBe(false);
--        expect(adapter.state().liveHeld).toBeUndefined();
--
--        // The page's own player has it again.
--        opens = null;
--        adapter.refresh();
--        expect(adapter.capabilities().liveBack).toBe(true);
--        expect(adapter.state().liveHeld).toBeDefined();
--        adapter.commands.goToLive?.(30);
--        expect(toPresent).toHaveBeenCalledTimes(1);
--        expect(video.currentTime).toBe(70);
--    });
--
-     it('leaves a film alone', () => {
-         const video = createLiveVideo({
-             currentTime: 40,
-diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
-index 8d7eced44..cbbd2a96c 100644
---- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
-+++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
-@@ -91,11 +91,6 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
-      * element's own clock is the film's.
-      */
-     timeline?: () => WebVideoTimeline | null;
--    /**
--     * A channel no jump moves (Android's player, 4.24): what opens it again,
--     * the only way to its present. Null: jumps move it, as in the page.
--     */
--    toPresent?: () => (() => void) | null;
- }
- 
- export interface WebVideoTimeline {
-@@ -191,8 +186,7 @@ export class WebVideoControlsAdapter implements PlayerController {
-         return {
-             ...DEFAULT_PLAYER_CAPABILITIES,
-             seek: !isLive,
--            liveBack:
--                isLive && !this.opts.timeline?.() && !this.opts.toPresent?.(),
-+            liveBack: isLive && !this.opts.timeline?.(),
-             volume: true,
-             playbackSpeed: true,
-             fullscreen: true,
-@@ -249,9 +243,7 @@ export class WebVideoControlsAdapter implements PlayerController {
-             canSeek &&
-             (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
-         const liveHeld =
--            isLive && timeline === null && !this.opts.toPresent?.()
--                ? readLiveHeld(video)
--                : null;
-+            isLive && timeline === null ? readLiveHeld(video) : null;
- 
-         return {
-             // C1, C2: a burst of jumps holds the element empty until its
-@@ -414,10 +406,9 @@ export class WebVideoControlsAdapter implements PlayerController {
-         },
-         togglePictureInPicture: () => this.pictureInPicture.toggle(),
-         goToLive: (behindSeconds) => {
--            if (!this.video || !readVideoIsLive(this.video, this.opts)) return;
--            const toPresent = this.opts.toPresent?.();
--            if (toPresent) toPresent();
--            else jumpVideoTowardLive(this.video, behindSeconds);
-+            if (this.video && readVideoIsLive(this.video, this.opts)) {
-+                jumpVideoTowardLive(this.video, behindSeconds);
-+            }
-         },
-     };
- 
-diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-index e8885ffed..e71d4f9bd 100644
---- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-@@ -45,27 +45,6 @@ const NOT_RECOVERABLE_DETAILS: ReadonlySet<string> = new Set([
-     'FormatUnsupported',
- ]);
- 
--/** A failure, as mpegts.js says it. */
--export interface MpegTsFailure {
--    readonly type: string;
--    readonly details: string;
--    readonly info: { readonly code: number; readonly msg: string };
--}
--
--/** What a stream the provider closed for good tells the panel. */
--export const CLOSED_FOR_GOOD: MpegTsFailure = {
--    type: NETWORK_ERROR,
--    details: 'UnrecoverableEarlyEof',
--    info: { code: -1, msg: 'The provider closed the stream' },
--};
--
--/** What no engine says of a stream open and silent. */
--export const NOTHING_RECEIVED: MpegTsFailure = {
--    type: NETWORK_ERROR,
--    details: 'ConnectingTimeout',
--    info: { code: -1, msg: 'Nothing received' },
--};
--
- /** How long a restarted stream must hold before its tries count from zero:
-  * a provider that sends a few seconds (an « unavailable » clip) and closes
-  * again must not be asked again and again without waiting. */
-diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts
-index 298ead24d..ac1ca000d 100644
---- a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts
-@@ -1,7 +1,3 @@
--import {
--    NO_TRACKS,
--    type PhoneVideoSession,
--} from '../phone-player/phone-video.model';
- import type { PlayerTrack } from '../player-controls/player-controls.model';
- import type {
-     WebVideoControlsAdapter,
-@@ -100,28 +96,6 @@ describe('WebVideoSourceControlsBridge — the film subtitle lines named before
-             }).chooseFilmSubtitle?.(1)
-         ).not.toThrow();
-     });
--
--    // APK-MOBILE.md, 4.24: no jump moves a channel in Android's player.
--    it('gives the way to the present of what Android plays now, and of nothing else', () => {
--        const toPresent = () => undefined;
--        const film: PhoneVideoSession = {
--            tracks: () => NO_TRACKS,
--            pick: () => undefined,
--            subscribe: () => () => undefined,
+-    // APK-MOBILE.md, 4.24: the phone was locked, or in another app.
+-    it('asks again for the sound and the subtitles picked, each time its channel opens again on the same player', () => {
+-        const { memory, state, calls } = player(memoryStore(), CHANNEL);
+-        const reopened = (title: string) => {
+-            calls.length = 0;
+-            playing(state, { audioTracks: [], subtitleTracks: [] });
+-            TestBed.inject(ChannelTunedAgain).say(title);
+-            TestBed.tick();
+-            [0, 1, 2].forEach((positionSeconds) =>
+-                playing(state, { positionSeconds, subtitlesEnabled: true })
+-            );
+-            return [...calls];
 -        };
--        const channel = { ...film, toPresent: () => toPresent };
--        const opts = attach();
--        expect(opts.toPresent?.()).toBeNull();
+-        playing(state);
+-        const { commands } = memory.controller();
+-        commands.setAudioTrack(1);
+-        commands.setSubtitleTrack(1);
+-        commands.setAspectRatio('16:9');
+-        expect(reopened(CHANNEL)).toEqual(['audio 1', 'subtitles 1']);
 -
--        bridge?.setSource({ kind: 'phone', session: channel });
--        expect(opts.toPresent?.()).toBe(toPresent);
--        bridge?.setSource({ kind: 'phone', session: film });
--        expect(opts.toPresent?.()).toBeNull();
--
--        bridge?.setSource({ kind: 'phone', session: channel });
--        bridge?.clearSource();
--        expect(opts.toPresent?.()).toBeNull();
+-        commands.setSubtitleTrack(-1);
+-        expect(reopened(CHANNEL)).toEqual(['audio 1', 'subtitles -1']);
+-        // Another player's.
+-        expect(reopened(FILM)).toEqual([]);
 -    });
- });
- 
- // 3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5: a file picked in ⚙ on a
-diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
-index 03d0b55bb..8d313d5d3 100644
---- a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
-@@ -52,8 +52,6 @@ export class WebVideoSourceControlsBridge {
-     private attached = false;
-     private destroyed = false;
- 
--    private source: WebVideoControlsSource | null = null;
 -
-     constructor(config: WebVideoSourceControlsBridgeConfig) {
-         this.config = config;
-         this.tracks = new WebVideoSourceTracks({
-@@ -104,10 +102,6 @@ export class WebVideoSourceControlsBridge {
-             setQualityLevel: (id) => this.tracks.setQualityLevel(id),
-             isAutoQualityEnabled: () => this.tracks.isAutoQualityEnabled(),
-             timeline: () => this.config.timeline?.() ?? null,
--            toPresent: () =>
--                this.source?.kind === 'phone'
--                    ? (this.source.session.toPresent?.() ?? null)
--                    : null,
-             getFilmSubtitles: () => this.config.filmSubtitles?.state() ?? null,
-             loadFilmSubtitles: () => this.config.filmSubtitles?.load(),
-             getFilmSubtitleLines: () =>
-@@ -127,7 +121,6 @@ export class WebVideoSourceControlsBridge {
-             return;
-         }
- 
--        this.source = source;
-         this.tracks.setSource(source);
-         this.config.adapter.refresh();
-     }
-@@ -146,7 +139,6 @@ export class WebVideoSourceControlsBridge {
-             return;
-         }
- 
--        this.source = null;
-         this.tracks.clearSource();
-         this.config.adapter.refresh();
-     }
+     it('reads the device memory once per title, not on each snapshot', () => {
+         const store = memoryStore();
+         store.write(FILM, { speed: 1.5, audio: 'Deutsch' });
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+index 23f601eac..282356df6 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.ts
+@@ -10,7 +10,6 @@ import {
+     signal,
+     untracked,
+ } from '@angular/core';
+-import { channelTunedAgain } from './channel-tuned-again';
+ import {
+     PLAYER_PREFERRED_LANGUAGES,
+     type PlayerPreferredLanguages,
+@@ -209,10 +208,8 @@ export class ControlsTitleMemory {
+             const key = this.sessionKey();
+             return key ? titleMemoryKeys(key) : null;
+         });
+-        const tunedAgain = channelTunedAgain(this.sessionKey);
+         effect(() => {
+             const keys = this.keys();
+-            const anew = tunedAgain();
+             if (keys?.file !== this.appliedFor) {
+                 // A new title: each of its choices may be applied once.
+                 this.appliedFor = keys?.file ?? null;
+@@ -221,11 +218,6 @@ export class ControlsTitleMemory {
+                 this.memory = keys
+                     ? untracked(() => this.readMemory(keys))
+                     : NO_MEMORY;
+-            } else if (keys && anew) {
+-                // Its engine starts by the settings, its tracks not listed yet.
+-                this.applied.delete('audio');
+-                this.applied.delete('subtitles');
+-                this.memory = untracked(() => this.readMemory(keys));
+             }
+             // Nothing left to apply: the effect stops following the engine
+             // (it reads no state) until the next title.

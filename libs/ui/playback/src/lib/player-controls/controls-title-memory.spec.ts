@@ -5,6 +5,7 @@ import {
     type WritableSignal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ChannelTunedAgain } from './channel-tuned-again';
 import {
     ControlsTitleMemory,
     TITLE_MEMORY_LIMIT,
@@ -331,6 +332,32 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         key.set(FILM);
         TestBed.tick();
         expect(calls).toEqual(['speed 1.5']);
+    });
+
+    // APK-MOBILE.md, 4.24: the phone was locked, or in another app.
+    it('asks again for the sound and the subtitles picked, each time its channel opens again on the same player', () => {
+        const { memory, state, calls } = player(memoryStore(), CHANNEL);
+        const reopened = (title: string) => {
+            calls.length = 0;
+            playing(state, { audioTracks: [], subtitleTracks: [] });
+            TestBed.inject(ChannelTunedAgain).say(title);
+            TestBed.tick();
+            [0, 1, 2].forEach((positionSeconds) =>
+                playing(state, { positionSeconds, subtitlesEnabled: true })
+            );
+            return [...calls];
+        };
+        playing(state);
+        const { commands } = memory.controller();
+        commands.setAudioTrack(1);
+        commands.setSubtitleTrack(1);
+        commands.setAspectRatio('16:9');
+        expect(reopened(CHANNEL)).toEqual(['audio 1', 'subtitles 1']);
+
+        commands.setSubtitleTrack(-1);
+        expect(reopened(CHANNEL)).toEqual(['audio 1', 'subtitles -1']);
+        // Another player's.
+        expect(reopened(FILM)).toEqual([]);
     });
 
     it('reads the device memory once per title, not on each snapshot', () => {

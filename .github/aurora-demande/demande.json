@@ -1,10 +1,10 @@
 {
- "source": "38d016f6992d725b7bdd145fd269b2591fdc4e99",
+ "source": "8f04d3746923ece431a954cb4bcdfad02c6c3efd",
  "lots": [
   "commit",
   "fausses.cjs"
  ],
- "base": "de9a87d5d983b078f98803c96b43e0f604eb6033",
+ "base": "21f1c2d3dc61050b6cf9703ef5731c89bded749f",
  "copie": null,
  "verts": [],
  "fausses": [],
@@ -120,152 +120,64 @@
    "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
    "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
    "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/browser-media-type-support.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/french-audio-versions.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/quality-level-labels.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-native-audio-tracks.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-shaka-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.film-audio.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-track-title.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts"
   ],
   "fausses": [
    {
-    "id": "d-revenir-1",
+    "id": "g-rouverte-1",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
     ],
-    "tombe": "opens again a channel no jump moves",
-    "dit": "« Revenir au direct » saute encore"
+    "tombe": "each time its channel opens again on the same player",
+    "dit": "rouverte, le son choisi est perdu"
    },
    {
-    "id": "d-revenir-2",
+    "id": "g-rouverte-2",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
     ],
-    "tombe": "opens again a channel no jump moves",
-    "dit": "« +10 » offert là où rien ne saute"
+    "tombe": "each time its channel opens again on the same player",
+    "dit": "rouverte, le sous-titre choisi est perdu"
    },
    {
-    "id": "d-revenir-3",
+    "id": "g-rouverte-3",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
     ],
-    "tombe": "opens again a channel no jump moves",
-    "dit": "ce qu’elle garde offert là où rien ne saute"
+    "tombe": "each time its channel opens again on the same player",
+    "dit": "rouverte, elle reprend ce qui était choisi à son ouverture"
    },
    {
-    "id": "d-revenir-4",
+    "id": "g-rouverte-4",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
     ],
-    "tombe": "gives the way to the present of what Android plays now",
-    "dit": "le pont ne sait pas qui joue"
+    "tombe": "each time its channel opens again on the same player",
+    "dit": "le lecteur d’à côté en change aussi"
    },
    {
-    "id": "d-revenir-5",
+    "id": "g-rouverte-5",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts"
     ],
-    "tombe": "gives the way to the present of what Android plays now",
-    "dit": "plus rien ne joue, la porte reste"
+    "tombe": "each time its channel opens again on the same player",
+    "dit": "redemandé à chaque nouvelle du moteur"
    },
    {
-    "id": "d-revenir-6",
+    "id": "g-rouverte-6",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts"
     ],
-    "tombe": "« Revenir au direct » opens it again, at its present",
-    "dit": "refusée un instant, elle s’arrête"
-   },
-   {
-    "id": "d-revenir-7",
-    "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
-    ],
-    "tombe": "in pause, « Revenir au direct » asks for its place and opens it once",
-    "dit": "coupée en pause, elle s’ouvre deux fois"
-   },
-   {
-    "id": "d-revenir-8",
-    "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
-    ],
-    "tombe": "in pause, « Revenir au direct » asks for its place and opens it once",
-    "dit": "sa connexion rendue, elle croit l’avoir"
-   },
-   {
-    "id": "d-revenir-9",
-    "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
-    ],
-    "tombe": "in pause, « Revenir au direct » asks for its place and opens it once",
-    "dit": "arrêtée par Android, elle croit l’avoir"
-   },
-   {
-    "id": "d-revenir-10",
-    "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
-    ],
-    "tombe": "« Revenir au direct » opens it again, at its present",
-    "dit": "rouverte, elle croit ne pas l’avoir"
+    "tombe": "once the phone is unlocked",
+    "dit": "le téléphone rouvert ne le dit pas"
    }
   ],
   "formes": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-live-recovery.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-video-clock.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-video.model.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-video.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts",
+   "libs/ui/playback/src/lib/player-controls/channel-tuned-again.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.ts"
   ]
  }
 }

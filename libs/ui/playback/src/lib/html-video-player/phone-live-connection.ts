@@ -1,5 +1,7 @@
 import { DestroyRef, inject } from '@angular/core';
 import { phoneApp } from '@iptvnator/shared/interfaces';
+import { ChannelTunedAgain } from '../player-controls/channel-tuned-again';
+import { PLAYER_TITLE_SOURCE } from '../player-controls/controls-title-memory';
 import {
     PlaceBeforeRestart,
     type AskPlaceBeforeRestart,
@@ -62,6 +64,8 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
     if (!phoneApp()) {
         return { forget: () => undefined };
     }
+    const tunedAgain = inject(ChannelTunedAgain);
+    const title = inject(PLAYER_TITLE_SOURCE, { optional: true });
     // A player made once the app is hidden: a channel that comes back late.
     let hidden = document.visibilityState === 'hidden';
     let cut = false;
@@ -106,6 +110,7 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
                 restart: () => {
                     forget();
                     deps.tune();
+                    tunedAgain.say(title?.playbackSessionKey());
                 },
                 tryLater: () => {
                     if (left === 0) return false;

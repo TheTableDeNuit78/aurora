@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+index 9c4555b97..d868c0b04 100644
+--- a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
++++ b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+@@ -110,7 +110,6 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+                 restart: () => {
+                     forget();
+                     deps.tune();
+-                    tunedAgain.say(title?.playbackSessionKey());
+                 },
+                 tryLater: () => {
+                     if (left === 0) return false;

@@ -691,6 +691,70 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
             }
         );
 
+        it('opens again with the sound picked in the menu, each time; the next one with its own', async () => {
+            const inEnglish = [['engine', 'open', { language: 'en' }]];
+            tune();
+            const sounds = [track(1, 'fr', { on: true }), track(2, 'en')];
+            report({ sounds });
+            await plays();
+            phone.pick('sound', 2);
+            phone.pick('caption', 1);
+            asked();
+            fail(CUT);
+            await settle();
+            expect(opens()).toMatchObject(inEnglish);
+            // Nothing read of it yet: no track says which one it was.
+            phone.toPresent()?.();
+            expect(opens()).toMatchObject(inEnglish);
+
+            const next = { url: CHANNEL, at: 0, language: 'fr' };
+            phone.start(next, () => undefined);
+            expect(opens()).toMatchObject([
+                ['engine', 'open', { language: 'fr' }],
+            ]);
+        });
+
+        it('opens again with the very sound and the subtitle picked in the menu; the next one without', () => {
+            const sounds = [track(1, 'fr', { on: true }), track(2, 'fr')];
+            const forced = track(3, 'fr', { forced: true });
+            const captions = [forced, track(4, 'en'), track(5, 'en')];
+            const watch = (url: string) =>
+                phone.start({ url, at: 0, language: 'fr' }, (session) =>
+                    menus.setSource({ kind: 'phone', session })
+                );
+            /** Android has read it, as it opens: what the menus then ask. */
+            const read = (lines = captions) => {
+                asked();
+                report({ state: 'ready', sounds, captions: lines });
+                return asked();
+            };
+            const theSound = ['engine', 'sound', { id: 2 }];
+            watch(CHANNEL);
+            expect(read()).toEqual([]);
+            menus.setAudioTrack(2);
+            menus.setSubtitleTrack(5);
+
+            showCaptions = true;
+            phone.toPresent()?.();
+            expect(read()).toEqual([
+                theSound,
+                ['engine', 'caption', { id: 5 }],
+            ]);
+            // Numbered anew: the first that says the same of itself.
+            phone.toPresent()?.();
+            expect(read([forced, track(7, 'en')])).toEqual([
+                theSound,
+                ['engine', 'caption', { id: 7 }],
+            ]);
+            // « None » is a choice too.
+            menus.setSubtitleTrack(-1);
+            phone.toPresent()?.();
+            expect(read()).toEqual([theSound]);
+
+            watch('http://provider.test/live/2.ts');
+            expect(read()).toEqual([['engine', 'caption', { id: 3 }]]);
+        });
+
         it('left while a restart waits, it never opens again', async () => {
             tune();
             await plays();

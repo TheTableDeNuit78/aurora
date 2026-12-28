@@ -234,7 +234,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.places.awaited().includes(this.streamUrl())
     );
     /** A cut film, or channel (IDEE-46), starts again by itself. */
-    private readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
+    protected readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
         isLive: this.resolvedIsLive,
         offline: () => !this.network.check(),
         stream: this.resolvedPlayback,
@@ -261,8 +261,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     private readonly liveReturn = this.cuts.channel;
     /** The engine's own tries ask first, as the view's do. */
     readonly askEnginePlace = () => this.liveReturn.engineAsks();
-    readonly channelDown = this.cuts.channelDown;
-    readonly channelAwaited = this.cuts.channelAwaited;
     readonly reconnecting = this.cuts.reconnecting;
     readonly accountFull = this.cuts.accountFull;
     readonly cutFacts = this.cutRestart.facts;

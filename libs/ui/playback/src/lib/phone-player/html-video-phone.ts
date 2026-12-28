@@ -21,6 +21,8 @@ import { PhoneVideoWindow } from './phone-video-window';
 export class HtmlVideoPhone implements PhoneVideoSession {
     private film: PhoneVideo | null = null;
     private live: PhoneLiveRecovery | null = null;
+    /** Its first sound's, then the one picked: a channel opens again with it. */
+    private language = '';
     private readonly listeners = new Set<() => void>();
     private readonly view: PhoneVideoWindow;
 
@@ -69,9 +71,10 @@ export class HtmlVideoPhone implements PhoneVideoSession {
             this.view.setAlone(true);
             this.view.open();
         }
+        this.language = film.language;
         beforeLoad(this);
         const open = () => {
-            playing.open(film);
+            playing.open({ ...film, language: this.language });
             this.config.play();
         };
         if (!this.config.isLive()) return open();
@@ -108,6 +111,11 @@ export class HtmlVideoPhone implements PhoneVideoSession {
     }
 
     pick(kind: 'sound' | 'caption', id: number): void {
+        if (kind === 'sound') {
+            const { sounds } = this.tracks();
+            const picked = sounds.find((sound) => sound.id === id);
+            this.language = picked?.language ?? this.language;
+        }
         this.film?.pick(kind, id);
     }
 

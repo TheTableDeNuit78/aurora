@@ -35,6 +35,8 @@ export interface WebPlayerCutReturns {
     /** « La chaîne est coupée, je réessaie »; « Arrêter » once it is ours. */
     readonly channelDown: Signal<boolean>;
     readonly channelAwaited: Signal<boolean>;
+    /** The phone has no network: the channel comes back with it. */
+    readonly channelOffline: Signal<boolean>;
     /**
      * 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: Aurora paused what plays (the PC
      * locked or asleep, its window hidden), and he started nothing since; or
@@ -129,6 +131,7 @@ export function createWebPlayerCutReturns(
         ),
         channelDown: computed(() => channelAwaited() || channel.noticed()),
         channelAwaited,
+        channelOffline: channel.awaitsNetwork,
         hushed,
         take: (issue) => film.take(issue) || channel.take(issue),
         online: () => {

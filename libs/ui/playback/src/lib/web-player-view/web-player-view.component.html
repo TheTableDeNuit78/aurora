@@ -51,8 +51,9 @@
 
 @if (reconnecting()) {
     <app-web-player-reconnecting
-        [channelDown]="channelDown()"
-        [stoppable]="channelAwaited()"
+        [channelDown]="cuts.channelDown()"
+        [channelOffline]="cuts.channelOffline()"
+        [stoppable]="cuts.channelAwaited()"
         (stopRequested)="stopAwaitingChannel()"
     />
 }

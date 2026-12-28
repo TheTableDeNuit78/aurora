@@ -524,6 +524,132 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
             });
         });
 
+        // APK-MOBILE.md, 4.24: Android says the phone has no network.
+        describe('in the phone app, in a tunnel', () => {
+            const phone = globalThis as { AuroraPhone?: unknown };
+            let onLine: jest.SpyInstance;
+
+            beforeEach(() => {
+                phone.AuroraPhone = { tell: () => undefined };
+                onLine = jest
+                    .spyOn(window.navigator, 'onLine', 'get')
+                    .mockReturnValue(true);
+            });
+
+            afterEach(() => {
+                delete phone.AuroraPhone;
+            });
+
+            /** The engine's question, and its answer once it has one. */
+            function asks(): unknown[] {
+                const answers: unknown[] = [];
+                void engineAsks()?.then((place) => answers.push(place));
+                return answers;
+            }
+
+            async function networkReturns(): Promise<void> {
+                onLine.mockReturnValue(true);
+                window.dispatchEvent(new Event('online'));
+                await after(0);
+            }
+
+            it('tries nothing until the network is back, then asks as after its own stop', async () => {
+                player().playbackReconnecting.emit();
+                onLine.mockReturnValue(false);
+                const answers = asks();
+                await after(4_999);
+                expect(shown()).toEqual({ round: false, panel: false });
+                await after(1);
+                expect(words()).toBe('OFFLINE');
+                await after(240_000);
+                expect(answers).toEqual([]);
+                expect(ask).not.toHaveBeenCalled();
+                expect(places.placesHeld()).toEqual([]);
+
+                await networkReturns();
+                expect(answers).toEqual(['free']);
+                expect(ask).toHaveBeenCalledTimes(1);
+                expect(ask).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ letGo: true })
+                );
+                expect(places.placesHeld()).toEqual([CHANNEL]);
+                // Its engine opens it again, never the view.
+                expect(component.reloadToken()).toBe(0);
+                expect(shown()).toEqual({ round: false, panel: false });
+            });
+
+            it('sees the network back when Chromium does not say so', async () => {
+                onLine.mockReturnValue(false);
+                const answers = asks();
+                await after(60_000);
+                // Its engine never said it lost the channel: the wait does.
+                expect(words()).toBe('OFFLINE');
+                onLine.mockReturnValue(true);
+                await after(2_000);
+                expect(answers).toEqual(['free']);
+            });
+
+            it('cut again as the network goes, its place was nobody else’s', async () => {
+                await cutTwice();
+                onLine.mockReturnValue(false);
+                asks();
+                await after(60_000);
+                await networkReturns();
+                expect(ask).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ letGo: true })
+                );
+            });
+
+            it('cut again long before the network goes, somebody may hold its place', async () => {
+                view.place = 'unreachable';
+                await cutTwice();
+                await engineAsks();
+                await after(5_000);
+                onLine.mockReturnValue(false);
+                asks();
+                await after(60_000);
+                view.place = 'full';
+                await networkReturns();
+                expect(ask).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ letGo: false })
+                );
+            });
+
+            it('hidden or left meanwhile, it does not take back a place it has not', async () => {
+                onLine.mockReturnValue(false);
+                const waited = asks();
+                player().connectionLetGo.emit();
+                await networkReturns();
+                expect(waited).toEqual(['unreachable']);
+                expect(ask).not.toHaveBeenCalled();
+                expect(places.lostUrls()).toEqual([CHANNEL]);
+
+                // Hidden as its account is asked: the same.
+                let answer: (place: PlaceAfterCut) => void = () => undefined;
+                ask.mockImplementationOnce(
+                    () => new Promise((resolve) => (answer = resolve))
+                );
+                asks();
+                player().connectionLetGo.emit();
+                answer('free');
+                await after(0);
+                expect(places.lostUrls()).toEqual([CHANNEL]);
+                // Back in sight: asked for before it opens.
+                await engineAsks();
+                expect(ask).toHaveBeenCalledTimes(2);
+                expect(places.placesHeld()).toEqual([CHANNEL]);
+
+                // Another channel chosen in the tunnel: its wait is over.
+                onLine.mockReturnValue(false);
+                const left = asks();
+                show('https://example.com/live/u/p/8.ts', true);
+                await after(0);
+                expect(left).toEqual(['unreachable']);
+                await networkReturns();
+                expect(ask).toHaveBeenCalledTimes(2);
+            });
+        });
+
         it('starts nothing without a network, and asks nobody', async () => {
             await cutTwice();
             jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(
