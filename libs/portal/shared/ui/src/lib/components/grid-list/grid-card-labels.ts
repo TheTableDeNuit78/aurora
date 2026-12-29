@@ -19,7 +19,7 @@ export interface GridCardLabels {
     readonly name: string;
     /** Framed on the poster's bottom right ("FR", "Québec"), or null. */
     readonly language: string | null;
-    /** Stacked on the poster's top right ("4K", "HDR", "VOSTFR"). */
+    /** Stacked on the poster's top right ("4K", "HDR", "VOSTFR", "4K dispo"). */
     readonly qualities: readonly string[];
     /** « NOUVEAU » on the poster's top left. */
     readonly isNew: boolean;
@@ -113,6 +113,7 @@ export interface GridCardLabelSource {
     readonly progress?: number;
     readonly watchState?: string;
     readonly seriesBadge?: PortalSeriesBadge | null;
+    readonly offeredQuality?: string | null;
 }
 
 function seriesBadgeLabels(
@@ -174,11 +175,15 @@ export function gridCardLabels(
         item.watchState === 'watched' ||
         item.watchState === 'in-progress' ||
         (item.progress ?? 0) > 0;
-    const added = item.added;
+    const { added, offeredQuality } = item;
+    const qualities = withCategoryUltraHd(
+        titleQualityTags(title),
+        categoryName
+    );
     return {
         name: display.cardName || title,
         language: display.language ?? categoryLanguageShown(categoryName),
-        qualities: withCategoryUltraHd(titleQualityTags(title), categoryName),
+        qualities: offeredQuality ? [...qualities, offeredQuality] : qualities,
         isNew:
             !played &&
             !opened &&
@@ -224,8 +229,10 @@ export interface GridCardLabelItem extends GridCardLabelSource {
  * countries that changed (its list read, another language), another name
  * for its category (the page's `categoryNames`), a sheet just opened
  * (`isOpened`, idée 22), a French name TMDB just gave (C144 a,
- * `cardTitleTranslation`: a signal, so the card follows it), or « FR » for a
- * title just heard in French (`isLabelledHeardFrench`, a signal too).
+ * `cardTitleTranslation`: a signal, so the card follows it), « FR » for a
+ * title just heard in French (`isLabelledHeardFrench`, a signal too), or a
+ * better picture just found at his provider (`offeredQuality`, read as the
+ * poster is).
  */
 export function createGridCardLabelReader<T extends GridCardLabelItem>(
     countries: () => TitleCountries | null,
@@ -241,6 +248,7 @@ export function createGridCardLabelReader<T extends GridCardLabelItem>(
             readonly opened: boolean;
             readonly french: string | null;
             readonly heard: boolean;
+            readonly offered: string | null | undefined;
             readonly labels: GridCardLabels;
         }
     >();
@@ -254,6 +262,7 @@ export function createGridCardLabelReader<T extends GridCardLabelItem>(
         const opened = isOpened(item);
         const french = cardTitleTranslation(title);
         const heard = isLabelledHeardFrench(title);
+        const offered = item.offeredQuality;
         const cached = cache.get(item);
         if (
             cached?.title === title &&
@@ -261,7 +270,8 @@ export function createGridCardLabelReader<T extends GridCardLabelItem>(
             cached.categoryName === categoryName &&
             cached.opened === opened &&
             cached.french === french &&
-            cached.heard === heard
+            cached.heard === heard &&
+            cached.offered === offered
         )
             return cached.labels;
         const labels = gridCardLabels(
@@ -279,13 +289,14 @@ export function createGridCardLabelReader<T extends GridCardLabelItem>(
             opened,
             french,
             heard,
+            offered,
             labels,
         });
         return labels;
     };
 }
 
-/** The tag's own colour class, as the old `.qTag.q-4k`, `.q-hdr`. */
+/** The tag's own colour class, as the old `.qTag.q-4k`, `.q-hdr`: « 4K dispo » has 4K's. */
 export function gridCardQualityClass(tag: string): string {
-    return `grid-card-tag--${tag.toLowerCase()}`;
+    return `grid-card-tag--${tag.toLowerCase().split(' ')[0]}`;
 }

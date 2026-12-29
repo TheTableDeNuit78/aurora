@@ -89,7 +89,10 @@ async function channelsByGuide(
                 // « + »: found by their guide, not among every channel
                 // (0.1 ms instead of 5 on 21,850 of them).
                 sql`+${schema.content.type} = 'live'`,
-                eq(schema.categories.playlistId, playlistId),
+                // Nor among the account's (5-RECHERCHE-PROGRAMMES-TOUTES-LES-
+                // CHAINES-F6): SQLite began by its categories, and read every
+                // title they hold for these few channels (44 ms on 154,898).
+                sql`+${schema.categories.playlistId} = ${playlistId}`,
                 chosen.length > 0
                     ? or(
                           theirs,

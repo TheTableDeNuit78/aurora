@@ -326,13 +326,20 @@ export class SearchBeforeTypingComponent {
         });
 
         // The favourite channels, as the Accueil's « En direct » reads them;
-        // each change reads their guides again (kept five minutes).
+        // each change reads their guides again (kept five minutes). What was
+        // last read of the evening is there meanwhile, from the first picture
+        // (5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3).
         void this.data.reloadGlobalFavorites();
         let reading = 0;
         effect(() => {
             const favourites = this.data.globalFavoriteLiveItems();
             const ticket = ++reading;
             untracked(() => {
+                if (this.tonightChannels().length === 0) {
+                    this.tonightChannels.set(
+                        this.tonightGuides.known(favourites)
+                    );
+                }
                 void this.tonightGuides.load(favourites).then((channels) => {
                     if (ticket === reading) {
                         this.tonightChannels.set(channels);

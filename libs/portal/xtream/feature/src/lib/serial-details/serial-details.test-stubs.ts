@@ -23,11 +23,13 @@ export class StubSeasonContainerComponent {
     readonly playlistId = input('');
     readonly seriesTitle = input<string | undefined>(undefined);
     readonly playbackPositions = input<unknown>(null);
+    readonly positionsRead = input(true);
     readonly downloadAdapter = input<SeasonEpisodeDownloadAdapter | null>(null);
     readonly downloadsEnabled = input(true);
     readonly playingEpisodeId = input<number | null>(null);
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: the row that spins while it starts. */
     readonly startingEpisodeId = input<number | null>(null);
+    readonly pictureAwaited = input(false);
     readonly seasonDescriptions = input<unknown>(null);
     readonly seriesDescription = input<unknown>(null);
     readonly seasonPosters = input<unknown>(null);

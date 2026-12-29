@@ -10,7 +10,7 @@
  *   app closed during a send can at worst send an item twice, never lose one.
  * - Never an older value for a newer one: each value is read from the base
  *   when it is sent, and a mark changed meanwhile (a bigger `seq`) stays,
- *   to leave with its newer value (`clearBackupMark` compares the `seq`).
+ *   to leave with its newer value (`clearBackupMarks` compares the `seq`).
  * - Never an account in clear at Google: its value is sealed
  *   (`backup-crypto.ts`) at its place — a big one deflated, and in parts
  *   under Firebase's 10 MiB a string (3R-FIREBASE-M3U-TROP-GROSSE-F4): an
@@ -159,8 +159,8 @@ export interface BackupSenderDeps {
     readonly readItem: (
         mark: BackupMark
     ) => Awaitable<Record<string, unknown> | null>;
-    /** `clearBackupMark`: removed only if its `seq` did not grow. */
-    readonly clearMark: (mark: BackupMark) => Awaitable<boolean>;
+    /** `clearBackupMarks`: each removed only if its `seq` did not grow. */
+    readonly clearMarks: (marks: readonly BackupMark[]) => Awaitable<unknown>;
     /** Any error that is not Firebase's, for the app's log. */
     readonly onLocalError?: (error: unknown) => void;
     /**
@@ -364,9 +364,9 @@ export async function sendBackupMarks(
                     return { sent, skipped, left: true, error: 'unreadable' };
             }
             if (stopped()) return halted();
-            for (const mark of gone) {
-                await deps.clearMark(mark);
-                skipped++;
+            if (gone.length > 0) {
+                await deps.clearMarks(gone);
+                skipped += gone.length;
             }
             for (const batch of batches(entries, maxPaths, maxBytes)) {
                 if (stopped()) return halted();
@@ -380,7 +380,7 @@ export async function sendBackupMarks(
                     )
                 );
                 // Written: its marks go, even if « Annuler » came meanwhile.
-                for (const entry of batch) await deps.clearMark(entry.mark);
+                await deps.clearMarks(batch.map((entry) => entry.mark));
                 sent += batch.length;
             }
             stuck = unreadable;

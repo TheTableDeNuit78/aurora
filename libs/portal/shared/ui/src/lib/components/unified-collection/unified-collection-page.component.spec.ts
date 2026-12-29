@@ -22,6 +22,7 @@ import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { UnifiedCollectionPageComponent } from './unified-collection-page.component';
 import { UnifiedCollectionDetailDirective } from './unified-collection-detail.directive';
 import { registerHistoryKindCases } from './testing/collection-history-kind.cases';
+import { registerListPlaceCases } from './testing/collection-list-place.cases';
 import { registerTabCountCases } from './testing/collection-tab-counts.cases';
 import { unifiedCollectionPageBed } from './testing/unified-collection-page.bed';
 import { StubUnifiedLiveTabComponent } from './testing/unified-collection-tab-stubs';
@@ -940,40 +941,11 @@ describe('UnifiedCollectionPageComponent', () => {
         );
     });
 
-    it('closes inline detail when popstate removes the detail state', async () => {
-        const item: UnifiedCollectionItem = {
-            uid: 'stalker::stalker-1::series-9',
-            name: 'Inline Series',
-            contentType: 'series',
-            sourceType: 'stalker',
-            playlistId: 'stalker-1',
-            playlistName: 'Stalker One',
-            stalkerId: 'series-9',
-            categoryId: 'series',
-        };
-        const hostFixture = TestBed.createComponent(
-            HostUnifiedCollectionPageComponent
-        );
-
-        hostFixture.detectChanges();
-        await hostFixture.whenStable();
-        hostFixture.componentInstance.pageComponent?.onGridItemSelected(item);
-        hostFixture.detectChanges();
-
-        expect(
-            hostFixture.nativeElement.querySelector('.detail-probe')
-                ?.textContent
-        ).toContain('Inline Series');
-
-        window.history.replaceState({}, document.title);
-        window.dispatchEvent(new PopStateEvent('popstate'));
-        await hostFixture.whenStable();
-        hostFixture.detectChanges();
-
-        expect(
-            hostFixture.nativeElement.querySelector('.detail-probe')
-        ).toBeNull();
-    });
+    registerListPlaceCases(
+        () => fixture,
+        HostUnifiedCollectionPageComponent,
+        bed
+    );
 
     describe('its own tab clicked while a title is open in place of the list', () => {
         const LIST = '/workspace/global-favorites';

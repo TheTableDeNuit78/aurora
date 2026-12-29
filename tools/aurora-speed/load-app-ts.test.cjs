@@ -59,8 +59,11 @@ test("loads the app's own audio-relay-args.ts, its aliases resolved, and builds 
         const { loadAppTs } = require(${JSON.stringify(path.join(__dirname, 'load-app-ts.cjs'))});
         const m = loadAppTs(${JSON.stringify(ROOT)}, 'apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts');
         const { serveRelayElement } = loadAppTs(${JSON.stringify(ROOT)}, 'apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts');
+        const { AudioRelayServer } = loadAppTs(${JSON.stringify(ROOT)}, 'apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts');
+        const { RelaySources } = loadAppTs(${JSON.stringify(ROOT)}, 'apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts');
+        const server = new AudioRelayServer({ binary: () => null, sources: new RelaySources() });
         const args = m.buildAudioRelayArgs({ url: 'http://x/film.mkv' }, 60);
-        process.stdout.write(JSON.stringify({ relay: typeof m.buildAudioRelayArgs, probe: typeof m.buildAudioRelayProbeArgs, serve: typeof serveRelayElement, args }));
+        process.stdout.write(JSON.stringify({ relay: typeof m.buildAudioRelayArgs, probe: typeof m.buildAudioRelayProbeArgs, serve: typeof serveRelayElement, open: server.openSessions, args }));
     `;
     const run = spawnSync(process.execPath, ['-e', script], {
         encoding: 'utf8',
@@ -71,6 +74,7 @@ test("loads the app's own audio-relay-args.ts, its aliases resolved, and builds 
     assert.equal(out.relay, 'function');
     assert.equal(out.probe, 'function');
     assert.equal(out.serve, 'function');
+    assert.equal(out.open, 0);
     assert.ok(
         Array.isArray(out.args) && out.args.includes('http://x/film.mkv'),
         run.stdout

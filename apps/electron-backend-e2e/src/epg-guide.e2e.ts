@@ -297,6 +297,23 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
             )
         ).toHaveCount(1);
 
+        // 5-M3U-PROGRAMME-DE-LA-CHAINE-D-AVANT-F2: no guide knows the channel
+        // now playing. Folded, its panel says so, never what was on the
+        // previous one.
+        const fold = timeline.locator('.epg-timeline__collapse');
+        await fold.click();
+        await expect(timeline.locator('.epg-timeline__heading b')).toHaveText(
+            'Guide Silent'
+        );
+        const folded = timeline.locator('.epg-timeline__summary-title');
+        await expect(folded).toBeVisible();
+        await app.mainWindow.screenshot({
+            path: test.info().outputPath('m3u-panneau-replie.png'),
+        });
+        await expect(folded).toHaveText('No program information available');
+        await fold.click();
+        await expect(folded).toHaveCount(0);
+
         // G reopens it; the header shortcut is highlighted while open.
         await app.mainWindow.keyboard.press('g');
         await expect(guide).toBeVisible();

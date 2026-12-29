@@ -3,12 +3,15 @@ import {
     EPG_GUIDE_DENSITY_KEY,
     EPG_GUIDE_DOCK_COLLAPSED_KEY,
     EPG_GUIDE_ONLY_WITH_EPG_KEY,
+    EPG_GUIDE_SIZE_KEY,
     EPG_GUIDE_SPAN_KEY,
     EPG_GUIDE_ZOOM_KEY,
     persistEpgGuideDockCollapsed,
     persistEpgGuidePreferences,
+    persistEpgGuideSize,
     restoreEpgGuideDockCollapsed,
     restoreEpgGuidePreferences,
+    restoreEpgGuideSize,
 } from './epg-guide-preferences';
 import {
     EPG_GUIDE_SPAN_DEFAULT,
@@ -92,6 +95,25 @@ describe('epg-guide-preferences', () => {
         }
         localStorage.setItem(EPG_GUIDE_SPAN_KEY, '2.5');
         expect(restoreEpgGuidePreferences().span).toBe(2.5);
+    });
+
+    // 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5
+    it('gives its last size back to a window of the same size only', () => {
+        expect(restoreEpgGuideSize()).toBeNull();
+        persistEpgGuideSize({ lanePx: 1046, listPx: 510 });
+        expect(restoreEpgGuideSize()).toEqual({ lanePx: 1046, listPx: 510 });
+
+        const { innerWidth, innerHeight } = window;
+        for (const stored of [
+            `${innerWidth + 1} ${innerHeight} 1046 510`,
+            `${innerWidth} ${innerHeight - 1} 1046 510`,
+            `${innerWidth} ${innerHeight} 0 510`,
+            'wide',
+            '',
+        ]) {
+            localStorage.setItem(EPG_GUIDE_SIZE_KEY, stored);
+            expect(restoreEpgGuideSize()).toBeNull();
+        }
     });
 
     it('survives a throwing storage', () => {

@@ -128,6 +128,8 @@ export class SeasonContainerComponent implements OnInit {
     readonly playbackPositions = input<Map<number, PlaybackPositionData>>(
         new Map()
     );
+    /** False while those positions are the ones known before storage answered. */
+    readonly positionsRead = input(true);
     readonly downloadAdapter = input<SeasonEpisodeDownloadAdapter | null>(null);
     readonly downloadsEnabled = input(true);
     // 3R-LECTEURS-P18F-2-3: `openingEpisodeId` and `activeEpisodeId` (an
@@ -144,6 +146,11 @@ export class SeasonContainerComponent implements OnInit {
      * channel does in Direct. Never MPV/VLC: those are gone.
      */
     readonly startingEpisodeId = input<number | null>(null);
+    /**
+     * True while the host's player has not shown its first picture yet: the
+     * rows under the window wait for it (`season-first-rows.ts`).
+     */
+    readonly pictureAwaited = input(false);
     /** Per-season descriptions (TMDB/provider), keyed by season key. */
     readonly seasonDescriptions = input<Record<string, string> | null>(null);
     /**
@@ -226,10 +233,11 @@ export class SeasonContainerComponent implements OnInit {
      * season → most recently updated in-progress episode's season → earliest
      * season with unwatched episodes → latest season, with unhydrated
      * lazy-VOD seasons pinning the fallback to the first season); user tab
-     * clicks write to it and stick until the auto-select
-     * key changes. Ongoing position saves do not reset the selection — only
-     * the empty→loaded transition of the positions map does, and even that
-     * is ignored once this session toggled watched state itself (the flip is
+     * clicks write to it and stick until the series or its season set
+     * changes. Ongoing position saves do not reset the selection — only
+     * the empty→loaded transition of the positions map does, and storage's
+     * answer after the rows known before it (`positionsRead`); even those
+     * are ignored once this session toggled watched state itself (the flip is
      * then an echo of the local action, not an initial load).
      */
     readonly selectedSeason = signal<string | undefined>(undefined);
@@ -314,7 +322,7 @@ export class SeasonContainerComponent implements OnInit {
         this.metaState() === 'bare' || this.phone() ? 'list' : this.viewMode()
     );
 
-    /** The rows to build now: those the window can show, then all of them. */
+    /** The rows to build now: those the window can show, then the others. */
     readonly firstRows = createSeasonFirstRows(this);
 
     /**
@@ -388,20 +396,7 @@ export class SeasonContainerComponent implements OnInit {
 
         // Auto-select rules and the effects driving them live in
         // season-auto-select.state.ts / season-auto-select.util.ts.
-        this.autoSelect = createSeasonAutoSelectState({
-            selectedSeason: this.selectedSeason,
-            seasons: this.seasons,
-            sortedSeasonKeys: this.sortedSeasonKeys,
-            playingSeasonKey: this.playingSeasonKey,
-            playbackPositions: this.playbackPositions,
-            positionOf: (episode) => this.getEpisodePosition(episode),
-            hasUnloadedSeasons: this.hasUnloadedSeasons,
-            unloadedSeasonKeys: this.unloadedSeasonKeys,
-            episodeCounts: this.episodeCounts,
-            watchedCounts: this.watchedCounts,
-            emitSeasonSelected: (seasonKey) =>
-                this.seasonSelected.emit(seasonKey),
-        });
+        this.autoSelect = createSeasonAutoSelectState(this);
 
         // 4.4 point 9: the list fades in when the series changes season.
         createSeasonFadeState(this);
@@ -439,6 +434,7 @@ export class SeasonContainerComponent implements OnInit {
             return;
         }
         this.selectedSeason.set(playingSeason);
+        this.firstRows.reach(this.playingEpisodeId());
         // Wait a tick so the episode list re-renders for the new season.
         setTimeout(() =>
             showEpisodeRow(this.host, this.playingEpisodeId(), 'smooth')
@@ -447,6 +443,7 @@ export class SeasonContainerComponent implements OnInit {
 
     /** 3.35: at once — a glide over a hundred rows would only be a wait. */
     scrollToEpisode(episodeId: number): void {
+        this.firstRows.reach(episodeId);
         showEpisodeRow(this.host, episodeId);
     }
 

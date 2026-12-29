@@ -22,7 +22,7 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { SourceActivityService } from '@iptvnator/services';
-import { warmCatalogTitleKeysWhenIdle } from './tmdb-similar.util';
+import { warmCatalogTitleKeysWhenIdle } from './catalog-title-keys.util';
 import {
     toXtreamPlaylistData,
     hasPlaylistConnectionChanges,
@@ -222,6 +222,11 @@ export class XtreamWorkspaceRouteSession {
 
     private scheduleSyncRouteContext(): void {
         this.holdRoutedSource();
+        // Told at once, a load on its way included: it fills the open page
+        // first (idea 111), and a retry asks for that page's lists.
+        this.xtreamStore.setOpenScope(
+            toCachedContentScope(getXtreamRouteTarget(this.router.url).section)
+        );
         if (this.syncInFlight) {
             this.syncPending = true;
             this.sectionWaits.set(true);

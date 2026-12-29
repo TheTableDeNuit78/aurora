@@ -1,4 +1,4 @@
-import { readTmdbCollection } from './tmdb-collection';
+import { readTmdbCollection, sagaNameShown } from './tmdb-collection';
 
 describe('readTmdbCollection (idea 20, the saga of a film)', () => {
     it('lists the films in the order they came out, as recommendations', () => {
@@ -68,6 +68,24 @@ describe('readTmdbCollection (idea 20, the saga of a film)', () => {
         expect(parts[0].title).toBe('First');
     });
 
+    it('keeps the original title of a film the app names otherwise', () => {
+        const { parts } = readTmdbCollection({
+            id: 10,
+            parts: [
+                {
+                    id: 1,
+                    title: 'La Guerre des étoiles',
+                    original_title: 'Star Wars',
+                },
+                { id: 2, title: 'Alien', original_title: 'Alien' },
+            ],
+        });
+        expect(parts.map((part) => part.originalTitle)).toEqual([
+            'Star Wars',
+            undefined,
+        ]);
+    });
+
     it('names the saga from belongs_to_collection when the answer has no name', () => {
         expect(readTmdbCollection({ id: 10 }, 'Alien - Saga')).toEqual({
             id: 10,
@@ -75,5 +93,31 @@ describe('readTmdbCollection (idea 20, the saga of a film)', () => {
             parts: [],
         });
         expect(readTmdbCollection({ id: 10, name: ' ' }).name).toBeNull();
+    });
+});
+
+describe('sagaNameShown', () => {
+    it('drops the closing « Saga » or « Collection » set apart by a dash', () => {
+        expect(sagaNameShown("Pagnol - Souvenirs d'enfance - Saga")).toBe(
+            "Pagnol - Souvenirs d'enfance"
+        );
+        expect(sagaNameShown('Avengers – Saga')).toBe('Avengers');
+        expect(sagaNameShown('Ali G - Saga ')).toBe('Ali G');
+        expect(sagaNameShown('The Matrix - Collection')).toBe('The Matrix');
+        expect(sagaNameShown('Harry Potter : saga')).toBe('Harry Potter');
+    });
+
+    it('keeps any other name whole, and a name that is only the word', () => {
+        expect(sagaNameShown('Star Wars')).toBe('Star Wars');
+        // A name of its own: « Collection — Harbor Saga » in English.
+        expect(sagaNameShown('Harbor Saga')).toBe('Harbor Saga');
+        expect(sagaNameShown('Amsterdamned Collection')).toBe(
+            'Amsterdamned Collection'
+        );
+        expect(sagaNameShown('Lasaga')).toBe('Lasaga');
+        expect(sagaNameShown('Saga of the Sea')).toBe('Saga of the Sea');
+        expect(sagaNameShown('Saga')).toBe('Saga');
+        expect(sagaNameShown('  ')).toBeNull();
+        expect(sagaNameShown(null)).toBeNull();
     });
 });

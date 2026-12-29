@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import * as shared from '@iptvnator/shared/database';
 import { getEpgMappingsBatch } from '../database/operations/epg-mapping.operations';
+import { getStoredEpgSourceUrls } from '../database/operations/epg-source-urls.operations';
+import { EpgGuideQueryService } from './epg-guide-query.service';
 import { EpgQueryService } from './epg-query.service';
 
 const SOURCE_URL = 'https://guide.example.com/epg.xml';
@@ -83,6 +85,25 @@ describe('EpgQueryService against a real SQLite database', () => {
         rmSync(dataDirectory, { recursive: true, force: true });
     });
 
+    /** What the app's own connection hands to one of SQLite's functions. */
+    function valuesGivenTo(
+        name: string,
+        answer: (value: string) => string
+    ): string[] {
+        const given: string[] = [];
+        (db as unknown as { $client: Database.Database }).$client.function(
+            name,
+            (value: string) => {
+                given.push(value);
+                return answer(value);
+            }
+        );
+        return given;
+    }
+
+    const asSqliteDatetime = (text: string): string =>
+        new Date(text).toISOString().slice(0, 19).replace('T', ' ');
+
     afterAll(() => {
         if (seededFile) {
             rmSync(dirname(seededFile), { recursive: true, force: true });
@@ -104,6 +125,16 @@ describe('EpgQueryService against a real SQLite database', () => {
         expect(result[`guide.${CHANNEL_COUNT - 1}`]?.title).toBe(
             `Show ${CHANNEL_COUNT - 1}`
         );
+
+        // Found by their key: no name of the guide is read.
+        const lowered = valuesGivenTo('lower', (text) => text.toLowerCase());
+        const metadata = await service.getChannelMetadata(ids, {
+            sourceUrls: [SOURCE_URL],
+        });
+        expect(ids.filter((id) => metadata[id]?.id === id)).toHaveLength(
+            CHANNEL_COUNT
+        );
+        expect(lowered).toHaveLength(0);
     });
 
     it('resolves display-name keys to metadata and current programmes', async () => {
@@ -112,9 +143,13 @@ describe('EpgQueryService against a real SQLite database', () => {
             (_, i) => `guide channel ${i}`
         );
 
+        const lowered = valuesGivenTo('lower', (text) => text.toLowerCase());
         const metadata = await service.getChannelMetadata(names, {
             sourceUrls: [SOURCE_URL],
         });
+        // Each channel's id and name once, for all the keys together: in
+        // chunks of 500, the whole guide was read again for each chunk.
+        expect(lowered.length).toBeLessThanOrEqual(2 * CHANNEL_COUNT);
         const programs = await service.getCurrentProgramsBatch(names, {
             sourceUrls: [SOURCE_URL],
             nowMs,
@@ -190,6 +225,11 @@ describe('EpgQueryService against a real SQLite database', () => {
                 '2026-06-21T10:00:00.000Z',
                 '2026-06-21T11:00:00.000Z',
             ],
+            // Over for three days, as most of what a channel keeps.
+            'old.channel': [
+                '2026-06-18T10:00:00.000Z',
+                '2026-06-18T11:00:00.000Z',
+            ],
         };
         const channels = Object.keys(onAir);
         const seed = new Database(shared.getDatabasePath());
@@ -201,6 +241,7 @@ describe('EpgQueryService against a real SQLite database', () => {
                 'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
             ).run(channel, ...onAir[channel], channel, SOURCE_URL);
         }
+        const workedOut = valuesGivenTo('datetime', asSqliteDatetime);
         const prepare = jest.spyOn(Database.prototype, 'prepare');
 
         const programs = await service.getCurrentProgramsBatch(channels, {
@@ -210,14 +251,23 @@ describe('EpgQueryService against a real SQLite database', () => {
 
         const queries = prepare.mock.calls
             .map(([query]) => query)
-            .filter((query) => /datetime\([\s\S]*group by/.test(query));
+            .filter((query) => /datetime\(/.test(query));
         prepare.mockRestore();
         expect(channels.map((channel) => programs[channel]?.title)).toEqual([
             'east.channel',
             'west.channel',
             'long.channel',
             undefined,
+            undefined,
         ]);
+        // Without `stop > ?`, the hours of every programme already over are
+        // worked out too: nearly all of what this reading costs.
+        expect(workedOut).toEqual(
+            expect.arrayContaining(onAir['over.channel'])
+        );
+        for (const hour of onAir['old.channel']) {
+            expect(workedOut).not.toContain(hour);
+        }
         expect(queries.length).toBeGreaterThan(0);
         for (const query of queries) {
             const plan = seed
@@ -233,16 +283,177 @@ describe('EpgQueryService against a real SQLite database', () => {
         seed.close();
     });
 
-    it('returns manual mappings from every chunk of a large key list', async () => {
+    // 5-EMISSION-FINIE-A-L-HEURE-RONDE-F1: the lists ask on the whole minute.
+    it('says on the whole minute what has just begun, not what has just ended', async () => {
+        const hour = (hours: number) =>
+            new Date(nowMs + hours * 3_600_000).toISOString();
+        const kept: Record<string, [start: string, stop: string][]> = {
+            // Ten days of programmes, an hour each, on the hour.
+            'busy.channel': Array.from({ length: 240 }, (_, i) => [
+                hour(i - 120),
+                hour(i - 119),
+            ]),
+            'ended.channel': [[hour(-1), hour(0)]],
+            // Two at once: the first begun.
+            'double.channel': [
+                [hour(-1), hour(2)],
+                [hour(-2), hour(1)],
+            ],
+        };
+        const seed = new Database(shared.getDatabasePath());
+        for (const channel of Object.keys(kept)) {
+            seed.prepare(
+                'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+            ).run(channel, channel, SOURCE_URL);
+            for (const [start, stop] of kept[channel]) {
+                seed.prepare(
+                    'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
+                ).run(channel, start, stop, `from ${start}`, SOURCE_URL);
+            }
+        }
+        seed.close();
+        const workedOut = valuesGivenTo('datetime', asSqliteDatetime);
+        // The clock's timer, a few milliseconds after the minute.
+        const titlesOnAir = async (asked: string[]) => {
+            const programs = await service.getCurrentProgramsBatch(asked, {
+                nowMs: nowMs + 5,
+            });
+            return asked.map((channel) => programs[channel]?.title);
+        };
+
+        expect(await titlesOnAir(['busy.channel'])).toEqual([
+            `from ${hour(0)}`,
+        ]);
+        // 5-M3U-CHAQUE-MINUTE-TOUTES-LES-CHAINES-F1: of the 240 it keeps, the
+        // hours of the one on air. Every channel of a list is asked for.
+        const busy = new Set(kept['busy.channel'].flat());
+        expect(workedOut.filter((text) => busy.has(text))).toEqual([
+            hour(0),
+            hour(1),
+        ]);
+        expect(await titlesOnAir(['ended.channel', 'double.channel'])).toEqual([
+            undefined,
+            `from ${hour(-2)}`,
+        ]);
+    });
+
+    // 5-GUIDE-M3U-COUVERTURE-TOUT-LU-F1: a DISTINCT read every programme of
+    // every channel for a yes or a no.
+    it('says which channels have a programme that day from the first one found', async () => {
+        const hour = (hours: number) =>
+            new Date(nowMs + hours * 3_600_000).toISOString();
+        const kept: Record<string, [start: string, stop: string][]> = {
+            // Ten days of programmes, an hour each, that day in their middle.
+            'busy.channel': Array.from({ length: 240 }, (_, i) => [
+                hour(i - 120.5),
+                hour(i - 119.5),
+            ]),
+            // 23:00 and 11:30 UTC that day, written with the two furthest
+            // offsets: as plain strings, they begin after it and before it.
+            'east.channel': [
+                ['2026-06-22T13:00:00+14:00', '2026-06-22T14:00:00+14:00'],
+            ],
+            'west.channel': [
+                ['2026-06-20T23:30:00-12:00', '2026-06-21T00:30:00-12:00'],
+            ],
+            // Begun five days before, still on.
+            'long.channel': [[hour(-120), hour(0.75)]],
+            'before.channel': [[hour(-14), hour(-13)]],
+            'after.channel': [[hour(13), hour(14)]],
+        };
+        const channels = Object.keys(kept);
+        const seed = new Database(shared.getDatabasePath());
+        for (const channel of channels) {
+            seed.prepare(
+                'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+            ).run(channel, channel, SOURCE_URL);
+            for (const programme of kept[channel]) {
+                seed.prepare(
+                    'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
+                ).run(channel, ...programme, channel, SOURCE_URL);
+            }
+        }
+        seed.close();
+        const workedOut = valuesGivenTo('datetime', asSqliteDatetime);
+
+        const covered = await new EpgGuideQueryService(
+            service,
+            '[Test EPG]'
+        ).getProgramCoverage({
+            channelIds: channels,
+            fromMs: Date.parse('2026-06-21T00:00:00.000Z'),
+            toMs: Date.parse('2026-06-22T00:00:00.000Z'),
+        });
+
+        expect(covered).toEqual([
+            'busy.channel',
+            'east.channel',
+            'west.channel',
+            'long.channel',
+        ]);
+        // Its last programme of that day answers for the 240 it keeps.
+        const busy = new Set(kept['busy.channel'].flat());
+        expect(workedOut.filter((text) => busy.has(text))).toEqual([
+            hour(11.5),
+            hour(12.5),
+        ]);
+    });
+
+    // 5-LIENS-DU-GUIDE-TOUTES-LES-CHAINES-F1: no channel's key is looked up.
+    it('reads the links made by hand once, however many the channels', async () => {
         const keys = Array.from(
             { length: CHANNEL_COUNT },
             (_, i) => `stream-${i}`
         );
 
+        const prepare = jest.spyOn(Database.prototype, 'prepare');
         const mappings = await getEpgMappingsBatch(db, keys);
+        const queries = prepare.mock.calls.map(([query]) => query);
+        prepare.mockRestore();
 
+        expect(queries).toEqual([expect.not.stringContaining('?')]);
         expect(mappings).toEqual(
             new Map(MAPPED_CHANNELS.map((i) => [`stream-${i}`, `guide.${i}`]))
         );
+    });
+
+    // 5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4: 40,000 programmes, 5 guides.
+    it('goes from one guide to the next to name them, never through their programmes', async () => {
+        const seed = new Database(shared.getDatabasePath());
+        // Before and after the first one; one of a name alone, one of a
+        // programme alone; and a programme that never had an address.
+        seed.exec(`
+            INSERT INTO epg_channels (id, display_name, source_url) VALUES
+                ('a.channel', 'A', 'https://a.example.com/epg.xml'),
+                ('z.channel', 'Z', 'https://z.example.com/epg.xml');
+            INSERT INTO epg_channel_sources (channel_id, source_url, display_name) VALUES
+                ('a.channel', 'https://name.example.com/epg.xml', 'A');
+            INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES
+                ('a.channel', '1', '2', 'One', 'https://programme.example.com/epg.xml'),
+                ('a.channel', '2', '3', 'Two', NULL),
+                ('a.channel', '3', '4', 'Three', 'https://z.example.com/epg.xml');
+        `);
+        const prepare = jest.spyOn(Database.prototype, 'prepare');
+        const urls = await getStoredEpgSourceUrls(db);
+        const queries = prepare.mock.calls.map(([query]) => query);
+        prepare.mockRestore();
+
+        expect([...urls].sort()).toEqual([
+            'https://a.example.com/epg.xml',
+            SOURCE_URL,
+            'https://name.example.com/epg.xml',
+            'https://programme.example.com/epg.xml',
+            'https://z.example.com/epg.xml',
+        ]);
+        const steps = queries.flatMap(
+            (query) =>
+                seed.prepare(`EXPLAIN QUERY PLAN ${query}`).all() as {
+                    detail: string;
+                }[]
+        );
+        seed.close();
+        const read = steps.filter(({ detail }) => / epg_/.test(detail));
+        expect(read).toHaveLength(6);
+        for (const { detail } of read) expect(detail).toMatch(/^SEARCH /);
     });
 });

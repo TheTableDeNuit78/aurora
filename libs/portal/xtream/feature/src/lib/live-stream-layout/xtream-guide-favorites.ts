@@ -4,6 +4,8 @@ import {
     type FavoriteItem,
     type TypedXtreamCollectionRef,
     FavoritesService,
+    xtreamFavoritesInCatalog,
+    XtreamSeenFavorites,
 } from '@iptvnator/portal/xtream/data-access';
 import { firstValueFrom } from 'rxjs';
 import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
@@ -91,17 +93,24 @@ async function loadXtreamGuideFavorites(
  * « · 12 dans tes favoris » after the Direct page's counts (T12 D2,
  * `notes/ecrans-ancien/direct.md` § 1, `LivePage.tsx:52-66`): the guide's own
  * rule (live, still in the catalogue), read again whenever a favourite
- * changes. Zero until read, and without an account.
+ * changes. Until read, the count of the last reading that still holds
+ * (5-DIRECT-ETOILES-RETOUR-VIDES-F3); zero on the first, and without an
+ * account. The page stays from one account to another: it never says one's
+ * count for the other's.
  */
 export function injectXtreamLiveFavoriteCount(
     playlistId: () => string | undefined
 ): Signal<number> {
     const service = inject(FavoritesService);
+    const seen = inject(XtreamSeenFavorites);
     const count = signal(0);
     const revision = signal(0);
+    let counted: string | undefined;
     effect((onCleanup) => {
         const id = playlistId();
         revision();
+        const another = id !== counted;
+        counted = id;
         if (!id) {
             untracked(() => count.set(0));
             return;
@@ -115,10 +124,15 @@ export function injectXtreamLiveFavoriteCount(
             { signal: aborted }
         );
         untracked(() => {
+            const known = seen.of(id, 'live');
+            if (known) count.set(xtreamFavoritesInCatalog(known));
+            else if (another) count.set(0);
+            const stamp = seen.stamp();
             void firstValueFrom(service.getFavorites(id, false)).then(
                 (items) => {
-                    if (!aborted.aborted)
-                        count.set(xtreamGuideFavoriteRows(items, true).size);
+                    if (aborted.aborted) return;
+                    const { live } = seen.keepRead(id, items, stamp);
+                    count.set(xtreamFavoritesInCatalog(live));
                 },
                 () => undefined
             );

@@ -12,13 +12,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     ActorFilmographyCredit,
-    ActorProfile,
     CatalogTitleMatchService,
     DownloadsService,
-    TmdbEnrichmentService,
     groupTitleMatchesByKey,
-    mapPersonFilmography,
-    mapPersonProfile,
     matchQueryTitles,
     onContentLanguageChange,
     pickTitleMatch,
@@ -37,6 +33,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     ACTOR_ORIGIN_PARAM,
+    ActorPagePlaces,
     ActorViewComponent,
     ActorViewItem,
     ActorViewScope,
@@ -47,6 +44,8 @@ import {
     buildCatalogTitleIndex,
     lookupCatalogTitle,
 } from '../tmdb-similar.util';
+import { ActorPeopleKept } from './actor-people-kept';
+import { watchActorPerson } from './actor-person-watch';
 import { addedById, savedAtMs } from './actor-title-dates.util';
 
 /** Where a title's sheet is: this account, or another one that has it. */
@@ -73,6 +72,7 @@ type TitleState = Pick<
         [profile]="profile()"
         [items]="items()"
         [isLoading]="isLoading()"
+        [failed]="failed()"
         [isMatching]="isMatchingGlobal()"
         [showAvailabilityFilter]="true"
         [showScopeToggle]="showScopeToggle"
@@ -93,7 +93,7 @@ export class XtreamActorRouteComponent {
     private readonly router = inject(Router);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
     private readonly xtreamStore = inject(XtreamStore);
-    private readonly tmdbEnrichment = inject(TmdbEnrichmentService);
+    private readonly people = inject(ActorPeopleKept);
     private readonly titleMatch = inject(CatalogTitleMatchService);
     private readonly downloads = inject(DownloadsService);
     private readonly openedSheets = inject(OpenedSheetsService);
@@ -118,12 +118,24 @@ export class XtreamActorRouteComponent {
         parseActorOrigin(this.queryParams()?.[ACTOR_ORIGIN_PARAM])
     );
 
-    readonly profile = signal<ActorProfile | null>(null);
-    private readonly filmography = signal<ActorFilmographyCredit[]>([]);
-    readonly isLoading = signal(true);
+    private readonly person = watchActorPerson(this.personId, {
+        opened: (personId, known) => {
+            this.globalMatches.set(null);
+            if (known && this.scope() === 'global') this.showFound(personId);
+        },
+        came: () => {
+            if (this.scope() === 'global') void this.loadGlobalMatches();
+        },
+    });
+    readonly profile = this.person.profile;
+    private readonly filmography = this.person.filmography;
+    readonly isLoading = this.person.isLoading;
+    readonly failed = this.person.failed;
 
     readonly showScopeToggle = this.titleMatch.isAvailable;
-    readonly scope = signal<ActorViewScope>('portal');
+    readonly scope = signal<ActorViewScope>(
+        inject(ActorPagePlaces).back?.scope ?? 'portal'
+    );
     readonly isMatchingGlobal = signal(false);
     private readonly globalMatches = signal<CatalogTitleMatch[] | null>(null);
     private readonly matchRequest = createLatestRequestGuard();
@@ -211,12 +223,6 @@ export class XtreamActorRouteComponent {
                     .loadAllPositions(playlistId)
                     .catch(() => undefined);
             });
-        });
-        effect(() => {
-            const personId = this.personId();
-            if (Number.isInteger(personId) && personId > 0) {
-                void this.loadPerson(personId);
-            }
         });
         // "This portal" follows the store, which reloads its catalog itself.
         onContentLanguageChange(() => this.refreshGlobalMatches());
@@ -435,9 +441,9 @@ export class XtreamActorRouteComponent {
         // followed by its original title.
         const titles = matchQueryTitles(sortByFame(this.filmography()));
         const matchToken = this.matchRequest.start();
-        this.isMatchingGlobal.set(true);
+        this.showFound(requestedPersonId);
         try {
-            const matches = await this.titleMatch.matchTitles(titles);
+            const matches = await this.people.find(requestedPersonId, titles);
             if (
                 this.matchRequest.isLatest(matchToken) &&
                 this.personId() === requestedPersonId
@@ -454,22 +460,10 @@ export class XtreamActorRouteComponent {
         }
     }
 
-    private async loadPerson(personId: number): Promise<void> {
-        this.isLoading.set(true);
-        this.globalMatches.set(null);
-        const person = await this.tmdbEnrichment.getPersonDetails(personId);
-        if (personId !== this.personId()) {
-            return;
-        }
-        this.profile.set(person ? mapPersonProfile(person) : null);
-        // « tout les films et series qu'il a fait » (Hugo, 17 Nov 2026 at
-        // 13:22): every credit, not the 80 newest.
-        this.filmography.set(
-            person ? mapPersonFilmography(person, Number.POSITIVE_INFINITY) : []
-        );
-        this.isLoading.set(false);
-        if (this.scope() === 'global') {
-            void this.loadGlobalMatches();
-        }
+    /** The matches shown, or found last, stay until new ones come; else the spinner. */
+    private showFound(personId: number): void {
+        const found = this.globalMatches() ?? this.people.lastFound(personId);
+        this.globalMatches.set(found);
+        this.isMatchingGlobal.set(found === null);
     }
 }

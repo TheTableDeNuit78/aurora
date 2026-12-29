@@ -108,6 +108,7 @@ describe('SearchBeforeTypingComponent', () => {
     /** The bar's loupe, lent by the shell. */
     const barSearch = { query: signal(''), input: jest.fn() };
     const tonightGuides = {
+        known: jest.fn<TonightChannel[], [unknown]>(),
         load: jest.fn<Promise<TonightChannel[]>, [unknown]>(),
         offsetMinutes: () => 0,
     };
@@ -171,6 +172,7 @@ describe('SearchBeforeTypingComponent', () => {
         dataSource.searchContent.mockResolvedValue([]);
         positions.clear();
         favouriteChannels.set([]);
+        tonightGuides.known.mockReturnValue([]);
         tonightGuides.load.mockResolvedValue([]);
         countriesApart.mockReturnValue(null);
         categoryNames.mockReturnValue(null);
@@ -360,6 +362,23 @@ describe('SearchBeforeTypingComponent', () => {
             // Direct's letters: read on the name without its frames, the
             // country head kept (`channel-list-item`).
             expect(texts(host, '.logo-chaine')[1]).toBe('ON7');
+        });
+
+        it('shows what was last read from the first picture, the guides asked again behind (5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3)', async () => {
+            tonightGuides.known.mockReturnValue(guides.slice(1));
+            const host = render();
+            const titles = () => texts(host, '.colonne--soir .ligne__titre');
+
+            expect(tonightGuides.known).toHaveBeenCalledWith([rivage, onde]);
+            expect(titles()).toEqual(['Les Cartographes']);
+
+            await settle();
+            fixture.detectChanges();
+            expect(titles()).toEqual([
+                'Trois Lunes',
+                'Les Cartographes',
+                'Le Bal des Lucioles',
+            ]);
         });
 
         it('stands alone when nothing was begun', async () => {

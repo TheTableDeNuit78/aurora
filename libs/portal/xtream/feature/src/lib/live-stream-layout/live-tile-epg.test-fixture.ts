@@ -13,7 +13,9 @@ export function provideEmptyLiveTileEpgQueue(): Provider {
     return {
         provide: EpgQueueService,
         useValue: {
+            enterAccount: (): void => undefined,
             getCached: (): EpgItem[] | null => null,
+            recall: (): EpgItem[] | null => null,
             showFromThisPc: (): Promise<ReadonlyMap<number, EpgItem[]>> =>
                 Promise.resolve(new Map()),
             awaitsProvider: (): boolean => false,

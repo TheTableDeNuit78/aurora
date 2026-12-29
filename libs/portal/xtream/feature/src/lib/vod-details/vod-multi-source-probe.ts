@@ -4,6 +4,7 @@ import type {
 } from '@iptvnator/portal/shared/data-access';
 import type { StreamProbeService } from '@iptvnator/services';
 import type { VodSourceProbeResult } from '@iptvnator/shared/interfaces';
+import type { FreePlaceService } from '../account-full/free-place.service';
 
 /**
  * The on-demand availability check for a single row.
@@ -17,6 +18,8 @@ export interface ProbeSourceDeps {
     controller: VodMultiSourceController;
     resolver: Pick<VodSourceResolverService, 'resolve'>;
     probes: Pick<StreamProbeService, 'probe'>;
+    /** A server that refuses the check has the film opened only through it. */
+    places: Pick<FreePlaceService, 'whenFree'>;
     session: number;
     isCurrent: (session: number) => boolean;
     publish: () => void;
@@ -64,7 +67,9 @@ export async function probeSource(
             userAgent: resolved.playback.userAgent,
             referer: resolved.playback.referer,
             origin: resolved.playback.origin,
-        }
+        },
+        undefined,
+        deps.places.whenFree(resolved.playback)
     );
     deps.cacheResult?.(sourceId, result);
     if (!isCurrent(session)) {

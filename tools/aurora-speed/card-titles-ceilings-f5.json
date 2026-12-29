@@ -2,6 +2,7 @@
     "_lire": "Le plafond des noms des cartes, lus en premier à chaque lancement (5-NOMS-DES-CARTES-PLAFOND-25-F1 ; card-titles-speed.sh le juge, la fenêtre 5 seule écrit ce fichier). Il est celui de Hugo, 22 déc. 2026 à 17:54 : « nous des cartes au lancement, on est entre 13 à 20, faudrait pas monter au-dessus de 25 par exemple » ; la règle des plafonds serrés (le temps mesuré, plus un sixième, 20 ms au moins) donne le même. Au-dessus, la lecture « tombe » si le témoin est sous le sien, sinon la machine est chargée (relancer). Sa cause a son verrou : tmdb-card-titles.operations.sqlite.spec.ts (la demande passe par son index).",
     "noms": {
         "nom": "Les noms des cartes lus au lancement (12 076 noms dans une table de 153 862 lignes, la taille de la sienne)",
+        "commit": "5-LANCEMENT-F4 (tmdb-card-titles.operations.ts, l'index)",
         "maxMs": 25,
         "mesure_du": "23 déc. 2026 à 16:19, trois séries de 15 tours : médianes de 5,5 à 5,6 ms"
     },

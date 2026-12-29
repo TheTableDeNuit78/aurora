@@ -25,11 +25,9 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
-    DatabaseService,
     injectTranslationTick,
     readXtreamNewTitlesList,
     XTREAM_NEW_TITLES_KEYS,
-    XtreamNewTitlesLanguage,
     type XtreamNewTitlesList,
 } from '@iptvnator/services';
 import {
@@ -38,11 +36,11 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
 import { newTitlesFirstCards } from './new-titles-first-cards';
+import { NewTitlesKept } from './new-titles-kept';
 import { createNewTitlesReturn, type NewTitlesKind } from './new-titles-place';
-import {
-    loadXtreamNewTitles,
-    type XtreamNewTitleCard,
-    type XtreamNewTitlesShown,
+import type {
+    XtreamNewTitleCard,
+    XtreamNewTitlesShown,
 } from './xtream-new-titles-load';
 
 const KEYS = 'WORKSPACE.NEW_TITLES';
@@ -67,7 +65,6 @@ const KEYS = 'WORKSPACE.NEW_TITLES';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class XtreamNewTitlesPageComponent {
-    private readonly db = inject(DatabaseService);
     private readonly router = inject(Router);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH);
@@ -106,10 +103,11 @@ export class XtreamNewTitlesPageComponent {
         () => this.kind(),
         () => this.shown() !== null
     );
-    /** The cards of the chosen chip built so far: the window's first. */
+    /** The cards built so far, the window's first; a chip only hides them. */
     protected readonly built = newTitlesFirstCards(
-        computed(() => (this.kind() === 'series' ? [] : this.movies())),
-        computed(() => (this.kind() === 'movies' ? [] : this.series())),
+        this.movies,
+        this.series,
+        this.kind,
         this.left.place && this.left.place.scrollTop > 0
             ? this.left.place.before
             : null
@@ -165,19 +163,35 @@ export class XtreamNewTitlesPageComponent {
         registerWorkspaceBack({
             run: () => this.backNavigation.back(() => '/workspace/dashboard'),
         });
-        const language = inject(XtreamNewTitlesLanguage);
-        void loadXtreamNewTitles(this.db, this.list, (playlistId, titles) =>
-            language.rule(playlistId, titles)
-        ).then(
+        const kept = inject(NewTitlesKept);
+        const last = kept.last(this.list);
+        if (last) this.show(last);
+        void kept.read(this.list).then(
             (shown) => {
-                this.shown.set(shown);
-                const { place } = this.left;
-                if (place && this.both()) this.kind.set(place.kind);
-                this.left.giveBack();
+                if (!last) this.show(shown);
+                else {
+                    this.shown.set(shown);
+                    // One kind left: no chip to leave the other one's.
+                    if (!this.both()) this.kind.set('all');
+                }
             },
-            () =>
-                this.shown.set({ movies: [], series: [], categoryNames: null })
+            () => {
+                if (!last)
+                    this.shown.set({
+                        movies: [],
+                        series: [],
+                        categoryNames: null,
+                    });
+            }
         );
+    }
+
+    /** The page's first titles; back from a sheet, at the place it was left. */
+    private show(titles: XtreamNewTitlesShown): void {
+        this.shown.set(titles);
+        const { place } = this.left;
+        if (place && this.both()) this.kind.set(place.kind);
+        this.left.giveBack();
     }
 
     protected open(item: GridListItem): void {

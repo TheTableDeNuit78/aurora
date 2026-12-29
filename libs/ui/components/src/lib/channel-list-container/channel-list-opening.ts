@@ -2,7 +2,7 @@ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { afterNextRender, Injector, untracked } from '@angular/core';
 
 /** The rows kept above the playing one as the list opens on it. */
-const ROWS_ABOVE_PLAYING = 3;
+export const ROWS_ABOVE_PLAYING = 3;
 
 export interface ChannelListOpening {
     /** The row of the channel that plays; below 0, the list has it not. */

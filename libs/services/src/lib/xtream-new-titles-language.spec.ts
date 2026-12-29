@@ -301,6 +301,16 @@ describe('XtreamNewTitlesLanguage (C372)', () => {
         expect(db.getXtreamCategories).not.toHaveBeenCalled();
     });
 
+    it('says another thing once « Français seul » or a category changed', () => {
+        const service = language();
+        const said = [service.follows()];
+        frenchOnly.set(false);
+        said.push(service.follows());
+        Object.assign(db, { visibilityWrites: 1 });
+        said.push(service.follows());
+        expect(new Set(said).size).toBe(3);
+    });
+
     it('an update without the titles ids counts as before, nothing read', async () => {
         const service = language();
         const old = outcome([]);

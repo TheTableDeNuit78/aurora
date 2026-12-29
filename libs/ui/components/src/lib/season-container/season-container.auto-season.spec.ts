@@ -172,6 +172,58 @@ describe('SeasonContainerComponent default-season fallback', () => {
         expect(component.selectedSeason()).toBe('1');
     });
 
+    // 5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4: the sheet opens on
+    // what is known, which may be late by the episode just played.
+    it('opens on the positions known and moves once when storage says more, never off the season the viewer clicked; the next series starts anew', () => {
+        const emitted: string[] = [];
+        component.seasonSelected.subscribe((key) => emitted.push(key));
+        const show = (read: boolean, ...watched: number[]) => {
+            fixture.componentRef.setInput('positionsRead', read);
+            fixture.componentRef.setInput(
+                'playbackPositions',
+                new Map(watched.map((id) => [id, watchedPosition(id)]))
+            );
+            fixture.detectChanges();
+            return component.selectedSeason();
+        };
+        const episode = createEpisode();
+        const open = (seriesId: number) => {
+            setRequiredInputs({
+                '1': [episode],
+                '2': [createEpisode({ id: '201', season: 2 })],
+                '3': [createEpisode({ id: '301', season: 3 })],
+            });
+            fixture.componentRef.setInput('seriesId', seriesId);
+        };
+        open(20);
+        expect(show(false, 101)).toBe('2');
+        expect(show(true, 101, 201)).toBe('3');
+        // One season asked at each: never the first, drawn for nothing.
+        expect(emitted).toEqual(['2', '3']);
+        // Saved while it is open: the season stays.
+        expect(show(true, 101)).toBe('3');
+
+        // Another series, the very same seasons, in the list left in place.
+        // Clicked between the two: the answer leaves it.
+        open(21);
+        expect(show(false, 101)).toBe('2');
+        component.selectSeason('1');
+        expect(show(true, 101, 201)).toBe('1');
+
+        // What was clicked or marked in a series never holds the next one.
+        component.selectSeason('3');
+        open(22);
+        expect(show(true)).toBe('1');
+        component.selectSeason('3');
+        open(23);
+        expect(show(true)).toBe('1');
+        component.toggleWatched(episode);
+        expect(show(true, 101)).toBe('1');
+        open(24);
+        expect(show(false, 101)).toBe('2');
+        expect(show(true, 101, 201)).toBe('3');
+    });
+
     it('still prefers an in-progress season over the unwatched fallback', () => {
         // Season 1 has an in-progress episode; season 2 is unwatched — the
         // resume rule outranks the fallback.

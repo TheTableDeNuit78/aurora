@@ -180,7 +180,9 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
                     provide: EpgService,
                     useValue: {
                         currentEpgPrograms$: of([] as EpgProgram[]),
+                        currentEpgProgramsAwaited$: of(false),
                         getChannelMetadataForChannels: () => of(new Map()),
+                        lastChannelLogos: () => new Map(),
                     },
                 },
                 {

@@ -1,6 +1,7 @@
 import {
     NEW_TITLE_DAYS,
     accountTitlesToldApart,
+    prepareAccountTitlesToldApart,
     categoryLanguageShown,
     isNewTitle,
     titleCountryEntry,
@@ -267,6 +268,38 @@ describe('accountTitlesToldApart (D798, the account as the store holds it)', () 
         expect(accountTitlesToldApart(next)).not.toBe(first);
         expect(accountTitlesToldApart(next).size).toBe(0);
         expect(accountTitlesToldApart([]).size).toBe(0);
+    });
+
+    it('is the same set made ahead by slices, or by the page that comes first', () => {
+        const account = () => [
+            { name: 'EN - Shameless' },
+            ...Array.from({ length: 200 }, (_, at) => ({
+                name: `Film ${at}`,
+            })),
+            { name: 'EN - Shameless (US)' },
+        ];
+        const whole = accountTitlesToldApart(account());
+        const sliced = account();
+        const step = prepareAccountTitlesToldApart(sliced);
+        const oneLook = () => {
+            let looks = 1;
+            return step(() => (looks-- > 0 ? 40 : 0));
+        };
+        expect(step(() => 0)).toBe(false);
+        expect([oneLook(), oneLook(), oneLook()]).toEqual([
+            false,
+            false,
+            false,
+        ]);
+        expect(oneLook()).toBe(true);
+        expect(whole.size).toBe(1);
+        expect(accountTitlesToldApart(sliced)).toEqual(whole);
+
+        const opened = account();
+        const late = prepareAccountTitlesToldApart(opened);
+        const shownFirst = accountTitlesToldApart(opened);
+        expect(late(() => 40)).toBe(true);
+        expect(accountTitlesToldApart(opened)).toBe(shownFirst);
     });
 });
 

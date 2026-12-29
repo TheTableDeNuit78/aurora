@@ -6,6 +6,7 @@ import {
     type Signal,
 } from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+import { ASK_PLACE_AFTER_CUT, NOTE_PLAYBACK_CUT } from '@iptvnator/services';
 import {
     FILM_RESTED,
     type FilmRested,
@@ -53,10 +54,18 @@ export interface WebPlayerCutReturns {
     cancel(): void;
 }
 
-/** Called where the view is built: it holds an `effect`. */
+/** Called where the view is built: it injects, and holds an `effect`. */
 export function createWebPlayerCutReturns(
-    deps: WebPlayerCutRestartDeps & WebPlayerLiveReturnDeps
+    given: Omit<
+        WebPlayerCutRestartDeps & WebPlayerLiveReturnDeps,
+        'ask' | 'note'
+    >
 ): WebPlayerCutReturns {
+    const deps = {
+        ...given,
+        ask: inject(ASK_PLACE_AFTER_CUT),
+        note: inject(NOTE_PLAYBACK_CUT),
+    };
     let paused = false;
     const hushed = () => paused;
     const film = new WebPlayerCutRestart(deps, hushed);

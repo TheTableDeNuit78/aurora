@@ -20,6 +20,26 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsPortalConnectivityGuard).toBe(false);
     });
 
+    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
+    it('offers to wait during games on Windows only, with both bridge methods', () => {
+        const service = new RuntimeCapabilitiesService();
+        const bridge = {
+            platform: 'win32',
+            updateSettings: jest.fn(),
+            whenGameOver: jest.fn(),
+        };
+        testWindow.electron = bridge;
+        expect(service.supportsWaitDuringGames).toBe(true);
+        for (const without of [
+            { platform: 'linux' },
+            { updateSettings: undefined },
+            { whenGameOver: undefined },
+        ]) {
+            testWindow.electron = { ...bridge, ...without };
+            expect(service.supportsWaitDuringGames).toBe(false);
+        }
+    });
+
     // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19).
     it('has no parental lock worker filter capability any more', () => {
         const service = new RuntimeCapabilitiesService();

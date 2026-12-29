@@ -23,6 +23,7 @@ import {
     phoneSaysCopied,
     type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
+import { injectXtreamCardName } from './xtream-card-name';
 
 /** The film page's toasts: 5 s for « vu » (its toggle), 3 s for the link. */
 const WATCHED_TOAST_MS = 5000;
@@ -89,6 +90,9 @@ export function createXtreamCardActions(
             store.positionsPlaylistId() === playlistId
         );
     });
+
+    /** The toast names the film as its card does. */
+    const cardNameOf = injectXtreamCardName(contentType, store);
 
     // One shared toggle, pointed at the card asked for before each write.
     const target = signal<PointedCard | null>(null);
@@ -196,7 +200,8 @@ export function createXtreamCardActions(
             if (!supported() || id === null || !playlistId) return false;
             // The card being written keeps its name and its row.
             if (watched.busy()) return false;
-            target.set({ playlistId, id, name: hiddenTitleNameOf(item) });
+            const name = cardNameOf(hiddenTitleNameOf(item));
+            target.set({ playlistId, id, name });
             return watched.toggle({
                 playlistId,
                 contentXtreamId: id,
