@@ -12,8 +12,9 @@ export interface ScenarioConfig {
     seasonsPerSeries: number;
     episodesPerSeason: number;
     /** 'Active' | 'Disabled' — mirrors real Xtream user status values.
-     *  Expired accounts still have status 'Active' but exp_date is in the past. */
-    accountStatus: 'Active' | 'Disabled';
+     *  A past `expiryDate` alone does not expire an account: the app believes
+     *  the status (`overdue` still says 'Active', `expired` says 'Expired'). */
+    accountStatus: 'Active' | 'Disabled' | 'Expired';
     /** ISO date string for subscription expiry */
     expiryDate: string;
     /**
@@ -131,8 +132,16 @@ export interface ScenarioConfig {
      * `french-guide`: Belgium's channels on France's guides (C330 b).
      * `dead-twins`: one channel sent twice under one name, both answering
      * 200 without a byte (3R-JUMELLES-MORTES-WARN).
+     * `silent-versions`: channels that leave the player waiting, their
+     * connection open, each beside a version that plays, and one without
+     * (`silent-channels.ts`, DEFAUT-CHAINE-MUETTE-SANS-RELEVE).
      */
-    liveTwinFixture?: 'twins' | 'versions' | 'french-guide' | 'dead-twins';
+    liveTwinFixture?:
+        | 'twins'
+        | 'versions'
+        | 'french-guide'
+        | 'dead-twins'
+        | 'silent-versions';
     /**
      * `frames` frames the channel names, as providers do (22 Nov 2026, on
      * Hugo's account: 495 « ##### SPORT ##### » section titles filed among
@@ -433,7 +442,19 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         itemsPerCategory: 10,
         seasonsPerSeries: 2,
         episodesPerSeason: 5,
-        accountStatus: 'Active', // Active but exp_date is in the past → service treats as expired
+        accountStatus: 'Expired',
+        expiryDate: '2020-01-01',
+    },
+    'overdue:overdue': {
+        name: 'overdue',
+        description:
+            'Past its date but still accepted — its catalogue must load',
+        seed: 4004,
+        categoryCount: { live: 4, vod: 4, series: 4 },
+        itemsPerCategory: 10,
+        seasonsPerSeries: 2,
+        episodesPerSeason: 5,
+        accountStatus: 'Active',
         expiryDate: '2020-01-01',
     },
     'inactive:inactive': {

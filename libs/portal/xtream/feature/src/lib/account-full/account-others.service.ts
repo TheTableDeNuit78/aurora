@@ -88,7 +88,7 @@ export class AccountOthersService {
      * place he took back meanwhile (« Lancer quand même ») goes with the
      * doubt: when they come back they cut his film, and are seen again.
      */
-    private his(account: StreamAccount): string[] {
+    his(account: StreamAccount): string[] {
         const nowMs = Date.now();
         return [
             ...this.streams.placesHeld(),
@@ -112,7 +112,7 @@ export class AccountOthersService {
 }
 
 /** The places it counts; `null`: not said, which reads as zero elsewhere. */
-function counted(userInfo: AccountAnswer): number | null {
+export function counted(userInfo: AccountAnswer): number | null {
     const said = String(userInfo?.active_cons ?? '').trim();
     return /^\d+$/.test(said) ? Number(said) : null;
 }

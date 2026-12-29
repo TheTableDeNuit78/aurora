@@ -16,10 +16,7 @@ import {
 import type { TmdbCollection } from '@iptvnator/shared/tmdb';
 import { PORTAL_SHEET_PREFETCH } from '@iptvnator/portal/shared/util';
 import { provideXtreamAccounts } from '../other-accounts-similar.testing';
-import {
-    VodDetailsSagaService,
-    sagaNameShown,
-} from './vod-details-saga.service';
+import { VodDetailsSagaService } from './vod-details-saga.service';
 
 // Idea 20 (CHOISIES.md:94): « Saga — Star Wars » above « Similaires » on a
 // film's sheet — the other films of its TMDB saga, in the order they came
@@ -344,31 +341,5 @@ describe('VodDetailsSagaService', () => {
         await settle();
         expect(service.name()).toBe('Star Wars - Saga');
         expect(service.shownName()).toBe('Star Wars');
-    });
-});
-
-describe('sagaNameShown', () => {
-    it('drops the closing « Saga » or « Collection » set apart by a dash', () => {
-        expect(sagaNameShown("Pagnol - Souvenirs d'enfance - Saga")).toBe(
-            "Pagnol - Souvenirs d'enfance"
-        );
-        expect(sagaNameShown('Avengers – Saga')).toBe('Avengers');
-        expect(sagaNameShown('Ali G - Saga ')).toBe('Ali G');
-        expect(sagaNameShown('The Matrix - Collection')).toBe('The Matrix');
-        expect(sagaNameShown('Harry Potter : saga')).toBe('Harry Potter');
-    });
-
-    it('keeps any other name whole, and a name that is only the word', () => {
-        expect(sagaNameShown('Star Wars')).toBe('Star Wars');
-        // A name of its own: « Collection — Harbor Saga » in English.
-        expect(sagaNameShown('Harbor Saga')).toBe('Harbor Saga');
-        expect(sagaNameShown('Amsterdamned Collection')).toBe(
-            'Amsterdamned Collection'
-        );
-        expect(sagaNameShown('Lasaga')).toBe('Lasaga');
-        expect(sagaNameShown('Saga of the Sea')).toBe('Saga of the Sea');
-        expect(sagaNameShown('Saga')).toBe('Saga');
-        expect(sagaNameShown('  ')).toBeNull();
-        expect(sagaNameShown(null)).toBeNull();
     });
 });

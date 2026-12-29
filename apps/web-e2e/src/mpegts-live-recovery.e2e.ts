@@ -28,12 +28,15 @@ const segment = readFileSync(
 );
 const SEGMENT_SECONDS = 6;
 const banner = '[data-test-id="playback-diagnostic-banner"]';
+/** « La chaîne est coupée, je réessaie ». */
+const reconnecting = '[data-test-id="player-reconnecting"]';
 
-type Answer = 'stream' | 'cut' | 'refuse' | 'endless';
+type Answer = 'stream' | 'cut' | 'silent' | 'mute' | 'refuse' | 'endless';
 
 interface MediaCounters {
     __failurePanelSeen?: boolean;
     __playingAfterEmptied?: number;
+    __timesSaidDown?: number;
 }
 
 test.use({
@@ -49,7 +52,8 @@ test.skip(
 /**
  * A live `.ts` channel sent at the pace it plays (the six seconds of the
  * fixture over six seconds). `answer(n)` says what the n-th request gets: the
- * stream, the stream cut after five of its six seconds, a 403, or the six
+ * stream, the stream cut after five of its six seconds, left open without a
+ * byte more after them, or without one from the start, a 403, or the six
  * seconds again and again — as fast as they are read once `flood` is set.
  */
 async function startTsServer(answer: (request: number) => Answer) {
@@ -76,6 +80,10 @@ async function startTsServer(answer: (request: number) => Answer) {
             'Content-Type': 'video/mp2t',
             'Cache-Control': 'no-store',
         });
+        if (kind === 'mute') {
+            response.flushHeaders();
+            return;
+        }
         const tick = 100;
         const step = Math.ceil(
             segment.length / ((SEGMENT_SECONDS * 1000) / tick)
@@ -91,6 +99,10 @@ async function startTsServer(answer: (request: number) => Answer) {
             if (kind === 'cut' && offset >= (segment.length * 5) / 6) {
                 clearInterval(timer);
                 request.socket.destroy();
+                return;
+            }
+            if (kind === 'silent' && offset >= (segment.length * 5) / 6) {
+                clearInterval(timer);
                 return;
             }
             if (kind === 'endless' && state.flood) {
@@ -137,31 +149,41 @@ async function startChannel(page: Page, url: string): Promise<Locator> {
     // Whether the failure panel ever appeared, even for a moment, and the
     // element playing again after a reload (media events do not bubble:
     // caught while capturing).
-    await page.addInitScript((selector) => {
-        const counters = window as unknown as MediaCounters;
-        let emptiedSincePlaying = false;
-        document.addEventListener(
-            'emptied',
-            () => {
-                emptiedSincePlaying = true;
-            },
-            true
-        );
-        document.addEventListener(
-            'playing',
-            () => {
-                if (!emptiedSincePlaying) return;
-                emptiedSincePlaying = false;
-                counters.__playingAfterEmptied =
-                    (counters.__playingAfterEmptied ?? 0) + 1;
-            },
-            true
-        );
-        new MutationObserver(() => {
-            if (document.querySelector(selector))
-                counters.__failurePanelSeen = true;
-        }).observe(document, { childList: true, subtree: true });
-    }, banner);
+    // How often the channel is said down, too: a word that blinks counts twice.
+    await page.addInitScript(
+        ([panel, down]) => {
+            const counters = window as unknown as MediaCounters;
+            let emptiedSincePlaying = false;
+            let saidDown = false;
+            document.addEventListener(
+                'emptied',
+                () => {
+                    emptiedSincePlaying = true;
+                },
+                true
+            );
+            document.addEventListener(
+                'playing',
+                () => {
+                    if (!emptiedSincePlaying) return;
+                    emptiedSincePlaying = false;
+                    counters.__playingAfterEmptied =
+                        (counters.__playingAfterEmptied ?? 0) + 1;
+                },
+                true
+            );
+            new MutationObserver(() => {
+                if (document.querySelector(panel))
+                    counters.__failurePanelSeen = true;
+                const says = !!document.querySelector(down);
+                if (says && !saidDown)
+                    counters.__timesSaidDown =
+                        (counters.__timesSaidDown ?? 0) + 1;
+                saidDown = says;
+            }).observe(document, { childList: true, subtree: true });
+        },
+        [banner, reconnecting]
+    );
     await page.goto('/');
     await openAddPlaylist(page);
     const dialog = page.getByRole('dialog');
@@ -182,6 +204,7 @@ const counters = (page: Page) =>
         return {
             failurePanelSeen: c.__failurePanelSeen ?? false,
             playingAfterEmptied: c.__playingAfterEmptied ?? 0,
+            timesSaidDown: c.__timesSaidDown ?? 0,
         };
     });
 
@@ -193,7 +216,8 @@ async function expectComesBack(
     page: Page,
     video: Locator,
     server: Awaited<ReturnType<typeof startTsServer>>,
-    screenshot: string
+    screenshot: string,
+    whileDown: () => Promise<void> = async () => undefined
 ) {
     await expect
         .poll(() => currentTime(video), { timeout: 30_000 })
@@ -207,6 +231,7 @@ async function expectComesBack(
     await expect
         .poll(() => server.state.requests, { timeout: 30_000 })
         .toBeGreaterThan(1);
+    await whileDown();
     // …plays again on a new engine…
     await expect
         .poll(async () => (await counters(page)).playingAfterEmptied, {
@@ -335,7 +360,7 @@ const emptiedSinceMark = (page: Page) =>
                 .__emptiedSinceMark ?? 0
     );
 
-test('@web a live .ts channel: cut or closed while it plays it comes back, a long pause gives its connection back until « Play », refused before it ever played it shows the failure panel, and a subtitle file leaves no line on screen over a restart', async ({
+test('@web a live .ts channel: cut, closed or silent while it plays it comes back, a long pause gives its connection back until « Play », refused before it ever played it shows the failure panel, and a subtitle file leaves no line on screen over a restart', async ({
     page,
 }) => {
     test.setTimeout(300_000);
@@ -368,6 +393,33 @@ test('@web a live .ts channel: cut or closed while it plays it comes back, a lon
                 server,
                 'mpegts-live-closed.png'
             );
+        });
+
+        // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE. jest holds its rules;
+        // here, that Chromium says the picture has nothing more to show, and
+        // that a new engine without a picture is not taken for one.
+        await test.step('left open without a byte more, then silent once more, it says so until it comes back', async () => {
+            const video = await replay(
+                (request) =>
+                    (['silent', 'mute'] as const)[request - 1] ?? 'stream'
+            );
+            const down = page.locator(reconnecting);
+            await expectComesBack(
+                page,
+                video,
+                server,
+                'mpegts-live-silent.png',
+                async () => {
+                    await expect(down).toBeVisible({ timeout: 10_000 });
+                    await page.screenshot({
+                        animations: 'disabled',
+                        path: test.info().outputPath('mpegts-live-down.png'),
+                    });
+                }
+            );
+            expect(server.state.requests).toBeGreaterThan(2);
+            await expect(down).toHaveCount(0);
+            expect((await counters(page)).timesSaidDown).toBe(1);
         });
 
         /**

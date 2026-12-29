@@ -88,11 +88,25 @@ describe('workspace-shell-route.utils', () => {
             })
         );
 
+        // « Mes fichiers »: the sheet of a film or a series.
+        expect(
+            parseWorkspaceShellRoute('/workspace/downloads/files/dune')
+        ).toEqual(
+            expect.objectContaining({
+                kind: 'downloads',
+                searchMode: 'none',
+                usesQuerySearch: false,
+            })
+        );
+
         // C125: no recording page is left; its old addresses, which the
-        // routes send to Downloads, are no focused detail.
+        // routes send to Downloads, are no focused detail; nor is the list
+        // of « Mes fichiers », nor what follows one of its sheets.
         for (const old of [
             '/workspace/downloads/recording/7',
             '/workspace/downloads/recording',
+            '/workspace/downloads/files',
+            '/workspace/downloads/files/dune/extra',
         ]) {
             expect(parseWorkspaceShellRoute(old)).toEqual(
                 expect.objectContaining({

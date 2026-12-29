@@ -16,8 +16,19 @@
             "tour": 1,
             "mesure": "perdu1000",
             "coutMax": 23,
-            "reduitMax": 99,
-            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 82 (80–118), sans animations 79 (76–86)",
+            "reduitMax": 49,
+            "mesure_du": "l'exe 9e6fbf3af, films-1re-descente-1226-1918 : normal 38 (34–43), sans animations 29 (26–30)",
+            "raison": "baissé après 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8 (23 et 99 avant) ; posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Films, la première descente à la molette après un lancement, la plus longue image",
+            "ligne": 35,
+            "ecran": "films-molette-descente",
+            "tour": 1,
+            "mesure": "plusLongue",
+            "coutMax": 26,
+            "reduitMax": 42,
+            "mesure_du": "l'exe 9e6fbf3af, films-1re-descente-1226-1918 : normal 27.8 (27.7–33.3), sans animations 22.3 (22.2–22.4)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {

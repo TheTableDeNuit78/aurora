@@ -147,6 +147,41 @@ export class GridRowHeights {
         return true;
     }
 
+    /**
+     * The `tracks` read for the rows `drawn`, spacers included. True when one
+     * of them is news; null when they are not those rows.
+     */
+    learnRows(
+        { look, columns }: GridRowsLayout,
+        tracks: readonly number[],
+        drawn: { items: readonly object[]; window: GridRowsWindow }
+    ): boolean | null {
+        const { items } = drawn;
+        const { parts, spacers } = drawn.window;
+        const rows = parts.reduce(
+            (sum, { start, end }) => sum + Math.ceil((end - start) / columns),
+            spacers.filter((px) => px > 0).length
+        );
+        if (tracks.length !== rows) return null;
+        let news = false;
+        let row = 0;
+        for (const [part, { start, end }] of parts.entries()) {
+            if (spacers[part] > 0) row++;
+            for (let at = start; at < end; at += columns) {
+                const height = tracks[row++];
+                // Other columns: the cards there are no whole rows.
+                const isRow =
+                    start % columns === 0 &&
+                    Math.min(items.length, at + columns) <= end;
+                const told = isRow
+                    ? this.learn(look, gridRowName(items, at, columns), height)
+                    : this.guess(look, height);
+                news ||= told;
+            }
+        }
+        return news;
+    }
+
     of(look: string, row: string): number {
         return (
             this.heights.get(`${look}|${row}`) ?? this.tallest.get(look) ?? 0

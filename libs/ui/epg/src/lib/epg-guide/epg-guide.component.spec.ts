@@ -683,10 +683,10 @@ describe('EpgGuideComponent', () => {
             expect(await rowsDrawnBy(opened, now)).toEqual([10, 28]);
             expect(await rowsDrawnBy(opened, now)).toEqual([28, 28]);
 
-            // Eleven channels keep these words: the last ten are on screen.
+            // Eleven channels keep these words: they open on the first.
             guide.setFilter('channel c1');
             opened.detectChanges();
-            expect(rowsDrawn(opened)).toEqual(tenFrom(2));
+            expect(rowsDrawn(opened)).toEqual(tenFrom(1));
             opened.destroy();
 
             // Idea 57: its row and its day at once, nothing asked for today.

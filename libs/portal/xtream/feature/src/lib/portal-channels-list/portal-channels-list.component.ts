@@ -75,8 +75,8 @@ import {
 import {
     epgProgramProgressPercent,
     hasEpgProgramEnded,
+    isEpgProgramLongOver,
     pickAiringOrUpcomingEpgItem,
-    pickEpgPreviewItem,
     toSharedEpgProgram,
 } from './epg-preview-program';
 import { EpgRefillLimiter } from './epg-refill-limiter.service';
@@ -101,6 +101,7 @@ import {
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from '../live-stream-layout/live-channel-search';
+import { injectLiveChannelHiding } from '../live-stream-layout/live-channel-hiding';
 import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
 import { injectHeldAside } from '../live-stream-layout/live-page-return';
 
@@ -179,6 +180,7 @@ export class PortalChannelsListComponent implements OnDestroy {
         ChannelContextMenuComponent
     );
     readonly contextMenuChannel = signal<XtreamChannelListItem | null>(null);
+    protected readonly channelHiding = injectLiveChannelHiding();
     get supportsProviderEpg(): boolean {
         return (
             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
@@ -210,6 +212,10 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly versionRows = injectHeldAside(
         () => this.xtreamStore.liveVersionRows() as XtreamChannelListItem[]
     );
+    /** Them all, whatever word the sidebar holds. */
+    private readonly rowsBeforeSearch = injectHeldAside(
+        () => this.xtreamStore.liveRowsBeforeSearch() as XtreamChannelListItem[]
+    );
     /**
      * A line stands at its first version's place, whichever it shows, as its
      * tile does (idea 44): the versions are put in order, never the lines —
@@ -238,16 +244,29 @@ export class PortalChannelsListComponent implements OnDestroy {
             this.showsStoreList() ? this.versionRows() : this.channels()
         )
     );
+    /**
+     * What a word typed here looks through. The panel's has nothing to do with
+     * the sidebar's: « m6 » left there, « tf1 » typed over the picture looked
+     * through « m6 » and found nothing (DEFAUT-CHERCHER-SUR-L-IMAGE-MOT-DE-GAUCHE,
+     * 25 Dec 2026). Its field empty, the panel shows the sidebar's rows.
+     */
+    private readonly wordRows = computed(() =>
+        this.fullscreenPanelCopy() &&
+        this.showsStoreList() &&
+        this.rowsBeforeSearch() !== this.versionRows()
+            ? this.inOrder(this.rowsBeforeSearch())
+            : this.searchedChannels()
+    );
     readonly filteredChannels = computed(() => {
         const term = this.term();
         if (!term.trim()) {
-            prepareLiveChannelSearch(this.searchedChannels);
+            prepareLiveChannelSearch(this.wordRows);
             return this.sortedChannels();
         }
         // The sorted list is folded once, not at each letter (3R-FILTRES-PLI-LENTEUR-F5).
         return this.xtreamStore
             .liveLines()
-            .linesOf(searchLiveChannels(this.searchedChannels(), term), {
+            .linesOf(searchLiveChannels(this.wordRows(), term), {
                 searched: true,
             }) as XtreamChannelListItem[];
     });
@@ -349,6 +368,7 @@ export class PortalChannelsListComponent implements OnDestroy {
             pane: this.pane,
             channels: this.filteredChannels,
             category: computed(() => this.listed().category),
+            term: this.term,
             revealRequest: this.revealRequest,
             rowHeight: () => this.channelItemSize,
         });
@@ -370,10 +390,7 @@ export class PortalChannelsListComponent implements OnDestroy {
 
             // Same rule as a queue result: selecting a row must not walk it
             // back when the provider's guide holds only finished programmes.
-            const program = this.pickProgramFor(
-                selectedItem.xtream_id,
-                epgItems
-            );
+            const program = this.pickProgram(epgItems);
             if (!program) return;
 
             this.applyProgram(selectedItem.xtream_id, program);
@@ -465,13 +482,11 @@ export class PortalChannelsListComponent implements OnDestroy {
                 this.epgQueueService.epgResult$.subscribe(
                     ({ streamId, items }) => {
                         if (!this.supportsProviderEpg) return;
-                        // The earliest-item fallback belongs to a row that has
-                        // nothing to show yet. Once a row holds a programme,
-                        // only one on air or upcoming may replace it: a refill
+                        // Only a programme on air or upcoming: a refill
                         // answered with the same finished window would
                         // otherwise walk the row back to an older programme,
                         // the very thing the refresh exists to prevent (#767).
-                        const program = this.pickProgramFor(streamId, items);
+                        const program = this.pickProgram(items);
                         if (program) this.applyProgram(streamId, program);
                     }
                 )
@@ -532,7 +547,7 @@ export class PortalChannelsListComponent implements OnDestroy {
         let changed = false;
         for (const [streamId, items] of programs) {
             if (!this.lacksProgram(streamId)) continue;
-            const program = this.pickProgramFor(streamId, items);
+            const program = this.pickProgram(items);
             if (!program) continue;
             this.setProgram(streamId, program);
             changed = true;
@@ -568,17 +583,9 @@ export class PortalChannelsListComponent implements OnDestroy {
         return visible.length ? visible : this.filteredChannels().slice(0, 50);
     }
 
-    /**
-     * The programme to show for `streamId`. A row with nothing yet may take
-     * the earliest known item so it is not blank; a row that already holds one
-     * accepts only an airing or upcoming programme, or a guide that has run
-     * out would walk it backwards (#767).
-     */
-    private pickProgramFor(streamId: number, items: EpgItem[]): EpgItem | null {
-        const now = this.epgClockMs();
-        return this.epgPrograms.has(streamId)
-            ? pickAiringOrUpcomingEpgItem(items, now)
-            : pickEpgPreviewItem(items, now);
+    /** The programme on air or the next; never one that is over (#767). */
+    private pickProgram(items: EpgItem[]): EpgItem | null {
+        return pickAiringOrUpcomingEpgItem(items, this.epgClockMs());
     }
 
     /** Wall-clock now in the provider's EPG clock (`epg-display-offset.util.ts`). */
@@ -609,10 +616,7 @@ export class PortalChannelsListComponent implements OnDestroy {
         for (const channel of channels) {
             const cached = this.epgQueueService.getCached(channel.xtream_id);
             if (cached !== null) {
-                const previewProgram = pickEpgPreviewItem(
-                    cached,
-                    this.epgClockMs()
-                );
+                const previewProgram = this.pickProgram(cached);
                 if (
                     previewProgram &&
                     !this.epgPrograms.has(channel.xtream_id)
@@ -642,22 +646,24 @@ export class PortalChannelsListComponent implements OnDestroy {
      * the queue heard last, however old, and a cache holding nothing on air
      * or upcoming is dropped so the next fetch can refill it. A finished
      * programme is never re-applied — it would keep presenting itself as
-     * current, and the earliest-item fallback used for a first paint could
-     * even move the row backwards. What is on screen stays there until a
-     * replacement arrives, so a refreshing row never blanks out.
+     * current. What is on screen stays there until a replacement arrives, so
+     * a refreshing row never blanks out; when none has come after a refill
+     * interval, the guide has stopped and the row is emptied.
      *
      * Deciding all this costs nothing but local state, so every mounted list
      * does it for itself; what it cannot do alone is ASK, which is why the
      * rows to fetch are handed back to the coordinator to merge.
      */
     private collectEpgRefresh(): EpgRefreshContribution | null {
+        const now = this.epgClockMs();
+        if (this.dropProgramsLongOver(now)) this.cdr.markForCheck();
+
         const channels = this.visibleChannelsNow();
         if (!this.supportsProviderEpg || channels.length === 0) return null;
 
         const playlist = this.xtreamStore.currentPlaylist();
         if (!playlist) return null;
 
-        const now = this.epgClockMs();
         const wallClockNow = Date.now();
         const staleChannels: XtreamChannelListItem[] = [];
         let movedProgress = false;
@@ -721,6 +727,21 @@ export class PortalChannelsListComponent implements OnDestroy {
                 this.epgEntryFor(channel, playlist.id)
             ),
         };
+    }
+
+    /**
+     * Of the rows off the screen too, even with none on it (a search that
+     * finds nothing): they come back with what they hold.
+     */
+    private dropProgramsLongOver(now: number): boolean {
+        let dropped = false;
+        for (const [streamId, shown] of this.epgPrograms) {
+            if (!isEpgProgramLongOver(shown, now)) continue;
+            this.epgPrograms.delete(streamId);
+            this.currentProgramsProgress.delete(streamId);
+            dropped = true;
+        }
+        return dropped;
     }
 
     /**
@@ -912,6 +933,10 @@ export class PortalChannelsListComponent implements OnDestroy {
         event: MouseEvent
     ): void {
         this.contextMenuChannel.set(channel);
+        // Without a zone the view renders a frame later: the menu opens on
+        // this row's lines, not on the last one's (a section title hides
+        // nothing), as a card's does (`catalog-card-menu`).
+        this.cdr.detectChanges();
         this.channelContextMenu().open(event);
     }
 

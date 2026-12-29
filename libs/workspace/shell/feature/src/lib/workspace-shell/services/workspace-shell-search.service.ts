@@ -51,6 +51,11 @@ const ACCOUNT_SECTION_FROM: ReadonlyMap<
     ['downloads', { from: 'downloads', pageField: true }],
 ]);
 
+/** The typing pauses this long before its search is asked ahead of Enter. */
+const SEARCH_AHEAD_PAUSE_MS = 150;
+/** Two letters are a word still being typed: only the page asks for them. */
+const SEARCH_AHEAD_MIN_LENGTH = 3;
+
 @Injectable()
 export class WorkspaceShellSearchService {
     private readonly router = inject(Router);
@@ -291,7 +296,29 @@ export class WorkspaceShellSearchService {
         () => this.searchCapability().statusLabel
     );
 
+    /**
+     * 5-RECHERCHE-PREMIERE-FOIS-LENTE-F3: where Enter opens an Xtream
+     * account's search, its database is asked once the typing pauses: at
+     * Enter the answer is there, in that page's first image.
+     */
+    private askAhead(term: string): void {
+        const { behavior, context } = this.searchCapability();
+        if (behavior === 'advanced-only' && context?.provider === 'xtreams') {
+            this.xtreamStore.searchAhead(context.playlistId, term);
+        }
+    }
+
+    private aheadTimer: ReturnType<typeof setTimeout> | undefined;
+
     onSearchInput(value: string): void {
+        clearTimeout(this.aheadTimer);
+        const term = value.trim();
+        if (term.length >= SEARCH_AHEAD_MIN_LENGTH) {
+            this.aheadTimer = setTimeout(
+                () => this.askAhead(term),
+                SEARCH_AHEAD_PAUSE_MS
+            );
+        }
         if (this.searchesWholeAccount()) {
             this.accountQuery.set({ path: this.currentPath(), value });
             return;
@@ -301,6 +328,9 @@ export class WorkspaceShellSearchService {
 
     onSearchEnter(value: string): void {
         const trimmedValue = value.trim();
+        // Not asked here: the page being built, its first result came up to
+        // 23 ms later than when the page asks (measured, 28 Dec 2026).
+        clearTimeout(this.aheadTimer);
 
         // Films, Series, Direct — and Downloads, Favourites, History (C200):
         // the account's search, the page's list left as it is.

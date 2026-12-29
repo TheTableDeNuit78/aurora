@@ -24,6 +24,7 @@ import {
     DEFAULT_SUBTITLE_STYLE,
     type SubtitleFrameRate,
 } from './subtitle-style';
+import { LiveChannelPace } from './live-channel-pace';
 import { followPhoneUpright } from './touch-phone';
 import {
     injectSubtitleFallback,
@@ -98,11 +99,15 @@ export interface WebVideoTimeline {
     readonly offsetSeconds: number;
     /** The whole film; the element only knows what it was handed. */
     readonly durationSeconds: number;
+    /** Where its resume really started, when not the second asked. */
+    readonly resumedSeconds?: number;
     /**
      * Moves the source to an absolute second of the film; `pointed`: a place
      * chosen on the bar, not a step from here (C658 B).
      */
     seek(seconds: number, pointed?: boolean): void;
+    /** The source can start nowhere else: its jumps go (C491 A). */
+    readonly jumpsBlocked?: boolean;
     /** A burst of jumps holds the element empty until its last restart (C1). */
     readonly restarting?: boolean;
     /** While restarting: whether that restart plays. */
@@ -236,7 +241,8 @@ export class WebVideoControlsAdapter implements PlayerController {
         // C491 A: a film its server lets jump nowhere would land each jump on
         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
         const jumpsBlocked =
-            canSeek && timeline === null && canJumpNowhere(video);
+            canSeek &&
+            (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
         const liveHeld =
             isLive && timeline === null ? readLiveHeld(video) : null;
 
@@ -259,6 +265,9 @@ export class WebVideoControlsAdapter implements PlayerController {
             isLive,
             canSeek,
             ...(jumpsBlocked ? { jumpsBlocked } : {}),
+            ...(timeline?.resumedSeconds === undefined
+                ? {}
+                : { resumedSeconds: timeline.resumedSeconds }),
             ...(liveHeld ? { liveHeld } : {}),
             volume: readVideoVolume(video),
             audioTracks,
@@ -411,8 +420,10 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.video = video;
         this.opts = opts;
 
-        const onEvent = () => {
+        const pace = new LiveChannelPace(video, opts);
+        const onEvent = (event?: Event) => {
             if (this.video === video && this.bindingGeneration === generation) {
+                pace.follow(event);
                 this.drawPicture(video);
                 this.refresh();
             }

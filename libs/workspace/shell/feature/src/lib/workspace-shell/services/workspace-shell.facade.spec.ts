@@ -61,6 +61,7 @@ class MockXtreamStore {
     readonly serialStreams = signal<unknown[]>([{ id: 3 }]);
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
+    searchAhead = jest.fn();
     setCategorySearchTerm = jest.fn((term: string) =>
         this.categorySearchTerm.set(term)
     );
@@ -354,6 +355,18 @@ describe('WorkspaceShellFacade', () => {
 
         facade.currentUrl.set('/workspace/dashboard');
         router.navigate.mockClear();
+
+        jest.useFakeTimers();
+        try {
+            // Home has no account's page open: the one Enter would open.
+            facade.onSearchInput('Matrix');
+            jest.advanceTimersByTime(150);
+        } finally {
+            jest.useRealTimers();
+        }
+        expect(xtreamStore.searchAhead.mock.calls).toEqual([
+            ['pl-1', 'Matrix'],
+        ]);
 
         facade.onSearchEnter('Matrix');
 
