@@ -1,11 +1,11 @@
 {
- "source": "940dcbb0e1d04b30c5a86fe44b9020c6d8097fee",
+ "source": "20d8f5d0da17b57f0df82524fc3d48f8ff42853e",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "8a7c833a2fd64f9fada14b7dd32008c3feb16b9b",
+ "base": "b1e68bec70cd4bb722ce859592cea8b662ffc04d",
  "copie": null,
  "verts": [
   {
