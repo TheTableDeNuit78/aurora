@@ -12,9 +12,6 @@ const TOTAL = GROUPS * PER_GROUP + 1;
 const DEAD = 'http://127.0.0.1:9';
 const LIST = 'Liste de mesure';
 const FILM = 'Film de mesure';
-// The source of its made-up guide, and the list's own: at its start the app wipes the guide of a source no list names (reconcileEpgSources), and this
-// one was gone before the first gesture (window 4, 24 Dec 2026, 08:39). Not an address: the app keeps it and never fetches it (isRemoteEpgSourceUrl).
-const GUIDE = 'mesure';
 const NUMBER = (n) => `Chaîne ${String(n).padStart(5, '0')}`;
 // The list on the side shows one of its two ends: its first rows, or those next to the film. A programme for them, not for 10,000.
 const ENDS = 40;
@@ -82,21 +79,20 @@ function entries(model) {
 function onAir(db) {
     const at = (hours) => new Date(Date.now() + hours * 3600000).toISOString();
     const channel = db.prepare(
-        'INSERT OR IGNORE INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+        "INSERT OR IGNORE INTO epg_channels (id, display_name, source_url) VALUES (?, ?, 'mesure')"
     );
     const programme = db.prepare(
-        'INSERT INTO epg_programs (channel_id, start, stop, title, description, source_url) VALUES (?, ?, ?, ?, ?, ?)'
+        "INSERT INTO epg_programs (channel_id, start, stop, title, description, source_url) VALUES (?, ?, ?, ?, ?, 'mesure')"
     );
     for (let n = 1; n < TOTAL; n++) {
         if (n > ENDS && n < TOTAL - ENDS) continue;
-        channel.run(NUMBER(n), NUMBER(n), GUIDE);
+        channel.run(NUMBER(n), NUMBER(n));
         programme.run(
             NUMBER(n),
             at(-14),
             at(14),
             `Émission de mesure ${n}`,
-            'Le résumé d’une émission de mesure, sur une ligne ou deux.',
-            GUIDE
+            'Le résumé d’une émission de mesure, sur une ligne ou deux.'
         );
     }
 }
@@ -138,26 +134,18 @@ function sow(profile) {
             ...Object.fromEntries(
                 EMPTIED.filter((k) => k in before).map((k) => [k, []])
             ),
-            epgUrls: [GUIDE],
         };
         db.prepare(
-            `UPDATE playlists SET name = ?, url = ?, count = ?, autoRefresh = 0, epg_urls = ?, detected_epg_urls = '[]',
+            `UPDATE playlists SET name = ?, url = ?, count = ?, autoRefresh = 0, epg_urls = '[]', detected_epg_urls = '[]',
                manual_epg_urls = '[]', disabled_epg_urls = '[]', favorites = '[]', recently_viewed = '[]', payload = ? WHERE id = ?`
-        ).run(
-            LIST,
-            after.url,
-            TOTAL,
-            JSON.stringify(after.epgUrls),
-            JSON.stringify(after),
-            sources[0].id
-        );
+        ).run(LIST, after.url, TOTAL, JSON.stringify(after), sources[0].id);
         onAir(db);
     } finally {
         db.close();
     }
 }
 
-module.exports = { sow, TOTAL, GUIDE };
+module.exports = { sow, TOTAL };
 
 if (require.main === module) {
     const profile = process.argv[2];

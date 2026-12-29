@@ -15,18 +15,6 @@ function getHeaderValue(
     return matchingKey ? headers[matchingKey] : undefined;
 }
 
-/** The headers a playback asks for: each its own field, else the map's. */
-function requestHeaders(playback: ResolvedPortalPlayback) {
-    const { headers } = playback;
-    return {
-        userAgent: playback.userAgent ?? getHeaderValue(headers, 'User-Agent'),
-        referer: playback.referer ?? getHeaderValue(headers, 'Referer'),
-        origin: playback.origin ?? getHeaderValue(headers, 'Origin'),
-        cookie: getHeaderValue(headers, 'Cookie'),
-        authorization: getHeaderValue(headers, 'Authorization'),
-    };
-}
-
 /**
  * Single owner of the scoped Electron request-header override for built-in
  * playback. There is exactly one scoped override slot in the main process, so
@@ -54,18 +42,14 @@ export class ElectronStreamHeadersService {
     private currentOwner: object | null = null;
     /** The stream URL it is scoped to. */
     private currentScopeUrl: string | null = null;
-    /** The last playback had no header to set; unknown before the first one. */
-    private slotIsEmpty = false;
 
     /**
      * Configures the scoped override for this playback. Resolves `true` when
      * this apply is still the newest one at the time the main process
      * acknowledged it — callers must only hand the source to a player on
      * `true`, so the first media request already carries the headers. Returns
-     * null when there is nothing to wait for, and the source applies
-     * synchronously: no Electron bridge (PWA), or no header for this playback
-     * and none left by the one before (5-DIRECT-F5: each channel waited for
-     * that answer, then for one more render). `owner`: the player itself, the
+     * null when there is no Electron bridge (PWA), where sources apply
+     * synchronously and no override exists. `owner`: the player itself, the
      * one `clear()` answers to.
      */
     apply(
@@ -80,14 +64,19 @@ export class ElectronStreamHeadersService {
         }
 
         const sequence = ++this.syncSequence;
-        const headers = requestHeaders(playback);
-        const { userAgent, referer, origin, cookie, authorization } = headers;
+        const userAgent =
+            playback.userAgent ??
+            getHeaderValue(playback.headers, 'User-Agent');
+        const referer =
+            playback.referer ?? getHeaderValue(playback.headers, 'Referer');
+        const origin =
+            playback.origin ?? getHeaderValue(playback.headers, 'Origin');
+        const cookie = getHeaderValue(playback.headers, 'Cookie');
+        const authorization = getHeaderValue(playback.headers, 'Authorization');
 
-        const wasEmpty = this.slotIsEmpty;
-        this.slotIsEmpty = !Object.values(headers).some(Boolean);
         this.currentOwner = owner;
         this.currentScopeUrl = playback.streamUrl;
-        const configured = window.electron
+        return window.electron
             .setUserAgent(
                 userAgent,
                 referer,
@@ -103,38 +92,6 @@ export class ElectronStreamHeadersService {
                 return true;
             })
             .then(() => sequence === this.syncSequence);
-        return wasEmpty && this.slotIsEmpty ? null : configured;
-    }
-
-    /**
-     * Before the first playback of the session, for a page that asks for its
-     * film ahead (`FilmAhead`): the slot is emptied, as `clear()` does it, and
-     * known to be. A playback that came meanwhile says itself what it holds.
-     */
-    prepare(): void {
-        if (
-            typeof window.electron?.setUserAgent !== 'function' ||
-            this.syncSequence > 0
-        ) {
-            return;
-        }
-
-        const sequence = ++this.syncSequence;
-        void window.electron
-            .setUserAgent(undefined, undefined, '')
-            .then(() => {
-                if (sequence === this.syncSequence) this.slotIsEmpty = true;
-            })
-            .catch(() => undefined);
-    }
-
-    /** No header to set for `playback`, none to take away: what `apply()` answers null to. */
-    needsNothing(playback: ResolvedPortalPlayback): boolean {
-        if (typeof window.electron?.setUserAgent !== 'function') return true;
-        return (
-            this.slotIsEmpty &&
-            !Object.values(requestHeaders(playback)).some(Boolean)
-        );
     }
 
     /**

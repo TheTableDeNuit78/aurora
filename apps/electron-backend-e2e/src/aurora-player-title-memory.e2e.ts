@@ -14,11 +14,9 @@ import {
 } from './electron-test-fixtures';
 import { fetchXtreamVodFixture } from './portal-mock-fixtures';
 import {
-    fulfillRange,
     routePlayableStreams,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
-import { makeFilmWithBars } from './sound-film.fixture';
 
 // ---------------------------------------------------------------------------
 // Idea 35 (CHOISIES.md:165-168; Hugo, 22 Nov 2026 at 14:56, C105, then 15:09
@@ -36,38 +34,6 @@ const playbackRate = (page: Page) =>
         .locator('app-web-player-view video')
         .first()
         .evaluate((video: HTMLVideoElement) => video.playbackRate);
-
-/** The share of the film cut above, and below: « 5.56% », or nothing. */
-const cutAbove = (page: Page) =>
-    page
-        .locator('app-web-player-view video')
-        .first()
-        .evaluate((video: HTMLVideoElement) =>
-            video.style.getPropertyValue('--picture-cut')
-        );
-
-/**
- * Idea 3 (Hugo, 22 Dec 2026 at 17:40): « Enlarged » cuts the bars this film
- * has, read in the image it shows then. One that does not tell (7 of this
- * film's 600) leaves the cut of the widest film (12.81 %): one more round of
- * the button measures again.
- */
-async function enlarge(page: Page, picture: string): Promise<string> {
-    const player = page.locator('app-web-player-view');
-    const format = page.getByTestId('player-controls-picture-format');
-    await expect(async () => {
-        await player.hover();
-        await format.click({ timeout: 2_000 });
-        await expect(format).toHaveAccessibleName('Picture format: Enlarged', {
-            timeout: 1_000,
-        });
-        await player.screenshot({ path: picture });
-        const cut = Number.parseFloat(await cutAbove(page));
-        expect(cut).toBeGreaterThan(5);
-        expect(cut).toBeLessThan(7);
-    }).toPass({ timeout: 30_000 });
-    return cutAbove(page);
-}
 
 async function playMovie(page: Page, index: number): Promise<void> {
     const card = page.locator('.category-content-layout mat-card').nth(index);
@@ -115,10 +81,10 @@ async function closeSettings(page: Page): Promise<void> {
 }
 
 test.describe('Aurora: the player remembers its choices per title (idea 35)', () => {
-    test('a speed and an enlarged picture chosen for a film come back with that film, and only with it', async ({
+    test('a speed chosen for a film comes back with that film, and only with it', async ({
         dataDir,
         request,
-    }, testInfo) => {
+    }) => {
         test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
         const vodFixture = await fetchXtreamVodFixture(request, {
@@ -128,12 +94,6 @@ test.describe('Aurora: the player remembers its choices per title (idea 35)', ()
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         await routePlayableStreams(page);
-        // Each film has black bars drawn in its picture.
-        const film = makeFilmWithBars();
-        await page.route(
-            (url) => url.pathname.startsWith('/movie/'),
-            (route) => fulfillRange(route, film, 'video/webm')
-        );
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             await addXtreamPortal(page, { name: 'Title Memory Source' });
@@ -141,7 +101,7 @@ test.describe('Aurora: the player remembers its choices per title (idea 35)', ()
             await openWorkspaceSection(page, 'Movies');
             await clickCategoryByNameExact(page, vodFixture.categoryName);
 
-            // The first film, at 1.5×, its black bars cut.
+            // The first film, at 1.5×.
             await playMovie(page, 0);
             expect(await playbackRate(page)).toBe(1);
             await (
@@ -151,28 +111,18 @@ test.describe('Aurora: the player remembers its choices per title (idea 35)', ()
                 .click();
             await expect.poll(() => playbackRate(page)).toBe(1.5);
             await closeSettings(page);
-            await page.locator('app-web-player-view').screenshot({
-                path: testInfo.outputPath('entiere.png'),
-            });
-            const cut = await enlarge(
-                page,
-                testInfo.outputPath('agrandie.png')
-            );
             await leaveMovie(page);
 
-            // Another film keeps its own speed, and its whole picture.
+            // Another film keeps its own speed.
             await playMovie(page, 1);
             await expect.poll(() => playbackRate(page)).toBe(1);
-            expect(await cutAbove(page)).toBe('');
             await leaveMovie(page);
 
-            // The first one again: back at 1.5×, its menu says so, and
-            // the same cut, not measured again.
+            // The first one again: back at 1.5×, its menu says so.
             await playMovie(page, 0);
             await expect
                 .poll(() => playbackRate(page), { timeout: 15_000 })
                 .toBe(1.5);
-            expect(await cutAbove(page)).toBe(cut);
             await expect(
                 (await speedButtons(page)).filter({ hasText: '1.5×' })
             ).toHaveAttribute('aria-checked', 'true');
@@ -184,10 +134,7 @@ test.describe('Aurora: the player remembers its choices per title (idea 35)', ()
                 MEMORY_KEY
             );
             expect(Object.values(memory)).toEqual([
-                expect.objectContaining({
-                    speed: 1.5,
-                    aspect: expect.stringMatching(/^zoom:[56]\.\d\d:0\.00$/),
-                }),
+                expect.objectContaining({ speed: 1.5 }),
             ]);
         } finally {
             await closeElectronApp(app);

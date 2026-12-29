@@ -336,7 +336,7 @@ The benchmark attributes these non-additive intervals:
 | `playlistSerializationMs`          | database-worker playlist JSON serialization                                                            |
 | `sqliteWriteMs`                    | SQLite upsert, including its autocommit                                                                |
 | `sqliteReadMs`                     | SQLite read of the newly persisted playlist                                                            |
-| `playlistDeserializationMs`        | database-worker decoding of the playlist: about 0, the page decodes the row it gets as stored          |
+| `playlistDeserializationMs`        | database-worker `parseAppPlaylist`, including playlist JSON parsing                                    |
 | `databaseWorkerToMainCloneProxyMs` | sum of the upsert and GET worker-response-post-to-main-response legs                                   |
 | `storePublishChannelsMs`           | renderer channel publication                                                                           |
 | `angularRenderingMs`               | publication end to the terminal two-frame paint proof                                                  |

@@ -12,13 +12,7 @@ import {
     type DownloadLstat,
     isAvailableDownloadFile,
 } from './download-file-availability';
-import {
-    askDisk,
-    askDiskOfDownload,
-    filesOfDownload,
-} from './download-disk-asleep';
 import { removePartialDownloadFile } from './download-file-path';
-import { isPartialClaimed } from './download-path-claimed';
 import {
     broadcastDownloadUpdate,
     isDownloadCommitting,
@@ -63,7 +57,6 @@ export async function removeDownloadRequest(downloadId: number) {
             };
         console.log('[Downloads] Remove download:', downloadId);
         const db = await getDatabase();
-        await askDiskOfDownload(db, downloadId);
         const rows = await db
             .select({
                 filePath: schema.downloads.filePath,
@@ -80,11 +73,6 @@ export async function removeDownloadRequest(downloadId: number) {
                       downloadId
                   )
                 : undefined;
-        // Its film erased, its name was free: the `.part` may be another's.
-        const pieceOfAnother =
-            !!row?.filePath &&
-            row.contentType !== 'catchup' &&
-            (await isPartialClaimed(row.filePath, [downloadId]));
         if (
             isDownloadCommitting(downloadId) ||
             (row?.contentType === 'catchup' && hasRuntimeDownload(downloadId))
@@ -118,8 +106,7 @@ export async function removeDownloadRequest(downloadId: number) {
                         row.status !== 'completed' &&
                             verifiedArchiveSize(row.filePath, proof) === null
                     );
-                else if (!pieceOfAnother)
-                    removePartialDownloadFile(row.filePath);
+                else removePartialDownloadFile(row.filePath);
             } catch (cleanupError) {
                 // Keep the row (and its runtime entry) so the .part is never
                 // orphaned, but answer with a structured failure the UI can
@@ -155,27 +142,6 @@ export async function removeDownloadRequest(downloadId: number) {
     }
 }
 
-/**
- * Among the films that leave, those whose name a download that stays has taken:
- * the `.part` is that one's. Between two that leave, it goes with them. A TV
- * archive's journal already says whose piece it is.
- */
-async function readPiecesOfOthers(
-    leaving: readonly {
-        contentType: string;
-        filePath: string | null;
-        id: number;
-    }[]
-): Promise<ReadonlySet<number>> {
-    const films = leaving.filter((row) => row.contentType !== 'catchup');
-    const filmIds = films.map((row) => row.id);
-    const found = new Set<number>();
-    for (const { filePath, id } of films)
-        if (filePath && (await isPartialClaimed(filePath, filmIds)))
-            found.add(id);
-    return found;
-}
-
 export async function clearCompletedDownloadsRequest(playlistId?: string) {
     try {
         const db = await getDatabase();
@@ -187,11 +153,6 @@ export async function clearCompletedDownloadsRequest(playlistId?: string) {
         const terminalFilter = playlistId
             ? and(eq(schema.downloads.playlistId, playlistId), terminalStatus)
             : terminalStatus;
-        const files = await db
-            .select({ filePath: schema.downloads.filePath })
-            .from(schema.downloads)
-            .where(terminalFilter);
-        await askDisk(files.flatMap((row) => filesOfDownload(row.filePath)));
         const rows = await db
             .select({
                 id: schema.downloads.id,
@@ -209,13 +170,10 @@ export async function clearCompletedDownloadsRequest(playlistId?: string) {
         );
         const downloadIdsToDelete: number[] = [];
         let recoveryPath: string | undefined;
-        // « Effacer les échoués » (C214 a): a file on the disk stays.
-        const leaving = rows.filter(
-            (row) => !hasRuntimeDownload(row.id) && !isFinishedFileOnDisk(row)
-        );
-        const piecesOfOthers = await readPiecesOfOthers(leaving);
-        for (const row of leaving) {
+        for (const row of rows) {
             if (hasRuntimeDownload(row.id)) continue;
+            // « Effacer les échoués » (C214 a): a file on the disk stays.
+            if (isFinishedFileOnDisk(row)) continue;
             if (row.filePath && removablePartialStatuses.has(row.status)) {
                 try {
                     if (row.contentType === 'catchup')
@@ -239,8 +197,7 @@ export async function clearCompletedDownloadsRequest(playlistId?: string) {
                                     proofs.get(row.id)
                                 ) === null
                         );
-                    else if (!piecesOfOthers.has(row.id))
-                        removePartialDownloadFile(row.filePath);
+                    else removePartialDownloadFile(row.filePath);
                 } catch (error) {
                     if (error instanceof ArchiveRecoveryRequiredError)
                         recoveryPath ??= error.recoveryPath;

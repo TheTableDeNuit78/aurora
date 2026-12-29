@@ -182,10 +182,10 @@ export function jumpVideoTowardLive(
  */
 export const LIVE_HELD_MARGIN_SECONDS = 15;
 
-/** The unbroken stretch held around the picture. */
-export function readHeldRange(
+/** Idea 43: the unbroken stretch of a live channel held around the picture. */
+export function readLiveHeld(
     video: HTMLVideoElement | null
-): { start: number; end: number } | null {
+): PlayerLiveHeld | null {
     try {
         const ranges = video?.buffered;
         const place = video?.currentTime ?? NaN;
@@ -193,31 +193,22 @@ export function readHeldRange(
             const start = ranges?.start(at) ?? NaN;
             const end = ranges?.end(at) ?? NaN;
             if (start <= place && place <= end) {
-                return { start, end };
+                return {
+                    behindSeconds: Math.max(
+                        0,
+                        place - start - LIVE_HELD_MARGIN_SECONDS
+                    ),
+                    aheadSeconds: Math.max(
+                        0,
+                        end - place - LIVE_EDGE_MARGIN_SECONDS
+                    ),
+                };
             }
         }
     } catch {
         // The source is changing: nothing is held.
     }
     return null;
-}
-
-/** Idea 43: what of it a live channel can go back or ahead in. */
-export function readLiveHeld(
-    video: HTMLVideoElement | null
-): PlayerLiveHeld | null {
-    const held = readHeldRange(video);
-    if (!video || !held) {
-        return null;
-    }
-    const place = video.currentTime;
-    return {
-        behindSeconds: Math.max(
-            0,
-            place - held.start - LIVE_HELD_MARGIN_SECONDS
-        ),
-        aheadSeconds: Math.max(0, held.end - place - LIVE_EDGE_MARGIN_SECONDS),
-    };
 }
 
 /** ±10 s on a live channel, never out of what is held. */

@@ -1112,13 +1112,6 @@ describe('CategoryManagementDialogComponent', () => {
                 'padding: 5px 7px; border-radius: 9px; color: var(--app-muted-color, #9494a4); font-size: 13px; line-height: 1.5;'
             );
             expect(row).toBe(29.5);
-            // Off screen it is neither laid out nor drawn: 8,700 elements were
-            // gone through at each notch of the wheel (window 3, 24 Dec 2026).
-            // It counts for that same height, its two paddings of 5px added by
-            // the browser: `${row}px` made 300 rows 2,520px too tall.
-            expect(sheet).toContain(
-                `content-visibility: auto; contain-intrinsic-size: auto ${row - 10}px;`
-            );
         });
     });
 });

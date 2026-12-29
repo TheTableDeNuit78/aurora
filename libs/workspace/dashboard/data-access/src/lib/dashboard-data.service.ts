@@ -468,22 +468,6 @@ export class DashboardDataService {
         )
     );
 
-    /**
-     * The films and series watched, those « Vider » took off the Home page
-     * included, here or on the phone: the history still has them, and they
-     * go on seeding « Parce que tu as regardé… » (Hugo, 18 Nov 2026 at
-     * 02:23: « les trucs dans reprendre ne doit pas faire disparaitre la
-     * 4eme categorie »).
-     */
-    readonly watchedVodItems = computed<GlobalRecentItem[]>(() =>
-        withoutForeignLanguageTitles(
-            this.allGlobalRecentItems(),
-            this.frenchContentOnly(),
-            (item) => item.title,
-            this.isHeardFrench
-        ).filter((item) => item.type === 'movie' || item.type === 'series')
-    );
-
     readonly globalRecentLiveItems = computed<GlobalRecentItem[]>(() =>
         this.globalRecentItems().filter((item) => item.type === 'live')
     );

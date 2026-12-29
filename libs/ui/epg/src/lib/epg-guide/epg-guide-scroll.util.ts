@@ -1,6 +1,3 @@
-import type { ListRange } from '@angular/cdk/collections';
-import type { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
-
 /**
  * Pure scroll geometry for the guide viewport, extracted from the shell so the
  * component stays small and the maths can be unit-tested without a DOM.
@@ -85,73 +82,21 @@ export function guideRowNeedsReveal(
 
 /**
  * Target scrollLeft that brings a block into the lane, or `null` when it is
- * already fully visible — or on air there, begun before the lane: its words are
- * held at the edge, and going back to its start would take now off the screen
- * (a film begun an hour ago, at 1 h; 5-GUIDE-FLECHE-DROITE-MINUIT-F2).
+ * already fully visible.
  */
 export function guideBlockRevealScrollLeft(
-    block: {
-        readonly leftPx: number;
-        readonly widthPx: number;
-        /** How far into it now is, 0–100; 0 when it is not on air. */
-        readonly nowFillPercent?: number;
-    },
+    block: { readonly leftPx: number; readonly widthPx: number },
     scrollLeft: number,
     clientWidth: number,
     channelColumnPx: number
 ): number | null {
     const visibleWidth = Math.max(0, clientWidth - channelColumnPx);
-    const visibleEnd = scrollLeft + visibleWidth;
     const fitsLeft = block.leftPx >= scrollLeft;
-    const fitsRight = block.leftPx + block.widthPx <= visibleEnd;
-    const nowPx =
-        block.leftPx + (block.widthPx * (block.nowFillPercent ?? 0)) / 100;
-    const nowHeld = !fitsLeft && nowPx >= scrollLeft && nowPx <= visibleEnd;
-    if ((fitsLeft && fitsRight) || nowHeld) {
+    const fitsRight = block.leftPx + block.widthPx <= scrollLeft + visibleWidth;
+    if (fitsLeft && fitsRight) {
         return null;
     }
     return Math.max(0, block.leftPx - REVEAL_PADDING_PX);
-}
-
-/** The offset nearest to `wanted`, and the rows on screen there. */
-export function guideListAt(
-    list: { rows(): readonly unknown[]; rowHeightPx(): number },
-    wanted: number,
-    clientHeight: number
-): { top: number; range: ListRange } {
-    const rowHeight = list.rowHeightPx();
-    const count = list.rows().length;
-    const top = Math.max(0, Math.min(wanted, count * rowHeight - clientHeight));
-    const start = Math.floor(top / rowHeight);
-    const end = Math.min(count, Math.ceil((top + clientHeight) / rowHeight));
-    return { top, range: { start, end } };
-}
-
-/**
- * The rows drawn or buffered, those on screen ahead of the hidden ones above
- * them: a source that reads one channel at a time (Xtream's) fills what is
- * looked at first. `first`: the topmost row on screen.
- */
-export function guideRowsOnScreenFirst<T>(
-    rows: readonly T[],
-    { start, end }: ListRange,
-    first: number
-): readonly T[] {
-    const asked = rows.slice(start, end);
-    const above = first - start;
-    // Nothing above them, or none of them asked: the order is right.
-    if (above <= 0 || above >= asked.length) return asked;
-    return [...asked.slice(above), ...asked.slice(0, above)];
-}
-
-/** Draws these rows and no other, at their place in the list. */
-export function drawGuideRows(
-    viewport: CdkVirtualScrollViewport,
-    range: ListRange,
-    rowHeightPx: number
-): void {
-    viewport.setRenderedRange(range);
-    viewport.setRenderedContentOffset(range.start * rowHeightPx);
 }
 
 /** A scroll target; an omitted `top` leaves the vertical offset alone. */

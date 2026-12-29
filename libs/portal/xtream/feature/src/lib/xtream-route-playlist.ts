@@ -87,35 +87,21 @@ export function hasPlaylistConnectionChanges(
     );
 }
 
-/**
- * An update gives its day to the open account first, and the list of accounts
- * follows seconds later (`tellOpenCatalogs`, then the runtime's dispatch). A
- * list still behind says nothing new: emptying the account for it, and again
- * once it followed, took the detail of the sheet just opened
- * (DEFAUT-FICHE-CHARGE-SANS-FIN).
- */
-function listsNewerUpdate(
-    routePlaylist: XtreamPlaylistData | null,
-    currentPlaylist: XtreamPlaylistData | null
-): boolean {
-    const listed = routePlaylist?.updateDate ?? null;
-    const open = currentPlaylist?.updateDate ?? null;
-    if (listed === null || listed === open) return false;
-    return open === null || !(listed < open);
-}
-
 export function shouldBootstrapXtreamPlaylist(
     playlistId: string | null,
     routePlaylist: XtreamPlaylistData | null,
     storePlaylistId: string | null,
     currentPlaylist: XtreamPlaylistData | null
 ): boolean {
+    const currentPlaylistUpdateDate = currentPlaylist?.updateDate ?? null;
+    const routePlaylistUpdateDate = routePlaylist?.updateDate ?? null;
+
     return Boolean(
         playlistId &&
         routePlaylist &&
         (storePlaylistId !== playlistId ||
             currentPlaylist?.id !== playlistId ||
-            listsNewerUpdate(routePlaylist, currentPlaylist) ||
+            currentPlaylistUpdateDate !== routePlaylistUpdateDate ||
             hasPlaylistConnectionChanges(currentPlaylist, routePlaylist))
     );
 }

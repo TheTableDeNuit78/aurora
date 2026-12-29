@@ -1,6 +1,5 @@
 import { Route } from '@angular/router';
 import { PORTAL_CATALOG_DETAIL_COMPONENT } from '@iptvnator/portal/shared/util';
-import { WORKSPACE_KEEP_SCROLL_ON_BACK } from '@iptvnator/shared/interfaces';
 import { StalkerCatalogDetailComponent } from './stalker-catalog-detail/stalker-catalog-detail.component';
 import { provideStalkerCatalogFacade } from './stalker-catalog-facade.service';
 import { provideStalkerWorkspaceRouteSession } from './stalker-workspace-route-session.service';
@@ -144,7 +143,6 @@ export function createStalkerRoutes(): Route[] {
                 },
                 {
                     path: 'downloads',
-                    data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                     loadComponent: loadDownloadsComponent,
                 },
             ],

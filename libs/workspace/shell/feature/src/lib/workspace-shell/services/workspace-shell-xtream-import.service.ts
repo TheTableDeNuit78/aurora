@@ -14,7 +14,6 @@ import { PlaylistActions } from '@iptvnator/m3u-state';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
-    OpenPlayerService,
     RuntimeCapabilitiesService,
     injectTranslationTick,
 } from '@iptvnator/services';
@@ -43,7 +42,6 @@ export class WorkspaceShellXtreamImportService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly translate = inject(TranslateService);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
-    private readonly openPlayer = inject(OpenPlayerService);
 
     private readonly languageTick = injectTranslationTick();
 
@@ -292,18 +290,8 @@ export class WorkspaceShellXtreamImportService {
                 ((isJustAdded || this.xtreamStore.isFirstImport()) &&
                     this.isShownPageWaiting());
             const isOver = !this.isBarWorking() && !this.isRingDue();
-            const isPlayerOpen = this.openPlayer.isOpen();
             untracked(() => {
                 const state = this.auroraScreenState();
-                // Never over a player, whole or small: opening one is
-                // « Continuer sans attendre » for this work.
-                if (
-                    isPlayerOpen &&
-                    !asked &&
-                    (providerWait || state !== 'hidden')
-                ) {
-                    this.auroraDismissed.set(true);
-                }
                 if (providerWait) {
                     if (state === 'hidden' && due && mayCover) {
                         this.auroraLoadingShownAt.set(

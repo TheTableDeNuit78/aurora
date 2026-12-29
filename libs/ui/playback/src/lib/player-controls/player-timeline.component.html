@@ -4,11 +4,9 @@
 <!-- 3R-DIRECT-COMPTEUR-TEMPS: on a live channel the position only counts the
      time watched since the click; the old player showed none there. -->
 @if (!isLive()) {
-    <span
-        class="player-controls__time player-controls__time--current"
-        [attr.data-widest]="widest()"
-        >{{ position }}</span
-    >
+    <span class="player-controls__time player-controls__time--current">{{
+        position
+    }}</span>
 } @else if (onAir) {
     <span
         class="player-controls__time player-controls__time--current"
@@ -193,19 +191,15 @@
 @if (canSeek() && remaining(); as remaining) {
     <span
         class="player-controls__time player-controls__time--end"
-        [attr.data-widest]="'−' + widest()"
         data-test-id="player-controls-remaining-time"
         >{{ remaining }}</span
     >
-    @if (!isLive()) {
-        <!-- Dragged to the very end, nothing is left: its place stays. -->
+    @if (endsAt(); as endsAt) {
         <span
             class="player-controls__time player-controls__time--ends-at"
-            [class.player-controls__time--unseen]="!endsAt()"
             data-test-id="player-controls-ends-at"
             >{{
-                'EMBEDDED_MPV.PLAYER.ENDS_AT'
-                    | translate: { time: endsAt() ?? anyClock() }
+                'EMBEDDED_MPV.PLAYER.ENDS_AT' | translate: { time: endsAt }
             }}</span
         >
     }

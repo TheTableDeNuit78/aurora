@@ -4,7 +4,6 @@
 // légers, se découpent trop vite pour que la lenteur se voie revenir.
 //   node defile-serveur.cjs --flux   fabrique les morceaux une fois (environ 125 Mo, dans .aurora/gestes-lecteur/defile)
 //   node defile-serveur.cjs <port>   sert ; « prêt » quand il écoute
-//   … <port> --sans-programme        aucune chaîne n'a de programme, et il compte ce qu'on lui en demande (measure-programmes.cjs, la 2)
 // Jamais une adresse écrite dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
 'use strict';
 const fs = require('node:fs');
@@ -51,14 +50,8 @@ function demande(chemin) {
     return m[1] ? { liste: m[1] } : { morceau: path.join(FLUX, m[2]) };
 }
 
-function servir(port, sansProgramme = false) {
+function servir(port) {
     const etat = { listes: 0, morceaux: 0, pannes: 0, inconnus: 0 };
-    if (sansProgramme) etat.programmes = 0;
-    const emissions = (...quoi) => {
-        if (!sansProgramme) return programme(...quoi);
-        etat.programmes++;
-        return [];
-    };
     const chaines = new Map();
     const serveur = http.createServer((q, r) => {
         const u = new URL(q.url, 'http://127.0.0.1');
@@ -82,14 +75,14 @@ function servir(port, sansProgramme = false) {
             const chaine = u.searchParams.get('stream_id');
             if (action === 'get_short_epg')
                 return json(200, {
-                    epg_listings: emissions(
+                    epg_listings: programme(
                         chaine,
                         0,
                         Number(u.searchParams.get('limit')) || 4
                     ),
                 });
             if (action === 'get_simple_data_table')
-                return json(200, { epg_listings: emissions(chaine, -72, 48) });
+                return json(200, { epg_listings: programme(chaine, -72, 48) });
             const o = repondre(action, u.searchParams.get('vod_id'), 'mp4');
             if (!o) etat.pannes++;
             return o ? json(200, o) : json(503, {});
@@ -181,15 +174,13 @@ function fabriquer() {
 module.exports = { FLUX, MORCEAUX, SECONDES, listeDe, demande, servir };
 
 if (require.main === module) {
-    const [quoi, option] = process.argv.slice(2);
+    const [quoi] = process.argv.slice(2);
     if (quoi === '--flux') fabriquer();
     else if (!/^\d+$/.test(quoi ?? '')) {
-        console.error(
-            'usage : node defile-serveur.cjs --flux | <port> [--sans-programme]'
-        );
+        console.error('usage : node defile-serveur.cjs --flux | <port>');
         process.exit(2);
     } else
-        servir(Number(quoi), option === '--sans-programme').then(
+        servir(Number(quoi)).then(
             () => console.log('prêt'),
             (e) => {
                 console.error(`le port ${quoi} ne s'ouvre pas : ${e.code}`);

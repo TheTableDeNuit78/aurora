@@ -28,9 +28,10 @@ import {
  * for a whole 5,000-row commit would exceed it.
  */
 export const INSERT_ROWS_PER_STATEMENT = 100;
-const insertStatementsPerTransaction = (
-    rows = CONTENT_ROWS_PER_TRANSACTION
-): number => Math.max(1, Math.floor(rows / INSERT_ROWS_PER_STATEMENT));
+const INSERT_STATEMENTS_PER_TRANSACTION = Math.max(
+    1,
+    Math.floor(CONTENT_ROWS_PER_TRANSACTION / INSERT_ROWS_PER_STATEMENT)
+);
 
 export type XtreamContentValue = {
     categoryId: number;
@@ -193,7 +194,7 @@ export async function writeXtreamContentValues(
     // 100 rows is the expensive part of a large import.
     for (const statements of chunkValues(
         chunkValues(values, INSERT_ROWS_PER_STATEMENT),
-        insertStatementsPerTransaction(control?.rowsPerTransaction)
+        INSERT_STATEMENTS_PER_TRANSACTION
     )) {
         await checkpointOperation(control);
         await db.transaction((tx) => {

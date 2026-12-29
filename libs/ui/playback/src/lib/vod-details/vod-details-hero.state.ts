@@ -85,10 +85,6 @@ export function createVodDetailsHeroState(deps: VodDetailsHeroStateDeps) {
         }),
         /** The old sheet's « ★ 7.4 » chip: one decimal, none for a zero. */
         ratingChip: computed(() => ratingChipLabel(deps.meta().ratingImdb)),
-        /** Kinopoisk's own, written as the « ★ » is: never « 7.455 ». */
-        kinopoiskRating: computed(() =>
-            ratingChipLabel(deps.meta().ratingKinopoisk)
-        ),
         durationSeconds,
         durationLabel,
         genreChips: computed(() => {

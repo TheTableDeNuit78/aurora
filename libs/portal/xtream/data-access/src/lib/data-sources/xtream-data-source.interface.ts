@@ -21,7 +21,6 @@ import {
     StreamType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
-import type { XtreamSheetIdentity } from '../xtream-content-metadata.util';
 
 // Re-export for backward compatibility
 export type { PlaybackPositionData };
@@ -50,7 +49,7 @@ export interface TypedXtreamCollectionRef {
      * metadata patch: a cold PWA Favorite save applies it as its backfill
      * would (3R-E2E-XTREAM-FAVORITES-RESTORE-INSTABLE-F4).
      */
-    readonly identity?: Readonly<XtreamSheetIdentity>;
+    readonly identity?: Readonly<ContentMetadataPatch>;
 }
 export type XtreamCollectionRef = number | TypedXtreamCollectionRef;
 
@@ -345,13 +344,6 @@ export interface IXtreamDataSource {
     ): Promise<boolean>;
 
     /**
-     * « Réessayer »: the lists of a type this session looked for and did not
-     * find — on the PC, or on this phone — are looked for again. Those it has
-     * stay. Only the phone's data source remembers that it found none.
-     */
-    forgetMissingLists?(playlistId: string): void;
-
-    /**
      * Get content/streams for a playlist and type
      * @param onProgress - Optional callback for import progress (count)
      * @param onTotal - Optional callback for total items to import
@@ -379,22 +371,6 @@ export interface IXtreamDataSource {
         playlistId: string,
         type: StreamType
     ): Promise<XtreamContentItem[]>;
-
-    /**
-     * 5-FILMS-F3: reads a type's saved lists now, for the next
-     * `getCachedCategories` and `getCachedContent` to give without a wait.
-     * Only where a read costs one (the PC's database).
-     */
-    readAhead?(playlistId: string, type: StreamType): Promise<void>;
-
-    /**
-     * The pointer reaches a page's tab: whether the lists read ahead are
-     * still true is asked now, its click then waits for no answer.
-     */
-    askAhead?(): Promise<void>;
-
-    /** Whether the lists given on that answer are true now. */
-    aheadStillTrue?(): Promise<boolean>;
 
     // =========================================================================
     // Search Operations

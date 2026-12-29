@@ -5,7 +5,7 @@
         [headingId]="headingId()"
         data-test-id="detail-cast-crew"
     >
-        @for (entry of built(); track entry.key) {
+        @for (entry of entries(); track entry.key) {
             <div
                 class="person"
                 [class.person--clickable]="isClickable(entry)"

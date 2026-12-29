@@ -85,7 +85,8 @@ type PhoneAccount = PlaybackPauseAccount & AccountPlanTarget;
  *
  * IDEE-160 (« Une longue pause rend ta place », his choice of 22 Dec 2026):
  * a film asleep in a long pause has closed its connection. What this service
- * paused for it goes on; it pauses again once he plays the film.
+ * paused for it goes on, each download asking for the place first; it pauses
+ * again once he plays the film.
  */
 @Injectable({ providedIn: 'root' })
 export class PlaybackDownloadPauseService {

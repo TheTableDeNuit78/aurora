@@ -179,25 +179,15 @@ export function pairXtreamRows(kept: KeptRow[], values: XtreamContentValue[]) {
 /**
  * The daily update of one content type of one Xtream account (R5). Nothing is
  * written when a guard says no: an empty list (as idea 31 for M3U), a catalog
- * whose import failed, stopped or still runs, or a list that keeps less than
+ * whose import failed, stopped or still runs, or whose import completed with
+ * no row (only an import fills those), or a list that keeps less than
  * `XTREAM_SYNC_MIN_KEPT_SHARE` of the rows. Each step can run again: an
  * update cut in the middle finishes on the next one. A catalog never imported
  * and empty is imported whole (`importXtreamCatalogFirst`).
  *
- * A catalog can be completed and hold no title: the provider's list was empty
- * that day, or a deletion of the account stopped once its titles were gone.
- * The update fills it as soon as the provider lists titles: left alone,
- * « Rafraîchir » said « est à jour » over an empty page (Hugo, 28 Dec 2026:
- * « voir sil marche vraiment sur pc sans qu'il me dit oui »). Empty on both
- * sides, it is up to date.
- *
  * `acceptShrunk` (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »): Hugo clicked
  * « Appliquer quand même » in the refusal of « Rafraîchir »; the short list
  * applies. Only that guard is lifted: an empty list still changes nothing.
- *
- * `apart` (5-ACTUALISER-CATALOGUE-A-PART-F3): run beside the app's worker, in
- * one of its own. A first import never is: its single transaction would keep
- * a star or a position waiting past SQLite's patience.
  */
 export async function syncXtreamCatalog(
     db: AppDatabase,
@@ -206,7 +196,7 @@ export async function syncXtreamCatalog(
     categories: XtreamCategoryInput[],
     streams: Array<Record<string, unknown>>,
     control?: OperationControl,
-    options: { readonly acceptShrunk?: boolean; readonly apart?: boolean } = {}
+    options: { readonly acceptShrunk?: boolean } = {}
 ): Promise<XtreamCatalogSyncResult> {
     const dbType = type === 'movie' ? 'movies' : type;
     const status = await getAppState(
@@ -252,8 +242,6 @@ export async function syncXtreamCatalog(
         isNeverImportedStatus(status) &&
         (kept.length === 0 || !(await hasCatalogTitles(db, playlistId, type)))
     ) {
-        // Emptied since `canSyncCatalogApart`: the next update imports it.
-        if (options.apart) return emptyResult('not-imported');
         const written = await importXtreamCatalogFirst(
             db,
             playlistId,
@@ -266,7 +254,8 @@ export async function syncXtreamCatalog(
             ? { ...emptyResult(), ...written }
             : emptyResult('not-imported');
     }
-    if (kept.length === 0 && streams?.length === 0) return emptyResult();
+    if (keptCategories.length === 0 || kept.length === 0)
+        return emptyResult('not-imported');
 
     // In the provider's order; a category listed twice counts once, the first.
     const incomingCategories = new Map<
@@ -423,10 +412,7 @@ export async function syncXtreamCatalog(
         return patch ? [{ id: row.id, patch }] : [];
     });
     const writePatch = contentPatchWriter(db);
-    for (const chunk of chunkValues(
-        patches,
-        control?.rowsPerTransaction ?? CONTENT_ROWS_PER_TRANSACTION
-    )) {
+    for (const chunk of chunkValues(patches, CONTENT_ROWS_PER_TRANSACTION)) {
         await checkpointOperation(control);
         db.transaction(() => {
             for (const { id, patch } of chunk) writePatch(id, patch);

@@ -9,7 +9,6 @@ import {
 } from '@iptvnator/shared/database';
 import { DATABASE_CHECK_RUNNING } from '@iptvnator/shared/interfaces/ipc-commands';
 import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
-import { whenGameOver } from './game/game-mode';
 import { nativeStrings, type NativeStrings } from './native-strings';
 
 /**
@@ -146,8 +145,7 @@ export async function runWeeklyDatabaseCheck(now = Date.now()): Promise<void> {
 
 export function scheduleWeeklyDatabaseCheck(): void {
     setTimeout(
-        // Idea 148: a base read whole, never during a game.
-        () => void whenGameOver().then(() => runWeeklyDatabaseCheck()),
+        () => void runWeeklyDatabaseCheck(),
         WEEKLY_CHECK_DELAY_MS
     ).unref?.();
 }

@@ -14,7 +14,6 @@ import {
     injectTranslationTick,
     type DownloadItem,
 } from '@iptvnator/services';
-import { injectEntryNote } from '@iptvnator/portal/shared/util';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { DownloadItemAction } from '../download-actions';
 import { DownloadLibraryComponent } from '../download-library.component';
@@ -112,13 +111,6 @@ export function filterLibraryKind(
         : entities.filter((entity) => libraryGroupOf(entity) === kind);
 }
 
-/** What « Sur le disque » was left on. */
-interface DiskLeftOn {
-    query: string;
-    kind: LibraryKindFilter;
-    view: LibraryView;
-}
-
 /**
  * The « Sur le disque » tab of Téléchargements (C205 b, C215 a, Hugo, 29 Nov
  * 2026 at 20:48: « c'est la bibliothèque qu'on supprime […] garder les options
@@ -159,18 +151,8 @@ export class DownloadDiskTabComponent {
     readonly canRelocate = input(false);
     readonly relocateMany = output<readonly DownloadItem[]>();
 
-    /**
-     * What the page was left on, with its history entry: a Back from a sheet
-     * finds the same titles, so the shell its place among them
-     * (DEFAUT-FAVORIS-HISTORIQUE-TELECHARGEMENTS-PLACE). A new visit opens on
-     * « Tout », nothing typed.
-     */
-    private readonly left: DiskLeftOn | undefined = injectEntryNote<DiskLeftOn>(
-        'downloadsDisk',
-        () => ({ query: this.query(), kind: this.kind(), view: this.view() })
-    ).read();
-    readonly query = signal(this.left?.query ?? '');
-    readonly kind = signal<LibraryKindFilter>(this.left?.kind ?? 'all');
+    readonly query = signal('');
+    readonly kind = signal<LibraryKindFilter>('all');
     /**
      * « Affiches » (IPTVnator's posters) or « Liste » (the mock-up's rows),
      * as chosen at the last visit: leaving the screen no longer brings the
@@ -178,7 +160,7 @@ export class DownloadDiskTabComponent {
      * or list (`catalog-view-options.ts`); a storage that refuses keeps the
      * choice for this page only.
      */
-    readonly view = signal<LibraryView>(this.left?.view ?? readLibraryView());
+    readonly view = signal<LibraryView>(readLibraryView());
 
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();

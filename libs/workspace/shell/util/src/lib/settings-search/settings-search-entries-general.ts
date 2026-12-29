@@ -77,27 +77,6 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         ],
     },
     {
-        // Idea 44: a channel's HD, FHD, 4K and HEVC on one line of Direct.
-        id: 'one-line-per-channel',
-        section: 'general',
-        labelKey: 'SETTINGS.ONE_LINE_PER_CHANNEL',
-        descriptionKey: 'SETTINGS.ONE_LINE_PER_CHANNEL_DESCRIPTION',
-        keywords: [
-            'channel',
-            'version',
-            'quality',
-            'duplicate',
-            'chaîne',
-            'qualité',
-            'doublon',
-            'HD',
-            'FHD',
-            '4K',
-            'HEVC',
-            'direct',
-        ],
-    },
-    {
         // C546 D: Stalker hidden where an account is added, until here.
         id: 'show-stalker-portals',
         section: 'general',
@@ -112,24 +91,6 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             'account',
             'compte',
         ],
-    },
-    {
-        // Idea 148.
-        id: 'wait-during-games',
-        section: 'general',
-        labelKey: 'SETTINGS.WAIT_DURING_GAMES',
-        descriptionKey: 'SETTINGS.WAIT_DURING_GAMES_DESCRIPTION',
-        keywords: [
-            'game',
-            'play',
-            'download',
-            'pause',
-            'jeu',
-            'partie',
-            'jouer',
-            'téléchargement',
-        ],
-        requires: ['wait-during-games'],
     },
     {
         id: 'portal-connectivity-guard',
@@ -155,9 +116,6 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             'masquer',
             'titres',
             'réafficher',
-            'chaîne',
-            'chaînes',
-            'channel',
         ],
     },
     {

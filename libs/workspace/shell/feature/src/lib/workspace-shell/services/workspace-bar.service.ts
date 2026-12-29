@@ -1,11 +1,4 @@
-import {
-    computed,
-    DestroyRef,
-    effect,
-    inject,
-    Injectable,
-    signal,
-} from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
@@ -24,7 +17,6 @@ import {
 } from '@iptvnator/services';
 import {
     keepStartupBar,
-    onceDrawn,
     WorkspaceScrollMemoryService,
 } from '@iptvnator/workspace/shell/util';
 import {
@@ -107,7 +99,6 @@ export class WorkspaceBarService {
     });
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => this.callOffOpening?.());
         // The next start draws this bar before the settings are read (C588 B,
         // `app-startup-status`); it leaves out what only « ⋯ » lists.
         effect(() =>
@@ -131,16 +122,6 @@ export class WorkspaceBarService {
             sourcesType: this.sourcesView.type(),
         });
     });
-
-    /**
-     * The tab just clicked, until its page is there: the bars light it at
-     * once. Its page takes up to 100 ms to build, in one go, and the tab lit
-     * with it, in the same frame: the click seemed unheard all that time
-     * (5-ONGLET-S-ALLUME-AU-CLIC-F1). For the eye alone: `aria-current` and
-     * the bar's own rules follow `activeTab`, the page really open.
-     */
-    readonly openingTab = signal<WorkspaceBarTabKey | null>(null);
-    private callOffOpening: (() => void) | null = null;
 
     /**
      * The "Back" pill under the bar: a page's own Back always; the generic
@@ -305,41 +286,9 @@ export class WorkspaceBarService {
             this.scrollMemory.toTop();
         }
 
-        this.lightThenGo(key, () =>
-            this.router.navigate([...tab.path], {
-                queryParams: tab.queryParams,
-            })
-        );
-    }
-
-    /**
-     * Lights the tab, lets that be drawn, then opens its page. The tab of the
-     * screen already open goes at once: nothing to light. The last click wins
-     * over one whose page has not started yet; a page that never comes (a
-     * refused leave, a failure) gives the light back to the one on show.
-     */
-    private lightThenGo(
-        key: WorkspaceBarTabKey,
-        go: () => Promise<boolean>
-    ): void {
-        this.callOffOpening?.();
-        this.callOffOpening = null;
-        if (this.activeTab() === key) {
-            this.openingTab.set(null);
-            void go();
-            return;
-        }
-        this.openingTab.set(key);
-        const callOff = onceDrawn(window, () => {
-            void go().finally(() => {
-                // Another tab clicked meanwhile has the light.
-                if (this.callOffOpening === callOff) {
-                    this.callOffOpening = null;
-                    this.openingTab.set(null);
-                }
-            });
+        void this.router.navigate([...tab.path], {
+            queryParams: tab.queryParams,
         });
-        this.callOffOpening = callOff;
     }
 
     /**
