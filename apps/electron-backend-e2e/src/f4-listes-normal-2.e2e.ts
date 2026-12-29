@@ -39,52 +39,43 @@ import {
 } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
-// Scrolling on GitHub's machines (window 4, 29 Dec 2026, C731), after the race
-// of the lists. « molette »: the wheel over Films, Series, New titles, Home and
-// the Direct (measure-listes.cjs); « defile »: Films scrolled while a channel
-// plays in the small player (measure-defile.cjs). A measure played once, never
-// committed.
+// The speed race of the lists on GitHub's machines (window 4, 29 Dec 2026,
+// C731), after window 1's race of the gestures: the PC's own probe,
+// tools/aurora-speed/measure-listes.cjs, untouched (Films, Series, Search: a
+// category, a sort, a filter, a sheet opened and left), on the real app opened
+// in turn with each side. A measure played once, never committed.
 //
-// These machines have no graphics card: the wait between two pictures says
-// nothing of the app there. The PC's probes, copied with counters beside them
-// (f4-compteurs.cjs), count the processor's work instead: the page's own thread
-// (« fil »), then the page's process and the drawing one together (« tout »).
+// The file's name says the mode and the machine. « voir »: one machine, the
+// app without its animations, the same slowed, then the app with them, to see
+// what the made-up profile lacks. « reduit », « normal »: three copies of one
+// build, C, the app; D, the same files; L, the app with 40 ms of work added to
+// every gesture. With f4-listes-avant.json beside it, A, the app before a
+// change the PC has already judged, takes the place of L. The judge:
+// juger.cjs, notes/.
 //
-// The file's name says the part, what is played and the machine. « voir »: one
-// machine, to see what it lacks. « reduit » (without the animations) and
-// « normal »: copies of one build, C, the app; D, the same files; L, work added
-// to the page at every scroll (« defile »: the channel cut on the page's own
-// thread); F, a blur over every card, work for the drawing. With
-// f4-defile-avant.json beside it, A, the app before a change the PC has already
-// judged, takes the place of L and F. The judge: juger.cjs, notes/.
-//
-// Nothing leaves the machine: a made-up catalog, a made-up TMDB, a channel made
-// there.
+// The machine has neither his account nor his TMDB key: a made-up catalog, and
+// answers of TMDB made up from the words asked for. Nothing leaves the machine.
 // ---------------------------------------------------------------------------
 
-type Side = 'A' | 'C' | 'D' | 'F' | 'L';
+type Side = 'A' | 'C' | 'D' | 'L';
 /** The files as the app before had them; null: it did not have the file. */
-const BEFORE_FILE = join(__dirname, 'f4-defile-avant.json');
+const BEFORE_FILE = join(__dirname, 'f4-listes-avant.json');
 const BEFORE = existsSync(BEFORE_FILE)
     ? (JSON.parse(readFileSync(BEFORE_FILE, 'utf8')) as {
           backend: boolean;
           files: Record<string, string | null>;
       })
     : null;
-const [, PART = 'molette', MODE = 'reduit', NUMBER = '1'] =
-    /-defile-(molette|defile)-(voir|reduit|normal)-(\d)\.e2e\./.exec(
-        basename(__filename)
-    ) ?? [];
-const WHEEL = PART === 'molette';
+const THIRD: Side = BEFORE ? 'A' : 'L';
+/** Every order once over the six machines, each then played backwards. */
+const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
+const [, MODE = 'reduit', NUMBER = '1'] =
+    /-listes-(voir|reduit|normal)-(\d)\.e2e\./.exec(basename(__filename)) ?? [];
 const LOOK = MODE === 'voir';
 const MACHINE = Number(NUMBER);
-/** The sides made slower on purpose. */
-const SLOWED: Side[] = WHEEL ? ['L', 'F'] : ['L'];
-const CAST: Side[] = ['C', 'D', ...(BEFORE ? (['A'] as Side[]) : SLOWED)];
-/** Each machine starts one side further, every second one the other way round; its order is then played backwards. */
-const FIRST = (MACHINE - 1) % CAST.length;
-const TURNED = [...CAST.slice(FIRST), ...CAST.slice(0, FIRST)];
-const ORDER = MACHINE % 2 ? TURNED : [...TURNED].reverse();
+const ORDER = ORDERS[(MACHINE - 1) % ORDERS.length]
+    .replace('L', THIRD)
+    .split('') as Side[];
 /** One pass of the probe: `still`, without the animations. */
 interface Turn {
     side: Side;
@@ -93,7 +84,7 @@ interface Turn {
 const TURNS: Turn[] = LOOK
     ? [
           { side: 'C', still: true },
-          ...SLOWED.map((side) => ({ side, still: true })),
+          { side: 'L', still: true },
           { side: 'C', still: false },
       ]
     : [...ORDER, ...[...ORDER].reverse()].map((side) => ({
@@ -101,10 +92,9 @@ const TURNS: Turn[] = LOOK
           still: MODE === 'reduit',
       }));
 const LAST_START_MS = 33 * 60_000;
-/** Added to the page at every scroll, one a picture: half a picture at 60 a second. */
-const SLOWER_MS = 8;
+const SLOWER_MS = 40;
 const WEB = join(workspaceRoot, 'dist/apps/web');
-const HOME = join(workspaceRoot, 'dist/course-defile');
+const HOME = join(workspaceRoot, 'dist/course-listes');
 const SIDES = join(HOME, 'cotes');
 /** Where the probe looks for the profile (AURORA_MAIN, SPEED_WINDOW). */
 const PROFILE = join(HOME, '.aurora/profil-mesure-speed-course');
@@ -122,74 +112,21 @@ const ELECTRON = join(
 );
 const TOOLS = join(workspaceRoot, 'tools/aurora-speed');
 const SCREENS = join(TOOLS, 'measure.cjs');
-/** The PC's probe, with the counters. */
-const SCROLL = join(
-    TOOLS,
-    WHEEL ? 'f4-measure-listes.cjs' : 'f4-measure-defile.cjs'
-);
-/** The gestures of the part « molette » (run-speed-locks.sh). */
-const GESTURES =
-    '^films-categories-tri-(ouvrir|choisir)$|^(films|series|nouveautes|accueil|direct-tuiles|direct-categories)-molette-(descente|remontee)$';
+const LISTS = join(TOOLS, 'measure-listes.cjs');
 /** TMDB's names lead nowhere: what the fake does not answer in time fails here. */
 const NOWHERE =
     '--host-resolver-rules=MAP api.themoviedb.org 127.0.0.1:9,MAP image.tmdb.org 127.0.0.1:9';
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-const MEASURES = [
-    'fil',
-    'tout',
-    'dessin',
-    'calme',
-    'attente',
-    'longue',
-] as const;
+const MEASURES = ['contenu', 'complet', 'place'] as const;
 type Times = Partial<Record<(typeof MEASURES)[number], number | null>>;
 interface Step extends Times {
-    carte?: string;
     ecran: string;
     erreur?: string;
-    /** « processeur », or « horloge » where the thread's own time is refused. */
-    horloge?: string;
     /** Why this gesture has no time without being an error. */
     passe?: string;
     pareil?: boolean;
     tour: number;
-}
-
-/** The channels asked for: since when, and the last time. */
-const opened = new Map<string, { seen: number; since: number }>();
-/** A channel of defile-serveur.cjs: a list that slides, as at a real provider, and its pieces. False: another address. */
-function channel(path: string, response: ServerResponse): boolean {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { demande, listeDe } = require(join(TOOLS, 'defile-serveur.cjs')) as {
-        demande: (path: string) => { liste?: string; morceau?: string } | null;
-        listeDe: (age: number, channel: string) => string;
-    };
-    const asked = demande(path);
-    if (!asked) return false;
-    const answer = (type: string, body: Buffer) => {
-        response.writeHead(200, {
-            'access-control-allow-headers': '*',
-            'access-control-allow-origin': '*',
-            'cache-control': 'no-store',
-            'content-length': body.length,
-            'content-type': type,
-        });
-        response.end(body);
-    };
-    if (asked.liste) {
-        const now = Date.now();
-        const before = opened.get(asked.liste);
-        // Nobody asked for ten seconds: it starts again from its beginning.
-        const since =
-            before && now - before.seen < 10_000 ? before.since : now;
-        opened.set(asked.liste, { seen: now, since });
-        answer(
-            'application/vnd.apple.mpegurl',
-            Buffer.from(listeDe((now - since) / 1000, asked.liste))
-        );
-    } else answer('video/mp2t', readFileSync(asked.morceau ?? ''));
-    return true;
 }
 
 /** A provider with the catalog of chargement-serveur.cjs, and its posters. */
@@ -239,7 +176,6 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
                 status
             );
         if (request.method === 'OPTIONS') return json({});
-        if (!WHEEL && channel(url.pathname, response)) return;
         if (url.pathname !== '/player_api.php') return json({}, 404);
         const action = url.searchParams.get('action') ?? '';
         const list = lists[action];
@@ -647,11 +583,7 @@ interface Read {
 async function probe(
     script: string,
     port: number,
-    {
-        launchOnly = false,
-        onThread = false,
-        still,
-    }: { launchOnly?: boolean; onThread?: boolean; still: boolean }
+    { still, launchOnly = false }: { launchOnly?: boolean; still: boolean }
 ): Promise<Read> {
     const result = join(SIDES, `passage-${port}.json`);
     const app = spawn(
@@ -688,10 +620,6 @@ async function probe(
                     AURORA_MAIN: HOME,
                     SPEED_WINDOW: 'course',
                     ...(launchOnly ? { MESURE_DEMARRAGE_SEUL: '1' } : {}),
-                    ...(script === SCROLL && WHEEL
-                        ? { GESTES: GESTURES }
-                        : {}),
-                    ...(onThread ? { DEFILE_SUR_LE_FIL: '1' } : {}),
                 },
                 stdio: ['ignore', 'pipe', 'pipe'],
             }
@@ -702,8 +630,8 @@ async function probe(
         const tooLong = setTimeout(() => measure.kill(), 9 * 60_000);
         const code = await new Promise((done) => measure.once('exit', done));
         clearTimeout(tooLong);
-        // Code 1 of the probe: one of its gestures failed; the others are there.
-        if (!existsSync(result) || (code !== 0 && script !== SCROLL))
+        // Code 1 of the lists: one of its gestures failed; the others are there.
+        if (!existsSync(result) || (code !== 0 && script !== LISTS))
             throw new Error(
                 `${basename(script)}, code ${code}: ${said.slice(-400)}`
             );
@@ -739,13 +667,7 @@ function report(passes: Pass[], errorLength: number): string[] {
             const columns = MEASURES.map((measure) => [
                 measure,
                 // Written short: « 17,,34 », the second gesture has no time.
-                // A scroll that did not go as far as asked is not counted.
-                names
-                    .map((name) => {
-                        const step = steps.get(name);
-                        return step?.erreur ? '' : (step?.[measure] ?? '');
-                    })
-                    .join(),
+                names.map((name) => steps.get(name)?.[measure] ?? '').join(),
             ]);
             const errors = etapes.flatMap((step) => {
                 const why =
@@ -838,12 +760,12 @@ async function drawSheet(path: string, pictures: Picture[]): Promise<void> {
         .toFile(path);
 }
 
-test(`@electron @aurora « ${PART} », ${LOOK ? 'ce qui manque au faux profil' : `la même app deux fois et ${BEFORE ? "celle d'avant" : 'ses ralenties'}`}, ${MODE} (la 4, une mesure)`, async () => {
+test(`@electron @aurora « listes », ${LOOK ? 'ce qui manque au faux profil' : `la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}`}, ${MODE} (la 4, une mesure)`, async () => {
     test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
     const lines = [
-        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, partie: `${PART}-${MODE}`, processeur: cpus()[0]?.model, tours: TURNS.map(({ side }) => side).join('') })}`,
+        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, partie: `listes-${MODE}`, processeur: cpus()[0]?.model, tours: TURNS.map(({ side }) => side).join('') })}`,
     ];
     const played: Pass[] = [];
     const missed: string[] = [];
@@ -853,16 +775,6 @@ test(`@electron @aurora « ${PART} », ${LOOK ? 'ce qui manque au faux profil' :
     mkdirSync(PROFILE, { recursive: true });
     mkdirSync(SIDES, { recursive: true });
     await drawWidePictures();
-    // Read by the PC's tools as they load: the channel is made and kept there.
-    process.env['AURORA_MAIN'] = HOME;
-    if (!WHEEL) {
-        execFileSync(
-            process.execPath,
-            [join(TOOLS, 'defile-serveur.cjs'), '--flux'],
-            { cwd: workspaceRoot, stdio: 'inherit' }
-        );
-        note('la chaîne fabriquée');
-    }
     const { origin, server } = await serveCatalog();
     const kept = (name: string) => join(HOME, `profil-${name}`);
     const copy = (from: string, to: string) => {
@@ -877,7 +789,7 @@ test(`@electron @aurora « ${PART} », ${LOOK ? 'ce qui manque au faux profil' :
     /** The app built and copied, one folder for each side. */
     const makeSides = async () => {
         buildApp();
-        for (const side of BEFORE ? ['D'] : ['D', ...SLOWED])
+        for (const side of BEFORE ? ['D'] : ['D', 'L'])
             for (const [part, folder] of Object.entries(BUILT))
                 cpSync(folder, join(SIDES, side, part), { recursive: true });
         await place('C', false);
@@ -894,33 +806,16 @@ test(`@electron @aurora « ${PART} », ${LOOK ? 'ce qui manque au faux profil' :
             note('bâties, la paire');
             return;
         }
-        /** The one file of a side's page that has this name. */
-        const only = (side: Side, name: RegExp) => {
-            const folder = join(SIDES, side, 'web');
-            const found = readdirSync(folder).filter((file) => name.test(file));
-            expect(found, `one ${name} in the page`).toHaveLength(1);
-            return join(folder, found[0]);
-        };
-        if (WHEEL) {
-            appendFileSync(
-                only('L', /^main[.-].*\.js$/),
-                `\n;addEventListener('scroll',()=>{const t=performance.now();while(performance.now()-t<${SLOWER_MS});},true);\n`
-            );
-            appendFileSync(
-                only('F', /^styles[.-].*\.css$/),
-                // Over the cards: behind them, their own ground hid it.
-                [
-                    'position:relative!important',
-                    'content:""!important;position:absolute!important;inset:0!important;z-index:9!important;display:block!important;visibility:visible!important;opacity:1!important;background:none!important;pointer-events:none!important;backdrop-filter:blur(6px)!important',
-                ]
-                    .map(
-                        (style, veil) =>
-                            `\n:root:root :is(mat-card,.rail__card,.category-management .category-item)${veil ? '::after' : ''}{${style}}\n`
-                    )
-                    .join('')
-            );
-        }
-        note(`bâtie, ${CAST.join(' ')}`);
+        const slowed = join(SIDES, 'L', 'web');
+        const mains = readdirSync(slowed).filter((file) =>
+            /^main[.-].*\.js$/.test(file)
+        );
+        expect(mains, 'the page has one main script').toHaveLength(1);
+        appendFileSync(
+            join(slowed, mains[0]),
+            `\n;for(const e of ['click','contextmenu','keydown','input','change','mousedown','mousemove','scroll'])addEventListener(e,()=>{const t=performance.now();while(performance.now()-t<${SLOWER_MS});},true);\n`
+        );
+        note('bâtie, trois copies');
     };
     try {
         // The profile is born in the app of before: it refuses a base that a
@@ -1005,7 +900,7 @@ test(`@electron @aurora « ${PART} », ${LOOK ? 'ce qui manque au faux profil' :
             side: Side,
             from: string,
             script: string,
-            how: { launchOnly?: boolean; onThread?: boolean; still: boolean }
+            how: { launchOnly?: boolean; still: boolean }
         ) => {
             copy(from, PROFILE);
             await place(side, true);
@@ -1042,8 +937,8 @@ test(`@electron @aurora « ${PART} », ${LOOK ? 'ce qui manque au faux profil' :
                 const { etapes, images, tmdb, vue } = await play(
                     side,
                     kept(side),
-                    SCROLL,
-                    { onThread: !WHEEL && side === 'L', still }
+                    LISTS,
+                    { still }
                 );
                 played.push({
                     cote: side,
@@ -1052,28 +947,19 @@ test(`@electron @aurora « ${PART} », ${LOOK ? 'ce qui manque au faux profil' :
                         ...step,
                         ecran: `${still ? 'R' : 'N'} ${step.ecran}`,
                     })),
-                    tour: LOOK || n < CAST.length ? 1 : 2,
+                    tour: LOOK || n < 3 ? 1 : 2,
                 });
-                if (n === 0) lines.push(`VUE ${JSON.stringify(vue)}`);
-                // The blur is looked at once: it must be on the screen.
-                if (n === 0 || (n < CAST.length && side === 'F'))
-                    for (const { ecran, erreur } of etapes)
-                        for (const file of WHEEL
-                            ? [`${images}${ecran}.png`]
-                            : [`${images}arret.png`, `${images.slice(0, -1)}.png`])
-                            pictures.push({
-                                failed: !!erreur,
-                                file,
-                                name: `${side} ${ecran}`,
-                            });
-                const told = (what: 'carte' | 'horloge') =>
-                    [
-                        ...new Set(
-                            etapes.map((step) => step[what]).filter(Boolean)
-                        ),
-                    ].join(' | ') || 'rien';
+                if (n === 0) {
+                    lines.push(`VUE ${JSON.stringify(vue)}`);
+                    for (const { contenu, ecran } of etapes)
+                        pictures.push({
+                            failed: typeof contenu !== 'number',
+                            file: `${images}${ecran}.png`,
+                            name: ecran,
+                        });
+                }
                 note(
-                    `${who}, en ${Math.round((Date.now() - from) / 1000)} s, TMDB ${tmdb}, ratés ${etapes.filter(({ erreur }) => erreur).length} sur ${etapes.length}, le fil compté en ${told('horloge')}, ${told('carte')}`
+                    `${who}, en ${Math.round((Date.now() - from) / 1000)} s, TMDB ${tmdb}, sans temps ${etapes.filter(({ contenu }) => typeof contenu !== 'number').length} sur ${etapes.length}`
                 );
             } catch (error) {
                 missed.push(`${who} : ${String(error).slice(0, 300)}`);
@@ -1098,7 +984,7 @@ test(`@electron @aurora « ${PART} », ${LOOK ? 'ce qui manque au faux profil' :
                 if (length === 0) throw error;
             }
         await drawSheet(
-            test.info().outputPath('defile-planche.png'),
+            test.info().outputPath('listes-planche.png'),
             pictures
         );
         server.closeAllConnections();

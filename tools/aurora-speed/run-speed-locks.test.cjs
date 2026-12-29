@@ -39,6 +39,7 @@ const BENCHES = {
     'phone-page-speed.sh': 'ouverture',
     'engine-speed.sh': 'moteur',
     'base-speed.sh': 'base',
+    'film-picture-speed.sh': 'petite-image',
 };
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
@@ -82,6 +83,7 @@ const EVERYTHING = [
     'noms',
     'moteur',
     'base',
+    'petite-image',
     'ouverture',
 ];
 
@@ -95,6 +97,7 @@ const CEILINGS = [
     'chaine-ceilings-f5.json',
     'engine-ceilings-f5.json',
     'base-ceilings-f6.json',
+    'film-picture-ceilings-f2.json',
     'defile-ceilings-f3.json',
     'premier-clic-ceilings-f3.json',
     'programmes-ceilings-f2.json',
@@ -318,7 +321,7 @@ test('every part tells its passes the ceilings it is judged on, so that a third 
     // Every part of the list but those without a pass.
     const benches = [
         ...['son', 'liste', 'import', 'telephone', 'fond', 'actualiser'],
-        ...['guide', 'noms', 'moteur', 'base', 'ouverture'],
+        ...['guide', 'noms', 'moteur', 'base', 'petite-image', 'ouverture'],
     ];
     const all = /^ALL_PARTS=(.+)$/m.exec(sh)[1].split(',');
     assert.equal(parts, all.length - benches.length, r.ceilings.join(' | '));
@@ -450,6 +453,7 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'lecteur',
         'moteur',
         'base',
+        'petite-image',
         'defile',
         'premier-clic',
         'programmes',
