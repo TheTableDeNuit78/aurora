@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HlsListAhead } from './hls-list-ahead';
+import { AS_MPEGTS_ASKS, TsWorker } from './ts-worker';
 
 /**
  * A press that started nothing: its stream is cut. Far sooner than a channel's
@@ -8,13 +9,6 @@ import { HlsListAhead } from './hls-list-ahead';
  * before.
  */
 export const TS_KEPT_MS = 500;
-
-/** As mpegts.js asks for a stream (`fetch-stream-loader.js`). */
-const AS_MPEGTS_ASKS: RequestInit = {
-    mode: 'cors',
-    cache: 'default',
-    referrerPolicy: 'no-referrer-when-downgrade',
-};
 
 interface TsAsked {
     readonly url: string;
@@ -62,6 +56,7 @@ function readFirst(
 @Injectable({ providedIn: 'root' })
 export class TsAhead {
     private readonly lists = inject(HlsListAhead);
+    private readonly worker = inject(TsWorker);
     /** The `.ts` engines there, each with a stream of its own. */
     private readonly engines = new Set<object>();
     private asked: TsAsked | null = null;
@@ -74,6 +69,8 @@ export class TsAhead {
         // channel whose list was refused plays its `.ts` without a word.
         if (this.engines.size) return;
         this.drop();
+        // It reads mpegts.js while the provider answers.
+        this.worker.warm();
         const cut = new AbortController();
         const refused = (): null => {
             cut.abort();
