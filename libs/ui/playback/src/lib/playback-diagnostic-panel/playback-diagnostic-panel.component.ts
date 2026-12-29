@@ -41,11 +41,9 @@ import {
     NetworkStatusService,
     StreamProbeService,
 } from '@iptvnator/services';
-import { PcLibraryService } from '@iptvnator/services/pc-library';
 import {
     comingFilmRest,
     internetWorks,
-    pcLibraryFileId,
     type ResolvedPortalPlayback,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
@@ -271,13 +269,8 @@ export class PlaybackDiagnosticPanelComponent {
         void this.injector.get(Router).navigateByUrl(DOWNLOADS_PAGE);
     }
 
-    openOutside(localFile: string): void {
-        const id = pcLibraryFileId(localFile);
-        if (id === null) {
-            void this.downloads.playDownload(localFile);
-        } else {
-            void this.injector.get(PcLibraryService).openOutside(id);
-        }
+    openOutside(filePath: string): void {
+        void this.downloads.playDownload(filePath);
     }
 
     private readonly document = inject(DOCUMENT);

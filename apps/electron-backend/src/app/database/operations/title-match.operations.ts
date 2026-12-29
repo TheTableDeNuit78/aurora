@@ -79,7 +79,6 @@ function prepareTitleLookup(db: AppDatabase) {
             type: sql<'movie' | 'series'>`c.type`,
             categoryRowId: sql<number>`c.category_id`,
             categoryXtreamId: sql<number>`cat.xtream_id`,
-            categoryName: sql<string>`cat.name`,
             playlistId: sql<string>`cat.playlist_id`,
             playlistName: sql<string>`p.name`,
         })
@@ -154,7 +153,6 @@ export async function matchTitles(
                 trailingYear: exactMatch ? null : rowKeys.trailingYear,
                 catalogTitle: row.title,
                 catalogCategoryId: row.categoryRowId,
-                catalogCategoryName: row.categoryName,
             });
         }
     }

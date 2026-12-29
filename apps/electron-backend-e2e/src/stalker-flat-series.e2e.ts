@@ -291,9 +291,7 @@ for (const tmdb of [false, true]) {
                 app.mainWindow.locator('[data-testid="series-quick-start"]')
             ).toContainText('E03');
             await expect(app.mainWindow.locator('.season-tabs')).toHaveCount(0);
-            // By its rank: a long season lays its rows a few an image, and the
-            // last one there would be any of them.
-            await app.mainWindow.locator('.episode-item').nth(188).click();
+            await app.mainWindow.locator('.episode-item').last().click();
             await expect
                 .poll(() =>
                     app.mainWindow

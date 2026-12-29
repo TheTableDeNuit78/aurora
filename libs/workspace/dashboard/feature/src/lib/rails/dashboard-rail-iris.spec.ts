@@ -63,12 +63,7 @@ describe('dashboard rail iris accents', () => {
         const thumb = block(rail, '&::-webkit-scrollbar-thumb {');
 
         expect(block(thumb, '&:active {')).toContain(
-            '@include page-scrollbar.thumb($iris);'
-        );
-        // Never a background, at rest and hovered too (`_page-scrollbar.scss`).
-        expect(thumb).not.toContain('background');
-        expect(thumb.match(/@include page-scrollbar\.thumb\(/g)).toHaveLength(
-            3
+            'background-color: $iris;'
         );
     });
 

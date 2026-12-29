@@ -19,7 +19,6 @@ const FAILURE_KEYS: readonly (readonly [RegExp, string])[] = [
         'DOWNLOADS.FAILURE.APP_CLOSED',
     ],
     [/^DOWNLOAD_NOT_A_FILM\b/, 'DOWNLOADS.FAILURE.NOT_A_FILM'],
-    [/^DOWNLOAD_ANOTHER_FILE\b/, 'DOWNLOADS.FAILURE.ANOTHER_FILE'],
     // axios's own message too: refused before the first byte.
     [
         /^(DOWNLOAD_REFUSED \(|Request failed with status code )(404|410)\b/,

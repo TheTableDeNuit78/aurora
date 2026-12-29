@@ -47,11 +47,6 @@ export function isDownloadMediaFile(filePath: string): boolean {
     );
 }
 
-/** A list of addresses: to read it is to read the stream it names. */
-export function isDownloadStreamList(filePath: string): boolean {
-    return /\.(?:m3u8?|mpd)$/i.test(filePath);
-}
-
 export function assertDownloadMediaFile(filePath: string): void {
     if (!isDownloadMediaFile(filePath)) {
         throw new Error('Unsupported download media type');

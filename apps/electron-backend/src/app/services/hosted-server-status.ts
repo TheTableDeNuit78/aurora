@@ -11,12 +11,6 @@ import {
     store,
 } from './store.service';
 
-/** The server's built files are there. */
-export function hostedServerBuilt(): boolean {
-    const { entry, assets } = hostedServerPaths();
-    return existsSync(entry) && existsSync(join(assets, 'index.html'));
-}
-
 /**
  * What the PC's page shows of its server: the worker's `state`, with what the
  * machine and the store say now — unavailable without its built files, the
@@ -25,7 +19,9 @@ export function hostedServerBuilt(): boolean {
 export function hostedServerStatus(
     state: HostedServerStatus
 ): HostedServerStatus {
-    if (!hostedServerBuilt()) return { state: 'unavailable' };
+    const { entry, assets } = hostedServerPaths();
+    if (!existsSync(entry) || !existsSync(join(assets, 'index.html')))
+        return { state: 'unavailable' };
     const interfaces = networkInterfaces();
     const availableAddresses = privateAddresses(interfaces);
     const lanAddress = store.get(HOSTED_SERVER_LAN_ADDRESS, '') || undefined;

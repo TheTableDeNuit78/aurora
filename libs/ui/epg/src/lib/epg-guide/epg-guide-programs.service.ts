@@ -15,12 +15,10 @@ import {
     type CoverageCheck,
     type CoverageScan,
 } from './epg-guide-coverage-refresh';
-import { EpgGuideKnownReading } from './epg-guide-known-reading';
 import {
     type EpgGuideRowEntry,
     EpgGuideRows,
     type EpgGuideRowStatus,
-    guideChunks,
     hasEpgKey,
 } from './epg-guide-rows';
 import {
@@ -74,10 +72,6 @@ export class EpgGuideProgramsService {
     private visibleRows = new Set<string>();
     /** The guide is closed and kept built: nothing is asked for it. */
     private isResting = false;
-    readonly knownReading = new EpgGuideKnownReading(
-        (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading',
-        (rows) => this.source.orderPrograms?.(rows.map(({ id }) => id))
-    );
     /** Last channel reference seen by the constructor effect (see below). */
     private seenChannels: readonly EpgGuideChannel[] | null = null;
     private seenRevision: unknown;
@@ -89,7 +83,6 @@ export class EpgGuideProgramsService {
         inject(DestroyRef).onDestroy(() => {
             this.cancelProgramRequests();
             this.cancelCoverageRequest();
-            this.knownReading.reset();
         });
         // A new channel set (scope change) invalidates everything, including
         // coverage: the toggle must be answered for the new rows. The first
@@ -180,13 +173,6 @@ export class EpgGuideProgramsService {
         this.rows.refreshExpiry();
     }
 
-    /** Closed, its rows are full of what the host already read, no more. */
-    showAtRest(channels: readonly EpgGuideChannel[]): void {
-        if (!this.range || !this.isResting) return;
-        this.visibleRows = new Set(channels.map(({ id }) => id));
-        this.showKnown(channels, this.range, Date.now());
-    }
-
     /** Request programmes for rows that are idle, discarding obsolete per-stream work. */
     ensureLoaded(channels: readonly EpgGuideChannel[]): void {
         const range = this.range;
@@ -211,9 +197,9 @@ export class EpgGuideProgramsService {
         const pending = channels.filter(isDue);
         if (!pending.length) return;
         this.rows.reading(pending.map(({ id }) => id));
-        this.readKnown(pending, range);
         const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
-        for (const chunk of guideChunks(pending, batchSize)) {
+        for (let start = 0; start < pending.length; start += batchSize) {
+            const chunk = pending.slice(start, start + batchSize);
             const request = new AbortController();
             this.programRequests.set(request, chunk);
             this.loadChunk(
@@ -221,7 +207,6 @@ export class EpgGuideProgramsService {
                 request
             );
         }
-        this.knownReading.orderIfStill(channels);
     }
 
     /**
@@ -250,52 +235,23 @@ export class EpgGuideProgramsService {
         );
     }
 
-    /**
-     * 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5 — what the host has of
-     * the rows asked for, in one reading ahead of their answers. A source
-     * that reads one channel at a time kept those it has waiting behind those
-     * it asks its provider for.
-     */
-    private readKnown(
-        channels: readonly EpgGuideChannel[],
-        range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
-    ): void {
-        const read = this.source.readKnownPrograms?.bind(this.source);
-        if (!read) return;
-        this.knownReading.ask(
-            channels,
-            (rows) => read(rows, range),
-            (rows) => this.showRead(rows, range)
-        );
-    }
-
-    private showRead(
-        channels: readonly EpgGuideChannel[],
-        range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
-    ): void {
-        const rows = channels.filter(({ id }) => this.visibleRows.has(id));
-        const awaited = rows
-            .map(({ id }) => id)
-            .filter((id) => this.statusFor(id) === 'loading');
-        this.showKnown(rows, range, Date.now());
-        // Their answer is on its way: it replaces this, and is not asked twice.
-        const shown = awaited.filter((id) => this.statusFor(id) === 'loaded');
-        if (shown.length) this.rows.reading(shown);
-    }
-
     private loadChunk(
         request: EpgGuideWindow,
         controller: AbortController
     ): void {
         this.source
             .loadPrograms(request)
-            .catch(() => {
-                if (!controller.signal.aborted)
-                    debugEpgGuidePrograms('loadPrograms failed for a chunk', {
-                        channelCount: request.channels.length,
-                    });
-                return null;
-            })
+            .then(
+                (result) => result,
+                () => {
+                    if (!controller.signal.aborted)
+                        debugEpgGuidePrograms(
+                            'loadPrograms failed for a chunk',
+                            { channelCount: request.channels.length }
+                        );
+                    return null;
+                }
+            )
             .then((result) => {
                 this.programRequests.delete(controller);
                 if (controller.signal.aborted) return;
@@ -384,10 +340,15 @@ export class EpgGuideProgramsService {
         this.coverageRequest = scan;
         this.coverageStatus.set('loading');
         const channels = recheck ?? this.source.channels();
-        const chunks = guideChunks(
-            channels.filter(hasEpgKey),
-            EPG_GUIDE_COVERAGE_CHUNK
-        );
+        const keyed = channels.filter(hasEpgKey);
+        const chunks: EpgGuideChannel[][] = [];
+        for (
+            let start = 0;
+            start < keyed.length;
+            start += EPG_GUIDE_COVERAGE_CHUNK
+        ) {
+            chunks.push(keyed.slice(start, start + EPG_GUIDE_COVERAGE_CHUNK));
+        }
         Promise.all(
             chunks.map((channels) =>
                 this.source
@@ -443,7 +404,6 @@ export class EpgGuideProgramsService {
     private invalidate(): void {
         this.cancelProgramRequests();
         this.visibleRows.clear();
-        this.knownReading.reset();
         this.cancelCoverageRequest();
         this.coverageStatus.set('idle');
         this.rows.reset(this.source.channels());

@@ -121,7 +121,7 @@ default to `127.0.0.1` when `HOST` is unset — the fixture serves fabricated bu
 unauthenticated content, so it should not be reachable from other hosts by
 accident. Set `HOST=0.0.0.0` explicitly to expose it, which is what you need
 when driving the mock from a phone, an STB, a container, or another machine.
-Control mode additionally _rejects_ an explicitly configured non-loopback host. The Nx serve targets do not pin `PORT`, so an explicit shell
+Control mode additionally *rejects* an explicitly configured non-loopback host. The Nx serve targets do not pin `PORT`, so an explicit shell
 value reaches the parser; without one it falls back to `XTREAM_MOCK_PORT` (the
 client-side knob Playwright and the specs read, so one variable relocates the
 mock and the tests together) and then to `3211`.
@@ -433,7 +433,6 @@ sometimes only respond to that misspelled action.
 | `emptyvod:emptyvod`       | 7007  | 2 each                     | 5         | active         |
 | `marketing:marketing`     | 8020  | live:4, vod:4, series:4    | curated   | active         |
 | `expired:expired`         | 4004  | 4 each                     | 10        | Expired        |
-| `overdue:overdue`         | 4004  | 4 each                     | 10        | active, past   |
 | `inactive:inactive`       | 5005  | 4 each                     | 10        | Disabled       |
 | `<any other>`             | hash  | 6 each                     | 30        | active         |
 
@@ -446,8 +445,6 @@ This scenario is reserved for Xtream EPG tests:
   `get_simple_data_table` schedule. The current programme ends 15 minutes
   after the fixture is generated so it stays on air throughout the test.
 - the full schedule includes a program that spans a UTC midnight boundary and another program after midnight
-- `Night Sports` has an empty guide; `Archive Cinema` has one that stopped six
-  days ago, and both calls still answer with its last programme
 - raw `start` / `end` strings are intentionally offset from `start_timestamp` / `stop_timestamp`
 
 That deliberate mismatch lets Electron tests verify the renderer uses timestamp

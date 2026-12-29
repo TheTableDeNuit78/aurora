@@ -9,7 +9,6 @@ import {
     getTodayEpgDateKey,
     shiftEpgDateKey,
 } from '../epg-date';
-import { midnightPasses } from '../epg-midnight';
 import { getProgramDateKey, getProgramTimeMs } from '../epg-program.utils';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
@@ -19,7 +18,6 @@ import {
     EPG_GUIDE_ROW_HEIGHT_PX,
     EpgGuideDensity,
     EpgGuideSpan,
-    guideEntryBlock,
     guideNowBadgeCentrePx,
     guideNowBadgeCoversTick,
     guideNowLeftPx,
@@ -75,14 +73,6 @@ export class EpgGuideViewState {
     readonly nowMs = signal(Date.now());
     /** The viewport's horizontal offset; the ruler and now-line follow it. */
     readonly scrollLeft = signal(0);
-    /** That offset when the rows last moved: they hold their words there. */
-    readonly restLeft = signal(0);
-    /** The lane slid sideways since: the browser holds them (`EpgGuideSlide`). */
-    readonly sliding = signal(false);
-    /** Now was on the lane when it last moved: left there, it still counts as on it. */
-    private leftOnNow = false;
-    /** Midnight took now off the day of a lane left on it (`keepEpgGuide`). */
-    atMidnight: () => void = () => undefined;
 
     readonly axis = computed(() => buildGuideDayAxis(this.dayKey()));
     readonly isToday = computed(() => {
@@ -96,14 +86,6 @@ export class EpgGuideViewState {
     readonly nowLeftPx = computed(() =>
         guideNowLeftPx(this.axis(), this.nowMs(), this.zoom())
     );
-
-    /** Where the lane is, at rest there or sliding. */
-    putLane(left: number, sliding = false): void {
-        this.scrollLeft.set(left);
-        this.sliding.set(sliding);
-        if (!sliding) this.restLeft.set(left);
-        this.leftOnNow = this.isNowOnLane();
-    }
 
     /** What a span or lane change keeps a time across, read now. */
     zoomFrame(): GuideZoomFrame {
@@ -161,15 +143,13 @@ export class EpgGuideViewState {
     readonly visibleEndPx = computed(() =>
         this.laneWidthPx() > 0 ? this.scrollLeft() + this.laneWidthPx() : 0
     );
-    /** Where it ended when it last rested (`restLeft`). */
-    readonly restEndPx = computed(() =>
-        this.laneWidthPx() > 0 ? this.restLeft() + this.laneWidthPx() : 0
-    );
     readonly rowHeightPx = computed(
         () => EPG_GUIDE_ROW_HEIGHT_PX[this.density()]
     );
 
-    private readonly stopClock = onWallClock(CLOCK_TICK_MS, () => this.tick());
+    private readonly stopClock = onWallClock(CLOCK_TICK_MS, () =>
+        this.nowMs.set(Date.now())
+    );
 
     constructor(private readonly rememberCoverageFilter = true) {
         this.onlyWithEpg = signal(
@@ -213,13 +193,6 @@ export class EpgGuideViewState {
                   row.number === index + 1 ? row : { ...row, number: index + 1 }
               )
             : visible;
-    }
-
-    /** The field's words; says whether they are just gone. */
-    putWords(words: string): boolean {
-        const before = this.filter();
-        this.filter.set(words);
-        return !words.trim() && before.trim() !== '';
     }
 
     /** C65 A (2): whether that row is there without the field's words. */
@@ -289,25 +262,7 @@ export class EpgGuideViewState {
         });
     }
 
-    /** Where ← or → enters a row of these blocks (`guideEntryBlock`). */
-    entryBlock(blocks: readonly TimelineRenderBlock[]): number {
-        return guideEntryBlock(blocks, this.scrollLeft(), this.visibleEndPx());
-    }
-
     destroy(): void {
         this.stopClock();
-    }
-
-    private isNowOnLane(): boolean {
-        const left = this.nowLineLeftPx();
-        return left !== null && left <= this.laneWidthPx();
-    }
-
-    private tick(): void {
-        // Asked first: past midnight, now is on no lane of the day shown.
-        const onNow = this.leftOnNow || this.isNowOnLane();
-        if (midnightPasses(this.nowMs, this.isToday) && onNow) {
-            this.atMidnight();
-        }
     }
 }
