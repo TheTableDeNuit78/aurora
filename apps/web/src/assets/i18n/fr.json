@@ -468,9 +468,6 @@
             "WATCHING": "Quand tu regardes",
             "SMALL_WINDOW": "Continuer dans une petite fenêtre",
             "SMALL_WINDOW_HINT": "Tu quittes Aurora pendant une vidéo : elle reste par-dessus tes autres apps.",
-            "WHOLE_LOCK": "Un cadenas qui tient tout le téléphone",
-            "WHOLE_LOCK_ON": "Allumé : cadenas fermé, aucun doigt ne sort du film. Touche ici pour l’éteindre.",
-            "WHOLE_LOCK_OFF": "Éteint : Android te pose sa question à chaque fois. Touche ici pour l’allumer, une fois pour toutes.",
             "OTHER_PLAYER": "Proposer un autre lecteur",
             "OTHER_PLAYER_HINT": "Quand une vidéo ne se lit pas dans Aurora.",
             "PLAYER": "Le lecteur à ouvrir",
@@ -1069,7 +1066,7 @@
                 "TITLE": "La lecture s’est arrêtée",
                 "DESCRIPTION": "Rien ne dit pourquoi. Réessaie ; si ça recommence, essaie une autre version de ce titre, ou ouvre-le dans un autre lecteur."
             },
-            "INLINE_FAILURE_TITLE": "Réessaie, ou ouvre-la dans un autre lecteur",
+            "INLINE_FAILURE_TITLE": "Réessaie, ou change de lecteur",
             "REASON_RETRY_UNKNOWN_FAILURE": "Ça ne dure parfois qu’un instant",
             "CODEC_HINT": "{{codecs}} : peu de téléphones savent le lire.",
             "ORIGIN_NATIVE": "Lecteur d’Aurora",
