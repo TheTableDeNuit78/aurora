@@ -419,12 +419,6 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override
-    public void onWindowFocusChanged(boolean on) {
-        super.onWindowFocusChanged(on);
-        for (PhonePart part : parts) part.onFocus(on);
-    }
-
-    @Override
     public void onUserLeaveHint() {
         super.onUserLeaveHint();
         for (PhonePart part : parts) part.onUserLeaveHint();

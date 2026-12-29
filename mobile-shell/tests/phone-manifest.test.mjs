@@ -71,6 +71,18 @@ test('asks for the network and its media buttons, and stays able to sleep', () =
     ]);
     // Media3's player brings it along.
     assert.deepEqual(names(true), ['WAKE_LOCK']);
+    // Nor what makes Play Protect block an app from outside the Play Store (check-apk.mjs, BLOCKED).
+    const manifests = files(ANDROID).filter((file) =>
+        /\/src\/\w+\/AndroidManifest\.xml$/.test(file)
+    );
+    assert.ok(manifests.length >= 3, manifests.join(', '));
+    for (const file of manifests) {
+        assert.doesNotMatch(
+            read(file),
+            /RECEIVE_SMS|READ_SMS|NOTIFICATION_?LISTENER|ACCESSIBILITY/i,
+            file
+        );
+    }
 });
 
 /** The one tag of this name: `<service … android:name=".ui.X" … >`. */
@@ -98,29 +110,6 @@ test('opens to other apps by its icon alone', () => {
         manifest.includes(
             `android:manageSpaceActivity="${CODE}.ui.ManageSpace"`
         )
-    );
-});
-
-test('the lock: a service only Android reaches, that reads nothing, in a process of its own', () => {
-    const service = declared('service', '.ui.LockService');
-    assert.match(
-        service,
-        /android:permission="android\.permission\.BIND_ACCESSIBILITY_SERVICE"/
-    );
-    for (const tag of [service, declared('service', '.ui.LockDoor')]) {
-        assert.match(tag, /android:exported="false"/);
-        assert.match(tag, /android:process=":lock"/);
-    }
-    const asked = read(`${MAIN}res/xml/lock_service.xml`);
-    assert.match(asked, /android:canRetrieveWindowContent="false"/);
-    assert.doesNotMatch(
-        asked,
-        /accessibilityEventTypes|accessibilityFlags|canRequest|canPerform|canTake|isAccessibilityTool/
-    );
-    // That process starts neither the page's engine nor a second server.
-    assert.match(
-        read(`${MAIN}java/fr/aurora/telephone/ShellApp.java`),
-        /super\.onCreate\(\);\s+(?:\/\/.*\s+)?if \(!getPackageName\(\)\.equals\(getProcessName\(\)\)\) return;\s+Crashes\.watch/
     );
 });
 

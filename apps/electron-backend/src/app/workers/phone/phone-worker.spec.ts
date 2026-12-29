@@ -556,6 +556,20 @@ const refused = ({ name, message }: Error): Answer => ({
     error: { name, message },
 });
 
+/**
+ * better-sqlite3 keeps the error class of the first spec that loaded it in this
+ * Jest process. Loaded by another one before, what it throws is not an `Error`
+ * here: the worker sends its text alone, « SqliteError: » first and no name.
+ * The app has a single `Error`, and never sends that.
+ */
+const asInTheApp = ({ name, message }: Error): Error =>
+    name
+        ? { name, message }
+        : {
+              name: 'SqliteError',
+              message: message.replace(/^SqliteError: /, ''),
+          };
+
 /** The PC's handlers and its worker as they are, in this process. */
 async function pcApp() {
     type Handler = (event: unknown, ...args: unknown[]) => Promise<unknown>;
@@ -629,7 +643,7 @@ async function pcApp() {
     const ask = (channel: string, ...args: unknown[]): Promise<Answer> =>
         (handlers.get(channel) as Handler)(event, ...args).then(
             answered,
-            refused
+            (error: Error) => refused(asInTheApp(error))
         );
     const channels = [...handlers.keys()];
     return { ask, told, channels, close: closeWorkerDatabase };

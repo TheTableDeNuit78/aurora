@@ -1,78 +1,78 @@
 {
- "source": "abd85c325bf812999710ae61f7c542e982b29716",
+ "source": "ae2778e367e3a47ab4e5f94ba6b232c46db22399",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "fff7205b647968eb4f4e639e7572e75f1aaac610",
+ "base": "d3705f9f5cceae7de82392085d50234b55100327",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/f3-etoile-juger-1.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-1.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "etoile-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/web-e2e/src/f3-etoile-juger-2.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-2.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "etoile-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/web-e2e/src/f3-etoile-juger-3.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-3.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "etoile-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/web-e2e/src/f3-etoile-juger-4.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-4.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "etoile-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/web-e2e/src/f3-etoile-juger-5.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-5.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "etoile-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/web-e2e/src/f3-etoile-juger-6.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-6.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "etoile-planche.png"
+    "premier-planche.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
   "fausses": [],
   "formes": []
