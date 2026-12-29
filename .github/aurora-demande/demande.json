@@ -1,31 +1,78 @@
 {
- "source": "3cc3022654042527f8d17988a5405331446b22a7",
+ "source": "db2fd32ec0b89ee61645c68a59a0280b3f62652f",
  "lots": [
   "commit",
-  "live-list-speed.test.cjs",
-  "liste-joue-paire2.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
  "base": "8b0ca59d07e38ef562c5b306a160f6d472e58789",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": []
+   "machine": 1,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 2
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/live-list-speed.test.cjs"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
   "fausses": [],
   "formes": []
