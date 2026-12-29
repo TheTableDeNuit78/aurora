@@ -151,7 +151,7 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
 
     beforeAll(async () => {
         ({ PlayingAnywhereService: playingToken } =
-            await import('@iptvnator/ui/playback/playing-anywhere'));
+            await import('@iptvnator/ui/playback/playing-streams'));
         // Loaded once here: the runtime's own import() then resolves at once.
         await import('./xtream-new-titles-toast.component');
     });

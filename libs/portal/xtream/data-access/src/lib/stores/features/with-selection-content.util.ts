@@ -9,11 +9,10 @@ import {
     searchedTitleText,
     titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
+import { groupLiveTwins } from '../../live-twin-channels.util';
 import { ContentType } from '../../xtream-state';
 import {
-    CATALOG_INITIAL_WINDOW,
     ParentSelectionStoreLike,
-    SelectionState,
     XtreamCategorySortMode,
     XtreamLiveSortMode,
     XtreamMergeDuplicates,
@@ -170,31 +169,6 @@ export const sortByMode = (
     return rows.map((row) => row.item);
 };
 
-/** The rows of one platform (idea 65), in its own order. */
-export const inPlatformOrder = (
-    items: readonly XtreamSelectionItem[],
-    ranks: ReadonlyMap<number, number>
-): XtreamSelectionItem[] => {
-    const rankOf = (item: XtreamSelectionItem) =>
-        ranks.get(Number(item.xtream_id));
-    return items
-        .filter((item) => rankOf(item) !== undefined)
-        .sort((a, b) => (rankOf(a) ?? 0) - (rankOf(b) ?? 0));
-};
-
-/**
- * Idea 65: the titles of one platform, or every title. Another platform
- * starts from its first rows; more titles of the same one keep the window.
- */
-export const toPlatform =
-    (filter: SelectionState['platformFilter']) =>
-    (state: SelectionState): Partial<SelectionState> => ({
-        platformFilter: filter,
-        ...(state.platformFilter?.key === filter?.key
-            ? {}
-            : { visibleCount: CATALOG_INITIAL_WINDOW }),
-    });
-
 /**
  * Direct's one sort (C64 A): the provider's order as the base keeps it (the
  * old « Numéro de chaîne »), untouched; or by name, with the channel list's
@@ -239,21 +213,6 @@ export const categoriesOfType = (
           ? store.vodCategories?.()
           : store.serialCategories?.()) || [];
 
-/** The parent store's category of this id, whatever its content type. */
-export const categoryById = (
-    store: ParentSelectionStoreLike,
-    categoryId: number
-): XtreamSelectionCategory | undefined =>
-    [
-        ...categoriesOfType(store, 'vod'),
-        ...categoriesOfType(store, 'live'),
-        ...categoriesOfType(store, 'series'),
-    ].find(
-        (category) =>
-            category.id === categoryId ||
-            category.category_id === String(categoryId)
-    );
-
 /**
  * The streams of one type whose category is visible. API-backed data sources
  * do not support category visibility: they keep every stream, those with a
@@ -279,17 +238,17 @@ export const visibleStreamsOfType = (
 };
 
 /**
- * One list (or count) a type, kept until its titles or its categories change
+ * One list a type, kept until its titles or its categories change
  * (5-FILMS-F3): each sort and each category opened went through the whole
  * account again, and the showcase tells a changed catalogue by its array.
  */
-export const keptByType = <T>(
-    read: (type: ContentType) => T
-): ((type: ContentType) => T) => {
+export const keptByType = (
+    listOf: (type: ContentType) => XtreamSelectionItem[]
+): ((type: ContentType) => XtreamSelectionItem[]) => {
     const kept = {
-        live: computed(() => read('live')),
-        vod: computed(() => read('vod')),
-        series: computed(() => read('series')),
+        live: computed(() => listOf('live')),
+        vod: computed(() => listOf('vod')),
+        series: computed(() => listOf('series')),
     };
     return (type) => kept[type]();
 };
@@ -349,17 +308,24 @@ export const mergeOn = (
 
 /**
  * « Sans doublons » (C61 2 B): each title's first copy, in the list's order,
- * when it is on for the screen shown; the list itself otherwise, Direct's
- * always: its own lines are `injectLiveLines`' (ideas 3 and 44).
+ * when it is on for the screen shown; the list itself otherwise. Direct
+ * always shows a channel its provider sends twice under the same name once
+ * (idea 3, as the old Direct did without a switch): its first row, in the
+ * list's order.
  */
 export const mergeWhenOn = (
     type: ContentType,
     merge: XtreamMergeDuplicates,
     items: XtreamSelectionItem[]
 ): XtreamSelectionItem[] =>
-    mergeOn(type, merge)
-        ? (mergeDuplicateTitles(items, duplicateKeyOf) as XtreamSelectionItem[])
-        : items;
+    type === 'live'
+        ? (groupLiveTwins(items) as XtreamSelectionItem[])
+        : mergeOn(type, merge)
+          ? (mergeDuplicateTitles(
+                items,
+                duplicateKeyOf
+            ) as XtreamSelectionItem[])
+          : items;
 
 export const buildCountMap = (
     streams: XtreamSelectionItem[]

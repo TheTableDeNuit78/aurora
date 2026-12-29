@@ -30,14 +30,12 @@ export async function recordXtreamRecent(
               releaseYear: playedContent.releaseYear ?? undefined,
           })
         : null;
-    const row = [xtreamId, playlistId, contentType] as const;
-    const exact = sqlite && identity ? [identity] : [];
-    let content = await dataSource.getContentByXtreamId(...row, ...exact);
-    // A row that kept another year or TMDB id than the sheet's was still the
-    // one played: without it, the title never entered the history
-    // (DEFAUT-REPRENDRE-ANNEE).
-    if (!content && exact.length > 0)
-        content = await dataSource.getContentByXtreamId(...row);
+    const content = await dataSource.getContentByXtreamId(
+        xtreamId,
+        playlistId,
+        contentType,
+        ...(sqlite && identity ? [identity] : [])
+    );
     const contentId = content?.id ?? (sqlite ? null : xtreamId);
     if (!current() || contentId == null) return;
     await dataSource.addRecentItem(
@@ -143,13 +141,9 @@ export async function removeXtreamRecent(
         contentType?: 'live' | 'movie' | 'series';
     }
 ) {
-    try {
-        await dataSource.removeRecentItem(
-            contentType ? { id: itemId, type: contentType } : itemId,
-            playlistId
-        );
-    } catch {
-        // Refused: the list read again still has the row.
-    }
+    await dataSource.removeRecentItem(
+        contentType ? { id: itemId, type: contentType } : itemId,
+        playlistId
+    );
     return loadXtreamRecent(dataSource, playlistId);
 }

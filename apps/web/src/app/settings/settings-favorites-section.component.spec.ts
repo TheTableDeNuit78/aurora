@@ -52,11 +52,7 @@ describe('independent favorite settings consent', () => {
     });
     it('shows preview counts without importing and imports only after an explicit action', async () => {
         const f = fixture();
-        const previewed = f.component.previewImport();
-        // 5-GESTES-F1: the buttons answer the click, not the server.
-        expect(f.component.busy()).toBe(true);
-        await previewed;
-        expect(f.component.busy()).toBe(false);
+        await f.component.previewImport();
         expect(f.component.count()).toBe(1);
         expect(f.runtime.importFavorites).not.toHaveBeenCalled();
         await f.component.importFavorites();

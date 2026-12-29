@@ -11,16 +11,12 @@ import {
     expectPathname,
     expect,
     goToDashboard,
+    launchElectronApp,
     openWorkspaceSection,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import {
-    holdIpcChannel,
-    launchElectronWithChannelHolds,
-} from './ipc-channel-hold';
-import { letTimePass } from './painted-text.helpers';
 import {
     fetchXtreamEpgFixture,
     fetchXtreamLiveFixture,
@@ -72,8 +68,8 @@ test.describe('Dashboard Activation', () => {
             xtreamCredentials
         );
         expect(getXtreamTitle(epgFixture.stream)).toBe(liveTitle);
-        const liveNowTitle = (laterMs = 0) => {
-            const nowSeconds = Math.floor((Date.now() + laterMs) / 1000);
+        const liveNowTitle = () => {
+            const nowSeconds = Math.floor(Date.now() / 1000);
             const index = epgFixture.fullEpg.findIndex(
                 (listing) =>
                     listing.startTimestamp <= nowSeconds &&
@@ -89,9 +85,7 @@ test.describe('Dashboard Activation', () => {
                 );
             return new RegExp(titles.join('|'));
         };
-        const app = await launchElectronWithChannelHolds(dataDir, [
-            'XTREAM_REQUEST',
-        ]);
+        const app = await launchElectronApp(dataDir);
         await routePlayableStreams(app.mainWindow);
 
         try {
@@ -222,12 +216,6 @@ test.describe('Dashboard Activation', () => {
                 channelItemByTitle(app.mainWindow, liveTitle).first()
             ).toHaveClass(/(^|\s)active(\s|$)/);
 
-            // Back once what was on has ended, the portal slow to say what
-            // follows.
-            const [onAir] = epgFixture.shortEpg;
-            const awayMs = (onAir.stopTimestamp - onAir.startTimestamp) * 1000;
-            await letTimePass(app.mainWindow, awayMs);
-            const portal = await holdIpcChannel(app, 'XTREAM_REQUEST');
             await app.mainWindow.goBack();
             await app.mainWindow.waitForURL(/\/workspace\/dashboard$/);
 
@@ -237,27 +225,14 @@ test.describe('Dashboard Activation', () => {
                 app.mainWindow,
                 'dashboard-recent-live-rail'
             );
-            // Same channel, same key: the recent card shares the answer. It
-            // waits for the next one; it named the programme that was over
-            // (DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR).
-            const recentLine = dashboardRailCardByTitle(
-                app.mainWindow,
-                'dashboard-recent-live-rail',
-                liveTitle
-            ).locator('.rail__channel-now');
-            await expect(recentLine).toBeVisible();
-            await portal.waitUntilHeld();
-            await app.mainWindow.screenshot({
-                path: test.info().outputPath('accueil-emission-finie.png'),
-            });
+            // Same channel, same key: the recent card shares the answer.
             await expect(
-                recentLine.locator('[data-test-id="rail-now-placeholder"]')
-            ).toBeVisible();
-            await expect(recentLine).toHaveText('');
-            await portal.release();
-            await expect(recentLine).toContainText(liveNowTitle(awayMs), {
-                timeout: 30000,
-            });
+                dashboardRailCardByTitle(
+                    app.mainWindow,
+                    'dashboard-recent-live-rail',
+                    liveTitle
+                ).locator('.rail__channel-now')
+            ).toContainText(liveNowTitle(), { timeout: 30000 });
             await dashboardRailCardByTitle(
                 app.mainWindow,
                 'dashboard-recent-live-rail',

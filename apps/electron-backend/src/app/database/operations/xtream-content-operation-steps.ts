@@ -1,9 +1,5 @@
 import { and, inArray, type Placeholder, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
-import {
-    createShortTermRank,
-    rankedByShortTerm,
-} from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import {
     type CategoryRowCount,
@@ -28,9 +24,10 @@ import {
  * for a whole 5,000-row commit would exceed it.
  */
 export const INSERT_ROWS_PER_STATEMENT = 100;
-const insertStatementsPerTransaction = (
-    rows = CONTENT_ROWS_PER_TRANSACTION
-): number => Math.max(1, Math.floor(rows / INSERT_ROWS_PER_STATEMENT));
+const INSERT_STATEMENTS_PER_TRANSACTION = Math.max(
+    1,
+    Math.floor(CONTENT_ROWS_PER_TRANSACTION / INSERT_ROWS_PER_STATEMENT)
+);
 
 export type XtreamContentValue = {
     categoryId: number;
@@ -193,7 +190,7 @@ export async function writeXtreamContentValues(
     // 100 rows is the expensive part of a large import.
     for (const statements of chunkValues(
         chunkValues(values, INSERT_ROWS_PER_STATEMENT),
-        insertStatementsPerTransaction(control?.rowsPerTransaction)
+        INSERT_STATEMENTS_PER_TRANSACTION
     )) {
         await checkpointOperation(control);
         await db.transaction((tx) => {
@@ -247,7 +244,7 @@ export async function deleteXtreamCacheRows(
     return { success: true };
 }
 
-export const SEARCH_RESULT_LIMIT = 50;
+const SEARCH_RESULT_LIMIT = 50;
 /**
  * C144 a: when the provider's names fill the list, places kept for the
  * titles found by their French name only (`frenchScores`, the best first).
@@ -255,55 +252,23 @@ export const SEARCH_RESULT_LIMIT = 50;
  */
 const FRENCH_NAME_PLACES = 10;
 
-/**
- * The rows without the copies of a film already among them, `limit` at most,
- * nor of one in `beside`.
- */
-export type OnePerFilm<T> = (
-    rows: readonly T[],
-    limit: number,
-    beside: readonly T[]
-) => readonly T[];
-
-/** Every row, as before the rule. */
-export const everyRow = <T>(rows: readonly T[]): readonly T[] => rows;
-
-/**
- * The 50 results of a search, one per film (`onePerFilm`, idea 118): the
- * places the copies leave go to the next titles. A title found by its French
- * name is left out only beside a row sure to stay, whatever the places kept;
- * its copy among the last ones leaves at the end, and the next title comes.
- * A term of two letters keeps the names that start with it, its whole word
- * first (`rankedByShortTerm`, idea 117).
- */
 export function rankSearchCandidates<
     TCandidate extends { title: string | null },
 >(
     candidates: TCandidate[],
     searchTerm: string,
-    frenchScores: ReadonlyMap<string, number> = new Map(),
-    onePerFilm: OnePerFilm<TCandidate> = everyRow
+    frenchScores: ReadonlyMap<string, number> = new Map()
 ): TCandidate[] {
-    const titleOf = ({ title }: TCandidate) => title ?? '';
-    const shortTermRank = createShortTermRank(searchTerm);
     const own: TCandidate[] = [];
     const frenchOnly: TCandidate[] = [];
     for (const item of candidates) {
-        const rank = shortTermRank
-            ? shortTermRank(titleOf(item))
-            : scoreSearchTextMatch(titleOf(item), searchTerm);
-        if (rank !== null) {
+        if (scoreSearchTextMatch(item.title ?? '', searchTerm) !== null) {
             own.push(item);
         } else if (item.title && frenchScores.has(item.title)) {
             frenchOnly.push(item);
         }
     }
-    const ownRows = onePerFilm(
-        rankedByShortTerm(own, searchTerm, titleOf),
-        SEARCH_RESULT_LIMIT,
-        []
-    );
-    const frenchRows = frenchOnly
+    const french = frenchOnly
         .map((item, at) => ({
             item,
             at,
@@ -311,21 +276,11 @@ export function rankSearchCandidates<
         }))
         .sort((a, b) => a.score - b.score || a.at - b.at)
         .map(({ item }) => item);
-    const french = onePerFilm(
-        frenchRows,
-        SEARCH_RESULT_LIMIT,
-        ownRows.slice(0, SEARCH_RESULT_LIMIT - FRENCH_NAME_PLACES)
-    );
     const ownPlaces = Math.max(
         SEARCH_RESULT_LIMIT - french.length,
         SEARCH_RESULT_LIMIT - FRENCH_NAME_PLACES
     );
-    const shown = [
-        ...ownRows.slice(0, ownPlaces),
-        ...french,
-        ...ownRows.slice(ownPlaces),
-    ];
-    return onePerFilm(shown, SEARCH_RESULT_LIMIT, []).slice(
+    return [...own.slice(0, ownPlaces), ...french].slice(
         0,
         SEARCH_RESULT_LIMIT
     );

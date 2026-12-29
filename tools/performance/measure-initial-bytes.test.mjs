@@ -8,13 +8,10 @@ import { after, before, test } from 'node:test';
 
 import {
     DEFAULT_DIST_DIR,
-    HOME_BYTES_COUNTER,
-    HOME_SELECTORS,
     INITIAL_BYTES_COUNTER,
     extractInitialResources,
     extractStaticImports,
     formatReport,
-    measureHomeBytes,
     measureInitialBytes,
     parseArgs,
     scanLiveTags,
@@ -298,64 +295,6 @@ test('counts chunks that only a static import names, beyond the preload hints', 
     );
 });
 
-test('the Home counts the start, its two lazy routes and what they import, never another screen', async () => {
-    const files = {
-        'index.html': '<script src="main.js" type="module"></script>',
-        'main.js':
-            'import"./chunk-start.js";const shell=()=>import(`./chunk-shell.js`),home=()=>import("./chunk-home.js"),guide=()=>import("./chunk-guide.js");',
-        'chunk-start.js': 'export const s=1;',
-        'chunk-shell.js': `import"./chunk-start.js";import"./chunk-both.js";const c={selectors:[[\`${HOME_SELECTORS[0]}\`]]};`,
-        'chunk-home.js': `import"./chunk-both.js";const c={selectors:[["${HOME_SELECTORS[1]}"]]};const later=()=>import("./chunk-guide.js");`,
-        'chunk-both.js': 'export const b=1;',
-        'chunk-guide.js': `const g={selectors:[["app-epg-guide"]],template:"<${HOME_SELECTORS[1]}>"};`,
-    };
-    const size = (file) => Buffer.byteLength(files[file]);
-    const measure = async (name, changed = {}) => {
-        const distDir = await workDirWith(name, { ...files, ...changed });
-        return measureHomeBytes({
-            distDir,
-            initial: await measureInitialBytes({ distDir }),
-        });
-    };
-
-    const home = await measure('home');
-    assert.deepEqual(home.home.resources.map(({ path }) => path).sort(), [
-        'chunk-both.js',
-        'chunk-home.js',
-        'chunk-shell.js',
-    ]);
-    assert.equal(
-        home.counters[HOME_BYTES_COUNTER],
-        home.counters[INITIAL_BYTES_COUNTER] +
-            size('chunk-both.js') +
-            size('chunk-home.js') +
-            size('chunk-shell.js')
-    );
-    assert.match(
-        formatReport(home),
-        /^renderer\.homeBytes = [\d,]+ bytes \(3 more files before the Home draws\)$/m
-    );
-
-    // The fault it guards: a barrel that keeps the guide alive in the shell.
-    const alive = await measure('home-alive', {
-        'chunk-both.js': 'import"./chunk-guide.js";export const b=1;',
-    });
-    assert.equal(
-        alive.counters[INITIAL_BYTES_COUNTER],
-        home.counters[INITIAL_BYTES_COUNTER]
-    );
-    assert.ok(
-        alive.counters[HOME_BYTES_COUNTER] >=
-            home.counters[HOME_BYTES_COUNTER] + size('chunk-guide.js')
-    );
-
-    // A Home that cannot be found is an error, never a smaller Home.
-    await assert.rejects(
-        measure('home-gone', { 'chunk-home.js': 'export const h=1;' }),
-        /Expected one lazy chunk of the start to draw <lib-workspace-dashboard-rails>, found 0\./
-    );
-});
-
 test('import-like text in strings, templates and comments never counts', async () => {
     const distDir = await workDirWith('import-lookalikes', {
         'index.html': '<script src="main.js" type="module"></script>',
@@ -493,20 +432,6 @@ test('parses CLI arguments and rejects unknown ones', () => {
 
 test('CLI writes the journey summary and exits 0 on a complete build', async () => {
     const distDir = await writeDist('cli');
-    const routes = HOME_SELECTORS.map((selector, index) => [
-        `chunk-route${index}.js`,
-        `const c={selectors:[["${selector}"]]};`,
-    ]);
-    const main = 'main-EI6PCDGR.js';
-    const imports = routes.map(([file]) => `import("./${file}");`).join('');
-    // Same size as the fixture's main, so the start's total stays the same.
-    await writeFile(
-        path.join(distDir, main),
-        `${imports}//`.padEnd(BUILT_FILES[main], 'x')
-    );
-    for (const [file, contents] of routes) {
-        await writeFile(path.join(distDir, file), contents);
-    }
     const summaryPath = path.join(workDir, 'out', 'journey-summary.json');
     const stdout = execFileSync(
         process.execPath,
@@ -519,11 +444,6 @@ test('CLI writes the journey summary and exits 0 on a complete build', async () 
         summary.journeys.launch.counters[INITIAL_BYTES_COUNTER],
         Buffer.byteLength(BUILT_INDEX_HTML) +
             Object.values(BUILT_FILES).reduce((sum, bytes) => sum + bytes, 0)
-    );
-    assert.equal(
-        summary.journeys.launch.counters[HOME_BYTES_COUNTER],
-        summary.journeys.launch.counters[INITIAL_BYTES_COUNTER] +
-            routes.reduce((sum, [, contents]) => sum + contents.length, 0)
     );
 });
 

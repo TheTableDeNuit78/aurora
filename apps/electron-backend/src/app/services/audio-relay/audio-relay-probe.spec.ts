@@ -5,8 +5,8 @@ import {
     parseAudioRelayProbe,
 } from './audio-relay-probe';
 
-describe("parseAudioRelayBitRate (the DLNA TV's MPEG-TS length)", () => {
-    it("reads the source's whole bit rate on its Duration line, not a track's", () => {
+describe('parseAudioRelayBitRate (the DLNA TV\'s MPEG-TS length)', () => {
+    it('reads the source\'s whole bit rate on its Duration line, not a track\'s', () => {
         expect(
             parseAudioRelayBitRate(
                 "Input #0, matroska,webm, from 'http://panel.example/42.mkv':\n" +
@@ -17,14 +17,8 @@ describe("parseAudioRelayBitRate (the DLNA TV's MPEG-TS length)", () => {
     });
 
     it('gives null for N/A, zero, or a bit rate only on a track', () => {
-        expect(
-            parseAudioRelayBitRate('  Duration: N/A, start: 1.4, bitrate: N/A')
-        ).toBeNull();
-        expect(
-            parseAudioRelayBitRate(
-                '  Duration: 00:10:00.00, start: 0, bitrate: 0 kb/s'
-            )
-        ).toBeNull();
+        expect(parseAudioRelayBitRate('  Duration: N/A, start: 1.4, bitrate: N/A')).toBeNull();
+        expect(parseAudioRelayBitRate('  Duration: 00:10:00.00, start: 0, bitrate: 0 kb/s')).toBeNull();
         expect(
             parseAudioRelayBitRate(
                 '  Duration: 00:10:00.00, start: 0, bitrate: N/A\n' +
@@ -73,11 +67,7 @@ describe('parseAudioRelayProbe', () => {
                     '  Stream #0:2(eng): Audio: dts (DTS), 48000 Hz, 5.1(side), fltp, 1536 kb/s\n' +
                     '  Stream #0:3(fre): Subtitle: subrip\n'
             )
-        ).toEqual({
-            video: 'h264',
-            videoSize: { height: 800, width: 1920 },
-            audio: ['eac3', 'dts'],
-        });
+        ).toEqual({ video: 'h264', audio: ['eac3', 'dts'] });
     });
 
     it('reads MPEG-TS ids and leaves the cover art aside', () => {
@@ -85,22 +75,10 @@ describe('parseAudioRelayProbe', () => {
             parseAudioRelayProbe(
                 input('film.ts') +
                     '  Stream #0:0[0x1e0]: Video: mjpeg (Baseline), yuvj420p, 600x900, 90k tbr, 90k tbn (attached pic)\n' +
-                    '  Stream #0:1[0x100]: Video: hevc (Main 10) ([36][0][0][0] / 0x0024), yuv420p10le(tv, bt709), 3840x2160 [SAR 1:1 DAR 16:9], 25 fps\n' +
+                    '  Stream #0:1[0x100]: Video: hevc (Main 10), yuv420p10le(tv), 3840x2160\n' +
                     '  Stream #0:2[0x101](fre): Audio: ac3 ([129][0][0][0] / 0x0081), 48000 Hz\n'
             )
-        ).toEqual({
-            video: 'hevc',
-            videoSize: { height: 2160, width: 3840 },
-            audio: ['ac3'],
-        });
-    });
-
-    it('gives no size when ffmpeg read none', () => {
-        const probe = parseAudioRelayProbe(
-            input('cut.mkv') + '  Stream #0:0: Video: h264, none, 25 fps\n'
-        );
-        expect(probe?.video).toBe('h264');
-        expect(probe).not.toHaveProperty('videoSize');
+        ).toEqual({ video: 'hevc', audio: ['ac3'] });
     });
 
     it('is null when ffmpeg never opened the source', () => {

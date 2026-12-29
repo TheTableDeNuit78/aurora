@@ -40,7 +40,6 @@
             [appLivePlayerPhone]="currentStreamUrl()"
             [livePlayerTitle]="activeDetail()?.playback?.title ?? ''"
             [livePlayerProgramme]="liveEpgPanelSummary()"
-            [livePlayerSchedule]="phonePlayer() ? timelinePrograms() : []"
             [livePlayerEpgOffset]="epgOffsetMinutes()"
             [livePlayerArchive]="!!activeTimeshift()"
             [livePlayerSegments]="catchupTimelineSegments()"
@@ -52,8 +51,6 @@
                 [title]="activeDetail()?.playback?.title ?? ''"
                 [playback]="inlinePlayback()"
                 [timelineSegments]="catchupTimelineSegments()"
-                (playbackStarted)="onPlaybackStarted($event)"
-                (playbackFailed)="onPlaybackFailed($event)"
             />
             <app-live-player-phone-chrome />
         </div>

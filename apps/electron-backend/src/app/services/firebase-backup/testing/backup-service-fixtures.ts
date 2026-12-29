@@ -96,11 +96,11 @@ export class MemoryBase implements BackupBase {
         return value === undefined ? null : { ...value };
     }
 
-    clearMarks(marks: readonly BackupMark[]): void {
-        for (const mark of marks) {
-            const id = `${mark.kind}|${mark.key}`;
-            if (this.marks.get(id)?.seq === mark.seq) this.marks.delete(id);
-        }
+    clearMark(mark: BackupMark): boolean {
+        const id = `${mark.kind}|${mark.key}`;
+        if (this.marks.get(id)?.seq !== mark.seq) return false;
+        this.marks.delete(id);
+        return true;
     }
 
     localAccountIds(): string[] {

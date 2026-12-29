@@ -10,28 +10,3 @@
 .catalog-list-search {
     @include toolbar.list-search;
 }
-
-.live-list-search-hint {
-    display: none;
-}
-
-// A phone held upright: the app follows the size of its letters (APK-MOBILE
-// 3.36). Never seen, the hint gives the box the width its words take in the
-// field — its letters, its sides —, for the toolbar, which sizes itself on
-// it; the field asks for none of its own.
-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
-    .live-list-search-hint {
-        display: block;
-        height: 0;
-        padding: 0 11px 0 31px;
-        overflow: hidden;
-        visibility: hidden;
-        font-size: 14px;
-        white-space: nowrap;
-    }
-
-    .catalog-list-search input {
-        width: 0;
-        min-width: 100%;
-    }
-}

@@ -112,8 +112,6 @@ describe('ContentHeroComponent — on a phone held upright', () => {
         expect(phone(f, '.action-buttons')).toContain(
             'grid-template-columns: repeat(4, minmax(0, 1fr));'
         );
-        // Beside a name on two lines, every round stays on top.
-        expect(phone(f, '.action-buttons')).toContain('align-items: stretch;');
     });
 
     it('draws the skeleton in the loaded page’s shapes, so nothing changes size', () => {

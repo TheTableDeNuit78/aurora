@@ -29,7 +29,6 @@
                     trackBy: trackBy;
                     templateCacheSize: 0
                 "
-                [attr.data-live-channel]="item.xtream_id"
                 [name]="item.title || item.name || ''"
                 [logo]="item.stream_icon ?? item.poster_url"
                 [selected]="
@@ -47,17 +46,12 @@
                 "
                 [showEpg]="supportsProviderEpg"
                 [starting]="isStarting(item)"
-                [seenQuality]="seenQualityText(item.xtream_id)"
                 [catchupAvailable]="isCatchupAvailable(item)"
                 [catchupDays]="catchupDays(item)"
                 [showFavoriteButton]="true"
                 [showProgramInfoButton]="true"
-                [showDetailsContextMenu]="
-                    supportsEpgMapping || channelHiding.canHide(item)
-                "
-                [isFavorite]="isFavoriteShown(item)"
-                [version]="versionOf(item)"
-                (versionClicked)="versionMenu.open(item, $event)"
+                [showDetailsContextMenu]="supportsEpgMapping"
+                [isFavorite]="favorites.get(favoriteKeyFor(item)) ?? false"
                 (clicked)="playClicked.emit(item)"
                 (keyboardActivated)="playbackRequested.emit(item)"
                 (favoriteToggled)="toggleFavorite($event, item)"
@@ -65,16 +59,9 @@
             />
         </cdk-virtual-scroll-viewport>
 
-        <app-live-version-menu
-            #versionMenu
-            (chosen)="versionChosen.emit($event)"
-        />
-
         <app-channel-context-menu
-            [showMapEpg]="supportsEpgMapping"
-            [showHide]="channelHiding.canHide(contextMenuChannel())"
+            [showMapEpg]="true"
             (mapEpg)="openEpgMapping()"
-            (hideChannel)="channelHiding.hide(contextMenuChannel())"
         />
     } @else {
         <div class="empty-search-state">

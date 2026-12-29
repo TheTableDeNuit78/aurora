@@ -488,44 +488,6 @@ describe('GroupsViewComponent', () => {
         ).toEqual(['World Update']);
     });
 
-    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
-    // the name of every channel of every group again.
-    it('reads each channel once, however many letters are typed', () => {
-        let reads = 0;
-        const counted = (id: string, name: string, group: string): Channel =>
-            Object.defineProperty(
-                createChannel(id, name, `http://example.com/${id}`, group),
-                'name',
-                {
-                    get: () => {
-                        reads += 1;
-                        return name;
-                    },
-                }
-            );
-        fixture.componentRef.setInput('groupedChannels', {
-            Cuisine: [counted('c1', 'TF1 Recettes', 'Cuisine')],
-            Info: [
-                counted('i1', 'TF1 Info', 'Info'),
-                counted('i2', 'LCI', 'Info'),
-            ],
-        });
-        const type = (term: string) => {
-            fixture.componentRef.setInput('searchTerm', term);
-            return component
-                .filteredGroups()
-                .map((group) => group.channels.map((channel) => channel.id));
-        };
-
-        expect(type('t')).toEqual([['c1'], ['i1']]);
-        const afterFirstLetter = reads;
-        expect(afterFirstLetter).toBeGreaterThan(0);
-
-        expect(type('tf')).toEqual([['c1'], ['i1']]);
-        expect(type('tf1 r')).toEqual([['c1']]);
-        expect(reads).toBe(afterFirstLetter);
-    });
-
     // 3R-M3U-GROUPE-NOM-CHANGE-PAR-TITLECASE-F4 (20 Dec 2026): « Sports
     // d'hiver » read « Sports D'hiver », and « SPORT FR » « Sport Fr ».
     it("writes a group's name as the list does, in the rail and at its head", () => {

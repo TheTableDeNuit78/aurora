@@ -1,9 +1,9 @@
 import type { AppDatabase } from '../database.types';
 
 // C144 a (Hugo, 25 Nov 2026 at 16:22: « C144A »): the searches find a title by
-// its French name from the worker's memory, read once: at rest after its first
-// requests, or by the first search (5-LANCEMENT-NOMS-RECHERCHE-TOUTE-LA-TABLE-F6
-// — the first request of every start waited behind that whole read).
+// its French name from the worker's memory, read once at its first request,
+// again after a write or « Vider le cache TMDB » — never by a search itself,
+// whose own queries stay as they were (one `all`, its phases unmoved).
 type Titles = typeof import('./tmdb-card-titles.operations');
 
 function load(): Titles {
@@ -14,9 +14,7 @@ function load(): Titles {
     return titles;
 }
 
-const ODYSSEY = [
-    { id: 1, title: 'FR - The Odyssey (2026)', name: "L'Odyssée" },
-];
+const ODYSSEY = [{ title: 'FR - The Odyssey (2026)', name: "L'Odyssée" }];
 
 describe('the searches’ French names', () => {
     // The longest word passed over first (the bench of 19:46): the very
@@ -35,7 +33,7 @@ describe('the searches’ French names', () => {
             'Les Anneaux de pouvoir',
             'Lala, la vie',
         ];
-        const rows = names.map((name, id) => ({ id, title: `T${id}`, name }));
+        const rows = names.map((name, i) => ({ title: `T${i}`, name }));
         const db = {
             all: jest.fn().mockResolvedValue(rows),
         } as unknown as AppDatabase;
@@ -67,55 +65,7 @@ describe('the searches’ French names', () => {
         }
     });
 
-    it('wait for the base to rest: no request of a start waits for them', async () => {
-        jest.useFakeTimers();
-        try {
-            const titles = load();
-            const all = jest.fn().mockResolvedValue(ODYSSEY);
-            const db = { all } as unknown as AppDatabase;
-            for (let request = 0; request < 5; request++) {
-                titles.readFrenchNamesOnce(db);
-                jest.advanceTimersByTime(titles.NAMES_REST_MS - 1);
-            }
-            expect(all).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(1);
-            expect(all).toHaveBeenCalledTimes(1);
-
-            // Read: neither a later request nor a search reads them again.
-            titles.readFrenchNamesOnce(db);
-            jest.advanceTimersByTime(titles.NAMES_REST_MS);
-            const found = await titles.providerTitlesNamedLike('odyssee');
-            expect([...found.keys()]).toEqual(['FR - The Odyssey (2026)']);
-            expect(all).toHaveBeenCalledTimes(1);
-        } finally {
-            jest.useRealTimers();
-        }
-    });
-
-    it('let the requests that come meanwhile pass, however many names there are', async () => {
-        const titles = load();
-        const rows = Array.from({ length: 5_000 }, (_, id) => ({
-            id,
-            title: `T${id}`,
-            name: id === 4_999 ? "L'Odyssée" : 'Synthétique',
-        }));
-        const db = {
-            all: jest.fn().mockResolvedValue(rows),
-        } as unknown as AppDatabase;
-        const order: string[] = [];
-        titles.readFrenchNamesOnce(db);
-        const search = titles
-            .providerTitlesNamedLike('odyssee')
-            .then((found) => {
-                order.push('names');
-                return [...found.keys()];
-            });
-        setImmediate(() => order.push('a request'));
-        await expect(search).resolves.toEqual(['T4999']);
-        expect(order).toEqual(['a request', 'names']);
-    });
-
-    it('are read once, and found by any spelling', async () => {
+    it('are read once, outside the searches, and found by any spelling', async () => {
         const titles = load();
         const all = jest.fn().mockResolvedValue(ODYSSEY);
         const db = { all } as unknown as AppDatabase;
@@ -128,7 +78,7 @@ describe('the searches’ French names', () => {
 
         titles.readFrenchNamesOnce(db);
         titles.readFrenchNamesOnce(db);
-        expect(all).not.toHaveBeenCalled();
+        expect(all).toHaveBeenCalledTimes(1);
         const found = await titles.providerTitlesNamedLike('Odyssée');
         expect([...found.keys()]).toEqual(['FR - The Odyssey (2026)']);
         expect(await titles.providerTitlesNamedLike('ODYSSEE')).toEqual(found);
@@ -168,9 +118,9 @@ describe('the searches’ French names', () => {
             expect(warn).toHaveBeenCalledTimes(1);
 
             titles.readFrenchNamesOnce(db);
+            expect(all).toHaveBeenCalledTimes(2);
             const found = await titles.providerTitlesNamedLike('odyssee');
             expect([...found.keys()]).toEqual(['FR - The Odyssey (2026)']);
-            expect(all).toHaveBeenCalledTimes(2);
             titles.readFrenchNamesOnce(db);
             expect(all).toHaveBeenCalledTimes(2);
         } finally {

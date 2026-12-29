@@ -1,0 +1,6 @@
+{
+ "backend": false,
+ "files": {
+  "libs/portal/shared/ui/src/lib/components/grid-list/logo-loaded.directive.ts": "import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';\n\n/**\n * Marks a channel logo `is-loaded` once it has painted, so the channel's\n * initials under it show until then: a logo that answers late (or never)\n * left an empty square for seconds (20 Nov 2026, 00:20 — IPTVnator's tile\n * was empty too, until its error icon). A native listener, outside Angular:\n * the app is zoneless, and a template `(load)` would run a detection for\n * each of the hundreds of logos a grid loads.\n */\n@Directive({\n    selector: 'img[appLogoLoaded]',\n})\nexport class LogoLoadedDirective {\n    constructor() {\n        const image =\n            inject<ElementRef<HTMLImageElement>>(ElementRef).nativeElement;\n        const loaded = () => image.classList.add('is-loaded');\n        image.addEventListener('load', loaded);\n        inject(DestroyRef).onDestroy(() =>\n            image.removeEventListener('load', loaded)\n        );\n    }\n}\n"
+ }
+}

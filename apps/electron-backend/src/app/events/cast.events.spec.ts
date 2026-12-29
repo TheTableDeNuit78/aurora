@@ -18,7 +18,6 @@ jest.mock('../services/database-worker-client', () => ({
 jest.mock('../services/hosted-mirror-signal', () => ({
     pcPositionSaved: jest.fn(),
 }));
-jest.mock('../services/moved-pictures', () => ({ pictureAddress: jest.fn() }));
 
 import type { CastService } from '../services/cast/cast.service';
 import {
@@ -76,13 +75,6 @@ describe('cast.events (C228 d)', () => {
             castValidateUrl('http://user:pass@provider.example/1.mkv')
         ).resolves.toBeNull();
         await expect(castValidateUrl('not a url')).resolves.toBeNull();
-    });
-
-    it('gives the TV each poster from where its site is now (idea 55)', () => {
-        const { pictureAddress } = jest.requireMock(
-            '../services/moved-pictures'
-        );
-        expect(castDeps.pictureAddress).toBe(pictureAddress);
     });
 
     it('reaches the page only while its window lives', () => {

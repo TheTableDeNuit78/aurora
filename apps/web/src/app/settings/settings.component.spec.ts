@@ -7,7 +7,6 @@ import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-ac
 import { DEFAULT_SETTINGS as APP_DEFAULT_SETTINGS } from '@iptvnator/services';
 import { SettingsStore } from '../services/settings-store.service';
 import {
-    PlaylistActions,
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
@@ -73,21 +72,15 @@ describe('SettingsComponent', () => {
         fixture.detectChanges();
     }
 
-    it('keeps settings visible but disables backup actions without sources, asked again within the click', async () => {
+    it('keeps settings visible but disables backup actions without sources', async () => {
         mockStore.overrideSelector(selectPlaylistsLoadingFlag, false);
         mockStore.refreshState();
         fixture.detectChanges();
-        const retry: HTMLButtonElement | null =
+        expect(
             fixture.nativeElement.querySelector(
-                '[data-test-id="settings-library-unavailable"] button'
-            );
-        expect(retry).not.toBeNull();
-        // 5-GESTES-F1: « Réessayer » asks at once, whatever else is running.
-        const dispatch = jest.spyOn(mockStore, 'dispatch');
-        retry?.click();
-        expect(dispatch.mock.calls).toEqual([
-            [PlaylistActions.loadPlaylists()],
-        ]);
+                '[data-test-id="settings-library-unavailable"]'
+            )
+        ).not.toBeNull();
         setSettingsSection('backup');
         fixture.detectChanges();
         await fixture.whenStable();
@@ -511,31 +504,15 @@ describe('SettingsComponent', () => {
             expect(component.settingsForm.dirty).toBe(true);
         });
 
-        it('discard-and-leave reverts the staged edits, once the question has left the screen', async () => {
-            const saved = component.settingsForm.get('coverSize')?.value;
+        it('discard-and-leave reverts the staged edits', async () => {
             component.settingsForm.get('coverSize')?.setValue('large');
             component.settingsForm.markAsDirty();
             answerDialogWith('discard');
-            const frames: FrameRequestCallback[] = [];
-            const frame = jest
-                .spyOn(window, 'requestAnimationFrame')
-                .mockImplementation((drawn) => frames.push(drawn));
-            const left = jest.fn();
 
-            const leaving = component.confirmLeaveWithUnsavedChanges();
-            void leaving.then(left);
-            await new Promise((done) => setTimeout(done));
-
-            // The page that comes, built in the click's own task, held the
-            // question on the screen until its own first frame.
-            expect(left).not.toHaveBeenCalled();
-            frames.forEach((drawn) => drawn(performance.now()));
-            await Promise.resolve();
-            expect(left).not.toHaveBeenCalled();
-            await expect(leaving).resolves.toBe(true);
+            await expect(
+                component.confirmLeaveWithUnsavedChanges()
+            ).resolves.toBe(true);
             expect(component.settingsForm.pristine).toBe(true);
-            expect(component.settingsForm.get('coverSize')?.value).toBe(saved);
-            frame.mockRestore();
         });
 
         it('save-and-leave persists before allowing the navigation', async () => {

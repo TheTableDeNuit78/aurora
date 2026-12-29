@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import {
     CollectionMode,
@@ -24,11 +23,9 @@ describe('createClearCollectionAction', () => {
     const openConfirmDialog = jest.fn();
     const data = {
         clearFavorites: jest.fn().mockResolvedValue(undefined),
-        removeRecentItemsBatch: jest.fn().mockResolvedValue(undefined),
+        removeRecentItemsBatch: jest.fn(),
     };
     const dropCurrentType = jest.fn();
-    const reload = jest.fn().mockResolvedValue(undefined);
-    const snackBar = { open: jest.fn() };
 
     function createAction(
         mode: CollectionMode,
@@ -37,7 +34,6 @@ describe('createClearCollectionAction', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DialogService, useValue: { openConfirmDialog } },
-                { provide: MatSnackBar, useValue: snackBar },
                 {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
@@ -52,7 +48,7 @@ describe('createClearCollectionAction', () => {
                 isPlaylistScope: () => true,
                 data: data as unknown as UnifiedCollectionDataService,
                 dropCurrentType,
-                reload,
+                reload: jest.fn().mockResolvedValue(undefined),
             })
         );
     }
@@ -86,30 +82,6 @@ describe('createClearCollectionAction', () => {
         expect(data.removeRecentItemsBatch).toHaveBeenCalledWith([recentItem]);
         expect(data.clearFavorites).not.toHaveBeenCalled();
     });
-
-    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
-    it.each([
-        ['favorites', data.clearFavorites],
-        ['recent', data.removeRecentItemsBatch],
-    ] as const)(
-        'puts the %s rows back when the database refuses, and says so',
-        async (mode, write) => {
-            createAction(mode).run();
-            await lastDialog().onConfirm();
-            expect(snackBar.open).not.toHaveBeenCalled();
-            expect(reload).not.toHaveBeenCalled();
-
-            write.mockRejectedValueOnce(new Error('SQLite write failed'));
-            await lastDialog().onConfirm();
-
-            expect(snackBar.open).toHaveBeenCalledWith(
-                'WORKSPACE.DASHBOARD.ACTION_FAILED',
-                undefined,
-                { duration: 6000 }
-            );
-            expect(reload).toHaveBeenCalledTimes(1);
-        }
-    );
 
     it('asks nothing when the tab on screen has no rows', () => {
         createAction('recent', []).run();

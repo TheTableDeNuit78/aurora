@@ -1,18 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
     ALLOW_MULTIPLE_INSTANCES_ENV,
-    QUIT_NOTE_FILE,
-    RUNNING_INSTANCE_FILE,
     acquireSingleInstanceLock,
     allowsMultipleInstances,
     focusExistingWindow,
-    handOverToRunningInstance,
-    noteQuit,
     type SingleInstanceApp,
     type SingleInstanceWindow,
-    waitForQuittingInstance,
 } from './single-instance';
 
 /**
@@ -216,150 +208,6 @@ describe('acquireSingleInstanceLock', () => {
             '/home/user'
         );
         expect(createMainWindow).toHaveBeenCalledTimes(1);
-    });
-});
-
-describe('handOverToRunningInstance', () => {
-    let profile: string;
-
-    beforeEach(() => {
-        profile = mkdtempSync(join(tmpdir(), 'aurora-running-'));
-    });
-
-    afterEach(() => {
-        rmSync(profile, { recursive: true, force: true });
-    });
-
-    const launch = (
-        hasLock: boolean,
-        { running = true, env = {} as NodeJS.ProcessEnv } = {}
-    ) => {
-        if (running) writeFileSync(join(profile, RUNNING_INSTANCE_FILE), '');
-        const app = {
-            setPath: jest.fn(),
-            requestSingleInstanceLock: jest.fn(() => hasLock),
-            quit: jest.fn(),
-        };
-        return { app, taken: handOverToRunningInstance(app, profile, env) };
-    };
-
-    it('gives the launch to the Aurora that runs in this profile', () => {
-        const { app, taken } = launch(false);
-
-        expect(taken).toBe(true);
-        expect(app.setPath).toHaveBeenCalledWith('userData', profile);
-        // The lock is the folder's: asked before, it would be another one.
-        expect(app.setPath.mock.invocationCallOrder[0]).toBeLessThan(
-            app.requestSingleInstanceLock.mock.invocationCallOrder[0]
-        );
-        expect(app.quit).toHaveBeenCalledTimes(1);
-    });
-
-    it('goes on when that Aurora has just ended', () => {
-        const { app, taken } = launch(true);
-
-        expect(taken).toBe(false);
-        expect(app.quit).not.toHaveBeenCalled();
-    });
-
-    it.each([
-        ['no Aurora runs', { running: false }],
-        [
-            'several are allowed',
-            { env: { [ALLOW_MULTIPLE_INSTANCES_ENV]: '1' } },
-        ],
-    ])('leaves an ordinary launch as it is when %s', (_label, options) => {
-        const { app, taken } = launch(false, options);
-
-        expect(taken).toBe(false);
-        expect(app.setPath).not.toHaveBeenCalled();
-        expect(app.requestSingleInstanceLock).not.toHaveBeenCalled();
-        expect(app.quit).not.toHaveBeenCalled();
-    });
-});
-
-// DEFAUT-LOCALSTORAGE-FERMETURE-F3. On real processes, and Chromium's own
-// folder held: aurora-position-at-quit.e2e.ts.
-describe('waitForQuittingInstance', () => {
-    let profile: string;
-
-    beforeEach(() => {
-        jest.useFakeTimers();
-        profile = mkdtempSync(join(tmpdir(), 'aurora-quitting-'));
-    });
-
-    afterEach(() => {
-        jest.useRealTimers();
-        rmSync(profile, { recursive: true, force: true });
-    });
-
-    /** Windows sleeps a little longer than asked. */
-    const sleep = (ms: number) => void jest.advanceTimersByTime(ms + 5);
-
-    /** A launch, the Aurora that quit living on for `aliveFor` ms. */
-    const launch = (aliveFor: number) => {
-        const from = Date.now();
-        const isAlive = jest.fn(() => Date.now() - from < aliveFor);
-        waitForQuittingInstance(profile, { isAlive, sleep });
-        return { waited: Date.now() - from, isAlive };
-    };
-
-    it('waits for the end of the Aurora that quits', () => {
-        noteQuit(profile);
-
-        const { waited, isAlive } = launch(500);
-
-        expect(waited).toBe(500);
-        expect(isAlive).toHaveBeenCalledWith(process.pid);
-    });
-
-    it('goes on ten seconds after a quit that never ends', () => {
-        noteQuit(profile);
-        jest.advanceTimersByTime(4_000);
-
-        expect(launch(Infinity).waited).toBe(6_000);
-    });
-
-    it('never waits for itself, given the number of the one that quit', () => {
-        noteQuit(profile);
-        const from = Date.now();
-
-        waitForQuittingInstance(profile, { sleep });
-
-        expect(Date.now()).toBe(from);
-    });
-
-    it.each([
-        ['nothing has quit', () => undefined],
-        [
-            'it quit ten seconds ago',
-            () => {
-                noteQuit(profile);
-                jest.advanceTimersByTime(10_000);
-            },
-        ],
-        [
-            'the clock went back since',
-            () => {
-                noteQuit(profile);
-                jest.setSystemTime(Date.now() - 60_000);
-            },
-        ],
-        [
-            'the note is cut',
-            () => writeFileSync(join(profile, QUIT_NOTE_FILE), '{"pid":'),
-        ],
-        [
-            'the note holds nothing',
-            () => writeFileSync(join(profile, QUIT_NOTE_FILE), 'null'),
-        ],
-    ])('lets a launch go on at once when %s', (_label, before) => {
-        before();
-
-        const { waited, isAlive } = launch(Infinity);
-
-        expect(waited).toBe(0);
-        expect(isAlive).not.toHaveBeenCalled();
     });
 });
 

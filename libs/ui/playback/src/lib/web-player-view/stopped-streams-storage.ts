@@ -25,32 +25,6 @@ export interface StoppedStream {
     readonly url: string;
     /** When it stopped, in ms since the epoch. */
     readonly at: number;
-    /**
-     * A download of this app's: `ended` a moment ago, or `running` when this
-     * was written — stopped then, if Aurora closed. Without it, a player's.
-     */
-    readonly download?: 'ended' | 'running';
-}
-
-/** The `sessionStorage` key: this window has read the stops once. */
-export const STOPPED_STREAMS_READ_KEY = 'aurora-stopped-streams-read';
-
-/**
- * Whether this window had read the stops before: its page was loaded again,
- * the main process never stopped, and the downloads went on. That store lasts
- * as long as the window — hidden near the clock, never closed —, so as long as
- * Aurora itself. To ask once per page: the answer is `true` from then on. No
- * store: an Aurora just opened.
- */
-export function pageLoadedAgain(): boolean {
-    try {
-        const store = globalThis.sessionStorage;
-        const again = store.getItem(STOPPED_STREAMS_READ_KEY) !== null;
-        store.setItem(STOPPED_STREAMS_READ_KEY, '1');
-        return again;
-    } catch {
-        return false;
-    }
 }
 
 /**
@@ -131,11 +105,8 @@ function readableStop(entry: unknown, nowMs: number): StoppedStream | null {
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
         return null;
     }
-    const { url, at, download } = entry as Record<string, unknown>;
+    const { url, at } = entry as { url?: unknown; at?: unknown };
     if (typeof url !== 'string' || url === '') return null;
     if (typeof at !== 'number' || !Number.isFinite(at)) return null;
-    const stop = { url, at: Math.min(at, nowMs) };
-    return download === 'ended' || download === 'running'
-        ? { ...stop, download }
-        : stop;
+    return { url, at: Math.min(at, nowMs) };
 }

@@ -1,10 +1,6 @@
 import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import {
-    NewEpisodesService,
-    showsNewEpisode,
-} from '@iptvnator/portal/shared/data-access';
 import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
 import {
     isCatalogUnavailable,
@@ -52,12 +48,10 @@ import {
     injectTranslationTick,
 } from '@iptvnator/services';
 import {
-    ClickedStarNotes,
     hiddenTitleKeysOf,
     XTREAM_DATA_SOURCE,
     XtreamHiddenTitlesService,
     XtreamRecentItem,
-    XtreamSeenFavorites,
 } from '@iptvnator/portal/xtream/data-access';
 import { withoutHiddenDashboardTitles } from './dashboard-hidden-titles.util';
 import {
@@ -89,9 +83,7 @@ import {
     toTimestamp,
 } from './dashboard-mappers';
 import {
-    ClickedStars,
     COLLECTION_VIEW_STATE_KEY,
-    noteCollectionWrite,
     PORTAL_PLAYBACK_POSITIONS,
     WorkspaceNavigationTarget,
 } from '@iptvnator/portal/shared/util';
@@ -117,8 +109,6 @@ import {
     loadDashboardPlaybackPositions,
     playbackPositionMapKey,
     seriesPlaybackPositionMapKey,
-    withDashboardPlaybackPosition,
-    type ClickedPlaybackPosition,
 } from './dashboard-playback-positions';
 import { xtreamFavoriteKey } from './dashboard-xtream-favorite';
 import {
@@ -297,7 +287,6 @@ export class DashboardDataService {
     readonly xtreamRecentlyAddedLoaded =
         this.xtreamRecentlyAddedLoadedState.asReadonly();
     private readonly hiddenTitles = inject(XtreamHiddenTitlesService);
-    private readonly newEpisodes = inject(NewEpisodesService);
     /**
      * C77 A: the titles hidden by hand from Films or Series, which the new
      * additions below leave out as those screens do (see
@@ -468,22 +457,6 @@ export class DashboardDataService {
         )
     );
 
-    /**
-     * The films and series watched, those « Vider » took off the Home page
-     * included, here or on the phone: the history still has them, and they
-     * go on seeding « Parce que tu as regardé… » (Hugo, 18 Nov 2026 at
-     * 02:23: « les trucs dans reprendre ne doit pas faire disparaitre la
-     * 4eme categorie »).
-     */
-    readonly watchedVodItems = computed<GlobalRecentItem[]>(() =>
-        withoutForeignLanguageTitles(
-            this.allGlobalRecentItems(),
-            this.frenchContentOnly(),
-            (item) => item.title,
-            this.isHeardFrench
-        ).filter((item) => item.type === 'movie' || item.type === 'series')
-    );
-
     readonly globalRecentLiveItems = computed<GlobalRecentItem[]>(() =>
         this.globalRecentItems().filter((item) => item.type === 'live')
     );
@@ -499,18 +472,8 @@ export class DashboardDataService {
     // change) so the hero + Continue Watching cards can show "X min left"
     // and a progress bar. Live channels never have positions; M3U content
     // doesn't either. Map starts empty and degrades cleanly on missing data.
-    private readonly readPositionMaps = signal(
+    private readonly playbackPositionMaps = signal(
         emptyDashboardPlaybackPositionMaps()
-    );
-    /** « Marquer comme vu », shown at the click until it is written. */
-    private readonly clickedPositions = signal<
-        readonly ClickedPlaybackPosition[]
-    >([]);
-    private readonly playbackPositionMaps = computed(() =>
-        this.clickedPositions().reduce(
-            withDashboardPlaybackPosition,
-            this.readPositionMaps()
-        )
     );
 
     /** Playlists whose rows the position maps hold; null before any load. */
@@ -559,30 +522,10 @@ export class DashboardDataService {
             ),
         positionsLoadedFor: this.playbackPositionPlaylistIds,
         positionReloads: this.playbackPositionsReloads,
-        hasNewEpisode: (item) => this.hasNewEpisode(item),
     });
 
     readonly continueWatchingSettled = this.continueWatching.settled;
     readonly continueWatchingItems = this.continueWatching.items;
-
-    /**
-     * Idea 76: the provider added an episode to this series since, and he
-     * has not started it (`showsNewEpisode`).
-     */
-    hasNewEpisode(item: PortalActivityItem, now = Date.now()): boolean {
-        if (item.source !== 'xtream' || item.type !== 'series') return false;
-        const seriesId = Number(
-            this.storedPlaybackPositionForItem(item)?.seriesXtreamId ??
-                item.xtream_id
-        );
-        return showsNewEpisode(
-            this.newEpisodes.find(item.playlist_id, seriesId)?.arrived,
-            this.playbackPositionMaps().episodesBySeries.get(
-                seriesPlaybackPositionMapKey(item.playlist_id, seriesId)
-            ) ?? [],
-            now
-        );
-    }
 
     /**
      * The position a dashboard card shows and resumes: the stored one, or
@@ -668,7 +611,7 @@ export class DashboardDataService {
         if (generation !== this.playbackPositionsLoadGeneration) {
             return;
         }
-        this.readPositionMaps.set(maps);
+        this.playbackPositionMaps.set(maps);
         // A playlist whose load failed counts as loaded: its titles
         // show without progress rather than holding the rail back.
         this.playbackPositionPlaylistIds.set(playlistIds);
@@ -791,9 +734,7 @@ export class DashboardDataService {
                 if (shared) this.homeHiddenMarks.set(shared);
             });
         });
-        const refreshFavorites = () => {
-            this.favoritesReload = this.reloadGlobalFavorites();
-        };
+        const refreshFavorites = () => void this.reloadGlobalFavorites();
         window.addEventListener(
             'iptvnator-favorites-changed',
             refreshFavorites
@@ -1022,8 +963,7 @@ export class DashboardDataService {
     /**
      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5 (Hugo, 10 Dec 2026 at 14:52: « j'ai pas
      * nouvelle série, nouveau film comme sur le PC »): the phone has no
-     * database; it reads the newest its PC's Home reads — or, in the phone
-     * app without a PC, the provider's lists' (3.42) —, under its own
+     * database; it reads the newest its PC's Home reads, under its own
      * « French only » box. None — a plain web page, the PC away or nothing
      * put yet —: no rows, as before.
      */
@@ -1061,13 +1001,7 @@ export class DashboardDataService {
         }
 
         try {
-            const stamp = this.seenFavorites.stamp();
             const favorites = await this.dbService.getAllGlobalFavorites();
-            this.seenFavorites.keepAll(
-                this.getXtreamPlaylists().map((playlist) => playlist._id),
-                favorites,
-                stamp
-            );
             const normalized = favorites.map((item) =>
                 mapDbFavoriteToItem(item)
             );
@@ -1320,10 +1254,6 @@ export class DashboardDataService {
      * save boundary and rethrows persistence failures — the non-strict save
      * swallows them, and reloading an unchanged position while reporting
      * success would silently lie to the user.
-     *
-     * The row changes at the click (5-ACCUEIL-VU-AU-CLIC-F4: the database
-     * may be busy for seconds): a movie leaves « Reprendre », a series goes
-     * on with its next episode; a refused write gives the card back.
      */
     async markRecentItemWatched(item: GlobalRecentItem): Promise<boolean> {
         const position = this.getPlaybackPositionForItem(item);
@@ -1331,31 +1261,16 @@ export class DashboardDataService {
             return false;
         }
 
-        const clicked: ClickedPlaybackPosition = {
-            playlistId: item.playlist_id,
-            position: {
+        await this.playbackPositions.savePlaybackPositionOrThrow(
+            item.playlist_id,
+            {
                 ...position,
                 positionSeconds: position.durationSeconds,
                 activitySessionId: undefined,
                 activityAction: 'mark-watched',
                 updatedAt: new Date().toISOString(),
-            },
-        };
-        this.clickedPositions.update((rows) => [...rows, clicked]);
-        try {
-            await this.playbackPositions.savePlaybackPositionOrThrow(
-                clicked.playlistId,
-                clicked.position
-            );
-            // Written: it stays while the positions are read again.
-            this.readPositionMaps.update((maps) =>
-                withDashboardPlaybackPosition(maps, clicked)
-            );
-        } finally {
-            this.clickedPositions.update((rows) =>
-                rows.filter((row) => row !== clicked)
-            );
-        }
+            }
+        );
         await this.reloadPlaybackPositions();
         return true;
     }
@@ -1430,17 +1345,14 @@ export class DashboardDataService {
         );
     }
 
-    /** Throws when the database refuses: the page says so, the card stays. */
     private async removeXtreamRecentEntry(
         item: GlobalRecentItem
     ): Promise<void> {
         if (this.hasPortalActivityStorage) {
-            const saved = await this.dbService.removeRecentItem(
+            await this.dbService.removeRecentItem(
                 item.id as number,
                 item.playlist_id
             );
-            if (!saved) throw new Error('The history could not be saved');
-            noteCollectionWrite('recent');
         } else {
             await this.xtreamDataSource.removeRecentItem(
                 {
@@ -1505,18 +1417,9 @@ export class DashboardDataService {
      * — the showcase's and each poster's (4-7) — reads its state here at
      * once, rather than walking the whole list for every card.
      */
-    readonly xtreamFavoriteKeys = computed<ReadonlySet<string>>(() =>
-        this.clickedStars.over(
-            new Set(this.xtreamGlobalFavorites().map(xtreamFavoriteKey))
-        )
+    readonly xtreamFavoriteKeys = computed<ReadonlySet<string>>(
+        () => new Set(this.xtreamGlobalFavorites().map(xtreamFavoriteKey))
     );
-    private readonly clickedStars = new ClickedStars();
-    private readonly starNotes = inject(ClickedStarNotes);
-    /** What the sheets and the pages show of a star before the base answers. */
-    private readonly seenFavorites = inject(XtreamSeenFavorites);
-    /** The star being written; the next click waits for it. */
-    private starWriting: Promise<void> = Promise.resolve();
-    private favoritesReload: Promise<void> = Promise.resolve();
 
     /**
      * Whether an Xtream film or series is among the saved favorites, read
@@ -1532,14 +1435,10 @@ export class DashboardDataService {
      * 2026), written as a detail page's star writes (`withFavorites`
      * toggleFavorite): the catalog row found by the provider's id — the
      * provider's id itself where favorites need no row (the phone) —,
-     * its saved status read again, then the same data source call. Every open
-     * view hears of the change; this one reloads its favorites on it.
-     * Resolves with the new status, or the shown one when nothing could be
-     * written, with the detail page's toast. The star itself turns at the
-     * click and stays so until the favorites are read again (5-GESTES-F1); a
-     * double click gives on then off, never the same write twice. What the
-     * star shows is what is written: changed elsewhere since the page read
-     * it, a title saved already stays saved.
+     * its saved status read again rather than trusted from the page, then
+     * the same data source call. Every open view hears of the change; this
+     * one reloads its favorites on it. Resolves with the new status, or the
+     * shown one when nothing could be written, with the detail page's toast.
      */
     async toggleXtreamFavorite(item: PortalActivityItem): Promise<boolean> {
         const shown = this.isXtreamFavorite(item);
@@ -1555,19 +1454,7 @@ export class DashboardDataService {
             return shown;
         }
         const type = item.type;
-        const over = this.clickedStars.click(xtreamFavoriteKey(item), !shown);
-        const noted = this.starNotes.note({
-            playlistId,
-            type,
-            xtreamId,
-            starred: !shown,
-            backdropUrl: item.backdrop_url,
-        });
-        const previous = this.starWriting;
-        let release: () => void = () => undefined;
-        this.starWriting = new Promise((resolve) => (release = resolve));
         try {
-            await previous;
             const sqlite = this.runtime.supportsXtreamSqliteDataSource;
             const content = await this.xtreamDataSource.getContentByXtreamId(
                 xtreamId,
@@ -1583,9 +1470,9 @@ export class DashboardDataService {
                 target,
                 playlistId
             );
-            if (saved && shown) {
+            if (saved) {
                 await this.xtreamDataSource.removeFavorite(target, playlistId);
-            } else if (!saved && !shown) {
+            } else {
                 await this.xtreamDataSource.addFavorite(
                     target,
                     playlistId,
@@ -1593,10 +1480,8 @@ export class DashboardDataService {
                 );
             }
             window.dispatchEvent(new Event('iptvnator-favorites-changed'));
-            void this.favoritesReload.finally(over);
-            return !shown;
+            return !saved;
         } catch (err) {
-            over();
             console.warn('[DashboardData] Failed to toggle a favorite', err);
             void this.snackBar.open(
                 this.translate.instant('PORTALS.FAVORITE_SAVE_FAILED'),
@@ -1604,9 +1489,6 @@ export class DashboardDataService {
                 { duration: 6000 }
             );
             return shown;
-        } finally {
-            noted();
-            release();
         }
     }
 

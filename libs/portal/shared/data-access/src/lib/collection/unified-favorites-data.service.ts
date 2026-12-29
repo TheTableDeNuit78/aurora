@@ -673,7 +673,6 @@ export class UnifiedFavoritesDataService {
             logo: ct === 'live' ? (row.poster_url ?? null) : null,
             posterUrl: ct !== 'live' ? (row.poster_url ?? null) : null,
             xtreamId: row.xtream_id,
-            epgChannelId: row.epg_channel_id ?? undefined,
             categoryId: row.category_id ?? undefined,
             tvgId: ct === 'live' ? String(row.xtream_id) : undefined,
             rating: row.rating ?? undefined,
@@ -704,7 +703,6 @@ export class UnifiedFavoritesDataService {
             logo: ct === 'live' ? (item.poster_url ?? null) : null,
             posterUrl: ct !== 'live' ? (item.poster_url ?? null) : null,
             xtreamId: item.xtream_id,
-            epgChannelId: item.epg_channel_id ?? undefined,
             categoryId: item.category_id ?? undefined,
             tvgId: ct === 'live' ? String(item.xtream_id) : undefined,
             rating: item.rating ?? undefined,
@@ -829,19 +827,22 @@ export class UnifiedFavoritesDataService {
         }
     }
 
-    /** Throws when it cannot be saved: the page puts the kept order back. */
     private async saveOrder(uidOrder: string[]): Promise<void> {
         const electron = window.electron;
-        if (this.runtime.supportsAppStateStorage && electron)
-            await electron.dbSetAppState(
-                GLOBAL_FAVORITES_ORDER_KEY,
-                JSON.stringify(uidOrder)
-            );
-        else
-            this.userDataStorage.setItem(
-                GLOBAL_FAVORITES_ORDER_KEY,
-                JSON.stringify(uidOrder)
-            );
+        try {
+            if (this.runtime.supportsAppStateStorage && electron)
+                await electron.dbSetAppState(
+                    GLOBAL_FAVORITES_ORDER_KEY,
+                    JSON.stringify(uidOrder)
+                );
+            else
+                this.userDataStorage.setItem(
+                    GLOBAL_FAVORITES_ORDER_KEY,
+                    JSON.stringify(uidOrder)
+                );
+        } catch {
+            /* ignore */
+        }
     }
 
     private async transformM3uFavorites(

@@ -179,36 +179,18 @@ const accountExists = (
     undefined;
 
 /**
- * The accounts whose row of the titles shown was made again since this
- * connection opened: today's rule wrote it.
- */
-const madeAgain = new WeakMap<object, Set<string>>();
-
-/**
  * The listening's batch (25 titles), then the row of the shown titles, in
  * one transaction. The new text of that row when the titles shown changed,
  * else `null`. An account deleted meanwhile: nothing is written.
- *
- * 5-ECOUTE-LOT-RELIT-TOUT-F3: every title of the account is read again only
- * when one of the batch is shown, or was; else the row holds already.
  */
 export function writeHeardFrench(
     db: Sqlite,
     playlistId: string,
     entries: readonly (readonly [string, HeardFrenchEntry])[]
 ): string | null {
-    const made = madeAgain.get(db) ?? new Set<string>();
-    let written = false;
-    const value = db.transaction((): string | null => {
+    return db.transaction((): string | null => {
         if (!accountExists(db, playlistId)) return null;
-        written = true;
         const upsert = db.prepare(UPSERT);
-        const held = db.prepare(
-            `SELECT ${COLUMNS} FROM ${HEARD_FRENCH_TABLE} WHERE playlist_id = ? AND type = ? AND xtream_id = ?`
-        );
-        const isShown = (row: HeardRow | undefined) =>
-            row !== undefined && heardAsFrench(entryOf(row)[1]);
-        let shownMoves = !made.has(playlistId);
         for (const [key, entry] of entries) {
             const ref = heardFrenchRef(key);
             if (
@@ -218,23 +200,18 @@ export function writeHeardFrench(
             ) {
                 continue;
             }
-            const place = [playlistId, ref.type, ref.xtreamId] as const;
-            shownMoves ||=
-                heardAsFrench(entry) ||
-                isShown(held.get(...place) as HeardRow | undefined);
             upsert.run(
-                ...place,
+                playlistId,
+                ref.type,
+                ref.xtreamId,
                 entry.f === true ? 1 : 0,
                 entry.v,
                 entry.n,
                 Number(entry.t) || 0
             );
         }
-        return shownMoves ? refreshShownHeardFrench(db, playlistId) : null;
+        return refreshShownHeardFrench(db, playlistId);
     })();
-    // Once written for good: a batch undone leaves the next one to do it.
-    if (written) madeAgain.set(db, made.add(playlistId));
-    return value;
 }
 
 /**
@@ -313,21 +290,13 @@ export function dropGoneShownHeardFrench(
 }
 
 /**
- * The move of the older rows, then the rows of the accounts gone. On every
- * start, a base whose schema is whole included (5-LANCEMENT-SCHEMA-REJOUE-F4):
- * an account may come back under the id of an older row.
+ * The table, the move of the older rows, then the rows of the accounts gone;
+ * a failure leaves the base as it was.
  */
-export function tidyHeardFrenchRows(db: Sqlite): void {
-    db.transaction(() => {
-        migrateHeardFrenchRows(db);
-        dropGoneShownHeardFrench(db);
-    })();
-}
-
-/** The table, then its rows tidied; a failure leaves the base as it was. */
 export function ensureHeardFrenchTable(db: Sqlite): void {
     db.transaction(() => {
         db.prepare(HEARD_FRENCH_TABLE_SQL).run();
-        tidyHeardFrenchRows(db);
+        migrateHeardFrenchRows(db);
+        dropGoneShownHeardFrench(db);
     })();
 }

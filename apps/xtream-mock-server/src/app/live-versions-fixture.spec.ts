@@ -1,7 +1,6 @@
 import { getPortalData, resetAll } from './data-store.js';
 import { createXtreamMockApp } from './server.js';
-import { type SilentAsk, silentPlaylist } from './silent-live.js';
-import { startLoopbackServer, waitFor } from './testing/http-server.fixture.js';
+import { startLoopbackServer } from './testing/http-server.fixture.js';
 
 // The same fixed generators as server.spec.ts, so the accounts hold the
 // same channels and categories there and here.
@@ -65,9 +64,6 @@ describe('Xtream mock live versions fixtures', () => {
         expect(channels.map((channel) => channel.stream_id)).toEqual([
             10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007,
         ]);
-        // Of CANAL+'s two versions, only the 4K has a replay (idea 44).
-        expect(channels[3].tv_archive).toBe(0);
-        expect(channels[5].tv_archive).toBe(1);
         const categories = channels.map((channel) => channel.category_id);
         expect(new Set(categories.slice(0, 4)).size).toBe(1);
         expect(new Set(categories.slice(4)).size).toBe(1);
@@ -225,112 +221,6 @@ describe('Xtream mock live versions fixtures', () => {
                 );
                 await answer.body?.cancel();
             }
-        } finally {
-            await running.close();
-        }
-    });
-
-    // DEFAUT-CHAINE-MUETTE-SANS-RELEVE: `muettes` leaves the player waiting,
-    // each FHD version at another step, where `mortes` closes at once.
-    it('leaves the muettes channels silent, each at its own step, and says what was asked', async () => {
-        const channels = getPortalData('muettes', 'muettes').liveStreams;
-        expect(
-            channels.map((channel) => [channel.name, channel.stream_id])
-        ).toEqual([
-            ['FR - TF1 FHD', 10000],
-            ['FR - TF1 HD', 10001],
-            ['FR - FRANCE 2 FHD', 10002],
-            ['FR - FRANCE 2 HD', 10003],
-            ['FR - M6 FHD', 10004],
-            ['FR - M6 HD', 10005],
-            ['FR - ARTE FHD', 10006],
-            ['FR - ARTE HD', 10007],
-            ['FR - CANAL+ HD', 10008],
-        ]);
-
-        const running = await startLoopbackServer(
-            createXtreamMockApp({ host: '127.0.0.1', port: 0 })
-        );
-        const live = (id: number, ext: string, signal?: AbortSignal) =>
-            fetch(`${running.origin}/live/muettes/muettes/${id}.${ext}`, {
-                signal,
-            });
-        const soon = () => AbortSignal.timeout(400);
-        try {
-            // The playlist, redirected, lists six segments of ten seconds and
-            // moves on; none of them answers, or its headers alone.
-            for (const [id, headers] of [
-                [10000, false],
-                [10002, true],
-                [10008, false],
-            ] as const) {
-                const list = await live(id, 'm3u8');
-                expect(list.redirected).toBe(true);
-                const text = await list.text();
-                const first = Number(/SEQUENCE:(\d+)/u.exec(text)?.[1]);
-                const segments = text
-                    .split('\n')
-                    .filter((line) => line.endsWith('.ts'));
-                expect(segments).toHaveLength(6);
-                expect(segments[0]).toBe(`${first}.ts`);
-                const segment = fetch(new URL(segments[5], list.url), {
-                    signal: soon(),
-                });
-                if (headers) {
-                    const answer = await segment;
-                    expect(answer.status).toBe(200);
-                    await expect(answer.arrayBuffer()).rejects.toThrow();
-                } else {
-                    await expect(segment).rejects.toThrow();
-                }
-            }
-            expect(silentPlaylist(20_000_000)).toContain('SEQUENCE:1994\n');
-            expect(silentPlaylist(20_010_000)).toContain('SEQUENCE:1995\n');
-
-            // The playlist itself, then the `.ts` behind a refused playlist.
-            await expect(live(10004, 'm3u8', soon())).rejects.toThrow();
-            expect((await live(10006, 'm3u8')).status).toBe(404);
-            const stream = await live(10006, 'ts', soon());
-            expect(stream.status).toBe(200);
-            await expect(stream.arrayBuffer()).rejects.toThrow();
-
-            // Their other versions play, by their `.ts`.
-            for (const id of [10001, 10003, 10005, 10007]) {
-                expect((await live(id, 'm3u8')).status).toBe(404);
-                const answer = await live(id, 'ts');
-                expect(answer.status).toBe(200);
-                await answer.body?.cancel();
-            }
-
-            const told = async () => {
-                const answer = await fetch(
-                    `${running.origin}/silent-live/asked`
-                );
-                return ((await answer.json()) as { asked: SilentAsk[] }).asked;
-            };
-            await waitFor(async () =>
-                expect((await told()).map((ask) => ask.heldMs)).not.toContain(
-                    null
-                )
-            );
-            expect(
-                (await told()).map((ask) => [
-                    ask.id,
-                    ask.what,
-                    ask.heldMs !== 0,
-                ])
-            ).toEqual([
-                [10000, 'playlist', false],
-                [10000, 'segment', true],
-                [10002, 'playlist', false],
-                [10002, 'segment', true],
-                [10008, 'playlist', false],
-                [10008, 'segment', true],
-                [10004, 'playlist', true],
-                [10006, 'stream', true],
-            ]);
-            await fetch(`${running.origin}/reset`, { method: 'POST' });
-            expect(await told()).toEqual([]);
         } finally {
             await running.close();
         }

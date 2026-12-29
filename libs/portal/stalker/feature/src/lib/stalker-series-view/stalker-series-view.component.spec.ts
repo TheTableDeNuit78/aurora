@@ -683,7 +683,7 @@ describe('StalkerSeriesViewComponent', () => {
         );
     });
 
-    it('passes inline episode metadata and autoplays the loaded episodes, from a season to the next, for VOD is_series playback', async () => {
+    it('passes inline episode metadata and autoplays only loaded current-season episodes for VOD is_series playback', async () => {
         selectedContentType.set('vod');
         selectedItem.set({
             id: '50001',
@@ -785,9 +785,6 @@ describe('StalkerSeriesViewComponent', () => {
             canNext: true,
             autoplayEnabled: true,
         });
-        expect(inlinePlayer.hearTime()).toBe(
-            fixture.componentInstance.handleInlineTimeUpdate
-        );
         const firstEpisodeKey = inlinePlayer.playbackSessionKey();
         expect(firstEpisodeKey).not.toBe('');
 
@@ -804,20 +801,8 @@ describe('StalkerSeriesViewComponent', () => {
             autoplayEnabled: false,
         });
 
-        // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: the end of a clip sent in
-        // place of an episode left at 40 min starts nothing.
         seriesAutoplay.set(true);
-        fixture.componentInstance.inlinePlayback.update(
-            (playback) => playback && { ...playback, startTime: 2400 }
-        );
         fixture.detectChanges();
-        inlinePlayer.hearTime()?.({ currentTime: 20, duration: 20 });
-        inlinePlayer.playbackEnded.emit();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        expect(inlinePlayer.playbackSessionKey()).toBe(firstEpisodeKey);
-
-        inlinePlayer.hearTime()?.({ currentTime: 2400, duration: 2601 });
         inlinePlayer.playbackEnded.emit();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -838,7 +823,7 @@ describe('StalkerSeriesViewComponent', () => {
         });
         expect(inlinePlayer.seriesNavigation()).toEqual({
             canPrevious: true,
-            canNext: true,
+            canNext: false,
             autoplayEnabled: true,
         });
         expect(inlinePlayer.playbackSessionKey()).not.toBe(firstEpisodeKey);
@@ -847,7 +832,7 @@ describe('StalkerSeriesViewComponent', () => {
         await fixture.whenStable();
 
         expect(fetchVodSeriesEpisodes).not.toHaveBeenCalled();
-        expect(resolveVodPlayback).toHaveBeenLastCalledWith(
+        expect(resolveVodPlayback).not.toHaveBeenCalledWith(
             '/media/file_episode-3.mpg',
             'VOD Flagged Series - Next Season',
             'vod-series.jpg',

@@ -410,41 +410,6 @@ describe('ContentHeroComponent — the poster and its avatar', () => {
         expect(avatar().classList).not.toContain('poster__initials--waiting');
     });
 
-    // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7
-    it('asks again, the network back, for the poster and the backdrop its absence broke', () => {
-        const onLine = jest.spyOn(navigator, 'onLine', 'get');
-        const network = (there: boolean) => {
-            onLine.mockReturnValue(there);
-            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
-            TestBed.tick();
-            fixture.detectChanges();
-        };
-        const drawn = () =>
-            ['.poster img.poster__image', 'img.hero__backdrop-image'].map(
-                (image) => host().querySelector(image)?.getAttribute('src')
-            );
-        fixture.componentRef.setInput('title', 'Black Harbor');
-        fixture.componentRef.setInput('contentKey', 'vod:1');
-        fixture.componentRef.setInput('posterUrl', 'poster.jpg');
-        fixture.componentRef.setInput('posterAlternates', ['card.jpg']);
-        fixture.componentRef.setInput('backdropUrl', 'wide.jpg');
-        fixture.detectChanges();
-        expect(drawn()).toEqual(['poster.jpg', 'wide.jpg']);
-
-        network(false);
-        for (let i = 0; i < 2; i++) {
-            host()
-                .querySelectorAll('img')
-                .forEach((image) => image.dispatchEvent(new Event('error')));
-            fixture.detectChanges();
-        }
-        expect(drawn()).toEqual([undefined, undefined]);
-
-        network(true);
-        expect(drawn()).toEqual(['poster.jpg', 'wide.jpg']);
-        onLine.mockRestore();
-    });
-
     it('keeps the first one that loads, and starts again for another title (piste 3)', () => {
         fixture.componentRef.setInput('title', 'Black Harbor');
         fixture.componentRef.setInput('contentKey', 'vod:1');
@@ -471,7 +436,7 @@ describe('ContentHeroComponent — the poster and its avatar', () => {
     const DEAD =
         'http://dino.proxytx.cloud:80/images/movies//4eovOD3B1W4EpPGFdLezjYesVfz.jpg';
     const TWIN =
-        'https://image.tmdb.org/t/p/w342/4eovOD3B1W4EpPGFdLezjYesVfz.jpg';
+        'https://image.tmdb.org/t/p/w500/4eovOD3B1W4EpPGFdLezjYesVfz.jpg';
 
     it('tries the TMDB twin of a broken poster right after it, then the others (C160 b)', () => {
         fixture.componentRef.setInput('title', 'Black Harbor');
@@ -492,24 +457,6 @@ describe('ContentHeroComponent — the poster and its avatar', () => {
         own().dispatchEvent(new Event('error'));
         fixture.detectChanges();
         expect(host().querySelector('.poster img')).toBeNull();
-    });
-
-    // 3.23: on a phone, the poster its card has already loaded.
-    it('asks for its poster as the cards do, and knows it in its backdrop', () => {
-        jest.spyOn(
-            TestBed.inject(PosterTwins),
-            'cardAddresses'
-        ).mockImplementation((url) => (url ? [`${url}?card`, url] : []));
-        const poster = 'http://example.org/poster.jpg';
-        fixture.componentRef.setInput('contentKey', 'sized');
-        fixture.componentRef.setInput('posterUrl', poster);
-        fixture.componentRef.setInput('backdropUrl', poster);
-        fixture.detectChanges();
-        expect(own().getAttribute('src')).toBe(`${poster}?card`);
-        expect(fixture.componentInstance.layout()).toBe('compact');
-        own().dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(own().getAttribute('src')).toBe(poster);
     });
 
     it('tries the twin first once its site is dead, its own address after (C160 b)', () => {

@@ -22,7 +22,6 @@ import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { UnifiedCollectionPageComponent } from './unified-collection-page.component';
 import { UnifiedCollectionDetailDirective } from './unified-collection-detail.directive';
 import { registerHistoryKindCases } from './testing/collection-history-kind.cases';
-import { registerListPlaceCases } from './testing/collection-list-place.cases';
 import { registerTabCountCases } from './testing/collection-tab-counts.cases';
 import { unifiedCollectionPageBed } from './testing/unified-collection-page.bed';
 import { StubUnifiedLiveTabComponent } from './testing/unified-collection-tab-stubs';
@@ -74,25 +73,6 @@ describe('UnifiedCollectionPageComponent', () => {
     } = bed;
     let fixture: ComponentFixture<UnifiedCollectionPageComponent>;
 
-    function liveRow(uid: string): UnifiedCollectionItem {
-        return {
-            uid,
-            name: uid,
-            contentType: 'live',
-            sourceType: 'm3u',
-            playlistId: 'playlist-1',
-            playlistName: 'Playlist One',
-            streamUrl: `https://example.com/${uid}.m3u8`,
-        };
-    }
-
-    /** The first load, over: the history reads its hearts after its rows. */
-    async function loaded(): Promise<void> {
-        fixture.detectChanges();
-        await fixture.whenStable();
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    }
-
     /** The loading rows' `compact` flags; a compact row has no programme line. */
     function loadingRowsCompact(): boolean[] {
         return fixture.debugElement
@@ -136,91 +116,6 @@ describe('UnifiedCollectionPageComponent', () => {
             expect(data.favoriteUidSet().has(item.uid)).toBe(false);
         }
     );
-
-    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6, and at the click since
-    // 5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1
-    it.each([
-        ['favorites', 'one'],
-        ['recent', 'two'],
-    ] as const)(
-        'takes the %s row "%s" off at the click, back in its place and said once the database refuses',
-        async (mode, taken) => {
-            const uids = ['one', 'two', 'three'];
-            (mode === 'favorites'
-                ? favoritesData.getFavorites
-                : recentData.getRecentItems
-            ).mockResolvedValueOnce(uids.map(liveRow));
-            fixture.componentRef.setInput('mode', mode);
-            await loaded();
-            const page = fixture.componentInstance;
-            const shown = () => page.allItems().map(({ uid }) => uid);
-            let refuse: (error: Error) => void = () => undefined;
-            (mode === 'favorites'
-                ? favoritesData.removeFavorite
-                : recentData.removeRecentItem
-            ).mockReturnValueOnce(
-                new Promise<void>((_, reject) => (refuse = reject))
-            );
-
-            const off = page.onRemoveItem(liveRow(taken));
-            expect(shown()).toEqual(uids.filter((uid) => uid !== taken));
-            expect(snackBar.open).not.toHaveBeenCalled();
-            refuse(new Error('SQLite write failed'));
-            await off;
-
-            expect(shown()).toEqual(uids);
-            expect(snackBar.open).toHaveBeenCalledWith(
-                'WORKSPACE.DASHBOARD.ACTION_FAILED',
-                undefined,
-                { duration: 6000 }
-            );
-        }
-    );
-
-    it('puts the saved order back when a move is refused, and says so', async () => {
-        const saved = [liveRow('one'), liveRow('two')];
-        favoritesData.getFavorites
-            .mockResolvedValueOnce(saved)
-            .mockResolvedValueOnce(saved);
-        await loaded();
-        const page = fixture.componentInstance;
-        favoritesData.reorder.mockRejectedValueOnce(
-            new Error('SQLite write failed')
-        );
-
-        const moved = page.onReorder([saved[1], saved[0]]);
-        expect(page.allItems().map(({ uid }) => uid)).toEqual(['two', 'one']);
-        await moved;
-
-        expect(page.allItems().map(({ uid }) => uid)).toEqual(['one', 'two']);
-        expect(snackBar.open).toHaveBeenCalledWith(
-            'WORKSPACE.DASHBOARD.ACTION_FAILED',
-            undefined,
-            { duration: 6000 }
-        );
-    });
-
-    it('brings the history back when the database refuses to empty it', async () => {
-        const saved = [liveRow('one'), liveRow('two')];
-        recentData.getRecentItems
-            .mockResolvedValueOnce(saved)
-            .mockResolvedValueOnce(saved);
-        fixture.componentRef.setInput('mode', 'recent');
-        await loaded();
-        const page = fixture.componentInstance;
-        page.selectedContentType.set('live');
-        recentData.removeRecentItemsBatch.mockRejectedValueOnce(
-            new Error('SQLite write failed')
-        );
-
-        page.clearAllCurrent();
-        const emptied =
-            dialogService.openConfirmDialog.mock.calls[0][0].onConfirm();
-        expect(page.allItems()).toEqual([]);
-        await emptied;
-
-        expect(page.allItems()).toEqual(saved);
-    });
 
     it('names the favorites sort button with the current order', async () => {
         const favorite = {
@@ -567,9 +462,9 @@ describe('UnifiedCollectionPageComponent', () => {
         // « Chaînes » gives the history IPTVnator's live tab (T16).
         fixture.componentInstance.favorites.choose('live');
         fixture.componentInstance.allItems.set([recentItem]);
-        fixture.debugElement.injector
-            .get(UnifiedCollectionDataService)
-            .favoriteUidSet.set(new Set<string>([recentItem.uid]));
+        fixture.componentInstance.favoriteUidSet.set(
+            new Set<string>([recentItem.uid])
+        );
         fixture.detectChanges();
 
         const liveTab = fixture.debugElement.query(
@@ -578,21 +473,22 @@ describe('UnifiedCollectionPageComponent', () => {
 
         expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
 
-        const click = async () => {
-            liveTab.favoriteToggled.emit(recentItem);
-            await loaded();
-            fixture.detectChanges();
-        };
-        await click();
+        liveTab.favoriteToggled.emit(recentItem);
+        await fixture.whenStable();
 
         expect(favoritesData.removeFavorite).toHaveBeenCalledWith(recentItem);
-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(false);
+        expect(
+            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
+        ).toBe(false);
         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
 
-        await click();
+        liveTab.favoriteToggled.emit(recentItem);
+        await fixture.whenStable();
 
         expect(favoritesData.addFavorite).toHaveBeenCalledWith(recentItem);
-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
+        expect(
+            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
+        ).toBe(true);
         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
     });
 
@@ -620,13 +516,12 @@ describe('UnifiedCollectionPageComponent', () => {
         fixture.componentInstance.allItems.set([recentItem]);
         fixture.detectChanges();
 
-        const press = (repeat = false) => {
+        const press = () => {
             const event = new KeyboardEvent('keydown', {
                 key: 'b',
                 ctrlKey: true,
                 cancelable: true,
                 bubbles: true,
-                repeat,
             });
             document.dispatchEvent(event);
             return event;
@@ -635,9 +530,6 @@ describe('UnifiedCollectionPageComponent', () => {
         expect(press().defaultPrevented).toBe(true);
         expect(sidebarState.isCollapsedFor('collection')()).toBe(true);
         expect(sidebarState.isCollapsedFor('m3u')()).toBe(false);
-        // Kept down, the keys toggle once (3R-TOUCHE-TENUE-DIRECT-F7).
-        expect(press(true).defaultPrevented).toBe(true);
-        expect(sidebarState.isCollapsedFor('collection')()).toBe(true);
 
         // Not on the movies' rows: there is no rail to hide there.
         fixture.componentInstance.favorites.choose('movie');
@@ -941,11 +833,40 @@ describe('UnifiedCollectionPageComponent', () => {
         );
     });
 
-    registerListPlaceCases(
-        () => fixture,
-        HostUnifiedCollectionPageComponent,
-        bed
-    );
+    it('closes inline detail when popstate removes the detail state', async () => {
+        const item: UnifiedCollectionItem = {
+            uid: 'stalker::stalker-1::series-9',
+            name: 'Inline Series',
+            contentType: 'series',
+            sourceType: 'stalker',
+            playlistId: 'stalker-1',
+            playlistName: 'Stalker One',
+            stalkerId: 'series-9',
+            categoryId: 'series',
+        };
+        const hostFixture = TestBed.createComponent(
+            HostUnifiedCollectionPageComponent
+        );
+
+        hostFixture.detectChanges();
+        await hostFixture.whenStable();
+        hostFixture.componentInstance.pageComponent?.onGridItemSelected(item);
+        hostFixture.detectChanges();
+
+        expect(
+            hostFixture.nativeElement.querySelector('.detail-probe')
+                ?.textContent
+        ).toContain('Inline Series');
+
+        window.history.replaceState({}, document.title);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await hostFixture.whenStable();
+        hostFixture.detectChanges();
+
+        expect(
+            hostFixture.nativeElement.querySelector('.detail-probe')
+        ).toBeNull();
+    });
 
     describe('its own tab clicked while a title is open in place of the list', () => {
         const LIST = '/workspace/global-favorites';

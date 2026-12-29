@@ -204,13 +204,6 @@
             color: var(--settings-tile-meta);
         }
 
-        // In the phone's larger letters (APK-MOBILE 3.36), a long value
-        // takes two lines instead of « … ».
-        .mat-mdc-select-value,
-        .mat-mdc-select-value-text {
-            white-space: normal;
-        }
-
         // The mock-up's chevron (16px, appareils.css:14) for Material's arrow.
         .mat-mdc-select-arrow-wrapper {
             height: auto;

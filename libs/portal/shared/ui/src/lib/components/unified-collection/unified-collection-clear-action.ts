@@ -7,7 +7,6 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { DialogService } from '@iptvnator/ui/components';
 import { resolveClearCollectionDialogKeys } from './unified-collection-labels';
-import { createCollectionNotSaved } from './unified-collection-row-actions';
 
 export interface ClearCollectionAction {
     /** Ask for confirmation, then clear every row of the tab on screen. */
@@ -16,7 +15,7 @@ export interface ClearCollectionAction {
 
 /**
  * "Clear this tab" for a unified collection. The rows leave the screen as
- * soon as the user confirms; a write that then fails is said, and puts the
+ * soon as the user confirms; a favorites write that then fails puts the
  * collection back the way storage has it. Must run in an injection context.
  */
 export function createClearCollectionAction(options: {
@@ -34,7 +33,18 @@ export function createClearCollectionAction(options: {
 }): ClearCollectionAction {
     const dialogService = inject(DialogService);
     const translate = inject(TranslateService);
-    const sayNotSaved = createCollectionNotSaved();
+
+    const clearFavorites = async (
+        itemsToRemove: UnifiedCollectionItem[]
+    ): Promise<void> => {
+        options.dropCurrentType();
+
+        try {
+            await options.data.clearFavorites(itemsToRemove);
+        } catch {
+            await options.reload();
+        }
+    };
 
     return {
         run(): void {
@@ -56,17 +66,13 @@ export function createClearCollectionAction(options: {
                 confirmLabel: translate.instant('CLEAR'),
                 tone: 'destructive',
                 onConfirm: async () => {
-                    options.dropCurrentType();
-                    try {
-                        await (isFavorites
-                            ? options.data.clearFavorites(itemsToRemove)
-                            : options.data.removeRecentItemsBatch(
-                                  itemsToRemove
-                              ));
-                    } catch {
-                        sayNotSaved();
-                        await options.reload();
+                    if (isFavorites) {
+                        await clearFavorites(itemsToRemove);
+                        return;
                     }
+
+                    options.dropCurrentType();
+                    options.data.removeRecentItemsBatch(itemsToRemove);
                 },
             });
         },

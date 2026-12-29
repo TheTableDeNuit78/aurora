@@ -33,9 +33,7 @@ const LIBRARY_CLASS = /^(mat|mdc|cdk|ng|vjs)-/;
  * reason. One that is named again, or that left the sheets, must leave this
  * list too: the guard says so.
  */
-export const KEPT_CLASSES = new Map([
-    ['phone-calm', 'the phone app sets it on <html>: mobile-shell, phone.js'],
-]);
+export const KEPT_CLASSES = new Map();
 
 /** A Sass interpolation, once read: a name touching it is not a whole name. */
 const HOLE = '\u0001';

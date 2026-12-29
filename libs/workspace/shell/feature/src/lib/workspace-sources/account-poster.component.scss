@@ -107,8 +107,7 @@
 }
 
 .state__dot--alive {
-    // Three beats, then lit and still (as Direct's tiles).
-    animation: account-alive 2.2s ease-in-out 3;
+    animation: account-alive 2.2s ease-in-out infinite;
 }
 
 // `.btn` at `10px 22px`: the light pill, 15 px, 600; white under the mouse.
@@ -504,13 +503,8 @@
     font: inherit;
     cursor: pointer;
 
-    &:hover:not(:disabled) {
+    &:hover {
         color: var(--ink);
-    }
-
-    &:disabled {
-        opacity: 0.45;
-        cursor: default;
     }
 
     &:focus-visible {

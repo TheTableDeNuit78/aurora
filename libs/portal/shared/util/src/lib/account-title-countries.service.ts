@@ -58,16 +58,24 @@ export class AccountTitleCountriesService {
      * `listing` names what its lists were read from (a refresh's date, the
      * language filter): a new value reads them again. Null where there is no
      * index to read (no desktop bridge): the name then stays as written.
+     * `ask` false asks the worker nothing yet, and gives what is already read
+     * — the home page holds its read until its own rows are in, never hiding
+     * keys it already has (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1).
      */
     apart(
         account: string,
         listing: string,
-        type: TitleKind
+        type: TitleKind,
+        ask = true
     ): ReadonlySet<string> | null {
         const bridge = window.electron?.dbTitlesToldApartByCountry;
         if (!bridge) return null;
         const known = this.read().get(account);
-        if (known?.listing !== listing && this.asked.get(account) !== listing) {
+        if (
+            ask &&
+            known?.listing !== listing &&
+            this.asked.get(account) !== listing
+        ) {
             this.ask(account, listing, bridge);
         }
         return (known?.keys ?? NOT_READ)[type];

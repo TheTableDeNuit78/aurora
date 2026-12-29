@@ -23,8 +23,7 @@ export function pauseMediaElements(root: ParentNode = document): number {
  * Aurora's close button hides the window in the notification area (Windows,
  * main-process `close-to-tray.service.ts`). What was playing pauses with it:
  * a film left running behind a hidden window kept its sound and the
- * provider's connection (Hugo, D243 in the old Aurora). The same word comes
- * when the PC locks or goes to sleep (idea 31).
+ * provider's connection (Hugo, D243 in the old Aurora).
  * Call from an injection context, like `startAppMenuActions`.
  */
 export function startHiddenToTrayPause(): void {

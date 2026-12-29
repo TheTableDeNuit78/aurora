@@ -1,14 +1,9 @@
 import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
-import {
-    dropHeldPictureInPicture,
-    holdPictureInPicture,
-} from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
-import { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
-import { DataService, DownloadsService } from '@iptvnator/services';
+import { DataService } from '@iptvnator/services';
 import { verifySourceInstance } from '@iptvnator/services/source-sync/authorization';
 import {
     CONNECTION_KEY,
@@ -28,10 +23,7 @@ import {
     WebVideoControlsAdapter,
 } from '../player-controls';
 import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-player/series-playback-navigation-controls.component';
-import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
-import { FilmAhead } from '../web-video-support/film-ahead';
 import { HtmlVideoPlayerComponent } from './html-video-player.component';
-import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
 
 describe('HtmlVideoPlayerComponent', () => {
     let component: HtmlVideoPlayerComponent;
@@ -77,18 +69,6 @@ describe('HtmlVideoPlayerComponent', () => {
             providers: [
                 { provide: DataService, useValue: dataServiceMock },
                 { provide: WEB_PLAYER_SHARED_CONTROLS, useValue: false },
-                // What a film asked in the click looks at (`FilmAhead`).
-                {
-                    provide: PlayingStreamsService,
-                    useValue: {
-                        playingUrls: () => [],
-                        begin: () => () => undefined,
-                    },
-                },
-                {
-                    provide: DownloadsService,
-                    useValue: { downloads: () => [] },
-                },
             ],
         }).compileComponents();
     }));
@@ -260,29 +240,6 @@ describe('HtmlVideoPlayerComponent', () => {
         );
     });
 
-    it('watches its own picture for a stutter, quiet while another word is up (idea 198)', () => {
-        const find = () =>
-            fixture.debugElement.query(
-                By.directive(SlowPlaybackNoticeComponent)
-            );
-        // Nothing chosen yet, nothing to watch.
-        expect(find()).toBeNull();
-        fixture.componentRef.setInput('channel', TEST_CHANNEL);
-        fixture.detectChanges();
-        const notice = find().componentInstance as SlowPlaybackNoticeComponent;
-        expect(notice.video()).toBe(component.videoPlayer.nativeElement);
-        expect(notice.address()).toBe(TEST_CHANNEL.url);
-        expect(notice.quiet()).toBe(false);
-
-        fixture.componentRef.setInput('reconnecting', true);
-        fixture.detectChanges();
-        expect(notice.quiet()).toBe(true);
-        fixture.componentRef.setInput('reconnecting', false);
-        fixture.componentRef.setInput('interactionEnabled', false);
-        fixture.detectChanges();
-        expect(notice.quiet()).toBe(true);
-    });
-
     describe('C329 a: a sound the provider announces as dropped', () => {
         const EPISODE = 'https://stream.example/series/u/p/s01e01.mkv';
         const flush = async () => {
@@ -384,7 +341,7 @@ describe('HtmlVideoPlayerComponent', () => {
             it('C1: hands the known length to the relay and the controls: the film can seek', async () => {
                 const openAudioRelay = relayWithoutLength();
                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
 
                 const { video } = playEpisode('eac3');
                 await flush();
@@ -395,11 +352,9 @@ describe('HtmlVideoPlayerComponent', () => {
                     userAgent: 'localhost',
                     referer: null,
                     origin: null,
-                    startSeconds: 14,
                 });
-                // From the keyframe before (C658 B): a resume, not a scene.
                 expect(video.querySelector('source')?.getAttribute('src')).toBe(
-                    'http://127.0.0.1:5000/audio-relay/tok?start=14&near=1'
+                    'http://127.0.0.1:5000/audio-relay/tok?start=14'
                 );
                 expect(component['audioRelay']?.timeline()).toEqual({
                     offsetSeconds: 14,
@@ -413,7 +368,7 @@ describe('HtmlVideoPlayerComponent', () => {
 
             it('C2: without it (the evening of 5 Dec), the film cannot seek', async () => {
                 relayWithoutLength();
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
 
                 playEpisode('eac3');
                 await flush();
@@ -435,7 +390,7 @@ describe('HtmlVideoPlayerComponent', () => {
             it('C3: the next episode, given with its channel in the same pass, never keeps the last length', async () => {
                 const openAudioRelay = relayWithoutLength();
                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
                 playEpisode('eac3');
                 await flush();
                 expect(
@@ -448,7 +403,7 @@ describe('HtmlVideoPlayerComponent', () => {
                 // offset and the place show the relay reopened for it.
                 const NEXT = 'https://stream.example/series/u/p/s01e02.mkv';
                 fixture.componentRef.setInput('knownDurationSeconds', null);
-                fixture.componentRef.setInput('startTime', () => 30);
+                fixture.componentRef.setInput('startTime', 30);
                 fixture.componentRef.setInput('channel', {
                     ...TEST_CHANNEL,
                     url: NEXT,
@@ -462,7 +417,6 @@ describe('HtmlVideoPlayerComponent', () => {
                     userAgent: 'localhost',
                     referer: null,
                     origin: null,
-                    startSeconds: 30,
                 });
                 expect(component['audioRelay']?.timeline()).toEqual({
                     offsetSeconds: 30,
@@ -481,7 +435,7 @@ describe('HtmlVideoPlayerComponent', () => {
             it('a burst of jumps reaches the shared controls: loading, then paused by Play/Pause', async () => {
                 relayWithoutLength();
                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
                 playEpisode('eac3');
                 await flush();
 
@@ -509,55 +463,17 @@ describe('HtmlVideoPlayerComponent', () => {
                 expect(component.controlsAdapter.state().status).toBe('paused');
             });
 
-            // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the view hears of the
-            // cut, asks the account, then brings this same player back.
-            it('a cut on an account is told to the view, which starts the relay again', async () => {
-                const openAudioRelay = relayWithoutLength();
-                fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
-                const { video } = playEpisode('eac3');
-                await flush();
-                const issues: unknown[] = [];
-                component.playbackIssue.subscribe((issue) =>
-                    issues.push(issue)
-                );
-                const ended = jest.fn();
-                component.playbackEnded.subscribe(ended);
-                const source = () =>
-                    video.querySelector('source')?.getAttribute('src');
-
-                video.currentTime = 1500;
-                video.dispatchEvent(new Event('ended'));
-                expect(issues).toEqual([
-                    expect.objectContaining({
-                        code: PlaybackDiagnosticCode.NetworkError,
-                        sourceUrl: EPISODE,
-                        moment: expect.objectContaining({
-                            positionSeconds: 1514,
-                            durationSeconds: 10690,
-                        }),
-                    }),
-                ]);
-                expect(source()).toContain('/tok?start=14');
-
-                expect(component.restartCut()).toBe(true);
-                expect(source()).toContain('/tok?start=1514');
-                expect(component.restartCut()).toBe(false);
-                expect(openAudioRelay).toHaveBeenCalledTimes(1);
-                expect(ended).not.toHaveBeenCalled();
-            });
-
             // 3R-SAUT-RELAIS-FERME-AUSSITOT: the element's own events may
             // never come (the next key reloads it first): a jump through the
             // controls tells the film's new second at once, as a seek.
             it('a jump through the controls tells the new second at once', async () => {
                 relayWithoutLength();
                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
                 playEpisode('eac3');
                 await flush();
                 const heard: unknown[] = [];
-                fixture.componentRef.setInput('hearTime', (value: unknown) =>
+                const subscription = component.timeUpdate.subscribe((value) =>
                     heard.push(value)
                 );
 
@@ -568,6 +484,7 @@ describe('HtmlVideoPlayerComponent', () => {
                     { currentTime: 100, duration: 10690, playing: false },
                     { currentTime: 105, duration: 10690, playing: false },
                 ]);
+                subscription.unsubscribe();
             });
         });
 
@@ -723,7 +640,7 @@ describe('HtmlVideoPlayerComponent', () => {
         const issues: unknown[] = [];
         const video = component.videoPlayer.nativeElement;
         component.channel = TEST_CHANNEL;
-        component.startTime = () => 1601;
+        component.startTime = 1601;
         component.playbackIssue.subscribe((issue) => issues.push(issue));
         Object.defineProperty(video, 'error', {
             configurable: true,
@@ -734,9 +651,9 @@ describe('HtmlVideoPlayerComponent', () => {
         video.dispatchEvent(new Event('playing'));
         (
             component as unknown as {
-                hls: { handleError: (url: string, data: ErrorData) => void };
+                handleHlsError: (url: string, data: ErrorData) => void;
             }
-        ).hls.handleError('https://example.com/live/playlist.m3u8', {
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
             type: ErrorTypes.NETWORK_ERROR,
             details: ErrorDetails.MANIFEST_LOAD_ERROR,
             fatal: true,
@@ -774,14 +691,12 @@ describe('HtmlVideoPlayerComponent', () => {
         try {
             (
                 component as unknown as {
-                    hls: {
-                        handleManifestParsed: (
-                            url: string,
-                            data: ManifestParsedData
-                        ) => void;
-                    };
+                    handleHlsManifestParsed: (
+                        url: string,
+                        data: ManifestParsedData
+                    ) => void;
                 }
-            ).hls.handleManifestParsed(
+            ).handleHlsManifestParsed(
                 'https://example.com/live/playlist.m3u8',
                 {
                     levels: [{ audioCodec: 'ac-3', videoCodec: 'avc1.64001f' }],
@@ -818,14 +733,12 @@ describe('HtmlVideoPlayerComponent', () => {
             expect(() =>
                 (
                     component as unknown as {
-                        hls: {
-                            handleManifestParsed: (
-                                url: string,
-                                data: ManifestParsedData
-                            ) => void;
-                        };
+                        handleHlsManifestParsed: (
+                            url: string,
+                            data: ManifestParsedData
+                        ) => void;
                     }
-                ).hls.handleManifestParsed(
+                ).handleHlsManifestParsed(
                     'https://example.com/live/playlist.m3u8',
                     {
                         levels: [
@@ -851,9 +764,9 @@ describe('HtmlVideoPlayerComponent', () => {
 
         (
             component as unknown as {
-                hls: { handleError: (url: string, data: ErrorData) => void };
+                handleHlsError: (url: string, data: ErrorData) => void;
             }
-        ).hls.handleError('https://example.com/live/playlist.m3u8', {
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
             type: ErrorTypes.NETWORK_ERROR,
             details: ErrorDetails.FRAG_LOAD_ERROR,
             fatal: false,
@@ -880,9 +793,9 @@ describe('HtmlVideoPlayerComponent', () => {
 
         (
             component as unknown as {
-                hls: { handleError: (url: string, data: ErrorData) => void };
+                handleHlsError: (url: string, data: ErrorData) => void;
             }
-        ).hls.handleError('https://example.com/live/playlist.m3u8', {
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
             type: ErrorTypes.NETWORK_ERROR,
             details: ErrorDetails.MANIFEST_LOAD_ERROR,
             fatal: true,
@@ -923,119 +836,23 @@ describe('HtmlVideoPlayerComponent', () => {
                 };
             }
         ).playbackEnded.subscribe(() => events.push('ended'));
-        const video = component.videoPlayer.nativeElement;
-        // What the browser fetches from each `load()` on, dropping the rest.
-        const loaded: (string | undefined)[] = [];
-        jest.spyOn(video, 'load').mockImplementation(() => {
-            loaded.push(video.querySelector('source')?.src);
-        });
-        jest.spyOn(video, 'play').mockResolvedValue(undefined);
+        jest.spyOn(
+            component.videoPlayer.nativeElement,
+            'load'
+        ).mockImplementation(() => undefined);
+        jest.spyOn(
+            component.videoPlayer.nativeElement,
+            'play'
+        ).mockResolvedValue(undefined);
 
-        video.dispatchEvent(new Event('ended'));
-        const url = 'https://stream.example/series/s01e03.mp4';
-        component.playChannel({ ...TEST_CHANNEL, url });
-        expect(loaded).toEqual([url]);
+        component.videoPlayer.nativeElement.dispatchEvent(new Event('ended'));
+        component.playChannel({
+            ...TEST_CHANNEL,
+            url: 'https://stream.example/series/s01e03.mp4',
+        });
         fixture.destroy();
 
         expect(events).toEqual(['ended']);
-        // DEFAUT-FILM-FERME-GARDE-LA-PLACE: closed, the film gives the
-        // account's one place back now, not when the element is collected.
-        // Strict: `toEqual` takes [url] for [url, undefined].
-        expect(loaded).toStrictEqual([url, undefined]);
-    });
-
-    // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: the film is on its way
-    // before this player is drawn, and nothing of the player may miss it.
-    it('plays the film asked in the click in its own element: asked once, at its second, let go once closed', async () => {
-        const url = 'https://stream.example/series/s01e04.mp4';
-        const elements: HTMLMediaElement[] = [];
-        const loaded: (string | undefined)[] = [];
-        /** The element played, and the second it was at. */
-        const played: [HTMLMediaElement, number][] = [];
-        const jumps: number[] = [];
-        jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
-            function (this: HTMLMediaElement) {
-                elements.push(this);
-                loaded.push(this.querySelector('source')?.src);
-            }
-        );
-        jest.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(
-            async function (this: HTMLMediaElement) {
-                played.push([this, this.currentTime]);
-            }
-        );
-        Object.defineProperty(window, 'electron', {
-            configurable: true,
-            value: { setUserAgent: jest.fn().mockResolvedValue(true) },
-        });
-        const ahead = TestBed.inject(FilmAhead);
-        ahead.prepare();
-        await new Promise((answered) => setTimeout(answered));
-
-        void ahead.start(
-            { streamUrl: url, title: 'Episode 4', startTime: 1601 },
-            () => true,
-            () => undefined
-        );
-        expect(loaded).toEqual([url]);
-        const [asked] = elements;
-        Object.defineProperty(asked, 'currentTime', {
-            get: () => jumps[jumps.length - 1] ?? 0,
-            set: (second: number) => void jumps.push(second),
-        });
-        // Said while the page was still being drawn.
-        asked.dispatchEvent(new Event('loadedmetadata'));
-        const again = jest.fn();
-        asked.addEventListener('loadedmetadata', again);
-
-        const opened = TestBed.createComponent(HtmlVideoPlayerComponent);
-        opened.componentRef.setInput('isLive', false);
-        opened.componentRef.setInput('startTime', () => 1601);
-        opened.componentRef.setInput('channel', { ...TEST_CHANNEL, url });
-        opened.detectChanges();
-
-        const page: HTMLElement = opened.nativeElement;
-        expect(page.querySelectorAll('video')).toHaveLength(1);
-        expect(page.querySelector('video')).toBe(asked);
-        expect(opened.componentInstance.videoPlayer.nativeElement).toBe(asked);
-        const notice = opened.debugElement.query(
-            By.directive(SlowPlaybackNoticeComponent)
-        ).componentInstance as SlowPlaybackNoticeComponent;
-        expect(notice.video()).toBe(asked);
-        // Neither emptied nor asked again: one request.
-        expect(loaded).toEqual([url]);
-        expect(asked.querySelector('source')?.src).toBe(url);
-        // Never a moment of its start.
-        expect(played).toHaveLength(1);
-        expect(played[0][0]).toBe(asked);
-        expect(played[0][1]).toBe(1601);
-
-        // Heard again by the player, which finds it there: one jump.
-        await Promise.resolve();
-        expect(again).toHaveBeenCalledTimes(1);
-        expect(jumps).toEqual([1601]);
-
-        opened.destroy();
-        expect(loaded).toStrictEqual([url, undefined]);
-        expect(elements[1]).toBe(asked);
-    });
-
-    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: emptied, that window would
-    // close before the next video is in it.
-    it('leaves its picture to the small window held for the next video', () => {
-        const windows = new PictureInPictureTestEnvironment();
-        try {
-            const video = component.videoPlayer.nativeElement;
-            windows.installVideo(video);
-            windows.setActive(video);
-            holdPictureInPicture(fixture.nativeElement);
-            const load = jest.spyOn(video, 'load').mockReturnValue(undefined);
-            fixture.destroy();
-            expect(load).not.toHaveBeenCalled();
-        } finally {
-            dropHeldPictureInPicture();
-            windows.restore();
-        }
     });
 
     it('hides series navigation controls when series navigation is absent', () => {

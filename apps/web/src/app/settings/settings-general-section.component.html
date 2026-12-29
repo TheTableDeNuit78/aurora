@@ -291,28 +291,6 @@
                     ></mat-slide-toggle>
                 </div>
             </div>
-            <!-- Idea 44: Direct's channels, their versions on one line. -->
-            <div class="setting-item" data-setting-id="one-line-per-channel">
-                <div class="setting-item__meta">
-                    <h4 id="one-line-per-channel-label">
-                        {{ 'SETTINGS.ONE_LINE_PER_CHANNEL' | translate }}
-                    </h4>
-                    <p id="one-line-per-channel-description">
-                        {{
-                            'SETTINGS.ONE_LINE_PER_CHANNEL_DESCRIPTION'
-                                | translate
-                        }}
-                    </p>
-                </div>
-                <div class="setting-item__control setting-item__toggle">
-                    <mat-slide-toggle
-                        formControlName="oneLinePerChannel"
-                        aria-labelledby="one-line-per-channel-label"
-                        aria-describedby="one-line-per-channel-description"
-                        data-test-id="one-line-per-channel-toggle"
-                    ></mat-slide-toggle>
-                </div>
-            </div>
         </div>
     </section>
 
@@ -346,37 +324,6 @@
             </div>
         </div>
     </section>
-
-    @if (supportsWaitDuringGames()) {
-        <section class="settings-section" data-test-id="games-setting">
-            <div class="settings-section__header">
-                <h3>{{ 'SETTINGS.CARD_GAMES' | translate }}</h3>
-            </div>
-            <div class="settings-card">
-                <div class="setting-item" data-setting-id="wait-during-games">
-                    <div class="setting-item__meta">
-                        <h4 id="wait-during-games-label">
-                            {{ 'SETTINGS.WAIT_DURING_GAMES' | translate }}
-                        </h4>
-                        <p id="wait-during-games-description">
-                            {{
-                                'SETTINGS.WAIT_DURING_GAMES_DESCRIPTION'
-                                    | translate
-                            }}
-                        </p>
-                    </div>
-                    <div class="setting-item__control setting-item__toggle">
-                        <mat-slide-toggle
-                            formControlName="waitDuringGames"
-                            aria-labelledby="wait-during-games-label"
-                            aria-describedby="wait-during-games-description"
-                            data-test-id="wait-during-games-toggle"
-                        ></mat-slide-toggle>
-                    </div>
-                </div>
-            </div>
-        </section>
-    }
 
     @if (supportsPortalConnectivityGuard()) {
         <section
@@ -459,34 +406,4 @@
             </div>
         </div>
     </section>
-
-    @if (supportsErrorReport()) {
-        <section class="settings-section" data-test-id="error-report-setting">
-            <div class="settings-section__header">
-                <h3>{{ 'SETTINGS.CARD_ERROR_REPORT' | translate }}</h3>
-            </div>
-            <div class="settings-card">
-                <div
-                    class="setting-item setting-item--full-control"
-                    data-setting-id="error-report"
-                >
-                    <div class="setting-item__meta">
-                        <h4 id="error-report-label">
-                            {{ 'SETTINGS.ERROR_REPORT' | translate }}
-                        </h4>
-                        <p>
-                            {{
-                                'SETTINGS.ERROR_REPORT_DESCRIPTION' | translate
-                            }}
-                        </p>
-                    </div>
-                    <div class="setting-item__control">
-                        <app-settings-error-report
-                            aria-labelledby="error-report-label"
-                        />
-                    </div>
-                </div>
-            </div>
-        </section>
-    }
 </section>

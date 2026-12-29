@@ -1,10 +1,5 @@
 import { TmdbApiClient } from './tmdb-api-client';
-import { TmdbAskedAhead } from './tmdb-asked-ahead';
-import {
-    keepTmdbRow,
-    TmdbClientCache,
-    TmdbClientRuntime,
-} from './tmdb-client-contracts';
+import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
 import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
 import { TmdbPersonWithBiography } from './tmdb-person';
 import { TmdbPersonDetails } from './tmdb.types';
@@ -16,63 +11,28 @@ import { TmdbPersonDetails } from './tmdb.types';
 const BIOGRAPHY_FALLBACK_LANGUAGE = 'en-US';
 const ENGLISH = /^en(-|$)/i;
 
-/** The people asked ahead and not taken yet, kept at most. */
-const PEOPLE_AHEAD_KEPT = 5;
-
 /** Shared, opt-in person/combined-credits lookup with sanitized failures. */
 export class TmdbPersonClient {
-    /** The people asked ahead, each taken once by `getPersonDetails`. */
-    private readonly ahead = new TmdbAskedAhead<TmdbPersonDetails>(
-        PEOPLE_AHEAD_KEPT
-    );
-
     constructor(
         private readonly runtime: TmdbClientRuntime,
         private readonly api: TmdbApiClient,
         private readonly cache: TmdbClientCache,
         private readonly report: (message: string) => void = () => undefined
     ) {}
-
-    /**
-     * 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: a person asked before the click that
-     * opens their page. The next `getPersonDetails` takes this answer, on its
-     * way or here, biography included; one that failed is forgotten.
-     */
-    askAhead(personId: number): void {
-        if (!this.canAsk(personId)) return;
-        const language = this.runtime.language();
-        this.ahead.ask(`${personId}|${language}`, () =>
-            this.fetchPerson(personId, language)
-        );
-    }
-
     async getPersonDetails(
         personId: number
     ): Promise<TmdbPersonDetails | null> {
-        if (!this.canAsk(personId)) return null;
-        const language = this.runtime.language();
-        const ahead = this.ahead.take(`${personId}|${language}`);
-        // One taken on its way that fails is asked again: the click still
-        // has the request of its own it always had.
-        return (await ahead) ?? this.fetchPerson(personId, language);
-    }
-
-    private canAsk(personId: number): boolean {
-        return (
-            this.runtime.isEnabled() &&
-            Number.isInteger(personId) &&
-            personId > 0
-        );
-    }
-
-    private async fetchPerson(
-        personId: number,
-        language: string
-    ): Promise<TmdbPersonDetails | null> {
+        if (
+            !this.runtime.isEnabled() ||
+            !Number.isInteger(personId) ||
+            personId <= 0
+        )
+            return null;
         try {
+            const language = this.runtime.language();
             const lookupKey = `person:${personId}`;
             const remember = (person: TmdbPersonWithBiography) =>
-                keepTmdbRow(this.cache, {
+                this.cache.set({
                     mediaType: 'person',
                     lookupKey,
                     language,
@@ -93,9 +53,12 @@ export class TmdbPersonClient {
                     /* Refetch corrupt cache rows. */
                 }
                 if (kept) {
-                    // A row kept before the fallback existed is filled once.
+                    // A row kept before the fallback existed is filled once;
+                    // keeping it may fail, the person read is shown anyway.
                     const filled = await this.fillBiography(kept, language);
-                    if (filled !== kept) remember(filled);
+                    if (filled !== kept) {
+                        await remember(filled).catch(() => undefined);
+                    }
                     return filled;
                 }
             }
@@ -107,7 +70,7 @@ export class TmdbPersonClient {
                 ),
                 language
             );
-            remember(person);
+            await remember(person);
             return person;
         } catch {
             this.report('TMDB person enrichment failed.');

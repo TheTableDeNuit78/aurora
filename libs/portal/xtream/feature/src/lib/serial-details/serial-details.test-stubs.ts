@@ -23,13 +23,11 @@ export class StubSeasonContainerComponent {
     readonly playlistId = input('');
     readonly seriesTitle = input<string | undefined>(undefined);
     readonly playbackPositions = input<unknown>(null);
-    readonly positionsRead = input(true);
     readonly downloadAdapter = input<SeasonEpisodeDownloadAdapter | null>(null);
     readonly downloadsEnabled = input(true);
     readonly playingEpisodeId = input<number | null>(null);
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: the row that spins while it starts. */
     readonly startingEpisodeId = input<number | null>(null);
-    readonly pictureAwaited = input(false);
     readonly seasonDescriptions = input<unknown>(null);
     readonly seriesDescription = input<unknown>(null);
     readonly seasonPosters = input<unknown>(null);
@@ -43,7 +41,6 @@ export class StubSeasonContainerComponent {
     readonly episodeCastRequested = output<unknown>();
     readonly playbackToggleRequested = output<unknown>();
     readonly seasonPlaybackToggleRequested = output<unknown>();
-    readonly seasonPrefetch = output<string>();
 }
 
 @Component({
@@ -64,9 +61,7 @@ export class StubPortalInlinePlayerComponent {
     readonly seasonPosters = input<unknown>(null);
     readonly episodePlaybackPositions = input<unknown>(null);
     readonly seasonLoadStates = input<unknown>(null);
-    readonly hearTime = input<
-        ((event: { currentTime: number; duration: number }) => void) | null
-    >(null);
+    readonly timeUpdate = output<unknown>();
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: its first picture, and a failure. */
     readonly playbackStarted = output<unknown>();
     readonly playbackFailed = output<unknown>();
@@ -77,7 +72,6 @@ export class StubPortalInlinePlayerComponent {
     readonly nextEpisodeRequested = output<void>();
     readonly upNextEpisodeSelected = output<unknown>();
     readonly episodePanelSeasonSelected = output<string>();
-    readonly episodePanelSeasonPrefetch = output<string>();
     // « Sur la télé » in the player (Hugo, 1 Dec. 2026 at 14:09).
     readonly castAvailable = input(false);
     readonly castBusy = input(false);

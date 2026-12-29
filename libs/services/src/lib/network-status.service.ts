@@ -6,7 +6,6 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { lacksInternet, phoneApp } from '@iptvnator/shared/interfaces';
 
 /**
  * 4-29 (idea 65; Hugo, 9 Dec 2026 at 20:50): whether the device has a
@@ -33,16 +32,8 @@ export class NetworkStatusService {
      * network: an answer a server gave since proves the connection (4-27).
      */
     readonly offlineSince = this.since.asReadonly();
-    private readonly signInFirst = signal(false);
-    /**
-     * No Internet until this Wi-Fi's own page is signed (a hotel): the phone
-     * app alone can tell (4.37).
-     */
-    readonly signIn = this.signInFirst.asReadonly();
     /** False while the device has no network at all. */
     readonly online = computed(() => this.since() === null);
-    /** `performance.now()`: the clock is often set right when it comes back. */
-    private returnedAt = -Infinity;
 
     constructor() {
         const view = this.view;
@@ -51,14 +42,9 @@ export class NetworkStatusService {
         read();
         view.addEventListener('online', read);
         view.addEventListener('offline', read);
-        const heard = (event: Event) => {
-            if ((event as CustomEvent).detail?.order === 'network') read();
-        };
-        view.addEventListener('aurora:app', heard);
         inject(DestroyRef).onDestroy(() => {
             view.removeEventListener('online', read);
             view.removeEventListener('offline', read);
-            view.removeEventListener('aurora:app', heard);
         });
     }
 
@@ -70,22 +56,8 @@ export class NetworkStatusService {
      * goes on keeps its first time. Never from a `computed`: it may write.
      */
     check(): boolean {
-        const offline = lacksInternet();
-        this.signInFirst.set(phoneApp()?.network?.state === 'signIn');
-        this.since.update((since) => {
-            if (offline) return since ?? Date.now();
-            if (since !== null) this.returnedAt = performance.now();
-            return null;
-        });
+        const offline = this.view?.navigator?.onLine === false;
+        this.since.update((since) => (offline ? (since ?? Date.now()) : null));
         return !offline;
-    }
-
-    /**
-     * How long ago (ms) the network came back, `Infinity` while it never left:
-     * who starts listening just after « online » missed it, and asks here
-     * (DEFAUT-FICHE-RETOUR-RESEAU-15-S-F1).
-     */
-    sinceReturn(): number {
-        return performance.now() - this.returnedAt;
     }
 }

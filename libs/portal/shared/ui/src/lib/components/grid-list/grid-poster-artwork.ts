@@ -1,23 +1,15 @@
-import {
-    FailedUntilBack,
-    type TmdbCardPostersService,
-} from '@iptvnator/services';
+import { signal } from '@angular/core';
+import type { TmdbCardPostersService } from '@iptvnator/services';
 import type { PosterTwins } from '@iptvnator/ui/components';
 
 /**
  * C161 c: a film's or a series' TMDB poster, by its provider's name; none in
- * a channels' grid, nor for a card that asks TMDB itself (`ownPosterOnly`,
- * « Mes fichiers »). Out of the component, whose lines are counted (eslint
+ * a channels' grid. Out of the component, whose lines are counted (eslint
  * max-lines, 400).
  */
 export function tmdbPosterOf(
     posters: Pick<TmdbCardPostersService, 'posterOf'>,
-    item: {
-        title?: string;
-        o_name?: string;
-        name?: string;
-        ownPosterOnly?: boolean;
-    },
+    item: { title?: string; o_name?: string; name?: string },
     type: string
 ): string | undefined {
     const kind =
@@ -26,7 +18,7 @@ export function tmdbPosterOf(
             : type === 'vod' || type === 'movie'
               ? 'movie'
               : undefined;
-    return kind && !item.ownPosterOnly
+    return kind
         ? posters.posterOf(item.title ?? item.o_name ?? item.name, kind)
         : undefined;
 }
@@ -47,9 +39,8 @@ export function tmdbPosterOf(
  * gave its name (`last`), before its letters — asked only then.
  */
 export class GridPosterArtwork {
-    private readonly failedUrls = new FailedUntilBack();
+    private readonly failedUrls = signal<ReadonlySet<string>>(new Set());
 
-    /** Made in an injection context (`FailedUntilBack`). */
     constructor(private readonly twins: PosterTwins) {}
 
     /**
@@ -62,22 +53,30 @@ export class GridPosterArtwork {
         ownOnly: boolean,
         last?: () => string | undefined
     ): string | undefined {
-        const failed = this.failedUrls.now();
+        const failed = this.failedUrls();
         if (ownOnly) return poster && !failed.has(poster) ? poster : undefined;
-        const alive = (url: string | undefined) =>
-            this.twins
-                .cardAddresses(url)
-                .find((address) => !failed.has(address));
-        return alive(poster) ?? alive(last?.());
+        const own = poster
+            ? this.twins
+                  .addresses(poster)
+                  .find((address) => !failed.has(address))
+            : undefined;
+        if (own) return own;
+        const tmdb = last?.();
+        return tmdb && !failed.has(tmdb) ? tmdb : undefined;
     }
 
     hasFailed(address: string): boolean {
-        return this.failedUrls.has(address);
+        return this.failedUrls().has(address);
     }
 
     /** An image's `error`: its address is remembered, told, and hidden. */
     broke(event: Event, address: string): void {
-        this.failedUrls.add(address);
+        this.failedUrls.update((failedUrls) => {
+            const nextFailedUrls = new Set(failedUrls);
+            nextFailedUrls.add(address);
+
+            return nextFailedUrls;
+        });
         this.twins.broke(address);
         (event.target as HTMLImageElement | null)?.style.setProperty(
             'display',

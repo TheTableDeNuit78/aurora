@@ -22,12 +22,7 @@ it('lists a title heard in French only while its French copy is not there', () =
         const categories = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/category.operations.ts'))});
         const content = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content.operations.ts'))});
         const phone = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/phone-catalog.operations.ts'))});
-        const { mkdtempSync, rmSync } = await import('node:fs');
-        const { join } = await import('node:path');
-        // A file: a second connection writes to it below.
-        const folder = mkdtempSync(join((await import('node:os')).tmpdir(), 'heard-french-'));
-        const sqlite = new Database(join(folder, 'base.db'));
-        sqlite.pragma('synchronous = OFF');
+        const sqlite = new Database(':memory:');
         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
         }
@@ -35,15 +30,7 @@ it('lists a title heard in French only while its French copy is not there', () =
         // Every statement asked, for the plans at the end.
         const asked = new Set();
         const prepare = sqlite.prepare.bind(sqlite);
-        let copiesAsked = 0;
-        sqlite.prepare = (text) => {
-            asked.add(text);
-            const statement = prepare(text);
-            if (!text.includes('json_each(?)') || !text.includes('k.hidden = 0')) return statement;
-            const all = statement.all.bind(statement);
-            statement.all = (...values) => { copiesAsked += 1; return all(...values); };
-            return statement;
-        };
+        sqlite.prepare = (text) => { asked.add(text); return prepare(text); };
         filter.registerContentLanguageFunctions(sqlite);
         const db = drizzle(sqlite, { schema });
         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream', serverUrl: 'http://synthetic.example', username: 'u', password: 'p' }]).run();
@@ -85,29 +72,6 @@ it('lists a title heard in French only while its French copy is not there', () =
         filter.registerContentLanguageFunctions(sqlite);
         out.labelsReloaded = filter.heardFrenchTitles().sort();
         out.reloaded = await read();
-        // 5-FILTRE-FRANCAIS-REDEMANDE-A-CHAQUE-LECTURE-F1: the copies are asked
-        // again after a write, this connection's or another's, and only then.
-        const asks = async () => { copiesAsked = 0; await read(); return copiesAsked; };
-        const left = () => filter.leftOutXtreamIds('synthetic-x', 'movie');
-        const hide = (base, hidden) => base.prepare('UPDATE categories SET hidden = ? WHERE id = 1').run(hidden);
-        out.asksNothingWritten = await asks();
-        hide(sqlite, 0);
-        out.asksWritten = await asks();
-        const other = new Database(join(folder, 'base.db'));
-        hide(other, 1);
-        out.hiddenElsewhere = left();
-        hide(other, 0);
-        out.shownElsewhere = left();
-        other.close();
-        sqlite.exec('BEGIN');
-        hide(sqlite, 1);
-        out.hiddenInside = left();
-        sqlite.exec('ROLLBACK');
-        out.rolledBack = left();
-        // Told of what is heard before the base is written.
-        filter.noteHeardFrenchWrite('aurora:heard-french:synthetic-x', JSON.stringify({ 'movie:14': heard('NL - Synthetic Ghosts') }));
-        out.heardNoMore = left();
-        filter.registerContentLanguageFunctions(sqlite);
         // The provider gave the number to another film, heard since: the row of
         // the copies still names the old one.
         sqlite.exec("UPDATE content SET title = 'NL - Synthetic Canal' WHERE xtream_id = 13 AND type = 'movie'");
@@ -172,11 +136,10 @@ it('lists a title heard in French only while its French copy is not there', () =
         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
-        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
+        out.copiesPlans = plans('json_each(?)');
         out.categoryPlans = plans('CROSS JOIN "categories"');
         console.log(JSON.stringify(out));
         sqlite.close();
-        rmSync(folder, { recursive: true, force: true });
     `;
     const out = JSON.parse(
         execFileSync(
@@ -238,17 +201,6 @@ it('lists a title heard in French only while its French copy is not there', () =
     });
     expect(out.secondPass).toEqual([false]);
     expect(out.reloaded).toEqual(out.leftOut);
-
-    // Six reads, nothing written: not asked once; one write: asked once for
-    // them all. Hidden by another connection, or in a transaction taken back:
-    // as the base is, at once.
-    expect(out.asksNothingWritten).toBe(0);
-    expect(out.asksWritten).toBe(1);
-    expect(out.hiddenElsewhere).toEqual([]);
-    expect(out.shownElsewhere).toEqual([13]);
-    expect(out.hiddenInside).toEqual([]);
-    expect(out.rolledBack).toEqual([13]);
-    expect(out.heardNoMore).toEqual([]);
 
     // Another film under the same number: listed.
     expect(out.numberReused.films).toEqual([

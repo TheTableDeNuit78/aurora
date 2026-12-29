@@ -285,7 +285,7 @@ div.g-list {
     font: inherit;
     text-align: left;
     cursor: pointer;
-    animation: epg-nowstrip-in 180ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
+    animation: epg-nowstrip-in 180ms ease;
 
     &:focus-visible {
         @include focus-ring.focus-ring-declarations($offset: -2px);

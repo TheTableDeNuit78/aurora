@@ -1,5 +1,4 @@
 @use '../../../../styles/detail-view-actions' as actions;
-@use '../../../../styles/touch-zone';
 
 :host {
     display: inline-flex;
@@ -223,8 +222,6 @@
 // leaves `:hover` on: the fills below are said for it too.
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     .play-btn:not(.play-btn--secondary) {
-        @include touch-zone.zone(100%);
-        position: relative;
         width: 100%;
         height: 46px;
         justify-content: center;
@@ -283,8 +280,6 @@
         width: 100%;
         flex-direction: column;
         align-items: center;
-        // A name on two lines makes its row taller: every round stays on top.
-        justify-content: flex-start;
         gap: 6px;
         padding: 0;
         border: 0;
@@ -317,9 +312,6 @@
         text-align: center;
     }
 
-    // A name too wide for its place, in large letters, goes on a second line
-    // (« Bande- / annonce »); « … » only ends a single word wider than it
-    // (5-TEL-GROS-CARACTERES-MOTS-COUPES-F1).
     .play-btn--secondary .play-btn__label {
         overflow: hidden;
         color: #a3a3b3;
@@ -327,6 +319,6 @@
         font-weight: 600;
         line-height: 16px;
         text-overflow: ellipsis;
-        white-space: normal;
+        white-space: nowrap;
     }
 }

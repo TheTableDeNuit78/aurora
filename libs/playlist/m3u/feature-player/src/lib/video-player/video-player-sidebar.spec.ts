@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { AsyncPipe } from '@angular/common';
 import { Component, NO_ERRORS_SCHEMA, output, signal } from '@angular/core';
 import {
@@ -28,7 +26,6 @@ import {
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
-    CATALOG_LIST_SEARCH,
     LiveLayoutSidebarStateService,
     liveSidebarStateStorageKey,
 } from '@iptvnator/portal/shared/util';
@@ -86,8 +83,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         id: 'playlist-1',
         view: 'all',
     });
-    /** What is typed in the bar, the address not written yet. */
-    const typed = signal('');
+    const queryParams$ = new BehaviorSubject<Record<string, string>>({});
     const channels$ = new BehaviorSubject<Channel[]>([]);
     const activeChannel$ = new BehaviorSubject<Channel | null>(null);
     const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
@@ -160,7 +156,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         channels.set([]);
         channels$.next([]);
         channelsLoading.set(false);
-        typed.set('');
+        queryParams$.next({});
         routeParams$.next({ id: playlistId(), view: 'all' });
 
         await TestBed.configureTestingModule({
@@ -170,7 +166,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     provide: ActivatedRoute,
                     useValue: {
                         params: routeParams$.asObservable(),
-                        queryParams: of({}),
+                        queryParams: queryParams$.asObservable(),
                         snapshot: {
                             queryParams: {},
                         },
@@ -185,10 +181,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     },
                 },
                 { provide: Store, useValue: storeMock },
-                {
-                    provide: CATALOG_LIST_SEARCH,
-                    useValue: { query: typed, input: jest.fn() },
-                },
                 translateServiceProvider,
                 {
                     provide: Overlay,
@@ -220,9 +212,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     provide: EpgService,
                     useValue: {
                         currentEpgPrograms$: epgPrograms$.asObservable(),
-                        currentEpgProgramsAwaited$: of(false),
                         getChannelMetadataForChannels: () => of(new Map()),
-                        lastChannelLogos: () => new Map(),
                     },
                 },
                 {
@@ -298,20 +288,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         expect(query('.sidebar-restore')).toBeNull();
         expect(query('app-portal-empty-state')).not.toBeNull();
         expect(hiddenState()).toBeNull();
-    });
-
-    // Material's icon button has no padding here: its 24px icon would sit on
-    // the text line, 3px too high in its 32px button.
-    it('keeps the chevron in the middle of its button', () => {
-        const rule = readFileSync(
-            resolve(
-                process.cwd(),
-                'libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss'
-            ),
-            'utf8'
-        ).match(/\.sidebar-collapse-toggle \{([^{}]*)/)?.[1];
-        expect(rule).toContain('display: inline-flex;');
-        expect(rule).toContain('align-items: center;');
     });
 
     it('hides the rail through the shared per-surface state and swaps the empty state for a full-size way back', () => {
@@ -489,13 +465,12 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         });
 
         it('takes « hide the list » and its shortcut away with the list', () => {
-            const press = (repeat = false) =>
+            const press = () =>
                 document.dispatchEvent(
                     new KeyboardEvent('keydown', {
                         key: 'b',
                         ctrlKey: true,
                         bubbles: true,
-                        repeat,
                     })
                 );
             const collapsed = sidebarState.isCollapsedFor('m3u');
@@ -508,9 +483,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
             expect(sidebarState.withoutList()).toBeNull();
             press();
             expect(collapsed()).toBe(true);
-            // Kept down, the keys toggle once (3R-TOUCHE-TENUE-DIRECT-F7).
-            press(true);
-            expect(collapsed()).toBe(true);
 
             show(null);
             expect(sidebarState.withoutList()).toBe('m3u');
@@ -518,16 +490,11 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
             expect(sidebarState.withoutList()).toBeNull();
         });
 
-        // The cause held here (5-M3U-CHAQUE-LETTRE-F8): the tiles read `q`,
-        // which the shell writes 0.3 s after the last letter.
-        it('hands the tiles the bar’s search, each letter as it is typed', () => {
+        it('hands the tiles the bar’s search', () => {
             fixture.detectChanges();
             expect(tiles()?.searchTerm()).toBe('');
 
-            typed.set('n');
-            fixture.detectChanges();
-            expect(tiles()?.searchTerm()).toBe('n');
-            typed.set('news ');
+            queryParams$.next({ q: 'news' });
             fixture.detectChanges();
             expect(tiles()?.searchTerm()).toBe('news');
         });

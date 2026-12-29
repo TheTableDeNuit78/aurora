@@ -114,9 +114,8 @@ export class ControlsChromeInteractions {
      * emulates is ignored, and on a device with both touch and a mouse a
      * genuine enter can land in that same window; the next real move then
      * restores hover, so the controls stay up under a resting mouse.
-     * A function of its own: `appQuietMove` is handed it.
      */
-    readonly onPointerMove = (event: Event): void => {
+    onPointerMove(event: Event): void {
         const point = pointOf(event);
         // A move the browser reports on the resting point is no move.
         if (this.restingPoint && samePoint(point, this.restingPoint)) {
@@ -130,7 +129,7 @@ export class ControlsChromeInteractions {
             return;
         }
         this.claimHover(event);
-    };
+    }
 
     onPointerLeave(): void {
         this.hovered.set(false);

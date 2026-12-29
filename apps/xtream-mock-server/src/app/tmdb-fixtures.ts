@@ -117,27 +117,6 @@ export function installTmdbFixtures(app: Express): void {
         const query = String(request.query['query'] ?? '')
             .trim()
             .toLowerCase();
-        if (request.params['kind'] === 'person') {
-            const found = [...people.values()].filter(
-                (member) => query && member.name.toLowerCase().includes(query)
-            );
-            response.json({
-                page: 1,
-                total_pages: 1,
-                results: found.map((member) => ({
-                    ...member,
-                    popularity: 5,
-                    known_for: entries.filter((entry) =>
-                        [
-                            ...entry.credits.cast,
-                            ...entry.credits.crew,
-                            ...entry.created_by,
-                        ].some(({ id }) => id === member.id)
-                    ),
-                })),
-            });
-            return;
-        }
         response.json({
             page: 1,
             total_pages: 1,

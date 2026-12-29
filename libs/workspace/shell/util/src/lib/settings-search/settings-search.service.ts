@@ -3,7 +3,6 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { fingerPhone, touchPhone } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { rankSearchMatch, tokenizeSearchQuery } from './settings-search-rank';
@@ -59,11 +58,9 @@ export class SettingsSearchService {
             'startup-window-mode': runtime.supportsStartupWindowMode,
             'portal-connectivity-guard':
                 runtime.supportsPortalConnectivityGuard,
-            'wait-during-games': runtime.supportsWaitDuringGames,
             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
             'pc-layout': !this.phone(),
             'hover-pointer': !this.fingerPhone(),
-            'phone-app': phoneApp() !== null,
         };
     }
 

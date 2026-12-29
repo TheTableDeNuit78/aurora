@@ -1,5 +1,6 @@
 import type { PlayerSubtitleStyle } from '../player-controls/player-controls.model';
 import {
+    isDefaultSubtitleStyle,
     normalizeSubtitleStyle,
     persistSubtitleStyle,
     readStoredSubtitleStyle,
@@ -55,6 +56,12 @@ export class WebVideoSubtitleStyle {
             return;
         }
 
+        if (isDefaultSubtitleStyle(this.style)) {
+            this.styleElement?.remove();
+            this.styleElement = null;
+            return;
+        }
+
         const declarations: string[] = [];
         if (this.style.sizePercent !== 100) {
             // Percentage resolves against the browser's video-size-derived
@@ -63,12 +70,6 @@ export class WebVideoSubtitleStyle {
         }
         if (this.style.color) {
             declarations.push(`color: ${this.style.color}`);
-        }
-        // Nothing to draw otherwise (`dialogueOnly` changes the text alone).
-        if (declarations.length === 0) {
-            this.styleElement?.remove();
-            this.styleElement = null;
-            return;
         }
 
         const doc = video.ownerDocument;

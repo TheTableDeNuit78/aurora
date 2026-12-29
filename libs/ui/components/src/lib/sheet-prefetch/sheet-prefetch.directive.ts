@@ -26,8 +26,6 @@ export class SheetPrefetchWait {
     private owner: object | null = null;
     private timer: ReturnType<typeof setTimeout> | null = null;
     private pressAt = -Infinity;
-    /** Where the pointer entered the last card it entered, on the screen. */
-    private enteredAt: readonly [number, number] | null = null;
 
     /**
      * H26 4-9, C156 b (Hugo, 27 Nov 2026 at 12:45: « Le choix 156 B »): when
@@ -43,18 +41,6 @@ export class SheetPrefetchWait {
     /** Notes a card with a sheet pressed: its main button, Enter or Space. */
     pressed(): void {
         this.pressAt = performance.now();
-    }
-
-    /**
-     * 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: notes where the pointer
-     * enters a card; `true` when it entered the one before at the same point.
-     * The page then changed under a pointer that never moved: a showcase that
-     * turns, a wheel that scrolls.
-     */
-    entered({ screenX, screenY }: PointerEvent): boolean {
-        const last = this.enteredAt;
-        this.enteredAt = [screenX, screenY];
-        return last !== null && last[0] === screenX && last[1] === screenY;
     }
 
     start(owner: object, fire: () => void): void {
@@ -82,8 +68,6 @@ export class SheetPrefetchWait {
 /** What a card asks: `urgent` once it is pressed (main button, Enter or Space). */
 export interface SheetPrefetchEvent {
     readonly urgent: boolean;
-    /** Said when the page brought the card under a pointer that did not move. */
-    readonly still?: true;
 }
 
 /**
@@ -94,10 +78,6 @@ export interface SheetPrefetchEvent {
  * for 0.15 s, and `{ urgent: true }` at once when the main button goes down on it — the
  * click that opens the sheet comes only when the button is released — or when Enter or
  * Space is pressed on it, which opens the sheet in the same keydown.
- *
- * A finger that lands on a card may only be about to scroll: the card is chosen
- * when it lifts, just before its click. A scroll takes the finger over
- * (`pointercancel`) and asks nothing, unless it had rested 0.15 s first.
  *
  * The listeners are the element's own, not Angular's: an Angular listener
  * marks its view dirty, so every card the pointer crosses would cost the app a
@@ -121,14 +101,7 @@ export class SheetPrefetchDirective {
     constructor() {
         const card = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
         const listeners: [string, (event: Event) => void][] = [
-            [
-                'pointerenter',
-                (event) =>
-                    this.enter(
-                        'hovered',
-                        this.wait.entered(event as PointerEvent)
-                    ),
-            ],
+            ['pointerenter', () => this.enter('hovered')],
             ['pointerleave', () => this.leave('hovered')],
             [
                 'focus',
@@ -136,7 +109,6 @@ export class SheetPrefetchDirective {
             ],
             ['blur', () => this.leave('framed')],
             ['pointerdown', (event) => this.press(event as PointerEvent)],
-            ['pointerup', (event) => this.lift(event as PointerEvent)],
             // Added here, before the template's own (keydown.enter) on the
             // same element: the press is noted before the card opens.
             ['keydown', (event) => this.key(event as KeyboardEvent, card)],
@@ -156,14 +128,12 @@ export class SheetPrefetchDirective {
         });
     }
 
-    private enter(how: 'hovered' | 'framed', still = false): void {
+    private enter(how: 'hovered' | 'framed'): void {
         this[how] = true;
         if (this.sent || this.sheetPrefetchOff()) return;
         this.wait.start(this, () => {
             this.sent = true;
-            this.sheetPrefetch.emit(
-                still ? { urgent: false, still } : { urgent: false }
-            );
+            this.sheetPrefetch.emit({ urgent: false });
         });
     }
 
@@ -176,13 +146,7 @@ export class SheetPrefetchDirective {
 
     private press(event: PointerEvent): void {
         if (event.button !== 0 || !event.isPrimary) return;
-        if (event.pointerType !== 'touch') this.choose();
-        else if (!this.sheetPrefetchOff()) this.wait.pressed();
-    }
-
-    /** A finger lifted without having scrolled: its click comes next. */
-    private lift(event: PointerEvent): void {
-        if (event.pointerType === 'touch' && event.isPrimary) this.ask();
+        this.choose();
     }
 
     /**
@@ -206,11 +170,6 @@ export class SheetPrefetchDirective {
     private choose(): void {
         if (this.sheetPrefetchOff()) return;
         this.wait.pressed();
-        this.ask();
-    }
-
-    private ask(): void {
-        if (this.sheetPrefetchOff()) return;
         this.wait.cancel(this);
         this.sent = true;
         this.sheetPrefetch.emit({ urgent: true });

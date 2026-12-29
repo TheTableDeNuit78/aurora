@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
-import { machineFaultRetries } from '@iptvnator/shared/testing';
 import { APP_URL, isStaticPwaE2E } from './src/app-url';
 
 // For CI, you may want to set BASE_URL to the deployed application.
@@ -46,9 +45,6 @@ const auroraStorageBackendDataDir = join(
 export default defineConfig({
     ...nxE2EPreset(__filename, { testDir: './src' }),
     testMatch: ['**/*.e2e.ts'],
-    /* Nx's preset replays every failure twice on CI; here, only when the
-     * machine let go (libs/shared/testing, machine-fault-retries.ts) */
-    retries: machineFaultRetries(),
     reporter: [
         ['list'],
         [

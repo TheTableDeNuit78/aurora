@@ -7,13 +7,24 @@
  * `epg-query.service.ts` handlers registered in `epg.events.ts`.
  */
 
+import { sql } from 'drizzle-orm';
 import { ipcMain } from 'electron';
 import type { ElectronBridgeEpgSearchProgram } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../../database/connection';
-import {
-    type GuideProgrammeRow,
-    searchWholeGuide,
-} from '../../database/operations/programme-search.operations';
+
+/** Raw `epg_programs` columns as `db.all` returns them, plus the joined channel name. */
+interface EpgSearchRow {
+    channel_id: string;
+    start: string;
+    stop: string;
+    title: string;
+    description: string | null;
+    category: string | null;
+    icon_url: string | null;
+    rating: string | null;
+    episode_num: string | null;
+    channel_name: string | null;
+}
 
 /**
  * `db.all` hands back snake_case columns; the bridge promises the public
@@ -21,7 +32,7 @@ import {
  * consumer sees `program.channel === undefined`.
  */
 export function toSearchProgram(
-    row: GuideProgrammeRow
+    row: EpgSearchRow
 ): ElectronBridgeEpgSearchProgram {
     return {
         start: row.start,
@@ -39,10 +50,11 @@ export function toSearchProgram(
 
 const loggerLabel = '[EPG DB]';
 
-/** The searches asked for: only the last one is still waited for. */
-let searches = 0;
-
-/** `searchWholeGuide`, past and future: catch-up plays what is over. */
+/**
+ * Full-text search EPG programs using FTS5 with LIKE fallback
+ * Handles Cyrillic and other Unicode text properly
+ * Includes channel display name via JOIN
+ */
 ipcMain.handle(
     'EPG_DB_SEARCH_PROGRAMS',
     async (_event, searchTerm: string, limit = 50) => {
@@ -54,13 +66,27 @@ ipcMain.handle(
                 return [];
             }
 
-            const search = ++searches;
-            const results = await searchWholeGuide(db, {
-                term: trimmedTerm,
-                limit,
-                nowMs: Date.now(),
-                isCurrent: () => search === searches,
-            });
+            // Use LIKE for substring matching (works better with Cyrillic)
+            // This is more intuitive for users expecting exact substring matches
+            const likePattern = `%${trimmedTerm}%`;
+
+            // JOIN with epg_channels to get channel display name
+            // Include all programs (past and future) for catchup/archive feature
+            const results = (await db.all(sql`
+                SELECT
+                    p.*,
+                    c.display_name as channel_name
+                FROM epg_programs p
+                LEFT JOIN epg_channels c ON p.channel_id = c.id
+                WHERE (
+                    p.title LIKE ${likePattern}
+                    OR p.description LIKE ${likePattern}
+                    OR p.category LIKE ${likePattern}
+                )
+                ORDER BY p.start
+                LIMIT ${limit}
+            `)) as EpgSearchRow[];
+
             return results.map(toSearchProgram);
         } catch (error) {
             console.error(loggerLabel, 'Error searching EPG programs:', error);

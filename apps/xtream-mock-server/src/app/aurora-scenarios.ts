@@ -1,7 +1,6 @@
 // The fixture accounts Aurora added for its own screens (17-18 Nov 2026),
 // kept apart from IPTVnator's table in scenarios.ts, which spreads them last.
 import type { ScenarioConfig } from './scenarios.js';
-import { SILENT_SCENARIOS } from './silent-channels.js';
 
 /**
  * Optional local stream fixture. `slow-series` throttles series episodes
@@ -184,7 +183,7 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
     'casse:casse': {
         name: 'lowercase-quality-tags',
         description:
-            'Small portal, 4 films of which 3 close with tags written small (vostfr, 4k hdr, hd multi) — D1; its films served as video/mp4 bytes — one downloaded from its card menu',
+            'Small portal, 4 films of which 3 close with tags written small (vostfr, 4k hdr, hd multi) — D1',
         seed: 8383,
         categoryCount: { live: 1, vod: 1, series: 1 },
         itemsPerCategory: 4,
@@ -193,7 +192,6 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
         qualityFixture: 'lowercase',
-        downloadStreamFixture: 'local-media',
     },
     'pays:pays': {
         name: 'closing-country',
@@ -251,19 +249,6 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         expiryDate: '2099-12-31',
         downloadStreamFixture: 'looping-live',
     },
-    'longue:longue': {
-        name: 'long-channel-list',
-        description:
-            'Two channel categories of 60, each channel looping a real MPEG-TS clip — a channel far down the list, Direct left then opened again (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR), the other category chosen (DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU)',
-        seed: 6060,
-        categoryCount: { live: 2, vod: 1, series: 1 },
-        itemsPerCategory: 60,
-        seasonsPerSeries: 1,
-        episodesPerSeason: 1,
-        accountStatus: 'Active',
-        expiryDate: '2099-12-31',
-        downloadStreamFixture: 'looping-live',
-    },
     'jumelles:jumelles': {
         name: 'twin-channels',
         description:
@@ -308,7 +293,6 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         downloadStreamFixture: 'looping-live',
         liveTwinFixture: 'dead-twins',
     },
-    ...SILENT_SCENARIOS,
     'guide-fr:guide-fr': {
         name: 'channel-french-guide',
         description:
@@ -422,21 +406,5 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
         vodDetailsFixture: 'empty-then-full',
-    },
-    // The default account (user1), whose films are films: the others redirect
-    // theirs to an HLS list, text the app no longer keeps as a film
-    // (3R-TELECHARGEMENT-PAGE-A-LA-PLACE-DU-FILM-F5).
-    'vraisfilms:vraisfilms': {
-        name: 'default-real-films',
-        description:
-            'The default portal, its films served as video/mp4 bytes — a film downloaded from its sheet',
-        seed: 1001,
-        categoryCount: { live: 8, vod: 8, series: 8 },
-        itemsPerCategory: 40,
-        seasonsPerSeries: 3,
-        episodesPerSeason: 8,
-        accountStatus: 'Active',
-        expiryDate: '2099-12-31',
-        downloadStreamFixture: 'local-media',
     },
 };

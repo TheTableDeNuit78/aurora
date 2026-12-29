@@ -1,4 +1,3 @@
-import { FocusMonitor } from '@angular/cdk/a11y';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -28,7 +27,6 @@ import {
     WorkspaceShellContextPanel,
 } from '@iptvnator/workspace/shell/util';
 import { WorkspaceContextPanelComponent } from '../../../workspace-context-panel/workspace-context-panel.component';
-import { CATALOG_COLUMN } from './catalog-column';
 import { drawerLayoutFollowedLate } from './drawer-layout';
 
 const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set(['live', 'itv']);
@@ -93,7 +91,6 @@ export class WorkspaceShellContextSidebarComponent {
      * its own so the shared one of the other columns does not move.
      */
     readonly showcase = input(false);
-    protected readonly catalogColumn = CATALOG_COLUMN;
 
     readonly isLiveCategoryRoute = computed(() => {
         const section = this.section();
@@ -169,7 +166,6 @@ export class WorkspaceShellContextSidebarComponent {
         // keyboard user always lands inside the rail.
         // Seeded on the first run: the required inputs are not readable in
         // the constructor yet.
-        const focusMonitor = inject(FocusMonitor);
         let wasCollapsed: boolean | null = null;
         effect(() => {
             const collapsed = this.isContextPanelCollapsed();
@@ -179,8 +175,7 @@ export class WorkspaceShellContextSidebarComponent {
                 queueMicrotask(() =>
                     focusIfFocusLost(
                         this.contextPanel()?.focusTarget() ??
-                            this.routePanel()?.nativeElement,
-                        focusMonitor
+                            this.routePanel()?.nativeElement
                     )
                 );
             }

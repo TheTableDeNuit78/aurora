@@ -76,22 +76,6 @@ describe('buildSettingsSectionNavItems', () => {
         ).toBe(false);
     });
 
-    it('offers « L’app » in the phone app only (APK-MOBILE.md, 3.16)', () => {
-        const app = globalThis as { AuroraPhone?: unknown };
-        const offered = () =>
-            buildSettingsSectionNavItems({
-                supportsEpg: true,
-                supportsPcLayout: false,
-            }).find((item) => item.id === 'phone-app')?.visible;
-        expect(offered()).toBe(false);
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            expect(offered()).toBe(true);
-        } finally {
-            delete app.AuroraPhone;
-        }
-    });
-
     it('every nav id renders a section page in the settings template', () => {
         const navIds = new Set(
             buildSettingsSectionNavItems({
@@ -126,7 +110,6 @@ describe('buildSettingsSectionNavItems', () => {
             'epg',
             'dashboard',
             'tmdb',
-            'phone-app',
             'server',
             'backup',
         ]);

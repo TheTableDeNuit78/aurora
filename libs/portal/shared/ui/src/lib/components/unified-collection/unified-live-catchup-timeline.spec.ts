@@ -66,7 +66,7 @@ describe('unified live catch-up timeline segments', () => {
     const isM3uSelection = signal(false);
     const currentM3uPrograms = signal<EpgProgram[]>([]);
     const currentPortalEpgItems = signal<EpgItem[]>([]);
-    let startXtreamCatchup: jest.Mock;
+    let resolveXtreamCatchupUrl: jest.Mock;
 
     function setup() {
         return TestBed.runInInjectionContext(() => {
@@ -81,8 +81,6 @@ describe('unified live catch-up timeline segments', () => {
                 catchup: createUnifiedLiveCatchup({
                     ...common,
                     generation: createUnifiedLiveSelectionGeneration(),
-                    player: () => undefined,
-                    playerWaits: () => false,
                 }),
                 epgView: createUnifiedLiveEpgView({
                     ...common,
@@ -96,11 +94,9 @@ describe('unified live catch-up timeline segments', () => {
 
     beforeEach(() => {
         activeTimeshift.set(null);
-        startXtreamCatchup = jest.fn().mockResolvedValue({
-            url: 'https://example.com/timeshift.ts',
-            seen: jest.fn(),
-            next: () => null,
-        });
+        resolveXtreamCatchupUrl = jest
+            .fn()
+            .mockResolvedValue('https://example.com/timeshift.ts');
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -110,7 +106,7 @@ describe('unified live catch-up timeline segments', () => {
                 },
                 {
                     provide: StreamResolverService,
-                    useValue: { startXtreamCatchup },
+                    useValue: { resolveXtreamCatchupUrl },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
                 {
@@ -171,7 +167,7 @@ describe('unified live catch-up timeline segments', () => {
         });
         await Promise.resolve();
 
-        expect(startXtreamCatchup).toHaveBeenCalled();
+        expect(resolveXtreamCatchupUrl).toHaveBeenCalled();
         expect(epgView.catchupTimelineSegments()).toEqual([
             { startSeconds: 0, endSeconds: HOUR, title: 'Picked' },
         ]);

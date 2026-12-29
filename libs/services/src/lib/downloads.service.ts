@@ -2,55 +2,26 @@ import type { DownloadRecoveryResult } from '@iptvnator/shared/interfaces';
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
-import { playsInApp } from '@iptvnator/shared/interfaces';
 import { DownloadListLoadState } from './download-list-load-state';
 import { DownloadThroughputTracker } from './download-throughput-tracker';
-import { DownloadWaits } from './download-waits';
 import { updateDownloadMetadata } from './downloads-metadata-update';
 import type { DownloadItem, DownloadStartInput } from './downloads.models';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
-import {
-    hasAvailableCompletedFile,
-    rowOf,
-    sameSettledDownloads,
-    type SettledDownload,
-} from './settled-downloads';
 
 export type {
     DownloadItem,
     DownloadStartInput,
     DownloadStatus,
 } from './downloads.models';
-export { RETRY_WHEN_POSSIBLE } from './download-waits';
 
 @Injectable({ providedIn: 'root' })
 export class DownloadsService implements OnDestroy {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private unsubscribe?: () => void;
     private readonly downloadListLoadState = new DownloadListLoadState();
-    private readonly waits = new DownloadWaits(this);
-    /** Idea 136: the failed ones tried again on their own, each its time. */
-    readonly retryTimes = this.waits.retryTimes.asReadonly();
 
     /** Signal for the list of downloads */
     readonly downloads = signal<DownloadItem[]>([]);
-
-    /**
-     * The first list read, left as it was: what a service made later needs to
-     * tell a download finished since the launch from one finished before it
-     * (DEFAUT-COMPTE-PLEIN-TELECHARGEMENT-PUIS-REOUVERT).
-     */
-    firstList: readonly DownloadItem[] | null = null;
-
-    /**
-     * The same list, left as it is while only the bytes move (twice a second
-     * for each running download): a page that shows no progress reads this
-     * one, or it is worked out again all along a download.
-     */
-    readonly settledDownloads = computed<readonly SettledDownload[]>(
-        () => this.downloads(),
-        { equal: sameSettledDownloads }
-    );
 
     /** Whether the download list is currently being loaded */
     readonly isLoadingDownloads = this.downloadListLoadState.isLoading;
@@ -61,13 +32,6 @@ export class DownloadsService implements OnDestroy {
     /** Whether the latest download list request completed successfully */
     readonly hasAuthoritativeDownloadList =
         this.downloadListLoadState.hasAuthoritativeList;
-
-    /**
-     * The rows « Reprendre » was pressed on, until the list read after the
-     * answer: the engine looks the provider's name up first, seconds without
-     * a network (5-REPRENDRE-TELECHARGEMENT-AU-CLIC-F4).
-     */
-    private readonly resumingIds = signal<readonly number[]>([]);
 
     /** Whether the download feature is available (Electron only) */
     readonly isAvailable = computed(() => this.runtime.supportsDownloads);
@@ -116,7 +80,6 @@ export class DownloadsService implements OnDestroy {
     ngOnDestroy() {
         this.unsubscribe?.();
         this.throughput.stop();
-        this.waits.stop();
     }
 
     /**
@@ -129,10 +92,8 @@ export class DownloadsService implements OnDestroy {
         return this.downloadListLoadState.run(async () => {
             try {
                 const list = await window.electron.downloadsGetList();
-                this.firstList ??= list;
                 this.downloads.set(list);
                 this.throughput.observe(list);
-                this.waits.follow(list);
                 this.downloadListLoadState.markSucceeded();
             } catch (error) {
                 console.error(
@@ -190,7 +151,10 @@ export class DownloadsService implements OnDestroy {
             return result;
         } catch (error) {
             console.error('[DownloadsService] Error starting download:', error);
-            return failed(error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+            };
         }
     }
 
@@ -211,7 +175,10 @@ export class DownloadsService implements OnDestroy {
                 '[DownloadsService] Error canceling download:',
                 error
             );
-            return failed(error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+            };
         }
     }
 
@@ -229,7 +196,10 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsPause(downloadId);
         } catch (error) {
             console.error('[DownloadsService] Error pausing download:', error);
-            return failed(error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+            };
         }
     }
 
@@ -243,29 +213,6 @@ export class DownloadsService implements OnDestroy {
             return { success: false, error: 'Downloads not available' };
         }
 
-        this.resumingIds.update((ids) => [...ids, downloadId]);
-        const result = await this.askResume(downloadId);
-        const answered = () =>
-            this.resumingIds.update((ids) =>
-                ids.filter((id) => id !== downloadId)
-            );
-        if (result.success) void this.loadDownloads().then(answered);
-        else answered();
-        return result;
-    }
-
-    /**
-     * « Reprendre » pressed, its answer on the way: shown as waiting its
-     * turn. The row keeps its true status in `downloads`: the guard of an
-     * account's places pauses every queued row while a film plays.
-     */
-    isResuming(downloadId: number): boolean {
-        return this.resumingIds().includes(downloadId);
-    }
-
-    private async askResume(
-        downloadId: number
-    ): Promise<{ success: boolean; error?: string }> {
         const folder = await this.loadDownloadFolder();
         if (!folder) {
             return { success: false, error: 'No download folder configured' };
@@ -275,7 +222,10 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsResume(downloadId, folder);
         } catch (error) {
             console.error('[DownloadsService] Error resuming download:', error);
-            return failed(error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+            };
         }
     }
 
@@ -298,7 +248,10 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsRetry(downloadId, folder);
         } catch (error) {
             console.error('[DownloadsService] Error retrying download:', error);
-            return failed(error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+            };
         }
     }
 
@@ -319,7 +272,10 @@ export class DownloadsService implements OnDestroy {
                 '[DownloadsService] Error re-downloading missing file:',
                 error
             );
-            return failed(error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+            };
         }
     }
 
@@ -335,7 +291,10 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsRemove(downloadId);
         } catch (error) {
             console.error('[DownloadsService] Error removing download:', error);
-            return failed(error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+            };
         }
     }
 
@@ -361,27 +320,10 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsPlayFile(filePath);
         } catch (error) {
             console.error('[DownloadsService] Error playing file:', error);
-            return failed(error);
-        }
-    }
-
-    /**
-     * Idea 130: the address the app's own player reads a downloaded film at;
-     * without one, the reason (`File not found`), or a format left to the
-     * system's player.
-     */
-    async openDownloadHere(
-        filePath: string
-    ): Promise<{ success: boolean; error?: string; url?: string }> {
-        const open = window.electron?.downloadsOpenFileHere;
-        if (!open || !playsInApp(filePath)) {
-            return { success: false, error: 'Not played here' };
-        }
-        try {
-            return await open(filePath);
-        } catch (error) {
-            console.error('[DownloadsService] Error opening file:', error);
-            return failed(error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+            };
         }
     }
 
@@ -399,7 +341,10 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsRevealFile(filePath);
         } catch (error) {
             console.error('[DownloadsService] Error revealing file:', error);
-            return failed(error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+            };
         }
     }
 
@@ -468,21 +413,28 @@ export class DownloadsService implements OnDestroy {
         playlistId: string,
         contentType: 'vod' | 'episode'
     ): DownloadItem | undefined {
-        return rowOf(this.downloads(), xtreamId, playlistId, contentType);
+        return this.downloads().find(
+            (d) =>
+                d.xtreamId === xtreamId &&
+                d.playlistId === playlistId &&
+                d.contentType === contentType
+        );
     }
 
     /**
-     * Check if content is downloaded (completed status): the progress of
-     * another download changes nothing to it (`settledDownloads`)
+     * Check if content is downloaded (completed status)
      */
     isDownloaded(
         xtreamId: number,
         playlistId: string,
         contentType: 'vod' | 'episode'
     ): boolean {
-        return hasAvailableCompletedFile(
-            rowOf(this.settledDownloads(), xtreamId, playlistId, contentType)
+        const download = this.getDownloadByContent(
+            xtreamId,
+            playlistId,
+            contentType
         );
+        return this.hasAvailableCompletedFile(download);
     }
 
     /**
@@ -506,7 +458,7 @@ export class DownloadsService implements OnDestroy {
     }
 
     /**
-     * Check if content has a paused download, not being resumed
+     * Check if content has a paused download
      */
     isPaused(
         xtreamId: number,
@@ -518,7 +470,7 @@ export class DownloadsService implements OnDestroy {
             playlistId,
             contentType
         );
-        return download?.status === 'paused' && !this.isResuming(download.id);
+        return download?.status === 'paused';
     }
 
     /**
@@ -553,17 +505,19 @@ export class DownloadsService implements OnDestroy {
             playlistId,
             contentType
         );
-        if (hasAvailableCompletedFile(download)) {
+        if (this.hasAvailableCompletedFile(download)) {
             return download.filePath;
         }
         return undefined;
     }
-}
 
-/** The main process could not answer. */
-function failed(error: unknown): { success: false; error: string } {
-    return {
-        success: false,
-        error: error instanceof Error ? error.message : String(error),
-    };
+    private hasAvailableCompletedFile(
+        item: DownloadItem | undefined
+    ): item is DownloadItem & { filePath: string } {
+        return (
+            item?.status === 'completed' &&
+            !!item.filePath &&
+            item.fileAvailability !== 'missing'
+        );
+    }
 }

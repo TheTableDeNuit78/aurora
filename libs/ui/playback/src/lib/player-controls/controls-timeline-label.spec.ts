@@ -128,7 +128,7 @@ describe('ControlsTimelineLabel', () => {
     }
 
     it('reports the hovered time, percent, marker and text', () => {
-        const { label, bar, duration } = createLabel();
+        const { label, bar } = createLabel();
 
         label.move(pointer(100), bar);
 
@@ -136,17 +136,6 @@ describe('ControlsTimelineLabel', () => {
         expect(label.percent()).toBe(25);
         expect(label.markerPercent()).toBe(25);
         expect(label.text()).toEqual({ title: null, time: '2:30' });
-
-        // The second the slider rounds to; the marker stays on the pointer.
-        label.move(pointer(101), bar);
-        expect(label.seconds()).toBe(151.5);
-        expect(label.markerPercent()).toBe(25.25);
-        expect(label.text()?.time).toBe('2:32');
-
-        // The slider's last whole second, never past the end.
-        duration.set(599.7);
-        label.move(pointer(400), bar);
-        expect(label.text()?.time).toBe('9:59');
     });
 
     it('clears on leave', () => {

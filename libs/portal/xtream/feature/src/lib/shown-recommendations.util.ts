@@ -11,10 +11,7 @@ import {
     lookupCatalogTitle,
 } from './tmdb-similar.util';
 
-/** TMDB proposes no channel of Direct. */
-type ProposedType = Exclude<HiddenTitleType, 'live'>;
-
-type HiddenTitleIndexes = Readonly<Record<ProposedType, CatalogTitleIndex>>;
+type HiddenTitleIndexes = Readonly<Record<HiddenTitleType, CatalogTitleIndex>>;
 
 const NONE: readonly never[] = [];
 
@@ -24,7 +21,7 @@ const indexes = new WeakMap<readonly HiddenTitle[], HiddenTitleIndexes>();
 function indexesOf(titles: readonly HiddenTitle[]): HiddenTitleIndexes {
     let kept = indexes.get(titles);
     if (!kept) {
-        const indexOf = (type: ProposedType) =>
+        const indexOf = (type: HiddenTitleType) =>
             buildCatalogTitleIndex(
                 titles
                     .filter((title) => title.type === type)
@@ -44,15 +41,14 @@ function indexesOf(titles: readonly HiddenTitle[]): HiddenTitleIndexes {
  * What a sheet's rows may propose (« Titres similaires », « Saga — … », « Du
  * même créateur »): TMDB's titles without those hidden by hand from Films or
  * Series, until they are shown again. The old sheet's rows left them out too
- * (RelatedRow.tsx, D1204). Search still finds them, its « Sans ce que tu as
- * caché » box unticked: it answers what is typed (C637).
+ * (RelatedRow.tsx, D1204). Search still finds them: it answers what is typed.
  *
  * A hidden name is matched as a catalog row is (`lookupCatalogTitle`): a film
  * hidden as « FR - Dune (2021) » does not come back as « EN - Dune (2021) »,
  * and its namesake of 1984 stays. Call from an injection context.
  */
 export function injectShownRecommendations<T extends TmdbRecommendation>(
-    type: ProposedType,
+    type: HiddenTitleType,
     recommendations: () => readonly T[] | null | undefined
 ): Signal<readonly T[]> {
     const hidden = inject(XtreamHiddenTitlesService);

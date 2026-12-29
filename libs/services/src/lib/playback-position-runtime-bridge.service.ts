@@ -1,6 +1,5 @@
 import { inject, Injectable } from '@angular/core';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import { KeptPlaybackPositions } from './kept-playback-positions';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 type PlaybackPositionContentType = 'vod' | 'episode';
@@ -58,7 +57,6 @@ type PlaybackPositionRuntimeWindow = Window & {
 @Injectable({ providedIn: 'root' })
 export class PlaybackPositionRuntimeBridgeService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    private readonly kept = new KeptPlaybackPositions();
 
     get supportsStorage(): boolean {
         return this.runtime.supportsPlaybackPositionStorage;
@@ -76,11 +74,7 @@ export class PlaybackPositionRuntimeBridgeService {
             return;
         }
 
-        const result = await this.bridge?.dbSavePlaybackPosition?.(
-            playlistId,
-            data
-        );
-        if (result?.success === true) this.kept.saved(playlistId, [data]);
+        await this.bridge?.dbSavePlaybackPosition?.(playlistId, data);
     }
 
     async savePlaybackPositionOrThrow(
@@ -100,7 +94,6 @@ export class PlaybackPositionRuntimeBridgeService {
         if (result?.success !== true) {
             throw new Error('Playback position save did not succeed');
         }
-        this.kept.saved(playlistId, [data]);
     }
 
     getPlaybackPosition(
@@ -158,21 +151,10 @@ export class PlaybackPositionRuntimeBridgeService {
             return Promise.resolve([]);
         }
 
-        const answer = this.bridge?.dbGetAllPlaybackPositions?.(playlistId);
-        return answer
-            ? this.kept.read(playlistId, answer)
-            : Promise.resolve([]);
-    }
-
-    /**
-     * An account's positions as last read here, the writes since included:
-     * for a first image only, the read that follows has the last word.
-     * Undefined while none was read.
-     */
-    knownPlaybackPositions(
-        playlistId: string
-    ): readonly PlaybackPositionData[] | undefined {
-        return this.kept.of(playlistId);
+        return (
+            this.bridge?.dbGetAllPlaybackPositions?.(playlistId) ??
+            Promise.resolve([])
+        );
     }
 
     async getAllPlaybackPositionsOrThrow(
@@ -185,10 +167,7 @@ export class PlaybackPositionRuntimeBridgeService {
         if (typeof bridge?.dbGetAllPlaybackPositions !== 'function') {
             throw new Error('Playback position read method is unavailable');
         }
-        const result = await this.kept.read(
-            playlistId,
-            bridge.dbGetAllPlaybackPositions(playlistId)
-        );
+        const result = await bridge.dbGetAllPlaybackPositions(playlistId);
         if (!Array.isArray(result)) {
             throw new Error('Playback position read did not succeed');
         }
@@ -227,7 +206,6 @@ export class PlaybackPositionRuntimeBridgeService {
         if (result?.success !== true) {
             throw new Error('Playback position replacement did not succeed');
         }
-        this.kept.replaced(playlistId);
     }
 
     async clearPlaybackPosition(
@@ -239,14 +217,11 @@ export class PlaybackPositionRuntimeBridgeService {
             return;
         }
 
-        const result = await this.bridge?.dbClearPlaybackPosition?.(
+        await this.bridge?.dbClearPlaybackPosition?.(
             playlistId,
             contentXtreamId,
             contentType
         );
-        if (result?.success === true) {
-            this.kept.cleared(playlistId, [{ contentXtreamId, contentType }]);
-        }
     }
 
     async clearPlaybackPositionOrThrow(
@@ -271,7 +246,6 @@ export class PlaybackPositionRuntimeBridgeService {
         if (result?.success !== true) {
             throw new Error('Playback position clear did not succeed');
         }
-        this.kept.cleared(playlistId, [{ contentXtreamId, contentType }]);
     }
 
     async savePlaybackPositionsBatch(
@@ -296,7 +270,6 @@ export class PlaybackPositionRuntimeBridgeService {
         if (result?.success !== true) {
             throw new Error('Playback position batch save did not succeed');
         }
-        this.kept.saved(playlistId, items);
     }
 
     async clearPlaybackPositionsBatch(
@@ -324,7 +297,6 @@ export class PlaybackPositionRuntimeBridgeService {
         if (result?.success !== true) {
             throw new Error('Playback position batch clear did not succeed');
         }
-        this.kept.cleared(playlistId, items);
     }
 
     onPlaybackPositionUpdate(

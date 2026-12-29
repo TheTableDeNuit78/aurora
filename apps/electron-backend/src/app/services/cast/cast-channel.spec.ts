@@ -59,7 +59,6 @@ const opened: CastChannel[] = [];
 
 afterEach(() => {
     for (const channel of opened.splice(0)) channel.close();
-    jest.useRealTimers();
 });
 
 async function openChannel(
@@ -75,6 +74,8 @@ async function openChannel(
     opened.push(channel);
     return { channel, ...fake };
 }
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('CastChannel (C228 d)', () => {
     it('opens the virtual connection to the TV, and answers its PING with a PONG', async () => {
@@ -121,17 +122,14 @@ describe('CastChannel (C228 d)', () => {
         ).rejects.toThrow('Cast GET_STATUS timed out');
     });
 
-    // The beats are on the test's clock: on the real one, a busy machine
-    // stayed silent longer than the 40 ms by itself.
     it('sends a PING on each beat, and a TV heard of no more is « lost »', async () => {
-        jest.useFakeTimers();
         const { channel, sent, destroyed } = await openChannel({
             heartbeatMs: 5,
             deadAfterMs: 40,
         });
         const reasons: string[] = [];
         channel.onClose((reason) => reasons.push(reason));
-        jest.advanceTimersByTime(5);
+        await wait(20);
         expect(
             sent.some(
                 (m) =>
@@ -139,18 +137,15 @@ describe('CastChannel (C228 d)', () => {
                     m.payload['type'] === 'PING'
             )
         ).toBe(true);
-        jest.advanceTimersByTime(35);
-        expect(channel.isClosed).toBe(false);
-        jest.advanceTimersByTime(5);
+        for (let i = 0; i < 100 && !channel.isClosed; i++) await wait(5);
         expect(reasons).toEqual(['lost']);
         expect(destroyed()).toBe(1);
     });
 
     it('a TV that keeps talking is never « lost »', async () => {
-        jest.useFakeTimers();
         const { channel, tvSays } = await openChannel({ heartbeatMs: 5, deadAfterMs: 40 });
         for (let i = 0; i < 12; i++) {
-            jest.advanceTimersByTime(10);
+            await wait(10);
             tvSays(CAST_NAMESPACE.heartbeat, { type: 'PONG' });
         }
         expect(channel.isClosed).toBe(false);

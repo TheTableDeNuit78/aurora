@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
-import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
 import { ConfirmDialogComponent } from './confirm-dialog.component';
 import { DialogService } from './dialog.service';
 
@@ -27,24 +26,17 @@ describe('DialogService', () => {
         service = TestBed.inject(DialogService);
     });
 
-    it('opens the confirm dialog with the expected config once its chunks, asked for together, are in', async () => {
+    it('opens the confirm dialog with the expected config once its chunk is in', async () => {
         dialog.open.mockReturnValue({
             afterClosed: () => of(false),
         });
-        const material = jest.spyOn(TestBed.inject(LazyMatDialog), 'resolve');
-        const content = jest.spyOn(service, 'loadConfirmDialog');
 
-        const opened = service.openConfirmDialog({
+        await service.openConfirmDialog({
             title: 'Remove',
             message: 'Confirm removal?',
             confirmLabel: 'Remove playlist',
             onConfirm: jest.fn(),
         });
-
-        // One after the other, the first dialog would wait for both trips.
-        expect(material).toHaveBeenCalledTimes(1);
-        expect(content).toHaveBeenCalledTimes(1);
-        await opened;
 
         expect(dialog.open).toHaveBeenCalledWith(
             ConfirmDialogComponent,

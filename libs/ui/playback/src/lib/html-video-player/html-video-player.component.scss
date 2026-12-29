@@ -10,23 +10,12 @@
 // below follow a resized player without a line of script. One 100 % cell: the
 // element never takes the file's own size.
 .html-video-player-picture {
-    // The subtitles that are pictures are placed in it.
-    position: relative;
     display: grid;
     grid-template: 100% / 100%;
     place-items: center;
     width: 100%;
     height: 100%;
     container-type: size;
-    // A finger sliding sideways is the player's (`ControlsPictureSlide`): the
-    // browser keeps the page's scroll, up and down, and the pinch.
-    touch-action: pan-y pinch-zoom;
-}
-
-// A phone's big player covers the page: the way down is the player's too
-// (`InlinePlayerPull`), and the browser neither scrolls nor reloads the page.
-:host-context(.player-shell--phone) .html-video-player-picture {
-    touch-action: pinch-zoom;
 }
 
 #video-player {
@@ -42,13 +31,9 @@
     object-fit: cover;
 }
 
-// Without the bars drawn inside the file: their shares, set on the element by
-// `applyPictureFormat`, nothing cut until then.
+// Without the bars drawn inside the file.
 #video-player[data-picture-format='zoom'] {
-    --picture-cut: 0%;
-    --picture-sides: 0%;
-
-    object-view-box: inset(var(--picture-cut) var(--picture-sides));
+    object-view-box: inset(var(--picture-cut, 0%) 0);
 }
 
 #video-player[data-picture-format='fill'],

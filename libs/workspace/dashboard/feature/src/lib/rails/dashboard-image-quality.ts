@@ -15,9 +15,6 @@ import { TMDB_POSTER_SIZE } from '@iptvnator/shared/tmdb';
 const TMDB_IMAGE =
     /^(https?:\/\/image\.tmdb\.org\/t\/p\/)([^/?#]+)(\/[^/?#]{2,})?\/?([?#].*)?$/i;
 
-/** Whether TMDB serves this picture. */
-export const isTmdbImage = (url: string) => TMDB_IMAGE.test(url);
-
 /** TMDB renditions narrower than a sharp poster card or showcase needs. */
 const SMALL_TMDB_SIZES = new Set([
     'w45',

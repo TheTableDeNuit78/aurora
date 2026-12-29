@@ -25,9 +25,6 @@
                     class="season-tabs__menu-item"
                     data-testid="season-menu-item"
                     [appMenuItemRadio]="seasonKey === selectedSeason()"
-                    appSheetPrefetch
-                    [sheetPrefetchOff]="seasonKey === selectedSeason()"
-                    (sheetPrefetch)="seasonPrefetch.emit(seasonKey)"
                     (click)="selectSeason(seasonKey)"
                 >
                     <mat-icon appMenuItemRadioCheck svgIcon="check" />
@@ -74,9 +71,6 @@
                     [class.season-tabs__pill--active]="
                         seasonKey === selectedSeason()
                     "
-                    appSheetPrefetch
-                    [sheetPrefetchOff]="seasonKey === selectedSeason()"
-                    (sheetPrefetch)="seasonPrefetch.emit(seasonKey)"
                     (click)="selectSeason(seasonKey)"
                     (keydown)="onTabKeydown($event, seasonKey)"
                 >

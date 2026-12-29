@@ -1,15 +1,12 @@
 import { Injectable, inject, signal } from '@angular/core';
-import {
-    sourceHealthFingerprint,
-    SourceHealthHistoryService,
-    SourceHealthService,
-} from '@iptvnator/portal/shared/data-access';
+import { SourceHealthService } from '@iptvnator/portal/shared/data-access';
 import {
     XtreamApiService,
     xtreamConnectionState,
     XtreamServerMirrorsService,
 } from '@iptvnator/portal/xtream/data-access';
 import {
+    accountHealth,
     isStalkerAccountPlaylist,
     isXtreamAccountPlaylist,
     PlaylistMeta,
@@ -17,7 +14,6 @@ import {
     SourceHealthResult,
     sourceHealthError,
     sourceHealthKey,
-    xtreamAccountHealth,
 } from '@iptvnator/shared/interfaces';
 import { AccountFacts, CHECKING_FACTS } from './account-poster';
 
@@ -62,6 +58,12 @@ export function accountFactsFromHealth(
     };
 }
 
+/** `"1798200000"` → 1798200000; empty, zero or not a number → undefined. */
+function expirySeconds(value: unknown): number | undefined {
+    const parsed = Number.parseInt(String(value ?? ''), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
 /**
  * Reads each Xtream or Stalker account for the Comptes page: its end date,
  * its state, its connections and how long its server took to answer. An
@@ -75,25 +77,15 @@ export class AccountFactsService {
     private readonly api = inject(XtreamApiService);
     private readonly mirrors = inject(XtreamServerMirrorsService);
     private readonly health = inject(SourceHealthService);
-    private readonly history = inject(SourceHealthHistoryService);
 
     private readonly entries = signal<ReadonlyMap<string, Entry>>(new Map());
     private readonly inFlight = new Map<string, Promise<void>>();
 
-    /**
-     * The facts of an account, {@link CHECKING_FACTS} until it answers — with
-     * the day it ends when this PC read it before, for this same address and
-     * these credentials: Comptes shows it at once, even after a restart.
-     */
+    /** The facts of an account, {@link CHECKING_FACTS} until it answers. */
     factsOf(playlist: PlaylistMeta): AccountFacts {
         const entry = this.entries().get(playlist._id);
-        if (entry && entry.identity === sourceHealthKey(playlist)) {
-            return entry.facts;
-        }
-        const kept = this.history.entries().get(playlist._id);
-        return kept?.expiresAtSeconds &&
-            kept.connection === sourceHealthFingerprint(playlist)
-            ? { ...CHECKING_FACTS, expiresAtSeconds: kept.expiresAtSeconds }
+        return entry && entry.identity === sourceHealthKey(playlist)
+            ? entry.facts
             : CHECKING_FACTS;
     }
 
@@ -187,7 +179,10 @@ export class AccountFactsService {
             );
             const userInfo = info?.user_info;
             const connections = xtreamConnectionState(userInfo);
-            const health = xtreamAccountHealth(info);
+            const health = accountHealth(
+                userInfo?.status,
+                expirySeconds(userInfo?.exp_date)
+            );
             // The portal's gate (« Account inactive ») puts the provider's
             // word before the date: a « Disabled » account whose date has
             // passed reads disabled here too, as when the account is opened.

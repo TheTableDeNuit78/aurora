@@ -71,53 +71,6 @@ export function emptyDashboardPlaybackPositionMaps(): DashboardPlaybackPositionM
     };
 }
 
-/** A row the user just changed, shown before it is written. */
-export interface ClickedPlaybackPosition {
-    readonly playlistId: string;
-    readonly position: PlaybackPositionData;
-}
-
-/** The positions with that row in, as the read after its write has them. */
-export function withDashboardPlaybackPosition(
-    maps: DashboardPlaybackPositionMaps,
-    { playlistId, position }: ClickedPlaybackPosition
-): DashboardPlaybackPositionMaps {
-    const byContent = new Map(maps.byContent).set(
-        playbackPositionMapKey(
-            playlistId,
-            position.contentXtreamId,
-            position.contentType
-        ),
-        position
-    );
-    if (
-        position.contentType !== 'episode' ||
-        !Number.isFinite(position.seriesXtreamId)
-    ) {
-        return { ...maps, byContent };
-    }
-    const seriesKey = seriesPlaybackPositionMapKey(
-        playlistId,
-        position.seriesXtreamId as number
-    );
-    const rows = [
-        ...(maps.episodesBySeries.get(seriesKey) ?? []).filter(
-            (row) => row.contentXtreamId !== position.contentXtreamId
-        ),
-        position,
-    ];
-    return {
-        byContent,
-        newestBySeries: new Map(maps.newestBySeries).set(
-            seriesKey,
-            rows.reduce(
-                (newest, row) => newestPlaybackPosition(newest, row) ?? row
-            )
-        ),
-        episodesBySeries: new Map(maps.episodesBySeries).set(seriesKey, rows),
-    };
-}
-
 /**
  * Loads the playback positions of every given playlist, all at once: one
  * bulk IPC per playlist, all dispatched together, so the single-threaded DB

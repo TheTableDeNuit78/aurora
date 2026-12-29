@@ -45,8 +45,8 @@ describe('document language', () => {
     });
 
     it('follows the fallback language while no language is active', () => {
-        // Startup seeds the fallback from the stored hint; a language file
-        // that fails to load turns it to English.
+        // Startup seeds the fallback from the stored hint, then resets it to
+        // English when no settings exist, without ever calling use().
         TestBed.configureTestingModule({
             imports: [
                 HostComponent,

@@ -700,28 +700,14 @@ describe('filmSubtitleLines (3R-TEL-SOUS-TITRES-EMBLEE-F5)', () => {
     it("names them as the relay's tracks will be, their ids the film's indexes, the one wanted checked", () => {
         expect(
             filmSubtitleLines(
-                [
-                    ...SUBS,
-                    // Idea 17: a DVD's, which are pictures.
-                    {
-                        index: 4,
-                        language: '',
-                        title: 'Commentaire',
-                        picture: 'dvd',
-                    },
-                ],
+                [...SUBS, { index: 4, language: '', title: 'Commentaire' }],
                 'fr',
                 2
             )
         ).toStrictEqual([
             { id: 0, label: 'Français', selected: false, language: 'fre' },
             { id: 2, label: 'Anglais · SDH', selected: true, language: 'eng' },
-            {
-                id: 4,
-                label: 'Commentaire',
-                selected: false,
-                picture: true,
-            },
+            { id: 4, label: 'Commentaire', selected: false },
         ]);
         expect(checked(filmSubtitleLines(SUBS, 'en', null))).toEqual([
             false,

@@ -574,50 +574,6 @@ describe('WorkspaceShellHeaderComponent', () => {
         });
     });
 
-    // Idea 111: the account at work, while its pages stay free.
-    it('draws a ring for the account at work: with a number it opens the loading screen, without it only turns', () => {
-        const ring = () =>
-            fixture.nativeElement.querySelector(
-                '[data-test-id="workspace-work-ring"]'
-            ) as HTMLElement | null;
-        const show = (percent: number | null, label: string) => {
-            fixture.componentRef.setInput('workRing', { percent, label });
-            fixture.detectChanges();
-        };
-        const opened = jest.fn();
-        component.workRingOpened.subscribe(opened);
-        // Settings hides the live page's buttons, never this one.
-        fixture.componentRef.setInput('isSettingsRoute', true);
-        fixture.detectChanges();
-        expect(ring()).toBeNull();
-        const layout = component.controlsLayoutKey();
-
-        show(37, 'Saving…');
-        expect(ring()?.tagName).toBe('BUTTON');
-        expect(ring()?.style.getPropertyValue('--work-ring')).toBe('37%');
-        expect(ring()?.getAttribute('aria-label')).toBe('Saving… 37\u00a0%');
-        expect(
-            fixture.debugElement
-                .query(By.css('.header-work-ring'))
-                .injector.get(MatTooltip).message
-        ).toBe('Saving… 37\u00a0%');
-        // The controls after it are recorded where it moves them.
-        expect(component.controlsLayoutKey()).not.toBe(layout);
-        ring()?.click();
-        expect(opened).toHaveBeenCalledTimes(1);
-
-        show(null, 'Updating…');
-        expect(ring()?.tagName).toBe('SPAN');
-        expect(ring()?.getAttribute('role')).toBe('progressbar');
-        expect(ring()?.getAttribute('aria-label')).toBe('Updating…');
-        ring()?.click();
-        expect(opened).toHaveBeenCalledTimes(1);
-
-        fixture.componentRef.setInput('workRing', null);
-        fixture.detectChanges();
-        expect(ring()).toBeNull();
-    });
-
     it('hides a yielding Back only in the phone layout', () => {
         const styleSource = readFileSync(
             join(__dirname, 'workspace-shell-header.component.scss'),

@@ -288,8 +288,6 @@ describe('SeasonDownloadCoordinator', () => {
     it('allows a completed missing episode and skips a completed available one', async () => {
         const missing = candidate(FIRST_IDENTITY);
         const available = candidate(identity(102, 2));
-        // Read before the list came: the new one replaces what was read.
-        expect(coordinator.isEligible(available)).toBe(true);
         downloadsService.downloads.set([
             download(missing.identity, {
                 status: 'completed',

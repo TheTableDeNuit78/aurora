@@ -1,12 +1,14 @@
-import { DestroyRef, effect, inject, untracked } from '@angular/core';
-import { HeardFrenchTitles, NetworkStatusService } from '@iptvnator/services';
+import { effect, inject, untracked } from '@angular/core';
+import {
+    HeardFrenchTitles,
+    contentLanguageRevision,
+} from '@iptvnator/services';
 import type {
     CatalogTitleMatch,
     DashboardRailsSettings,
     TitleCountries,
 } from '@iptvnator/shared/interfaces';
 import { playlistDisplayLabel } from '@iptvnator/shared/interfaces';
-import { libraryRevision } from '@iptvnator/workspace/dashboard/data-access';
 
 /** How a TMDB card that opens a catalog title is written. */
 export interface DashboardTmdbCardCatalog {
@@ -77,9 +79,6 @@ export function dashboardTmdbCardSubtitle(
     return (showAccount && playlistDisplayLabel(playlistName)) || undefined;
 }
 
-/** Loads a rail; « failed »: TMDB or the library could not be read. */
-type LoadTmdbRail = (retry?: boolean) => Promise<void | 'failed'>;
-
 /**
  * What the TMDB rails' loading reads from the dashboard; the rails
  * component satisfies it structurally, so the gate and its effects live
@@ -94,10 +93,7 @@ export interface DashboardTmdbRailsHost {
     readonly data: {
         readonly globalFavoritesLoaded: () => boolean;
         readonly continueWatchingSettled: () => boolean;
-        /** « Cette semaine dans tes séries »'s: what the Home page shows. */
         readonly globalRecentVodItems: () => unknown;
-        /** The recommendations' seeds: those hidden from the Home page too. */
-        readonly watchedVodItems: () => unknown;
         readonly globalFavoriteItems: () => unknown;
         readonly playlists: () => unknown;
     };
@@ -106,11 +102,11 @@ export interface DashboardTmdbRailsHost {
      * PC's, known once the relay answered (3R-TEL-ACCUEIL-TMDB-F5).
      */
     readonly trendingService: {
-        readonly load: LoadTmdbRail;
+        load(): Promise<void>;
         readonly isAvailable: boolean;
     };
     readonly recommendationsService: {
-        readonly load: LoadTmdbRail;
+        load(): Promise<void>;
         readonly isAvailable: boolean;
     };
 }
@@ -135,62 +131,9 @@ export function shouldLoadTmdbRail(
     );
 }
 
-/** When a rail whose load failed is asked again, the Home still open. */
-const TMDB_RAIL_RETRY_MS: readonly number[] = [2_000, 10_000, 60_000];
-/** Then, as long as the device says it has no network. */
-const TMDB_RAIL_OFFLINE_RETRY_MS = 60_000;
-
-/**
- * A rail's load, asked again by itself when it failed: a connection not back
- * yet (the PC just woken), the database busy. Before, the row stayed away
- * until the next visit to the Home. A few times only — a title TMDB does not
- * know fails each time —, then once more whenever the network comes back:
- * each failure reads the network itself, as Chromium does not always send
- * « online » (`NetworkStatusService.check`).
- */
-function injectTmdbRailLoad(load: LoadTmdbRail): () => void {
-    const network = inject(NetworkStatusService);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let tries = 0;
-    let failed = false;
-    let left = false;
-    const ask = async (retry: boolean): Promise<void> => {
-        clearTimeout(timer);
-        failed = (await load(retry)) === 'failed';
-        if (!failed || left) return;
-        const online = network.check();
-        const wait =
-            TMDB_RAIL_RETRY_MS[tries] ??
-            (online ? undefined : TMDB_RAIL_OFFLINE_RETRY_MS);
-        if (wait === undefined) return;
-        tries++;
-        clearTimeout(timer);
-        timer = setTimeout(() => void ask(true), wait);
-    };
-    inject(DestroyRef).onDestroy(() => {
-        left = true;
-        clearTimeout(timer);
-    });
-    effect(() => {
-        if (!network.online() || !failed) return;
-        tries = 0;
-        untracked(() => void ask(true));
-    });
-    return () => {
-        tries = 0;
-        void ask(false);
-    };
-}
-
 /** Starts the TMDB rails' loads when allowed. Call from an injection context. */
 export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
     const heardFrench = inject(HeardFrenchTitles);
-    const loadTrending = injectTmdbRailLoad((retry) =>
-        host.trendingService.load(retry)
-    );
-    const loadRecommendations = injectTmdbRailLoad((retry) =>
-        host.recommendationsService.load(retry)
-    );
     // Trending rail: needs the TMDB opt-in and the title matching (the PC's
     // DB worker, or a phone's kept catalogs). TMDB coming after the home's
     // data (a phone's PC relay answering late) loads it then, not at the
@@ -202,11 +145,10 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
         ) {
             return;
         }
-        // "Show French content only" changed, or the phone app kept new
-        // lists: the library matches are read again (the service keys its
-        // load by it).
-        libraryRevision();
-        untracked(loadTrending);
+        // "Show French content only" changed: the library matches are
+        // read again (the service keys its load by it).
+        contentLanguageRevision();
+        untracked(() => void host.trendingService.load());
     });
 
     // Recommendations rail: same gating as trending, plus tracked reads of
@@ -224,15 +166,15 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
         ) {
             return;
         }
-        host.data.watchedVodItems();
+        host.data.globalRecentVodItems();
         host.data.globalFavoriteItems();
         host.data.playlists();
         // A kept seed heard in French counts once its account is read (C142 a).
         heardFrench.titles();
         // Language feeds the service's load key (localized payloads), and
-        // so does what the library matches were read under
+        // so does "Show French content only" (the library matches)
         host.languageTick();
-        libraryRevision();
-        untracked(loadRecommendations);
+        contentLanguageRevision();
+        untracked(() => void host.recommendationsService.load());
     });
 }

@@ -44,10 +44,6 @@
     @include check-list.list;
 }
 
-.rows-to-come {
-    @include check-list.rows-to-come;
-}
-
 .group-item {
     @include check-list.row;
 }

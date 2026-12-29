@@ -165,49 +165,18 @@ export async function matchesWithoutOriginal(
 }
 
 /**
- * 5-LANCEMENT-F4: the keys under one prefix, written out as the partial index
- * `tmdb_metadata_card_titles` has them (connection.ts): SQLite reads it only
- * for a query that says its condition; `LIKE` walked the table.
- */
-export const lookupKeysUnder = (prefix: string): SQL =>
-    sql.raw(
-        `lookup_key >= '${prefix}' AND lookup_key < '${prefix.slice(0, -1)};'`
-    );
-
-/** A name the searches read, with its row's number. */
-export interface SearchedNameRow {
-    readonly id: number;
-    readonly title: string;
-    readonly name: string;
-}
-
-/**
  * The searches' names: TMDB's names to wear and the matches' original titles,
- * every language's, in the order the table holds them — all of them, or those
- * of these provider's names alone. Read through the table's indexes
- * (5-LANCEMENT-NOMS-RECHERCHE-TOUTE-LA-TABLE-F6), never the 155,022 rows of
- * Hugo's base.
+ * as [provider's name, name] rows, every language's.
  */
 export async function searchedNameRows(
-    db: AppDatabase,
-    ofTitles?: readonly string[]
-): Promise<SearchedNameRow[]> {
-    const select = sql.raw(
-        `SELECT id, substr(lookup_key, instr(lookup_key, ':') + 1) AS title,
-                payload AS name
-         FROM tmdb_metadata WHERE payload IS NOT NULL AND`
-    );
-    const cards = sql.raw("media_type IN ('movie', 'tv') AND");
-    const keys = ofTitles?.flatMap((title) => [
-        `${CARD_TITLE_LOOKUP_PREFIX}${title}`,
-        `${CARD_ORIGINAL_LOOKUP_PREFIX}${title}`,
-    ]);
-    const rows = (await db.all(
-        keys
-            ? sql`${select} ${cards} lookup_key IN (SELECT value FROM json_each(${JSON.stringify(keys)}))`
-            : sql`${select} ${lookupKeysUnder(CARD_TITLE_LOOKUP_PREFIX)}
-                  UNION ALL
-                  ${select} ${cards} ${lookupKeysUnder(CARD_ORIGINAL_LOOKUP_PREFIX)}`
-    )) as SearchedNameRow[];
-    return rows.sort((a, b) => a.id - b.id);
+    db: AppDatabase
+): Promise<{ title: string; name: string }[]> {
+    return (await db.all(sql`
+        SELECT substr(lookup_key, instr(lookup_key, ':') + 1) AS title,
+               payload AS name
+        FROM tmdb_metadata
+        WHERE (lookup_key LIKE ${`${CARD_TITLE_LOOKUP_PREFIX}%`}
+            OR lookup_key LIKE ${`${CARD_ORIGINAL_LOOKUP_PREFIX}%`})
+          AND payload IS NOT NULL
+    `)) as { title: string; name: string }[];
 }

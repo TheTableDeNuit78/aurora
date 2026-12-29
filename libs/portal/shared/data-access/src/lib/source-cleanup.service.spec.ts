@@ -67,17 +67,11 @@ describe('source cleanup', () => {
             removed,
         });
     }
-    it('lists every account at once, all asked together, then preselects confirmed accounts and leaves timeouts unchecked', async () => {
+    it('preselects confirmed accounts and leaves timeouts unchecked', async () => {
         check
             .mockResolvedValueOnce(result('expired'))
             .mockResolvedValueOnce(result('unavailable'));
-        const opened = start();
-        expect(service.entries().map((e) => e.status)).toEqual([
-            'checking',
-            'checking',
-        ]);
-        expect(check).toHaveBeenCalledTimes(2);
-        await opened;
+        await start();
         expect(service.entries().map((e) => e.selected)).toEqual([true, false]);
         service.select('b', true);
         expect(service.entries()[1].selected).toBe(true);

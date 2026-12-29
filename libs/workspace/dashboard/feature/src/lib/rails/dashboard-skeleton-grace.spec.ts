@@ -25,10 +25,7 @@ describe('createRailSkeletonGates', () => {
     afterEach(() => jest.useRealTimers());
 
     /** Top rail `upper`, then `lower` below it, like two dashboard rails. */
-    function setup(
-        graceMs?: number,
-        order?: () => readonly ('upper' | 'lower')[]
-    ) {
+    function setup(graceMs?: number) {
         const upper = rail();
         const lower = rail();
         const injector = createEnvironmentInjector(
@@ -41,8 +38,7 @@ describe('createRailSkeletonGates', () => {
                     ['upper', upper.entry],
                     ['lower', lower.entry],
                 ] as const,
-                graceMs,
-                order
+                graceMs
             )
         );
         const settle = (ms = 0) => {
@@ -84,19 +80,6 @@ describe('createRailSkeletonGates', () => {
         settle(GRACE * 2);
 
         expect(gates.upper()).toBe(false);
-    });
-
-    // Idea 195: his order may be read from the settings after the gates.
-    it('reads which rail is below in the order the page has when the skeleton would open', () => {
-        let order: readonly ('upper' | 'lower')[] = ['upper', 'lower'];
-        const { upper, lower, gates, settle } = setup(GRACE, () => order);
-        lower.state.rendered.set(true);
-        upper.state.loading.set(true);
-        settle(GRACE - 1);
-        order = ['lower', 'upper'];
-        settle(1);
-
-        expect(gates.upper()).toBe(true);
     });
 
     it('keeps a shown skeleton until its own rail finishes, even when a rail below renders', () => {

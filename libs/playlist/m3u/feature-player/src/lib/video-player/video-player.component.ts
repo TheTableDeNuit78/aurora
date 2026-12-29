@@ -62,6 +62,7 @@ import {
     selectActivePlaylist,
     selectChannels,
     selectChannelsLoading,
+    selectCurrentEpgProgram,
     selectFavorites,
 } from '@iptvnator/m3u-state';
 import {
@@ -72,12 +73,10 @@ import {
     filter,
     map,
     of,
-    startWith,
     switchMap,
     take,
 } from 'rxjs';
 import {
-    CATALOG_LIST_SEARCH,
     getAdjacentChannelItem,
     getChannelItemByNumber,
     isTypingInInput,
@@ -126,7 +125,6 @@ import {
     PlaylistMeta,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import { onWallClock } from '@iptvnator/shared/epg';
 import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
 import { M3uLiveTilesComponent } from '../live-tiles/m3u-live-tiles.component';
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
@@ -388,17 +386,6 @@ export class VideoPlayerComponent
     readonly epgPrograms = toSignal(this.epgService.currentEpgPrograms$, {
         initialValue: [] as EpgProgram[],
     });
-    private readonly epgAnswerAwaited = toSignal(
-        this.epgService.currentEpgProgramsAwaited$,
-        { initialValue: false }
-    );
-    /**
-     * They are on their way: the panels wait, they do not say « none ».
-     * Without any guide to wait for, they say so at once.
-     */
-    readonly epgProgramsAwaited = computed(
-        () => this.epgAnswerAwaited() && this.liveEpgEmptyReason() === 'none'
-    );
     /** Catch-up programmes from `utc` up to `lutc` as seek-bar segments. */
     readonly catchupTimelineSegments = computed(() => {
         const playbackUrl = this.activePlaybackUrl();
@@ -429,12 +416,7 @@ export class VideoPlayerComponent
             this.settingsStore.stripCountryPrefix?.()
         )
     );
-    /**
-     * Channel logo from the EPG feed (M3U playlists often lack tvg-logo): the
-     * one its tile or its row just showed, until the guide answers. It came
-     * late, the previous channel's in its place meanwhile
-     * (5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4).
-     */
+    /** Channel logo from the EPG feed (M3U playlists often lack tvg-logo). */
     private readonly epgChannelLogo = toSignal(
         toObservable(this.activeChannel).pipe(
             switchMap((channel) => {
@@ -442,19 +424,14 @@ export class VideoPlayerComponent
                 if (!key) {
                     return of('');
                 }
-                const sourceUrls = this.activePlaylistMeta()?.epgUrls ?? [];
-                const last =
-                    this.epgService.lastChannelLogos({ sourceUrls }).get(key) ??
-                    '';
                 return this.epgService
                     .getChannelMetadataForChannels([key])
                     .pipe(
                         map(
                             (metadata) =>
-                                metadata.get(key)?.iconUrl?.trim() || last
+                                metadata.get(key)?.iconUrl?.trim() || ''
                         ),
-                        catchError(() => of(last)),
-                        startWith(last)
+                        catchError(() => of(''))
                     );
             })
         ),
@@ -563,8 +540,11 @@ export class VideoPlayerComponent
     ) as Observable<Channel[]>;
 
     /** Current epg program */
+    readonly epgProgram = this.store.selectSignal(selectCurrentEpgProgram);
     readonly liveEpgPanelSummary = computed(() =>
-        this.toLiveEpgPanelSummary(this.guideNowPlayingProgram())
+        this.toLiveEpgPanelSummary(
+            this.activeEpgProgramOrNull() ?? this.epgProgram()
+        )
     );
     readonly liveEpgPanelSummaryLabelKey = computed(() =>
         this.activeEpgProgramOrNull()
@@ -635,12 +615,13 @@ export class VideoPlayerComponent
             this.channelsLoading() ||
             (this.activeView() === 'groups' && !this.groupTold())
     );
-    private readonly listSearch = inject(CATALOG_LIST_SEARCH);
-    /**
-     * The bar's search, which filters the tiles as it does the list: each
-     * letter as it is typed, the address has it 0.3 s after the last one.
-     */
-    readonly barSearch = computed(() => this.listSearch?.query().trim() ?? '');
+    /** The bar's search, which filters the tiles as it does the list. */
+    readonly barSearch = toSignal(
+        this.activatedRoute.queryParams.pipe(
+            map((params): string => params['q'] ?? '')
+        ),
+        { initialValue: '' }
+    );
 
     playTile(channel: Channel): void {
         this.store.dispatch(createM3uChannelPlaybackRequest(channel));
@@ -656,8 +637,6 @@ export class VideoPlayerComponent
     readonly channelNumberInput = signal('');
     readonly showChannelNumberOverlay = signal(false);
     private channelNumberTimeout?: number;
-    /** The number on screen already started its channel. */
-    private channelNumberPlayed = false;
 
     /**
      * Volume handed to each new player instance, re-read from the shared
@@ -685,10 +664,6 @@ export class VideoPlayerComponent
     });
 
     constructor() {
-        // A number still waiting for its next digit starts nothing elsewhere.
-        inject(DestroyRef).onDestroy(() =>
-            clearTimeout(this.channelNumberTimeout)
-        );
         // The bar's « hide the list » leaves with the list.
         effect((onCleanup) => {
             if (!this.columnless()) return;
@@ -732,10 +707,11 @@ export class VideoPlayerComponent
 
         // Keep "now" fresh so EPG state re-evaluates over time.
         effect((onCleanup) => {
-            const stopTicks = onWallClock(30_000, () =>
-                this.epgNowMs.set(Date.now())
+            const intervalId = window.setInterval(
+                () => this.epgNowMs.set(Date.now()),
+                30_000
             );
-            onCleanup(stopTicks);
+            onCleanup(() => clearInterval(intervalId));
         });
 
         // Mirror the legacy uncontrolled epg-list store side effects so the
@@ -916,44 +892,27 @@ export class VideoPlayerComponent
      * fewer than two channels, or when the playing one is not in the list.
      */
     zapChannel(direction: 'next' | 'previous'): boolean {
-        const next = this.channelBeside(
-            this.isLivePlayerFullscreen()
-                ? this.fullscreenPanelChannels()
-                : this.channels(),
-            direction
-        );
-        if (!next) {
+        const active = this.activeChannel();
+        if (!active || this.activePlaybackUrl() || isLikelyM3uVod(active)) {
             return false;
         }
-        this.store.dispatch(createM3uChannelPlaybackRequest(next));
-        return true;
-    }
-
-    /** ⏭ has a channel to play (idea 2: read from outside fullscreen only). */
-    canZap(): boolean {
-        return !!this.channelBeside(this.channels(), 'next');
-    }
-
-    private channelBeside(
-        channels: readonly Channel[],
-        direction: 'next' | 'previous'
-    ): Channel | null {
-        const active = this.activeChannel();
-        if (
-            !active ||
-            this.activePlaybackUrl() ||
-            isLikelyM3uVod(active) ||
-            channels.length < 2
-        ) {
-            return null;
+        const channels = this.isLivePlayerFullscreen()
+            ? this.fullscreenPanelChannels()
+            : this.channels();
+        if (channels.length < 2) {
+            return false;
         }
-        const beside = getAdjacentChannelItem(
+        const next = getAdjacentChannelItem(
             channels,
             active.url,
             direction === 'next' ? 'down' : 'up',
             (channel) => channel.url
         );
-        return beside && beside.url !== active.url ? beside : null;
+        if (!next || next.url === active.url) {
+            return false;
+        }
+        this.store.dispatch(createM3uChannelPlaybackRequest(next));
+        return true;
     }
 
     onSidebarWidthChange(width: number): void {
@@ -1231,14 +1190,14 @@ export class VideoPlayerComponent
             // and never from a dialog or menu that owns the keystroke.
             if (isGuideKey && !this.isInsideOverlaySurface(event)) {
                 event.preventDefault();
-                if (!event.repeat) this.closeGuide();
+                this.closeGuide();
             }
             return;
         }
         if (isGuideKey && this.canOpenGuide()) {
             // A G from a focused control inside a dialog or menu belongs to
             // that surface, not to the page behind it.
-            if (!event.repeat && !this.isInsideOverlaySurface(event)) {
+            if (!this.isInsideOverlaySurface(event)) {
                 this.openGuide();
             }
             if (this.guideOpen()) {
@@ -1251,7 +1210,7 @@ export class VideoPlayerComponent
             event.key.toLowerCase() === 'b'
         ) {
             event.preventDefault();
-            if (!event.repeat && !this.columnless()) this.toggleSidebar();
+            if (!this.columnless()) this.toggleSidebar();
             return;
         }
         if (event.metaKey || event.ctrlKey || event.altKey) {
@@ -1285,15 +1244,13 @@ export class VideoPlayerComponent
         // Only handle digit keys (0-9)
         if (event.key >= '0' && event.key <= '9') {
             event.preventDefault();
-            // Kept down, a digit counts once: it would restart its channel.
-            if (!event.repeat) this.handleChannelNumberInput(event.key);
+            this.handleChannelNumberInput(event.key);
         }
     }
 
     /**
-     * Handle channel number input from keyboard. The channel starts within
-     * the key press once no channel has a longer number; until then, 2 s
-     * without a digit settle it. The overlay stays those 2 s either way.
+     * Handle channel number input from keyboard
+     * Debounces input to allow multi-digit channel numbers
      */
     handleChannelNumberInput(digit: string): void {
         // Clear existing timeout
@@ -1301,22 +1258,15 @@ export class VideoPlayerComponent
             clearTimeout(this.channelNumberTimeout);
         }
 
-        // Add digit to current input; a number already played starts anew.
-        const input = this.channelNumberPlayed
-            ? digit
-            : this.channelNumberInput() + digit;
-        const channelNumber = parseInt(input, 10);
-        this.channelNumberInput.set(input);
+        // Add digit to current input
+        this.channelNumberInput.update((input) => input + digit);
         this.showChannelNumberOverlay.set(true);
 
-        this.channelNumberPlayed = channelNumber * 10 > this.channels().length;
-        if (this.channelNumberPlayed) {
-            this.switchToChannelByNumber(channelNumber);
-        }
+        // Set timeout to switch channel after 2 seconds of no input
         this.channelNumberTimeout = window.setTimeout(() => {
-            if (!this.channelNumberPlayed) {
-                this.switchToChannelByNumber(channelNumber);
-            }
+            this.switchToChannelByNumber(
+                parseInt(this.channelNumberInput(), 10)
+            );
             this.clearChannelNumberInput();
         }, 2000);
     }
@@ -1370,7 +1320,6 @@ export class VideoPlayerComponent
      * Clear channel number input and hide overlay
      */
     clearChannelNumberInput(): void {
-        this.channelNumberPlayed = false;
         this.channelNumberInput.set('');
         this.showChannelNumberOverlay.set(false);
         if (this.channelNumberTimeout) {

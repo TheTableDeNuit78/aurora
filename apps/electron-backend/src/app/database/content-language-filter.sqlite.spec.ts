@@ -74,71 +74,6 @@ it('hides other-language categories and titles from every catalog read on SQLite
         const cleared = await read();
         filter.setFrenchContentOnlyFilter(false);
         const offAgain = await read();
-        // 5-TRAJET-DES-LISTES-F3: the rows a list reads, and their order.
-        db.insert(schema.playlists).values({ id: 'synthetic-y', name: 'Synthetic Other', type: 'xtream' }).run();
-        db.insert(schema.categories).values([
-            { id: 4, playlistId: 'synthetic-x', xtreamId: 104, name: 'DE | Drama', type: 'movies' },
-            { id: 5, playlistId: 'synthetic-y', xtreamId: 101, name: 'VOD | Action', type: 'movies' },
-            { id: 6, playlistId: 'synthetic-x', xtreamId: 106, name: 'DE | Many', type: 'movies' },
-        ]).run();
-        db.insert(schema.content).values([
-            // The same second as the sixth film, in two categories.
-            { id: 17, categoryId: 3, xtreamId: 17, title: 'Synthetic Film Seven', type: 'movie', added: '1700000016' },
-            { id: 18, categoryId: 1, xtreamId: 18, title: 'Synthetic Film Eight', type: 'movie', added: '1700000016' },
-            // Heard in French in a hidden category; its neighbour is not.
-            { id: 19, categoryId: 4, xtreamId: 19, title: 'DE - Synthetic Film Nine', type: 'movie', added: '1700000020' },
-            { id: 20, categoryId: 4, xtreamId: 20, title: 'Synthetic Film Ten', type: 'movie', added: '1700000021' },
-            // Another account's title under the same number.
-            { id: 21, categoryId: 5, xtreamId: 19, title: 'DE - Synthetic Film Nine', type: 'movie', added: '1700000022' },
-            ...Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, categoryId: 6, xtreamId: 100 + i, title: 'Synthetic Film Of Many', type: 'movie', added: '1600000000' })),
-        ]).run();
-        await playlists.setAppState(db, exceptionsKey, JSON.stringify({ version: 1, categories: [{ categoryType: 'movies', xtreamId: 102 }] }));
-        // How many times the rule judges the category of twenty hidden films.
-        let judged = 0;
-        const define = sqlite.function.bind(sqlite);
-        sqlite.function = (name, options, rule) => {
-            const counted = (...values) => {
-                if (values[0] === 'DE | Many') judged += 1;
-                return rule(...values);
-            };
-            // Under the same number of arguments, it replaces the rule set
-            // above; under any other, SQLite would keep calling that one.
-            Object.defineProperty(counted, 'length', { value: rule.length });
-            return define(name, options, counted);
-        };
-        filter.registerContentLanguageFunctions(sqlite);
-        filter.noteHeardFrenchWrite('aurora:heard-french:synthetic-x', JSON.stringify({
-            'movie:19': { f: true, v: 'french', n: 'DE - Synthetic Film Nine', t: 1 },
-            // Gone from the account: given one number alone, SQLite takes it whatever the query says.
-            'movie:919': { f: true, v: 'french', n: 'Synthetic Gone', t: 1 },
-        }));
-        const asked = [];
-        const seen = drizzle(sqlite, { schema, logger: { logQuery: (text, params) => asked.push([text, params]) } });
-        const list = async () => {
-            judged = 0;
-            const ids = (await content.getContent(seen, 'synthetic-x', 'movie')).map((row) => row.id);
-            const manyJudged = judged;
-            const [text, params] = asked.at(-1);
-            const plan = sqlite.prepare('EXPLAIN QUERY PLAN ' + text).all(...params).map((row) => row.detail);
-            const heardRead = plan.find((step) => /^(SEARCH|SCAN) h\\b/.test(step));
-            return { ids, manyJudged, sorts: plan.some((step) => step.includes('TEMP B-TREE')), heardRead };
-        };
-        const listOff = await list();
-        filter.setFrenchContentOnlyFilter(true);
-        const listOn = await list();
-        filter.setFrenchContentOnlyFilter(false);
-        delete sqlite.function;
-        filter.registerContentLanguageFunctions(sqlite);
-        await playlists.setAppState(db, exceptionsKey, '');
-        sqlite.exec('DELETE FROM content WHERE id > 16');
-        // 5-TITRES-TMDB-UN-PAR-UN-F1: a name behind more titles shorter than
-        // it, holding the same pieces of words, than the 24 once kept.
-        db.insert(schema.content).values([
-            ...Array.from({ length: 400 }, (_, i) => ({ id: 1000 + i, categoryId: 1, xtreamId: 1000 + i, title: 'Synthetic Bang', type: 'movie', added: '1600000000' })),
-            { id: 1400, categoryId: 1, xtreamId: 1400, title: 'FR - Synthetic Bang Bang (2005)', type: 'movie', added: '1600000000' },
-        ]).run();
-        const behindShorter = (await titleMatch.matchTitles(db, ['Synthetic Bang Bang'])).map((m) => m.xtreamId);
-        sqlite.exec('DELETE FROM content WHERE id > 16');
         // Without FTS5 the account's search falls back to scanning the content
         // (the search across every account left the app: R3, C215 a).
         sqlite.exec('DROP TABLE content_title_fts');
@@ -149,7 +84,7 @@ it('hides other-language categories and titles from every catalog read on SQLite
         filter.setFrenchContentOnlyFilter(false);
         // Without it, the per-playlist search keeps the label arm as LIKE.
         const scanShort = titles(await content.searchContent(db, 'synthetic-x', 'Sy', ['movie']));
-        console.log(JSON.stringify({ off, on, shown, reloaded, cleared, offAgain, scanOff, scanOn, scanShort, listOff, listOn, behindShorter }));
+        console.log(JSON.stringify({ off, on, shown, reloaded, cleared, offAgain, scanOff, scanOn, scanShort }));
         sqlite.close();
     `;
     const {
@@ -162,9 +97,6 @@ it('hides other-language categories and titles from every catalog read on SQLite
         scanOff,
         scanOn,
         scanShort,
-        listOff,
-        listOn,
-        behindShorter,
     } = JSON.parse(
         execFileSync(
             createRequire(__filename)('electron'),
@@ -232,7 +164,6 @@ it('hides other-language categories and titles from every catalog read on SQLite
     // "in your library" with French only on; unticked, every language counts.
     expect(off.match).toEqual(['Synthetic Film One', 'Synthetic Film Three']);
     expect(on.match).toEqual(['Synthetic Film One']);
-    expect(behindShorter).toEqual([1400]);
     expect(scanOff).toEqual(everyFilm);
     expect(scanOn).toEqual(kept);
     expect(offAgain).toEqual(off);
@@ -259,22 +190,4 @@ it('hides other-language categories and titles from every catalog read on SQLite
     expect(shown.match).toEqual(['Synthetic Film One', 'Synthetic Film Three']);
     expect(reloaded).toEqual(shown);
     expect(cleared).toEqual(on);
-
-    // Every film of the account, in the order of the index: nothing to sort.
-    expect(listOff.ids.slice(0, 10)).toEqual([
-        20, 19, 18, 17, 16, 15, 14, 13, 12, 11,
-    ]);
-    expect(listOff.ids).toHaveLength(30);
-    expect(listOff.sorts).toBe(false);
-    // The category shown by hand and the title heard in French too, in the
-    // same order; the hidden category is not judged at each of its films.
-    expect(listOn.ids).toEqual([19, 18, 17, 16, 14, 13, 11]);
-    expect(listOn.manyJudged).toBeGreaterThan(0);
-    expect(listOn.manyJudged).toBeLessThan(5);
-    // Nothing to sort either, and the titles heard found by their number,
-    // never among every film (5-VERROUS-CHEMIN-DES-ENTENDUS-F1).
-    expect(listOn.sorts).toBe(false);
-    expect(listOn.heardRead).toBe(
-        'SEARCH h USING INDEX idx_content_xtream (xtream_id=?)'
-    );
 });

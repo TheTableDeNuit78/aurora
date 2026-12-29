@@ -14,7 +14,6 @@ import {
     XtreamVodDetails,
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
-import { FilmAhead } from '@iptvnator/ui/playback';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, EMPTY, of } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
@@ -70,8 +69,6 @@ export function createVodDetailsRouteStubs() {
         resumeDownloadByContent: jest.fn().mockResolvedValue(undefined),
         getDownloadedFilePath: jest.fn(),
         playDownload: jest.fn().mockResolvedValue(undefined),
-        /** Idea 130: no address unless a case gives one — the system plays it. */
-        openDownloadHere: jest.fn(),
         getPlaybackPosition: jest.fn().mockResolvedValue(null),
         savePlaybackPosition: jest.fn().mockResolvedValue(undefined),
         activeSession: signal<unknown>(null),
@@ -113,7 +110,6 @@ export function resetVodDetailsRouteStubs(stubs: VodDetailsRouteStubs): void {
     stubs.isDownloading.mockReturnValue(false);
     stubs.isPausedDownload.mockReturnValue(false);
     stubs.getDownloadedFilePath.mockReturnValue(undefined);
-    stubs.openDownloadHere.mockReset().mockResolvedValue({ success: false });
 }
 
 /**
@@ -154,17 +150,6 @@ export function silenceRouteLogging(): () => void {
     };
 }
 
-/** No film is asked ahead: jsdom loads none (`FilmAhead`). */
-export function provideFilmNotAsked(): Provider {
-    return {
-        provide: FilmAhead,
-        useValue: {
-            prepare: jest.fn(),
-            start: (_: unknown, _stands: unknown, draw: () => void) => draw(),
-        },
-    };
-}
-
 export async function configureVodDetailsRouteTestBed(
     stubs: VodDetailsRouteStubs,
     /** A spec's own, e.g. the Electron runtime and its data source. */
@@ -175,7 +160,6 @@ export async function configureVodDetailsRouteTestBed(
         providers: [
             ...extraProviders,
             provideAccountFullHeld(),
-            provideFilmNotAsked(),
             provideSheetCountriesNotRead(),
             {
                 provide: ActivatedRoute,
@@ -211,7 +195,6 @@ export async function configureVodDetailsRouteTestBed(
                     detailsErrorCode: stubs.detailsErrorCode,
                     isFavorite: stubs.isFavorite,
                     currentPlaylist: stubs.currentPlaylist,
-                    selectionResets: signal(0),
                     vodStreams: stubs.vodStreams,
                     vodCategories: stubs.vodCategories,
                     fetchVodDetailsWithMetadata:
@@ -230,7 +213,6 @@ export async function configureVodDetailsRouteTestBed(
                     positionsPlaylistId: signal(null),
                     positionsLoadState: signal('idle'),
                     playbackPositions: signal(new Map()),
-                    showFilmPosition: jest.fn(),
                 },
             },
             {
@@ -259,7 +241,6 @@ export async function configureVodDetailsRouteTestBed(
                     }),
                     revealFile: jest.fn().mockResolvedValue({ success: true }),
                     playDownload: stubs.playDownload,
-                    openDownloadHere: stubs.openDownloadHere,
                 },
             },
             {
