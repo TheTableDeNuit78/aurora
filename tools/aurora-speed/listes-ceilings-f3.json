@@ -159,9 +159,9 @@
             "tour": 1,
             "mesure": "complet",
             "coutMax": 20,
-            "reduitMax": 215,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 157 (148–160), sans animations 184 (166–206)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 77,
+            "mesure_du": "exe 73f97395e9, 26/12/2026 à 09:13 : normal 57 (46–64), sans animations 57 (54–57)",
+            "raison": "baissé le 26/12/2026 : 215 → 77 (la mesure d'avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 157 (148–160), sans animations 184 (166–206)). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, passer à la vue liste",
@@ -170,9 +170,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 60,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 39 (39–44), sans animations 40 (35–48)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 31,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 11, plafond 60 → 31. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 39 (39–44), sans animations 40 (35–48)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, passer à la vue grille",
@@ -181,9 +181,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 30,
-            "reduitMax": 70,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 60 (43–70), sans animations 50 (48–60)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 37,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 17, plafond 70 → 37. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 60 (43–70), sans animations 50 (48–60)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, changer la taille des vignettes",
@@ -192,9 +192,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 54,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 14 (11–18), sans animations 34 (29–36)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 22,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 2, plafond 54 → 22. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 14 (11–18), sans animations 34 (29–36)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, cliquer sur « Sans doublons »",
@@ -258,9 +258,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 77,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 57 (40–58), sans animations 57 (56–64)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 49,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 29, plafond 77 → 49. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 57 (40–58), sans animations 57 (56–64)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, faire venir la suite de la liste, une 2e fois",
@@ -290,10 +290,10 @@
             "ecran": "films-fiche-ouvrir",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 202,
-            "reduitMax": 295,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 426 (405–450), sans animations 253 (229–513)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 37,
+            "reduitMax": 216,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 185, plafond 295 → 216 ; coût des fondus 17, plafond 202 → 37. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 426 (405–450), sans animations 253 (229–513)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, quitter une fiche",
@@ -302,9 +302,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 97,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 69 (63–85), sans animations 77 (59–88)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 70,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 50, plafond 97 → 70. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 69 (63–85), sans animations 77 (59–88)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Séries, ouvrir une catégorie",
@@ -368,9 +368,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 76,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 45 (39–47), sans animations 56 (42–58)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 49,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 29, plafond 76 → 49. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 45 (39–47), sans animations 56 (42–58)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Séries, faire venir la suite de la liste, une 2e fois",
@@ -379,9 +379,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 24,
-            "reduitMax": 86,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 70 (39–88), sans animations 66 (48–73)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 57,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 37, plafond 86 → 57. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 70 (39–88), sans animations 66 (48–73)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Séries, ouvrir une fiche",
@@ -400,10 +400,10 @@
             "ecran": "series-fiche-ouvrir",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 239,
-            "reduitMax": 882,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 961 (945–991), sans animations 756 (756–801)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 719,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 616, plafond 882 → 719 ; coût des fondus 0, plafond 239 → 20. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 961 (945–991), sans animations 756 (756–801)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Séries, quitter une fiche",
@@ -433,10 +433,10 @@
             "ecran": "recherche-ouvrir",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 52,
+            "coutMax": 20,
             "reduitMax": 259,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 254 (234–362), sans animations 222 (186–1114)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : coût des fondus 0, plafond 52 → 20. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 254 (234–362), sans animations 222 (186–1114)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Recherche, l’ouvrir une 2e fois",
@@ -511,9 +511,9 @@
             "tour": 1,
             "mesure": "complet",
             "coutMax": 20,
-            "reduitMax": 218,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 169 (168–185), sans animations 187 (182–424)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 155,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 133, plafond 218 → 155. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 169 (168–185), sans animations 187 (182–424)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Recherche, revenir aux résultats",
@@ -543,10 +543,10 @@
             "ecran": "recherche-lettre",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 67,
+            "coutMax": 20,
             "reduitMax": 124,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 151 (108–316), sans animations 104 (98–107)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : coût des fondus 0, plafond 67 → 20. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 151 (108–316), sans animations 104 (98–107)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Recherche, relancer une recherche récente",
@@ -599,9 +599,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 23,
-            "reduitMax": 74,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 57 (55–62), sans animations 54 (40–63)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 53,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 33, plafond 74 → 53. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 57 (55–62), sans animations 54 (40–63)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, réafficher les titres masqués",
@@ -643,9 +643,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 94,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 72 (55–92), sans animations 74 (71–80)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 60,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 40, plafond 94 → 60. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 72 (55–92), sans animations 74 (71–80)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, marquer un film comme vu avec « Non vus » choisi",
@@ -664,10 +664,10 @@
             "ecran": "films-filtre-vu",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 23,
-            "reduitMax": 212,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 185 (183–189), sans animations 182 (176–187)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 21,
+            "reduitMax": 72,
+            "mesure_du": "exe 73f97395e9, 26/12/2026 à 09:13 : normal 53 (50–72), sans animations 52 (49–57)",
+            "raison": "baissé le 26/12/2026 : 212 → 72 (la mesure d'avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 185 (183–189), sans animations 182 (176–187)). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, quitter une fiche, la carte à sa place",
@@ -676,9 +676,9 @@
             "tour": 1,
             "mesure": "place",
             "coutMax": 20,
-            "reduitMax": 97,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 69 (63–85), sans animations 77 (59–88)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 70,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 50, plafond 97 → 70. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 69 (63–85), sans animations 77 (59–88)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Séries, quitter une fiche, la carte à sa place",
@@ -698,9 +698,9 @@
             "tour": 1,
             "mesure": "place",
             "coutMax": 20,
-            "reduitMax": 94,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 72 (55–92), sans animations 74 (71–80)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 60,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 40, plafond 94 → 60. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 72 (55–92), sans animations 74 (71–80)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]
 }

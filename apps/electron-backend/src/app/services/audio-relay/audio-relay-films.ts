@@ -28,6 +28,7 @@ import {
     writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isRawTs } from './audio-relay-args';
 import type { RelayFilmEnds } from './audio-relay-ends';
 import type { AudioRelayInspection } from './audio-relay-listing';
 import type { RelaySources } from './audio-relay-source';
@@ -186,6 +187,8 @@ export class RelayFilmMemory {
         inspection: AudioRelayInspection
     ): void {
         if (!this.films) return;
+        // Its length was refused this time only: listed again, it may be read.
+        if (isRawTs(url) && inspection.durationSeconds === null) return;
         const timer = setTimeout(() => this.keep(token), RELAY_FILM_KEEP_MS);
         timer.unref?.();
         this.open.set(token, { url, inspection, timer, bytes: 0 });
@@ -215,18 +218,18 @@ export class RelayFilmMemory {
 }
 
 /**
- * A film played from 0 has not read its table: the one kept before stays, as
- * long as the film has the same length.
+ * A film played from 0 has not read its table, or only the tags after it: the
+ * longer end kept before stays, as long as the film has the same length.
  */
 async function withItsTable(
     file: string,
     ends: RelayFilmEnds
 ): Promise<RelayFilmEnds> {
-    if (ends.tail.length > 0) return ends;
     const before = await readFile(file)
         .then(parse)
         .catch(() => null);
-    return before?.ends.total === ends.total
+    return before?.ends.total === ends.total &&
+        bytesOf(before.ends.tail) > bytesOf(ends.tail)
         ? { ...ends, tail: before.ends.tail }
         : ends;
 }

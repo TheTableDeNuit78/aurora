@@ -4,7 +4,7 @@
  * bundled ffmpeg; and what the provider and ffmpeg see of the way between
  * them, which must be what they saw without it.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
     existsSync,
     mkdtempSync,
@@ -26,7 +26,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
-import { AudioRelayServer } from './audio-relay.server';
+import { AudioRelayServer, type SpawnRelayProcess } from './audio-relay.server';
+import { KeptEnds, RELAY_SOURCE_END_BYTES } from './audio-relay-ends';
 import { AudioRelayFilms } from './audio-relay-films';
 import {
     keepsSourceEnds,
@@ -140,6 +141,67 @@ function read(
             res.once('error', () => end(size < enough));
         }).once('error', fail);
     });
+}
+
+/** An element of a .mkv: its id, where it starts, where its content does, its end. */
+function element(film: Buffer, at: number) {
+    const sizeAt = at + Math.clz32(film[at]) - 23;
+    const sizeBytes = Math.clz32(film[sizeAt]) - 23;
+    const from = sizeAt + sizeBytes;
+    const low = Math.min(sizeBytes, 6);
+    const size = film.readUIntBE(from - low, low) % 2 ** (7 * sizeBytes);
+    return { id: film.toString('hex', at, sizeAt), at, from, to: from + size };
+}
+
+/** So many bytes that say nothing (`Void`), 9 at least. */
+function nothing(bytes: number): Buffer {
+    const none = Buffer.alloc(bytes);
+    none.writeUInt16BE(0xec01);
+    none.writeUIntBE(bytes - 9, 3, 6);
+    return none;
+}
+
+/**
+ * ffmpeg's film as mkvmerge writes one: its tags after its table, and the
+ * index at its start that says so. All the rest stays where it was.
+ */
+function tagsLast(film: Buffer): Buffer<ArrayBuffer> {
+    const segment = element(film, element(film, 0).to);
+    const parts = new Map<string, ReturnType<typeof element>>();
+    for (let at = segment.from; at < film.length;) {
+        const part = element(film, at);
+        if (!parts.has(part.id)) parts.set(part.id, part);
+        at = part.to;
+    }
+    const [info, tracks, tags, table] = [
+        '1549a966',
+        '1654ae6b',
+        '1254c367',
+        '1c53bb6b',
+    ].map((id) => {
+        const part = parts.get(id);
+        if (!part) throw new Error(`No ${id} in the film`);
+        return part;
+    });
+    const places = [info, tracks, { ...tags, at: film.length }, table].map(
+        ({ id, at }) => {
+            const place = (at - segment.from).toString(16).padStart(8, '0');
+            return `4dbb8e53ab84${id}53ac84${place}`;
+        }
+    );
+    const index = Buffer.from(`114d9b74c4${places.join('')}`, 'hex');
+    const start = Buffer.from(film.subarray(0, segment.from));
+    const longer = film.length + tags.to - tags.at;
+    start.writeUIntBE(longer - segment.from, segment.from - 6, 6);
+    return Buffer.concat([
+        start,
+        index,
+        nothing(info.at - segment.from - index.length),
+        film.subarray(info.at, tags.at),
+        nothing(tags.to - tags.at),
+        film.subarray(tags.to),
+        film.subarray(tags.at, tags.to),
+    ]);
 }
 
 describe('what a relayed film keeps of its two ends', () => {
@@ -452,16 +514,43 @@ describe('what a relayed film keeps of its two ends', () => {
         });
     });
 
-    it('is for a film in one file, never a list, a .ts or a proxy', () => {
+    it('is for a film in one file, a raw .ts too, never a list or a proxy', () => {
         expect(keepsSourceEnds('http://p/movie/u/p/1.mkv', '')).toBe(true);
         expect(keepsSourceEnds('https://p/movie/u/p/1.MP4?t=1', '')).toBe(true);
         expect(keepsSourceEnds('http://p/movie/u/p/1.m3u8', '')).toBe(false);
-        expect(keepsSourceEnds('http://p/movie/u/p/1.ts', '')).toBe(false);
+        expect(keepsSourceEnds('http://p/movie/u/p/1.ts', '')).toBe(true);
+        const again = 'http://p/streaming/timeshift.php?stream=1';
+        expect(keepsSourceEnds(again, '')).toBe(true);
+        expect(keepsSourceEnds(`${again}&extension=ts`, '')).toBe(true);
+        expect(keepsSourceEnds(`${again}&extension=m3u8`, '')).toBe(false);
         expect(keepsSourceEnds('http://p/live/u/p/1', '')).toBe(false);
         expect(keepsSourceEnds('http://p/get?f=1.mkv', '')).toBe(false);
         expect(keepsSourceEnds('http://p/1.mkv', 'http://proxy:80')).toBe(
             false
         );
+    });
+
+    // 5-REPRISE-TABLE-AVANT-ETIQUETTES-F4.
+    it('keeps a table read after the tags that follow it, not the end of a film played to it', () => {
+        const total = RELAY_SOURCE_END_BYTES + 1_000_000;
+        const ends = new KeptEnds();
+        ends.is(total);
+        const tail = () => Buffer.concat(ends.toKeep()?.tail ?? []);
+        ends.add(0, Buffer.alloc(10));
+        ends.add(total - 10, Buffer.alloc(10, 2));
+        expect(tail()).toHaveLength(10);
+        // The film, played from its start to its end: nothing more is kept.
+        for (let at = 0; at < total; at += 1_000_000) {
+            const left = Math.min(1_000_000, total - at);
+            ends.add(at, Buffer.alloc(left), 0);
+        }
+        expect(tail()).toHaveLength(10);
+        // Its table, in two pieces, up to the tags.
+        ends.add(total - 100, Buffer.alloc(50, 1));
+        expect(tail()).toHaveLength(10);
+        ends.add(total - 50, Buffer.alloc(45, 1), total - 100);
+        expect(tail().toString('hex')).toBe('01'.repeat(95) + '02'.repeat(5));
+        expect(Buffer.concat(ends.read(total - 100)).equals(tail())).toBe(true);
     });
 
     // 5-REPRISE-RELAYEE-PISTES-RELUES-F4.
@@ -495,20 +584,22 @@ describe('what a relayed film keeps of its two ends', () => {
             expect(await headOf(1)).toBe('0101010101');
             expect(await headOf(3)).toBe('0303030303');
 
-            // Played again from 0, its table is not read: the one kept stays,
-            // unless the film is another.
-            const tailOnceReplayed = async (total: number) => {
+            // Played again from 0, its table is not read, or only the tags after
+            // it: the one kept stays, unless the film is another.
+            const tailOnceReplayed = async (total: number, tail: Buffer[]) => {
                 const url = `${filmUrl}?id=3`;
                 const { inspection, ends } = film(3);
                 await films.keep(url, {
                     inspection,
-                    ends: { ...ends, total, tail: [] },
+                    ends: { ...ends, total, tail },
                 });
                 const found = await films.read(url);
                 return Buffer.concat(found?.ends.tail ?? []).toString('hex');
             };
-            expect(await tailOnceReplayed(1000)).toBe('03030303');
-            expect(await tailOnceReplayed(2000)).toBe('');
+            const tags = Buffer.alloc(1, 3);
+            expect(await tailOnceReplayed(1000, [])).toBe('03030303');
+            expect(await tailOnceReplayed(1000, [tags])).toBe('03030303');
+            expect(await tailOnceReplayed(2000, [tags])).toBe('03');
 
             const names = readdirSync(kept);
             expect(names).toHaveLength(2);
@@ -532,6 +623,8 @@ describe('what a relayed film keeps of its two ends', () => {
         let film = Buffer.alloc(0);
         /** The same film as an MP4, its table at the end. */
         let mp4 = Buffer.alloc(0);
+        /** The same film as mkvmerge writes it. */
+        let merged = Buffer.alloc(0);
 
         beforeAll(() => {
             expect(FFMPEG).toBeTruthy();
@@ -548,6 +641,7 @@ describe('what a relayed film keeps of its two ends', () => {
             ], { windowsHide: true });
             expect(made.status).toBe(0);
             film = readFileSync(file);
+            merged = tagsLast(film);
             const copy = join(folder, 'film.mp4');
             const copied = spawnSync(
                 FFMPEG as string,
@@ -568,7 +662,9 @@ describe('what a relayed film keeps of its two ends', () => {
 
         /** The listing, then each start: what each asked, and its bytes. */
         async function play(url: string, starts: number[], kept: boolean) {
-            provider.film = url.endsWith('.mp4') ? mp4 : film;
+            provider.film = film;
+            if (url.endsWith('.mp4')) provider.film = mp4;
+            if (url.endsWith('/merged.mkv')) provider.film = merged;
             const relay = new AudioRelayServer({
                 binary: () => FFMPEG,
                 everyAudioTrack: true,
@@ -625,6 +721,21 @@ describe('what a relayed film keeps of its two ends', () => {
             ]);
         }, 60000);
 
+        it('5-REPRISE-TABLE-AVANT-ETIQUETTES-F4: asks once for a jump in a film whose tags come after its table, the same bytes out', async () => {
+            const url = filmUrl.replace('film.mkv', 'merged.mkv');
+            const before = await play(url, [40, 20], false);
+            const now = await play(url, [40, 20], true);
+            // ffmpeg does read the tags as it opens the film, before the table.
+            expect(before.asked[0]).toContain(film.length);
+            now.bodies.forEach((body, run) => {
+                expect(body.length).toBe(2e5);
+                expect(body.equals(before.bodies[run])).toBe(true);
+            });
+            expect(now.asked.slice(1).map((from) => from.length)).toEqual([
+                2, 1,
+            ]);
+        }, 60000);
+
         it('5-REPRISE-RELAYEE-PISTES-RELUES-F4: asks for its place alone when a film closed is resumed, the same bytes out, and answers 502 when it is refused or another film', async () => {
             const before = await play(filmUrl, [40], false);
             const films = new AudioRelayFilms(() => join(folder, 'kept'));
@@ -673,6 +784,110 @@ describe('what a relayed film keeps of its two ends', () => {
             provider.instead = () => false;
             provider.film = Buffer.concat([film, Buffer.alloc(9)]);
             expect((await resume()).status).toBe(502);
+        }, 60000);
+
+        // DEFAUT-REPLAY-SON-AC3-F7: ffmpeg alone opens each of its connections
+        // before it closes the last; refused the end of a `.ts`, it makes a
+        // length up (6 s for 60).
+        it('reads a raw .ts on an account of one place, the same bytes out; its end refused, it plays from 0 and says no length', async () => {
+            const file = join(folder, 'film.ts');
+            const copied = spawnSync(
+                FFMPEG as string,
+                // prettier-ignore
+                ['-loglevel', 'error', '-y', '-i', join(folder, 'film.mkv'), '-c', 'copy', file],
+                { windowsHide: true }
+            );
+            expect(copied.status).toBe(0);
+            const raw = readFileSync(file);
+            provider.film = raw;
+            provider.type = 'video/mp2t';
+            const url = filmUrl.replace(
+                'film.mkv',
+                'timeshift/u/p/1/2026-12-26:15-57/7.ts'
+            );
+            // 5-ESSAI-RELAIS-TS-UNE-PLACE-828-INSTABLE-F2: an ffmpeg long to
+            // go, as on a busy machine; the next one asks for its place then.
+            const longToGo: SpawnRelayProcess = (binary, args, extra = 0) => {
+                const child = spawn(binary, args, {
+                    windowsHide: true,
+                    stdio: [
+                        'ignore',
+                        'pipe',
+                        'pipe',
+                        ...Array(extra).fill('pipe'),
+                    ],
+                });
+                const kill = child.kill.bind(child);
+                child.kill = () => !!setTimeout(kill, 1000);
+                return child;
+            };
+            const relayed = (kept: boolean) =>
+                new AudioRelayServer({
+                    binary: () => FFMPEG,
+                    endsWhenCut: true,
+                    ...(kept
+                        ? {
+                              spawnProcess: longToGo,
+                              sources: unhurried(),
+                              films: new AudioRelayFilms(() =>
+                                  join(folder, 'raw')
+                              ),
+                          }
+                        : {}),
+                });
+            /** The start of the film, then its 20th second. */
+            const starts = async (relay: AudioRelayServer) => {
+                const opened = await relay.open({ url }, 1);
+                const bodies: Buffer[] = [];
+                for (const start of [0, 20]) {
+                    const from = `${opened?.url}?start=${start}`;
+                    const { status, body } = await read(from, {}, 2e5);
+                    expect(status).toBe(200);
+                    bodies.push(body.subarray(0, 2e5));
+                }
+                return bodies;
+            };
+            const refuseWhen = (refused: (asked: Asked) => boolean) => {
+                provider.asked = [];
+                provider.instead = (_req, res) => {
+                    const asked = provider.asked[provider.asked.length - 1];
+                    return refused(asked) && !!res.writeHead(403).end('no');
+                };
+            };
+            const alone = relayed(false);
+            const before = await starts(alone).finally(() => alone.shutdown());
+
+            refuseWhen(({ beside }) => beside > 0);
+            const now = relayed(true);
+            try {
+                const listed = await now.inspectDetails({ url });
+                expect(listed.durationSeconds).toBeCloseTo(60, 0);
+                const [first, second] = await starts(now);
+                expect(first.equals(before[0])).toBe(true);
+                expect(second.equals(before[1])).toBe(true);
+                expect(provider.asked.every((one) => !one.beside)).toBe(true);
+            } finally {
+                now.shutdown();
+            }
+
+            refuseWhen(({ from }) => from > raw.length / 2);
+            const refused = relayed(true);
+            try {
+                const listed = await refused.inspectDetails({ url });
+                expect(listed.verdict).toBe('relay');
+                expect(listed.durationSeconds).toBeNull();
+                const opened = await refused.open({ url }, 1);
+                refused.remember(opened?.token ?? '', listed);
+                const played = await read(`${opened?.url}`, {}, 2e5);
+                expect(played.body.subarray(0, 2e5).equals(before[0])).toBe(
+                    true
+                );
+                // Listed again at its next opening: its end may be given then.
+                await refused.close(opened?.token ?? '');
+                expect(await refused.recall({ url })).toBeNull();
+            } finally {
+                refused.shutdown();
+            }
         }, 60000);
 
         // ffmpeg, refused a place of a film it holds open, reads on from where

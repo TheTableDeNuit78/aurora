@@ -15,7 +15,7 @@ import {
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
 import {
     phoneSaysCopied,
     type PlaybackPositionData,
@@ -317,9 +317,9 @@ export class SerialDetailsMenuService {
             return;
         }
         const current = captureHistoryOwner(
-            sourceConnection()?.instanceId,
+            sourceProfileId(),
             playlistId,
-            () => sourceConnection()?.instanceId
+            sourceProfileId
         );
         try {
             const content = await this.dataSource.getContentByXtreamId(

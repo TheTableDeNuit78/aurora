@@ -1,0 +1,101 @@
+{
+    "_lire": "Les plafonds en ms des gestes sur une source M3U (5-M3U-NUMERO-TOUT-DE-SUITE-F8 et les lignes 77, 80 et 115 ; poser-verrou-m3u.cjs seul écrit ce fichier). Médiane de 3 passages, du geste à ce qu'il change à l'écran (measure-m3u.cjs, sur la fausse liste de semer-m3u.cjs). Jugés par run-speed-locks.sh, partie « m3u » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Réglages, ouvrir une page, sans animations, que cette série ne touche pas",
+        "ecran": "reglages-page",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 53,
+        "mesure_du": "exe 73f97395e9, 2026-12-26 06:22 : normal 28 (21–31), sans animations 33 (28–34)"
+    },
+    "verrous": [
+        {
+            "nom": "Source M3U, chercher une chaîne",
+            "ligne": 80,
+            "ecran": "m3u-chercher",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 22,
+            "reduitMax": 27,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 06:22 : normal 9 (6–10), sans animations 7 (7–8)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Source M3U, effacer la recherche",
+            "ligne": 80,
+            "ecran": "m3u-chercher-vider",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 23,
+            "reduitMax": 32,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 06:22 : normal 15 (11–16), sans animations 12 (10–15)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Source M3U, lancer une chaîne par son numéro",
+            "ligne": 154,
+            "ecran": "m3u-numero",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 38,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 06:22 : normal 18 (16–22), sans animations 18 (18–21)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Lecteur d’un film M3U, copier le lien",
+            "ligne": 115,
+            "ecran": "lecteur-copier-lien",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 27,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 06:22 : normal 6 (6–7), sans animations 7 (5–8)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Source M3U, les détails d’une chaîne",
+            "ligne": 77,
+            "ecran": "m3u-chaine-details",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 32,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 06:22 : normal 6 (6–7), sans animations 12 (8–13)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Source M3U, fermer les détails d’une chaîne",
+            "ligne": 77,
+            "ecran": "m3u-chaine-details-fermer",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 21,
+            "reduitMax": 28,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 06:22 : normal 9 (6–14), sans animations 8 (8–9)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Source M3U, le programme d’une chaîne",
+            "ligne": 77,
+            "ecran": "m3u-chaine-programme",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 29,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 06:22 : normal 7 (5–8), sans animations 9 (8–9)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Source M3U, fermer le programme d’une chaîne",
+            "ligne": 77,
+            "ecran": "m3u-chaine-programme-fermer",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 29,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 06:22 : normal 6 (6–7), sans animations 9 (8–10)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        }
+    ]
+}

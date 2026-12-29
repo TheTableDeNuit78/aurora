@@ -1,0 +1,57 @@
+{
+    "_lire": "Les plafonds du départ d’une chaîne TS (measure-ts.cjs), fenêtre 3 seule à écrire ce fichier. Jugés par la partie « ts » de run-speed-locks.sh. Le chiffre : du clic à la première image, le milieu des départs d’un passage. La règle : le temps mesuré au calme plus un sixième, 20 ms au moins. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "La page des Réglages, ouverte avant la première chaîne",
+        "ecran": "reglages-page",
+        "tour": 1,
+        "mesure": "contenu",
+        "reduitMax": 50,
+        "mesure_du": "29 déc. 2026, 05:21, exe 913a82213 : 30 ; 30 ; 30"
+    },
+    "verrous": [
+        {
+            "nom": "Une chaîne TS, la première ouverte : du clic à son image",
+            "ecran": "chaine-ts",
+            "tour": 1,
+            "mesure": "premiere",
+            "reduitMax": 154,
+            "normalMax": 206,
+            "commit": "913a82213a (C702 A) ; le verrou de sa cause : ts-ahead.spec.ts (un travailleur part quand la souris appuie, et sert d’une chaîne à la suivante)",
+            "mesure_du": "29 déc. 2026, 05:21, exe 913a82213 : sans animations 132,2 ; 145,6 ; 124,9, avec 176,9 ; 179,9 ; 174,3 ; la lenteur remise exprès (TS_SUR_LA_PAGE=1) : sans animations 205,4 ; 202,7 ; 201,1, avec 224,6 ; 243 ; 243,7",
+            "raison": "29 déc. 2026, 05:21 : premier plafond (la fenêtre 3)."
+        },
+        {
+            "nom": "Une chaîne TS, d’une chaîne à la voisine : du clic à son image",
+            "ecran": "chaine-ts",
+            "tour": 1,
+            "mesure": "suivantes",
+            "reduitMax": 107,
+            "normalMax": 131,
+            "commit": "913a82213a (C702 A) ; le verrou de sa cause : ts-ahead.spec.ts (un travailleur part quand la souris appuie, et sert d’une chaîne à la suivante)",
+            "mesure_du": "29 déc. 2026, 05:21, exe 913a82213 : sans animations 80,1 ; 87,4 ; 92,1, avec 102,6 ; 110,8 ; 117,1 ; la lenteur remise exprès (TS_SUR_LA_PAGE=1) : sans animations 154,9 ; 163,4 ; 157,5, avec 181,7 ; 180,3 ; 177,2",
+            "raison": "29 déc. 2026, 05:21 : premier plafond (la fenêtre 3)."
+        },
+        {
+            "nom": "Une chaîne TS arrivée d’un coup, la première ouverte : du clic à son image",
+            "ecran": "chaine-ts-rafale",
+            "tour": 1,
+            "mesure": "premiere",
+            "reduitMax": 150,
+            "normalMax": 204,
+            "commit": "913a82213a (C702 A) ; le verrou de sa cause : ts-ahead.spec.ts (un travailleur part quand la souris appuie, et sert d’une chaîne à la suivante)",
+            "mesure_du": "29 déc. 2026, 05:21, exe 913a82213 : sans animations 146,4 ; 125,8 ; 128,4, avec 183,6 ; 168,8 ; 175 ; la lenteur remise exprès (TS_SUR_LA_PAGE=1) : sans animations 198,3 ; 188,6 ; 181,8, avec 243,6 ; 235,1 ; 225,1",
+            "raison": "29 déc. 2026, 05:21 : premier plafond (la fenêtre 3)."
+        },
+        {
+            "nom": "Une chaîne TS arrivée d’un coup, d’une chaîne à la voisine : du clic à son image",
+            "ecran": "chaine-ts-rafale",
+            "tour": 1,
+            "mesure": "suivantes",
+            "reduitMax": 127,
+            "normalMax": 156,
+            "commit": "913a82213a (C702 A) ; le verrou de sa cause : ts-ahead.spec.ts (un travailleur part quand la souris appuie, et sert d’une chaîne à la suivante)",
+            "mesure_du": "29 déc. 2026, 05:21, exe 913a82213 : sans animations 111,8 ; 106,8 ; 105,8, avec 136,6 ; 134,1 ; 120,5 ; la lenteur remise exprès (TS_SUR_LA_PAGE=1) : sans animations 182,2 ; 167,8 ; 179,5, avec 212 ; 208,1 ; 230,9",
+            "raison": "29 déc. 2026, 05:21 : premier plafond (la fenêtre 3)."
+        }
+    ]
+}

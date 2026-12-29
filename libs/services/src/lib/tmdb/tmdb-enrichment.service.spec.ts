@@ -552,14 +552,18 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
         getMovieDetails.mockRejectedValue(new TmdbApiError(503, 'Down'));
         resolveBySearch.mockResolvedValue(900001);
         const service = createService();
+        const onUnanswered = jest.fn();
 
         const details = await service.enrichMovie({
             tmdbId: 900001,
             title: 'Synthetic Movie Alpha',
+            onUnanswered,
         });
 
         expect(details).toBeNull();
         expect(resolveBySearch).not.toHaveBeenCalled();
+        // This « nothing » is the outage's, not TMDB's word on the title.
+        expect(onUnanswered).toHaveBeenCalledTimes(1);
     });
 
     it('does not blame the id for a network error', async () => {
@@ -676,11 +680,20 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
 
     it('returns null when there is no provider id and no search match', async () => {
         const service = createService();
+        const onUnanswered = jest.fn();
 
         await expect(
-            service.enrichMovie({ title: 'Unknown Thing' })
+            service.enrichMovie({ title: 'Unknown Thing', onUnanswered })
         ).resolves.toBeNull();
         expect(getMovieDetails).not.toHaveBeenCalled();
+        expect(onUnanswered).not.toHaveBeenCalled();
+
+        // The same « nothing » when the search itself could not be made.
+        resolveBySearch.mockRejectedValueOnce(new Error('offline'));
+        await expect(
+            service.enrichMovie({ title: 'Unknown Thing', onUnanswered })
+        ).resolves.toBeNull();
+        expect(onUnanswered).toHaveBeenCalledTimes(1);
     });
 
     // 3R-RECHERCHE-NOM-FR-FICHE-F5 (C419 A; Hugo, 8 Dec 2026 at 22:05: « pk

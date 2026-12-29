@@ -32,7 +32,11 @@ import {
     moveDownloadAddresses,
     readDownloadAccount,
 } from './download-account-address';
-import { keepDownloadPlaces } from './download-place.operations';
+import {
+    accountHasPlacesToTakeBack,
+    giveBackDownloadPlaces,
+    keepDownloadPlaces,
+} from './download-place.operations';
 import {
     noteHeardFrenchWrite,
     noteLanguageExceptionsWrite,
@@ -175,13 +179,21 @@ export async function upsertAppPlaylist(
 
     const write = async () => {
         const before = await readDownloadAccount(db, row.id, row);
-        await db
+        const upsert = db
             .insert(schema.playlists)
             .values(row)
             .onConflictDoUpdate({
                 target: schema.playlists.id,
                 set: playlistConflictUpdate(row, playlist),
             });
+        if (!before && accountHasPlacesToTakeBack(db, row)) {
+            db.transaction(() => {
+                upsert.run();
+                giveBackDownloadPlaces(db, row.id);
+            });
+        } else {
+            await upsert;
+        }
         await moveDownloadAddresses(db, row.id, before, row);
     };
     if (capturePhase) {

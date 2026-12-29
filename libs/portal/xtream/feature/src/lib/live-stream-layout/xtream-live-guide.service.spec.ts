@@ -40,7 +40,7 @@ afterEach(() => {
     delete (globalThis as { matchMedia?: unknown }).matchMedia;
 });
 
-it('hides the header contribution and closes the guide when EPG is disabled', () => {
+it('hides the header contribution and closes the guide when EPG is disabled', async () => {
     jest.useFakeTimers();
     const device = phoneThenPc();
     const onTv = { channelId: '7', program: {} as EpgProgram };
@@ -51,6 +51,7 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
         isLive: signal(true),
         opensOn: signal('7|101'),
         readAhead: jest.fn(async () => undefined),
+        holdRows: jest.fn(),
         open: jest.fn(),
         close: jest.fn(),
     };
@@ -164,18 +165,50 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     // Closed, its rows are read ahead, once for each channel or category it
     // would open on, after that channel's first image too.
     expect(source.readAhead).toHaveBeenCalledTimes(1);
+    // Once they are read, and at rest: it is built with them, off the page.
+    expect(guide.built()).toBe(false);
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(guide.built()).toBe(true);
+    expect(source.holdRows).toHaveBeenCalledTimes(1);
     source.opensOn.set('8|102');
     TestBed.flushEffects();
-    jest.advanceTimersByTime(1_900);
+    await jest.advanceTimersByTimeAsync(1_900);
     expect(source.readAhead).toHaveBeenCalledTimes(1);
-    jest.advanceTimersByTime(200);
+    expect(source.holdRows).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1_000);
     expect(source.readAhead).toHaveBeenCalledTimes(2);
+    expect(source.holdRows).toHaveBeenCalledTimes(2);
+    // Another channel opened before they are read: nothing at its start.
+    let finish = () => undefined as void;
+    source.readAhead.mockImplementationOnce(
+        () => new Promise((done) => (finish = () => done(undefined)))
+    );
+    source.opensOn.set('8|103');
+    TestBed.flushEffects();
+    await jest.advanceTimersByTimeAsync(3_000);
+    source.opensOn.set('8|104');
+    TestBed.flushEffects();
+    finish();
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(source.holdRows).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(3_000);
+    expect(source.holdRows).toHaveBeenCalledTimes(3);
+    // Opened then closed under a window of its own, it was thrown away: built
+    // again, at rest too.
+    guide.open();
+    TestBed.flushEffects();
+    guide.close();
+    TestBed.flushEffects();
+    expect(guide.built()).toBe(false);
+    await jest.advanceTimersByTimeAsync(3_000);
+    expect(guide.built()).toBe(true);
     // Direct behind the mini player: nobody opens a guide from there.
     source.isLive.set(false);
     source.opensOn.set('9|102');
     TestBed.flushEffects();
-    jest.advanceTimersByTime(10_000);
-    expect(source.readAhead).toHaveBeenCalledTimes(2);
+    expect(guide.built()).toBe(false);
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(source.readAhead).toHaveBeenCalledTimes(5);
     TestBed.resetTestingModule();
     expect(letGo()).toEqual(held.map(() => 1));
 });

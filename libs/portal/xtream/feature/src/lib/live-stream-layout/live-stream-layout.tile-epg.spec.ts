@@ -49,6 +49,11 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", () 
         expect(grid.tilesPassing()).toBe(
             fixture.componentInstance.liveTileEpg.onPassing
         );
+        // The lock of the cause (5-DIRECT-OUVRIR-UNE-CHAINE-DES-TUILES-F4): the
+        // guide of a channel opened from its tile was read after the click only.
+        expect(grid.tileAboutToOpen()).toBe(
+            fixture.componentInstance.liveTileEpg.onAboutToOpen
+        );
 
         grid.visibleItemsChange.emit([channel]);
         const start = Math.floor(Date.now() / 1000) - 600;

@@ -34,13 +34,18 @@ const LIGNE = 4;
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Le temps où au moins une réponse était en route, entre ces deux heures. */
+/** Le serveur sert toute une série, et chaque passage rajoute les mêmes comptes : avant ce clic, ce sont les demandes d'un autre passage. */
+function depuis(debut, demandes) {
+    return demandes.filter((d) => d.demande >= debut);
+}
+
+/** Le temps où au moins une réponse était en route, entre ces deux heures ; une demande que l'app abandonne s'arrête là. */
 function occupe(demandes, debut, fin) {
     let total = 0;
     let vu = debut;
     for (const d of [...demandes].sort((a, b) => a.demande - b.demande)) {
         const de = Math.max(vu, d.demande);
-        const a = Math.min(fin, d.fini ?? fin);
+        const a = Math.min(fin, d.fini ?? d.coupee ?? fin);
         if (a > de) total += a - de;
         vu = Math.max(vu, a);
     }
@@ -48,7 +53,8 @@ function occupe(demandes, debut, fin) {
 }
 
 /** Ce que disent les demandes d'un compte neuf, reçues par le serveur entre le clic et l'écran parti. */
-function resumer({ debut, fin }, demandes) {
+function resumer({ debut, fin }, toutes) {
+    const demandes = depuis(debut, toutes);
     const recues = LISTES.map((quoi) =>
         demandes.filter((d) => d.quoi === quoi)
     );
@@ -184,7 +190,7 @@ async function unTour(page, base, tour, noter) {
         delai: 90000,
     });
     const serveur = await (await fetch(`${base}/mesure`)).json();
-    const demandes = serveur.comptes[compte] ?? [];
+    const demandes = depuis(lu.debut, serveur.comptes[compte] ?? []);
     const dit = lu.erreur ? lu : resumer(lu, demandes);
     const etape = (ecran, contenu, plus) =>
         noter({
@@ -201,6 +207,7 @@ async function unTour(page, base, tour, noter) {
             quoi: d.quoi,
             de: d.demande - lu.debut,
             a: d.fini && d.fini - lu.debut,
+            coupee: d.coupee && d.coupee - lu.debut,
             octets: d.octets,
         })),
     });

@@ -117,6 +117,7 @@ function gesteDansLaPage({
             apresImage: null,
             complet: null,
             longues: [],
+            ...(enImage ? { moments: {} } : {}),
         };
         let t0 = 0;
         let bouge = null;
@@ -127,10 +128,26 @@ function gesteDansLaPage({
                     r.longues.push(Math.round(e.duration));
         });
         blocages.observe({ entryTypes: ['longtask'] });
+        // Où part le temps, du clic à l'image : chaque étape de la vidéo neuve, à sa 1re fois. Rien de mesuré n'en dépend.
+        const ETAPES = [
+            'loadstart',
+            'loadedmetadata',
+            'loadeddata',
+            'seeking',
+            'seeked',
+        ];
+        const etape = (e) => {
+            if (e.target !== suivie || r.contenu !== null) return;
+            // Une source de plus : les étapes de celle d'avant ne comptent plus.
+            if (e.type === 'loadstart') r.moments = { clic: r.moments.clic };
+            r.moments[e.type] ??= Math.round(ms());
+        };
         const finir = (erreur) => {
             fini = true;
             blocages.disconnect();
             document.removeEventListener('loadstart', charge, true);
+            for (const nom of ETAPES)
+                document.removeEventListener(nom, etape, true);
             if (erreur) r.erreur = erreur;
             fin(r);
         };
@@ -157,6 +174,10 @@ function gesteDansLaPage({
             requestAnimationFrame(tour);
         };
         if (enImage) document.addEventListener('loadstart', charge, true);
+        // Après « charge », qui dit quelle vidéo est suivie.
+        if (enImage)
+            for (const nom of ETAPES)
+                document.addEventListener(nom, etape, true);
         t0 = performance.now();
         // Sur le corps de la page : le panneau des épisodes met le curseur dans sa recherche, où une touche s'écrit au lieu d'agir.
         if (touche)
@@ -182,6 +203,7 @@ function gesteDansLaPage({
                 })
             );
         } else element.click();
+        if (enImage) r.moments.clic = Math.round(ms());
         requestAnimationFrame(tour);
     });
 }

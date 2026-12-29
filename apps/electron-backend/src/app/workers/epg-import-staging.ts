@@ -1,5 +1,8 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import { inShortTransactions } from './epg-programme-removal';
+import {
+    hasProgrammesOfOtherSources,
+    inShortTransactions,
+} from './epg-programme-removal';
 import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
 
 type StagedChannel = { sequence: number; payload: string };
@@ -270,12 +273,18 @@ export class EpgImportStaging {
         this.expectedRows = live - gone + added;
     }
 
+    /**
+     * Alone in the guide, the source has every programme: SQLite counts a
+     * whole table by the pages of its smallest index, no row read.
+     */
     private countLiveProgrammes(): number {
-        const { live } = this.db
-            .prepare(
-                'SELECT count(*) AS live FROM epg_programs WHERE source_url = ?'
-            )
-            .get(this.sourceUrl) as { live: number };
+        const { db, sourceUrl } = this;
+        const count = 'SELECT count(*) AS live FROM epg_programs';
+        const { live } = (
+            hasProgrammesOfOtherSources(db, sourceUrl)
+                ? db.prepare(`${count} WHERE source_url = ?`).get(sourceUrl)
+                : db.prepare(count).get()
+        ) as { live: number };
         return live;
     }
 

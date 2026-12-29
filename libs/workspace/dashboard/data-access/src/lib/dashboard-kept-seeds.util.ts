@@ -1,6 +1,7 @@
 import { toDateTimestamp } from './dashboard-mappers';
 import {
     DashboardTmdbLookupItem,
+    automaticDashboardTmdbAttempts,
     buildDashboardTmdbAttempts,
     dashboardTmdbLookupKey,
 } from './dashboard-tmdb-lookup.util';
@@ -22,19 +23,20 @@ export type DashboardKeptSeed = DashboardTmdbLookupItem & {
 };
 
 /**
- * The seeds among `items`, most recently watched first (a stable sort: the
- * history's own order among equal dates), one per TMDB lookup.
+ * Those that count among `items`, most recently watched first (a stable sort:
+ * the history's own order among equal dates), one per TMDB lookup.
  */
-export function mostRecentSeeds<T extends DashboardKeptSeed>(
-    items: readonly T[]
-): T[] {
-    const seeds: T[] = [];
+export function mostRecent(
+    items: readonly DashboardKeptSeed[],
+    counts: (item: DashboardKeptSeed) => boolean
+): DashboardKeptSeed[] {
+    const seeds: DashboardKeptSeed[] = [];
     const seen = new Set<string>();
     const byDate = [...items].sort(
         (a, b) => toDateTimestamp(b.viewed_at) - toDateTimestamp(a.viewed_at)
     );
     for (const item of byDate) {
-        if (buildDashboardTmdbAttempts(item).length === 0) {
+        if (!counts(item)) {
             continue;
         }
         const key = dashboardTmdbLookupKey(item);
@@ -48,6 +50,26 @@ export function mostRecentSeeds<T extends DashboardKeptSeed>(
         }
     }
     return seeds;
+}
+
+export function isSeed(item: DashboardKeptSeed): boolean {
+    return buildDashboardTmdbAttempts(item).length > 0;
+}
+
+/**
+ * What is kept of the titles taken out of « Reprendre »: the seeds, then as
+ * many titles left to their provider (« Données du fournisseur »). Those take
+ * no seed's place, stay watched, and seed again once back to « Automatique ».
+ */
+export function mostRecentKept(
+    items: readonly DashboardKeptSeed[]
+): DashboardKeptSeed[] {
+    const isLeftToProvider = (item: DashboardKeptSeed) =>
+        !isSeed(item) && automaticDashboardTmdbAttempts(item).length > 0;
+    return [
+        ...mostRecent(items, isSeed),
+        ...mostRecent(items, isLeftToProvider),
+    ];
 }
 
 /** What a kept seed needs for its lookup, and nothing of the row besides. */

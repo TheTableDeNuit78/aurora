@@ -6,6 +6,7 @@ import {
     ALSO_IN_FRENCH_CATEGORY_IDS,
     ALSO_IN_FRENCH_CATEGORY_NAME,
 } from '@iptvnator/shared/interfaces';
+import { markShownByHand } from '../../data-sources/french-only-rows';
 import type { PlaybackPositionsState } from './with-playback-positions.feature';
 import { visibleStreamsOfType } from './with-selection-content.util';
 import { withSelection } from './with-selection.feature';
@@ -144,6 +145,35 @@ describe('"Show French content only" in the selection off the desktop database',
                 'FR - Le film',
                 'Inception',
             ]);
+        });
+
+        it('keeps the category and the films he shows by hand on this phone (4.5)', () => {
+            const category = {
+                category_id: '7',
+                category_name: 'EN - Comedy',
+            };
+            const byHand = {
+                xtream_id: 6,
+                category_id: '7',
+                title: 'EN - Airplane',
+            };
+            markShownByHand(category);
+            markShownByHand(byHand);
+            patchState(store, {
+                vodStreams: [...films, byHand],
+                vodCategories: [...filmCategories, category],
+            });
+            expect(titles(store.getVisibleContentByType()('vod'))).toEqual([
+                'EN - Airplane',
+                'FR - Le film',
+                'Inception',
+            ]);
+            expect(
+                store
+                    .getCategoriesBySelectedType()
+                    .map((c) => c['category_name'])
+            ).toEqual(['FR - Action', '4K', 'EN - Comedy']);
+            expect(store.getCategoryItemCounts().get(7)).toBe(1);
         });
 
         it('lists no category of another language, and counts what is shown', () => {

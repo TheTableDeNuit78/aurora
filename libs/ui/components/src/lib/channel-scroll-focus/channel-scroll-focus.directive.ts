@@ -1,5 +1,11 @@
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
-import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
+import {
+    DestroyRef,
+    Directive,
+    ElementRef,
+    inject,
+    signal,
+} from '@angular/core';
 import { keepScrollThroughDetour } from './detour-scroll';
 
 const HIDDEN_PANE = '[inert], .sidebar-collapsed, .context-panel--collapsed';
@@ -79,6 +85,7 @@ export function focusLiveChannels(event: KeyboardEvent): void {
         tabindex: '0',
         role: 'region',
         class: 'channel-scroll-focus',
+        '[class.channel-scroll-focus--pointer]': 'pointerFocus()',
         '(click)': 'onClick($event)',
         '(keydown)': 'onKeydown($event)',
         '(focusin)': 'onFocusIn($event)',
@@ -92,6 +99,15 @@ export class ChannelScrollFocusDirective {
         index: number;
         main: HTMLElement | null;
     } | null = null;
+    /**
+     * The focus in the list came from a press. The list keeps it for its
+     * arrows, and at the next key, whichever (⌫, M), Chromium would ring the
+     * whole list: only a key of the list itself does
+     * (DEFAUT-LISTE-CADRE-MAUVE-APRES-RETOUR-F8; #2170 for a sheet).
+     */
+    protected readonly pointerFocus = signal(false);
+    /** The window comes back, or a lost row hands its focus on: as before. */
+    private keepsVerdict = false;
     /** Null for the lists that draw every row (Favorites, Stalker). */
     private readonly rows = inject(CdkVirtualScrollViewport, {
         optional: true,
@@ -129,6 +145,10 @@ export class ChannelScrollFocusDirective {
 
     onFocusIn(event: FocusEvent): void {
         const element = event.target as HTMLElement;
+        if (!this.keepsVerdict) {
+            this.pointerFocus.set(!element.matches(':focus-visible'));
+        }
+        this.keepsVerdict = false;
         const row = element.closest('.channel-list-item');
         this.focused = row
             ? {
@@ -144,6 +164,8 @@ export class ChannelScrollFocusDirective {
     }
 
     onFocusOut(event: FocusEvent): void {
+        // Still the active element: the window lost the focus, not the list.
+        this.keepsVerdict = event.target === document.activeElement;
         if (
             event.relatedTarget instanceof Node &&
             !this.host.nativeElement.contains(event.relatedTarget)
@@ -169,7 +191,9 @@ export class ChannelScrollFocusDirective {
         if (document.activeElement !== document.body) return;
         const pane = this.host.nativeElement;
         if (pane.isConnected && !pane.closest(HIDDEN_PANE)) {
+            this.keepsVerdict = true;
             this.successorOf(saved).focus({ preventScroll: true });
+            this.keepsVerdict = false;
         } else if (saved.main?.isConnected && !saved.main.closest('[inert]')) {
             saved.main.focus({ preventScroll: true });
         }
@@ -198,6 +222,8 @@ export class ChannelScrollFocusDirective {
         )
             return;
         this.host.nativeElement.focus({ preventScroll: true });
+        // Already focused, it hears no focus event.
+        this.pointerFocus.set(true);
     }
 
     onKeydown(event: KeyboardEvent): void {
@@ -227,6 +253,7 @@ export class ChannelScrollFocusDirective {
             // PageUp/PageDown and Shift+Space. Only silence global player keys.
             event.stopPropagation();
             pane.focus({ preventScroll: true });
+            this.pointerFocus.set(false);
         }
     }
 }

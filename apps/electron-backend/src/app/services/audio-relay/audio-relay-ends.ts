@@ -40,6 +40,13 @@ class KeptSpan {
         return this.end === total && this.end > this.from;
     }
 
+    /** It has reached `next`, which starts further: it takes its bytes too. */
+    joins(next: KeptSpan): boolean {
+        if (this.from >= next.from || this.end < next.from) return false;
+        for (const chunk of next.read(this.end)) this.add(this.end, chunk);
+        return true;
+    }
+
     /** What is kept from `at` on, or all; nothing when `at` is not in it. */
     read(at = this.from): Buffer[] {
         if (at < this.from || at >= this.end) return [];
@@ -105,14 +112,30 @@ export class KeptEnds {
     readonly elsewhere = new FilmElsewhere();
     private head = new KeptSpan(true);
     private tail = new KeptSpan(false);
+    /** On its way to the tail, from before it. */
+    private beforeTail = new KeptSpan(false);
 
-    add(at: number, chunk: Buffer): void {
+    /** `asked`: where the answer it came in starts. */
+    add(at: number, chunk: Buffer, asked = at): void {
         if (this.total === null) return;
         this.head.add(at, chunk);
-        if (at < this.total - RELAY_SOURCE_END_BYTES) return;
+        const end = this.total - RELAY_SOURCE_END_BYTES;
+        if (at < end) return;
         // The table goes to the last byte: a resume in the film's last seconds
         // does not take its place.
-        if (!this.tail.reaches(this.total)) this.tail.add(at, chunk);
+        if (!this.tail.reaches(this.total)) {
+            this.tail.add(at, chunk);
+            return;
+        }
+        // Unless the film's tags come after it, as mkvmerge writes them: ffmpeg
+        // reads them as it opens the film, and the table only then. A film
+        // played to its end gets there too: its last 8 MB are not kept for it.
+        // Nor twice what the tail has, as the same answer goes on into it.
+        if (asked < end || this.tail.read(at).length > 0) return;
+        this.beforeTail.add(at, chunk);
+        if (!this.beforeTail.joins(this.tail)) return;
+        this.tail = this.beforeTail;
+        this.beforeTail = new KeptSpan(false);
     }
 
     read(at: number): Buffer[] {
@@ -137,6 +160,7 @@ export class KeptEnds {
         this.total = total;
         this.head = new KeptSpan(true);
         this.tail = new KeptSpan(false);
+        this.beforeTail = new KeptSpan(false);
         return first;
     }
 }

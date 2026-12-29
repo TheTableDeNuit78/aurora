@@ -146,6 +146,14 @@ export async function openAudioRelay(
     // C367 C: `true` only — anything else keeps the picture copied.
     const convertVideo = payload.convertVideo === true;
     const source = convertVideo ? { ...checked, convertVideo: true } : checked;
+    // DEFAUT-CHAINE-SON-AC3-F7: listed first, a channel would take a second
+    // connection of its account; it has no length nor choice to tell.
+    if (payload.live === true) {
+        const live = await relay.open(source, owner, { live: true });
+        return live
+            ? { ok: true, token: live.token, url: live.url }
+            : { ok: false, reason: 'unavailable' };
+    }
     // A silent film shows no track either: nothing to give it, and a
     // picture the MP4 cannot carry would turn it black — unless the relay
     // converts it, a picture alone being something to give then.
@@ -235,9 +243,10 @@ export function registerAudioRelayEvents(
     ipcMain.handle(AUDIO_RELAY_OPEN, (event, payload: AudioRelayOpenPayload) =>
         openAudioRelay(payload, watchOwner(event), relay)
     );
-    ipcMain.handle(AUDIO_RELAY_CLOSE, (_event, token: unknown) => {
-        if (typeof token === 'string') relay.close(token);
-    });
+    // Its answer tells the page that the account's place is free again.
+    ipcMain.handle(AUDIO_RELAY_CLOSE, (_event, token: unknown) =>
+        typeof token === 'string' ? relay.close(token) : undefined
+    );
     // C291 b: the lines read since `after`, for the page that opened it only.
     ipcMain.handle(
         AUDIO_RELAY_SUBTITLES,

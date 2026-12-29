@@ -4,8 +4,13 @@ import {
     XtreamApiService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { DownloadsService, NetworkStatusService } from '@iptvnator/services';
+import {
+    DownloadsService,
+    NetworkStatusService,
+    StreamRefusalService,
+} from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
+import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import {
     LIVE_FAILED_ANSWER_MS,
     LIVE_SESSION_KEPT_MS,
@@ -36,6 +41,11 @@ function setup(userInfo: unknown = { active_cons: '0', max_connections: '1' }) {
     const answeredAt = new Map<string, number>();
     const silentAt = new Map<string, number>();
     const offlineSince = signal<number | null>(null);
+    // 4.29: its account in order, with a free place.
+    const afterRefusal = jest.fn(async () => ({
+        userInfo: { auth: 1, status: 'Active' },
+        full: false,
+    }));
     const getAccountInfo = jest.fn(async () => {
         if (userInfo instanceof Error) throw userInfo;
         return { user_info: userInfo };
@@ -46,6 +56,7 @@ function setup(userInfo: unknown = { active_cons: '0', max_connections: '1' }) {
             { provide: XtreamApiService, useValue: { getAccountInfo } },
             { provide: DownloadsService, useValue: { downloads: () => [] } },
             { provide: NetworkStatusService, useValue: { offlineSince } },
+            { provide: AccountFullCheckService, useValue: { afterRefusal } },
             {
                 provide: PlayingStreamsService,
                 useValue: {
@@ -73,6 +84,7 @@ function setup(userInfo: unknown = { active_cons: '0', max_connections: '1' }) {
         silentAt,
         offlineSince,
         getAccountInfo,
+        afterRefusal,
     };
 }
 
@@ -144,6 +156,47 @@ describe('What Direct remembers of the channels he started', () => {
         // Another channel plays: the word goes.
         starts.playing(ACCOUNT, { xtream_id: 9 });
         expect(starts.accountInUse()).toBeNull();
+    });
+
+    it('says when its provider refuses 4G, at the second channel seen on Wi-Fi, and asks nothing elsewhere (4.29)', async () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        const goOn = (network: '4G' | 'Wi-Fi') => {
+            app.AuroraPhone = {
+                tell: jest.fn(),
+                network: { state: 'internet', counted: network === '4G' },
+            };
+        };
+        try {
+            const { starts, refused, afterRefusal } = setup();
+            const refusals = TestBed.inject(StreamRefusalService);
+            /** Its provider refuses this channel: the reason the player says. */
+            const refuse = async (id: number) => {
+                const url = `http://panel.test/live/u/p/${id}.ts`;
+                refused.set(url, 404);
+                starts.stopped(ACCOUNT, { xtream_id: id }, url);
+                await flush();
+                return refusals.reasonOf(url);
+            };
+            goOn('Wi-Fi');
+            starts.playing(ACCOUNT, CHANNEL);
+            starts.playing(ACCOUNT, { xtream_id: 8 });
+            expect(await refuse(7)).toBeNull();
+            expect(afterRefusal).not.toHaveBeenCalled();
+
+            goOn('4G');
+            // Never seen here: an event's channel, while its event is not on.
+            expect(await refuse(5)).toBeNull();
+            expect(await refuse(7)).toBeNull();
+            expect(await refuse(8)).toBe('network');
+            expect(starts.failed(8)).toBe(true);
+
+            // One plays there: each is refused for itself.
+            starts.playing(ACCOUNT, { xtream_id: 9 });
+            expect(await refuse(7)).toBeNull();
+            expect(await refuse(8)).toBeNull();
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     it.each([404, 410])(

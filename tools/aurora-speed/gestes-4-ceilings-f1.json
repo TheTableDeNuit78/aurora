@@ -38,9 +38,9 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 81,
-            "mesure_du": "l'exe 2b80dc327c du 25 déc. 2026, la série de 06:50 (tele-apres-1225-0650) : normal 59 (45–61), sans animations 61 (59–80)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 59,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 39, plafond 81 → 59. Avant : l'exe 2b80dc327c du 25 déc. 2026, la série de 06:50 (tele-apres-1225-0650) : normal 59 (45–61), sans animations 61 (59–80)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Fiche d’un film, ouvrir celle d’un favori, jusqu’à son étoile allumée",
@@ -82,9 +82,9 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 100,
-            "mesure_du": "l'exe 2b80dc327c du 25 déc. 2026, la série de 06:50 (tele-apres-1225-0650) : normal 68 (63–70), sans animations 80 (80–85)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 58,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 38, plafond 100 → 58. Avant : l'exe 2b80dc327c du 25 déc. 2026, la série de 06:50 (tele-apres-1225-0650) : normal 68 (63–70), sans animations 80 (80–85)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, y revenir depuis l’Accueil, jusqu’à la ligne « d’une autre langue »",
@@ -93,9 +93,9 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 84,
-            "mesure_du": "l'exe 2b80dc327c du 25 déc. 2026, la série de 06:50 (tele-apres-1225-0650) : normal 61 (58–63), sans animations 64 (35–65)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 65,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, 10:13 : normal 44 (43–52), sans animations 45 (39–56), plafond 84 → 65. Avant : l'exe 2b80dc327c du 25 déc. 2026, la série de 06:50 (tele-apres-1225-0650) : normal 61 (58–63), sans animations 64 (35–65)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Recherche, d’un mot tapé au bouton « À la télé »",
