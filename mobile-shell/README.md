@@ -234,7 +234,7 @@ cd mobile-shell/android && ./gradlew :backend:check :app:assembleRelease -PtestK
 `-PtestKey` signe avec la clé d'essai publique (`app/debug.keystore`), et la version finit par « -essai ». Sans lui, il
 faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEYSTORE_PASSWORD`, `TVSHELL_KEY_ALIAS`,
 `TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app d'essai se ferme dès que son écran attend le réseau ou
-une base de données (`ScreenThread.java`) : un essai la voit alors tomber, et sa panne dit où. L'app vise Android 17, accepte Android 14 et plus, pour une
+une base de données (`ScreenThread.java`) : un essai la voit alors tomber, et sa panne dit où. L'app vise Android 16 (17 quand un vrai téléphone sous Android 17 y aura joué un film), accepte Android 14 et plus, pour une
 seule puce (`arm64-v8a`).
 
 - `./gradlew :backend:check` : les suites du serveur (`TestMain`).
