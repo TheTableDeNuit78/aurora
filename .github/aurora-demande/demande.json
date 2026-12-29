@@ -1,116 +1,29 @@
 {
- "source": "7d2cc347350bae909fbb9f9ae8d803551cedc724",
+ "source": "15c9765a6c8cde75ded5aa5d2b2ad84fa5602e40",
  "lots": [
   "commit",
-  "fiche-avance-muette.cjs",
-  "fiche-avance-fournisseur-e2e.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "b8a8be0b4afe158a06580bcf78063ad8109d50ac",
+ "base": "1c1688c19ae871bc9e320de35a4e58f1d60a1ebd",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-fournisseur-injoignable.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-voir-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 1
+   "machine": 1,
+   "images": [
+    "sonde-mesures.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/services/electron.service.portal-timeout.spec.ts",
-   "apps/web/src/app/services/pwa.service.pc-no-answer.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "fiche-avance-muette-1",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le film demandé d’avance crie son échec (l’ancien code)"
-   },
-   {
-    "id": "fiche-avance-muette-2",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la série demandée d’avance crie son échec (l’ancien code)"
-   },
-   {
-    "id": "fiche-avance-muette-3",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la fiche ouverte qui a attendu ne dit plus rien"
-   },
-   {
-    "id": "fiche-avance-muette-4",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts"
-    ],
-    "tombe": "says the failure of a sheet asked ahead once its opening waited for it",
-    "dit": "le magasin n’en parle pas au service"
-   },
-   {
-    "id": "fiche-avance-muette-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le service garde l’échec pour lui"
-   },
-   {
-    "id": "fiche-avance-muette-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le menu d’une carte crie l’échec du lien que personne n’a demandé (l’ancien code)"
-   },
-   {
-    "id": "fiche-avance-muette-7",
-    "specs": [
-     "apps/web/src/app/services/electron.service.portal-timeout.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "au PC, l’échec dit après coup reste muet"
-   },
-   {
-    "id": "fiche-avance-muette-8",
-    "specs": [
-     "apps/web/src/app/services/pwa.service.pc-no-answer.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "au téléphone, l’échec dit après coup reste muet"
-   }
-  ],
-  "formes": [
-   "apps/web/src/app/services/electron.service.portal-timeout.spec.ts",
-   "apps/web/src/app/services/electron.service.ts",
-   "apps/web/src/app/services/pwa-xtream-request.ts",
-   "apps/web/src/app/services/pwa.service.pc-no-answer.spec.ts",
-   "apps/web/src/app/services/pwa.service.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-detail-ask.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.ts",
-   "libs/services/src/lib/data.service.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

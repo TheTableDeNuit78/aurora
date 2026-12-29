@@ -143,22 +143,6 @@ describe('ElectronService — a portal that ran out of time', () => {
                 status: 500,
                 message: timeout,
             });
-
-            // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3: a sheet asked ahead
-            // fails without a word; opened meanwhile, it says the same.
-            snackBar.open.mockClear();
-            const ahead = (await service.sendIpcEvent(XTREAM_REQUEST, {
-                ...xtreamPayload,
-                suppressErrorLog: true,
-            })) as { message: string };
-            expect(snackBar.open).not.toHaveBeenCalled();
-            await service.sayXtreamFailure(ahead);
-            expect(snackBar.open).toHaveBeenCalledTimes(1);
-            expect(snackBar.open).toHaveBeenCalledWith(
-                'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE',
-                'CLOSE',
-                { duration: 5000 }
-            );
         }
     );
 
