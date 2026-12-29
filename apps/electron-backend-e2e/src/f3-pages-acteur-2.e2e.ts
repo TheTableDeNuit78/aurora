@@ -14,7 +14,6 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, join, relative } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
-import { chromium, type Browser, type Page } from '@playwright/test';
 import sharp = require('sharp');
 import {
     addXtreamPortal,
@@ -38,38 +37,31 @@ import {
 } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
-// The parts « premier-clic », « vitrine » and « cachee » of the speed locks on
-// GitHub's machines (window 3, 29 Dec 2026, C731), after « gestes »
-// (gestes.e2e.ts) and « cadre » of window 2 (cadre.e2e.ts), both in notes/: the
-// PC's own probes, tools/aurora-speed/measure-premier-clic.cjs, -vitrine.cjs and
-// -cachee.cjs, untouched, on the real app opened in turn with each side. A
-// measure played once, never committed.
+// The part « pages » of the speed locks on GitHub's machines (window 3, 29 Dec
+// 2026, C731), after « premier clic » (premier.e2e.ts, in notes/): the PC's own
+// probe, tools/aurora-speed/measure-pages.cjs, untouched, on the real app opened
+// in turn with each side: eleven screens, twice. A measure played once, never
+// committed.
 //
 // One build, three copies of the same files: C, the app; D, the same; L, the
-// same too, but each lock gets its own 40 ms from outside: in the page, through
-// the connection that also answers for TMDB, or in the second program. The
-// judge (juger.cjs) reads the locks of the three ceilings over the six machines
-// together. The file's name says the mode and the machine: « reduit », without
-// animations, or « normal » ; « voir », the first look. With
-// f3-premier-avant.json beside it, A, the app before a change the PC has already
+// same too, but its page works 40 ms for nothing at each click and at each Enter,
+// put there from outside, through the connection that also answers for TMDB. The
+// judge (juger.cjs) reads the locks of pages-ceilings-f2.json over the six
+// machines together. The file's name says the mode and the machine: « reduit »,
+// without animations, or « normal » ; « voir », the first look. With
+// f3-pages-avant.json beside it, A, the app before a change the PC has already
 // judged, takes the place of L.
 //
 // The machine has nothing of his: a made-up catalog, a made-up TMDB.
 // ---------------------------------------------------------------------------
 
 type Side = 'A' | 'C' | 'D' | 'L';
-/** « rangee »: how the row of the showcase settles, « sauts » and « posee » of the same probe as « vitrine », its wide pictures one after the other. */
-type Part = 'clic' | 'rangee' | 'vitrine' | 'cachee';
-const PARTS: Part[] = ['clic', 'rangee', 'vitrine', 'cachee'];
-const SETTLING = ['sauts', 'posee'];
 /** The files as the app before had them; null: it did not have the file. */
-const BEFORE_FILE = join(__dirname, 'f3-premier-avant.json');
+const BEFORE_FILE = join(__dirname, 'f3-pages-avant.json');
 const BEFORE = existsSync(BEFORE_FILE)
     ? (JSON.parse(readFileSync(BEFORE_FILE, 'utf8')) as {
           backend: boolean;
           files: Record<string, string | null>;
-          /** What the PC judged of this pair; the other parts are not played. */
-          parts: Part[];
           /** The titles TMDB does not know, when what the pair changed needs one. */
           unknown?: string[];
       })
@@ -78,62 +70,35 @@ const THIRD: Side = BEFORE ? 'A' : 'L';
 /** Every order once over the six machines, each then played backwards. */
 const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
 const [, MODE = 'reduit', NUMBER = '1'] =
-    /-premier-(reduit|normal|voir)-(\d)\.e2e\./.exec(basename(__filename)) ??
+    /-pages-(reduit|normal|voir|acteur)-(\d)\.e2e\./.exec(basename(__filename)) ??
     [];
 const MACHINE = Number(NUMBER);
 /** The first look: one pass of C and one of L, nothing judged ; machine 1 without animations, machine 2 with. */
 const LOOK = MODE === 'voir';
-const REDUCED = LOOK ? MACHINE === 1 : MODE === 'reduit';
+/** « Acteur 1 » : eight passes of the app alone, its work followed around that click. */
+const ACTOR = MODE === 'acteur';
+const REDUCED = LOOK ? MACHINE === 1 : MODE === 'reduit' || ACTOR;
 const ORDER = ORDERS[(MACHINE - 1) % ORDERS.length]
     .replace('L', THIRD)
     .split('') as Side[];
-/** A blank course of some parts only, when they alone have changed. */
-const PARTS_FILE = join(__dirname, 'f3-premier-parties.json');
-const PLAYED = BEFORE
-    ? BEFORE.parts
-    : existsSync(PARTS_FILE)
-      ? (JSON.parse(readFileSync(PARTS_FILE, 'utf8')) as Part[])
-      : PARTS;
-/**
- * « Sans doublons » of Films, on at Hugo's and off in a new app
- * (merge-duplicates-saved.util.ts): two thirds of what a list read again made
- * the app work out. Off, the pair the PC had judged said nothing here (run
- * 52456876354, 29 Dec 2026). On for « clic » alone, in a profile of its own: the
- * two other parts keep the one they were proved with.
- */
-const MERGED_FILMS = 'aurora-catalog-merge-duplicates-vod';
-/** The times of a pair follow each other: a turn, then a part, then the sides. */
-const PASSES: { part: Part; side: Side; turn: number }[] = [];
-for (const turn of LOOK ? [1] : [1, 2])
-    for (const part of PLAYED)
-        for (const side of LOOK
-            ? (['C', THIRD] as Side[])
-            : turn === 1
-              ? ORDER
-              : [...ORDER].reverse())
-            PASSES.push({ part, side, turn });
+/** The times of a pair follow each other: a turn, then the sides. */
+const PASSES: { side: Side; turn: number }[] = [];
+if (ACTOR)
+    for (let turn = 1; turn <= 8; turn++) PASSES.push({ side: 'C', turn });
+for (const turn of ACTOR ? [] : LOOK ? [1] : [1, 2])
+    for (const side of LOOK
+        ? (['C', THIRD] as Side[])
+        : turn === 1
+          ? ORDER
+          : [...ORDER].reverse())
+        PASSES.push({ side, turn });
 const LAST_START_MS = 33 * 60_000;
 const SLOWER_MS = 40;
 /** What a probe says that the judge reads. */
-const KEPT = [
-    'contenu',
-    'complet',
-    'vides',
-    'image',
-    'pareille',
-    'sauts',
-    'posee',
-    'ecartImages',
-    'refaites',
-    'sansImage',
-    'revenue',
-    'fini',
-];
+const KEPT = ['contenu', 'apresImage', 'complet'];
 const WEB = join(workspaceRoot, 'dist/apps/web');
-const HOME = join(workspaceRoot, 'dist/course-premier');
+const HOME = join(workspaceRoot, 'dist/course-pages');
 const SIDES = join(HOME, 'cotes');
-/** Loaded by L's second program before the app: 40 ms of work. */
-const SLOW_START = join(HOME, 'ralenti.cjs');
 /** Where the probes look for the profile (AURORA_MAIN, SPEED_WINDOW). */
 const PROFILE = join(HOME, '.aurora/profil-mesure-speed-course');
 /** What a side is made of: the page, and the backend when the pair moves it. */
@@ -150,12 +115,7 @@ const ELECTRON = join(
 );
 const TOOLS = join(workspaceRoot, 'tools/aurora-speed');
 const SCREENS = join(TOOLS, 'measure.cjs');
-const PROBES: Record<'clic' | 'rangee' | 'vitrine', string> = {
-    clic: join(TOOLS, 'measure-premier-clic.cjs'),
-    rangee: join(TOOLS, 'measure-vitrine.cjs'),
-    vitrine: join(TOOLS, 'measure-vitrine.cjs'),
-};
-const LAUNCHER_PORT = 9399;
+const PAGES = join(TOOLS, 'measure-pages.cjs');
 /** TMDB's names lead nowhere: what the fake does not answer in time fails here. */
 const NOWHERE =
     '--host-resolver-rules=MAP api.themoviedb.org 127.0.0.1:9,MAP image.tmdb.org 127.0.0.1:9';
@@ -177,28 +137,18 @@ interface Pass {
     etapes: Step[];
     vue?: object;
 }
-type Ask = (path: string, delay?: number) => Promise<unknown>;
-interface Screen {
-    cible: string;
-    contenu: string;
-}
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { demanderA, mesurer } = require(join(TOOLS, 'measure-cachee.cjs')) as {
-    demanderA: (port: number) => Ask;
-    mesurer: (
-        page: Page,
-        ask: Ask,
-        options: object
-    ) => Promise<{ erreur: string | null; etapes: Step[] }>;
-};
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { ECRANS, etapeDansLaPage } = require(
-    join(TOOLS, 'measure-pages.cjs')
-) as {
-    ECRANS: Record<string, Screen>;
-    etapeDansLaPage: (asked: object) => Promise<Step>;
-};
+/** The probe looks for « star », that no made-up title holds: one film and one show in two hundred do here. */
+const starred = (list: Buffer): Buffer =>
+    Buffer.from(
+        list
+            .toString()
+            .replace(/(Film|Série) de mesure (\d{6})/g, (whole, kind, number) =>
+                Number(number) % 200 === 0
+                    ? `${kind} star de mesure ${number}`
+                    : whole
+            )
+    );
 
 /** A provider with the catalog of chargement-serveur.cjs, and its posters. */
 async function serveCatalog(): Promise<{ origin: string; server: Server }> {
@@ -207,8 +157,16 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
         preparer: (base: string) => Record<string, Buffer>;
     };
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { repondre } = require(join(TOOLS, 'lecteur-serveur.cjs')) as {
+    const provider = require(join(TOOLS, 'lecteur-serveur.cjs')) as {
         repondre: (action: string, id?: string, extension?: string) => unknown;
+    };
+    /** Its films say 2026, the catalog 2021: TMDB's film would not be this one, and the sheet would have no actor. */
+    const repondre: typeof provider.repondre = (...asked) => {
+        const answer = provider.repondre(...asked) as {
+            info?: { releasedate?: string };
+        } | null;
+        if (answer?.info?.releasedate) answer.info.releasedate = '2021-01-01';
+        return answer;
     };
     let lists: Record<string, Buffer> = {};
     const send = (
@@ -257,6 +215,8 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
     );
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     lists = preparer(origin);
+    for (const action of ['get_vod_streams', 'get_series'])
+        lists[action] = starred(lists[action]);
     return { origin, server };
 }
 
@@ -270,22 +230,17 @@ const UNKNOWN_MS = 60;
 const isUnknown = (words: string | null): boolean =>
     !!words && !!BEFORE?.unknown?.some((title) => words.startsWith(title));
 
-/**
- * For « rangee » alone, the showcase's wide pictures come one after the other, as
- * from the real TMDB: the app before added a place to the row at each one
- * (c7298810c6). All at once, they fell in the same picture of the screen, and the
- * pair the PC had judged was seen 7 times out of 12 in each mode (runs 52457053837
- * and 52457272564, 29 Dec 2026). A fifth of the 367 ms the PC saw between the two
- * apps (1119 and 752 ms), and a bit more, between two of them; and never before the
- * page has drawn twice since the last one: it takes 2 s to open Films on these
- * machines, and waits by the clock would all end in the same picture again. The
- * other parts were proved with their pictures at once: they keep them.
- */
-const WIDE_STEP_MS = 90;
-const isWide = (url: URL): boolean =>
-    /^\/t\/p\/(?:original|w1280)\/fond-\d+\.png$/.test(url.pathname);
-/** The part being measured; none while the profiles are made ready. */
-let playing: Part | null = null;
+/** Three made-up actors, in every film; each played in twenty films of the catalog. */
+const ACTORS = ['Mara Venn', 'Ilan Dorval', 'Sofia Kerr'].map((name, at) => ({
+    character: `Rôle ${at + 1}`,
+    id: 101 + at,
+    known_for_department: 'Acting',
+    name,
+    order: at,
+    original_name: name,
+    popularity: 10 - at,
+    profile_path: `/portrait-${at}.png`,
+}));
 
 /** TMDB, made up: five titles of the words asked for, the first one exactly. */
 function tmdb(url: URL): object {
@@ -313,13 +268,45 @@ function tmdb(url: URL): object {
         vote_average: 7.1,
         vote_count: 100,
     });
+    if (url.pathname.endsWith('/search/person'))
+        return {
+            page: 1,
+            results: ACTORS.map((actor) => ({ ...actor, known_for: [] })),
+            total_pages: 1,
+            total_results: ACTORS.length,
+        };
+    const person = /\/person\/(\d+)/.exec(url.pathname);
+    if (person) {
+        const actor =
+            ACTORS.find(({ id }) => id === Number(person[1])) ?? ACTORS[0];
+        const films = Array.from({ length: 20 }, (_, at) => {
+            const number = (actor.id - 101) * 20 + at + 1;
+            const name = `Film de mesure ${String(number).padStart(6, '0')}`;
+            known.set(9_500_000 + number, name);
+            return {
+                ...title(9_500_000 + number, name),
+                character: actor.character,
+                media_type: 'movie',
+            };
+        });
+        return {
+            ...actor,
+            also_known_as: [],
+            biography: 'Un acteur inventé pour la mesure.',
+            birthday: '1980-01-01',
+            combined_credits: { cast: films, crew: [] },
+            deathday: null,
+            place_of_birth: 'Lille',
+            translations: { translations: [] },
+        };
+    }
     const asked = /\/(?:movie|tv)\/(\d+)/.exec(url.pathname);
     if (asked) {
         const id = Number(asked[1]);
         return {
             ...title(id, known.get(id) ?? `Titre ${id}`),
-            cast: [],
-            credits: { cast: [], crew: [] },
+            cast: ACTORS,
+            credits: { cast: ACTORS, crew: [] },
             crew: [],
             external_ids: {},
             genres: [{ id: 18, name: 'Drame' }],
@@ -338,160 +325,228 @@ function tmdb(url: URL): object {
 }
 
 /**
- * In L's page, before the probe: 40 ms of its own for each lock of the part (a
- * sixth of the longest one), and nothing else. The probe notes each picture of the screen in a callback it asked
- * for before ours, so it has already seen what we are about to change.
+ * In L's page, before the probe: 40 ms of work for nothing at each click and at
+ * each Enter, before the app hears of them. The probe takes its start in the page
+ * just before it clicks: each of its times holds them.
  */
-function defects({
-    part,
-    reduced,
-    ms,
-}: {
-    part: Part;
-    reduced: boolean;
-    ms: number;
-}): void {
+function defects(ms: number): void {
     const marked = window as unknown as { __defects?: boolean };
     if (marked.__defects) return;
     marked.__defects = true;
-    const HERO = '.catalog-showcase-lead .hero';
-    /** `look` at each picture from now on, until it says it is done. */
-    const follow = (look: () => boolean) => {
-        const until = performance.now() + 15_000;
-        const turn = () => {
-            if (!look() && performance.now() < until)
-                requestAnimationFrame(turn);
-        };
-        requestAnimationFrame(turn);
+    const work = () => {
+        const from = performance.now();
+        while (performance.now() - from < ms);
     };
-    const onClick = (target: string, act: () => void) =>
-        document.addEventListener(
-            'click',
-            (event) => {
-                if ((event.target as Element | null)?.closest(target)) act();
-            },
-            true
-        );
-    const TAB = '[data-test-id="bar-tab-movies"]';
-    if (part === 'clic') {
-        const CARD = 'app-grid-list mat-card';
-        /** What `rule` names stays unseen from the click until 40 ms after `there`. */
-        const hideUntil = (rule: string, there: () => boolean) => {
-            const hidden = new CSSStyleSheet();
-            hidden.replaceSync(`${rule} { visibility: hidden !important }`);
-            onClick(TAB, () => {
-                document.adoptedStyleSheets = [
-                    ...document.adoptedStyleSheets,
-                    hidden,
-                ];
-                follow(() => {
-                    if (!/\/vod(?:[/?#]|$)/.test(location.href) || !there())
-                        return false;
-                    setTimeout(() => {
-                        document.adoptedStyleSheets =
-                            document.adoptedStyleSheets.filter(
-                                (sheet) => sheet !== hidden
-                            );
-                    }, ms);
-                    return true;
-                });
-            });
-        };
-        // « contenu » and « vides »: the posters are there, unseen, for 40 ms more.
-        hideUntil(CARD, () => !!document.querySelector(CARD));
-        // « complet »: five pictures are loaded, unseen, for 40 ms more. A machine
-        // of GitHub loads them long after the first poster: the cards alone, back
-        // by then, hid nothing of it (« voir », 29 Dec 2026).
-        hideUntil(
-            `${CARD} img`,
-            () =>
-                [
-                    ...document.querySelectorAll<HTMLImageElement>(
-                        `${CARD} img`
-                    ),
-                ].filter((i) => i.complete && i.naturalWidth > 0).length >= 5
-        );
-        // « image » and « pareille »: the longest gap between two pictures of each
-        // reading again, 40 ms longer. The work is done by then, and a gap of 40 ms
-        // alone would hide under the app's own (68 ms on these machines).
-        addEventListener('aurora-content-language-changed', () => {
-            const start = performance.now();
-            let last = start;
-            let worst = 0;
-            follow(() => {
-                const now = performance.now();
-                worst = Math.max(worst, now - last);
-                if (now - start >= 1500) {
-                    while (performance.now() - last < worst + ms);
-                    return true;
-                }
-                last = now;
-                return false;
-            });
-        });
-        return;
-    }
-    if (part !== 'vitrine' && part !== 'rangee') return;
-    onClick(TAB, () => {
-        if (document.querySelector(HERO)) return;
-        const clicked = performance.now();
-        // « sauts » and « posee »: the row moves once more, 40 ms after it shows, or
-        // a sixth of the time it took when that is longer: what the PC's ceilings let
-        // pass (marge.cjs), and it takes 1.3 to 1.8 s on these machines.
-        follow(() => {
-            const row = document.querySelector(`${HERO} .hero__controls`);
-            if (!row || row.getBoundingClientRect().width <= 0) return false;
-            setTimeout(() => {
-                const now = document.querySelector<HTMLElement>(
-                    `${HERO} .hero__controls`
-                );
-                if (now) now.style.transform = 'translateX(3px)';
-            }, Math.max(ms, (performance.now() - clicked) / 6));
-            return true;
-        });
-        // « ecartImages »: the last small picture comes 40 ms after the others.
-        // Without animations nothing judges it, nor in « rangee ».
-        if (!reduced && part === 'vitrine')
-            follow(() => {
-                const pictures = [
-                    ...document.querySelectorAll(`${HERO} .hero__dot`),
-                ].map((dot) =>
-                    dot.querySelector<HTMLImageElement>('.hero__vignette img')
-                );
-                const last = pictures[pictures.length - 1];
-                if (!last || !pictures.every((p) => p?.complete && p.naturalWidth))
-                    return false;
-                const kept = ['srcset', 'src'].map(
-                    (name) => [name, last.getAttribute(name)] as const
-                );
-                for (const [name] of kept) last.removeAttribute(name);
-                setTimeout(() => {
-                    for (const [name, value] of kept)
-                        if (value !== null) last.setAttribute(name, value);
-                }, ms);
-                return true;
-            });
-    });
-    // « refaites » and « sansImage »: another big picture, half seen, before the
-    // app's own for 40 ms. The app's stays where it is: nothing of it breaks.
-    onClick(
-        'app-workspace-context-panel .category-item[data-category-id], [data-test-id="context-show-all"]',
-        () => {
-            const hero = document.querySelector(HERO);
-            if (!hero) return;
-            const copy = hero.cloneNode(true) as HTMLElement;
-            for (const [name, value] of [
-                ['position', 'absolute'],
-                ['inset', '0'],
-                ['opacity', '0.5'],
-                ['animation', 'none'],
-                ['transition', 'none'],
-            ])
-                copy.style.setProperty(name, value, 'important');
-            hero.before(copy);
-            requestAnimationFrame(() => setTimeout(() => copy.remove(), ms));
-        }
+    document.addEventListener('click', work, true);
+    document.addEventListener(
+        'keydown',
+        (event) => {
+            if (event.key === 'Enter') work();
+        },
+        true
     );
+}
+
+/**
+ * In the page, before the probe. The first click on a poster asks for the
+ * profile; the first one on an actor marks its time in it (`acteurClique`, 3 ms
+ * of work under a name no build gives) and asks for its end.
+ */
+function watchActor(): void {
+    interface Seen {
+        clic: number;
+        images: object[];
+    }
+    const own = window as unknown as {
+        __acteur?: Seen;
+        acteurPont: (what: string) => void;
+    };
+    if (own.__acteur) return;
+    const seen: Seen = { clic: 0, images: [] };
+    own.__acteur = seen;
+    new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+            const frame = entry as PerformanceEntry & {
+                renderStart: number;
+                styleAndLayoutStart: number;
+                scripts: {
+                    duration: number;
+                    forcedStyleAndLayoutDuration: number;
+                    invoker: string;
+                    sourceCharPosition: number;
+                    sourceURL: string;
+                }[];
+            };
+            seen.images.push({
+                a: frame.startTime,
+                ms: frame.duration,
+                rendu: frame.renderStart,
+                style: frame.styleAndLayoutStart,
+                faits: frame.scripts.map((script) => [
+                    Math.round(script.duration),
+                    Math.round(script.forcedStyleAndLayoutDuration),
+                    script.invoker.slice(0, 40),
+                    `${script.sourceURL.split('/').pop()}:${script.sourceCharPosition}`,
+                ]),
+            });
+        }
+    }).observe({ type: 'long-animation-frame', buffered: false });
+    let sheet = false;
+    function acteurClique(): void {
+        const from = performance.now();
+        while (performance.now() - from < 3);
+    }
+    document.addEventListener(
+        'click',
+        (event) => {
+            const target = event.target as Element;
+            if (!sheet && target.closest('app-grid-list mat-card')) {
+                sheet = true;
+                own.acteurPont('fiche');
+            } else if (sheet && !seen.clic && target.closest('.person')) {
+                seen.clic = performance.now();
+                acteurClique();
+                own.acteurPont('acteur');
+            }
+        },
+        true
+    );
+}
+
+interface ProfileNode {
+    id: number;
+    callFrame: {
+        columnNumber: number;
+        functionName: string;
+        lineNumber: number;
+        url: string;
+    };
+    children?: number[];
+}
+interface Profile {
+    nodes: ProfileNode[];
+    samples: number[];
+    startTime: number;
+    timeDeltas: number[];
+}
+interface PageSeen {
+    clic: number;
+    images: { a: number; ms: number; rendu: number; style: number; faits: unknown[] }[];
+}
+
+/** The code read in the profiles, each place once: what a line names by its number. */
+const places = new Map<string, number>();
+const codes: string[] = [];
+function codeAt(file: string, line: number, column: number): number {
+    const key = `${file}:${line}:${column}`;
+    let number = places.get(key);
+    if (number === undefined) {
+        number = places.size + 1;
+        places.set(key, number);
+        const path = join(WEB, file);
+        const text = existsSync(path)
+            ? (readFileSync(path, 'utf8').split('\n')[line] ?? '')
+            : '';
+        codes.push(
+            `CODE ${number} ${key} ${text.slice(Math.max(0, column - 24), column + 76).replace(/\s+/g, ' ')}`
+        );
+    }
+    return number;
+}
+
+/** Each stretch of work of 30 ms or more, by its time from the actor's click; a rest of 1.5 ms ends it. */
+function stretches(profile: Profile, seen: PageSeen): string[] {
+    const byId = new Map(profile.nodes.map((node) => [node.id, node]));
+    const parents = new Map<number, number>();
+    for (const node of profile.nodes)
+        for (const child of node.children ?? []) parents.set(child, node.id);
+    const nameOf = (id: number) => byId.get(id)?.callFrame.functionName ?? '';
+    const chainOf = (id: number) => {
+        const chain: number[] = [];
+        for (let at: number | undefined = id; at; at = parents.get(at))
+            chain.unshift(at);
+        return chain;
+    };
+    let clock = 0;
+    let click: number | undefined;
+    const taken = profile.samples.map((id, at) => {
+        clock += profile.timeDeltas[at] / 1000;
+        return { at: clock, id };
+    });
+    for (const [n, { at, id }] of taken.entries())
+        if (chainOf(id).some((one) => nameOf(one) === 'acteurClique')) {
+            click = taken[n - 1]?.at ?? at;
+            break;
+        }
+    if (click === undefined) return ['pas de repère du clic dans le profil'];
+    const found: { from: number; to: number; own: Map<number, number> }[] = [];
+    for (let n = 0; n + 1 < taken.length; n++) {
+        const { at, id } = taken[n];
+        if (nameOf(id) === '(idle)') continue;
+        const until = taken[n + 1].at;
+        let work = found[found.length - 1];
+        if (!work || at - work.to > 1.5) {
+            work = { from: at, own: new Map(), to: until };
+            found.push(work);
+        }
+        work.to = until;
+        work.own.set(id, (work.own.get(id) ?? 0) + until - at);
+    }
+    const said: string[] = [];
+    /** Long before the click, the sheet itself: its time, its length and its heaviest function are enough. */
+    const before: string[] = [];
+    for (const { from, own, to } of found) {
+        if (to - from < 30) continue;
+        /** What each function took, with all it called ; a function twice in a chain counts once. */
+        const total = new Map<number, number>();
+        const kinds = new Map<string, number>();
+        for (const [id, ms] of own) {
+            for (const one of chainOf(id))
+                total.set(one, (total.get(one) ?? 0) + ms);
+            const name = nameOf(id);
+            if (name.startsWith('('))
+                kinds.set(name, (kinds.get(name) ?? 0) + ms);
+        }
+        const place = (id: number) => {
+            const { callFrame } = byId.get(id) as ProfileNode;
+            const { columnNumber, functionName, lineNumber, url } = callFrame;
+            const what = functionName || '~';
+            const file = url.startsWith('file:') ? url.split('/').pop() : '';
+            return file
+                ? `${what}#${codeAt(file, lineNumber, columnNumber)}`
+                : what;
+        };
+        // From the root, the heaviest called each time, while it holds a third of the stretch.
+        const chain: string[] = [];
+        let at = profile.nodes[0].id;
+        for (;;) {
+            const next = (byId.get(at)?.children ?? [])
+                .map((id) => ({ id, ms: total.get(id) ?? 0 }))
+                .sort((a, b) => b.ms - a.ms)[0];
+            if (!next || next.ms < (to - from) / 3) break;
+            at = next.id;
+            chain.push(`${place(at)} ${Math.round(next.ms)}`);
+        }
+        const heaviest = [...own]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 4)
+            .map(([id, ms]) => `${place(id)} ${Math.round(ms)}`);
+        if (from - click < -3_000) {
+            before.push(
+                `${Math.round(from - click)}:${Math.round(to - from)}:${heaviest[0]}`
+            );
+            continue;
+        }
+        said.push(
+            `${Math.round(from - click)} pendant ${Math.round(to - from)} | ${[...kinds].map(([name, ms]) => `${name} ${Math.round(ms)}`).join(' ')} | ${chain.slice(-9).join(' > ')} | ${heaviest.join(' ; ')}`
+        );
+    }
+    for (const image of seen.images)
+        if (image.a - seen.clic >= -3_000)
+            said.push(
+            `IMAGE ${Math.round(image.a - seen.clic)} pendant ${Math.round(image.ms)}, rendu ${Math.round(image.rendu - seen.clic)}, style ${Math.round(image.style - seen.clic)} ${JSON.stringify(image.faits)}`
+        );
+    return [...said, `AVANT ${before.join(' ')}`];
 }
 
 /**
@@ -501,8 +556,12 @@ function defects({
  */
 async function joinPage(
     port: number,
-    part: Part | null
-): Promise<{ answered: () => number; close: () => void }> {
+    slowed: boolean
+): Promise<{
+    answered: () => number;
+    close: () => void;
+    worked: () => string[];
+}> {
     interface Target {
         type: string;
         url: string;
@@ -538,22 +597,35 @@ async function joinPage(
                 done(answer);
             });
         });
-    /** The page has drawn twice; a page that closes, or never draws, holds nothing back for long. */
-    const drawn = () =>
-        Promise.race([
-            ask('Runtime.evaluate', {
-                awaitPromise: true,
-                expression:
-                    'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(1))))',
-            }).catch(() => undefined),
-            pause(5000),
-        ]);
-    let wideOnes: Promise<unknown> = Promise.resolve();
+    let worked: string[] = ['jamais commencé'];
+    const follow = (what: string) => {
+        void (async () => {
+            if (what === 'fiche') {
+                worked = ['commencé, pas fini'];
+                await ask('Profiler.start', {});
+                return;
+            }
+            // the probe takes its picture some 1.3 s after the click
+            await pause(1_200);
+            const { profile } = (await ask('Profiler.stop', {})) as {
+                profile: Profile;
+            };
+            const told = (await ask('Runtime.evaluate', {
+                expression: 'JSON.stringify(window.__acteur)',
+                returnByValue: true,
+            })) as { result: { value: string } };
+            worked = stretches(profile, JSON.parse(told.result.value));
+        })().catch((error) => (worked = [String(error).slice(0, 300)]));
+    };
     socket.addEventListener('message', ({ data }) => {
         const message = JSON.parse(String(data));
         if (message.id) {
             waiting.get(message.id)?.(message.error ?? message.result);
             waiting.delete(message.id);
+            return;
+        }
+        if (message.method === 'Runtime.bindingCalled') {
+            follow(message.params.payload);
             return;
         }
         if (message.method !== 'Fetch.requestPaused') return;
@@ -578,11 +650,7 @@ async function joinPage(
                     'content-type': picture ? 'image/png' : 'application/json',
                 }).map(([name, value]) => ({ name, value })),
             });
-        if (picture && playing === 'rangee' && isWide(url))
-            wideOnes = wideOnes
-                .then(() => Promise.all([pause(WIDE_STEP_MS), drawn()]))
-                .then(answer);
-        else if (isUnknown(url.searchParams.get('query')))
+        if (isUnknown(url.searchParams.get('query')))
             setTimeout(answer, UNKNOWN_MS);
         else answer();
     });
@@ -598,8 +666,28 @@ async function joinPage(
             { urlPattern: 'https://image.tmdb.org/*' },
         ],
     });
-    if (part) {
-        const source = `(${defects})(${JSON.stringify({ ms: SLOWER_MS, part, reduced: REDUCED })})`;
+    if (ACTOR) {
+        const source = `(${watchActor})()`;
+        await ask('Runtime.enable', {});
+        await ask('Runtime.addBinding', { name: 'acteurPont' });
+        await ask('Profiler.enable', {});
+        await ask('Profiler.setSamplingInterval', { interval: 500 });
+        await ask('Page.enable', {});
+        await ask('Page.addScriptToEvaluateOnNewDocument', { source });
+        const put = await ask('Runtime.evaluate', {
+            expression: `${source}; typeof window.__acteur + typeof window.acteurPont`,
+            returnByValue: true,
+        });
+        if (
+            (put as { result?: { value?: unknown } }).result?.value !==
+            'objectfunction'
+        )
+            throw new Error(
+                `the watch is not in the page: ${JSON.stringify(put).slice(0, 200)}`
+            );
+    }
+    if (slowed) {
+        const source = `(${defects})(${SLOWER_MS})`;
         await ask('Page.enable', {});
         await ask('Page.addScriptToEvaluateOnNewDocument', { source });
         const put = await ask('Runtime.evaluate', {
@@ -614,7 +702,11 @@ async function joinPage(
                 `the defects are not in the page: ${JSON.stringify(put).slice(0, 200)}`
             );
     }
-    return { answered: () => answered, close: () => socket.close() };
+    return {
+        answered: () => answered,
+        close: () => socket.close(),
+        worked: () => worked,
+    };
 }
 
 /** Windows may still hold a file of the app that has just closed. */
@@ -687,10 +779,13 @@ function digest(side: Side): string {
     return hash.digest('hex');
 }
 
+/** What each opening of the app was doing, in their order. */
+const works: string[][] = [];
+
 /** The app opened on the profile, TMDB answered, L's defects in its page; `play` closes it. */
 async function withApp<T>(
     port: number,
-    slowed: Part | null,
+    slowed: boolean,
     play: () => Promise<T>
 ): Promise<T> {
     const app = spawn(
@@ -712,6 +807,7 @@ async function withApp<T>(
         joined = await joinPage(port, slowed);
         return await play();
     } finally {
+        if (ACTOR && joined) works.push(joined.worked());
         joined?.close();
         await Promise.race([exited, pause(15_000)]);
         if (app.exitCode === null && app.pid)
@@ -751,149 +847,10 @@ async function probe(
     const tooLong = setTimeout(() => measure.kill(), 9 * 60_000);
     const code = await new Promise((done) => measure.once('exit', done));
     clearTimeout(tooLong);
-    // Code 1 of the two probes: a step failed, said in the file; the others are there.
+    // Code 1 of measure-pages.cjs: a step failed, said in the file; the others are there.
     if (!existsSync(result) || (code !== 0 && script === SCREENS))
         throw new Error(`${basename(script)}, code ${code}: ${said.slice(-400)}`);
     return JSON.parse(readFileSync(result, 'utf8'));
-}
-
-/** « Sans doublons » put on in the open app, as its button leaves it. */
-async function mergeDuplicates(port: number): Promise<void> {
-    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-    try {
-        const page = browser
-            .contexts()[0]
-            ?.pages()
-            .find((one) => one.url().startsWith('file://'));
-        if (!page) throw new Error('« Sans doublons »: no page of the app');
-        await page.waitForLoadState('domcontentloaded');
-        const kept = await page.evaluate((name) => {
-            localStorage.setItem(name, '1');
-            return localStorage.getItem(name);
-        }, MERGED_FILMS);
-        if (kept !== '1') throw new Error('« Sans doublons » is not kept');
-    } finally {
-        // It only leaves the app: the probe that follows closes it.
-        await browser.close();
-    }
-}
-
-/** Whether the closed app left « Sans doublons » on in its profile. */
-function duplicatesMerged(): boolean {
-    return readdirSync(PROFILE, { recursive: true, withFileTypes: true }).some(
-        (entry) =>
-            entry.isFile() &&
-            basename(entry.parentPath) === 'leveldb' &&
-            readFileSync(join(entry.parentPath, entry.name)).includes(
-                MERGED_FILMS
-            )
-    );
-}
-
-async function until(
-    what: string,
-    seen: () => Promise<unknown>,
-    delay: number
-): Promise<void> {
-    const end = Date.now() + delay;
-    while (!(await seen())) {
-        if (Date.now() > end)
-            throw new Error(`never seen in ${delay / 1000} s: ${what}`);
-        await pause(50);
-    }
-}
-
-/**
- * Aurora hidden by its cross then brought back, six times: what `passage()` of
- * measure-cachee.cjs does, with its own measure, untouched. It asks for the exe
- * and the PC's hidden desktop; here the program is Electron, on the only desktop.
- */
-async function reopen(port: number, slowed: boolean): Promise<Pass> {
-    let browser: Browser | null = null;
-    for (let turn = 0; turn < 240 && !browser; turn++) {
-        browser = await chromium
-            .connectOverCDP(`http://127.0.0.1:${port}`)
-            .catch(() => null);
-        if (!browser) await pause(250);
-    }
-    if (!browser) throw new Error(`CDP ${port} never ready (60 s)`);
-    const opened = browser;
-    const ask = demanderA(LAUNCHER_PORT);
-    let launcher: ReturnType<typeof spawn> | undefined;
-    try {
-        let page: Page | undefined;
-        await until(
-            'the page of the app',
-            async () =>
-                (page = opened
-                    .contexts()[0]
-                    ?.pages()
-                    .find((one) => one.url().startsWith('file://'))),
-            60_000
-        );
-        const shown = page as unknown as Page;
-        await shown.waitForLoadState('domcontentloaded');
-        if (REDUCED) await shown.emulateMedia({ reducedMotion: 'reduce' });
-        const home = () =>
-            shown.evaluate(
-                () =>
-                    !document.querySelector('.aurora-intro') &&
-                    [
-                        ...document.querySelectorAll<HTMLImageElement>(
-                            '.rails-page img'
-                        ),
-                    ].some((image) => image.complete && image.naturalWidth > 0)
-            );
-        await until('Home', home, 60_000);
-        await pause(4000);
-        const vue = await shown.evaluate(() => ({
-            dpr: devicePixelRatio,
-            hauteur: innerHeight,
-            largeur: innerWidth,
-        }));
-        const witness = await shown.evaluate(etapeDansLaPage, {
-            ecran: 'reglages-page',
-            ...ECRANS['reglages'],
-        });
-        await shown.locator(ECRANS['accueil'].cible).first().click();
-        await until('Home, after the Settings', home, 15_000);
-        await pause(2000);
-        launcher = spawn(
-            process.execPath,
-            [
-                join(TOOLS, 'cachee-lanceur.cjs'),
-                String(LAUNCHER_PORT),
-                ELECTRON,
-                ...buildElectronLaunchArgs([
-                    ...(slowed ? ['-r', SLOW_START] : []),
-                    '--mute-audio',
-                    NOWHERE,
-                ]),
-            ],
-            {
-                cwd: workspaceRoot,
-                env: buildElectronLaunchEnvironment(PROFILE),
-                stdio: 'ignore',
-                windowsHide: true,
-            }
-        );
-        await until(
-            'the launcher',
-            () => ask('/', 1000).catch(() => null),
-            20_000
-        );
-        const { etapes } = await mesurer(shown, ask, {});
-        await shown
-            .screenshot({ path: join(SIDES, `passage-${port}-revenue.png`) })
-            .catch(() => undefined);
-        return { etapes: [{ ...witness, tour: 1 }, ...etapes], vue };
-    } finally {
-        await ask('/fin', 2000).catch(() => undefined);
-        launcher?.kill();
-        // Browser.close quits for real, a hidden window too.
-        const cdp = await opened.newBrowserCDPSession().catch(() => null);
-        await cdp?.send('Browser.close').catch(() => undefined);
-    }
 }
 
 // The numbers as grey squares: GitHub gives a picture back as a JPEG, where a
@@ -963,15 +920,16 @@ async function drawSheet(
         .toFile(path);
 }
 
-test(`@electron @aurora « premier clic », « vitrine » et « cachée », la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}, ${MODE} (la 3, une mesure)`, async () => {
+test(`@electron @aurora « pages », la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}, ${MODE} (la 3, une mesure)`, async () => {
     test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
     const lines = [
-        `PREMIER ${JSON.stringify({ machine: MACHINE, mode: REDUCED ? 'reduit' : 'normal', paire: !!BEFORE, parties: PLAYED, passes: PASSES.length, voir: LOOK })}`,
+        `PAGES ${JSON.stringify({ machine: MACHINE, mode: REDUCED ? 'reduit' : 'normal', paire: !!BEFORE, passes: PASSES.length, voir: LOOK })}`,
     ];
     const missed: string[] = [];
     const errors: string[] = [];
+    const followed: string[] = [];
     const note = (what: string) => lines.push(`${seconds()} s : ${what}`);
     /** Which pass a picture is of, by its port. */
     const passes = new Map<number, { name: string; side: Side }>();
@@ -979,10 +937,6 @@ test(`@electron @aurora « premier clic », « vitrine » et « cachée », la m
     rmSync(HOME, { force: true, recursive: true });
     mkdirSync(PROFILE, { recursive: true });
     mkdirSync(SIDES, { recursive: true });
-    writeFileSync(
-        SLOW_START,
-        `const t = performance.now(); while (performance.now() - t < ${SLOWER_MS});\n`
-    );
     const { origin, server } = await serveCatalog();
     const kept = (name: string) => join(HOME, `profil-${name}`);
     const copy = (from: string, to: string) => {
@@ -1072,7 +1026,7 @@ test(`@electron @aurora « premier clic », « vitrine » et « cachée », la m
             side: Side,
             from: string,
             act: (port: number) => Promise<Pass>,
-            slowed: Part | null = null
+            slowed = false
         ) => {
             copy(from, PROFILE);
             await place(side, true);
@@ -1088,61 +1042,40 @@ test(`@electron @aurora « premier clic », « vitrine » et « cachée », la m
         copy(PROFILE, kept('importe'));
         await play('C', kept('importe'), (at) => probe(SCREENS, at));
         copy(PROFILE, kept('pret'));
-        const sides: Side[] = LOOK ? ['C', THIRD] : ['C', 'D', THIRD];
+        const sides: Side[] = ACTOR
+            ? ['C']
+            : LOOK
+              ? ['C', THIRD]
+              : ['C', 'D', THIRD];
         for (const side of sides) {
             await play(side, kept('pret'), (at) => probe(SCREENS, at, true));
             copy(PROFILE, kept(side));
         }
         note(`${sides.length} profils prêts`);
-        const merged = (side: Side) => `${side}-doublons`;
-        if (PLAYED.includes('clic')) {
-            for (const side of sides) {
-                await play(side, kept(side), async (at) => {
-                    await mergeDuplicates(at);
-                    return probe(SCREENS, at, true);
-                });
-                if (!duplicatesMerged())
-                    throw new Error(`« Sans doublons » is not in ${side}'s`);
-                copy(PROFILE, kept(merged(side)));
-            }
-            note(`${sides.length} profils « Sans doublons »`);
-        }
 
-        for (const { part, side, turn } of PASSES) {
-            const name = `${side}${turn} ${part}`;
+        for (const { side, turn } of PASSES) {
+            const name = `${side}${turn}`;
             if (Date.now() - started > LAST_START_MS) {
                 missed.push(`${name} : plus le temps`);
                 continue;
             }
             passes.set(port + 1, { name, side });
-            playing = part;
             try {
                 const { etapes, vue } = await play(
                     side,
-                    kept(part === 'clic' ? merged(side) : side),
-                    (at) =>
-                        part === 'cachee'
-                            ? reopen(at, side === 'L')
-                            : probe(PROBES[part], at),
-                    side === 'L' ? part : null
+                    kept(side),
+                    (at) => probe(PAGES, at),
+                    side === 'L'
                 );
                 if (!seen && vue) {
                     seen = true;
                     lines.push(`VUE ${JSON.stringify(vue)}`);
                 }
-                // « rangee » is one step of the showcase's probe, and two of its
-                // measures; « vitrine » says all the rest, never these two.
-                const row = part === 'rangee';
                 const key = (step: Step) =>
-                    `${row ? 'vitrine' : part} ${step.ecran} ${step.tour ?? 1}`;
+                    `${step.ecran} ${step.tour ?? 1}`;
                 const told = (step: Step) => {
                     const measures: Record<string, number | null> = {};
                     for (const measure of KEPT) {
-                        if (
-                            (row || part === 'vitrine') &&
-                            SETTLING.includes(measure) !== row
-                        )
-                            continue;
                         const value = step[measure];
                         if (typeof value === 'number')
                             measures[measure] = Math.round(value * 10) / 10;
@@ -1150,17 +1083,12 @@ test(`@electron @aurora « premier clic », « vitrine » et « cachée », la m
                     }
                     return [key(step), measures];
                 };
-                const said = etapes.filter(
-                    ({ ecran }) => !row || ecran === 'vitrine-depart'
-                );
                 lines.push(
-                    `PASSE ${JSON.stringify({ cote: side, etapes: said.map(told), fin: seconds(), partie: part, tour: turn })}`
+                    `PASSE ${JSON.stringify({ cote: side, etapes: etapes.filter(({ ecran, tour }) => !ACTOR || (tour === 1 && /^(films|fiche|acteur)$/.test(ecran))).map(told), fin: seconds(), tour: turn })}`
                 );
-                // Where the row was each time it moved: what « sauts » counts.
-                if (row && turn === 1)
-                    lines.push(
-                        `RANGÉE ${side} ${JSON.stringify(said.map(({ places }) => places))}`
-                    );
+                if (ACTOR)
+                    for (const line of works[works.length - 1])
+                        followed.push(`${name} ${line}`);
                 for (const step of etapes)
                     if (step.erreur)
                         errors.push(
@@ -1183,6 +1111,7 @@ test(`@electron @aurora « premier clic », « vitrine » et « cachée », la m
         const numbers = test.info().outputPath('sonde-mesures.png');
         // Every fault said once, then as many as the picture holds.
         const once = [
+            ...codes,
             ...new Map(
                 errors.map((line) => [line.replace(/^FAUTE \S+ /, ''), line])
             ).values(),
@@ -1195,6 +1124,16 @@ test(`@electron @aurora « premier clic », « vitrine » et « cachée », la m
                 if (left === 0) throw error;
             }
         }
+        for (let left = followed.length; left > 0; left--)
+            try {
+                await draw(test.info().outputPath('sonde-travail.png'), [
+                    `TRAVAIL ${left} sur ${followed.length}`,
+                    ...followed.slice(0, left),
+                ]);
+                break;
+            } catch (error) {
+                if (left === 1) throw error;
+            }
         // C's pictures first, then the third side's; what stopped, before all.
         const pictures = readdirSync(SIDES)
             .map((file) => /^passage-(\d+)-(.+)\.png$/.exec(file))
@@ -1211,7 +1150,7 @@ test(`@electron @aurora « premier clic », « vitrine » et « cachée », la m
             })
             .sort((a, b) => a.rank - b.rank);
         await drawSheet(
-            test.info().outputPath('premier-planche.png'),
+            test.info().outputPath('pages-planche.png'),
             pictures
         );
         server.closeAllConnections();
