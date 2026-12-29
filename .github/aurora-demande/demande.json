@@ -1,0 +1,26 @@
+{
+ "source": "d31c0e8e3ecbbb6d9c4aba209758b97f47a99e19",
+ "lots": [
+  "commit",
+  "measure-gestes.test.cjs",
+  "run-speed-locks.test.cjs",
+  "calme.test.cjs",
+  "check-speed-locks.test.mjs",
+  "settings-hosted-server.component.spec.ts"
+ ],
+ "base": "ca0ad7fa02a538b21159c231752c26dabbafb73f",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
+   "tools/aurora-speed/calme.test.cjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}
