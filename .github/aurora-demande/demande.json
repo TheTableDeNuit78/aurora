@@ -1,72 +1,124 @@
 {
- "source": "032724adaf4aacf3320ab4b7ff6db8b55d55e955",
+ "source": "698232fe693ffcc625c8da3c91d59aa7f63f8a42",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "portal-detail-shell.bar-mark.spec.ts",
+  "photos.json"
  ],
- "base": "fff7205b647968eb4f4e639e7572e75f1aaac610",
+ "base": "a97e1241337f3ee348041ea31f86aa399e2c6d4c",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-normal-1.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "machine": 1,
    "images": [
-    "sonde-mesures.png",
-    "gestes-fiche-planche.png"
-   ]
+    "fiche-film-carres-1.png",
+    "fiche-film-carres-2.png",
+    "fiche-film-carres-3.png",
+    "fiche-film-carres-4.png",
+    "fiche-film-carres-5.png",
+    "fiche-film-carres-6.png"
+   ],
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-normal-2.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "machine": 2,
    "images": [
-    "sonde-mesures.png",
-    "gestes-fiche-planche.png"
-   ]
+    "fiche-serie-carres-1.png",
+    "fiche-serie-carres-2.png",
+    "fiche-serie-carres-3.png",
+    "fiche-serie-carres-4.png",
+    "fiche-serie-carres-5.png",
+    "fiche-serie-carres-6.png"
+   ],
+   "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-normal-3.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "machine": 3,
    "images": [
-    "sonde-mesures.png",
-    "gestes-fiche-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-normal-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "gestes-fiche-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-normal-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png",
-    "gestes-fiche-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-normal-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png",
-    "gestes-fiche-planche.png"
-   ]
+    "bilan-carres-1.png",
+    "films-carres-1.png",
+    "films-carres-2.png",
+    "films-carres-3.png",
+    "films-carres-4.png",
+    "films-carres-5.png",
+    "series-carres-1.png",
+    "series-carres-2.png",
+    "series-carres-3.png",
+    "series-carres-4.png",
+    "series-carres-5.png",
+    "direct-carres-1.png",
+    "direct-carres-2.png",
+    "direct-carres-3.png",
+    "direct-carres-4.png",
+    "direct-carres-5.png",
+    "favoris-du-compte-carres-1.png",
+    "favoris-du-compte-carres-2.png",
+    "favoris-du-compte-carres-3.png",
+    "favoris-du-compte-carres-4.png",
+    "favoris-du-compte-carres-5.png",
+    "historique-du-compte-carres-1.png",
+    "historique-du-compte-carres-2.png",
+    "historique-du-compte-carres-3.png",
+    "historique-du-compte-carres-4.png",
+    "historique-du-compte-carres-5.png",
+    "telechargements-du-compte-carres-1.png",
+    "telechargements-du-compte-carres-2.png",
+    "telechargements-du-compte-carres-3.png",
+    "telechargements-du-compte-carres-4.png",
+    "telechargements-du-compte-carres-5.png",
+    "accueil-carres-1.png",
+    "accueil-carres-2.png",
+    "accueil-carres-3.png",
+    "accueil-carres-4.png",
+    "accueil-carres-5.png",
+    "comptes-carres-1.png",
+    "comptes-carres-2.png",
+    "comptes-carres-3.png",
+    "comptes-carres-4.png",
+    "comptes-carres-5.png",
+    "favoris-carres-1.png",
+    "favoris-carres-2.png",
+    "favoris-carres-3.png",
+    "favoris-carres-4.png",
+    "favoris-carres-5.png",
+    "historique-carres-1.png",
+    "historique-carres-2.png",
+    "historique-carres-3.png",
+    "historique-carres-4.png",
+    "historique-carres-5.png",
+    "telechargements-carres-1.png",
+    "telechargements-carres-2.png",
+    "telechargements-carres-3.png",
+    "telechargements-carres-4.png",
+    "telechargements-carres-5.png",
+    "reglages-carres-1.png",
+    "reglages-carres-2.png",
+    "reglages-carres-3.png",
+    "reglages-carres-4.png",
+    "reglages-carres-5.png",
+    "reglages-apparence-carres-1.png",
+    "reglages-apparence-carres-2.png",
+    "reglages-apparence-carres-3.png",
+    "reglages-apparence-carres-4.png",
+    "reglages-apparence-carres-5.png",
+    "film-categorie-carres-1.png",
+    "film-categorie-carres-2.png",
+    "film-categorie-carres-3.png",
+    "film-categorie-carres-4.png",
+    "film-categorie-carres-5.png",
+    "serie-categorie-carres-1.png",
+    "serie-categorie-carres-2.png",
+    "serie-categorie-carres-3.png",
+    "serie-categorie-carres-4.png",
+    "serie-categorie-carres-5.png"
+   ],
+   "machine": 3
   }
  ],
  "fausses": [],
@@ -75,6 +127,8 @@
    "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/web-e2e/src/aurora-captures.e2e.ts"
+  ]
  }
 }
