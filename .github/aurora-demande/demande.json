@@ -1,5 +1,5 @@
 {
- "source": "f344e0b7bba4c7243c76842a609b964b6c10c06d",
+ "source": "6e8c0a5ed403c2d47eb080081e919d0ba5a82a50",
  "lots": [
   "commit",
   "petits.json",
@@ -9,7 +9,7 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
@@ -18,7 +18,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
@@ -27,7 +27,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
@@ -36,7 +36,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
@@ -45,7 +45,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
@@ -54,7 +54,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
@@ -63,7 +63,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-7.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 7,
@@ -72,7 +72,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-8.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 8,
@@ -81,7 +81,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-9.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 9,
@@ -90,7 +90,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-10.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 10,
@@ -99,7 +99,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-11.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 11,
@@ -108,7 +108,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-12.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 12,
