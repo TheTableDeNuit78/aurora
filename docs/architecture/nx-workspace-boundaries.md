@@ -348,7 +348,9 @@ and `@iptvnator/shared/host-health/network-family-autoselection`, it reads 59 of
 our files there instead of 205.
 `@iptvnator/workspace/shell/util/settings-search` exists for the opposite
 reason: the main `workspace-shell-util` barrel is imported eagerly, and the
-settings search index must stay in the lazy settings and shell chunks.
+settings search index must stay in the lazy settings chunks. The shell, which
+the Home page loads, reads `@iptvnator/workspace/shell/util/settings-reveal`
+instead: it opens a row without the list of every row and its words.
 `@iptvnator/workspace/shell/util/settings-context` keeps
 `SettingsContextService`, which only the lazy settings page and settings
 context panel use, out of that barrel for the same reason, and

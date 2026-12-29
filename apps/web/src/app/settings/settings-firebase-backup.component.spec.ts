@@ -78,7 +78,7 @@ describe('SettingsFirebaseBackupComponent', () => {
      */
     const card = (): HTMLElement => {
         const found = el().querySelector<HTMLElement>(
-            '.firebase-backup__card[data-setting-id="firebase-backup"]'
+            '.firebase-backup__card[data-setting-id="firebase-backup-pc"]'
         );
         if (found === null) throw new Error('no Firebase card');
         return found;

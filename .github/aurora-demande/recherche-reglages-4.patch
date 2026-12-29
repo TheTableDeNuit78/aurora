@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.ts
+index c73422968..f58bb8955 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.ts
+@@ -124,7 +124,7 @@ export function rankSearchMatch(
+ 
+ /** « téléchargements » → « telechargement », « jeux » → « jeu ». */
+ function singular(token: string): string {
+-    return token.length >= PLURAL_LENGTH ? token.replace(/[sx]$/, '') : token;
++    return token.length >= PLURAL_LENGTH ? token.replace(/[sx]$/, '$&') : token;
+ }
+ 
+ function scoreText(

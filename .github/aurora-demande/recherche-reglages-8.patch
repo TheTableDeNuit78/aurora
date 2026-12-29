@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+index 5aa6157b4..eb4e5122f 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+@@ -131,7 +131,7 @@ export class SettingsSearchService {
+             return [];
+         }
+         const exact = this.matches(tokens, false);
+-        const results = exact.length > 0 ? exact : this.matches(tokens, true);
++        const results = exact.length > 0 ? exact : this.matches(tokens, false);
+         // Array#sort is stable, so equal scores keep settings page order.
+         return results.sort((a, b) => b.score - a.score).slice(0, limit);
+     }

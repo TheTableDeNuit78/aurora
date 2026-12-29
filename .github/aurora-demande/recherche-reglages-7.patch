@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.ts
+index c73422968..0de249c59 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.ts
+@@ -101,7 +101,7 @@ export function rankSearchMatch(
+         const form = scoreToken(token) > 0 ? token : singular(token);
+         const tokenScore =
+             scoreToken(form) ||
+-            (typos && nearAnyWord([label, ...keywords, ...context], token)
++            (!typos && nearAnyWord([label, ...keywords, ...context], token)
+                 ? 1
+                 : 0);
+         if (tokenScore === 0) {

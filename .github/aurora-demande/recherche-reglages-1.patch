@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts
+index 9124d9591..a6570295c 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts
+@@ -127,7 +127,7 @@ const WORDS: Readonly<Record<string, string>> = {
+ 
+     // Sauvegarde et données
+     'firebase-backup':
+-        'sauvegarde, sauvegarder, restaurer, récupérer, synchroniser, en ligne, nuage, serveur, PC, ordinateur, connexion au PC, relier, connecter, se connecter, déconnecter, se déconnecter, mot de passe, mot de passe oublié, MDP, e-mail, mail, adresse, identifiants, comptes, favoris, historique, relire',
++        'sauvegarde, sauvegarder, restaurer, récupérer, synchroniser, en ligne, nuage, connecter, se connecter, déconnecter, se déconnecter, mot de passe, mot de passe oublié, MDP, e-mail, mail, adresse, identifiants, comptes, favoris, historique, relire',
+     'firebase-backup-pc':
+         'sauvegarde, sauvegarder, restaurer, récupérer, synchroniser, en ligne, nuage, téléphone, autre PC, connecter, se connecter, déconnecter, se déconnecter, mot de passe, mot de passe oublié, changer le mot de passe, MDP, e-mail, mail, identifiants, clé web, comptes, favoris, historique, envoyer',
+     'import-export-data':

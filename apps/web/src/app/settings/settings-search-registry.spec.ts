@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { SETTINGS_SEARCH_ENTRIES } from '@iptvnator/workspace/shell/util/settings-search';
+import {
+    frenchSettingWords,
+    SETTINGS_SEARCH_ENTRIES,
+} from '@iptvnator/workspace/shell/util/settings-search';
 
 /**
  * The settings search index is hand-maintained next to templates whose
@@ -18,10 +21,11 @@ interface TemplateRow {
 }
 
 /**
- * A row's description: its key, or `phone() ? (its phone's) : (its key)`.
+ * A row's description: its key, or `phone() ? (its phone's) : (its key)`;
+ * on the phone app's page, the line under its name.
  */
 const DESCRIPTION =
-    /<p[^>]*>\s*\{\{\s*(?:phone\(\)\s*\?\s*\(\s*'(SETTINGS\.[A-Z0-9_.]+)'\s*\|\s*translate\s*\)\s*:\s*\(\s*)?'(SETTINGS\.[A-Z0-9_.]+)'/;
+    /<(?:p|span class="sync-block__sub")[^>]*>\s*\{\{\s*(?:phone\(\)\s*\?\s*\(\s*'(SETTINGS\.[A-Z0-9_.]+)'\s*\|\s*translate\s*\)\s*:\s*\(\s*)?'(SETTINGS\.[A-Z0-9_.]+)'/;
 
 // The web jest config runs as ESM, so there is no `__dirname` here.
 const SETTINGS_DIR = resolve(process.cwd(), 'apps/web/src/app/settings');
@@ -37,7 +41,7 @@ const EN = JSON.parse(
 function readTemplateRows(): TemplateRow[] {
     const rows: TemplateRow[] = [];
     const files = readdirSync(SETTINGS_DIR).filter((file) =>
-        /^settings-(?:.+-section|hosted-server|firebase-phone)\.component\.html$/.test(
+        /^settings-(?:.+-section|hosted-server|firebase-(?:phone|backup))\.component\.html$/.test(
             file
         )
     );
@@ -191,6 +195,16 @@ describe('settings search registry', () => {
         });
 
         expect(mismatches).toEqual([]);
+    });
+
+    // Hugo, 29 Dec 2026 (#3214): « voir si d'autre reglage n'arrive pas a
+    // trouve en ecritvant certain mot ».
+    it('gives every row the French words people type for it', () => {
+        expect(
+            SETTINGS_SEARCH_ENTRIES.map(({ id }) => id).filter(
+                (id) => frenchSettingWords(id).length === 0
+            )
+        ).toEqual([]);
     });
 
     // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse to click with.

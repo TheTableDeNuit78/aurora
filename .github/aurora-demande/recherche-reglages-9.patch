@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+index 5aa6157b4..cdfe208c2 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+@@ -42,7 +42,7 @@ export class SettingsSearchService {
+     readonly pendingReveal = this.revealer.pending;
+ 
+     constructor() {
+-        this.revealer.searchWith((query) => this.search(query, 1)[0]?.entry);
++        this.revealer.searchWith(() => undefined);
+     }
+ 
+     capabilities(): SettingsSearchCapabilities {

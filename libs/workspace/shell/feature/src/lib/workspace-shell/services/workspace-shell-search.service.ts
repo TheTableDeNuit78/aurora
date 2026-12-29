@@ -11,7 +11,7 @@ import {
     WorkspacePortalContext,
     WorkspaceSearchCapability,
 } from '@iptvnator/workspace/shell/util';
-import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
+import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
 import {
     SEARCH_LOADED_ONLY_STATUS,
     SEARCH_PLAYLIST_PLACEHOLDER,
@@ -64,7 +64,7 @@ export class WorkspaceShellSearchService {
     private readonly translate = inject(TranslateService);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
     private readonly searchSync = inject(WorkspaceShellSearchSyncService);
-    private readonly settingsSearch = inject(SettingsSearchService);
+    private readonly settingsReveal = inject(SettingsRevealService);
 
     private readonly languageTick = injectTranslationTick();
 
@@ -362,10 +362,7 @@ export class WorkspaceShellSearchService {
         // start its own navigation, superseding the reveal navigation (the
         // reveal also cancels a keystroke still waiting for its debounce).
         if (this.routeState.currentRoute().kind === 'settings') {
-            const [bestMatch] = this.settingsSearch.search(trimmedValue, 1);
-            if (bestMatch) {
-                this.settingsSearch.reveal(bestMatch.entry);
-            } else {
+            if (!this.settingsReveal.revealBest(trimmedValue)) {
                 this.searchSync.applySearchQuery(trimmedValue);
             }
             return;
