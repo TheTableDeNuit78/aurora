@@ -9,7 +9,7 @@ import {
     parseWorkspaceShellRoute,
     WorkspacePortalContext,
 } from '@iptvnator/workspace/shell/util';
-import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
+import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './workspace-shell-search-sync.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
@@ -100,7 +100,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
                         applySearchQuery,
                     },
                 },
-                { provide: SettingsSearchService, useValue: {} },
+                { provide: SettingsRevealService, useValue: {} },
             ],
         });
         service = TestBed.inject(WorkspaceShellSearchService);

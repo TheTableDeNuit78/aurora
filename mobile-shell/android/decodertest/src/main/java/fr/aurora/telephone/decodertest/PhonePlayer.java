@@ -15,6 +15,7 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
 import androidx.media3.common.util.TimestampAdjuster;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
@@ -74,7 +75,9 @@ final class PhonePlayer {
      */
     static ExoPlayer film(Context context, long keptMs, boolean channel, MediaCodecSelector decoders, FilmWeight weight) {
         OneAsking asking = new OneAsking(context, keptMs, channel, weight);
-        return create(context, asking, PATIENCE_MS, asking, asking, decoders);
+        ExoPlayer player = create(context, asking, PATIENCE_MS, asking, asking, decoders);
+        player.addListener(asking);
+        return player;
     }
 
     private static ExoPlayer create(
@@ -132,9 +135,17 @@ final class PhonePlayer {
      *
      * Cut by the phone itself, which leaves its Wi-Fi, the place is still ours, and the account would say « full » of
      * ourselves for minutes: the film asks for its rest by itself, and plays what it holds meanwhile.
+     *
+     * To open, a film is asked for up to four times in a row: its start, where its places are told, its start again for
+     * its sound, then the second he had reached. A slow provider drops one of them (Titanium, 29 Dec 2026): it has sent
+     * some of the film just now, so the place is ours, and that one is asked for again, as on the PC, where Chromium does
+     * so by itself.
      */
     private static final class OneAsking extends DefaultLoadErrorHandlingPolicy
-        implements ResolvingDataSource.Resolver, TransferListener {
+        implements ResolvingDataSource.Resolver, TransferListener, Player.Listener {
+        /** At once, then 1, 2, 3 and 4 s later: ten in all, and the page gives a film twenty to open again (CUT_RESTART_OPENING_MS). */
+        private static final int OPENING_RETRIES = 5;
+        private static final long NEVER = Long.MIN_VALUE / 2;
         private final ConnectivityManager networks;
         private final long keptMs;
         private final boolean channel;
@@ -142,9 +153,13 @@ final class PhonePlayer {
         /** The network its connection was opened on; null: there was none. */
         private volatile Network openedOn;
         /** When the provider last sent something of the film. */
-        private volatile long heardAt = Long.MIN_VALUE / 2;
+        private volatile long heardAt = NEVER;
         /** The phone cut it, and nothing came since: each try that fails is still that cut. */
         private volatile boolean cutByPhone;
+        /** It had enough to play, once: from then on, a cut is a cut. */
+        private volatile boolean opened;
+        /** Dropped by its provider before that. */
+        private volatile boolean droppedOpening;
 
         OneAsking(Context context, long keptMs, boolean channel, FilmWeight weight) {
             networks = context.getApplicationContext().getSystemService(ConnectivityManager.class);
@@ -165,7 +180,27 @@ final class PhonePlayer {
             // A whole file says nothing of its track (ProgressiveMediaPeriod.onLoadError); a piece says which.
             boolean whole = error.mediaLoadData.dataType == C.DATA_TYPE_MEDIA && error.mediaLoadData.trackFormat == null;
             // Cut, a channel only starts again at its present, and in a tunnel nothing is asked: the page sees to it (4.24).
-            return whole && (channel || !isStillOurs(error.exception)) ? C.TIME_UNSET : super.getRetryDelayMsFor(error);
+            boolean leftToPage = whole && (channel || !isStillOurs(error.exception) && !isOpening(error.exception));
+            return leftToPage ? C.TIME_UNSET : super.getRetryDelayMsFor(error);
+        }
+
+        @Override
+        public int getMinimumLoadableRetryCount(int dataType) {
+            return droppedOpening && !opened ? OPENING_RETRIES : super.getMinimumLoadableRetryCount(dataType);
+        }
+
+        private boolean isOpening(Throwable error) {
+            // Nothing came of it yet: the account may be somebody else's.
+            if (opened || heardAt == NEVER) return false;
+            // The provider refuses it, or stays silent: the page says both.
+            if (causeOf(error, HttpDataSource.InvalidResponseCodeException.class) != null || isSilence(error)) return false;
+            droppedOpening = true;
+            return true;
+        }
+
+        @Override
+        public void onPlaybackStateChanged(int state) {
+            if (state == Player.STATE_READY) opened = true;
         }
 
         private boolean isStillOurs(Throwable error) {
@@ -191,8 +226,12 @@ final class PhonePlayer {
                 if (words != null && words.contains("ERR_CONNECTION_ABORTED")) return true;
             }
             // Silent on a network the phone has left, which may stay there a while.
+            return isSilence(error) && !now.equals(before);
+        }
+
+        private static boolean isSilence(Throwable error) {
             HttpDataSource.HttpDataSourceException silent = causeOf(error, HttpDataSource.HttpDataSourceException.class);
-            return silent != null && silent.reason == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT && !now.equals(before);
+            return silent != null && silent.reason == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT;
         }
 
         private static <T extends Throwable> T causeOf(Throwable error, Class<T> kind) {

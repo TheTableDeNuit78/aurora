@@ -185,6 +185,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['backup-page'],
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
+    // The PC's own card, which sends the backup the phone app reads.
+    {
+        id: 'firebase-backup-pc',
+        section: 'backup',
+        labelKey: 'SETTINGS.FIREBASE_BACKUP.TITLE',
+        descriptionKey: 'SETTINGS.FIREBASE_BACKUP.DESCRIPTION',
+        requires: ['desktop'],
+        keywords: ['firebase', 'backup', 'cloud', 'sync', 'password'],
+    },
     ...PHONE_SETTINGS_SEARCH_ENTRIES,
     // The PC shares its library and never joins another server (C572 A): its
     // row is its own server; the phone’s is the address and the code.

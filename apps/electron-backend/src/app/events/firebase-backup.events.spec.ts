@@ -25,7 +25,6 @@ import {
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
     FIREBASE_BACKUP_EXPORT_CONNECTION,
-    FIREBASE_BACKUP_FORGOT_PASSWORD,
     FIREBASE_BACKUP_IMPORT_CONNECTION,
     FIREBASE_BACKUP_READ_SETTINGS,
     FIREBASE_BACKUP_SEND_NOW,
@@ -358,7 +357,7 @@ describe('firebase-backup.events', () => {
         rmSync(mockDataRoot, { recursive: true, force: true });
     });
 
-    it('registers its eleven commands once, even when asked twice', () => {
+    it('registers its ten commands once, even when asked twice', () => {
         events.registerFirebaseBackupEvents();
         expect(mockHandleCalls.sort()).toEqual(
             [
@@ -373,8 +372,6 @@ describe('firebase-backup.events', () => {
                 FIREBASE_BACKUP_STATUS,
                 // 3R-FIREBASE-CHANGER-MDP: « Changer le mot de passe ».
                 FIREBASE_BACKUP_CHANGE_PASSWORD,
-                // « Mot de passe oublié ? » (Hugo #3210): Firebase's e-mail.
-                FIREBASE_BACKUP_FORGOT_PASSWORD,
                 // 3R-SAUVEGARDE-FICHIER-FIREBASE: the connection in the file.
                 FIREBASE_BACKUP_EXPORT_CONNECTION,
                 FIREBASE_BACKUP_IMPORT_CONNECTION,
@@ -433,24 +430,6 @@ describe('firebase-backup.events', () => {
             }
         );
         expect(weak).toMatchObject({ ok: false, error: 'weak-password' });
-    });
-
-    // The whole way (e-mail, new password, everything sealed again):
-    // `backup-service.password.spec.ts`, « Mot de passe oublié ? ».
-    it('« Mot de passe oublié ? » is wired: no backup, no e-mail; connected, one e-mail to its address', async () => {
-        const none = await invoke<FirebaseBackupAnswer>(
-            FIREBASE_BACKUP_FORGOT_PASSWORD
-        );
-        expect(none).toMatchObject({ ok: false, error: 'not-configured' });
-        await signIn(true);
-        await waitForState('ready');
-        const sent = await invoke<FirebaseBackupAnswer>(
-            FIREBASE_BACKUP_FORGOT_PASSWORD
-        );
-        expect(sent).toMatchObject({ ok: true, error: null });
-        expect(
-            fake.requests.filter((r) => r.path.includes('accounts:sendOobCode'))
-        ).toHaveLength(1);
     });
 
     it('« Changer le mot de passe » on a connected backup: a refused demand asks nothing of Firebase accounts', async () => {

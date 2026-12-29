@@ -77,7 +77,7 @@
                  wrap under the whole left column, still inside the card. -->
             <div
                 class="setting-item firebase-backup__card"
-                data-setting-id="firebase-backup"
+                data-setting-id="firebase-backup-pc"
             >
                 <div class="firebase-backup__head" data-test="card-head">
                     <div class="setting-item__meta firebase-backup__meta">
@@ -203,7 +203,7 @@
                                     class="inline-actions__button settings-primary-button"
                                     data-test="change-password"
                                     [disabled]="busy() || askingSignOut()"
-                                    (click)="askPassword('change')"
+                                    (click)="askChangePassword()"
                                 >
                                     {{
                                         'SETTINGS.FIREBASE_BACKUP.CHANGE_PASSWORD'
@@ -234,29 +234,17 @@
 
                 <!-- « Changer le mot de passe »: closed, the box and its
                      passwords are gone (reopened: empty). -->
-                @if (passwordBox() === 'change') {
+                @if (changingPassword()) {
                     <app-settings-firebase-password
                         [busy]="busy()"
                         (submitted)="changePassword($event)"
                         (refused)="error.set($event)"
-                        (cancelled)="closePasswordBox()"
-                        (forgotten)="askPassword('forgotten')"
-                    />
-                }
-                <!-- « Mot de passe oublié ? »: it takes the place of the box
-                     above, and of the sign-in fields below. -->
-                @if (passwordBox() === 'forgotten' && status(); as set) {
-                    <app-settings-firebase-forgotten
-                        [status]="set"
-                        [busy]="busy()"
-                        (step)="forgottenStep($event)"
-                        (refused)="error.set($event)"
-                        (cancelled)="closePasswordBox()"
+                        (cancelled)="cancelChangePassword()"
                     />
                 }
             </div>
 
-            @if (showFields() && passwordBox() !== 'forgotten') {
+            @if (showFields()) {
                 <div class="setting-item__sub firebase-backup__fields">
                     <mat-form-field
                         appearance="outline"
@@ -363,23 +351,6 @@
                                     | translate
                             }}
                         </button>
-                        <!-- Only where the backup is set: without its key,
-                             a new password would open nothing. -->
-                        @if (canChangePassword()) {
-                            <button
-                                mat-button
-                                type="button"
-                                class="inline-actions__button"
-                                data-test="forgot-password"
-                                [disabled]="busy() || askingSignOut()"
-                                (click)="askPassword('forgotten')"
-                            >
-                                {{
-                                    'SETTINGS.FIREBASE_BACKUP.FORGOT_PASSWORD'
-                                        | translate
-                                }}
-                            </button>
-                        }
                     </div>
                 </div>
             }

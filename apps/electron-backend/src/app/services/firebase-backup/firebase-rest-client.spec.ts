@@ -78,29 +78,6 @@ function answering(
     return { fetch: stub, urls };
 }
 
-/** A `fetch` that keeps each request as it goes out, and answers `body`. */
-function recording(body: unknown): {
-    readonly fetch: typeof fetch;
-    readonly sent: unknown[];
-} {
-    const sent: unknown[] = [];
-    const stub = async (
-        input: unknown,
-        init: RequestInit = {}
-    ): Promise<Response> => {
-        const headers = new Headers(init.headers);
-        sent.push({
-            url: String(input),
-            method: init.method,
-            type: headers.get('content-type'),
-            locale: headers.get('x-firebase-locale'),
-            body: JSON.parse(String(init.body)),
-        });
-        return new Response(JSON.stringify(body), { status: 200 });
-    };
-    return { fetch: stub, sent };
-}
-
 /**
  * Waits for `promise` to fail with `code`, and checks that nothing the
  * caller could show or log carries the password, a token, the API key or
@@ -335,14 +312,34 @@ describe('FirebaseRestClient — accounts', () => {
     );
 
     it('speaks accounts:update as the REST docs say, and keeps the e-mail it had', async () => {
-        const stub = recording({
-            localId: 'u-stub',
-            idToken: 'new-id-token-89',
-            refreshToken: 'new-refresh-token-01',
-            expiresIn: '7200',
-        });
+        const sent: {
+            url: string;
+            method: string | undefined;
+            type: string | null;
+            body: unknown;
+        }[] = [];
+        const stub = async (
+            input: unknown,
+            init: RequestInit = {}
+        ): Promise<Response> => {
+            sent.push({
+                url: String(input),
+                method: init.method,
+                type: new Headers(init.headers).get('content-type'),
+                body: JSON.parse(String(init.body)),
+            });
+            return new Response(
+                JSON.stringify({
+                    localId: 'u-stub',
+                    idToken: 'new-id-token-89',
+                    refreshToken: 'new-refresh-token-01',
+                    expiresIn: '7200',
+                }),
+                { status: 200 }
+            );
+        };
         const changing = new FirebaseRestClient(STUB_CONFIG, {
-            fetch: stub.fetch,
+            fetch: stub,
             now: () => 1_000_000,
         });
         const changed = await changing.changePassword(
@@ -350,12 +347,11 @@ describe('FirebaseRestClient — accounts', () => {
             'Nouveau-Secret-43'
         );
         // Exactly these fields: an `email` here would change the account's address.
-        expect(stub.sent).toEqual([
+        expect(sent).toEqual([
             {
                 url: 'https://identitytoolkit.googleapis.com/v1/accounts:update?key=stub-api-key-0123',
                 method: 'POST',
                 type: 'application/json',
-                locale: null,
                 body: {
                     idToken: 'stub-id-token-0123',
                     password: 'Nouveau-Secret-43',
@@ -371,29 +367,6 @@ describe('FirebaseRestClient — accounts', () => {
             refreshToken: 'new-refresh-token-01',
             expiresAt: 1_000_000 + 2 * HOUR,
         });
-    });
-
-    it('asks for the « Mot de passe oublié ? » e-mail as the REST docs say, in French; an unknown address, « wrong-credentials »', async () => {
-        const stub = recording({ email: EMAIL });
-        const asking = new FirebaseRestClient(STUB_CONFIG, {
-            fetch: stub.fetch,
-        });
-        await asking.sendPasswordReset(EMAIL);
-        expect(stub.sent).toEqual([
-            {
-                url: 'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=stub-api-key-0123',
-                method: 'POST',
-                type: 'application/json',
-                locale: 'fr',
-                body: { requestType: 'PASSWORD_RESET', email: EMAIL },
-            },
-        ]);
-        await failure(
-            client.sendPasswordReset('personne@example.test'),
-            'wrong-credentials',
-            ['personne@example.test']
-        );
-        expect(fake.resetEmails).toEqual([]);
     });
 
     it('refuses a wrong API key as not-configured', async () => {
@@ -456,8 +429,6 @@ describe('FirebaseRestClient — accounts', () => {
             'TOO_MANY_ATTEMPTS_TRY_LATER : Access to this account has been temporarily disabled',
             'too-many-attempts',
         ],
-        // « Mot de passe oublié ? »: too many e-mails asked for.
-        ['RESET_PASSWORD_EXCEED_LIMIT', 'too-many-attempts'],
         ['API key not valid. Please pass a valid API key.', 'not-configured'],
         ['API_KEY_INVALID', 'not-configured'],
         ['PROJECT_NOT_FOUND', 'not-configured'],

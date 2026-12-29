@@ -186,8 +186,9 @@ export class WorkspaceShellContextSidebarComponent {
             }
         });
 
-        // Films' toolbar (T7a F4, films.md § 2.2): its "Categories" opens
-        // this column's "Manage categories", lent while the showcase shows.
+        // Films' toolbar (T7a F4, films.md § 2.2): its "Categories", and the
+        // phone's « Catégories (N) », open this column's "Manage categories",
+        // lent while the showcase shows.
         effect((onCleanup) => {
             const panel = this.showcase() ? this.contextPanel() : undefined;
             if (!panel) {
@@ -247,7 +248,6 @@ export class WorkspaceShellContextSidebarComponent {
                     panel.onXtreamCategoryClicked({ category_id: id });
                 }
             },
-            openList: () => this.contextDrawer?.open(),
         };
     }
 }

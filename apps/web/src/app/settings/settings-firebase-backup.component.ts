@@ -32,18 +32,14 @@ import {
     SettingsFirebasePasswordComponent,
 } from './settings-firebase-password.component';
 import {
-    type FirebaseForgottenStep,
-    SettingsFirebaseForgottenComponent,
-} from './settings-firebase-forgotten.component';
-import {
     type FirebaseCardBridge,
     firebaseCardBridge,
 } from './settings-firebase-backup.bridge';
 import {
     CANCELLED_KEY,
-    errorKeyOf,
     failedReasonKeyOf,
     importNoteKeyOf,
+    KNOWN_ERRORS,
     stateKeyOf,
 } from './settings-firebase-backup.words';
 import { SettingsLastStatus } from './settings-last-status.service';
@@ -128,7 +124,6 @@ import { SettingsLastStatus } from './settings-last-status.service';
         MatIconModule,
         MatInputModule,
         MatProgressSpinnerModule,
-        SettingsFirebaseForgottenComponent,
         SettingsFirebasePasswordComponent,
         TranslateModule,
     ],
@@ -153,11 +148,8 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     readonly error = signal<string | null>(null);
     /** The last command's success, a translation key; `null`: none. */
     readonly done = signal<string | null>(null);
-    /**
-     * The box open in the card, « Changer le mot de passe » or « Mot de passe
-     * oublié ? » (closed: it forgets what was typed).
-     */
-    readonly passwordBox = signal<'change' | 'forgotten' | null>(null);
+    /** The « Changer le mot de passe » box is open (closed: it forgets). */
+    readonly changingPassword = signal(false);
     /**
      * The sign-out dialog is loading (its chunk loads on demand): the
      * card's buttons wait, a second click is dropped.
@@ -270,7 +262,14 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     /** Why the last automatic send failed, under the state that says so. */
     readonly failedReasonKey = computed(() => failedReasonKeyOf(this.status()));
 
-    readonly errorKey = computed(() => errorKeyOf(this.error()));
+    readonly errorKey = computed(() => {
+        const code = this.error();
+        if (code === null) return null;
+        const name = KNOWN_ERRORS.indexOf(code) >= 0 ? code : 'unknown';
+        return `SETTINGS.FIREBASE_BACKUP.ERROR_${name
+            .toUpperCase()
+            .replace(/-/g, '_')}`;
+    });
 
     ngOnInit(): void {
         const bridge = this.bridge;
@@ -388,38 +387,23 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     }
 
     /**
-     * « Changer le mot de passe » (the cursor in « Mot de passe actuel ») or
-     * « Mot de passe oublié ? » opens its box in the card, one at a time;
-     * dropped while a command runs or the sign-out dialog loads.
+     * « Changer le mot de passe » opens its box in the card (the cursor in
+     * « Mot de passe actuel »); dropped while a command runs or the
+     * sign-out dialog loads.
      */
-    askPassword(box: 'change' | 'forgotten'): void {
+    askChangePassword(): void {
         if (this.busy() || this.askingSignOut()) return;
         this.forgetAnswer();
-        this.passwordBox.set(box);
+        this.changingPassword.set(true);
     }
 
     /**
      * Closed by « Annuler », Échap (both greyed during a command) or a change
-     * done: the focus back on « Changer le mot de passe » — « Mot de passe
-     * oublié ? » when the fields are back —, unless elsewhere.
+     * done: the focus back on « Changer le mot de passe », unless elsewhere.
      */
-    closePasswordBox(): void {
-        const forgotten = this.passwordBox() === 'forgotten';
-        this.passwordBox.set(null);
-        this.focusUnlessElsewhere(
-            forgotten && this.showFields()
-                ? 'forgot-password'
-                : 'change-password'
-        );
-    }
-
-    /** A step of « Mot de passe oublié ? »; its last one closes the box. */
-    forgottenStep(step: FirebaseForgottenStep): Promise<void> {
-        return this.run(step.command, step.done, () =>
-            step.last
-                ? this.closePasswordBox()
-                : this.focusUnlessElsewhere('forgotten-password')
-        );
+    cancelChangePassword(): void {
+        this.changingPassword.set(false);
+        this.focusUnlessElsewhere('change-password');
     }
 
     /**
@@ -432,7 +416,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
         return this.run(
             () => change(input).then(asChangeAnswer),
             'SETTINGS.FIREBASE_BACKUP.PASSWORD_CHANGED',
-            () => this.closePasswordBox()
+            () => this.cancelChangePassword()
         );
     }
 
@@ -559,7 +543,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
             }
         }
         // Signed out meanwhile: the box goes with its button.
-        if (!this.canChangePassword()) this.passwordBox.set(null);
+        if (!this.canChangePassword()) this.changingPassword.set(false);
         if (!this.apiKey() && status.apiKey) this.apiKey.set(status.apiKey);
         if (!this.databaseUrl() && status.databaseUrl)
             this.databaseUrl.set(status.databaseUrl);

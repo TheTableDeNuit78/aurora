@@ -57,7 +57,7 @@ test('three whole passes: every gesture twice, its times, and the slowed loop as
     assert.equal(seen(reduit[1], WITNESS, 2)[0].contenu, 200);
     assert.equal(seen(normal[2], 'films-defiler', 2)[0].pireImage, 301);
     assert.equal(seen(normal[2], 'tiroir-ouvrir', 1)[0].pose, 301);
-    assert.equal(seen(normal[0], 'films-categorie-choisir', 1)[0].pose, 101);
+    assert.equal(seen(normal[0], 'direct-categories-ouvrir', 1)[0].pose, 101);
     assert.equal(seen(normal[0], 'pc-relie', 2)[0].demande, 101);
 });
 

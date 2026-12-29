@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib';
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { expect, startInEnglish, test } from './fixtures';
 import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
+import { pictureForCase } from './case-picture.helpers';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
 
 /**
@@ -128,7 +129,7 @@ async function newPhone(browser: Browser): Promise<Page> {
         })
     );
     // Rien vers Internet : ni TMDB ni affiches.
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     return page;
 }
 
@@ -165,12 +166,17 @@ async function ouvrirFilms(page: Page): Promise<void> {
         .toEqual(['201', '202']);
 }
 
-/** « Catégories (N) », puis la roue de la colonne : le dialogue. */
+/** « Catégories (N) » : le dialogue, d'un coup. */
 async function ouvrirGestion(page: Page) {
-    await page.getByTestId('catalog-category-pills-all-list').tap();
-    const roue = page.getByTestId('context-manage-categories');
-    await expect(roue).toBeEnabled({ timeout: 20_000 });
-    await roue.tap();
+    const liste = page.getByTestId('catalog-category-pills-all-list');
+    await expect(liste).toBeEnabled({ timeout: 20_000 });
+    await liste.tap();
+    // L'image d'abord, sur ce qui s'ouvre, boîte ou page : celle d'avant se
+    // prend sur l'ancien code, où la suite tombe.
+    await expect(
+        page.locator('.category-item').filter({ visible: true }).first()
+    ).toBeVisible({ timeout: 20_000 });
+    await pictureForCase(page, 'DEFAUT-TELEPHONE-CATEGORIES-PAGE-EN-TROP-F1');
     const dialogue = page.locator('app-category-management-dialog');
     await expect(dialogue.locator('.category-item')).toHaveCount(3, {
         timeout: 20_000,
