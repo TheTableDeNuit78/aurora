@@ -1,90 +1,258 @@
-diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts
-index 1cd1150b1..a854b843b 100644
---- a/apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts
-+++ b/apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts
-@@ -11,7 +11,6 @@ import { resolve } from 'node:path';
- import { pathToFileURL } from 'node:url';
- import type { BackupConfig } from './backup-config';
- import { openSealed, seal } from './backup-crypto';
--import { obtainBackupKey } from './backup-key';
- import { restoreBackup } from './backup-restore';
- import type { BackupRestoreDeps } from './backup-restore';
- import { FirebaseBackupRunner } from './backup-runner';
-@@ -21,7 +20,6 @@ import { backupItemsToResend, sameBackupValue } from './backup-verify';
- import type { BackupRemotePlace, BackupRemotePlaces } from './backup-verify';
- import { FirebaseRestClient } from './firebase-rest-client';
- import type { FirebaseSession } from './firebase-rest-client';
--import { quick, quickKey } from './testing/backup-service-fixtures';
- import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
+diff --git a/apps/web-e2e/src/aurora-telephone-barre.e2e.ts b/apps/web-e2e/src/aurora-telephone-barre.e2e.ts
+index 5c445b416..80f642541 100644
+--- a/apps/web-e2e/src/aurora-telephone-barre.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-barre.e2e.ts
+@@ -552,7 +552,6 @@ test.describe('@telephone le téléphone tenu debout', () => {
+         // téléphone ») : des lignes groupées sous leur titre, « Comptes » en
+         // dernier dans « Bibliothèque » ; la grille du PC n'y est plus.
+         await test.step('les Réglages : des lignes groupées, « Comptes » au bout de « Bibliothèque », une ligne ouvre sa section', async () => {
+-            const avant = page.url();
+             await page.getByTestId('bar-settings').tap();
+             await expect(page).toHaveURL(/\/workspace\/settings\/overview$/);
+             await expect(page.locator('.settings-overview__grid')).toHaveCount(
+@@ -620,24 +619,8 @@ test.describe('@telephone le téléphone tenu debout', () => {
+                 await page.evaluate(() => document.documentElement.scrollWidth)
+             ).toBeLessThanOrEqual(TELEPHONE.width);
  
- /**
-@@ -592,69 +590,6 @@ describe('the check at each start, against the fake Firebase (3R-FIREBASE)', ()
-         expect(base.checks).toEqual([0, 4, 0]);
-     });
+-            // Toucher « Apparence » ouvre sa section ; le retour du téléphone
+-            // rend les lignes, puis un autre quitte les Réglages, « ‹ » touché
+-            // entre-temps ou non (Hugo, 29 déc. 2026, #3217 : « il met direct
+-            // a l'accueil alors que je veux quil me met sur regalge »).
+-            const apparence = page.getByTestId('settings-section-appearance');
+-            for (const retour of [
+-                () => page.goBack(),
+-                () => page.getByTestId('workspace-header-back').tap(),
+-            ]) {
+-                await apparence.tap();
+-                await expect(page).toHaveURL(/\/settings\/appearance$/);
+-                await retour();
+-                await expect(page).toHaveURL(/\/settings\/overview$/);
+-            }
+-            await page.goBack();
+-            await expect(page).toHaveURL(avant);
+-            await page.getByTestId('bar-settings').tap();
+-            await apparence.tap();
++            // Toucher « Apparence » ouvre sa section.
++            await page.getByTestId('settings-section-appearance').tap();
+             await expect(page).toHaveURL(/\/workspace\/settings\/appearance$/);
+         });
  
--    it('the password lost: a new account of the same project gets everything of this PC, opened by the new password alone; the old one stays as it was', async () => {
--        // Hugo, 29 Dec 2026 at 15:41: « je veux me co a firebase sur mon tel
--        // mais je ne connais plus mon mdp ».
--        const base = await sentOnce();
--        const branchOf = (uid: string): string =>
--            JSON.stringify(
--                (fake.snapshot() as { users: Record<string, unknown> }).users[
--                    uid
--                ]
+diff --git a/apps/web/src/app/settings/settings-navigation.facade.ts b/apps/web/src/app/settings/settings-navigation.facade.ts
+index b42e72e44..775378aa5 100644
+--- a/apps/web/src/app/settings/settings-navigation.facade.ts
++++ b/apps/web/src/app/settings/settings-navigation.facade.ts
+@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
+ import { ActivatedRoute, Router } from '@angular/router';
+ import {
+     registerWorkspaceBack,
+-    WORKSPACE_HISTORY_NAVIGATION,
+     WorkspaceBackNavigationService,
+ } from '@iptvnator/portal/shared/data-access';
+ import { RuntimeCapabilitiesService } from '@iptvnator/services';
+@@ -21,9 +20,6 @@ import {
+     SettingsSection,
+ } from './settings.models';
+ 
+-/** The summary's address, its search (`?q=`) or not. */
+-const SUMMARY_URL = /\/workspace\/settings\/overview(?:[?#]|$)/;
+-
+ /** The page's own search field: the cursor waits in it on the summary. */
+ const PAGE_SEARCH_FIELD = 'input[data-test-id="settings-page-search"]';
+ 
+@@ -42,7 +38,6 @@ export class SettingsNavigationFacade {
+     private readonly runtime = inject(RuntimeCapabilitiesService);
+     private readonly search = inject(SettingsSearchFacade);
+     private readonly backNavigation = inject(WorkspaceBackNavigationService);
+-    private readonly history = inject(WORKSPACE_HISTORY_NAVIGATION);
+     private readonly startupPreferences = inject(
+         WorkspaceStartupPreferencesService
+     );
+@@ -104,30 +99,13 @@ export class SettingsNavigationFacade {
+         });
+     }
+ 
+-    /**
+-     * A section opened from the summary is a step of its own: a phone's back
+-     * shows the summary again, never the page before the settings (Hugo,
+-     * 29 Dec 2026, #3217). One section takes another's place, and leading
+-     * back takes that same step: the summary is never there twice.
+-     */
++    /** Switches page in place, like the pills and the cards do. */
+     openSection(sectionId: string): void {
+-        const section = ['/workspace/settings', sectionId];
+-        if (sectionId === SETTINGS_OVERVIEW_SECTION && this.isSummaryUnder()) {
+-            this.backNavigation.back(() => section);
+-            return;
+-        }
+-        void this.router.navigate(section, {
+-            // Without the Navigation API, nothing tells what is under a page.
+-            replaceUrl: !this.history || !this.isOverview(),
++        void this.router.navigate(['/workspace/settings', sectionId], {
++            replaceUrl: true,
+         });
+     }
+ 
+-    /** The previous history entry is the summary this section came from. */
+-    private isSummaryUnder(): boolean {
+-        const under = (this.history?.currentEntry?.index ?? 0) - 1;
+-        return SUMMARY_URL.test(this.history?.entries()[under]?.url ?? '');
+-    }
+-
+     /**
+      * Back from a section page is the summary; from the summary it leaves
+      * the settings — to the previous page, or to the first workspace view
+diff --git a/apps/web/src/app/settings/settings.component.spec.ts b/apps/web/src/app/settings/settings.component.spec.ts
+index 9c7669fc5..e4e8429c3 100644
+--- a/apps/web/src/app/settings/settings.component.spec.ts
++++ b/apps/web/src/app/settings/settings.component.spec.ts
+@@ -1,13 +1,9 @@
+-import { Injector } from '@angular/core';
+ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+ import { MatDialog } from '@angular/material/dialog';
+ import { ActivatedRoute, Router } from '@angular/router';
+ import { of } from 'rxjs';
+ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+-import {
+-    WORKSPACE_HISTORY_NAVIGATION,
+-    WorkspaceBackNavigationService,
+-} from '@iptvnator/portal/shared/data-access';
++import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+ import { DEFAULT_SETTINGS as APP_DEFAULT_SETTINGS } from '@iptvnator/services';
+ import { SettingsStore } from '../services/settings-store.service';
+ import {
+@@ -20,13 +16,11 @@ import { MockStore } from '@ngrx/store/testing';
+ import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
+ import { SettingsComponent } from './settings.component';
+ import { createSettingsFromFormValue } from './settings-form.utils';
+-import { SettingsNavigationFacade } from './settings-navigation.facade';
+ import {
+     configureSettingsComponentTestBed,
+     createElectronStub,
+     createEpgBridgeStub,
+     createPlaylistMeta,
+-    MockHistory,
+     MockRouter,
+     MockSettingsStore,
+     setSettingsSearchQuery,
+@@ -291,7 +285,7 @@ describe('SettingsComponent', () => {
+             ).click();
+             expect(navigate()).toHaveBeenLastCalledWith(
+                 ['/workspace/settings', 'playback'],
+-                { replaceUrl: false }
++                { replaceUrl: true }
+             );
+         });
+ 
+@@ -411,68 +405,6 @@ describe('SettingsComponent', () => {
+             expect(back.back).toHaveBeenCalledTimes(1);
+         });
+ 
+-        // Hugo, 29 Dec 2026 at 16:25 (#3217): « quand je passe par reglage
+-        // puis je vais sur general et que je fais retour sur mon tel il met
+-        // direct a l'accueil ».
+-        it('goes back by the step a section opened from the summary made, never adding a second summary', () => {
+-            const back = TestBed.inject(WorkspaceBackNavigationService);
+-            const [target] = (back.register as jest.Mock).mock.calls[0];
+-            const history = TestBed.inject(
+-                WORKSPACE_HISTORY_NAVIGATION
+-            ) as unknown as MockHistory;
+-            const settings = 'http://localhost/workspace/settings';
+-            const leadBack = () => {
+-                target.run();
+-                byTestId('settings-open-overview')?.click();
+-            };
+-            setSettingsSection('general');
+-            fixture.detectChanges();
+-
+-            history.urls = [
+-                `${settings}/overview?q=son`,
+-                `${settings}/general`,
+-            ];
+-            leadBack();
+-            expect(navigate()).not.toHaveBeenCalled();
+-            expect(back.back).toHaveBeenCalledTimes(2);
+-            for (const [parent] of (back.back as jest.Mock).mock.calls) {
+-                expect(parent()).toEqual(['/workspace/settings', 'overview']);
+-            }
+-
+-            // Opened from elsewhere (the player's « Réglages »): the summary
+-            // takes its place, and a phone's back returns to that page.
+-            history.urls = [
+-                'http://localhost/workspace',
+-                `${settings}/general`,
+-            ];
+-            leadBack();
+-            expect(navigate().mock.calls).toEqual(
+-                Array(2).fill([
+-                    ['/workspace/settings', 'overview'],
+-                    { replaceUrl: true },
+-                ])
 -            );
--        const oldUid = session.uid;
--        const oldBranch = branchOf(oldUid);
--        const email = 'hugo.neuf@example.test';
--        const password = 'Nouveau-Secret-7';
--        const client = new FirebaseRestClient(fake.config);
--        const signUp = await client.signUp(email, password);
--        const made = await obtainBackupKey({
--            client,
--            session: signUp,
--            password,
--            deriveKey: quickKey,
--            newParams: quick,
+-            expect(back.back).toHaveBeenCalledTimes(2);
 -        });
--        expect(made.created).toBe(true);
--        session = made.session;
--        key = made.key;
--        config = {
--            settings: {
--                apiKey: fake.config.apiKey,
--                databaseUrl: fake.config.databaseUrl,
--                email,
--                deviceId: 'pc-1',
--            },
--            session,
--            key,
--        };
 -
--        expect(await open(base)).toBe(1);
--
--        expect(session.uid).not.toBe(oldUid);
--        expect(base.checks).toEqual([0, 4]);
--        expect(base.marks.size).toBe(0);
--        expect(held(FAVORITE_KEY)?.['v']).toEqual(withoutNulls(FAVORITE));
--        expect(held(RECENT_KEY)?.['v']).toEqual(withoutNulls(RECENT));
--        expect(held(POSITION_KEY)?.['v']).toEqual(withoutNulls(POSITION));
--        // Another device: the e-mail and the new password, nothing else.
--        const phone = await obtainBackupKey({
--            client,
--            session: await client.signIn(email, password),
--            password,
--            deriveKey: quickKey,
+-        it('keeps one entry for the settings in a browser without the Navigation API', () => {
+-            const { injector } = fixture.debugElement;
+-            setSettingsSection('overview');
+-            Injector.create({
+-                parent: injector,
+-                providers: [
+-                    SettingsNavigationFacade,
+-                    { provide: WORKSPACE_HISTORY_NAVIGATION, useValue: null },
+-                ],
+-            })
+-                .get(SettingsNavigationFacade)
+-                .openSection('general');
+-            expect(navigate()).toHaveBeenLastCalledWith(
+-                ['/workspace/settings', 'general'],
+-                { replaceUrl: true }
+-            );
 -        });
--        expect(phone.created).toBe(false);
--        expect(
--            openSealed(
--                held(ACCOUNT_KEY)?.['v'],
--                phone.key,
--                backupPath(ACCOUNT_KEY) as string
--            )
--        ).toEqual({ ...ACCOUNT, id: ACCOUNT_ID });
--        expect(branchOf(oldUid)).toBe(oldBranch);
--    });
 -
-     it("a place held otherwise — a value the read-back refuses, an unreadable one — gets the PC's value back", async () => {
-         const base = await sentOnce();
-         // Another PC's position, for the wrong title: the read-back cannot take it.
+         it('runs Back on Escape, but not while typing or with a modifier', () => {
+             const back = TestBed.inject(WorkspaceBackNavigationService);
+             setSettingsSection('overview');
+diff --git a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
+index a205225d4..b4bcf35f0 100644
+--- a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
++++ b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
+@@ -47,10 +47,7 @@ import {
+     VideoPlayer,
+ } from '@iptvnator/shared/interfaces';
+ import { DialogService } from '@iptvnator/ui/components';
+-import {
+-    WORKSPACE_HISTORY_NAVIGATION,
+-    WorkspaceBackNavigationService,
+-} from '@iptvnator/portal/shared/data-access';
++import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+ import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
+ import { provideMockStore } from '@ngrx/store/testing';
+ import { TranslateModule } from '@ngx-translate/core';
+@@ -140,19 +137,6 @@ export class MockRouter {
+     }
+ }
+ 
+-/** The history as the Navigation API reports it, the page on screen last. */
+-export class MockHistory extends EventTarget {
+-    urls: string[] = [];
+-
+-    entries() {
+-        return this.urls.map((url, index) => ({ url, index }));
+-    }
+-
+-    get currentEntry() {
+-        return this.entries().at(-1) ?? null;
+-    }
+-}
+-
+ /**
+  * Stands in for the `:section` route param the settings page renders from
+  * and the shell-owned `q` search param. Specs switch section pages with
+@@ -328,7 +312,6 @@ export function settingsTestProviders(
+             register: jest.fn(() => () => undefined),
+             back: jest.fn(),
+         }),
+-        { provide: WORKSPACE_HISTORY_NAVIGATION, useClass: MockHistory },
+         MockProvider(WorkspaceStartupPreferencesService, {
+             resolveDashboardPath: jest
+                 .fn()

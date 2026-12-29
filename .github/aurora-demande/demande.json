@@ -1,20 +1,99 @@
 {
- "source": "55322f2eff53cf81f7c0f3abfacb132bb5fa2dda",
+ "source": "ce64b84cd48ca3a505fdd3a717626a8b280ccb1d",
  "lots": [
   "commit",
-  "backup-verify.spec.ts"
+  "retour-fausses.cjs",
+  "retour-e2e.json"
  ],
- "base": "e6e0c89f73deaa589ff1f732a6fe6a7691ffec11",
+ "base": "103fb56cf784f43b8411f797faf7b6300bd9bdfe",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/settings.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3
+  }
+ ],
+ "fausses": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 4,
+   "id": "sommaire-remplace",
+   "nom": "l’ancien code : la rubrique prend la place du sommaire, le retour quitte les Réglages",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+    "de": 635,
+    "a": 636
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts"
+   "apps/web/src/app/settings/settings-backup-download-folder.spec.ts",
+   "apps/web/src/app/settings/settings-backup.facade.spec.ts",
+   "apps/web/src/app/settings/settings-epg.facade.spec.ts",
+   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
+   "apps/web/src/app/settings/settings-french-switch.spec.ts",
+   "apps/web/src/app/settings/settings-playlist-reset.facade.spec.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/settings/settings.component.search.spec.ts",
+   "apps/web/src/app/settings/settings.component.spec.ts",
+   "apps/web/src/app/settings/settings.component.storage-failure.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "retour-1",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.spec.ts"
+    ],
+    "tombe": "opens on a summary",
+    "dit": "une rubrique prend la place du sommaire, comme avant"
+   },
+   {
+    "id": "retour-2",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.spec.ts"
+    ],
+    "tombe": "never adding a second summary",
+    "dit": "le sommaire juste dessous n’est jamais vu : il y serait deux fois"
+   },
+   {
+    "id": "retour-3",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.spec.ts"
+    ],
+    "tombe": "never adding a second summary",
+    "dit": "n’importe quelle page dessous est prise pour le sommaire"
+   },
+   {
+    "id": "retour-4",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.spec.ts"
+    ],
+    "tombe": "without the Navigation API",
+    "dit": "un navigateur qui ne dit pas son historique garde deux sommaires"
+   }
+  ],
   "formes": [
-   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts"
+   "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "apps/web/src/app/settings/settings-navigation.facade.ts",
+   "apps/web/src/app/settings/settings.component.spec.ts",
+   "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts"
   ]
  }
 }
