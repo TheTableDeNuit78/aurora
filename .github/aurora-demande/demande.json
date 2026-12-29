@@ -1,71 +1,71 @@
 {
- "source": "2a23307e9b290a53c6f9bf5af14a1b472eff7b3a",
+ "source": "739fdebd508efb2ee98100c12bed475fb0c44216",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "9d5d9381a871dfbfa742c40a9cd14b2d60f351c3",
+ "base": "1b78248b50fb9e7d7921ebb1d4bb978d52adffb3",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "gestes-planche.png"
    ]
   }
  ],
