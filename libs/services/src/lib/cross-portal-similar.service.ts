@@ -118,7 +118,7 @@ export class CrossPortalSimilarService {
     }
 
     /** Route array for one match: the item's detail view in its portal */
-    buildLink(item: Pick<CrossPortalSimilarItem, 'match'>): string[] {
+    buildLink(item: CrossPortalSimilarItem): string[] {
         return [
             '/workspace/xtreams',
             item.match.playlistId,
@@ -164,11 +164,7 @@ export function trackCrossPortalSimilar(
                 shown.excludePlaylistId === excludePlaylistId;
             shown = { recommendations, type, excludePlaylistId };
             const token = ++latest;
-            if (
-                !sameTitle ||
-                !recommendations?.length ||
-                !service.isAvailable
-            ) {
+            if (!sameTitle || !recommendations?.length || !service.isAvailable) {
                 matched.set([]);
             }
             if (!recommendations?.length || !service.isAvailable) {

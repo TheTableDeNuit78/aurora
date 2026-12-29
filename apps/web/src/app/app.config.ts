@@ -37,7 +37,6 @@ import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import {
     ACCOUNT_SEARCH_INITIAL,
     PORTAL_EXTERNAL_PLAYBACK,
-    PORTAL_PLACE_AHEAD,
     WAITED_SEARCHES_AFTER_UPDATE,
 } from '@iptvnator/portal/shared/util/tokens';
 import { STALKER_PLAYLIST_CONNECTION_EDITOR } from '@iptvnator/playlist/shared/ui/stalker-connection-editor';
@@ -81,7 +80,6 @@ import { providePhoneDownloadPause } from './phone-download-pause';
 import {
     notePlaybackCutFactory,
     placeAfterCutFactory,
-    placeAheadFactory,
 } from './place-after-cut';
 import { provideBackupLists } from './backup-lists.provider';
 import { provideRemovedIntroSkipCleanup } from './removed-intro-skip';
@@ -212,9 +210,6 @@ export const appConfig: ApplicationConfig = {
         // 3R-FILM-COUPE-REPART-SEUL-F1: the account asked before a cut film
         // starts again by itself (loaded at the first cut)
         { provide: ASK_PLACE_AFTER_CUT, useFactory: placeAfterCutFactory },
-        // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: « Lire » on a showcase
-        // (loaded at its first hover)
-        { provide: PORTAL_PLACE_AHEAD, useFactory: placeAheadFactory },
         // 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1: each cut kept on the PC
         { provide: NOTE_PLAYBACK_CUT, useFactory: notePlaybackCutFactory },
         ...provideSourceSync(),

@@ -1,4 +1,3 @@
-import { InputModalityDetector } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     afterNextRender,
@@ -87,8 +86,6 @@ const scrollLeftByWaitingShell = new WeakMap<Element, number>();
 export class PortalDetailShellComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
-    /** The top bar's tooltips start it: it heard the key that opens a sheet. */
-    private readonly inputModality = inject(InputModalityDetector);
 
     readonly title = input<string>();
     /** The title's hover hint (`ContentHeroComponent.titleHint`). */
@@ -194,12 +191,6 @@ export class PortalDetailShellComponent {
                     active === element.closest('main'))
             ) {
                 element.focus({ preventScroll: true });
-                // A page opened or reloaded on its sheet: Chromium shows this
-                // focus as the keyboard's, even once a finger has touched the
-                // waiting sheet. Only a sheet opened by a key keeps its ring.
-                if (this.inputModality.mostRecentModality !== 'keyboard') {
-                    this.pointerFocus.set(true);
-                }
             }
         });
         let wasWatch = false;
@@ -359,9 +350,6 @@ export class PortalDetailShellComponent {
                         element.ownerDocument.body
                 ) {
                     element.focus({ preventScroll: true });
-                    // Handed back, not tabbed to: after an Escape, Chromium
-                    // would ring the whole sheet until the next click.
-                    this.pointerFocus.set(true);
                 }
             },
             { injector: this.injector }

@@ -193,40 +193,6 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         );
     });
 
-    // 5-ONGLET-S-ALLUME-AU-CLIC-F1: the tab clicked is lit before its page is
-    // there, for the eye alone — `aria-current` says the page really open.
-    it('lights the tab just clicked alone, its page still on the way', async () => {
-        await render();
-        fixture.componentRef.setInput('openingTab', 'home');
-        fixture.detectChanges();
-        const lit = () =>
-            [...element().querySelectorAll<HTMLElement>('.is-active')].map(
-                (link) => link.dataset['testId']
-            );
-        expect(lit()).toEqual(['bar-tab-home']);
-        expect(tab('home').querySelector('.bar-pastille')).not.toBeNull();
-        expect(tab('favorites').querySelector('.bar-pastille')).toBeNull();
-        expect(tab('home').hasAttribute('aria-current')).toBe(false);
-        expect(tab('favorites').getAttribute('aria-current')).toBe('page');
-
-        // From the Settings, their wheel goes out with the click too.
-        fixture.componentRef.setInput('isSettingsRoute', true);
-        fixture.detectChanges();
-        expect(lit()).toEqual(['bar-tab-home']);
-
-        // Under « ⋯ », its button is lit with it.
-        FakeIntersectionObserver.last().report({ home: 0 });
-        fixture.detectChanges();
-        expect(more().classList).toContain('is-active');
-
-        // The page never came: the open one has the light again.
-        fixture.componentRef.setInput('isSettingsRoute', false);
-        fixture.componentRef.setInput('openingTab', null);
-        fixture.detectChanges();
-        expect(tab('favorites').classList).toContain('is-active');
-        expect(more().classList).not.toContain('is-active');
-    });
-
     // No tab of the real bar has a query any more (C125 took the recordings'
     // `filter=recording`); one that has keeps it in its link.
     it('writes a tab’s query into its link', async () => {
@@ -303,12 +269,6 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         expect(more().getAttribute('aria-label')).toBe('SHOW_MORE');
         expect(more().getAttribute('popovertarget')).toBe('rail-more-panel');
         expect(panelLabels()).toContain('Historique');
-
-        // A second one, later: both listed, in the bar's order. The web e2e
-        // @barre-ordre most often hides one alone, which has no order.
-        FakeIntersectionObserver.last().report({ downloads: 0 });
-        fixture.detectChanges();
-        expect(panelLabels()).toEqual(['Téléchargements', 'Historique']);
     });
 
     // 5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3: both lists were asked at the click.
@@ -780,6 +740,7 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
         expect(veil).toMatch(
             /rgba\(6, 6, 10, 0\.72\),\s*rgba\(6, 6, 10, 0\.62\) 60%,\s*transparent/
         );
+        expect(veil).toMatch(/transition: opacity 220ms/);
     });
 
     it('drops its background and writes in white with a shadow', () => {

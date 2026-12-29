@@ -100,7 +100,6 @@
                 type="button"
                 class="player-controls__button"
                 data-test-id="player-controls-previous-channel"
-                [attr.data-live-channel]="topChrome.previousChannelId()"
                 (click)="topChrome.goBackToPreviousChannel()"
                 [attr.aria-label]="
                     'EMBEDDED_MPV.PLAYER.PREVIOUS_CHANNEL' | translate: { name }
@@ -121,7 +120,6 @@
                 type="button"
                 class="player-controls__button"
                 data-test-id="player-controls-start-over"
-                (pointerdown)="topChrome.startOverAhead($event)"
                 (click)="topChrome.startOver()"
                 [attr.aria-label]="
                     'EMBEDDED_MPV.PLAYER.START_OVER' | translate: { title }
@@ -139,7 +137,6 @@
                 type="button"
                 class="player-controls__button"
                 data-test-id="player-controls-start-over-live"
-                data-return-to-live
                 (click)="topChrome.goBackToLive()"
                 [attr.aria-label]="
                     'EMBEDDED_MPV.PLAYER.BACK_TO_LIVE' | translate

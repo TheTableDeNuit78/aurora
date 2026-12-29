@@ -461,7 +461,6 @@ const LOADED_BY_NODE = [
     'electron-conf',
     'ffmpeg-static',
     'iptv-playlist-parser',
-    'koffi',
     'ms',
     'proxy-from-env',
 ];

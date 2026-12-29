@@ -2,7 +2,6 @@ import { effect, untracked, WritableSignal } from '@angular/core';
 import { onWallClock } from '@iptvnator/shared/epg';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { epgListen } from '../epg-listen';
-import { midnightPasses } from '../epg-midnight';
 import { EpgListScrollController } from './epg-list-scroll.controller';
 import { EpgListRow } from './epg-list-view.utils';
 
@@ -32,12 +31,7 @@ export function registerEpgListViewEffects(
     // (activeProgram/isLivePlayback come from the host), so the tick never
     // clobbers active archive playback.
     effect((onCleanup) => {
-        const tick = () => {
-            if (midnightPasses(ctx.nowMs, ctx.isViewToday)) {
-                ctx.scroll.goOnToToday();
-            }
-        };
-        onCleanup(onWallClock(30_000, tick));
+        onCleanup(onWallClock(30_000, () => ctx.nowMs.set(Date.now())));
     });
 
     // Auto-focus the on-air row when a channel's EPG (re)loads or the list
@@ -67,7 +61,7 @@ export function registerEpgListViewEffects(
         const list = ctx.list();
         if (list) {
             onCleanup(ctx.scroll.observeReturn(list));
-            const onScroll = () => ctx.scroll.onScroll();
+            const onScroll = () => ctx.scroll.updateNowStrip();
             onCleanup(epgListen(list, 'scroll', onScroll));
         }
     });

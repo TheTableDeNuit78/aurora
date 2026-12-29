@@ -28,26 +28,6 @@
             "commit": "2e0f718133 (5-SERIES-F3)",
             "mesure_du": "2273e4efbc2d2e90ec761d6b96c5fa4a022cc72a, 22 déc. 23:18 : normal 74 (69–89) avant, 58 (52–74) après ; sans animations 89 (80–100) avant, 57 (48–58) après",
             "raison": "posé avec sa mesure : la médiane sans animations plus 22 ms ; l'avant (89) tombe"
-        },
-        {
-            "nom": "5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5 Séries, 1re visite : la première image finie, du clic à ce qui est peint",
-            "ecran": "series",
-            "tour": 1,
-            "mesure": "apresImage",
-            "reduitMax": 68,
-            "commit": "2d538f255c (5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5)",
-            "mesure_du": "cbb7d011a, 24 déc. 2026, 04:17, au calme : normal 68 (68–80), sans animations 69 (60–71) ; e4577c406, 25 déc., 08:02, sur un PC plus lent (témoin 46 pour 45) : normal 48 (46–53), sans animations 48 (47–62) ; l'app d'avant, 8f19aeffb, 23 déc. : sans animations 110 (108–115) et 104 (95–122) ; l'app du 30 nov. : 87 (64–95)",
-            "raison": "posé le 25 déc. 2026 : la médiane au calme plus un sixième, 20 ms au moins (89), baissée à 68 d'après la série de 08:02 (un PC plus lent ne donne qu'un temps trop haut : il peut baisser un plafond, jamais en poser un) ; l'app d'avant tombe (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »). La cause est tenue par catalog-header-line.spec.ts"
-        },
-        {
-            "nom": "5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5 Films, 2e visite : la première image finie, du clic à ce qui est peint",
-            "ecran": "films",
-            "tour": 2,
-            "mesure": "apresImage",
-            "reduitMax": 86,
-            "commit": "2d538f255c (5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5)",
-            "mesure_du": "cbb7d011a, 24 déc. 2026, 04:17, au calme : normal 70 (64–90), sans animations 66 (55–71) ; e4577c406, 25 déc., 08:02, sur un PC plus lent (témoin 46 pour 45) : normal 58 (58–60), sans animations 67 (48–68) ; l'app d'avant, 8f19aeffb, 23 déc. : sans animations 107 (103–127) et 107 (79–108) ; l'app du 30 nov. : 68 (59–73)",
-            "raison": "posé le 25 déc. 2026 : la médiane au calme plus un sixième, 20 ms au moins (86) ; l'app d'avant tombe (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »). La cause est tenue par catalog-header-line.spec.ts"
         }
     ]
 }

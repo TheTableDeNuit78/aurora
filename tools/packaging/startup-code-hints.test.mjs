@@ -16,7 +16,7 @@ const {
     removeHints,
 } = require('./startup-code-hints.cjs');
 const beforePack = require('./electron-before-pack.cjs');
-const { hintScreens, readLists, restoreScreens } = beforePack;
+const { hintScreens, readStartupFunctions, restoreScreens } = beforePack;
 const builder = require('../../electron-builder.json');
 
 const BASE64 =
@@ -104,12 +104,11 @@ test('the package names them, and dist/apps/web comes back as nx built it', (t) 
             ])
         );
 
-    // Two lists, named together; the share of each is its own.
-    const all = [...fingerprintsOf(BUILT)];
-    const launch = new Set([...all.slice(0, 5), 'gone']);
-    const said = hintScreens(web, [launch, new Set(all.slice(5))]);
+    const list = fingerprintsOf(BUILT);
+    list.add('gone');
+    const said = hintScreens(web, list);
     assert.deepEqual([said.files, said.functions], [1, 16]);
-    assert.deepEqual(said.shares, [5 / 6, 1]);
+    assert.equal(said.share, (list.size - 1) / list.size);
     const packed = read();
     assert.ok(packed['main-AAAAAAAA.js'].startsWith(PREFIX));
     assert.deepEqual({ ...packed, 'main-AAAAAAAA.js': BUILT }, built);
@@ -120,24 +119,15 @@ test('the package names them, and dist/apps/web comes back as nx built it', (t) 
     assert.equal(restoreScreens(path.join(web, 'none')), 0);
 });
 
-test('electron-builder calls it, with a list of the launch and one of the first time each screen opens', () => {
+test('electron-builder calls it, with a list of the launch', () => {
     assert.equal(
         require(path.resolve(import.meta.dirname, '../..', builder.beforePack)),
         beforePack
     );
-    const lists = readLists();
-    assert.equal(lists.length, 2);
-    for (const list of lists) {
-        assert.ok(list.size > 2_000, `${list.size} functions`);
-        assert.deepEqual(
-            [...list].filter((line) => !/^[\w-]{10}$/.test(line)),
-            []
-        );
-    }
-    // Measured apart: nothing of the launch is in the second.
-    const [launch, firstUse] = lists;
+    const list = [...readStartupFunctions()];
+    assert.ok(list.length > 2_000, `${list.length} functions`);
     assert.deepEqual(
-        [...firstUse].filter((line) => launch.has(line)),
+        list.filter((line) => !/^[\w-]{10}$/.test(line)),
         []
     );
 });

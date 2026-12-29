@@ -12,17 +12,11 @@ import type { ValidatedAxiosRequestConfig } from './validated-axios';
  * The wait has no upper bound: a server that is always slow would otherwise get
  * every request twice for nothing. An answer that has begun is never doubled
  * either, however long it takes to arrive.
- *
- * The habits start anew at each launch. Until three answers tell them, the
- * quickest one does — the first also opens the connection, and one may have come
- * out of a silence — and never past a quarter of a second: at worst a slow server
- * gets a few of its first sheets asked twice
- * (5-FICHE-FOURNISSEUR-MUET-PREMIERES-FICHES-F6: 400 ms each time before).
  */
 const MOST_REQUESTS = 3;
 const SILENCES_KEPT = 20;
 const SILENCES_NEEDED = 3;
-const UNKNOWN_SERVER_WAIT_MS = 250;
+const UNKNOWN_SERVER_WAIT_MS = 400;
 const SHORTEST_WAIT_MS = 150;
 /** A server that refuses to be asked twice is asked once, for this long. */
 const ASKED_ONCE_MS = 60_000;
@@ -45,15 +39,12 @@ function habitsOf(server: string): ServerHabits {
 }
 
 function waitBeforeAskingAgain({ silences }: ServerHabits): number {
-    const threeTimes = (silence: number) =>
-        Math.max(SHORTEST_WAIT_MS, 3 * silence);
-    if (silences.length < SILENCES_NEEDED)
-        return Math.min(
-            UNKNOWN_SERVER_WAIT_MS,
-            threeTimes(Math.min(...silences))
-        );
+    if (silences.length < SILENCES_NEEDED) return UNKNOWN_SERVER_WAIT_MS;
     const sorted = [...silences].sort((a, b) => a - b);
-    return threeTimes(sorted[Math.floor(sorted.length / 2)]);
+    return Math.max(
+        SHORTEST_WAIT_MS,
+        3 * sorted[Math.floor(sorted.length / 2)]
+    );
 }
 
 export interface AskedAgainConfig extends ValidatedAxiosRequestConfig {

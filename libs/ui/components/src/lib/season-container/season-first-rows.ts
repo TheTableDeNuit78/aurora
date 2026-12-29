@@ -1,18 +1,14 @@
 import { DOCUMENT } from '@angular/common';
 import {
     afterNextRender,
-    ChangeDetectorRef,
     computed,
-    effect,
+    DestroyRef,
     ElementRef,
     inject,
-    Injector,
-    linkedSignal,
+    signal,
     type Signal,
-    untracked,
 } from '@angular/core';
 import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
-import type { EpisodeMetaState } from './episode-meta-state.util';
 import type { EpisodeViewMode } from './episode-view-mode';
 
 /** The sheet's head on a PC (`content-hero.component.scss`): no row stands over it. */
@@ -21,16 +17,12 @@ export const SHEET_HEAD_HEIGHT = 420;
 export const EPISODE_ROW_STEP = 101;
 /** So few rows left are built with the others: they would not pay for a second pass. */
 const FEW_ROWS = 2;
-/** The rows an image may cost once the sheet shows. */
-const ROWS_AN_IMAGE = 12;
 
 export interface SeasonFirstRows {
     /** The episodes whose rows are built: those the window can show, then all. */
     readonly built: Signal<readonly XtreamSerieEpisode[]>;
-    /** The height of the rows still to build, in px; null: none. */
+    /** The height of the rows that wait for the first image, in px; null: none. */
     readonly room: Signal<number | null>;
-    /** Builds this episode's row at once, with those a window around it shows. */
-    readonly reach: (episodeId: number | null) => void;
 }
 
 /**
@@ -41,136 +33,67 @@ export interface SeasonFirstRows {
  * first, each row with its three tooltips and its menu, most of them under
  * the window.
  *
- * 5-FICHE-SERIE-LIGNES-D-ATTENTE-TOUTES-F6: the waiting rows of a sheet never
- * opened before too, one per episode until TMDB answers. The others are never
- * built, unless the reader scrolls or the window changes.
- *
- * 5-FICHE-SERIE-LONGUE-SAISON-D-UN-BLOC-F6: the others come a few an image.
- * Built at once, those of a season of 300 episodes froze the sheet for a
- * quarter of a second, just as it showed. They always come under those
- * already there: nothing moves. A season chosen later starts with as many rows
- * as the one before it had.
- *
- * All at once: a search, the grid, and a phone held upright, whose rows have
- * another height.
+ * Only for a sheet that opens with its rows. Those that replace the waiting
+ * ones come all at once, wherever the reader has scrolled meanwhile; so do a
+ * season chosen later, a search, the grid, and a phone held upright, whose
+ * rows have another height.
  */
 export function createSeasonFirstRows(list: {
     readonly selectedSeasonEpisodes: Signal<readonly XtreamSerieEpisode[]>;
     readonly effectiveViewMode: Signal<EpisodeViewMode>;
-    readonly metaState: Signal<EpisodeMetaState>;
     readonly phone: Signal<boolean>;
 }): SeasonFirstRows {
     const view = inject(DOCUMENT).defaultView;
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const page = inject(ChangeDetectorRef);
-    const windowHeight = view?.innerHeight ?? 0;
-    const shown =
-        !view || list.phone()
-            ? Number.POSITIVE_INFINITY
-            : Math.max(
-                  1,
-                  Math.ceil(
-                      (windowHeight - SHEET_HEAD_HEIGHT) / EPISODE_ROW_STEP
-                  )
-              );
-    const waitingRows = computed(() => list.metaState() === 'loading');
-    /** The rows the page may hold: over again once the real ones replace the waiting ones. */
-    const count = linkedSignal<boolean, number>({
-        source: waitingRows,
-        computation: () => shown,
-    });
+    const painted = signal(!view || list.phone());
+    const shown = Math.max(
+        1,
+        Math.ceil(
+            ((view?.innerHeight ?? 0) - SHEET_HEAD_HEIGHT) / EPISODE_ROW_STEP
+        )
+    );
 
     const built = computed(() => {
         const all = list.selectedSeasonEpisodes();
-        return list.effectiveViewMode() === 'grid' ||
-            all.length <= count() + FEW_ROWS
+        return painted() ||
+            list.effectiveViewMode() === 'grid' ||
+            all.length <= shown + FEW_ROWS
             ? all
-            : all.slice(0, count());
+            : all.slice(0, shown);
     });
-    const build = (rows: number) => count.update((now) => Math.max(now, rows));
-    /**
-     * In the page before anything else runs. Left to the next render, a frame's
-     * own callback would see its rows an image late.
-     */
-    const buildNow = (rows: number) => {
-        build(rows);
-        page.detectChanges();
-    };
+    const waiting = computed(
+        () => list.selectedSeasonEpisodes().length - built().length
+    );
 
-    if (view && shown < Number.POSITIVE_INFINITY) {
-        const injector = inject(Injector);
+    if (view && !painted()) {
+        let frame = 0;
+        let timer = 0;
         /** The page may open further down, or its head be shorter than told. */
-        const missing = () => {
+        const inSight = () => {
             const room = host.querySelector('.episodes-room');
-            const seen = room
-                ? view.innerHeight - room.getBoundingClientRect().top
-                : 0;
-            return Math.ceil(seen / EPISODE_ROW_STEP);
+            return !room || room.getBoundingClientRect().top < view.innerHeight;
         };
-        effect((onCleanup) => {
-            const all = list.selectedSeasonEpisodes().length;
-            const rows = built().length;
-            const waiting = waitingRows();
-            if (rows === all) {
-                count.set(Math.max(shown, all));
+        afterNextRender(() => {
+            if (!waiting()) {
+                painted.set(true);
                 return;
             }
-            let frame = 0;
-            let timer = 0;
-            const drawn = untracked(() =>
-                afterNextRender(
-                    () => {
-                        // The frame's own callback runs before it is drawn,
-                        // with the page in place: a row the window shows never
-                        // misses an image. The task after it runs once the
-                        // image is drawn.
-                        frame = view.requestAnimationFrame(() => {
-                            const more = missing();
-                            if (more > 0) {
-                                buildNow(waiting ? all : rows + more);
-                            } else if (!waiting) {
-                                timer = view.setTimeout(() =>
-                                    build(rows + ROWS_AN_IMAGE)
-                                );
-                            }
-                        });
-                    },
-                    { injector }
-                )
-            );
-            const buildAll = () => buildNow(all);
-            const moves = waiting ? ['scroll', 'resize'] : [];
-            for (const move of moves) {
-                view.addEventListener(move, buildAll, {
-                    capture: true,
-                    passive: true,
-                });
-            }
-            onCleanup(() => {
-                drawn.destroy();
-                view.cancelAnimationFrame(frame);
-                view.clearTimeout(timer);
-                for (const move of moves) {
-                    view.removeEventListener(move, buildAll, { capture: true });
-                }
+            // The frame's own callback runs before it is drawn, with the page
+            // in place: a row the window shows never misses an image. The
+            // task after it runs once the image is drawn.
+            frame = view.requestAnimationFrame(() => {
+                if (inSight()) painted.set(true);
+                else timer = view.setTimeout(() => painted.set(true));
             });
+        });
+        inject(DestroyRef).onDestroy(() => {
+            view.cancelAnimationFrame(frame);
+            view.clearTimeout(timer);
         });
     }
 
     return {
         built,
-        room: computed(
-            () =>
-                (list.selectedSeasonEpisodes().length - built().length) *
-                    EPISODE_ROW_STEP || null
-        ),
-        reach: (episodeId) => {
-            const row = list
-                .selectedSeasonEpisodes()
-                .findIndex(({ id }) => Number(id) === episodeId);
-            if (row >= 0) {
-                buildNow(row + 1 + Math.ceil(windowHeight / EPISODE_ROW_STEP));
-            }
-        },
+        room: computed(() => waiting() * EPISODE_ROW_STEP || null),
     };
 }

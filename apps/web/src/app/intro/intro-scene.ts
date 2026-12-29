@@ -7,7 +7,7 @@ import { FRAME_PATH, strokeMasks } from './intro-trace';
 
 /** D764: the longest warm-up; the intro then starts even on a slow screen. */
 export const WARM_MAX_MS = 700;
-/** D764: frames at their cadence, in a row, where nothing says the scene is shown. */
+/** D764: frames that must come at their cadence, in a row, before it starts. */
 const ON_CADENCE_FRAMES = 3;
 /** D764: a frame later than this is late (two frames of a 60 Hz screen). */
 const LATE_FRAME_MS = 34;
@@ -17,18 +17,12 @@ const NAME = 'Aurora';
 export const MASKS = strokeMasks();
 
 /**
- * D764, D767: calls `done` at the first frame after Element Timing reports the
- * witness letter on screen (the scene was drawn, its GPU programs are ready) —
- * or after `WARM_MAX_MS`. Returns what stops the wait.
- *
- * It used to want `ON_CADENCE_FRAMES` frames in a row on top of that, each less
- * than `LATE_FRAME_MS` after the previous one: Angular's boot, on the same
- * thread, broke that row, and the intro started 899 ms after the page opened
- * instead of 679, with as many late frames in its sun, its sky and its opening
- * (5-LANCEMENT-INTRO-PART-TARD-F1, 24 Dec 2026). Only a browser without Element
- * Timing, which cannot say the scene is shown, still waits for them.
+ * D764, D767: calls `done` when `ON_CADENCE_FRAMES` frames in a row came less
+ * than `LATE_FRAME_MS` after the previous one, counted only once Element
+ * Timing reports the witness letter on screen — or after `WARM_MAX_MS`.
+ * Returns what stops the wait.
  */
-export function whenSceneShown(
+export function whenFramesFlow(
     win: Window & typeof globalThis,
     done: () => void
 ): () => void {
@@ -36,10 +30,9 @@ export function whenSceneShown(
     let first: number | null = null;
     let previous = 0;
     let inARow = 0;
-    let shown = false;
     const Observer = win.PerformanceObserver;
-    const reported = !!Observer?.supportedEntryTypes?.includes('element');
-    const observer = !reported
+    let shown = !Observer?.supportedEntryTypes?.includes('element');
+    const observer = shown
         ? null
         : new Observer((list) => {
               if (
@@ -61,10 +54,9 @@ export function whenSceneShown(
     };
     const frame = (t: number): void => {
         if (first === null) first = t;
-        else inARow = t - previous < LATE_FRAME_MS ? inARow + 1 : 0;
+        else inARow = shown && t - previous < LATE_FRAME_MS ? inARow + 1 : 0;
         previous = t;
-        const ready = reported ? shown : inARow >= ON_CADENCE_FRAMES;
-        if (ready || t - first >= WARM_MAX_MS) {
+        if (inARow >= ON_CADENCE_FRAMES || t - first >= WARM_MAX_MS) {
             stop();
             done();
         } else {

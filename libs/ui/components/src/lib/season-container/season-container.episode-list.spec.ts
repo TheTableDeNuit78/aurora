@@ -571,8 +571,6 @@ describe('SeasonContainerComponent episode list', () => {
         const host = () => fixture.nativeElement as HTMLElement;
         const rows = () =>
             Array.from(host().querySelectorAll<HTMLElement>('.episode-item'));
-        const waitingRows = () =>
-            host().querySelectorAll('[data-testid="episode-skeleton"]');
         const room = () =>
             host().querySelector<HTMLElement>('.episodes-room')?.style.height;
 
@@ -594,9 +592,6 @@ describe('SeasonContainerComponent episode list', () => {
             setRequiredInputs({ '1': episodes });
             fixture.detectChanges();
         }
-        function wait(waiting: boolean): void {
-            fixture.componentRef.setInput('isLoading', waiting);
-        }
         /** The frame's callbacks, which run before the image is drawn. */
         function runFrame(): void {
             frames.splice(0).forEach((frame) => frame(0));
@@ -608,7 +603,7 @@ describe('SeasonContainerComponent episode list', () => {
             fixture.detectChanges();
         }
 
-        it('builds those the window shows, the room of the others kept, and the others twelve an image once the first is drawn', () => {
+        it('builds those the window shows, the room of the others kept, and the others once the first image is drawn', () => {
             roomAt(window.innerHeight);
             open();
             const first = rows();
@@ -617,10 +612,6 @@ describe('SeasonContainerComponent episode list', () => {
 
             runFrame();
             expect(rows()).toHaveLength(SHOWN);
-
-            drawFirstImage();
-            expect(rows()).toHaveLength(SHOWN + 12);
-            expect(room()).toBe('808px');
 
             drawFirstImage();
             const all = rows();
@@ -632,21 +623,14 @@ describe('SeasonContainerComponent episode list', () => {
             expect(room()).toBeUndefined();
         });
 
-        it('builds within the image under way those whose place the window shows, then the others', () => {
-            // Two rows and a bit of a third.
-            roomAt(window.innerHeight - 2 * EPISODE_ROW_STEP - 1);
+        it('builds them all within the first image where the window shows the place of one', () => {
+            roomAt(window.innerHeight - 1);
             open();
             expect(rows()).toHaveLength(SHOWN);
 
-            // Not left to a render that would come after the image.
-            frames.splice(0).forEach((frame) => frame(0));
-            expect(rows()).toHaveLength(SHOWN + 3);
-            expect(room()).toBe('1717px');
-
-            roomAt(window.innerHeight);
-            fixture.detectChanges();
-            drawFirstImage();
-            expect(rows()).toHaveLength(SHOWN + 3 + 12);
+            runFrame();
+            expect(rows()).toHaveLength(24);
+            expect(room()).toBeUndefined();
         });
 
         it('builds a season two rows longer than the window at once', () => {
@@ -655,89 +639,27 @@ describe('SeasonContainerComponent episode list', () => {
             expect(room()).toBeUndefined();
         });
 
-        it('builds the waiting rows the window shows, never the others, then the rows as at an opening', () => {
+        it('builds the rows that replace the waiting ones all at once', () => {
             roomAt(window.innerHeight);
-            wait(true);
+            fixture.componentRef.setInput('isLoading', true);
             open();
-            expect(waitingRows()).toHaveLength(SHOWN);
-            expect(room()).toBe('2020px');
-            drawFirstImage();
-            drawFirstImage();
-            expect(waitingRows()).toHaveLength(SHOWN);
-
-            wait(false);
-            fixture.detectChanges();
-            expect(waitingRows()).toHaveLength(0);
-            expect(rows()).toHaveLength(SHOWN);
-            expect(room()).toBe('2020px');
+            expect(rows()).toHaveLength(0);
             runFrame();
-            expect(rows()).toHaveLength(SHOWN);
-            drawFirstImage();
-            expect(rows()).toHaveLength(SHOWN + 12);
+
+            fixture.componentRef.setInput('isLoading', false);
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(24);
         });
 
-        it('builds every waiting row within the first image where the window shows the place of one', () => {
-            roomAt(window.innerHeight - 1);
-            wait(true);
-            open();
-            expect(waitingRows()).toHaveLength(SHOWN);
-            runFrame();
-            expect(waitingRows()).toHaveLength(24);
-            expect(room()).toBeUndefined();
-        });
-
-        it.each(['scroll', 'resize'])(
-            'builds every waiting row at a %s, and the rows that replace them as at an opening',
-            (move) => {
-                roomAt(window.innerHeight);
-                wait(true);
-                open();
-                drawFirstImage();
-
-                // The sheet's own scroll does not bubble.
-                (move === 'scroll' ? host() : window).dispatchEvent(
-                    new Event(move)
-                );
-                expect(waitingRows()).toHaveLength(24);
-                expect(room()).toBeUndefined();
-
-                wait(false);
-                fixture.detectChanges();
-                expect(rows()).toHaveLength(SHOWN);
-                expect(room()).toBe('2020px');
-            }
-        );
-
-        it('starts a season chosen later with as many rows as the one before it had', () => {
+        it('builds a season chosen later all at once', () => {
             roomAt(window.innerHeight);
-            setRequiredInputs({
-                '1': season(24),
-                '2': season(60, 201),
-                '3': season(SHOWN, 301),
-            });
+            setRequiredInputs({ '1': season(24), '2': season(30, 201) });
             fixture.detectChanges();
             drawFirstImage();
-            drawFirstImage();
-            const before = rows();
-            expect(before).toHaveLength(24);
 
             component.selectSeason('2');
             fixture.detectChanges();
-            // The same elements, with the other season's episodes.
-            const after = rows();
-            expect(after).toHaveLength(24);
-            expect(after.every((row, at) => row === before[at])).toBe(true);
-            expect(after[0].dataset['episodeId']).toBe('201');
-            expect(room()).toBe('3636px');
-            drawFirstImage();
-            expect(rows()).toHaveLength(24 + 12);
-
-            component.selectSeason('3');
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(SHOWN);
-            component.selectSeason('2');
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(SHOWN);
+            expect(rows()).toHaveLength(30);
         });
 
         it('builds the grid whole', () => {
@@ -745,11 +667,6 @@ describe('SeasonContainerComponent episode list', () => {
             open();
             expect(rows()).toHaveLength(24);
             expect(room()).toBeUndefined();
-
-            // Back to the list, those already there stay.
-            component.setViewMode('list');
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(24);
         });
 
         it('builds the list whole on a phone held upright, whose rows have another height', () => {
@@ -777,21 +694,12 @@ describe('SeasonContainerComponent episode list', () => {
             frames = [];
             fixture = TestBed.createComponent(SeasonContainerComponent);
             open();
-            const timer = jest.spyOn(window, 'setTimeout');
+            const wait = jest.spyOn(window, 'setTimeout');
             const stop = jest.spyOn(window, 'clearTimeout');
             frames.splice(0).forEach((frame) => frame(0));
-            expect(timer).toHaveBeenCalledTimes(1);
+            expect(wait).toHaveBeenCalledTimes(1);
             fixture.destroy();
-            expect(stop).toHaveBeenCalledWith(timer.mock.results[0].value);
-
-            const removed = jest.spyOn(window, 'removeEventListener');
-            fixture = TestBed.createComponent(SeasonContainerComponent);
-            wait(true);
-            open();
-            fixture.destroy();
-            expect(removed.mock.calls.map(([move]) => move)).toEqual(
-                expect.arrayContaining(['scroll', 'resize'])
-            );
+            expect(stop).toHaveBeenCalledWith(wait.mock.results[0].value);
         });
 
         it('knows the heights the sheets give the head and a row', () => {

@@ -22,7 +22,6 @@ import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 type TestDownloadsService = {
     downloads: WritableSignal<DownloadItem[]>;
-    firstList: DownloadsService['firstList'];
     isPaused: DownloadsService['isPaused'];
     downloadFolder: WritableSignal<string>;
     isAvailable: () => boolean;
@@ -148,7 +147,6 @@ describe('DownloadsService', () => {
             settledDownloads: downloads,
             downloadFolder,
             resumingIds: signal<readonly number[]>([]),
-            firstList: null,
             isAvailable: () => true,
             downloadListLoadState,
             isLoadingDownloads: downloadListLoadState.isLoading,
@@ -235,7 +233,6 @@ describe('DownloadsService', () => {
             ...createDownload(1),
             filePath: 'C:/films/1.mp4',
             keptImages: { 'https://example.com/1.jpg': 'file:///1.jpg' },
-            metadataSnapshot,
         };
         const running: DownloadItem = {
             ...createDownload(2),
@@ -247,14 +244,6 @@ describe('DownloadsService', () => {
             [done, { ...running, status: 'completed', filePath: 'C:/2.mp4' }],
             [{ ...done, fileAvailability: 'missing' }, running],
             [{ ...done, keptImages: {} }, running],
-            // Its page read again: TMDB's number, then the film's year.
-            ...[{ tmdbId: 7 }, { year: 1980 }].map((read) => [
-                {
-                    ...done,
-                    metadataSnapshot: { ...metadataSnapshot, ...read },
-                },
-                running,
-            ]),
             [done, running, createDownload(3)],
             [running],
         ];
@@ -296,7 +285,6 @@ describe('DownloadsService', () => {
         expect(service.isLoadingDownloads()).toBe(true);
         expect(service.hasAuthoritativeDownloadList()).toBe(false);
         expect(service.hasLoadedDownloads()).toBe(false);
-        expect(service.firstList).toBeNull();
         expect(electron.downloadsGetList).toHaveBeenCalledWith();
 
         pending.resolve([item]);
@@ -306,11 +294,6 @@ describe('DownloadsService', () => {
         expect(service.isLoadingDownloads()).toBe(false);
         expect(service.hasAuthoritativeDownloadList()).toBe(true);
         expect(service.hasLoadedDownloads()).toBe(true);
-
-        electron.downloadsGetList.mockResolvedValue([]);
-        await service.loadDownloads();
-        expect(service.downloads()).toEqual([]);
-        expect(service.firstList).toEqual([item]);
     });
 
     it('uses the main-process authorized download folder instead of renderer storage', async () => {

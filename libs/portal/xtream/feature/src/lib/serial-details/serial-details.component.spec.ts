@@ -109,22 +109,11 @@ describe('SerialDetailsComponent', () => {
             store.toggleFavorite.mockResolvedValueOnce(false);
             fixture.componentInstance.toggleFavorite();
             await fixture.whenStable();
-            // DEFAUT-ETOILE-ANNEE: with its name in the list, a series'
-            // `info.name`.
-            const identity = { tmdbId: 901, listTitle: 'Series One' };
-            expect(store.toggleFavorite.mock.calls[0]).toEqual([
+            expect(store.toggleFavorite.mock.calls[0].slice(0, 3)).toEqual([
                 '103',
                 'xtream-1',
                 'series',
-                undefined,
-                identity,
             ]);
-            expect(checkFavoriteStatus).toHaveBeenLastCalledWith(
-                103,
-                'xtream-1',
-                'series',
-                identity
-            );
             expect(heard).not.toHaveBeenCalled();
 
             fixture.destroy();
@@ -1313,7 +1302,7 @@ describe('SerialDetailsComponent', () => {
         expect(keep.state()).toBeNull();
     });
 
-    it('owns the parent identity from the route, ignores replacement playback payloads, and asks for its series again once the store is emptied under it', async () => {
+    it('owns the parent identity from the route and ignores replacement playback payloads', async () => {
         fixture.detectChanges();
         await fixture.whenStable();
         const item = fixture.componentInstance.selectedItem();
@@ -1347,18 +1336,6 @@ describe('SerialDetailsComponent', () => {
             },
         });
         expect(fixture.componentInstance.playbackSessionKey()).toBe(expected);
-
-        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(1);
-        selectedItem.set(null);
-        stubs.selectionResets.set(1);
-        currentPlaylist.set({ ...currentPlaylist() });
-        fixture.detectChanges();
-        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(2);
-        expect(fetchSerialDetailsWithMetadata).toHaveBeenLastCalledWith({
-            serialId: '103',
-            categoryId: 3,
-        });
-        expect(playing()).not.toBeNull();
 
         selectedItem.set({ ...item, series_id: 999 });
         routeParams.next({ categoryId: '3', serialId: '104' });

@@ -191,45 +191,6 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(container.scrollTop).toBe(1200);
     });
 
-    // DEFAUT-RECHERCHE-PLACE: a page that scrolls in a box of its own (the
-    // search's results) opened at its top on every Back.
-    it('puts the box a page scrolls in back where it was, each entry its own, whatever empties it on the way', () => {
-        const size = { content: 9000, view: 800 };
-        const addBox = (): HTMLElement => {
-            const box = document.createElement('div');
-            box.setAttribute(WORKSPACE_SCROLL_KEY_ATTRIBUTE, 'search-results');
-            scrollable(box, 'top', size);
-            container.replaceChildren(box);
-            return box;
-        };
-        navigate(home);
-        addBox().scrollTop = 5000;
-        navigate({});
-        container.replaceChildren();
-
-        // Back: the box is born at its top, then its list is read again.
-        navigate(home, 1);
-        const box = addBox();
-        expect(box.scrollTop).toBe(0);
-        frames(1);
-        expect(box.scrollTop).toBe(5000);
-        size.content = 800;
-        frames(2);
-        expect(box.scrollTop).toBe(0);
-        size.content = 9000;
-        frames(1);
-        expect(box.scrollTop).toBe(5000);
-
-        // Left at its top, it opens there.
-        jest.advanceTimersByTime(WORKSPACE_SCROLL_HOLD_MS + 50);
-        box.scrollTop = 0;
-        navigate({});
-        navigate(home, 3);
-        const top = addBox();
-        frames(5);
-        expect(top.scrollTop).toBe(0);
-    });
-
     // A rail whose cards changed went to its start, shown there for a frame
     // before the next one put it back: it asks first.
     it('holds a rail at its place while the Back lasts, a second more each time its cards change', () => {
@@ -426,11 +387,7 @@ describe('WorkspaceScrollMemoryService', () => {
             expect(history.state).toEqual({
                 navigationId: 1,
                 auroraPlace: {
-                    shell: {
-                        top: 1200,
-                        sideways: { 'recently-added': 450 },
-                        down: {},
-                    },
+                    shell: { top: 1200, sideways: { 'recently-added': 450 } },
                 },
             });
 

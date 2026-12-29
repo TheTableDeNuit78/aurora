@@ -131,16 +131,8 @@ export interface ScenarioConfig {
      * `french-guide`: Belgium's channels on France's guides (C330 b).
      * `dead-twins`: one channel sent twice under one name, both answering
      * 200 without a byte (3R-JUMELLES-MORTES-WARN).
-     * `silent-versions`: channels that leave the player waiting, their
-     * connection open, each beside a version that plays, and one without
-     * (`silent-channels.ts`, DEFAUT-CHAINE-MUETTE-SANS-RELEVE).
      */
-    liveTwinFixture?:
-        | 'twins'
-        | 'versions'
-        | 'french-guide'
-        | 'dead-twins'
-        | 'silent-versions';
+    liveTwinFixture?: 'twins' | 'versions' | 'french-guide' | 'dead-twins';
     /**
      * `frames` frames the channel names, as providers do (22 Nov 2026, on
      * Hugo's account: 495 « ##### SPORT ##### » section titles filed among

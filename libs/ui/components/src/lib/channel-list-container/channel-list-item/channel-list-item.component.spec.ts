@@ -274,33 +274,6 @@ describe('ChannelListItemComponent', () => {
         expect(programmeDialog.open).not.toHaveBeenCalled();
     });
 
-    // Idea 44: one row per channel, its versions behind a button.
-    it('leaves the quality of its name to the button of its versions', () => {
-        fixture.componentRef.setInput('name', 'FR - TF1 FHD');
-        fixture.detectChanges();
-        const button = () =>
-            fixture.nativeElement.querySelector(
-                '[data-test-id="channel-version"]'
-            ) as HTMLElement | null;
-        expect(button()).toBeNull();
-        expect(fixture.componentInstance.displayName()).toBe('FR - TF1 FHD');
-
-        fixture.componentRef.setInput('version', 'FHD');
-        fixture.detectChanges();
-        expect(fixture.componentInstance.displayName()).toBe('FR - TF1');
-        expect(button()?.textContent?.trim()).toBe('FHD');
-        expect(button()?.getAttribute('aria-label')).toBe(
-            'CHANNELS.CHOOSE_VERSION · FHD'
-        );
-        const asked = jest.fn();
-        const clicked = jest.fn();
-        fixture.componentInstance.versionClicked.subscribe(asked);
-        fixture.componentInstance.clicked.subscribe(clicked);
-        button()?.click();
-        expect(asked).toHaveBeenCalledWith(button());
-        expect(clicked).not.toHaveBeenCalled();
-    });
-
     it('keeps one name on the favorite toggle and reports its state', () => {
         fixture.componentRef.setInput('name', 'Starred');
         fixture.componentRef.setInput('showFavoriteButton', true);
@@ -404,26 +377,7 @@ describe('ChannelListItemComponent', () => {
         fixture.detectChanges();
         expect(letters()).toBe('TF1');
         expect(waiting()).toBeNull();
-        expect(logo()).toBeNull();
-
-        // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: another picture asks
-        // for it once a missing network is back.
-        const onLine = jest.spyOn(navigator, 'onLine', 'get');
-        const network = (there: boolean) => {
-            onLine.mockReturnValue(there);
-            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
-            TestBed.tick();
-            fixture.detectChanges();
-        };
-        network(false);
-        expect(logo()).toBeNull();
-        network(true);
-        expect(logo()?.getAttribute('src')).toBe(
-            'http://example.invalid/tf1.png'
-        );
-        expect(letters()).toBeUndefined();
-        expect(waiting()).not.toBeNull();
-        onLine.mockRestore();
+        expect(logo()?.style.display).toBe('none');
     });
 
     // The M3U lists reuse their rows as they scroll: the last channel's logo

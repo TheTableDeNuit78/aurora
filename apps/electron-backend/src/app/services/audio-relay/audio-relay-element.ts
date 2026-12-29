@@ -8,7 +8,6 @@ import {
     keyframeSeek,
 } from './audio-relay-args';
 import { KeptRelayRun, RELAY_KEPT_LIMITS } from './audio-relay-kept';
-import { processOver } from './audio-relay-live';
 import type { RelayReach } from './audio-relay-reach';
 import type { RelayWay } from './audio-relay-source';
 import type { AudioRelaySessionSubtitles } from './audio-relay-subtitles';
@@ -44,8 +43,6 @@ export interface RelayElementSession {
     /** Null without `filmSubtitles`: then nothing changes. */
     readonly subtitles: AudioRelaySessionSubtitles | null;
     process: RelayProcess | null;
-    /** {@link processOver} of its last ffmpeg. */
-    over: Promise<void>;
     /** What its ffmpeg converted, with `keepConverted`; else null. */
     kept: KeptRelayRun | null;
 }
@@ -94,7 +91,6 @@ export function serveRelayElement(
             ? runner.spawnProcess(binary, args, tracks.length)
             : runner.spawnProcess(binary, args);
     session.process = child;
-    session.over = processOver(child);
     session.subtitles?.readPipes(child, readFrom);
     const kept = runner.keepConverted
         ? new KeptRelayRun(

@@ -3,7 +3,6 @@
         class="epg-guide-row__channel"
         role="button"
         data-epg-guide-grid
-        [attr.data-live-channel]="channel().id"
         [attr.tabindex]="channelTabIndex()"
         [attr.aria-label]="channel().name"
         [attr.aria-pressed]="active()"
@@ -85,15 +84,10 @@
         @let item = near.item;
         @let index = near.index;
         @let replay = item.canCatchUp && item.block.when === 'past';
-        @let words = held().get(item.key);
         <div
-            #card
             class="epg-guide-row__block"
             role="button"
             data-epg-guide-grid
-            [attr.data-live-channel]="
-                item.block.when === 'now' ? channel().id : null
-            "
             [attr.tabindex]="blockTabIndex(index)"
             (focus)="focusRequested.emit(index)"
             [attr.data-tier]="item.tier"
@@ -101,12 +95,11 @@
             [class.is-now]="item.block.when === 'now'"
             [class.is-future]="item.block.when === 'future'"
             [class.is-playing]="active() && item.block.when === 'now'"
+            [class.is-cut-right]="rightCut().includes(item.key)"
             [class.has-replay]="replay"
             [class.is-focused]="focusedBlock() === index"
             [style.left.px]="item.leftPx"
             [style.width.px]="item.widthPx"
-            [style.--epg-guide-held.px]="words?.start ?? null"
-            [style.--epg-guide-held-end.px]="words?.end ?? null"
             [matTooltip]="
                 item.tier === 'micro' || item.tier === 'narrow'
                     ? item.block.program.title
@@ -117,9 +110,9 @@
             (dblclick)="onBlockDoubleClick(item)"
         >
             <!-- Idée 2: the title first, then « HH:MM – HH:MM · catégorie »;
-                 no « on now » tag nor fill — the now line says it. One box
-                 holds both, kept beside the channel column when the
-                 programme began before the visible lane (#19). -->
+                 no « on now » tag nor fill — the now line says it. One
+                 sticky box holds both, so a programme begun before the
+                 visible lane keeps them beside the channel column (#19). -->
             <span class="epg-guide-row__words">
                 <span class="epg-guide-row__title">{{
                     item.block.program.title
@@ -138,13 +131,6 @@
                 <button
                     type="button"
                     class="epg-guide-row__watch"
-                    (pointerdown)="
-                        catchUp()?.ahead?.(
-                            $event,
-                            channel(),
-                            item.block.program
-                        )
-                    "
                     (click)="onWatchClick($event, item)"
                     [attr.aria-label]="'EPG.TIMELINE.WATCH' | translate"
                 >

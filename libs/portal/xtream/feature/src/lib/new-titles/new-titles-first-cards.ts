@@ -8,7 +8,6 @@ import {
     type Signal,
 } from '@angular/core';
 import { afterTheImage } from '@iptvnator/ui/components';
-import type { NewTitlesKind } from './new-titles-place';
 import type { XtreamNewTitleCard } from './xtream-new-titles-load';
 
 type Titles = Signal<readonly XtreamNewTitleCard[]>;
@@ -76,24 +75,22 @@ export function newTitlesOnScreen(
 /** Whole rows for the window, films first; what is already built stays. */
 function onScreen(
     kept: NewTitlesCount,
-    wanted: NewTitlesCount,
+    all: NewTitlesCount,
     cards: number
 ): NewTitlesCount {
-    const movies = Math.max(kept.movies, Math.min(wanted.movies, cards));
-    // Films missing: they fill the window alone, no room is left. Hidden:
-    // those kept take none.
-    const room = cards - Math.min(movies, wanted.movies);
-    const series = Math.max(kept.series, Math.min(wanted.series, room));
+    const movies = Math.max(kept.movies, Math.min(all.movies, cards));
+    // Films missing: they fill the window alone, no room is left.
+    const series = Math.max(kept.series, Math.min(all.series, cards - movies));
     return { movies, series };
 }
 
 function oneLotMore(
     { movies, series }: NewTitlesCount,
-    wanted: NewTitlesCount
+    all: NewTitlesCount
 ): NewTitlesCount {
-    return movies < wanted.movies
-        ? { movies: Math.min(wanted.movies, movies + NEW_TITLES_LOT), series }
-        : { movies, series: Math.min(wanted.series, series + NEW_TITLES_LOT) };
+    return movies < all.movies
+        ? { movies: Math.min(all.movies, movies + NEW_TITLES_LOT), series }
+        : { movies, series: Math.min(all.series, series + NEW_TITLES_LOT) };
 }
 
 /**
@@ -103,10 +100,9 @@ function oneLotMore(
  * (465 to 775 ms for 100 films, 22 Dec 2026), where Films builds 50. In the
  * end the page holds them all, as before.
  *
- * `movies` and `series` are whole; `kind` is the chosen chip. A kind it hides
- * keeps the cards it has, for the page to hide them, and gets no more: brought
- * back, they are all there. « Séries » took the films away, and « Tout » built
- * them again, in 58 to 106 ms (5-NOUVEAUTES-TOUT-CARTES-GARDEES-F7).
+ * `movies` and `series` are those of the chosen chip, whole; none: hidden. A
+ * chip that leaves a kind on the page leaves its cards; one that brings it
+ * back starts it again from the window's.
  *
  * `before`, on a Back to a page left scrolled down: how many cards come
  * before the title that was at the top. The first ones go down to there, or
@@ -115,18 +111,16 @@ function oneLotMore(
 export function newTitlesFirstCards(
     movies: Titles,
     series: Titles,
-    kind: Signal<NewTitlesKind>,
     before: number | null = null
 ): NewTitlesFirstCards {
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const document = inject(DOCUMENT);
     const view = document.defaultView;
-    // The TV's grid keeps a window of rows of its own (`grid-window.ts`): all
-    // of a kind at once, and a hidden one leaves the page.
-    const tv = document.documentElement.classList.contains('tv-shell');
 
     const windowCards = (scrolled: boolean): number => {
-        if (!view) return Infinity;
+        // The TV's grid keeps a window of rows of its own (`grid-window.ts`).
+        const tv = document.documentElement.classList.contains('tv-shell');
+        if (!view || tv) return Infinity;
         return newTitlesOnScreen(
             host.clientWidth,
             view.innerHeight - host.getBoundingClientRect().top,
@@ -139,19 +133,16 @@ export function newTitlesFirstCards(
         );
     };
 
-    /** All those of the kinds the chip shows. */
     const all = computed<NewTitlesCount>(() => ({
-        movies: kind() === 'series' ? 0 : movies().length,
-        series: kind() === 'movies' ? 0 : series().length,
+        movies: movies().length,
+        series: series().length,
     }));
     const built = linkedSignal<NewTitlesCount, NewTitlesCount>({
         source: all,
         computation: (wanted, previous) => {
-            if (tv) return wanted;
-            // Of a hidden kind too, never more than its titles.
             const kept = {
-                movies: Math.min(previous?.value.movies ?? 0, movies().length),
-                series: Math.min(previous?.value.series ?? 0, series().length),
+                movies: Math.min(previous?.value.movies ?? 0, wanted.movies),
+                series: Math.min(previous?.value.series ?? 0, wanted.series),
             };
             if (wanted.movies + wanted.series === 0) return kept;
             const drawn = previous?.value;
@@ -167,17 +158,15 @@ export function newTitlesFirstCards(
         const now = built();
         const wanted = all();
         if (!view) return;
-        if (now.movies >= wanted.movies && now.series >= wanted.series) return;
+        if (now.movies === wanted.movies && now.series === wanted.series)
+            return;
         onCleanup(
             afterTheImage(view, () => built.set(oneLotMore(now, wanted)))
         );
     });
 
-    // Each count apart: the same one, and its grid has nothing to read again.
-    const movieCount = computed(() => built().movies);
-    const seriesCount = computed(() => built().series);
     return {
-        movies: computed(() => movies().slice(0, movieCount())),
-        series: computed(() => series().slice(0, seriesCount())),
+        movies: computed(() => movies().slice(0, built().movies)),
+        series: computed(() => series().slice(0, built().series)),
     };
 }

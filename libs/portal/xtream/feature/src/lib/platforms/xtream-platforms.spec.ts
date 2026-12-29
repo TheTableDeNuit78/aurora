@@ -1,6 +1,5 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { LISTED_PLATFORMS } from './known-platforms';
 import {
     type PlatformTitle,
     type PlatformTitles,
@@ -200,44 +199,14 @@ describe('createXtreamPlatforms', () => {
         await create();
         expect(platforms.options()).toEqual([NETFLIX]);
 
-        // A list kept empty was TMDB's answer: nothing stands for it.
-        localStorage.setItem(CATALOG_PLATFORMS_STORAGE_PREFIX + 'movie', '[]');
-        await create();
-        expect(platforms.options()).toEqual([]);
-    });
-
-    // No row kept yet: it came after the cards all the same (24 Dec 2026).
-    it('shows the usual platforms on a first visit, then TMDB’s', async () => {
-        let answer: (platforms: (typeof NETFLIX)[]) => void = () => undefined;
-        listed = () => new Promise((give) => (answer = give));
-        await create();
-        expect(platforms.options()).toBe(LISTED_PLATFORMS);
-        expect(platforms.options().map(({ label }) => label)).toEqual([
-            'Netflix',
-            'Prime Video',
-            'Disney+',
-            'HBO Max',
-            'Canal+',
-            'Apple TV+',
-            'Paramount+',
-            'Crunchyroll',
-            'ADN',
-            'Arte',
-        ]);
-        platforms.choose('arte');
-        expect(asks.map(({ key }) => key)).toEqual(['arte']);
-        answer([NETFLIX, DISNEY]);
-        await settle();
-        expect(platforms.options()).toEqual([NETFLIX, DISNEY]);
-
-        // Series have their own first visit, and a damaged list is one again.
+        // Series have their own row, and a damaged one waits as before.
         type.set('series');
         TestBed.tick();
-        expect(platforms.options()).toBe(LISTED_PLATFORMS);
+        expect(platforms.options()).toEqual([]);
         localStorage.setItem(CATALOG_PLATFORMS_STORAGE_PREFIX + 'movie', '{');
         type.set('vod');
         await create();
-        expect(platforms.options()).toBe(LISTED_PLATFORMS);
+        expect(platforms.options()).toEqual([]);
     });
 
     it('shows the platform’s titles, and asks for more only while the list is short', async () => {

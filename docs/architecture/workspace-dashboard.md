@@ -115,14 +115,6 @@ Render rules:
    favorites load has completed for both Xtream-backed and playlist-backed
    favorites. This avoids first-paint partial counts such as a single Stalker
    favorite appearing before M3U favorites finish resolving.
-8. `lib-dashboard-pc-film` (idea 174) shows the film its PC plays, on a phone
-   joined to its PC, and the film its phone plays, on the PC: above the hero on
-   a phone held upright, under it on a wider page. The phone reads it every 15 s
-   while the page is in front, and as soon as the server is checked
-   (`onSourceVerified`) when the last read was not heard: a Home that opens
-   before that check has its card at once, never pushed down seconds later.
-   Never while hidden; the PC asks for nothing, its server's relay says it. See « The PC's film, continued on its phone » and « The phone's
-   film, continued on its PC » in `pwa-self-hosted.md`.
 
 ## Cinematic Hero
 
@@ -463,14 +455,6 @@ all, and none inside the hero.
           channel identically (it files per-channel failures as `null`), so
           there is no failure cooldown to keep and the short TTL is what lets
           an outage recover on the next tick.
-        - The service outlives the page, so its answers may have ended when
-          the dashboard opens again. The presenter reads such a programme as
-          not answered yet: its card waits for the next one from the first
-          picture instead of naming one that is over. A programme that ends on
-          screen stays until the next one lands, five minutes at most (a
-          hidden window or a sleeping PC keeps the page open for hours). This
-          PC's guide is asked again, once, for what follows a programme that
-          ended.
         - Every answer is "at the provider clock" and against one XMLTV source
           set. A request captures both the display offset and
           `EpgSourceSettingsService.revision()` — the same fence
@@ -490,8 +474,7 @@ all, and none inside the hero.
         - `DashboardLiveEpgPresenter.enrich()` prefers the portal answer, falls
           back to the XMLTV title match when the portal said "nothing on air",
           and marks a card
-          `nowPlayingState: 'pending'` only before its FIRST answer, or while
-          the one it had is over — the
+          `nowPlayingState: 'pending'` only before its FIRST answer — the
           channel layout then shows a shimmer placeholder in the programme
           slot; a refresh keeps the previous answer on screen.
     4. `xtreamRecentlyAddedCards` — maps `xtreamRecentlyAddedMovies()` and

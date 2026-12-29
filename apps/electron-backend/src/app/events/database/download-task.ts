@@ -65,7 +65,7 @@ export interface DownloadTask {
      * then written as waiting and queued again, to resume where it was.
      */
     yieldRequested?: boolean;
-    /** His film has the account's place: nothing is open (`download-place.ts`). */
+    /** Somebody has the account's place: nothing is open (`download-place.ts`). */
     waitsForPlace?: boolean;
     /**
      * The account's place is this download's, since the film came and until

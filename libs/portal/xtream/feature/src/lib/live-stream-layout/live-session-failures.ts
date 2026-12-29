@@ -86,17 +86,14 @@ export function injectLiveSessionFailures() {
         const playlistId = store.currentPlaylist()?.id;
         return playlistId ? starts.of(playlistId, channelId) : null;
     };
-    const noConnection = (streamUrl: string): boolean =>
-        missesConnection(streamUrl, network.offlineSince(), probes);
-    const justNow = (at: number | undefined): boolean =>
-        at !== undefined && Date.now() - at < LIVE_FAILED_ANSWER_MS;
     return {
         /** It failed on its own account less than 30 min ago. */
         failed: (channelId: number): boolean => lastOf(channelId) === false,
         /** Its picture came less than 30 min ago. */
         works: (channelId: number): boolean => lastOf(channelId) === true,
         /** The player says « Pas de connexion Internet » of this address. */
-        noConnection,
+        noConnection: (streamUrl: string): boolean =>
+            missesConnection(streamUrl, network.offlineSince(), probes),
         /** The address refused while somebody else is on the account (C179). */
         accountInUse: accountInUse.asReadonly(),
         /**
@@ -124,18 +121,11 @@ export function injectLiveSessionFailures() {
          * 3R-WARN-DES-ECHEC: its server answered our player (a 2xx) right
          * before it failed — a 407 or no answer never did.
          */
-        answeredNow: (streamUrl: string): boolean =>
-            justNow(streams.answeredAt(streamUrl)),
-        /**
-         * DEFAUT-CHAINE-MUETTE-SANS-RELEVE: our player just gave up waiting
-         * for it. Without the Internet, that says nothing of the channel.
-         */
-        silentNow: (streamUrl: string): boolean =>
-            justNow(streams.silences.at(streamUrl)) && !noConnection(streamUrl),
-        /**
-         * No picture, and no doubt it is the channel's: its server answered,
-         * or it said nothing while another version of it plays. Dead now.
-         */
+        answeredNow(streamUrl: string): boolean {
+            const at = streams.answeredAt(streamUrl);
+            return at !== undefined && Date.now() - at < LIVE_FAILED_ANSWER_MS;
+        },
+        /** It failed after its server answered, with no picture: dead now. */
         failedWithoutPicture(
             account: Pick<RefusalAccount, 'id'>,
             channel: PlayedChannel

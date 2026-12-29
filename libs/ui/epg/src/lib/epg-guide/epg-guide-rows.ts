@@ -90,24 +90,6 @@ export class EpgGuideRows {
         this.statuses.set(statuses);
     }
 
-    /** Nothing is read any more: a row still empty is asked for again. */
-    interrupt(): void {
-        const statuses = new Map(this.statuses());
-        for (const [id, status] of this.statuses()) {
-            if (status === 'loading' || status === 'error') statuses.delete(id);
-            else if (status !== 'none') statuses.set(id, 'loaded');
-        }
-        this.statuses.set(statuses);
-    }
-
-    /** Another guide may have come meanwhile: the host says what is still good. */
-    refreshExpiry(): void {
-        for (const id of this.statuses().keys()) {
-            const expiresAt = this.expiresAt(id);
-            if (expiresAt !== undefined) this.expiry.set(id, expiresAt);
-        }
-    }
-
     /** Rows out of the rendered range. */
     forget(channelIds: readonly string[]): void {
         if (!channelIds.length) return;

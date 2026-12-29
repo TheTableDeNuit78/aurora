@@ -76,23 +76,6 @@ function routeClicks(delay: number): void {
     }
 }
 
-/**
- * In the page: a cover comes up between the next press and its release, and
- * leaves a moment later — Aurora's loading screen over an account just added.
- */
-function coverNextRelease(): void {
-    document.addEventListener(
-        'pointerdown',
-        () => {
-            const cover = document.createElement('div');
-            cover.style.cssText = 'position: fixed; inset: 0; z-index: 1000';
-            document.body.append(cover);
-            setTimeout(() => cover.remove(), 300);
-        },
-        { once: true }
-    );
-}
-
 /** The page each click led to, read now — never waited for. */
 function routeNow(page: Page): Promise<string | null> {
     return page.evaluate(() => document.body.getAttribute('data-route'));
@@ -107,9 +90,7 @@ test('openBarTab returns once the page it opens is the bar’s current one', asy
     await page.setContent(BAR);
     await page.evaluate(routeClicks, ROUTED_AFTER_MS);
 
-    // A tab of the bar, its first click taken by a cover: clicked again,
-    // back once its page is open.
-    await page.evaluate(coverNextRelease);
+    // A tab of the bar: back once its page is open.
     await openBarTab(page, 'Live TV');
     expect(await routeNow(page)).toBe('Live TV');
 

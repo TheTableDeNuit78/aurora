@@ -40,13 +40,7 @@ const STEP_SECONDS = 4;
  */
 let holder: object | null = null;
 
-/** What it was told last, told to an app or not: a PC's page has none. */
-let told: PhoneAppFilm | null = null;
-
-/** While a film is let go: its teller's last word, before it forgets it. */
-let taking: ((film: PhoneAppFilm) => void) | null = null;
-
-/** One for each position writer; in a browser, it is only kept. */
+/** One for each position writer; in a browser, nothing is told. */
 export function createPhoneAppFilmTeller(): PhoneAppFilmTeller {
     const self = {};
     let entry: Pick<PhoneAppFilm, 'url' | 'state'> | null = null;
@@ -54,6 +48,8 @@ export function createPhoneAppFilmTeller(): PhoneAppFilmTeller {
 
     return {
         tell(playlistId, position, exact = false) {
+            const app = phoneApp();
+            if (!app) return;
             const moved =
                 holder !== self ||
                 last?.contentXtreamId !== position.contentXtreamId
@@ -77,35 +73,16 @@ export function createPhoneAppFilmTeller(): PhoneAppFilmTeller {
                 at: Date.now(),
                 ...entry,
             };
-            told = film;
-            taking?.(film);
             // A string: the app keeps it as it is, and hands it back so.
-            phoneApp()?.tell('film', JSON.stringify(film));
+            app.tell('film', JSON.stringify(film));
         },
         forget() {
             last = null;
             if (holder !== self) return;
             holder = null;
-            told = null;
             phoneApp()?.tell('film', null);
         },
     };
-}
-
-/**
- * Idea 174: closes the player (`close`, at once) and answers the film it was
- * at, its last second included — a player tells it on its way out, then
- * forgets it. Null: it had not played yet, or was no film.
- */
-export function letGoFilm(close: () => void): PhoneAppFilm | null {
-    let film = told;
-    taking = (last) => (film = last);
-    try {
-        close();
-    } finally {
-        taking = null;
-    }
-    return film;
 }
 
 /** The film opened again was left before it played; one that plays has its teller. */

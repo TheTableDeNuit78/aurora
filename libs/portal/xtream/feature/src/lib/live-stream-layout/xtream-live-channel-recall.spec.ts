@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { eachRowItsLine } from './live-lines.test-fixture';
 import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
 import {
     LIVE_CHANNEL_MEMORY_SIZE,
@@ -62,27 +61,15 @@ describe('XtreamLiveChannelRecall — Direct’s « previous channel »', () => 
     let recall: XtreamLiveChannelRecall;
     let tune: jest.Mock;
     let host: HTMLElement;
-    /** The numbers of one channel's versions, sharing one line. */
-    let versions: number[];
 
     beforeEach(() => {
         account.set({ id: 'a' });
-        versions = [];
-        const lines = eachRowItsLine({
-            rowsOf: <T extends { xtream_id: number }>(row: T) =>
-                versions.includes(row.xtream_id)
-                    ? versions.map((xtream_id) => ({ ...row, xtream_id }))
-                    : [row],
-        });
         TestBed.configureTestingModule({
             providers: [
                 XtreamLiveChannelRecall,
                 {
                     provide: XtreamStore,
-                    useValue: {
-                        currentPlaylist: account,
-                        liveLines: () => lines,
-                    },
+                    useValue: { currentPlaylist: account },
                 },
             ],
         });
@@ -139,15 +126,6 @@ describe('XtreamLiveChannelRecall — Direct’s « previous channel »', () => 
             expect.objectContaining({ xtream_id: 2 })
         );
         expect(recall.previousName()).toBe('Channel 1');
-
-        // DEFAUT-CHAINE-PRECEDENTE-MEME-CHAINE (25 Dec 2026): another version
-        // of the channel playing is that channel still. The one before stays
-        // the one before, and coming back gives the version picked.
-        versions = [2, 22];
-        recall.record(channel(22));
-        expect(recall.previousName()).toBe('Channel 1');
-        recall.goBack();
-        expect(recall.previousName()).toBe('Channel 22');
     });
 
     it('follows the account Direct shows', () => {

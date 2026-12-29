@@ -92,7 +92,6 @@ describe('FullscreenEpisodePanelComponent', () => {
 
     it('opens on the playing episode’s season and renders its rows with still, fallback numeral, marker and progress', () => {
         fixture.componentRef.setInput('seasons', seasons(12));
-        fixture.componentRef.setInput('open', true);
         fixture.detectChanges();
 
         expect(component.selectedSeasonKey()).toBe('1');
@@ -295,7 +294,6 @@ describe('FullscreenEpisodePanelComponent', () => {
                 : season
         );
         fixture.componentRef.setInput('seasons', withPosters);
-        fixture.componentRef.setInput('open', true);
         fixture.detectChanges();
 
         const strip = () =>
@@ -503,69 +501,6 @@ describe('FullscreenEpisodePanelComponent', () => {
         fixture.componentRef.setInput('seasons', seasons(21));
         fixture.detectChanges();
         expect(component.selectedSeasonKey()).toBe('2');
-    });
-
-    it('5-EPISODES-PLEIN-ECRAN-BATIS-AU-REPOS-F4: builds a few rows per image while closed, all those left once opened, and keeps them', () => {
-        jest.useFakeTimers();
-        try {
-            const season = (key: string): FullscreenEpisodePanelSeason => ({
-                key,
-                loadState: 'loaded',
-                posterUrl: `https://img.test/season-${key}.jpg`,
-                episodes: Array.from({ length: 40 }, (_, index) =>
-                    item(Number(key) * 100 + index, key, index + 1, {
-                        isPlaying: key === '1' && index === 39,
-                        thumbnailUrl:
-                            index === 0 ? `https://img.test/${key}.jpg` : null,
-                    })
-                ),
-            });
-            const pictures = (): (string | null)[] =>
-                Array.from(
-                    (fixture.nativeElement as HTMLElement).querySelectorAll(
-                        'img'
-                    ),
-                    (image) => image.getAttribute('src')
-                );
-            fixture.componentRef.setInput('seasons', [
-                season('1'),
-                season('2'),
-            ]);
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(12);
-            // The next lot alone: they follow one another, an image apart.
-            for (let ms = 0; ms < 100 && rows().length === 12; ms++) {
-                jest.advanceTimersByTime(1);
-                fixture.detectChanges();
-            }
-            expect(rows()).toHaveLength(24);
-            // No picture is asked for by a panel nobody has opened.
-            expect(pictures()).toEqual([null, null]);
-
-            // Opened before the end: all there at once, the playing one too.
-            fixture.componentRef.setInput('open', true);
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(40);
-            expect(rows()[39].getAttribute('aria-current')).toBe('true');
-            expect(pictures()).toEqual([
-                'https://img.test/season-1.jpg',
-                'https://img.test/1.jpg',
-            ]);
-            // So is another season picked there.
-            pills()[1].click();
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(40);
-            // Closed again, nothing is taken away.
-            fixture.componentRef.setInput('open', false);
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(40);
-            expect(pictures()).toEqual([
-                'https://img.test/season-2.jpg',
-                'https://img.test/2.jpg',
-            ]);
-        } finally {
-            jest.useRealTimers();
-        }
     });
 
     it('centers the playing row in the list when the panel opens, without touching the page', () => {

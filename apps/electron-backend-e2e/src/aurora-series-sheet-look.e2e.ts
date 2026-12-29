@@ -342,8 +342,6 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
                 'series-send-to-tv',
                 'series-download-menu',
                 'series-favorite-toggle',
-                // « Liste » (idea 122): his own lists.
-                'series-lists',
                 'toggle-season-watched',
                 'series-more-menu',
             ]);
@@ -361,13 +359,10 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
             expect(downloadBox.height).toBeCloseTo(39, 0);
             expect(tvBox.x - (quickBox.x + quickBox.width)).toBeCloseTo(8, 0);
             expect(downloadBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(8, 0);
-            // Then « ☆ Favoris », « Liste » (idea 122) and « ✓ Saison vue »
-            // (H26 4-5), 8 px apart too.
+            // Then « ☆ Favoris » and « ✓ Saison vue » (H26 4-5), 8 px apart
+            // too.
             const favoriteBox = await box(
                 row.locator('[data-testid="series-favorite-toggle"]')
-            );
-            const listsBox = await box(
-                row.locator('[data-testid="series-lists"]')
             );
             const seasonWatchedBox = await box(
                 row.locator('[data-testid="toggle-season-watched"]')
@@ -376,11 +371,7 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
                 favoriteBox.x - (downloadBox.x + downloadBox.width)
             ).toBeCloseTo(8, 0);
             expect(
-                listsBox.x - (favoriteBox.x + favoriteBox.width)
-            ).toBeCloseTo(8, 0);
-            expect(listsBox.height).toBeCloseTo(39, 0);
-            expect(
-                seasonWatchedBox.x - (listsBox.x + listsBox.width)
+                seasonWatchedBox.x - (favoriteBox.x + favoriteBox.width)
             ).toBeCloseTo(8, 0);
             expect(
                 moreBox.x - (seasonWatchedBox.x + seasonWatchedBox.width)

@@ -1,16 +1,12 @@
-import type {
-    VodSourceDescriptor,
-    VodSourceProbeStatus,
-} from '@iptvnator/shared/interfaces';
+import type { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
 import {
     collectLanguagePrefixes,
     EMPTY_VOD_SOURCE_FILTERS,
-    filterVodSources,
     hasActiveVodSourceFilters,
     noChecksRunYet,
     qualityPixels,
+    sourceMatchesFilters,
     titleLanguagePrefix,
-    type VodSourceFilterState,
 } from './vod-source-filtering.util';
 
 function source(
@@ -75,106 +71,78 @@ describe('qualityPixels', () => {
     });
 });
 
-describe('filterVodSources', () => {
-    /** Whether a copy alone in the list passes. */
-    const passes = (
-        alone: VodSourceDescriptor,
-        filters: VodSourceFilterState
-    ): boolean => filterVodSources([alone], filters).sources.length === 1;
-
-    /** One copy per status, named after it; what "available" leaves. */
-    const available = (...statuses: VodSourceProbeStatus[]) => {
-        const { sources, unconfirmed } = filterVodSources(
-            statuses.map((status) => source({ id: status, probe: { status } })),
-            { ...EMPTY_VOD_SOURCE_FILTERS, availableOnly: true }
-        );
-        return { left: sources.map(({ id }) => id), unconfirmed };
-    };
-
+describe('sourceMatchesFilters', () => {
     it('passes everything with no filters active', () => {
         expect(hasActiveVodSourceFilters(EMPTY_VOD_SOURCE_FILTERS)).toBe(false);
-        expect(passes(source(), EMPTY_VOD_SOURCE_FILTERS)).toBe(true);
+        expect(sourceMatchesFilters(source(), EMPTY_VOD_SOURCE_FILTERS)).toBe(
+            true
+        );
     });
 
-    it('available keeps only the verified copies, and those being checked, once one is verified', () => {
-        expect(available('idle', 'unknown', 'ok', 'probing', 'fail')).toEqual({
-            left: ['ok', 'probing'],
-            unconfirmed: false,
-        });
-    });
-
-    it('available keeps the copies no check could settle when none is verified, and says so', () => {
-        expect(available('unknown', 'fail', 'idle')).toEqual({
-            left: ['unknown', 'idle'],
-            unconfirmed: true,
-        });
-        // One still being checked may be the first yes: nothing to say yet.
-        expect(available('unknown', 'probing')).toEqual({
-            left: ['unknown', 'probing'],
-            unconfirmed: false,
-        });
-        // Every copy refused: the list is empty, and that is the truth.
-        expect(available('fail')).toEqual({ left: [], unconfirmed: false });
-    });
-
-    it('available is judged on what the other chips leave', () => {
-        const sd = source({ id: 'sd', probe: { status: 'ok' } });
-        const hd = source({
-            id: 'hd',
-            quality: { value: '1080p', provenance: 'api' },
-            probe: { status: 'unknown' },
-        });
+    it('available keeps only probe-verified sources', () => {
+        const filters = { ...EMPTY_VOD_SOURCE_FILTERS, availableOnly: true };
         expect(
-            filterVodSources([sd, hd], {
-                availableOnly: true,
-                hdOnly: true,
-                language: null,
-            })
-        ).toEqual({ sources: [hd], unconfirmed: true });
+            sourceMatchesFilters(
+                source({ probe: { status: 'ok', latencyMs: 100 } }),
+                filters
+            )
+        ).toBe(true);
+        // Unchecked must never pass a filter named "available".
+        for (const status of ['idle', 'unknown', 'probing', 'fail'] as const) {
+            expect(
+                sourceMatchesFilters(source({ probe: { status } }), filters)
+            ).toBe(false);
+        }
     });
 
     it('HD+ keeps stated or guessed quality at 1080p and above', () => {
         const filters = { ...EMPTY_VOD_SOURCE_FILTERS, hdOnly: true };
         expect(
-            passes(
+            sourceMatchesFilters(
                 source({ quality: { value: '1080p', provenance: 'api' } }),
                 filters
             )
         ).toBe(true);
         expect(
-            passes(
+            sourceMatchesFilters(
                 source({ quality: { value: '2160p', provenance: 'parsed' } }),
                 filters
             )
         ).toBe(true);
         expect(
-            passes(
+            sourceMatchesFilters(
                 source({ quality: { value: '720p', provenance: 'api' } }),
                 filters
             )
         ).toBe(false);
         // No stated quality cannot claim to be HD.
-        expect(passes(source(), filters)).toBe(false);
+        expect(sourceMatchesFilters(source(), filters)).toBe(false);
     });
 
     it('language matches the parsed title prefix', () => {
         const filters = { ...EMPTY_VOD_SOURCE_FILTERS, language: 'EN' };
-        expect(passes(source({ rawTitle: 'EN| Movie' }), filters)).toBe(true);
-        expect(passes(source({ rawTitle: 'RU| Movie' }), filters)).toBe(false);
-        expect(passes(source({ rawTitle: 'Movie' }), filters)).toBe(false);
+        expect(
+            sourceMatchesFilters(source({ rawTitle: 'EN| Movie' }), filters)
+        ).toBe(true);
+        expect(
+            sourceMatchesFilters(source({ rawTitle: 'RU| Movie' }), filters)
+        ).toBe(false);
+        expect(
+            sourceMatchesFilters(source({ rawTitle: 'Movie' }), filters)
+        ).toBe(false);
     });
 
     it('language falls back to the category-derived language', () => {
         const filters = { ...EMPTY_VOD_SOURCE_FILTERS, language: 'EN' };
         expect(
-            passes(
+            sourceMatchesFilters(
                 source({ rawTitle: 'Movie', categoryLanguage: 'EN' }),
                 filters
             )
         ).toBe(true);
         // A title prefix always outranks the category.
         expect(
-            passes(
+            sourceMatchesFilters(
                 source({ rawTitle: 'RU| Movie', categoryLanguage: 'EN' }),
                 filters
             )
@@ -192,9 +160,12 @@ describe('filterVodSources', () => {
             quality: { value: '1080p', provenance: 'api' },
             probe: { status: 'ok' as const },
         });
-        expect(passes(matching, filters)).toBe(true);
+        expect(sourceMatchesFilters(matching, filters)).toBe(true);
         expect(
-            passes({ ...matching, probe: { status: 'fail' } }, filters)
+            sourceMatchesFilters(
+                { ...matching, probe: { status: 'idle' } },
+                filters
+            )
         ).toBe(false);
     });
 });
