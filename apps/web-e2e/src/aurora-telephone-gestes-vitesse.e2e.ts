@@ -73,47 +73,29 @@ const IMAGE =
 const COLONNE = 'app-workspace-shell-context-sidebar';
 const OUVERTE = `${COLONNE}.drawer-open`;
 const CATEGORIES_LUES = `${OUVERTE} .category-item`;
-const TOUTES = T('catalog-category-pills-all-list');
+/** Éteinte tant que les titres ne sont pas comptés. */
+const TOUTES = `${T('catalog-category-pills-all-list')}:enabled`;
+const BOITE = 'app-category-management-dialog';
 /** Ligne 32 (la 3) : la grille, ou ce qui la remplace ; les pastilles sous la barre, « Tout » d'abord. */
 const LISTE = `app-grid-list, ${T('catalog-empty')}`;
 const PASTILLE = T('catalog-category-pill');
 const RESUME = '.details__description-toggle';
 const CHAINES = 'app-grid-list#live-channel-tiles mat-card';
 
-/** Un tour. Films (142 catégories) et le Direct (369) ouvrent leur page des catégories ; la fiche, son résumé ; puis l'Accueil. */
+/** Un tour. Films (142 catégories) ouvre sa boîte à cocher, le Direct (369) sa page des catégories ; la fiche, son résumé ; puis l'Accueil. */
 const XTREAM: Etape[] = [
     { va: T('bottom-tab-movies'), jusqua: TOUTES },
     {
-        geste: 'films-categories-ouvrir',
+        geste: 'films-boite-ouvrir',
         ligne: 12,
         sur: TOUTES,
-        vu: CATEGORIES_LUES,
-        panneau: COLONNE,
+        vu: `${BOITE} .category-item`,
     },
     {
-        geste: 'films-categories-fermer',
+        geste: 'films-boite-fermer',
         ligne: 12,
-        sur: T('context-category-page-back'),
-        parti: OUVERTE,
-        panneau: COLONNE,
-    },
-    { va: TOUTES, jusqua: CATEGORIES_LUES },
-    {
-        geste: 'films-categorie-choisir',
-        ligne: 32,
-        sur: `${CATEGORIES_LUES}:not(.selected)`,
-        change: LISTE,
-        panneau: COLONNE,
-        panneauPart: true,
-    },
-    { va: TOUTES, jusqua: CATEGORIES_LUES },
-    {
-        geste: 'films-categorie-tout',
-        ligne: 32,
-        sur: T('context-show-all'),
-        change: LISTE,
-        panneau: COLONNE,
-        panneauPart: true,
+        sur: `${BOITE} button[mat-button]`,
+        parti: BOITE,
     },
     {
         geste: 'films-pastille-choisir',
@@ -727,15 +709,14 @@ for (let n = 1; n <= PASSAGES; n++) {
                 () =>
                     (window as unknown as { __doigt: Promise<number> }).__doigt
             );
-            await expect(page.locator(CATEGORIES_LUES).first()).toBeVisible();
-            await expect(page.locator(CATEGORIES_LUES)).toHaveCount(
-                CATEGORIES.vod
-            );
+            const lignes = page.locator(`${BOITE} .category-item`);
+            await expect(lignes.first()).toBeVisible();
+            await expect(lignes).toHaveCount(CATEGORIES.vod);
             await c.noter(page, 'doigt-jusquau-clic', null, 1, {
                 contenu: doigt,
             });
-            await page.locator(T('context-category-page-back')).tap();
-            await expect(page.locator(OUVERTE)).toHaveCount(0);
+            await page.locator(`${BOITE} button[mat-button]`).tap();
+            await expect(page.locator(BOITE)).toHaveCount(0);
             await pause(700);
 
             await jouer(page, XTREAM, c);

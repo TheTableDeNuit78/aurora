@@ -491,15 +491,24 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             expect(panel.onXtreamCategoryClicked).not.toHaveBeenCalled();
         });
 
-        it('opens the whole column in its drawer', () => {
+        // DEFAUT-TELEPHONE-CATEGORIES-PAGE-EN-TROP-F1 (Hugo, 29 Dec 2026 at
+        // 16:17: « quand je fais categorie il me donne pas direct les trucs a
+        // enleve il me met une page que je m'en fou completement »).
+        it('lends the phone the box to check, never the column in its drawer', () => {
             hold(true);
-            openFilms();
+            const panel = openFilms();
             const drawer = TestBed.inject(
                 WorkspaceShellContextDrawerService
             ) as unknown as { open: jest.Mock };
 
-            layout.categories()?.openList();
-            expect(drawer.open).toHaveBeenCalledTimes(1);
+            layout.manageCategories()?.run();
+            expect(panel.openManageCategories).toHaveBeenCalledTimes(1);
+            expect(drawer.open).not.toHaveBeenCalled();
+
+            // Its counts not there yet, the box would not open: said.
+            expect(layout.manageCategories()?.enabled()).toBe(true);
+            panel.canManageXtreamCategories.set(false);
+            expect(layout.manageCategories()?.enabled()).toBe(false);
         });
 
         it('takes them back as the phone turns, the showcase leaves or the page goes', () => {

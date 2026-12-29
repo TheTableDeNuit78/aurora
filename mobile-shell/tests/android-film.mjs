@@ -1,12 +1,12 @@
 /** Films played by Android under the page (FilmPlayer.java, PhoneFilm.java; the page's half: phone-video.ts), on a
  * simulated phone: what the page is told, the picture seen through it, a jump, the sounds and the subtitles, a film
- * the phone cannot read, a film cut that nobody asks for again, one left while its provider is silent, a sound nobody
- * reads, one that goes from mono to stereo, a film in pieces, the phone that leaves its Wi-Fi, the app hidden, then for
- * long. Then from its own page in the app: the big player, a call, the full screen, its subtitles and its picture
+ * the phone cannot read, a film cut that nobody asks for again, one dropped as it opens that Android asks for again, one
+ * left while its provider is silent, a sound nobody reads, one that goes from mono to stereo, a film in pieces, the phone
+ * that leaves its Wi-Fi, the app hidden, then for long. Then from its own page in the app: the big player, a call, the full screen, its subtitles and its picture
  * format, the small player, Android's small window, and the page that draws nothing once its buttons are gone. Last, a
  * channel whose sound no page plays: given to Android, it comes back by itself once cut, or out of a tunnel (4.24), and
  * the programme on air is watched again from its start (6.5), on a phone once linked to a PC, which is asked for
- * nothing (4.51). Takes up to 660 s.
+ * nothing (4.51). Takes up to 690 s.
  * In between, the light of its picture on a phone saving its battery.
  * Requires the installed app, a phone that gives root (a google_apis image) and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
@@ -78,6 +78,9 @@ const open = new Set();
 /** The addresses a film was sent on to, each good once, as at many providers; and whether it hangs up on who asks. */
 const tickets = new Set();
 let hangsUp = false;
+/** Where a film was asked for in its middle, and how many of those it still hangs up on: its start and its end come. */
+const places = [];
+let drops = 0;
 /** The channel's connections still open, the most at once, and who asked: for its list, the page, Android, or for the account. */
 const channels = new Set();
 let most = 0;
@@ -491,6 +494,16 @@ const server = createServer((req, res) => {
     const range = name === 'whole.mkv' ? undefined : req.headers.range;
     const { size } = statSync(file);
     const from = Number(/^bytes=(\d+)-/.exec(range ?? '')?.[1] ?? 0);
+    // On a connection already used, Android asks again by itself: they could not be counted.
+    if (drops) res.shouldKeepAlive = false;
+    if (from > size * 0.2 && from < size * 0.9) {
+        places.push(from);
+        if (drops) {
+            drops--;
+            req.socket.destroy();
+            return;
+        }
+    }
     res.writeHead(range ? 206 : 200, {
         'Content-Type': KINDS[name.split('.').pop()],
         'Content-Length': size - from,
@@ -903,6 +916,39 @@ async function checkCut() {
     await wait(3000);
     assert.deepEqual(asked.slice(before), [], 'asked for again by itself');
     return seen.error;
+}
+
+/**
+ * Its provider drops the second he had reached, as the film opens there (Titanium): it has just sent the rest of it, so
+ * that place is asked for again, five times in ten seconds. Then the page is told, with the network's own word.
+ */
+async function checkDropped() {
+    const opens = async (times) => {
+        server.closeIdleConnections();
+        places.length = 0;
+        drops = times;
+        await start('film.mkv', { at: 15 });
+        await tell('play');
+    };
+    try {
+        await opens(2);
+        const seen = await hears(plays, 'a film dropped twice as it opens');
+        assert.ok(seen.at >= 14.9, `its place is lost: ${seen.at}`);
+        const twice = [...places];
+        await opens(Infinity);
+        const lost = (one) => one.state === 'failed';
+        const { error } = await hears(lost, 'a film dropped each time', 40);
+        assert.equal(error.code, 2, JSON.stringify(error));
+        assert.match(error.message, /^ERROR_CODE_IO_[A-Z_]+: ERR_[A-Z0-9_]+$/);
+        const always = [...places];
+        assert.deepEqual([twice.length, always.length], [3, 6]);
+        assert.equal(new Set([...twice, ...always]).size, 1, 'another place');
+        await wait(500);
+        assert.equal(open.size, 0, 'its connection is kept');
+        return { at: seen.at, asked: [twice.length, always.length], error };
+    } finally {
+        drops = 0;
+    }
 }
 
 /** Left for another before its provider said a word: its connection goes at once, the account may allow only one. */
@@ -1811,6 +1857,7 @@ try {
         ['subtitles squeezed by zlib', checkSqueezed],
         ['a provider that only sends a film whole', checkWhole],
         ['a film cut by its provider', checkCut],
+        ['a film its provider drops as it opens', checkDropped],
         ['a film left before its provider answers', checkLeft],
         ['a sound nobody reads, a picture on the processor', checkUnheard],
         ['a sound from mono to stereo, and back', checkVoices],

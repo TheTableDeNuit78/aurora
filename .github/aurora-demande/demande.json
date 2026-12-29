@@ -1,65 +1,182 @@
 {
- "source": "37f625ab132e8c39e023cc14e274ba79447e8ad5",
+ "source": "97f1cfa6cc271a8cb4baa02c55978088947e7b04",
  "lots": [
   "commit",
-  "lot-page.cjs"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "e1cedaab7fbe4f8a1429f2c2a53c83902b62e755",
+ "base": "d6594ef4488368854d93b37693dc3c4201c223bf",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 7,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 8,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 9,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 10,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 11,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 12,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-colonne-normal-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 13,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-colonne-normal-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 14,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-colonne-normal-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 15,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-colonne-normal-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 16,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-colonne-normal-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 17,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-colonne-normal-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 18,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-silence.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-hidden.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "fightclub-sous-titres-1",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
-    ],
-    "tombe": "puts its subtitles on the element",
-    "dit": "les sous-titres jamais demandés"
-   },
-   {
-    "id": "fightclub-sous-titres-2",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
-    ],
-    "tombe": "puts its subtitles on the element",
-    "dit": "l'adresse des images oubliée"
-   },
-   {
-    "id": "fightclub-sous-titres-3",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
-    ],
-    "tombe": "puts its subtitles on the element",
-    "dit": "« que des images » jamais dit sans relais"
-   }
-  ],
-  "formes": [
-   "libs/shared/interfaces/src/lib/phone-app.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

@@ -392,7 +392,32 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             test.setTimeout(90_000);
             await chainesQuiJouent(page);
             await leDirect(page, LONGUE);
-            await page.getByTestId('context-drawer-toggle').tap();
+            // La page Catégories de la maquette (`categories-tel.png`), que
+            // le Direct seul ouvre encore : Films et Séries ouvrent leur boîte
+            // (aurora-telephone-films.e2e.ts, d'où viennent ces lignes). Toute
+            // la largeur, du haut à la barre du bas, sans ✕ ni voile ; ‹ la
+            // ferme (le Retour d'Android : phone-back-closes.spec.ts).
+            const tiroir = page.getByTestId('context-drawer-toggle');
+            const colonne = page.locator('app-workspace-shell-context-sidebar');
+            await tiroir.tap();
+            await expect(colonne).toHaveClass(/drawer-open/);
+            await expect
+                .poll(async () => (await colonne.boundingBox())?.x)
+                .toBe(0);
+            const cadre = await boite(colonne);
+            expect(cadre.width).toBe(page.viewportSize()?.width);
+            expect(cadre.y).toBe(0);
+            expect(cadre.y + cadre.height).toBeLessThanOrEqual(
+                (await boite(page.locator('nav.bottom-bar'))).y + 1
+            );
+            await expect(page.getByTestId('context-drawer-close')).toBeHidden();
+            await expect(
+                page.getByTestId('context-drawer-backdrop')
+            ).toHaveCount(0);
+            await page.getByTestId('context-category-page-back').tap();
+            await expect(colonne).not.toHaveClass(/drawer-open/);
+
+            await tiroir.tap();
             const categorie = page
                 .locator('.context-panel .category-item')
                 .last();

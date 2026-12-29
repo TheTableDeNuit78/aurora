@@ -710,7 +710,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(page.getByTestId('catalog-result-scope')).toHaveText(
                 '· Tout'
             );
-            // La gestion quitte les outils : la colonne la garde (⚙).
+            // La gestion quitte les outils : « Catégories (N) » l'ouvre.
             await expect(
                 page.getByTestId('catalog-manage-categories')
             ).toBeHidden();
@@ -749,11 +749,13 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             ).toBeLessThanOrEqual(TELEPHONE.width);
         });
 
-        // T-CATEGORIES (Hugo, 7 déc. 2026 à 19:53, #2170 : « fait les autres
-        // ecrans de telephone » ; 21:10, #2184) : « Catégories (N) » ouvre la page
-        // Catégories de la maquette (`categories-tel.png`), au-dessus de la barre
-        // du bas, qui reste utilisable.
-        await test.step('« Catégories (N) » ouvre la page Catégories : ‹, titre, compte, champ, « Tout » choisi, la liste', async () => {
+        // DEFAUT-TELEPHONE-CATEGORIES-PAGE-EN-TROP-F1 (Hugo, 29 déc. 2026 à
+        // 16:17 : « pour serie et film j'ai un truc qui me derange quand je fais
+        // categorie il me donne pas direct les trucs a enleve il me met une page
+        // que je m'en fou completement ») : « Catégories (N) » ouvre d'un coup
+        // « Catégories à afficher », comme le bouton du PC. La page de la colonne
+        // reste au Direct (aurora-telephone-direct-lecteur.e2e.ts).
+        await test.step('« Catégories (N) » ouvre d’un coup « Catégories à afficher », sans page devant', async () => {
             const acces = `username=${COMPTE.username}&password=${COMPTE.password}`;
             const idsDuCompte = (
                 (await (
@@ -767,61 +769,25 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(liste).toBeVisible({ timeout: 20_000 });
             // L'import du compte fini : sinon l'écran de chargement, ouvert
             // par-dessus Films pendant que les Séries arrivent, prend le toucher
-            // et la page ne s'ouvre pas (rouge 1 fois sur 2, 8 déc. 2026).
+            // (rouge 1 fois sur 2, 8 déc. 2026).
             await importFini(page);
+            // Éteint tant que les titres ne sont pas comptés, comme au PC.
+            await expect(liste).toBeEnabled({ timeout: 20_000 });
+            const adresse = page.url();
             await liste.tap();
-
-            // « Catégories (N) » ouvre toute la colonne, avec sa gestion.
-            await expect(page.locator('.context-panel')).toBeVisible();
-            await expect(
-                page.getByTestId('context-manage-categories')
-            ).toBeVisible();
-
-            // Une page : toute la largeur, du haut jusqu'à la barre du bas,
-            // sans le ✕ du tiroir ni son voile.
-            const pageCategories = page.locator(
-                'app-workspace-shell-context-sidebar'
-            );
-            await expect(pageCategories).toHaveClass(/drawer-open/);
-            await expect
-                .poll(async () => (await pageCategories.boundingBox())?.x)
-                .toBe(0);
-            const cadre = await pageCategories.boundingBox();
-            const barre = await page.locator('nav.bottom-bar').boundingBox();
-            expect(cadre?.width).toBe(TELEPHONE.width);
-            expect(cadre?.y).toBe(0);
-            expect((cadre?.y ?? 0) + (cadre?.height ?? 0)).toBeLessThanOrEqual(
-                (barre?.y ?? 0) + 1
-            );
-            await expect(page.getByTestId('context-drawer-close')).toBeHidden();
-            await expect(
-                page.getByTestId('context-drawer-backdrop')
-            ).toHaveCount(0);
-
-            // La tête : ‹, le titre, le compte, le champ.
-            await expect(
-                page.getByTestId('context-category-page-back')
-            ).toBeVisible();
-            const titre = pageCategories.locator('h2');
-            await expect(titre).toBeVisible();
-            await expect(titre).toHaveText('Catégories de films');
-            await expect(
-                page.getByTestId('context-showcase-filter')
-            ).toBeVisible();
-
-            // « Tout » d'abord, choisi, avec son ✓.
-            const tout = page.getByTestId('context-show-all');
-            await expect(tout).toHaveClass(/is-chosen/);
-            expect(
-                await tout.evaluate(
-                    (e) => getComputedStyle(e, '::after').maskImage
-                )
-            ).toContain('svg');
-
-            // Les lignes : des catégories distinctes du compte, 50 px chacune,
-            // leur nombre visible ; le compte dit leur nombre et leur somme.
-            const lignes = pageCategories.locator('.category-item');
+            const dialogue = page.locator('app-category-management-dialog');
+            const lignes = dialogue.locator('.category-item');
+            await expect(dialogue).toContainText('Catégories à afficher');
             await expect.poll(() => lignes.count()).toBeGreaterThan(2);
+            await expect(
+                page.locator('app-workspace-shell-context-sidebar')
+            ).not.toHaveClass(/drawer-open/);
+            // La barre du haut n'a plus de bouton vers la page.
+            await expect(page.getByTestId('context-drawer-toggle')).toHaveCount(
+                0
+            );
+
+            // Des catégories distinctes du compte, la boîte entière à l'écran.
             const ids = await lignes.evaluateAll((liste) =>
                 liste.map((l) => l.getAttribute('data-category-id') ?? '')
             );
@@ -829,68 +795,22 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             for (const id of ids) {
                 expect(idsDuCompte).toContain(id);
             }
-            expect(
-                (await lignes.first().boundingBox())?.height
-            ).toBeGreaterThanOrEqual(49.5);
-            const nombres = lignes.locator('.item-count');
-            await expect(nombres.first()).toBeVisible();
-            const somme = (
-                await nombres.evaluateAll((liste) =>
-                    liste.map((n) => Number(n.textContent?.trim()))
-                )
-            ).reduce((total, n) => total + n, 0);
-            const compte = page.getByTestId('context-category-page-count');
-            await expect(compte).toHaveText(
-                new RegExp(
-                    `^\\s*${ids.length} catégories · [\\d\\s\\u202f]+ films\\s*$`
-                )
-            );
-            expect(
-                Number(
-                    (await compte.innerText()).split('·')[1].replace(/\D/g, '')
-                )
-            ).toBe(somme);
-
-            // Une catégorie touchée : la page se ferme, Films filtré par elle.
-            const premiere = lignes.first();
-            const nom = (
-                await premiere.locator('.nav-item-label').innerText()
-            ).trim();
-            await premiere.tap();
-            await expect(pageCategories).not.toHaveClass(/drawer-open/);
-            await expect(page.getByTestId('catalog-result-scope')).toHaveText(
-                `· ${nom}`
+            const cadre = await dialogue.boundingBox();
+            expect(cadre?.x ?? -1).toBeGreaterThanOrEqual(0);
+            expect((cadre?.x ?? 0) + (cadre?.width ?? 0)).toBeLessThanOrEqual(
+                TELEPHONE.width
             );
 
-            // Rouverte : la choisie a son ✓ ; ‹ ramène à Films.
-            await liste.tap();
-            await expect(pageCategories).toHaveClass(/drawer-open/);
-            await expect(
-                pageCategories.locator('.category-item.selected')
-            ).toHaveCount(1);
-            await page.getByTestId('context-category-page-back').tap();
-            await expect(pageCategories).not.toHaveClass(/drawer-open/);
-            await expect(page.getByTestId('catalog-result-scope')).toHaveText(
-                `· ${nom}`
-            );
-
-            // Le Retour d'Android fait comme ‹.
-            const adresse = page.url();
-            await liste.tap();
-            await expect(pageCategories).toHaveClass(/drawer-open/);
+            // Le Retour d'Android la ferme, et rien d'autre ; la barre du bas
+            // sert aussitôt : Séries, d'un toucher.
             await demanderDeFermer(page);
-            await expect(pageCategories).not.toHaveClass(/drawer-open/);
+            await expect(dialogue).toHaveCount(0);
             expect(page.url()).toBe(adresse);
-
-            // La barre du bas reste utilisable : Séries, d'un toucher.
-            await liste.tap();
-            await expect(pageCategories).toHaveClass(/drawer-open/);
             await page.getByTestId('bottom-tab-series').tap();
             await expect(page).toHaveURL(/\/series/);
-            await expect(pageCategories).not.toHaveClass(/drawer-open/);
         });
 
-        await test.step('Séries : sa feuille du tri, sans visionnage, et sa page Catégories', async () => {
+        await test.step('Séries : sa feuille du tri, sans visionnage, et sa boîte « Catégories à afficher »', async () => {
             const tri = page.getByTestId('catalog-sort-pill');
             const vus = page.getByTestId('catalog-watch-pill');
             const feuille = page.getByTestId('catalog-choice-sheet');
@@ -905,25 +825,32 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await page.touchscreen.tap(TELEPHONE.width / 2, 40);
             await expect(feuille).toHaveCount(0);
 
-            const pageCategories = page.locator(
-                'app-workspace-shell-context-sidebar'
-            );
-            const titre = pageCategories.locator('h2');
-            const compte = page.getByTestId('context-category-page-count');
-            const tout = page.getByTestId('context-show-all');
-            // Séries a les mêmes : ses pastilles, et sa page « Catégories de
-            // séries », qui compte des séries.
+            // Séries a les mêmes : ses pastilles, et la même boîte, sur ses
+            // catégories à elle.
             const listeSeries = page.getByTestId(
                 'catalog-category-pills-all-list'
             );
-            await expect(listeSeries).toBeVisible({ timeout: 20_000 });
+            await expect(listeSeries).toBeEnabled({ timeout: 20_000 });
+            const pastilles = (
+                await page
+                    .getByTestId('catalog-category-pill')
+                    .evaluateAll((liste) =>
+                        liste.map(
+                            (p) => p.getAttribute('data-category-id') ?? ''
+                        )
+                    )
+            ).slice(1);
+            expect(pastilles.length).toBeGreaterThan(0);
             await listeSeries.tap();
-            await expect(pageCategories).toHaveClass(/drawer-open/);
-            await expect(titre).toHaveText('Catégories de séries');
-            await expect(compte).toHaveText(
-                / catégories? · [\d\s\u202f]+ séries?\s*$/
-            );
-            await expect(tout).toHaveClass(/is-chosen/);
+            const dialogue = page.locator('app-category-management-dialog');
+            await expect(dialogue).toContainText('Catégories à afficher');
+            for (const id of pastilles) {
+                await expect(
+                    dialogue.locator(`.category-item[data-category-id="${id}"]`)
+                ).toHaveCount(1);
+            }
+            await dialogue.locator('button[mat-button]').tap();
+            await expect(dialogue).toHaveCount(0);
         });
 
         // Idée 65 (Hugo, 22 déc. 2026, #2548 : « Films et séries par

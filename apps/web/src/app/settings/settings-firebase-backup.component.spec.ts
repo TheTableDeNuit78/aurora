@@ -78,7 +78,7 @@ describe('SettingsFirebaseBackupComponent', () => {
      */
     const card = (): HTMLElement => {
         const found = el().querySelector<HTMLElement>(
-            '.firebase-backup__card[data-setting-id="firebase-backup"]'
+            '.firebase-backup__card[data-setting-id="firebase-backup-pc"]'
         );
         if (found === null) throw new Error('no Firebase card');
         return found;
@@ -751,7 +751,7 @@ describe('SettingsFirebaseBackupComponent', () => {
         }
     });
 
-    it('while the sign-out dialog loads, « Changer le mot de passe » and « Envoyer maintenant » are greyed, askChangePassword() and sendNow() are dropped, never replayed once it opens', async () => {
+    it('while the sign-out dialog loads, « Changer le mot de passe » and « Envoyer maintenant » are greyed, askPassword() and sendNow() are dropped, never replayed once it opens', async () => {
         const { bridge } = makeBridge(SIGNED_IN);
         let opened: (() => void) | null = null;
         // The dialog loads on demand: no password box under it.
@@ -769,7 +769,7 @@ describe('SettingsFirebaseBackupComponent', () => {
         );
         expect((find('send-now') as HTMLButtonElement).disabled).toBe(true);
         // Greyed (above); each method drops the call too.
-        fixture.componentInstance.askChangePassword();
+        fixture.componentInstance.askPassword('change');
         fixture.detectChanges();
         expect(find('password-change')).toBeNull();
         await fixture.componentInstance.sendNow();

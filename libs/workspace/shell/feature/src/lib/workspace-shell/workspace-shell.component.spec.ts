@@ -777,6 +777,49 @@ describe('WorkspaceShellComponent', () => {
         }
     });
 
+    // DEFAUT-TELEPHONE-CATEGORIES-PAGE-EN-TROP-F1 (Hugo, 29 Dec 2026 at 16:17:
+    // « une page que je m'en fou completement »): on a phone, Films and Series
+    // open the box from their pills; the bar's round led to the page too.
+    it.each([
+        { phone: true, lead: 'Films', fixed: false, drawn: false },
+        { phone: true, lead: 'Direct', fixed: true, drawn: true },
+        { phone: false, lead: 'Films', fixed: false, drawn: true },
+    ])(
+        'on $lead, phone $phone: the button to the column drawn, $drawn',
+        async ({ phone, fixed, drawn }) => {
+            const saved = window.matchMedia;
+            const define = (value: unknown) =>
+                Object.defineProperty(window, 'matchMedia', {
+                    configurable: true,
+                    writable: true,
+                    value,
+                });
+            define(() => ({
+                matches: phone,
+                addEventListener: () => undefined,
+                removeEventListener: () => undefined,
+            }));
+            const fixture = await renderShell(new MockWorkspaceShellFacade());
+            const layout = TestBed.inject(CatalogShowcaseLayoutService);
+            try {
+                const header = child(
+                    fixture,
+                    MockWorkspaceShellHeaderComponent
+                );
+                // A page without the showcase (Stalker): its only way there.
+                expect(header.showContextDrawerToggle()).toBe(true);
+                layout.fixedLead.set(fixed);
+                layout.active.set(true);
+                fixture.detectChanges();
+                expect(header.showContextDrawerToggle()).toBe(drawn);
+            } finally {
+                layout.active.set(false);
+                layout.fixedLead.set(false);
+                define(saved);
+            }
+        }
+    );
+
     // Hugo, 1 Dec 2026 at 14:13 (« Direct il y a encore un bloc noir »):
     // Direct runs under the bar as Films does, but nothing ever passes under
     // it there — its page never scrolls, only its grid and its column, each

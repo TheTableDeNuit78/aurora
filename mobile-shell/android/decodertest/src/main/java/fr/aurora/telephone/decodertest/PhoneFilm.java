@@ -2,6 +2,7 @@ package fr.aurora.telephone.decodertest;
 
 import android.content.Context;
 import android.net.Uri;
+import android.net.http.NetworkException;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -31,6 +32,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The film or the channel Media3 plays under the page's own {@code <video>} (APK-MOBILE.md, 4.19). The page
@@ -316,11 +319,18 @@ public final class PhoneFilm implements Player.Listener {
         return family == 3 || family == 6 ? UNREADABLE : UNDECODED;
     }
 
+    /** What Android's network says of a connection that failed (« net::ERR_EMPTY_RESPONSE »). */
+    private static final Pattern NETWORK_WORD = Pattern.compile("\\bnet::(ERR_[A-Z0-9_]{1,48})\\b");
+
     /** Never an address: it holds the account's password. */
     private static String words(PlaybackException error) {
         for (Throwable cause = error.getCause(); cause != null; cause = cause.getCause()) {
             if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
                 return error.getErrorCodeName() + " " + ((HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+            }
+            if (cause instanceof NetworkException && cause.getMessage() != null) {
+                Matcher why = NETWORK_WORD.matcher(cause.getMessage());
+                if (why.find()) return error.getErrorCodeName() + ": " + why.group(1);
             }
         }
         return error.getErrorCodeName();
