@@ -14,7 +14,7 @@
 
 :host.is-visible {
     display: flex;
-    animation: drop-overlay-fade 130ms ease-out -16ms;
+    animation: drop-overlay-fade 130ms ease-out;
 }
 
 .drop-overlay__backdrop {

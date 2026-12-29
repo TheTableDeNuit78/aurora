@@ -46,8 +46,7 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
 
     function setup(
         startDownload: jest.Mock,
-        rows = signal<readonly { status: string }[]>([]),
-        playable: XtreamVodDetails | null = null
+        rows = signal<readonly { status: string }[]>([])
     ) {
         const open = jest.fn();
         TestBed.configureTestingModule({
@@ -65,10 +64,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
                         isPaused: () => false,
                         getDownloadByContent: () => rows()[0],
                         startDownload,
-                        resumeDownloadByContent: jest
-                            .fn()
-                            .mockResolvedValueOnce({ success: true })
-                            .mockResolvedValue({ success: false }),
                     },
                 },
                 {
@@ -84,7 +79,7 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
                     provide: VodDetailsSelectionService,
                     useValue: {
                         selectedVodId: signal(7),
-                        playableVodItem: signal(playable),
+                        playableVodItem: signal(null),
                         providerOnly: signal(false),
                     },
                 },
@@ -98,8 +93,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
                 MOVIE_ALREADY_QUEUED: 'Déjà dans la file',
                 MOVIE_QUEUE_FAILED:
                     'Le film n’a pas pu être ajouté aux téléchargements.',
-                ACTION_FAILED: 'Échec de l’action',
-                THROUGHPUT: { UNIT: { GB: 'Go' } },
             },
         });
         translate.use('fr');
@@ -117,7 +110,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
 
         const pressed = service.start(film);
         expect(service.isAdding()).toBe(true);
-        expect(service.startKey()).toBe('DOWNLOADS.MOVIE_ADDING');
         await service.start(film);
         expect(startDownload).toHaveBeenCalledTimes(1);
         expect(open).not.toHaveBeenCalled();
@@ -146,39 +138,13 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
         await service.start(film);
         await service.start(film);
         await service.start(film);
-        // « Reprendre »: one taken says nothing, the next is refused.
-        await service.resumePaused();
-        expect(open).toHaveBeenCalledTimes(3);
-        await service.resumePaused();
 
         expect(open.mock.calls.map(([text]) => text)).toEqual([
             'Le film n’a pas pu être ajouté aux téléchargements.',
             'Déjà dans la file',
             'Le film n’a pas pu être ajouté aux téléchargements.',
-            'Échec de l’action',
         ]);
         expect(service.isAdding()).toBe(false);
-    });
-
-    it('says what the copy to download weighs, when its provider scanned it (idea 133), « Réessayer » once it failed', () => {
-        const scanned = { bitrate: 3594, duration: '02:43:26' };
-        const rows = signal<readonly { status: string }[]>([]);
-        const { service } = setup(jest.fn(), rows, {
-            ...film,
-            info: { ...film.info, ...scanned },
-        } as XtreamVodDetails);
-        expect(service.sizeText()).toBe('4,1\u00a0Go');
-        expect(service.startKey()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
-        // It goes on from where it stopped: never the whole film's size. A
-        // canceled one starts over.
-        rows.set([{ status: 'failed' }]);
-        expect(service.startKey()).toBe('DOWNLOADS.RETRY');
-        rows.set([{ status: 'canceled' }]);
-        expect(service.startKey()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
-        TestBed.resetTestingModule();
-        const unknown = setup(jest.fn(), undefined, film).service;
-        expect(unknown.sizeText()).toBeNull();
-        expect(unknown.startKey()).toBe('DOWNLOADS.DOWNLOAD');
     });
 
     it('names a film waiting its turn « Dans la file », not one downloading', () => {
@@ -186,9 +152,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
             { status: 'queued' },
         ]);
         const { service } = setup(jest.fn(), rows);
-        expect(service.isQueued()).toBe(true);
-        // « Reprendre » pressed: still paused for the engine, no longer here.
-        rows.set([{ status: 'paused' }]);
         expect(service.isQueued()).toBe(true);
         rows.set([{ status: 'downloading' }]);
         expect(service.isQueued()).toBe(false);

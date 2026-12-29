@@ -121,20 +121,10 @@ export function viewportNeedsWindow(
     return movedPx >= current.widthPx * TIMELINE_WINDOW_STEP_FRACTION;
 }
 
-/** What the rendered window belongs to. */
-interface TimelineWindowIdentity {
-    readonly ribbon: HTMLElement | undefined;
-    readonly key: string;
-    readonly channel: string | null;
-    readonly axisStartMs: number;
-}
-
 /** The timeline component's signals the controller reads. */
 export interface TimelineWindowHost {
     readonly ribbon: Signal<ElementRef<HTMLElement> | undefined>;
     readonly programs: Signal<readonly EpgProgram[]>;
-    /** The channel whose guide is shown, when the host names it. */
-    readonly archiveContextKey: Signal<string | null>;
     readonly axis: Signal<TimelineAxis>;
     readonly blocks: Signal<readonly TimelineBlock[]>;
     readonly scale: Signal<number>;
@@ -158,12 +148,10 @@ export class TimelineWindowController {
     private measureFrame = 0;
     private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
 
-    /** `channel` stays the one its programmes came with: see `equal`. */
-    private readonly identity = computed<TimelineWindowIdentity>(
+    private readonly identity = computed(
         () => ({
             ribbon: this.scroller(),
             key: programsFocusKey(this.ctx.programs()),
-            channel: this.ctx.archiveContextKey(),
             axisStartMs: this.ctx.axis().startMs,
         }),
         {
@@ -180,27 +168,20 @@ export class TimelineWindowController {
      * axis origin (a time offset carrying the first programme across
      * midnight) shifts every track position under an unchanged `scrollLeft`,
      * with no scroll event, so the viewport is measured from the ribbon again.
-     * Another guide for the same channel leaves the ribbon on its hour, its
-     * scroll moved once drawn (`TimelineScrollController`): so does the window.
      */
     private readonly viewport = linkedSignal<
-        TimelineWindowIdentity,
+        { ribbon: HTMLElement | undefined; key: string; axisStartMs: number },
         TimelineViewport
     >({
         source: this.identity,
         computation: (source, previous) =>
-            untracked(() => {
-                const { ribbon, key, channel } = source;
-                if (!previous || previous.source.ribbon !== ribbon)
-                    return this.initialViewport();
-                if (previous.source.key === key)
-                    return this.measuredViewport() ?? previous.value;
-                // The ribbon has not changed width with the channel: read
-                // again, it would lay the page out once more.
-                return ribbon && channel && previous.source.channel === channel
-                    ? previous.value
-                    : this.initialViewport(previous.value.widthPx);
-            }),
+            untracked(() =>
+                previous &&
+                previous.source.ribbon === source.ribbon &&
+                previous.source.key === source.key
+                    ? (this.measuredViewport() ?? previous.value)
+                    : this.initialViewport()
+            ),
     });
     private readonly range = computed(() =>
         timelineWindowRange(this.viewport(), this.ctx.axis(), this.ctx.scale())
@@ -255,8 +236,8 @@ export class TimelineWindowController {
 
     /**
      * A resize widens the window around its current centre and never moves
-     * it: the observer can report a ribbon still at its left edge, its page
-     * just put back and its scroll not restored yet.
+     * it: the observer's first report can come before the auto-focus scroll,
+     * while the ribbon is still at its left edge.
      */
     measureWidth(): void {
         const widthPx = this.scroller()?.clientWidth ?? 0;
@@ -316,13 +297,14 @@ export class TimelineWindowController {
         return this.ctx.ribbon()?.nativeElement;
     }
 
-    private hostWidthPx(): number {
+    private initialViewport(): TimelineViewport {
         const hostWidth = this.hostElement.nativeElement.clientWidth;
-        if (hostWidth > 0) return hostWidth;
-        return typeof window === 'undefined' ? 0 : window.innerWidth;
-    }
-
-    private initialViewport(widthPx = this.hostWidthPx()): TimelineViewport {
+        const widthPx =
+            hostWidth > 0
+                ? hostWidth
+                : typeof window === 'undefined'
+                  ? 0
+                  : window.innerWidth;
         const dayKey = this.ctx.viewDayKey();
         if (dayKey !== getTodayEpgDateKey()) {
             return {

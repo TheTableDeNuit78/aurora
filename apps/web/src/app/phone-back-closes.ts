@@ -1,6 +1,5 @@
 import { OverlayKeyboardDispatcher } from '@angular/cdk/overlay';
 import { DestroyRef, effect, inject } from '@angular/core';
-import { phoneApp, takePhoneBack } from '@iptvnator/shared/interfaces';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 import { EscapePastTooltipsDispatcher } from './escape-past-tooltips';
 
@@ -26,37 +25,38 @@ interface CloseRequestWatcher {
  * browser always grants the first, and a dialog that refuses to close (it is
  * saving) gets a new one, so back still does not leave the page under it.
  *
- * Without `CloseWatcher` (Chrome before 126), back does as before. In the
- * phone app no watcher ever hears of it: the app asks the page itself
- * (`takePhoneBack`). Call from an injection context; a phone alone does
- * (`PhoneTurnBackComponent`).
+ * Without `CloseWatcher` (Chrome before 126), back does as before. Call from
+ * an injection context; a phone alone does (`PhoneTurnBackComponent`).
  */
 export function startPhoneBackCloses(): void {
-    const askBack = backAsker();
+    const Watcher = (
+        globalThis as { CloseWatcher?: new () => CloseRequestWatcher }
+    ).CloseWatcher;
     const overlays = inject(OverlayKeyboardDispatcher);
-    if (!askBack || !(overlays instanceof EscapePastTooltipsDispatcher)) {
+    if (!Watcher || !(overlays instanceof EscapePastTooltipsDispatcher)) {
         return;
     }
     const drawer = inject(WorkspaceShellContextDrawerService);
-    let stop: (() => void) | null = null;
+    let watcher: CloseRequestWatcher | null = null;
     let due = false;
 
-    const close = (): void => {
-        if (overlays.closesOnEscape()) {
-            document.body.dispatchEvent(escapeKey());
-        } else {
-            drawer.close();
-        }
-        // What stays open asks for the next back.
-        followSoon();
-    };
     const follow = (): void => {
         due = false;
-        if (drawer.isOpen() || overlays.closesOnEscape()) {
-            stop ??= askBack(close, () => (stop = null));
-        } else {
-            stop?.();
-            stop = null;
+        const open = drawer.isOpen() || overlays.closesOnEscape();
+        if (!open) {
+            watcher?.destroy();
+            watcher = null;
+        } else if (!watcher) {
+            watcher = new Watcher();
+            watcher.onclose = () => {
+                watcher = null;
+                if (overlays.closesOnEscape()) {
+                    document.body.dispatchEvent(escapeKey());
+                } else {
+                    drawer.close();
+                }
+                followSoon();
+            };
         }
     };
     // Once the overlay that comes has its listeners, or the one that goes left.
@@ -74,36 +74,9 @@ export function startPhoneBackCloses(): void {
     });
     inject(DestroyRef).onDestroy(() => {
         overlays.changed = null;
-        stop?.();
-        stop = null;
+        watcher?.destroy();
+        watcher = null;
     });
-}
-
-/** Asks for back until the returned stop; `spent` says it is over already. */
-type BackAsker = (close: () => void, spent: () => void) => () => void;
-
-/**
- * How this phone hands its back over; null: never. The app does at each back,
- * a watcher only once.
- */
-function backAsker(): BackAsker | null {
-    if (phoneApp()) {
-        return takePhoneBack;
-    }
-    const Watcher = (
-        globalThis as { CloseWatcher?: new () => CloseRequestWatcher }
-    ).CloseWatcher;
-    if (!Watcher) {
-        return null;
-    }
-    return (close, spent) => {
-        const watcher = new Watcher();
-        watcher.onclose = () => {
-            spent();
-            close();
-        };
-        return () => watcher.destroy();
-    };
 }
 
 /**

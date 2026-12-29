@@ -11,7 +11,7 @@ import {
     buildDashboardContinueWatchingActions,
     buildDashboardRailSeeAllState,
     liveRailTitleKeyForSource,
-    recentContentSkeletonRail,
+    recentContentSkeletonLayout,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
 } from './dashboard-rail.utils';
@@ -657,7 +657,7 @@ describe('recent content skeleton helper', () => {
         ).toBe(false);
     });
 
-    it('waits for Continue Watching while that rail is still loading, for the channels otherwise', () => {
+    it('draws posters while Continue Watching is the rail still loading, channel cards otherwise', () => {
         const loading = {
             continueWatchingCount: 0,
             continueWatchingLoading: true,
@@ -666,24 +666,27 @@ describe('recent content skeleton helper', () => {
         };
 
         expect(
-            recentContentSkeletonRail(DEFAULT_DASHBOARD_RAILS_SETTINGS, loading)
-        ).toBe('continueWatching');
+            recentContentSkeletonLayout(
+                DEFAULT_DASHBOARD_RAILS_SETTINGS,
+                loading
+            )
+        ).toBe('cover');
         expect(
-            recentContentSkeletonRail(
+            recentContentSkeletonLayout(
                 {
                     ...DEFAULT_DASHBOARD_RAILS_SETTINGS,
                     continueWatching: false,
                 },
                 loading
             )
-        ).toBe('recentlyWatchedLive');
+        ).toBe('channel');
         // Continue Watching already shows cards; only the live history waits.
         expect(
-            recentContentSkeletonRail(DEFAULT_DASHBOARD_RAILS_SETTINGS, {
+            recentContentSkeletonLayout(DEFAULT_DASHBOARD_RAILS_SETTINGS, {
                 ...loading,
                 continueWatchingCount: 2,
             })
-        ).toBe('recentlyWatchedLive');
+        ).toBe('channel');
     });
 });
 
@@ -886,7 +889,6 @@ describe('Recent rail availability projection', () => {
                 getPlaybackPositionForItem: () => null,
                 getRecentItemLink: () => null,
                 getRecentItemDetailNavigationState: () => undefined,
-                hasNewEpisode: () => false,
             };
             component.titleCountries = () => null;
             component.categoryName = () => null;
@@ -954,7 +956,6 @@ describe('Home cards and their category', () => {
             getRecentItemLink: () => [],
             getRecentItemDetailNavigationState: () => undefined,
             getRecentItemResumeNavigation: () => null,
-            hasNewEpisode: () => false,
             getGlobalFavoriteLink: () => [],
             getGlobalFavoriteNavigationState: () => undefined,
             getRecentlyAddedLink: () => [],
@@ -998,41 +999,6 @@ describe('Home cards and their category', () => {
             [favorite],
             [added],
         ]);
-    });
-
-    it('says « Nouvel épisode » on the card of a series the provider added to, and nothing on the others (idea 76)', () => {
-        const component = Object.create(
-            WorkspaceDashboardRailsComponent.prototype
-        ) as {
-            data: object;
-            translate: { instant: (key: string) => string };
-            titleCountries: () => null;
-            categoryName: () => null;
-            toRecentCard: (item: GlobalRecentItem) => DashboardRailCard;
-        };
-        component.data = {
-            getPlaybackPositionForItem: () => null,
-            getRecentItemLink: () => [],
-            getRecentItemDetailNavigationState: () => undefined,
-            getRecentItemResumeNavigation: () => null,
-            hasNewEpisode: (item: GlobalRecentItem) => item.xtream_id === 70,
-        };
-        component.translate = { instant: (key) => key };
-        component.titleCountries = () => null;
-        component.categoryName = () => null;
-        const badge = (xtream_id: number) =>
-            component.toRecentCard({
-                id: xtream_id,
-                title: 'Dark',
-                type: 'series',
-                source: 'xtream',
-                playlist_id: 'xt',
-                xtream_id,
-                viewed_at: '2026-12-01',
-            } as GlobalRecentItem).posterBadge;
-
-        expect(badge(70)).toBe('WORKSPACE.DASHBOARD.NEW_EPISODE_BADGE');
-        expect(badge(71)).toBeNull();
     });
 
     // Window 5, 22 Nov 2026: « Tendances » and « Recommandations » wrote the

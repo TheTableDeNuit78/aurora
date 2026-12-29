@@ -8,13 +8,11 @@ import {
     signal,
 } from '@angular/core';
 import {
-    type InlinePlaybackTime,
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     createInlinePlaybackPositionWriter,
     createLogger,
     createPendingPlaybackStart,
-    stampPlaybackPositionNow,
 } from '@iptvnator/portal/shared/util';
 import {
     XtreamPositionsAhead,
@@ -24,12 +22,10 @@ import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import {
     PlaybackPositionData,
     PlayerContentInfo,
-    LocalFilmCopy,
     ResolvedPortalPlayback,
     XtreamVodDetails,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import { injectFilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import {
     createExternalLaunchOwner,
@@ -87,7 +83,6 @@ export class VodDetailsPlaybackService {
      */
     private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly recordRecentItem = injectXtreamRecentHistory();
-    private readonly filmAhead = injectFilmAhead();
     private readonly playbackPositionBridge = inject(
         PlaybackPositionRuntimeBridgeService
     );
@@ -158,21 +153,18 @@ export class VodDetailsPlaybackService {
      */
     buildVodPlayback(
         vodItem: XtreamVodDetails | null,
-        resume: boolean,
-        localUrl?: string
+        resume: boolean
     ): ResolvedPortalPlayback | null {
         const playback = buildXtreamVodPlayback({
             vodItem,
             playlist: this.xtreamStore.currentPlaylist(),
-            streamUrlOf: (item) =>
-                localUrl ?? this.xtreamStore.constructVodStreamUrl(item),
+            streamUrlOf: (item) => this.xtreamStore.constructVodStreamUrl(item),
             routeVodId: this.bindings()?.vodId(),
             // The ROUTE copy's row, not the last position seen: Resume starts
             // the route's stream, and an alternative's timecode belongs to a
             // different (playlist, stream) key.
             position: resume ? this.routePlaybackPosition() : null,
             savedLengthSeconds: this.routePlaybackPosition()?.durationSeconds,
-            savedAudioCodec: this.routePlaybackPosition()?.audioCodec,
         });
         const id = playback?.contentInfo?.contentXtreamId;
         if (playback)
@@ -209,35 +201,6 @@ export class VodDetailsPlaybackService {
         return playback ? await this.startPlayback(playback) : false;
     }
 
-    /** The start is under way from here, until `playLocalCopy` takes it over. */
-    async openCopy(
-        open: () => Promise<LocalFilmCopy | null>
-    ): Promise<LocalFilmCopy | null> {
-        const opening = this.pendingCopy.begin(this.bindings()?.vodId());
-        try {
-            return await open();
-        } finally {
-            this.pendingCopy.settle(opening);
-        }
-    }
-
-    /**
-     * Idea 130: the downloaded copy, through the same start as the
-     * provider's — the same position, « seen » and history. Its address is
-     * no account's: « Compte plein » asks nothing for it.
-     */
-    async playLocalCopy(
-        vodItem: XtreamVodDetails | null,
-        copy: LocalFilmCopy,
-        resume: boolean
-    ): Promise<boolean> {
-        const { localFile, streamUrl } = copy;
-        const playback = this.buildVodPlayback(vodItem, resume, streamUrl);
-        return playback
-            ? await this.startPlayback({ ...playback, localFile })
-            : false;
-    }
-
     closeInlinePlayer(): void {
         // Where the viewer left off, even within the throttle's 15s.
         this.positionWriter.flush();
@@ -252,34 +215,18 @@ export class VodDetailsPlaybackService {
                 playlistId,
                 position
             ),
-        onSaved: (position) => {
-            this.positions.track(position);
-            this.keepWhereLeft(position);
-        },
+        onSaved: (position) => this.positions.track(position),
     });
-
-    /**
-     * 5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3: the film's row, where its
-     * sheet looks before its own read lands ({@link knownPosition}). Both
-     * places held the row from before this playback: opened again, the sheet
-     * drew the old timecode (or no bar at all), then jumped to the new one.
-     * Under the ids of the copy played: another account's leaves the row of
-     * the page's own alone.
-     */
-    private keepWhereLeft(position: PlaybackPositionData): void {
-        const { playlistId, contentXtreamId } = position;
-        if (!playlistId) return;
-        const row = stampPlaybackPositionNow(position);
-        this.xtreamStore.showFilmPosition(playlistId, contentXtreamId, row);
-        this.positionsAhead.keep(playlistId, contentXtreamId, row);
-    }
 
     /**
      * @returns whether `currentTime` can be believed yet — see the writer's
      * resume latch. Multi-source reads the same answer before carrying a
      * timecode to another source.
      */
-    handleInlineTimeUpdate(event: InlinePlaybackTime): boolean {
+    handleInlineTimeUpdate(event: {
+        currentTime: number;
+        duration: number;
+    }): boolean {
         return this.positionWriter.handleTimeUpdate(event);
     }
 
@@ -355,17 +302,8 @@ export class VodDetailsPlaybackService {
     private readonly pendingStart = createPendingPlaybackStart<
         number | undefined
     >();
-    /** Idea 131: the end of a film still coming is asked for first, 2 to 3 s. */
-    private readonly pendingCopy = createPendingPlaybackStart<
-        number | undefined
-    >();
-    readonly copyOpening = computed(() =>
-        this.pendingCopy.isPendingFor(this.bindings()?.vodId())
-    );
-    readonly playbackStartPending = computed(
-        () =>
-            this.copyOpening() ||
-            this.pendingStart.isPendingFor(this.bindings()?.vodId())
+    readonly playbackStartPending = computed(() =>
+        this.pendingStart.isPendingFor(this.bindings()?.vodId())
     );
     /** The copies whose rows resets are still clearing: the page can move on and come back. */
     readonly pendingResets = signal<readonly VodResetTarget[]>([]);
@@ -404,8 +342,6 @@ export class VodDetailsPlaybackService {
         }
 
         const generation = ++this.startGeneration;
-        const stands = (): boolean =>
-            generation === this.startGeneration && isCurrent();
         const startId = this.pendingStart.begin(this.bindings()?.vodId());
         try {
             // « Compte plein » (the mock-up of 17 Nov 2026): the first start on
@@ -417,7 +353,10 @@ export class VodDetailsPlaybackService {
             const place = this.accountFull.beforeStart(
                 this.xtreamStore.currentPlaylist(),
                 playback.streamUrl,
-                { still: stands }
+                {
+                    still: () =>
+                        generation === this.startGeneration && isCurrent(),
+                }
             );
             if (place !== true && !(await place)) {
                 return false;
@@ -425,22 +364,16 @@ export class VodDetailsPlaybackService {
 
             // « Compte plein » is a round-trip: a newer pick made meanwhile,
             // or the page moving on to another film, wins over this one.
-            if (!stands()) {
+            if (generation !== this.startGeneration || !isCurrent()) {
                 return false;
             }
 
             // Same movie, different source: still a view — under the sheet's
             // name, whichever copy plays.
             const shown = this.titled(playback);
-            let drawn = false;
-            // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: asked before its
-            // player is drawn, which takes the film on its way.
-            await this.filmAhead.start(shown, stands, () => {
-                this.recordView(shown);
-                this.applyPlayback(shown);
-                drawn = true;
-            });
-            return drawn;
+            this.recordView(shown);
+            this.applyPlayback(shown);
+            return true;
         } finally {
             this.pendingStart.settle(startId);
         }

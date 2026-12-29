@@ -108,8 +108,6 @@ export interface ActivityLocalRecord {
 
 export interface ActivityPositionMetadata {
     title?: string;
-    /** 5-TEL-FILM-SON-RETENU: the sound the PC's relay read in the film. */
-    audioCodec?: string;
     contentXtreamId: number;
     seriesXtreamId?: number;
     seasonNumber?: number;

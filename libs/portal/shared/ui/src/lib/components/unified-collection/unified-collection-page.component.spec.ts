@@ -22,7 +22,6 @@ import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { UnifiedCollectionPageComponent } from './unified-collection-page.component';
 import { UnifiedCollectionDetailDirective } from './unified-collection-detail.directive';
 import { registerHistoryKindCases } from './testing/collection-history-kind.cases';
-import { registerListPlaceCases } from './testing/collection-list-place.cases';
 import { registerTabCountCases } from './testing/collection-tab-counts.cases';
 import { unifiedCollectionPageBed } from './testing/unified-collection-page.bed';
 import { StubUnifiedLiveTabComponent } from './testing/unified-collection-tab-stubs';
@@ -137,38 +136,29 @@ describe('UnifiedCollectionPageComponent', () => {
         }
     );
 
-    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6, and at the click since
-    // 5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1
-    it.each([
-        ['favorites', 'one'],
-        ['recent', 'two'],
-    ] as const)(
-        'takes the %s row "%s" off at the click, back in its place and said once the database refuses',
-        async (mode, taken) => {
-            const uids = ['one', 'two', 'three'];
+    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
+    it.each(['favorites', 'recent'] as const)(
+        'keeps the %s row the database refuses to take off, and says so',
+        async (mode) => {
+            const item = liveRow('one');
             (mode === 'favorites'
                 ? favoritesData.getFavorites
                 : recentData.getRecentItems
-            ).mockResolvedValueOnce(uids.map(liveRow));
+            ).mockResolvedValueOnce([item, liveRow('two')]);
             fixture.componentRef.setInput('mode', mode);
             await loaded();
             const page = fixture.componentInstance;
-            const shown = () => page.allItems().map(({ uid }) => uid);
-            let refuse: (error: Error) => void = () => undefined;
             (mode === 'favorites'
                 ? favoritesData.removeFavorite
                 : recentData.removeRecentItem
-            ).mockReturnValueOnce(
-                new Promise<void>((_, reject) => (refuse = reject))
-            );
+            ).mockRejectedValueOnce(new Error('SQLite write failed'));
 
-            const off = page.onRemoveItem(liveRow(taken));
-            expect(shown()).toEqual(uids.filter((uid) => uid !== taken));
-            expect(snackBar.open).not.toHaveBeenCalled();
-            refuse(new Error('SQLite write failed'));
-            await off;
+            await page.onRemoveItem(item);
 
-            expect(shown()).toEqual(uids);
+            expect(page.allItems().map(({ uid }) => uid)).toEqual([
+                'one',
+                'two',
+            ]);
             expect(snackBar.open).toHaveBeenCalledWith(
                 'WORKSPACE.DASHBOARD.ACTION_FAILED',
                 undefined,
@@ -567,9 +557,9 @@ describe('UnifiedCollectionPageComponent', () => {
         // « Chaînes » gives the history IPTVnator's live tab (T16).
         fixture.componentInstance.favorites.choose('live');
         fixture.componentInstance.allItems.set([recentItem]);
-        fixture.debugElement.injector
-            .get(UnifiedCollectionDataService)
-            .favoriteUidSet.set(new Set<string>([recentItem.uid]));
+        fixture.componentInstance.favoriteUidSet.set(
+            new Set<string>([recentItem.uid])
+        );
         fixture.detectChanges();
 
         const liveTab = fixture.debugElement.query(
@@ -578,21 +568,22 @@ describe('UnifiedCollectionPageComponent', () => {
 
         expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
 
-        const click = async () => {
-            liveTab.favoriteToggled.emit(recentItem);
-            await loaded();
-            fixture.detectChanges();
-        };
-        await click();
+        liveTab.favoriteToggled.emit(recentItem);
+        await fixture.whenStable();
 
         expect(favoritesData.removeFavorite).toHaveBeenCalledWith(recentItem);
-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(false);
+        expect(
+            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
+        ).toBe(false);
         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
 
-        await click();
+        liveTab.favoriteToggled.emit(recentItem);
+        await fixture.whenStable();
 
         expect(favoritesData.addFavorite).toHaveBeenCalledWith(recentItem);
-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
+        expect(
+            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
+        ).toBe(true);
         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
     });
 
@@ -941,11 +932,40 @@ describe('UnifiedCollectionPageComponent', () => {
         );
     });
 
-    registerListPlaceCases(
-        () => fixture,
-        HostUnifiedCollectionPageComponent,
-        bed
-    );
+    it('closes inline detail when popstate removes the detail state', async () => {
+        const item: UnifiedCollectionItem = {
+            uid: 'stalker::stalker-1::series-9',
+            name: 'Inline Series',
+            contentType: 'series',
+            sourceType: 'stalker',
+            playlistId: 'stalker-1',
+            playlistName: 'Stalker One',
+            stalkerId: 'series-9',
+            categoryId: 'series',
+        };
+        const hostFixture = TestBed.createComponent(
+            HostUnifiedCollectionPageComponent
+        );
+
+        hostFixture.detectChanges();
+        await hostFixture.whenStable();
+        hostFixture.componentInstance.pageComponent?.onGridItemSelected(item);
+        hostFixture.detectChanges();
+
+        expect(
+            hostFixture.nativeElement.querySelector('.detail-probe')
+                ?.textContent
+        ).toContain('Inline Series');
+
+        window.history.replaceState({}, document.title);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await hostFixture.whenStable();
+        hostFixture.detectChanges();
+
+        expect(
+            hostFixture.nativeElement.querySelector('.detail-probe')
+        ).toBeNull();
+    });
 
     describe('its own tab clicked while a title is open in place of the list', () => {
         const LIST = '/workspace/global-favorites';

@@ -218,28 +218,11 @@ async function race(db: AppDatabase) {
     };
 }
 
-/** The provider's list was empty at the import, which completed (Hugo #3070). */
-async function completedEmpty(db: AppDatabase) {
-    // Written apart, as the update of any catalog once imported.
-    const sync = (cats: typeof categories, streams: typeof films) =>
-        syncXtreamCatalog(db, 'p1', 'movie', cats, streams, undefined, {
-            apart: true,
-        });
-    await setAppState(db, STATUS, 'completed');
-    const stillEmpty = await sync(categories, []);
-    // Titles with nowhere to go are not a list read.
-    const nowhere = await sync([], films);
-    const before = await state(db);
-    const filled = await sync(categories, films);
-    return { stillEmpty, nowhere, before, filled, after: await state(db) };
-}
-
 const scenarios: Record<string, (db: AppDatabase) => Promise<unknown>> = {
     first,
     refused,
     rolledBack,
     race,
-    completedEmpty,
 };
 
 async function main() {

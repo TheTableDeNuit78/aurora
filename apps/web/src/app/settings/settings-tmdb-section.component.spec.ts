@@ -380,46 +380,6 @@ describe('SettingsTmdbSectionComponent', () => {
         expect(queryByTestId('tmdb-cache-size')?.textContent).toContain('42');
     });
 
-    // 5-GESTES-F1: TMDB may take seconds to answer; the click says so at once.
-    it('shows the key is being tried within the click, then what TMDB answered', async () => {
-        const validateApiKey = jest.mocked(
-            TestBed.inject(TmdbApiService).validateApiKey
-        );
-        const button = () =>
-            queryByTestId('tmdb-test-key') as HTMLButtonElement;
-        await settle();
-        expect(button().disabled).toBe(true);
-
-        const field = queryByTestId('tmdb-api-key') as HTMLInputElement;
-        field.value = ' v3-key ';
-        field.dispatchEvent(new Event('input'));
-        fixture.detectChanges();
-
-        for (const [valid, shown, hidden] of [
-            [true, 'tmdb-test-success', 'tmdb-test-error'],
-            [false, 'tmdb-test-error', 'tmdb-test-success'],
-        ] as const) {
-            let answer: (valid: boolean) => void = () => undefined;
-            validateApiKey.mockReturnValueOnce(
-                new Promise((resolve) => (answer = resolve))
-            );
-            button().click();
-            // Nothing awaited since the click.
-            fixture.detectChanges();
-            expect(button().querySelector('mat-spinner')).not.toBeNull();
-            expect(button().disabled).toBe(true);
-            expect(queryByTestId('tmdb-test-success')).toBeNull();
-            expect(queryByTestId('tmdb-test-error')).toBeNull();
-
-            answer(valid);
-            await settle();
-            expect(button().querySelector('mat-spinner')).toBeNull();
-            expect(queryByTestId(shown)).not.toBeNull();
-            expect(queryByTestId(hidden)).toBeNull();
-        }
-        expect(validateApiKey.mock.calls).toEqual([['v3-key'], ['v3-key']]);
-    });
-
     // Hugo, 6 Dec 2026 at 23:05: « le truc the movie db a sup » (choice C374 A
     // at 23:11) — neither the « THE MOVIE DB » badge nor its disclaimer, in
     // French or in English, with the app's real translations loaded.
@@ -446,16 +406,6 @@ describe('SettingsTmdbSectionComponent', () => {
                 /ni approuvé ni certifié|not endorsed or certified/
             );
             expect(tmdbSection.textContent).not.toContain('TMDB_ATTRIBUTION');
-            // No text of the app names where its data come from: neither
-            // JustWatch nor « … (TMDB) » (Hugo, 28 Dec 2026, #3068, #3070).
-            // TMDB stays where its name serves: its key, what is sent to it.
-            // Nor the site a rating or an age comes from (`Source: {{source}}`).
-            // Read without the keys, which nobody sees (`KINOPOISK_RATING`).
-            const texts = raw.replace(/^\s*"\w+":/gm, '');
-            expect(texts).toContain(enableLabel);
-            expect(texts).not.toMatch(
-                /JustWatch|IMDb|Kinopoisk|Source\s?: ?\{\{|Movie Database|\(TMDB|popularit[éy] TMDB|TMDB popularity|(selon|via|matched by|according to) TMDB/i
-            );
             // The badge is the TMDB logo picture, whose words textContent
             // never holds.
             expect(

@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FocusMonitor } from '@angular/cdk/a11y';
 import {
     Component,
     Directive,
@@ -669,21 +668,10 @@ describe('WorkspaceShellContextSidebarComponent', () => {
 
             const control = document.createElement('button');
             fixture.nativeElement.appendChild(control);
-            const origins: unknown[] = [];
-            TestBed.inject(FocusMonitor)
-                .monitor(control)
-                .subscribe((origin) => origins.push(origin));
             panel.focusTarget.mockReturnValue(control);
             (document.activeElement as HTMLElement | null)?.blur();
             liveSidebarService.setState('portal', 'categories-hidden');
             fixture.detectChanges();
-            document.body.dispatchEvent(
-                new KeyboardEvent('keydown', {
-                    key: 'b',
-                    ctrlKey: true,
-                    bubbles: true,
-                })
-            );
             liveSidebarService.showCategories('portal');
             fixture.detectChanges();
             await new Promise<void>((resolve) =>
@@ -691,8 +679,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             );
 
             expect(document.activeElement).toBe(control);
-            // The app moved it, no key did: no tooltip over the sliding rail.
-            expect(origins).toEqual(['program']);
         });
 
         it('also collapses on the Stalker itv section', () => {

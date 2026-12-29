@@ -132,17 +132,9 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
             await page.route(`${RELAY}/status`, (route) =>
                 route.fulfill({ json: { available: true } })
             );
-            // Le relais répond avant d'avoir retrouvé internet : la rangée
-            // vient d'elle-même, l'Accueil resté ouvert
-            // (DEFAUT-RANGEES-TMDB-ECHEC-F3).
-            let refused = 0;
             await page.route(`${RELAY}/3/**`, (route) => {
                 const path = new URL(route.request().url()).pathname;
                 if (path.endsWith('/trending/movie/week')) {
-                    if (refused === 0) {
-                        refused++;
-                        return route.fulfill({ status: 502, json: {} });
-                    }
                     return route.fulfill({
                         json: {
                             results: [
@@ -176,7 +168,6 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
                 '[data-test-id="dashboard-tmdb-trending-rail"]'
             );
             await expect(rail).toBeVisible({ timeout: 30_000 });
-            expect(refused).toBe(1);
             const card = rail.getByRole('link', { name: KEPT.title });
             await expect(card).toBeVisible();
             // « Français seulement » coché au téléphone : le titre d'une

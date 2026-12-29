@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -19,8 +19,7 @@ import { LivePlayerPhoneDirective } from './live-player-phone.directive';
 /**
  * 3R-TEL-LECTEUR-DIRECT-F5 and 3R-TEL-MINI-DIRECT-F5 — what lies over
  * Direct's player on a phone (`LivePlayerPhoneDirective`, on its parent): big,
- * ‹ and the channel's name on top (`lecteur.html:707-709`), under it what is
- * on and what comes next (APK-MOBILE.md, 3.35); small, the mini's
+ * ‹ and the channel's name on top (`lecteur.html:707-709`); small, the mini's
  * layer with the « Direct » pill, without −10 s nor +10 s
  * (`mini-lecteur.html:151`). On the PC, nothing while the channel plays in
  * its page; the PC's mini once the page is left (4b-1,
@@ -43,7 +42,6 @@ import { LivePlayerPhoneDirective } from './live-player-phone.directive';
     styleUrls: ['./live-player-phone.scss', './live-player-desktop.scss'],
     encapsulation: ViewEncapsulation.None,
     imports: [
-        DatePipe,
         InlinePlayerMiniComponent,
         InlinePlayerMiniDesktopComponent,
         MatIcon,

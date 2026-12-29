@@ -116,13 +116,10 @@ The process entry is `apps/electron-backend/src/main.entry.ts` (built to
 loads, `main.ts` registers only what the renderer can call before its first paint
 (window state, the close guard, playlist-open requests, request-header shims);
 everything else, including the database, portal, EPG, download, player
-and phone's server IPC, lives in
+and update IPC, lives in
 `apps/electron-backend/src/app/startup/deferred-events.ts`, built as the
 `deferred-events.js` chunk and loaded inside the window's `did-start-loading`
-listener. `apps/electron-backend/src/main.spec.ts` follows the imports of
-`main.ts` and refuses axios, drizzle-orm, better-sqlite3 and ffmpeg-static
-before the window: import `@iptvnator/shared/database/path-utils` there, never
-the whole `@iptvnator/shared/database`. That import and its registrations finish within the same task, so no
+listener. That import and its registrations finish within the same task, so no
 renderer `invoke` can find a missing handler (`app/startup/deferred-bootstrap.ts`
 holds the scheduler and its test); the startup trace reports it as
 `deferred-events:start` and `deferred-events:done`. The cache is

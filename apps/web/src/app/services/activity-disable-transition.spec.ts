@@ -2,7 +2,6 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
-import { collectionWriteStamp } from '@iptvnator/portal/shared/util';
 import { activityDataSourceFactory } from './activity-sync.providers';
 import { ActivitySyncClient } from '@iptvnator/services/activity-sync';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -795,43 +794,6 @@ describe('retryable activity disable transition', () => {
         expect(runtime.error()).toBe(false);
         expect(f.rows()[0].positionSeconds).toBe(55);
         expect(f.request).not.toHaveBeenCalled();
-    });
-    // 5-AUTRES-ECRANS-F1: the rows Favourites and the history kept.
-    it('outdates the kept lists once a favorite or a history row is written, never on a reading', async () => {
-        let done!: () => void;
-        const raw = {
-            addFavorite: () => new Promise<void>((resolve) => (done = resolve)),
-            clearRecentItems: async () => {
-                throw new Error('Synthetic refused write');
-            },
-            getRecentItems: async () => [],
-        };
-        TestBed.configureTestingModule({
-            providers: [
-                {
-                    provide: RuntimeCapabilitiesService,
-                    useValue: { supportsXtreamSqliteDataSource: false },
-                },
-                { provide: PwaXtreamDataSource, useValue: raw },
-            ],
-        });
-        const source = TestBed.runInInjectionContext(activityDataSourceFactory);
-        const before = collectionWriteStamp('recent');
-        await source.getRecentItems('synthetic-source');
-        const adding = source.addFavorite(
-            { id: 42, providerId: 42, type: 'movie' },
-            'synthetic-source'
-        );
-        expect(collectionWriteStamp('recent')).toBe(before);
-
-        done();
-        await adding;
-        const added = collectionWriteStamp('recent');
-        expect(added).not.toBe(before);
-        await expect(
-            source.clearRecentItems('synthetic-source')
-        ).rejects.toThrow('Synthetic refused write');
-        expect(collectionWriteStamp('recent')).not.toBe(added);
     });
     it('keeps actions during a paused transition local and preserves them on retry', async () => {
         const f = fixture();

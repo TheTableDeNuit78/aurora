@@ -1,7 +1,6 @@
 import { computed, inject, Signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import {
-    PORTAL_CATALOG_FACADE,
     PortalCatalogSortMode,
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
@@ -23,9 +22,6 @@ type WatchFilterOption = (typeof CATALOG_WATCH_FILTER_OPTIONS)[number];
 const SORT_SHEET_MOVIES = 'WORKSPACE.SHOWCASE_TOOLBAR.SORT_SHEET_MOVIES';
 const SORT_SHEET_SERIES = 'WORKSPACE.SHOWCASE_TOOLBAR.SORT_SHEET_SERIES';
 const WATCH_SHEET = 'WORKSPACE.SHOWCASE_TOOLBAR.WATCH_SHEET';
-/** The pill without a choice, and its sheet's title (idea 65). */
-const PLATFORM_NAME = 'WORKSPACE.PLATFORMS.PILL';
-const PLATFORM_ALL = 'WORKSPACE.PLATFORMS.ALL';
 /** A sort outside the list (`catalogSortLabels`): read as custom. */
 const CUSTOM_SORT = 'WORKSPACE.SORT_CUSTOM';
 
@@ -53,10 +49,6 @@ export interface CatalogPhoneSheetsPage {
  */
 export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
     const dialog = inject(MatDialog);
-    /** Idea 65: where the provider has them (Xtream's Films and Series). */
-    const platforms = inject(PORTAL_CATALOG_FACADE, {
-        optional: true,
-    })?.platforms;
     const sortRows = computed<CatalogChoiceOption<PortalCatalogSortMode>[]>(
         () =>
             page.sortOptions().map((option) => ({
@@ -108,32 +100,6 @@ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
                     watchRows[0]
                 ).labelKey
         ),
-        /**
-         * The platform pill's value: « Netflix », a name no language
-         * translates, or « Plateforme »; null without any platform.
-         */
-        platformLabelKey: computed(() =>
-            platforms?.options().length
-                ? (platforms.chosen()?.label ?? PLATFORM_NAME)
-                : null
-        ),
-        openPlatform(): void {
-            if (!platforms) return;
-            openSheet<string | null>(
-                {
-                    titleKey: PLATFORM_NAME,
-                    options: [
-                        { value: null, labelKey: PLATFORM_ALL },
-                        ...platforms.options().map(({ key, label }) => ({
-                            value: key,
-                            labelKey: label,
-                        })),
-                    ],
-                    chosen: platforms.chosen()?.key ?? null,
-                },
-                (key) => platforms.choose(key)
-            );
-        },
         openSort(): void {
             const chosen = page.contentSortMode();
             if (chosen === null) return;

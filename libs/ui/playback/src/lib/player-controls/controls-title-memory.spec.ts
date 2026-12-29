@@ -13,7 +13,7 @@ import {
     titleMemoryKeys,
     type TitleMemoryStore,
 } from './controls-title-memory';
-import { keptLabel, trackByLabel } from './track-by-label';
+import { trackByLabel } from './track-by-label';
 import type {
     PlayerController,
     PlayerControlsCapabilities,
@@ -27,7 +27,6 @@ import type {
 // `lumen:player:prefs`). Here, behind the shared controls of every engine.
 
 const FILM = '4:vod|2:p1|2:42|0:|0:|0:';
-const CHANNEL = '4:live|2:p1|2:42|0:|0:|0:';
 const EPISODE_1 = '7:episode|2:p1|3:501|2:77|1:1|1:1';
 const EPISODE_2 = '7:episode|2:p1|3:502|2:77|1:1|1:2';
 
@@ -74,7 +73,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
     function player(
         store = memoryStore(),
         start: string | null = FILM,
-        preferred: { audio?: string; subtitles?: string; format?: string } = {}
+        preferred: { audio?: string; subtitles?: string } = {}
     ): {
         memory: ControlsTitleMemory;
         state: WritableSignal<PlayerControlsState>;
@@ -94,7 +93,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             aspectRatio: 'no',
             aspectPresets: [
                 { value: 'no', label: 'Source' },
-                { value: 'cover', label: 'Filled' },
                 { value: '16:9', label: '16:9' },
             ],
         } as unknown as PlayerControlsState);
@@ -132,7 +130,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
                         audio: signal(preferred.audio ?? ''),
                         subtitles: signal(preferred.subtitles ?? ''),
                     },
-                    startFormat: signal(preferred.format ?? 'no'),
                 })
         );
         TestBed.tick();
@@ -307,19 +304,17 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         expect(calls).toEqual(['speed 0.75']);
     });
 
-    it('carries the tracks to the next episode, subtitles turned off too (3.35), but not the subtitle delay', () => {
+    it('carries the tracks to the next episode, but not the subtitle delay', () => {
         const store = memoryStore();
         const first = player(store, EPISODE_1);
-        playing(first.state, { subtitlesEnabled: true });
+        playing(first.state);
         first.memory.controller().commands.setAudioTrack(1);
-        first.memory.controller().commands.setSubtitleTrack(-1);
         first.memory.controller().commands.setSubtitleDelay(1);
 
-        // The next one opens with its subtitles on, as its file asks.
         const second = player(store, EPISODE_2);
-        playing(second.state, { subtitlesEnabled: true });
+        playing(second.state);
 
-        expect(second.calls).toEqual(['audio 1', 'subtitles -1']);
+        expect(second.calls).toEqual(['audio 1']);
     });
 
     it('starts over for each title the player moves to', () => {
@@ -332,23 +327,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         key.set(FILM);
         TestBed.tick();
         expect(calls).toEqual(['speed 1.5']);
-    });
-
-    // APK-MOBILE.md, 4.24: opened faster than it comes in, it runs dry.
-    it('keeps no speed of a channel, nor gives back one kept before; a programme of its past has it', () => {
-        const store = memoryStore();
-        store.write(CHANNEL, { speed: 1.5, aspect: '16:9' });
-        const { memory, state, calls } = player(store, CHANNEL);
-        playing(state, { isLive: true });
-        expect(calls).toEqual(['aspect 16:9']);
-
-        memory.controller().commands.setPlaybackSpeed(2);
-        expect(calls).toEqual(['aspect 16:9', 'speed 2']);
-        expect(store.all.get(CHANNEL)?.['speed']).toBe(1.5);
-
-        const past = player(store, CHANNEL);
-        playing(past.state, { isLive: false });
-        expect(past.calls).toEqual(['aspect 16:9', 'speed 1.5']);
     });
 
     it('reads the device memory once per title, not on each snapshot', () => {
@@ -372,68 +350,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         memory.controller().commands.setPlaybackSpeed(2);
 
         expect(store.all.size).toBe(0);
-    });
-
-    // Idea 4 (CHOISIES.md:35): the picture format of the settings.
-    describe('the start picture format (idea 4)', () => {
-        const FILLED = { format: 'cover' };
-
-        it('starts each title in it before its first picture, and writes nothing down', () => {
-            const { state, key, calls, store } = player(
-                memoryStore(),
-                FILM,
-                FILLED
-            );
-            expect(calls).toEqual(['aspect cover']);
-            playing(state);
-            expect(calls).toHaveLength(1);
-
-            // The next film's player: the whole picture again.
-            key.set('4:vod|2:p1|2:43|0:|0:|0:');
-            TestBed.tick();
-            expect(calls).toEqual(['aspect cover', 'aspect cover']);
-            expect(store.all.size).toBe(0);
-        });
-
-        it('gives way to the title’s own, « whole » chosen by hand included', () => {
-            const store = memoryStore();
-            store.write('series|p1|77', { aspect: '16:9' });
-            expect(player(store, EPISODE_2, FILLED).calls).toEqual([
-                'aspect 16:9',
-            ]);
-
-            const film = player(store, FILM, FILLED);
-            film.memory.controller().commands.setAspectRatio('no');
-            expect(film.calls).toEqual(['aspect cover', 'aspect no']);
-            expect(player(store, FILM, FILLED).calls).toEqual([]);
-        });
-
-        // Idea 3 (Hugo, 22 Dec 2026 at 17:40).
-        it('gives a film back the bars measured in it, filled where the browser cannot', () => {
-            const store = memoryStore();
-            player(store)
-                .memory.controller()
-                .commands.setAspectRatio('zoom:12.81:0.00');
-            expect(store.all.get(FILM)?.aspect).toBe('zoom:12.81:0.00');
-            expect(player(store).calls).toEqual(['aspect cover']);
-
-            const { state, key, calls } = player(store, null);
-            state.update((current) => ({
-                ...current,
-                aspectPresets: [
-                    ...current.aspectPresets,
-                    { value: 'zoom', label: 'Enlarged' },
-                ],
-            }));
-            key.set(FILM);
-            TestBed.tick();
-            expect(calls).toEqual(['aspect zoom:12.81:0.00']);
-        });
-
-        it('fills the picture where the browser cannot enlarge it', () => {
-            const { calls } = player(memoryStore(), FILM, { format: 'zoom' });
-            expect(calls).toEqual(['aspect cover']);
-        });
     });
 
     // Idea 36 (CHOISIES.md:169-172): the languages of the settings.
@@ -736,18 +652,6 @@ describe('trackByLabel — a remembered line (3R-NOMS-PISTES-REDITE-F5)', () => 
                 'Français · SDH'
             )?.id
         ).toBe(0);
-    });
-
-    it('tells the same subtitles as text from those as pictures (idea 17), either one found when alone', () => {
-        const text = tracks[1];
-        const picture = { ...text, id: 8, picture: true };
-        const both = [text, picture];
-        for (const track of both) {
-            expect(trackByLabel(both, keptLabel(track))).toBe(track);
-            expect(trackByLabel([text], keptLabel(track))).toBe(text);
-            expect(trackByLabel([picture], keptLabel(track))).toBe(picture);
-        }
-        expect(keptLabel(text)).toBe('Français');
     });
 
     it('finds a line kept under the name its track had before', () => {

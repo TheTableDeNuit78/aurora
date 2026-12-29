@@ -10,7 +10,7 @@
  *   app closed during a send can at worst send an item twice, never lose one.
  * - Never an older value for a newer one: each value is read from the base
  *   when it is sent, and a mark changed meanwhile (a bigger `seq`) stays,
- *   to leave with its newer value (`clearBackupMarks` compares the `seq`).
+ *   to leave with its newer value (`clearBackupMark` compares the `seq`).
  * - Never an account in clear at Google: its value is sealed
  *   (`backup-crypto.ts`) at its place — a big one deflated, and in parts
  *   under Firebase's 10 MiB a string (3R-FIREBASE-M3U-TROP-GROSSE-F4): an
@@ -159,8 +159,8 @@ export interface BackupSenderDeps {
     readonly readItem: (
         mark: BackupMark
     ) => Awaitable<Record<string, unknown> | null>;
-    /** `clearBackupMarks`: each removed only if its `seq` did not grow. */
-    readonly clearMarks: (marks: readonly BackupMark[]) => Awaitable<unknown>;
+    /** `clearBackupMark`: removed only if its `seq` did not grow. */
+    readonly clearMark: (mark: BackupMark) => Awaitable<boolean>;
     /** Any error that is not Firebase's, for the app's log. */
     readonly onLocalError?: (error: unknown) => void;
     /**
@@ -265,14 +265,9 @@ export function backupPathSegment(raw: string): string {
     return placeBytes([key]) <= PLACE_BYTES ? key : hashedSegment(raw);
 }
 
-/** The last account's: a check asks for the same one title after title. */
-let lastAccount = { id: '', segment: '' };
-
 /** An account id, always hashed: it may be an address with a password. */
 export function accountSegment(accountId: string): string {
-    if (accountId === '' || lastAccount.id !== accountId)
-        lastAccount = { id: accountId, segment: hashedSegment(accountId) };
-    return lastAccount.segment;
+    return hashedSegment(accountId);
 }
 
 /**
@@ -296,15 +291,15 @@ export function backupPath(
     const idKey = backupPathSegment(id);
     // The whole place within its room, the fewest segments hashed (the id
     // first): read back from the value's own fields (`backup-restore.ts`).
-    const fits = (...tail: string[]): boolean =>
-        placeBytes([...head, ...tail]) <= PLACE_BYTES;
-    if (fits(typeKey, idKey)) return [...head, typeKey, idKey].join('/');
-    const [typeHash, idHash] = [hashedSegment(type), hashedSegment(id)];
-    const tail = fits(typeKey, idHash)
-        ? [typeKey, idHash]
-        : fits(typeHash, idKey)
-          ? [typeHash, idKey]
-          : [typeHash, idHash];
+    const tails = [
+        [typeKey, idKey],
+        [typeKey, hashedSegment(id)],
+        [hashedSegment(type), idKey],
+        [hashedSegment(type), hashedSegment(id)],
+    ];
+    const tail =
+        tails.find((t) => placeBytes([...head, ...t]) <= PLACE_BYTES) ??
+        tails[3];
     return [...head, ...tail].join('/');
 }
 
@@ -364,9 +359,9 @@ export async function sendBackupMarks(
                     return { sent, skipped, left: true, error: 'unreadable' };
             }
             if (stopped()) return halted();
-            if (gone.length > 0) {
-                await deps.clearMarks(gone);
-                skipped += gone.length;
+            for (const mark of gone) {
+                await deps.clearMark(mark);
+                skipped++;
             }
             for (const batch of batches(entries, maxPaths, maxBytes)) {
                 if (stopped()) return halted();
@@ -380,7 +375,7 @@ export async function sendBackupMarks(
                     )
                 );
                 // Written: its marks go, even if « Annuler » came meanwhile.
-                await deps.clearMarks(batch.map((entry) => entry.mark));
+                for (const entry of batch) await deps.clearMark(entry.mark);
                 sent += batch.length;
             }
             stuck = unreadable;

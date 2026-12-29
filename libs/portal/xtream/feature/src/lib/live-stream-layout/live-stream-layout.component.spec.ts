@@ -31,12 +31,10 @@ import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     GridListComponent,
-    InfiniteScrollDirective,
     LivePageHeaderComponent,
 } from '@iptvnator/portal/shared/ui';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
-import { eachRowItsLine } from './live-lines.test-fixture';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
@@ -50,7 +48,6 @@ import {
     StubPortalChannelsListComponent,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
-import { replayForms } from './replay-forms.spec-data';
 import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
 
 const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
@@ -66,6 +63,7 @@ describe('LiveStreamLayoutComponent', () => {
     const categories = signal([{ category_id: 1, category_name: 'News' }]);
     const categoryItemCounts = signal(new Map<number, number>([[1, 1]]));
     const epgItems = signal<EpgItem[]>([]);
+    const currentEpgItem = signal<EpgItem | null>(null);
     const isLoadingEpg = signal(false);
     const selectedTypeContentLoading = signal(false);
     const selectedCategoryId = signal<number | null>(1);
@@ -83,6 +81,7 @@ describe('LiveStreamLayoutComponent', () => {
         getPaginatedContent: paginatedContent,
         hasMoreContent,
         epgItems,
+        currentEpgItem,
         isLoadingEpg,
         selectedTypeContentLoading,
         selectedTypeContentReady: signal(true),
@@ -103,9 +102,6 @@ describe('LiveStreamLayoutComponent', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
-        liveVersionRows: (): unknown[] =>
-            xtreamStore.selectItemsFromSelectedCategory(),
-        liveLines: jest.fn(() => eachRowItsLine()),
     };
 
     let routerEvents: Subject<unknown>;
@@ -118,11 +114,6 @@ describe('LiveStreamLayoutComponent', () => {
         resolveCatchupUrl: jest
             .fn()
             .mockResolvedValue('https://example.com/timeshift.ts'),
-        startCatchup: jest
-            .fn()
-            .mockResolvedValue(
-                replayForms(['https://example.com/timeshift.ts'])
-            ),
     };
     const settingsStore = {
         // Reset in beforeEach: the store is module-scoped, so a test failure
@@ -138,7 +129,6 @@ describe('LiveStreamLayoutComponent', () => {
         jest.useFakeTimers();
         jest.setSystemTime(fixedNow);
         settingsStore.resolvedEpgViewMode.set('timeline');
-        settingsStore.resolvedEpgOffsetMinutes.set(0);
         localStorage.removeItem(LIVE_CHANNEL_SORT_STORAGE_KEY);
         localStorage.removeItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY);
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
@@ -161,9 +151,9 @@ describe('LiveStreamLayoutComponent', () => {
         hasMoreContent.set(false);
         favoritesService.getFavorites.mockClear();
         xtreamUrlService.resolveCatchupUrl.mockClear();
-        xtreamUrlService.startCatchup.mockClear();
 
         epgItems.set([]);
+        currentEpgItem.set(null);
         isLoadingEpg.set(false);
         categories.set([{ category_id: 1, category_name: 'News' }]);
         categoryItemCounts.set(new Map<number, number>([[1, 1]]));
@@ -188,7 +178,6 @@ describe('LiveStreamLayoutComponent', () => {
                     useValue: {
                         holds: () => true,
                         confirmStart: async () => true,
-                        askChannelAhead: () => false,
                     },
                 },
                 {
@@ -490,14 +479,6 @@ describe('LiveStreamLayoutComponent', () => {
         expect(grid.componentInstance.type()).toBe('live');
         // The old Aurora's live tiles (T12 D1).
         expect(grid.componentInstance.auroraTiles()).toBe(true);
-        // What the window holds first, no next page asked for meanwhile
-        // (5-DIRECT-F5).
-        expect(grid.componentInstance.firstScreenFirst()).toBe(true);
-        const scroll = grid.injector.get(InfiniteScrollDirective);
-        expect(scroll.infiniteAppending()).toBe(false);
-        grid.componentInstance.filling.set(true);
-        fixture.detectChanges();
-        expect(scroll.infiniteAppending()).toBe(true);
         // The old Direct header (T12 D2) counts the whole list, as IPTVnator's
         // « N éléments » did (3), not the grid's first window (2).
         expect(
@@ -606,119 +587,9 @@ describe('LiveStreamLayoutComponent', () => {
         expect(component.activePlayback()).toBe(playback);
     });
 
-    // DEFAUT-CHAINE-PAS-SURLIGNEE-APRES-AGRANDIR (24 Dec 2026): the page the
-    // mini-player keeps aside, out of the document, while Films empties the
-    // selection both share; « Agrandir » brings the very same page back.
-    it('comes back from Films on the channel playing, in the category and at the tiles it was left at', () => {
-        const channel = { ...sampleChannel, category_id: '1' };
-        const next = { ...channel, xtream_id: 102, name: 'Channel 102' };
-        xtreamStore.setSelectedItem.mockImplementation((item: unknown) =>
-            selectedItem.set(item)
-        );
-        xtreamStore.setSelectedCategory.mockImplementation(
-            (id: number | null) => selectedCategoryId.set(id)
-        );
-        // The phone's tiles, further down than the store starts a list at
-        // (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR).
-        const tiles = [101, 102, 103].map((id) => ({
-            ...channel,
-            xtream_id: id,
-        }));
-        xtreamStore.loadMoreContent.mockImplementation(() =>
-            paginatedContent.update((now) => tiles.slice(0, now.length + 1))
-        );
-        const toTop = jest.spyOn(
-            component as unknown as { scrollLiveTilesToTop(): void },
-            'scrollLiveTilesToTop'
-        );
-        const page: HTMLElement = fixture.nativeElement;
-        const place = page.parentElement;
-        const arrive = (url: string) => {
-            routerEvents.next(new NavigationEnd(1, url, url));
-            fixture.detectChanges();
-        };
-        const leaveForFilms = () => {
-            page.remove();
-            selectedItem.set(null);
-            selectedCategoryId.set(null);
-            fixture.detectChanges();
-            selectedContentType.set('vod');
-            selectedCategoryId.set(44);
-            paginatedContent.set([{ xtream_id: 900, name: 'A film' }]);
-            hasMoreContent.set(true);
-            selectedTypeContentLoading.set(true);
-            arrive('/workspace/xtreams/playlist-1/vod');
-            expect(component.liveRootItems()).toEqual(tiles);
-            expect(component.liveRootHasMore()).toBe(false);
-            expect(component.isSelectedTypeContentLoading()).toBe(false);
-        };
-        const enlarge = () => {
-            place?.append(page);
-            arrive('/workspace/xtreams/playlist-1/live');
-            // The route's session, after the router: Direct, no category.
-            selectedContentType.set('live');
-            selectedCategoryId.set(null);
-            paginatedContent.set(tiles.slice(0, 1));
-            selectedTypeContentLoading.set(false);
-            fixture.detectChanges();
-        };
-        try {
-            paginatedContent.set(tiles);
-            liveStreams.set([channel, next]);
-            selectedCategoryId.set(1);
-            selectedItem.set(channel);
-            component.playLive(channel, true, [channel, next]);
-            fixture.detectChanges();
-            xtreamStore.setSelectedItem.mockClear();
-            xtreamStore.setSelectedCategory.mockClear();
-
-            // Aside, it leaves Films its own film and category.
-            leaveForFilms();
-            expect(xtreamStore.setSelectedItem).not.toHaveBeenCalled();
-            expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalled();
-
-            enlarge();
-            // The list's row (`selectedItem`), its category, the guide's
-            // replays and the next channel: all on the channel playing.
-            expect(selectedItem()).toEqual(channel);
-            expect(selectedCategoryId()).toBe(1);
-            expect(component.controlledArchiveDays()).toBe(3);
-            expect(component.canZap()).toBe(true);
-            expect(component.liveRootItems()).toEqual(tiles);
-
-            // « Tous les éléments », chosen in Direct, stays his choice, on
-            // the spot and through the next detour.
-            selectedCategoryId.set(null);
-            fixture.detectChanges();
-            expect(selectedCategoryId()).toBeNull();
-            toTop.mockClear();
-            leaveForFilms();
-            enlarge();
-            expect(selectedCategoryId()).toBeNull();
-            expect(selectedItem()).toEqual(channel);
-            expect(component.liveRootItems()).toEqual(tiles);
-            expect(toTop).not.toHaveBeenCalled();
-
-            // Stopped: nothing to put back.
-            component['stopInlinePlayback']();
-            paginatedContent.set(tiles);
-            fixture.detectChanges();
-            leaveForFilms();
-            enlarge();
-            expect(selectedItem()).toBeNull();
-        } finally {
-            xtreamStore.setSelectedItem.mockReset();
-            xtreamStore.setSelectedCategory.mockReset();
-            xtreamStore.loadMoreContent.mockReset();
-        }
-    });
-
     it('shows embedded playback after selecting a channel from live root search results', () => {
-        // Its name holds the word, as every tile of that grid's: the word
-        // finds the channel, so its category opens.
         const searchResultChannel = {
             ...sampleChannel,
-            name: 'World News',
             category_id: '7',
         };
         selectedCategoryId.set(null);
@@ -758,6 +629,7 @@ describe('LiveStreamLayoutComponent', () => {
                 '2026-04-05T12:30:00.000Z'
             ),
         ]);
+        currentEpgItem.set(epgItems()[0]);
 
         component.playLive(sampleChannel);
         fixture.detectChanges();
@@ -772,9 +644,7 @@ describe('LiveStreamLayoutComponent', () => {
         ).toContain('EPG.CURRENT_PROGRAM');
     });
 
-    // DEFAUT-PANNEAU-EMISSION-FINIE-F2: the header kept naming the programme
-    // that had ended, until the guide was read again.
-    it('names the programme on air, not the first of the schedule, then the next one as it starts', () => {
+    it('uses currentEpgItem instead of assuming the first schedule item is current', () => {
         epgItems.set([
             buildEpgItem(
                 'past',
@@ -788,32 +658,17 @@ describe('LiveStreamLayoutComponent', () => {
                 '2026-04-05T11:30:00.000Z',
                 '2026-04-05T12:30:00.000Z'
             ),
-            buildEpgItem(
-                'next',
-                'Next Show',
-                '2026-04-05T12:30:00.000Z',
-                '2026-04-05T13:30:00.000Z'
-            ),
         ]);
+        currentEpgItem.set(epgItems()[1]);
 
         component.playLive(sampleChannel);
         fixture.detectChanges();
 
-        const summary = () =>
-            fixture.nativeElement
-                .querySelector('.live-epg-panel-summary')
-                .textContent.trim();
-        expect(summary()).toBe('Current Show');
-
-        jest.setSystemTime(new Date('2026-04-05T12:29:30.000Z'));
-        jest.advanceTimersByTime(30_000);
-        fixture.detectChanges();
-        expect(summary()).toBe('Next Show');
-
-        // A guide an hour behind: moved on by an hour, the one before is on.
-        settingsStore.resolvedEpgOffsetMinutes.set(60);
-        fixture.detectChanges();
-        expect(summary()).toBe('Current Show');
+        const summary = fixture.nativeElement.querySelector(
+            '.live-epg-panel-summary'
+        ).textContent;
+        expect(summary).toContain('Current Show');
+        expect(summary).not.toContain('Past Show');
     });
 
     it('resolves a catchup url for archived program activation, and plays it in the app', async () => {
@@ -831,9 +686,7 @@ describe('LiveStreamLayoutComponent', () => {
             },
         });
 
-        // The channel may still play: the address is not asked for first.
-        expect(xtreamUrlService.resolveCatchupUrl).not.toHaveBeenCalled();
-        expect(xtreamUrlService.startCatchup).toHaveBeenCalledWith(
+        expect(xtreamUrlService.resolveCatchupUrl).toHaveBeenCalledWith(
             'playlist-1',
             {
                 allowedOutputFormats: undefined,
@@ -921,8 +774,8 @@ describe('LiveStreamLayoutComponent', () => {
     });
 
     it('does not attach a pending catchup result to a newer live owner', async () => {
-        let resolveCatchup!: (replay: ReturnType<typeof replayForms>) => void;
-        xtreamUrlService.startCatchup.mockReturnValueOnce(
+        let resolveCatchup!: (url: string) => void;
+        xtreamUrlService.resolveCatchupUrl.mockReturnValueOnce(
             new Promise((resolve) => {
                 resolveCatchup = resolve;
             })
@@ -941,9 +794,7 @@ describe('LiveStreamLayoutComponent', () => {
             'https://example.com/channel-202.ts'
         );
         component.playLive(newerChannel);
-        resolveCatchup(
-            replayForms(['https://stale.example/channel-101-timeshift.ts'])
-        );
+        resolveCatchup('https://stale.example/channel-101-timeshift.ts');
         await catchup;
 
         expect(component.activePlayback()?.streamUrl).toBe(
@@ -967,13 +818,15 @@ describe('LiveStreamLayoutComponent', () => {
                 archivedProgram.start,
                 archivedProgram.stop
             ),
+        ]);
+        currentEpgItem.set(
             buildEpgItem(
                 'current',
                 'Current Show',
                 '2026-04-05T11:30:00.000Z',
                 '2026-04-05T12:30:00.000Z'
-            ),
-        ]);
+            )
+        );
 
         component.playLive(sampleChannel);
         await component.onProgramActivated({
@@ -1008,14 +861,14 @@ describe('LiveStreamLayoutComponent', () => {
 
     it('returns archive playback to the selected live stream from the panel action', async () => {
         const archivedProgram = buildArchivedProgram();
-        epgItems.set([
+        currentEpgItem.set(
             buildEpgItem(
                 'current',
                 'Current Show',
                 '2026-04-05T11:30:00.000Z',
                 '2026-04-05T12:30:00.000Z'
-            ),
-        ]);
+            )
+        );
 
         component.playLive(sampleChannel);
         await component.onProgramActivated({

@@ -1,5 +1,4 @@
 @use '../player-controls/player-palette' as palette;
-@use '../../../../styles/touch-zone';
 
 // T-TEL-MINI-LECTEUR — what lies over the phone's mini-player
 // (notes/maquettes-validees, mini-lecteur.html:51-75). Phone only, like the
@@ -150,16 +149,12 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         }
     }
 
-    // 48 px under the finger, from the mini's corner; the middle buttons'
-    // reach down and aside, never up into these.
     .mini__expand {
-        @include touch-zone.sides(-4px -8px -8px -4px);
         top: 4px;
         left: 4px;
     }
 
     .mini__close {
-        @include touch-zone.sides(-4px -4px -8px -8px);
         top: 4px;
         right: 4px;
     }
@@ -178,19 +173,17 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         pointer-events: none;
 
         .mini__button {
-            position: relative;
+            position: static;
             pointer-events: auto;
         }
     }
 
     .mini__jump {
-        @include touch-zone.sides(0 -4px -8px);
         width: clamp(40px, calc(24.76px + 6.35cqw), 48px);
         height: clamp(40px, calc(24.76px + 6.35cqw), 48px);
     }
 
     .mini__toggle {
-        @include touch-zone.sides(-1px);
         width: clamp(46px, calc(26.95px + 7.94cqw), 56px);
         height: clamp(46px, calc(26.95px + 7.94cqw), 56px);
         background: rgba(255, 255, 255, 0.16);

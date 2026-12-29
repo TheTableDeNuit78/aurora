@@ -19,7 +19,6 @@ import { alsoInFrenchCategory } from './also-in-french';
 import { categoryWireShape } from './category.operations';
 import { selectContentFields } from './content-fields';
 import { getGlobalRecentlyAdded } from './content.operations';
-import { phoneCatalogText, type PhoneCatalogText } from './phone-catalog-text';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 
 /**
@@ -157,19 +156,4 @@ export async function getPhoneCatalogContent(
     return type === 'live'
         ? query.orderBy(asc(schema.content.id))
         : query.orderBy(desc(schema.content.added));
-}
-
-/** Both, as the text the PC's server takes: no row leaves the worker. */
-export async function getPhoneCatalogText(
-    db: AppDatabase,
-    playlistId: string,
-    type: 'live' | 'movie' | 'series'
-): Promise<PhoneCatalogText> {
-    const categories = await getPhoneCatalogCategories(
-        db,
-        playlistId,
-        type === 'movie' ? 'movies' : type
-    );
-    const items = await getPhoneCatalogContent(db, playlistId, type);
-    return phoneCatalogText(type, categories, items);
 }

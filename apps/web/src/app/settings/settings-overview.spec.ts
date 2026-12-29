@@ -152,7 +152,6 @@ describe('buildSettingsOverview', () => {
             tmdb: 'loyalty',
             server: 'refresh',
             backup: 'storage',
-            'phone-app': 'smartphone',
         });
         // A section the table does not know keeps its navigation icon.
         expect(
@@ -232,7 +231,6 @@ describe('a section on a phone held upright (3R-TEL-REGLAGES-F5)', () => {
             epg: 'SETTINGS.EPG_SUBTITLE',
             dashboard: 'SETTINGS.DASHBOARD_SUBTITLE',
             server: 'SETTINGS.SERVER_PHONE_SUBTITLE',
-            'phone-app': 'SETTINGS.PHONE_APP.SUBTITLE',
         });
     });
 });

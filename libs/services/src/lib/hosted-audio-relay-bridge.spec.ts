@@ -125,32 +125,6 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
         }
     });
 
-    it('5-TEL-FILM-SON-RETENU: gives the codecs of its sounds; one wrong entry and none is trusted', async () => {
-        const open = async (audioCodecs: unknown) => {
-            globalThis.fetch = answer(200, {
-                ok: true,
-                token: TOKEN,
-                url: '/v1/aurora/audio-relay/stream/' + TOKEN,
-                audioCodecs,
-            });
-            return hostedAudioRelayBridge()?.openAudioRelay({ url: FILM });
-        };
-
-        await expect(open(['ac3', 'pcm_s16le'])).resolves.toMatchObject({
-            audioCodecs: ['ac3', 'pcm_s16le'],
-        });
-        for (const wrong of [
-            [],
-            ['ac3', 7],
-            ['a c3'],
-            Array.from({ length: 33 }, () => 'ac3'),
-            'ac3',
-        ])
-            await expect(open(wrong)).resolves.not.toHaveProperty(
-                'audioCodecs'
-            );
-    });
-
     it('C416 A: trusts 32 sounds at most, as many as the PC names', () => {
         const sounds = (count: number) =>
             Array.from({ length: count }, (_, index) => ({

@@ -83,8 +83,6 @@ export function activityPositionMetadata(position: PlaybackPositionData) {
         ...(position.episodeNumber == null
             ? {}
             : { episodeNumber: position.episodeNumber }),
-        // 5-TEL-FILM-SON-RETENU: its next start on the phone goes to the relay.
-        ...(position.audioCodec ? { audioCodec: position.audioCodec } : {}),
     };
 }
 

@@ -19,7 +19,7 @@ import { MetaChipComponent } from './meta-chip.component';
     imports: [MetaChipComponent, MatTooltipModule],
     templateUrl: './age-rating-chip.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    styleUrl: './age-rating-chip.component.scss',
+    styles: ':host { display: inline-flex; max-width: 100%; app-region: no-drag; }',
     // Nothing known, nothing shown — not even an empty host taking a gap
     // in the row of chips (C107 A, Hugo, 23 Nov 2026). `[hidden]` would lose
     // to the `display` above.
@@ -51,9 +51,14 @@ export class AgeRatingChipComponent {
     readonly description = computed(() => {
         const selected = this.selected();
         if (!selected) return this.label();
+        const source =
+            selected.source === 'tmdb'
+                ? 'TMDB'
+                : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER');
         const parts = [
             this.text('PORTALS.DETAIL.AGE_RATING_DESCRIPTION', {
                 rating: this.label(),
+                source,
             }),
         ];
         if (selected.isCountryFallback) {
@@ -62,7 +67,7 @@ export class AgeRatingChipComponent {
                     country: this.ratings.countryName(this.ratings.country()),
                     fallback: selected.countryCode
                         ? this.ratings.countryName(selected.countryCode)
-                        : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER'),
+                        : source,
                 })
             );
         }

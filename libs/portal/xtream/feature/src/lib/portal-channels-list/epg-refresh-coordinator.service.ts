@@ -4,7 +4,6 @@ import {
     XtreamCredentials,
 } from '@iptvnator/portal/xtream/data-access';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import { onWallClock } from '@iptvnator/shared/epg';
 
 /** How often the rows on screen re-check the programme they are showing. */
 export const EPG_REFRESH_INTERVAL_MS = 60_000;
@@ -19,7 +18,6 @@ export interface EpgRefreshContribution {
         streamId: number;
         epgChannelId?: string | null;
         playlistId?: string | null;
-        guideStreamId?: number | null;
     }[];
 }
 
@@ -40,25 +38,15 @@ export function xtreamCredentialsOf(playlist: {
     };
 }
 
-interface GuidedChannel {
-    xtream_id: number;
-    epg_channel_id?: string | null;
-}
-
-/**
- * One queue entry for a channel row. `lender`: the version of the channel
- * whose guide the row shows, having none of its own (idea 44).
- */
+/** One queue entry for a channel row. */
 export function epgQueueEntryFor(
-    channel: GuidedChannel,
-    playlistId: string | null | undefined,
-    lender: GuidedChannel | null = null
+    channel: { xtream_id: number; epg_channel_id?: string | null },
+    playlistId: string | null | undefined
 ) {
     return {
         streamId: channel.xtream_id,
-        epgChannelId: (lender ?? channel).epg_channel_id ?? null,
+        epgChannelId: channel.epg_channel_id ?? null,
         playlistId: playlistId ?? null,
-        ...(lender && { guideStreamId: lender.xtream_id }),
     };
 }
 
@@ -87,20 +75,23 @@ export class EpgRefreshCoordinator {
     private readonly epgQueueService = inject(EpgQueueService);
     private readonly logger = createLogger('EpgRefreshCoordinator');
     private readonly participants = new Set<EpgRefreshParticipant>();
-    private stopClock?: () => void;
+    private intervalId?: number;
 
-    /** Joins the shared tick, on the minute of the clock. Call the returned function on teardown. */
+    /** Joins the shared tick. Call the returned function on teardown. */
     register(participant: EpgRefreshParticipant): () => void {
         this.participants.add(participant);
-        this.stopClock ??= onWallClock(EPG_REFRESH_INTERVAL_MS, () =>
-            this.tick()
-        );
+        if (this.intervalId === undefined) {
+            this.intervalId = window.setInterval(
+                () => this.tick(),
+                EPG_REFRESH_INTERVAL_MS
+            );
+        }
 
         return () => {
             this.participants.delete(participant);
-            if (this.participants.size === 0) {
-                this.stopClock?.();
-                this.stopClock = undefined;
+            if (this.participants.size === 0 && this.intervalId !== undefined) {
+                clearInterval(this.intervalId);
+                this.intervalId = undefined;
             }
         };
     }

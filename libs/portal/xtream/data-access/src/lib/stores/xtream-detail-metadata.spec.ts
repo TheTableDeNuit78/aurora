@@ -89,15 +89,6 @@ describe('Xtream detail placeholders', () => {
         });
     });
 
-    it('reads a backdrop sent as one address, never its first letter', () => {
-        const info = stripXtreamSerieInfoPlaceholders({
-            name: 'One Address',
-            backdrop_path: 'http://p/wide.jpg',
-        } as unknown as XtreamSerieInfo);
-
-        expect(info.backdrop_path).toEqual(['http://p/wide.jpg']);
-    });
-
     it('turns numeric text fields into the strings the detail routes split (#2188)', () => {
         const info = stripXtreamSerieInfoPlaceholders({
             name: 'Numeric Series',

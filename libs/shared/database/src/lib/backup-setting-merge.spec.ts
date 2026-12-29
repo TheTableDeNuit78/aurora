@@ -22,7 +22,6 @@ function runOnSqlite<T>(body: string): T {
         const outbox = await import(${url('backup-outbox.ts')});
         const items = await import(${url('backup-items.ts')});
         const restore = await import(${url('backup-restore-items.ts')});
-        const lists = await import(${url('backup-lists.ts')});
         console.log = () => undefined;
         console.warn = () => undefined;
         const open = () => {
@@ -164,51 +163,6 @@ const BODY = `
     out.turns = turns;
     out.oneList = listOf(one);
     out.twoList = listOf(two);
-
-    // 8. Idea 122: his own lists of titles, the same way.
-    const NAME = 'lists.titleLists';
-    const title = (id, at, off) => ({ account: A, type: 'movie', id, name: 'Film ' + id, at, ...(off ? { off } : {}) });
-    const later = (...titles) => [{ id: 'later', name: '', made: 0, named: 0, titles }];
-    const theirs = (list) => ({ kind: 'setting', key: NAME, at: Date.now(), value: { json: JSON.stringify(JSON.stringify(list)) } });
-    const pcWith = (list) => {
-        const sqlite = open();
-        lists.keepBackupLists(sqlite, { titleLists: JSON.stringify(list) });
-        sqlite.exec('DELETE FROM backup_outbox');
-        return sqlite;
-    };
-    const titlesOf = (sqlite) => JSON.parse(lists.readBackupLists(sqlite).titleLists)[0].titles.map((t) => (t.off ? '-' : '') + t.id);
-    out.titles = [
-        // They added one, then took one off: nothing to send again.
-        [later(title('1', 10)), later(title('2', 20), title('1', 15, true))],
-        // Each has one the other lacks: merged, and sent again.
-        [later(title('1', 10)), later(title('2', 20))],
-        // The same: no write, no mark.
-        [later(title('1', 10)), later(title('1', 10))],
-        // Theirs is behind: nothing written, sent again.
-        [later(title('1', 10), title('2', 20)), later(title('1', 10))],
-    ].map(([mine, their]) => {
-        const sqlite = pcWith(mine);
-        const { applied, unchanged } = counts(restore.applyBackupItems(sqlite, [theirs(their)]));
-        return { applied, unchanged, titles: titlesOf(sqlite), marks: marksOf(sqlite) };
-    });
-    const none = open();
-    restore.applyBackupItems(none, [theirs(later(title('1', 10)))]);
-    out.titlesNewPc = titlesOf(none);
-    const first = pcWith(later(title('1', 10), title('2', 20)));
-    const second = pcWith(later(title('3', 30), title('2', 40, true)));
-    const read = (sqlite) => ({ kind: 'setting', key: NAME, at: Date.now(), value: items.readBackupItem(sqlite, { kind: 'setting', key: NAME }) });
-    const answers = [];
-    let from = second;
-    let to = first;
-    do {
-        const letter = read(from);
-        from.exec('DELETE FROM backup_outbox');
-        restore.applyBackupItems(to, [letter]);
-        answers.push(marksOf(to).length);
-        [from, to] = [to, from];
-    } while (answers[answers.length - 1] > 0 && answers.length < 6);
-    out.titlesAnswers = answers;
-    out.titlesBoth = [titlesOf(first), titlesOf(second)];
 `;
 
 interface Counts {
@@ -247,15 +201,6 @@ interface MergeOut {
     turns: number;
     oneList: string[];
     twoList: string[];
-    titles: {
-        applied: number;
-        unchanged: number;
-        titles: string[];
-        marks: string[];
-    }[];
-    titlesNewPc: string[];
-    titlesAnswers: number[];
-    titlesBoth: string[][];
 }
 
 const mark = (title: string, second: number) =>
@@ -335,26 +280,5 @@ describe('the titles taken off the Home page, merged between two PCs (3R-FIREBAS
         expect(out.oneList).toContain('dev-one');
         expect(out.twoList).toContain('dev-two');
         expect(out.oneList).not.toContain('dev-two');
-    });
-
-    // Idea 122 (Hugo, 22 Dec 2026): « des listes par-dessus les favoris […]
-    // elle doit partir avec Firebase, sinon tes listes se perdraient ».
-    it('merges his own lists of titles, the latest gesture winning, and sends them again only when the other lacks one', () => {
-        const marks = ['lists.titleLists'];
-        expect(out.titles).toEqual([
-            { applied: 1, unchanged: 0, titles: ['2', '-1'], marks: [] },
-            { applied: 1, unchanged: 0, titles: ['2', '1'], marks },
-            { applied: 0, unchanged: 1, titles: ['1'], marks: [] },
-            { applied: 0, unchanged: 1, titles: ['2', '1'], marks },
-        ]);
-        expect(out.titlesNewPc).toEqual(['1']);
-    });
-
-    it('two PCs end with the same lists of titles, and stop answering each other', () => {
-        expect(out.titlesAnswers).toEqual([1, 0]);
-        expect(out.titlesBoth).toEqual([
-            ['-2', '3', '1'],
-            ['-2', '3', '1'],
-        ]);
     });
 });

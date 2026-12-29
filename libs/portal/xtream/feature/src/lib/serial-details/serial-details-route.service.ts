@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -21,7 +21,6 @@ export class SerialDetailsRouteService {
     private readonly openedSheets = inject(OpenedSheetsService);
     /** `playlistId:categoryId:serialId` of the last initialized view */
     private readonly lastInitKey = signal<string | null>(null);
-    private lastSelectionResets = 0;
 
     /**
      * Reactive route params: the component is reused when navigating
@@ -43,21 +42,12 @@ export class SerialDetailsRouteService {
     loadAddressedSeries(): void {
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         const { categoryId, serialId } = this.params();
-        const resets = this.xtreamStore.selectionResets();
         if (!playlistId || !serialId) {
             return;
         }
 
-        const emptied = resets !== this.lastSelectionResets;
-        this.lastSelectionResets = resets;
         const initKey = `${playlistId}:${categoryId}:${serialId}`;
         if (this.lastInitKey() === initKey) {
-            // The account emptied under the sheet: its detail and the request
-            // for it went too. The detail alone is asked again, the episode
-            // playing goes on (DEFAUT-FICHE-CHARGE-SANS-FIN).
-            if (emptied) {
-                untracked(() => this.askSerialDetails(categoryId, serialId));
-            }
             return;
         }
         this.lastInitKey.set(initKey);
@@ -66,7 +56,8 @@ export class SerialDetailsRouteService {
         this.initializeSerialDetails(playlistId, categoryId, serialId);
     }
 
-    private askSerialDetails(
+    private initializeSerialDetails(
+        playlistId: string,
         categoryId: string | number,
         serialId: string
     ): void {
@@ -74,14 +65,6 @@ export class SerialDetailsRouteService {
             serialId,
             categoryId: Number(categoryId),
         });
-    }
-
-    private initializeSerialDetails(
-        playlistId: string,
-        categoryId: string | number,
-        serialId: string
-    ): void {
-        this.askSerialDetails(categoryId, serialId);
         const serialXtreamId = Number(serialId);
         this.xtreamStore.checkFavoriteStatus(
             serialXtreamId,

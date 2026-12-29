@@ -50,7 +50,7 @@ type Awaitable<T> = T | Promise<T>;
 export interface BackupBase {
     readMarks(limit: number): Awaitable<readonly BackupMark[]>;
     readItem(mark: BackupMark): Awaitable<Record<string, unknown> | null>;
-    clearMarks(marks: readonly BackupMark[]): Awaitable<unknown>;
+    clearMark(mark: BackupMark): Awaitable<boolean>;
     localAccountIds(): readonly string[];
     /** A `sealed` kind's keys on this PC (`readBackupKeys`). */
     localKeys?(kind: string): readonly string[];
@@ -64,8 +64,6 @@ export interface BackupBase {
      * read this time left out, then the date of the others: marks added.
      */
     verify?(places: BackupRemotePlaces, skipped: readonly string[]): number;
-    /** The titles heard, read back away from this process; absent: as the rest. */
-    readBackHeard?: BackupRunnerDeps['readBackHeard'];
     /** The branches not due this time (C298 b, `backupKindsNotDue`). */
     readBackSkip?(now: number): readonly string[];
 }
@@ -82,7 +80,7 @@ export type BackupServiceClient = Pick<
     FirebaseRestClient,
     'signIn' | 'signUp' | 'read' | 'update'
 > &
-    Partial<Pick<FirebaseRestClient, 'changePassword' | 'readBytes'>>;
+    Partial<Pick<FirebaseRestClient, 'changePassword'>>;
 
 export interface FirebaseBackupServiceDeps {
     readonly store: BackupConfigPort;
@@ -492,12 +490,11 @@ export class FirebaseBackupService {
             createClient: (project) => this.deps.createClient(project),
             readMarks: (limit) => base.readMarks(limit),
             readItem: (mark) => base.readItem(mark),
-            clearMarks: (marks) => base.clearMarks(marks),
+            clearMark: (mark) => base.clearMark(mark),
             localAccountIds: () => base.localAccountIds(),
             localKeys: (kind) => base.localKeys?.(kind) ?? [],
             apply: (items, offsetMs) => base.apply(items, offsetMs),
             verify: (places, skipped) => base.verify?.(places, skipped) ?? 0,
-            readBackHeard: base.readBackHeard,
             readBackSkip: (now) => base.readBackSkip?.(now) ?? [],
             isOnline: this.deps.isOnline,
             clockFromFirebase: this.deps.clockFromFirebase ?? true,

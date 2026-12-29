@@ -98,17 +98,6 @@ describe('PlayerControlsComponent interactions', () => {
                     ?.getAttribute('data-mat-icon-name')
             ).toBe('replay_10');
             expect(feedback?.textContent).toContain('-10s');
-            expect(feedback?.style.animationDelay).toBe('');
-
-            // A second jump: its own 700 ms, in the place of the first, whose
-            // animation would have ended under it (idea 173, « +20s »).
-            jest.advanceTimersByTime(500);
-            component.seekBy(10);
-            fixture.detectChanges();
-            const next = query('.player-controls__feedback');
-            expect(next).not.toBe(feedback);
-            expect(next?.textContent).toContain('+10s');
-            expect(next?.style.animationDelay).toBe('-126ms');
 
             jest.advanceTimersByTime(800);
             fixture.detectChanges();

@@ -27,10 +27,6 @@ describe('searchTextForms / createSearchTitleMatcher', () => {
         // « ´ » taken out before NFKD, which would make it a space and a mark.
         expect(searchTextForms('l´homme').glued).toBe('lhomme');
         expect(searchTextForms('İnşaat').spaced).toBe('insaat');
-        expect(searchTextForms('Mission: l’Impossible')).toEqual({
-            spaced: 'mission l impossible',
-            glued: 'mission limpossible',
-        });
     });
 
     it('matches what is typed in either form, the term folded once', () => {
@@ -146,13 +142,6 @@ describe('foldSearchText (the lists’ filters)', () => {
         ['Đorđe', 'dorde'],
         ['Ðorðe', 'dorde'],
         ['Family Film', 'family film'],
-        // 3R-FILTRES-DEUX-POINTS-F6: the signs of a title, typed without.
-        ['FR - Mission : Impossible (1996)', 'fr mission impossible 1996'],
-        ['Mission:Impossible', 'mission impossible'],
-        ['|FR| M6, «Zone interdite»…', 'fr m6 zone interdite'],
-        ['Vol.2_VOSTFR [24/7]!', 'vol 2 vostfr 24 7'],
-        ['Mission： Impossible', 'mission impossible'],
-        ['FR - CANAL+ #1 & A&E', 'fr canal+ #1 & a&e'],
     ])('folds %s to %s', (title, folded) => {
         expect(foldSearchText(title)).toBe(folded);
     });
@@ -174,20 +163,6 @@ describe('foldSearchText (the lists’ filters)', () => {
         expect(finds('Mia und der weiße Löwe', 'weisse')).toBe(true);
         expect(finds('Mia und der weiße Löwe', 'weiße')).toBe(true);
         expect(finds('Amélie', 'alien')).toBe(false);
-        // « j'oubliais 2 petits points » (Hugo, 23 Dec 2026 at 03:38), and a
-        // title pasted with its own signs, or cut on one of them.
-        const mission = 'FR - Mission : Impossible - Fallout (2018)';
-        for (const typed of [
-            'mission impossible',
-            'mission: impossible',
-            'Mission : Impossible - Fallout',
-            'impossible fallout 2018',
-            'mission :',
-            '(2018)',
-        ]) {
-            expect([typed, finds(mission, typed)]).toEqual([typed, true]);
-        }
-        expect(finds('FR - CANAL HD', 'canal+')).toBe(false);
     });
 
     it('folds canonically equivalent spellings to one string', () => {
@@ -227,7 +202,6 @@ describe('foldSearchText (the lists’ filters)', () => {
             'Ama' + String.fromCodePoint(0x301) + 'lie, décomposée',
             'Straße Białystok',
             'ÞÓR Lillestrøm',
-            '|FR| Mission : Impossible (2018)…',
         ];
         for (const title of titles) {
             const points = Array.from(title);

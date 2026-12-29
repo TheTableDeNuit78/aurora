@@ -1,6 +1,4 @@
-import { computed, inject, InjectionToken, Signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { queryParamSignal } from './navigation/portal-route.utils';
+import { InjectionToken, Signal } from '@angular/core';
 
 /**
  * The old Aurora's « Rechercher dans cette liste… » (`films.md` § 2.2): a
@@ -17,14 +15,8 @@ import { queryParamSignal } from './navigation/portal-route.utils';
 export interface CatalogListSearch {
     /** What the list is filtered by, as typed. */
     readonly query: Signal<string>;
-    /** A keystroke in the field: `query` has it at once, `q` after a pause. */
+    /** A keystroke in the field: the list follows after the usual pause. */
     input(value: string): void;
-    /**
-     * A title is about to open over the list, in the same address, so no
-     * navigation tells the shell: what was typed goes into the list's entry
-     * now, for the way back.
-     */
-    keep?(): void;
     /**
      * The pages without an account of their own — Downloads, Favourites,
      * History, Accounts (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
@@ -42,17 +34,3 @@ export const CATALOG_LIST_SEARCH = new InjectionToken<CatalogListSearch | null>(
         factory: () => null,
     }
 );
-
-/**
- * The term a page filters its own rows by: each letter as it is typed, or
- * `q` where no shell runs the search. A page that read `q` followed 0.3 s
- * after the last letter (5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6).
- *
- * Must run in an injection context.
- */
-export function injectListSearchTerm(route: ActivatedRoute): Signal<string> {
-    const search = inject(CATALOG_LIST_SEARCH);
-    return search
-        ? computed(() => search.query().trim())
-        : queryParamSignal(route, 'q', (value) => (value ?? '').trim());
-}

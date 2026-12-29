@@ -15,7 +15,6 @@ import {
 import { onCatalogImported } from '../../services/catalog-imported-signal';
 import { readTmdbCardProviderSheet } from '../../services/tmdb-card-provider-sheet';
 import {
-    handleOwnWorkerRequest,
     handleWorkerRequest,
     requestWorkerWithEvents,
 } from './worker-events.utils';
@@ -61,9 +60,7 @@ handleWorkerRequest('DB_GET_TMDB_CARD_TITLES', (language: string) => ({
     language,
 }));
 
-// It weighs every title shown, 282 to 471 ms in one go: a minute after the
-// start, each hour, after an import, then every 200 titles.
-handleOwnWorkerRequest(
+handleWorkerRequest(
     'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
     (language: string, limit: number) => ({ language, limit })
 );

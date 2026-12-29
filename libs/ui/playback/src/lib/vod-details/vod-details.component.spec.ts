@@ -21,9 +21,7 @@ import {
     DetailTitleSuffixTemplateDirective,
     MetaChipComponent,
     PortalDetailShellComponent,
-    SheetPrefetchDirective,
     SimilarRailComponent,
-    TrailerDialogService,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
 import {
@@ -57,7 +55,7 @@ class StubPortalInlinePlayerComponent {
     readonly playback = input<unknown>(null);
     readonly overview = input<string | null>(null);
     readonly year = input<string | null>(null);
-    readonly hearTime = input<unknown>(null);
+    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
     readonly closed = output<void>();
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
@@ -172,10 +170,8 @@ describe('VodDetailsComponent offline playback', () => {
         await fixture.whenStable();
     };
 
-    it('passes the host-owned session key and listener unchanged to inline playback', async () => {
+    it('passes the host-owned session key unchanged to inline playback', async () => {
         await render();
-        const hearInlineTime = jest.fn();
-        fixture.componentRef.setInput('hearInlineTime', hearInlineTime);
         fixture.componentRef.setInput('inlinePlayback', {
             streamUrl: 'https://portal.example/movie.mp4',
             title: 'Catalog Movie',
@@ -186,12 +182,10 @@ describe('VodDetailsComponent offline playback', () => {
             By.css('app-portal-inline-player')
         ).componentInstance as {
             playbackSessionKey(): string;
-            hearTime(): unknown;
         };
         expect(inlinePlayer.playbackSessionKey()).toBe(
             'stalker-host-owned-key'
         );
-        expect(inlinePlayer.hearTime()).toBe(hearInlineTime);
     });
 
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the pause screen
@@ -360,7 +354,6 @@ describe('VodDetailsComponent offline playback', () => {
                         DetailTitleSuffixTemplateDirective,
                         MetaChipComponent,
                         PortalDetailShellComponent,
-                        SheetPrefetchDirective,
                         SimilarRailComponent,
                         VodMoreMenuComponent,
                         StubPortalInlinePlayerComponent,
@@ -467,40 +460,6 @@ describe('VodDetailsComponent offline playback', () => {
         trailerBackdrop.set(false);
         expect(hero.trailerBackdropUrl()).toBeNull();
         expect(hero.trailerEmbedUrl()).toBe(trailer);
-
-        // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): ready once the
-        // pointer rests on its button.
-        const prepare = jest
-            .spyOn(TestBed.inject(TrailerDialogService), 'prepare')
-            .mockImplementation();
-        const button = byTestId('vod-trailer')?.closest(
-            'app-detail-action-button'
-        ) as HTMLElement;
-        const rest = () => new Promise((resolve) => setTimeout(resolve, 200));
-        const press = () =>
-            button.dispatchEvent(
-                Object.assign(new Event('pointerdown'), {
-                    button: 0,
-                    isPrimary: true,
-                    pointerType: 'mouse',
-                })
-            );
-        // Pressed at once: the modal's own player starts by itself.
-        button.dispatchEvent(new Event('pointerenter'));
-        press();
-        await rest();
-        expect(prepare).not.toHaveBeenCalled();
-        button.dispatchEvent(new Event('pointerleave'));
-
-        button.dispatchEvent(new Event('pointerenter'));
-        expect(prepare).not.toHaveBeenCalled();
-        await rest();
-        press();
-        expect(prepare).toHaveBeenCalledTimes(1);
-        expect(prepare).toHaveBeenCalledWith({
-            embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
-            title: 'Le Prénom',
-        });
     });
 
     it('scopes embedded Stalker series corrections as TV even before enrichment', async () => {
@@ -539,7 +498,7 @@ describe('VodDetailsComponent offline playback', () => {
                         releasedate: '2026-01-02',
                         genre: 'Drama, Thriller',
                         rating_imdb: '7.455',
-                        rating_kinopoisk: '7.128',
+                        rating_kinopoisk: '7.1',
                         tmdb_countries: [{ code: 'IT', name: 'Italy' }],
                     },
                 },
@@ -631,8 +590,7 @@ describe('VodDetailsComponent offline playback', () => {
             expect(text('.details__credits')).toContain('Nadia Rook');
             expect(text('.details__credits')).toContain('Mara Venn');
             expect(text('.details__meta')).not.toContain('Nadia Rook');
-            // To one decimal, as the « ★ » is.
-            expect(text('.details__meta-item .value')).toBe('7.1');
+            expect(text('.details__meta')).toContain('7.1');
         });
 
         it('lines up Play, Download in words, the star, watched, then ⋯', async () => {

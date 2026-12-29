@@ -6,21 +6,6 @@ export class SourceActivityService {
     private readonly counts = signal<ReadonlyMap<string, number>>(new Map());
     private readonly waiters = new Set<() => void>();
     private readonly leaving = signal<ReadonlySet<string>>(new Set());
-    private readonly emptied = new Set<string>();
-
-    /**
-     * Idea 111: a refresh is about to empty this source's finished catalog.
-     * Its import statuses then read like a new source's, but its pages stay
-     * free: the loading screen is for a first import only.
-     */
-    markCatalogEmptied(id: string): void {
-        this.emptied.add(id);
-    }
-
-    /** Whether the source had a finished catalog earlier in this session. */
-    hadCatalog(id: string): boolean {
-        return this.emptied.has(id);
-    }
 
     /**
      * 3B-SUPPR-COMPTE-BLOQUE (Hugo, 3 Dec 2026 at 19:25: « c'est pas instant

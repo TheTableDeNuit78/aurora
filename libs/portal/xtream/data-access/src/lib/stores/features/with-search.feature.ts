@@ -10,7 +10,6 @@ import {
     onContentLanguageChange,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import { GLOBAL_SEARCH_MIN_LENGTH } from '@iptvnator/shared/interfaces';
 import {
     measureRendererPerformancePhase,
     RENDERER_PERFORMANCE_PHASE,
@@ -21,10 +20,6 @@ import {
 } from '../../data-sources/xtream-data-source.interface';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import { XtreamSearchResultItem } from '../../xtream-state';
-import { SearchAhead } from './search-ahead';
-
-/** « Sans ce que tu as caché », as the search page keeps it. */
-export const SEARCH_EXCLUDE_HIDDEN_KEY = 'xtream-search-exclude-hidden';
 
 /**
  * Search filters configuration
@@ -33,18 +28,6 @@ export interface SearchFilters {
     live: boolean;
     movie: boolean;
     series: boolean;
-}
-
-/** The types ticked, as a search asks them. */
-export function tickedTypes(filters: SearchFilters): string[] {
-    return Object.entries(filters)
-        .filter(([, enabled]) => enabled)
-        .map(([type]) => type);
-}
-
-/** An answer asked without `nearly` is the same with it, unless empty. */
-function answers(rows: XtreamContentItem[], nearly?: boolean): boolean {
-    return rows.length > 0 || !nearly;
 }
 
 /**
@@ -67,8 +50,6 @@ type SearchContentParams = {
     term: string;
     types: string[];
     excludeHidden?: boolean;
-    /** Nothing as typed: the titles nearest to it (idea 115). */
-    nearly?: boolean;
 };
 
 /**
@@ -119,43 +100,9 @@ export function withSearch() {
              * last is asked. A server answers side by side: it never waits.
              */
             let databaseQuery: Promise<void> | null = null;
-            const ask = (
-                playlistId: string,
-                term: string,
-                types: string[],
-                excludeHidden?: boolean,
-                nearly?: boolean
-            ): Promise<XtreamContentItem[]> => {
-                const query = dataSource.searchContent(
-                    playlistId,
-                    term,
-                    types,
-                    excludeHidden,
-                    nearly
-                );
-                if (runtime.supportsXtreamSqliteDataSource) {
-                    const free = (): void => {
-                        if (databaseQuery === running) databaseQuery = null;
-                    };
-                    const running: Promise<void> = query.then(free, free);
-                    databaseQuery = running;
-                }
-                return query;
+            const databaseFree = () => {
+                databaseQuery = null;
             };
-            const publish = (rows: XtreamContentItem[], term: string): void =>
-                measureRendererPerformancePhase(
-                    RENDERER_PERFORMANCE_PHASE.XTREAM_SEARCH_RESULTS,
-                    () =>
-                        patchState(store, {
-                            searchResults: rows,
-                            searchResultsTerm: term,
-                            isSearching: false,
-                            searchError: false,
-                        }),
-                    () => ({ items: rows.length })
-                );
-            const ahead = new SearchAhead();
-            onContentLanguageChange(() => ahead.forget());
 
             return {
                 /**
@@ -178,10 +125,6 @@ export function withSearch() {
                         typeof searchTermOrParams === 'string'
                             ? excludeHiddenArg
                             : searchTermOrParams.excludeHidden;
-                    const nearly =
-                        typeof searchTermOrParams === 'string'
-                            ? undefined
-                            : searchTermOrParams.nearly;
 
                     // Access parent store's playlistId (from withPortal)
                     const storeAny = store as ParentSearchStoreLike;
@@ -198,49 +141,46 @@ export function withSearch() {
                         return [];
                     }
 
-                    const early = ahead.take({
-                        playlistId,
-                        term: searchTerm,
-                        types,
-                        excludeHidden: !!excludeHidden,
-                    });
-                    // There already: the page's first image shows it.
-                    if (early?.rows && answers(early.rows, nearly)) {
-                        publish(early.rows, searchTerm);
-                        return early.rows;
-                    }
-
                     patchState(store, {
                         isSearching: true,
                         searchError: false,
                     });
 
                     try {
-                        let results = early && (await early.answer);
-                        if (early && requestVersion !== searchRequestVersion) {
-                            return [];
-                        }
-                        if (!results || !answers(results, nearly)) {
-                            while (databaseQuery) {
-                                await databaseQuery;
-                                if (requestVersion !== searchRequestVersion) {
-                                    return [];
-                                }
+                        while (databaseQuery) {
+                            await databaseQuery;
+                            if (requestVersion !== searchRequestVersion) {
+                                return [];
                             }
-                            results = await ask(
-                                playlistId,
-                                searchTerm,
-                                types,
-                                excludeHidden,
-                                nearly
+                        }
+                        const query = dataSource.searchContent(
+                            playlistId,
+                            searchTerm,
+                            types,
+                            excludeHidden
+                        );
+                        if (runtime.supportsXtreamSqliteDataSource) {
+                            databaseQuery = query.then(
+                                databaseFree,
+                                databaseFree
                             );
                         }
+                        const results = await query;
 
                         if (requestVersion !== searchRequestVersion) {
                             return results;
                         }
 
-                        publish(results, searchTerm);
+                        measureRendererPerformancePhase(
+                            RENDERER_PERFORMANCE_PHASE.XTREAM_SEARCH_RESULTS,
+                            () =>
+                                patchState(store, {
+                                    searchResults: results,
+                                    searchResultsTerm: searchTerm,
+                                    isSearching: false,
+                                }),
+                            () => ({ items: results.length })
+                        );
 
                         return results;
                     } catch (error) {
@@ -257,38 +197,6 @@ export function withSearch() {
                             searchError: true,
                         });
                         return [];
-                    }
-                },
-
-                /**
-                 * The bar is about to open this account's search: the app's
-                 * own database is asked now, not once the page is built
-                 * ({@link SearchAhead}). The account is given: from the home
-                 * page, the store has none open yet. Never on the phone,
-                 * whose lists may not be read yet.
-                 */
-                searchAhead(playlistId: string, term: string): void {
-                    if (
-                        !runtime.supportsXtreamSqliteDataSource ||
-                        term.length < GLOBAL_SEARCH_MIN_LENGTH
-                    ) {
-                        return;
-                    }
-                    const types = tickedTypes(store.searchFilters());
-                    const excludeHidden =
-                        localStorage.getItem(SEARCH_EXCLUDE_HIDDEN_KEY) ===
-                        'true';
-                    ahead.ask({ playlistId, term, types, excludeHidden }, () =>
-                        ask(playlistId, term, types, excludeHidden, false)
-                    );
-                },
-
-                /** The lists are read: the source may ready their search. */
-                prepareSearch(): void {
-                    const parent = store as ParentSearchStoreLike;
-                    const playlistId = parent.playlistId?.();
-                    if (playlistId) {
-                        dataSource.prepareSearch?.(playlistId);
                     }
                 },
 

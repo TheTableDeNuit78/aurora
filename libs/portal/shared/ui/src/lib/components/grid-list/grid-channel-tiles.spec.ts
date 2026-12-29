@@ -31,26 +31,6 @@ describe('createGridChannelTiles — what Direct’s tiles and rows read', () =>
         expect(tiles.tile(item, 'FR: TF1 (FR)').name).toBe('TF1 (FR)');
     });
 
-    it('reads an account’s names once, however many grids show it (5-DIRECT-F5)', () => {
-        let reads = 0;
-        const watched = account.map(({ title }) => ({
-            get title() {
-                reads += 1;
-                return title;
-            },
-        }));
-        const item = { xtream_id: 1, title: 'FR: TF1 (FR)', num: 1 };
-        const open = (language: string) =>
-            createGridChannelTiles(signal(watched), signal(language)).tile(
-                item,
-                item.title
-            ).name;
-        expect(open('fr')).toBe('TF1 (France)');
-        expect(reads).toBe(3);
-        expect(open('en')).toBe('TF1 (France)');
-        expect(reads).toBe(3);
-    });
-
     it('says the words in the order the tile and the row show them', () => {
         const tiles = createGridChannelTiles(signal(account), signal('fr'));
         const item = { xtream_id: 3, title: 'FR: Gulli (FR)', num: 522 };
@@ -60,35 +40,6 @@ describe('createGridChannelTiles — what Direct’s tiles and rows read', () =>
         expect(tiles.rowLabel(item, 'FR: Gulli (FR)', null)).toBe(
             '522 FR Gulli'
         );
-        // Idea 50: what it really sent, before its programme.
-        const seen = '720p · 25 i/s';
-        expect(tiles.tileLabel(item, item.title, 'Totally Spies', seen)).toBe(
-            'FR 522 Gulli 720p · 25 i/s, Totally Spies'
-        );
-        expect(tiles.rowLabel(item, item.title, null, seen)).toBe(
-            '522 FR Gulli 720p · 25 i/s'
-        );
-    });
-
-    // Idea 44: « FHD » goes to the button that opens the versions.
-    it('leaves a name’s quality to its version’s button, in the words too', () => {
-        const version = signal<string | null>('FHD');
-        const tiles = createGridChannelTiles(
-            signal(null),
-            signal('fr'),
-            () => null,
-            () => () => version()
-        );
-        const item = { xtream_id: 1, title: 'FR: TF1 FHD', num: 1 };
-        const shown = () => tiles.tile(item, item.title);
-
-        expect([shown().name, shown().version]).toEqual(['TF1', 'FHD']);
-        expect(tiles.tileLabel(item, item.title, null)).toBe('FR 1 TF1 FHD');
-        expect(tiles.rowLabel(item, item.title, null)).toBe('1 FR TF1 FHD');
-
-        // Its other versions gone: the whole name again.
-        version.set(null);
-        expect([shown().name, shown().version]).toEqual(['TF1 FHD', null]);
     });
 
     // The 4K badge of Direct (Hugo, 27 Nov 2026 at 12:45: « le badge 4K sur

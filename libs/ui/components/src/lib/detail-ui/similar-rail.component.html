@@ -5,18 +5,15 @@
             <button
                 type="button"
                 class="similar-card"
-                [class.similar-card--out]="card.out"
-                [attr.aria-disabled]="card.out || null"
                 [title]="card.item.tooltip ?? card.item.title"
                 appSheetPrefetch
-                [sheetPrefetchOff]="card.out"
                 (sheetPrefetch)="
                     itemPrefetch.emit({
                         item: card.item,
                         urgent: $event.urgent,
                     })
                 "
-                (click)="card.out || selected.emit(card.item)"
+                (click)="selected.emit(card.item)"
             >
                 <span class="similar-card__frame">
                     @if (posterFor(card.item); as poster) {
@@ -33,16 +30,6 @@
                             aria-hidden="true"
                             >{{ card.name.charAt(0) }}</span
                         >
-                    }
-                    @if (card.item.elsewhere === 'offered') {
-                        <span
-                            class="similar-card__where similar-card__where--offered"
-                            >{{ 'XTREAM.ACTOR_IN_IPTV' | translate }}</span
-                        >
-                    } @else if (card.item.elsewhere === 'absent') {
-                        <span class="similar-card__where">{{
-                            'XTREAM.ACTOR_NOT_IN_IPTV' | translate
-                        }}</span>
                     }
                     @if (card.language; as language) {
                         <span

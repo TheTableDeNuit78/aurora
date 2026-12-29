@@ -74,7 +74,6 @@ const titleAtTop = (grid: Locator, kept: string | undefined) =>
             key: first?.dataset['catalogFocusKey'] ?? null,
             inTopRow: Math.abs(top - firstTop) < 8,
             onLine: Math.abs(top - line) <= 2,
-            top,
             fromLine: top - line,
             inSight: !header || top >= header.bottom - 1,
             lineUnderHeader: !header || Math.abs(line - header.bottom) <= 1,
@@ -101,27 +100,14 @@ async function load150Cards(grid: Locator): Promise<void> {
     await expect(grid.locator('mat-card').first()).toBeVisible({
         timeout: 30_000,
     });
-    // By its height: only the rows near the screen are in the page
-    // (5-FICHE-QUITTEE-LISTE-REVIENT-F3).
     await expect
         .poll(
-            () =>
-                grid.evaluate((host, selector) => {
-                    host.scrollTo({ top: host.scrollHeight });
-                    const tops = [
-                        ...host.querySelectorAll<HTMLElement>(selector),
-                    ].map((card) => card.getBoundingClientRect().top);
-                    const columns = tops.filter(
-                        (top) => Math.abs(top - tops[0]) < 8
-                    ).length;
-                    const height =
-                        host.querySelector(':scope > .grid-list__grid')
-                            ?.clientHeight ?? 0;
-                    // Its rows, rounded: some are a line of title lower.
-                    return (
-                        Math.round(height / (tops[columns] - tops[0])) * columns
-                    );
-                }, CARDS),
+            async () => {
+                await grid.evaluate((host) =>
+                    host.scrollTo({ top: host.scrollHeight })
+                );
+                return grid.locator('mat-card').count();
+            },
             { timeout: 30_000 }
         )
         .toBeGreaterThanOrEqual(150);
@@ -138,20 +124,11 @@ async function load150Cards(grid: Locator): Promise<void> {
 const halfHideRow = (grid: Locator, row: number, untilScrollEnd = false) =>
     grid.evaluate(
         async (host, { rowsAbove, waitForEnd }) => {
-            const drawn = () => [
+            const cards = [
                 ...host.querySelectorAll<HTMLElement>(
                     ':scope > .grid-list__grid > mat-card'
                 ),
             ];
-            const twoFrames = () =>
-                new Promise((done) =>
-                    requestAnimationFrame(() => requestAnimationFrame(done))
-                );
-            // From the first title down, their keys in order: only the rows
-            // near the screen are in the page.
-            host.scrollTo({ top: 0, behavior: 'instant' });
-            await twoFrames();
-            const cards = drawn();
             // The bar (the grid's padding), then the header (each card's
             // margin, 4-FILMS-TAB-EN-TETE-SAUTE-F4).
             const line =
@@ -167,23 +144,7 @@ const halfHideRow = (grid: Locator, row: number, untilScrollEnd = false) =>
                 (card) =>
                     Math.abs(card.getBoundingClientRect().top - firstTop) < 1
             ).length;
-            const keys: (string | undefined)[] = [];
-            const wanted = rowsAbove * columns;
-            for (let known = -1; keys.length <= wanted;) {
-                for (const { dataset } of drawn()) {
-                    const key = dataset['catalogFocusKey'];
-                    if (!keys.includes(key)) keys.push(key);
-                }
-                if (keys.length === known) break;
-                known = keys.length;
-                if (known > wanted) break;
-                host.scrollTop += host.clientHeight / 2;
-                await twoFrames();
-            }
-            const card = drawn().find(
-                ({ dataset }) => dataset['catalogFocusKey'] === keys[wanted]
-            );
-            if (!card) throw new Error('that row is not in the list');
+            const card = cards[rowsAbove * columns];
             // `above` px of the card over the line; whether the scroll ended.
             const scrollTo = (above: number, within: number) =>
                 new Promise<boolean>((done) => {
@@ -195,7 +156,9 @@ const halfHideRow = (grid: Locator, row: number, untilScrollEnd = false) =>
                         card.getBoundingClientRect().top - line + above;
                 });
             await scrollTo(-200, 1_000);
-            await twoFrames();
+            await new Promise((done) =>
+                requestAnimationFrame(() => requestAnimationFrame(done))
+            );
             const ended = scrollTo(40, 5_000);
             return {
                 key: card.dataset['catalogFocusKey'],
@@ -453,270 +416,6 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                 await expect.poll(() => coverSizeOnPage(page)).toBe('medium');
                 await frames(page);
                 expect(await grid.evaluate((host) => host.scrollTop)).toBe(0);
-            });
-
-            // 5-FILMS-COLONNE-TIREE-A-COUP-F6: the categories column dragged,
-            // each pixel measured every card and drew the page anew (a frame
-            // of 38 to 69 ms). The cards stretch alone, less tall when they are
-            // narrower: the title at the top stays where it is all the same.
-            await test.step('the categories column dragged draws nothing anew, and keeps the title at the top', async () => {
-                // At rest the rows missing join, one by one: until the last.
-                // Before the 12th is looked for too: a few of them there, half
-                // a screen further showed no new card, and it was not found.
-                let known = -1;
-                const allThere = async () => {
-                    known = -1;
-                    await expect
-                        .poll(
-                            async () => {
-                                const before = known;
-                                known = await grid.locator('mat-card').count();
-                                return known === before;
-                            },
-                            { intervals: [1_000], timeout: 60_000 }
-                        )
-                        .toBe(true);
-                };
-                await allThere();
-                const anchor = await halfHideRow(grid, 12);
-                await allThere();
-                const before = await titleAtTop(grid, anchor.key);
-                expect(before.key).toBe(anchor.key);
-
-                // 40px, on the side where no column of cards comes or goes.
-                const by = await grid.evaluate((host) => {
-                    const list = host.querySelector(
-                        ':scope > .grid-list__grid'
-                    ) as Element;
-                    const room = getComputedStyle(list)
-                        .gridTemplateColumns.split(' ')
-                        .reduce(
-                            (sum, px) => sum + Number.parseFloat(px) - 172,
-                            0
-                        );
-                    return room > 50 ? 40 : -40;
-                });
-                const column = page.locator('aside.context-panel--showcase');
-                const handle = column.locator(':scope > .resize-handle');
-                const columns = () =>
-                    grid.evaluate(
-                        (host) =>
-                            getComputedStyle(
-                                host.querySelector(
-                                    ':scope > .grid-list__grid'
-                                ) as Element
-                            ).gridTemplateColumns.split(' ').length
-                    );
-                const drawn = await columns();
-                const columnWidth = () =>
-                    column.evaluate((el) =>
-                        Number.parseFloat(getComputedStyle(el).width)
-                    );
-                // Then 160px, where a column of cards goes, and comes back.
-                for (const [way, width, photo] of [
-                    [by, 260 + by, 'colonne-tiree'],
-                    [-by, 260, 'colonne-ramenee'],
-                    [160, 420, 'colonne-rangees-refaites'],
-                    [-160, 260, 'colonne-rangees-rendues'],
-                ] as const) {
-                    const at = await box(handle);
-                    const x = Math.round(at.x + at.width / 2);
-                    const y = Math.round(
-                        Math.max(at.y + 10, Math.min(at.y + at.height / 2, 880))
-                    );
-                    await page.mouse.move(x, y);
-                    await page.mouse.down();
-                    await frames(page);
-                    // A few px down and back, in the same row, and not by the
-                    // grid: the title it holds is the same. With the first of
-                    // the row instead, the columns back left the list a row
-                    // too high.
-                    for (const px of [6, -6]) {
-                        await grid.evaluate((host, more) => {
-                            host.scrollTop += more;
-                        }, px);
-                        await frames(page);
-                    }
-                    // Until it is let go, and the cards read: how far the title
-                    // at the top went, and, told only, the longest frame.
-                    await grid.evaluate((host, key) => {
-                        const list = host.querySelector(
-                            ':scope > .grid-list__grid'
-                        ) as Element;
-                        const cards = [...list.children].filter(
-                            ({ nodeName }) => nodeName === 'MAT-CARD'
-                        ) as HTMLElement[];
-                        const card = cards.find(
-                            ({ dataset }) => dataset['catalogFocusKey'] === key
-                        ) as HTMLElement;
-                        const { top, bottom } = host.getBoundingClientRect();
-                        const told = {
-                            last: 0,
-                            longest: 0,
-                            moved: 0,
-                            there: cards.length,
-                            onScreen: cards.filter((each) => {
-                                const box = each.getBoundingClientRect();
-                                return box.bottom > top && box.top < bottom;
-                            }),
-                            over: false,
-                        };
-                        const place = () => card.getBoundingClientRect().top;
-                        const start = place();
-                        // Told after the grid, whose own observer is older:
-                        // what the frame is about to show.
-                        new ResizeObserver(() => {
-                            const moved = Math.abs(place() - start);
-                            told.moved = Math.max(told.moved, moved);
-                        }).observe(list);
-                        const each = (time: number) => {
-                            const lasted = told.last ? time - told.last : 0;
-                            told.longest = Math.max(told.longest, lasted);
-                            told.last = time;
-                            if (!told.over) requestAnimationFrame(each);
-                        };
-                        requestAnimationFrame(each);
-                        Object.assign(window, { columnDragged: told });
-                    }, anchor.key);
-                    await page.mouse.move(x + way, y, { steps: 40 });
-                    await frames(page);
-                    // The cursor of the drag over the page, not on every element.
-                    expect(
-                        await page.evaluate(
-                            ([left, top]) => [
-                                document.elementFromPoint(left, top)?.nodeName,
-                                getComputedStyle(document.body, '::after')
-                                    .cursor,
-                            ],
-                            [x + way + 300, y]
-                        )
-                    ).toEqual(['BODY', 'col-resize']);
-                    await page.mouse.up();
-                    await expect.poll(columnWidth).toBe(width);
-                    // Read once the column is let go, the cards are drawn; the
-                    // rows far from the screen come back at rest.
-                    await page.evaluate(
-                        () => new Promise((done) => setTimeout(done, 500))
-                    );
-                    const told = await page.evaluate(() => {
-                        const { columnDragged } = window as unknown as {
-                            columnDragged: {
-                                longest: number;
-                                moved: number;
-                                there: number;
-                                onScreen: Element[];
-                                over: boolean;
-                            };
-                        };
-                        columnDragged.over = true;
-                        const { onScreen, ...rest } = columnDragged;
-                        const gone = onScreen.filter(
-                            ({ isConnected }) => !isConnected
-                        ).length;
-                        return { ...rest, onScreen: onScreen.length, gone };
-                    });
-                    await frames(page);
-                    await page.screenshot({
-                        path: test.info().outputPath(`${photo}.png`),
-                    });
-                    const now = await titleAtTop(grid, anchor.key);
-                    console.log(
-                        `SEEN column ${width}: ${JSON.stringify({ ...told, before, now, known })}`
-                    );
-                    const which = `${photo}, ${width}px`;
-                    expect((await columns()) < drawn, which).toBe(way === 160);
-                    expect(now, which).toMatchObject({
-                        inTopRow: true,
-                        lineUnderHeader: true,
-                    });
-                    expect(told.onScreen).toBeGreaterThan(0);
-                    expect(
-                        told.gone,
-                        `${which}: cards on screen built again`
-                    ).toBe(0);
-                    expect(
-                        told.moved,
-                        `${which}: px the title went while dragged`
-                    ).toBeLessThanOrEqual(2);
-                    // On the screen: at 160px the header grows a row, and the
-                    // line goes down with it.
-                    expect(
-                        Math.abs(now.top - before.top),
-                        `${which}: px the title is from its place`
-                    ).toBeLessThanOrEqual(2);
-                    await allThere();
-                }
-                await expect(page.locator('body')).not.toHaveClass(
-                    /resizing-active/
-                );
-
-                // Widened again, then the double-click that gives the column
-                // its width back: no drag.
-                const at = await box(handle);
-                const x = Math.round(at.x + at.width / 2);
-                const y = Math.round(
-                    Math.max(at.y + 10, Math.min(at.y + at.height / 2, 880))
-                );
-                await page.mouse.move(x, y);
-                await page.mouse.down();
-                await page.mouse.move(x + 100, y, { steps: 10 });
-                await frames(page);
-                /** The two frames that follow, before any slide could end. */
-                const widthsAfter = (clientX: number, ...types: string[]) =>
-                    column.evaluate(
-                        async (el, mouse) => {
-                            for (const type of mouse.types) {
-                                document.dispatchEvent(
-                                    new MouseEvent(type, {
-                                        clientX: mouse.clientX,
-                                        bubbles: true,
-                                    })
-                                );
-                            }
-                            const seen: string[] = [];
-                            while (seen.length < 2) {
-                                await new Promise(requestAnimationFrame);
-                                seen.push(getComputedStyle(el).width);
-                            }
-                            return seen;
-                        },
-                        { clientX, types }
-                    );
-                // Under the mouse, not sliding behind it: the grid went on
-                // changing once the column was let go.
-                expect(
-                    await widthsAfter(x + 130, 'mousemove'),
-                    'held: the column, frame after frame'
-                ).toEqual(['390px', '390px']);
-                // Let go as it moves, the last move and the release in one
-                // frame: there at once too.
-                expect(
-                    await widthsAfter(x + 160, 'mousemove', 'mouseup'),
-                    'let go as it moves: the column, frame after frame'
-                ).toEqual(['420px', '420px']);
-                await page.mouse.up();
-                await expect.poll(columns).toBeLessThan(drawn);
-                await allThere();
-                await page.mouse.dblclick(x + 160, y);
-                await expect.poll(columnWidth).toBe(260);
-                await expect.poll(columns).toBe(drawn);
-                await frames(page);
-                await page.screenshot({
-                    path: test.info().outputPath('colonne-double-clic.png'),
-                });
-                // The header tells its line at rest (`catalog-header-line.ts`).
-                await expect
-                    .poll(() => titleAtTop(grid, anchor.key), {
-                        message: 'the double-click on the handle',
-                    })
-                    .toMatchObject({ inTopRow: true, lineUnderHeader: true });
-                // The header lost a row on the way: the title did not follow.
-                expect(
-                    Math.abs(
-                        (await titleAtTop(grid, anchor.key)).top - before.top
-                    ),
-                    'the double-click: px the title is from its place'
-                ).toBeLessThanOrEqual(2);
             });
 
             // 4-12-RETOUR-REGLAGES-F4 (C123 2, its rest): the size changed in

@@ -21,17 +21,6 @@ export function pcActivityChanged(): void {
     listener?.();
 }
 
-let titleListsListener: (() => void) | undefined;
-
-/** Idea 122: his lists of titles moved in the PC's window. */
-export function onPcTitleListsChanged(next: (() => void) | undefined): void {
-    titleListsListener = next;
-}
-
-export function pcTitleListsChanged(): void {
-    titleListsListener?.();
-}
-
 /** Between two passes asked by a playing title's resume points. */
 export const PLAYING_GAP_MS = 30_000;
 let lastPlayingPass = Number.NEGATIVE_INFINITY;

@@ -54,9 +54,6 @@ settings are deep-merged with `DEFAULT_DASHBOARD_RAILS_SETTINGS` by
 `SettingsStore`, so existing users and older partial settings keep newly added
 surfaces visible unless they explicitly turn them off.
 
-The order of the rails, the hero apart, lives on `Settings.dashboardRailOrder`
-(idea 195); without it they stand in `DASHBOARD_RAIL_DEFAULT_ORDER`.
-
 The global `showDashboard` flag remains a top-level `Settings` property because
 workspace startup and route guards already depend on that contract. The Settings
 UI groups `showDashboard` and the per-surface checkboxes in the Dashboard

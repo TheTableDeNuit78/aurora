@@ -5,8 +5,10 @@ import { TmdbAiringService } from '@iptvnator/services';
 import { localDay, type TmdbAiring } from '@iptvnator/shared/tmdb';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-import { nextEpisodeDay } from './next-episode-day';
-import { NextEpisodeLineComponent } from './next-episode-line.component';
+import {
+    NextEpisodeLineComponent,
+    nextEpisodeDay,
+} from './next-episode-line.component';
 
 // Idea 9 (CHOISIES.md:41; Hugo, 22 Nov 2026 at 14:45): « Prochain épisode :
 // S03E07, le jeudi 26 nov. (États-Unis) » under a series' title.
@@ -78,7 +80,7 @@ describe('NextEpisodeLineComponent', () => {
                     NEXT_EPISODE_TOMORROW: 'demain',
                     NEXT_EPISODE_ON: 'le {{date}}',
                     NEXT_EPISODE_HINT:
-                        'Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.',
+                        'Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.',
                 },
             },
         });
@@ -112,7 +114,7 @@ describe('NextEpisodeLineComponent', () => {
             'Prochain épisode : S03E07, demain (États-Unis)'
         );
         expect(line?.getAttribute('title')).toBe(
-            'Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.'
+            'Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.'
         );
     });
 
@@ -179,7 +181,7 @@ describe('The next episode hint, in French', () => {
         ) as { PORTALS: { DETAIL: Record<string, string> } };
 
         expect(strings.PORTALS.DETAIL['NEXT_EPISODE_HINT']).toBe(
-            'Le jour de sa sortie dans son pays d’origine. Ton fournisseur l’ajoute ensuite.'
+            'Le jour de sa sortie dans son pays d’origine, selon TMDB. Ton fournisseur l’ajoute ensuite.'
         );
     });
 });

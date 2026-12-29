@@ -1,4 +1,3 @@
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { exitOwnedPictureInPicture } from './web-video-picture-in-picture-lifecycle';
 
 const HAVE_METADATA = 1;
@@ -72,11 +71,6 @@ export class WebVideoPictureInPictureController {
         if (!snapshot.canToggle) {
             return;
         }
-        const app = phoneApp();
-        if (app) {
-            app.tell('smallWindow');
-            return;
-        }
         if (snapshot.active && snapshot.canExit) {
             this.startOperation(PICTURE_IN_PICTURE_ACTION.EXIT, binding, () =>
                 video.ownerDocument.exitPictureInPicture()
@@ -93,15 +87,6 @@ export class WebVideoPictureInPictureController {
     private readSnapshot(
         video: HTMLVideoElement
     ): WebVideoPictureInPictureSnapshot {
-        if (phoneApp()) {
-            // Android shrinks the whole app (`SmallWindow.java`), whose page
-            // has no such window of its own: this button is out of sight then.
-            return {
-                ...EMPTY_PICTURE_IN_PICTURE_SNAPSHOT,
-                canToggle: video.readyState >= HAVE_METADATA,
-                supported: true,
-            };
-        }
         try {
             const ownerDocument = video.ownerDocument;
             const active = ownerDocument.pictureInPictureElement === video;

@@ -31,7 +31,6 @@ export interface DownloadsOpeningState {
         readonly hasAuthoritativeDownloadList: WritableSignal<boolean>;
         readonly pauseDownload: jest.Mock;
         readonly playDownload: jest.Mock;
-        readonly revealFile: jest.Mock;
     };
     readonly navigation: {
         readonly canOpen: jest.Mock;
@@ -156,28 +155,9 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
     });
 
     it('uses the isolated navigation seam and reports a rejected route', async () => {
-        const { component, downloads, fixture, navigation, snackBar } = state();
-        const item = download(12, { status: 'downloading' });
-        const askAhead = jest.fn();
-        Object.assign(navigation, { askAhead });
+        const { component, navigation, snackBar } = state();
+        const item = download(12);
         navigation.open.mockResolvedValueOnce(false);
-        downloads.set([item]);
-        fixture.detectChanges();
-
-        // C145 d2: its title pressed, the page asks the sheet its click opens.
-        fixture.nativeElement
-            .querySelector(
-                '[data-test-id="download-queue-item-12"] [data-test-control="title"]'
-            )
-            .dispatchEvent(
-                Object.assign(new Event('pointerdown'), {
-                    button: 0,
-                    isPrimary: true,
-                    pointerType: 'mouse',
-                })
-            );
-        expect(askAhead.mock.calls).toEqual([[item, true]]);
-        expect(navigation.open).not.toHaveBeenCalled();
 
         await component.openInLibrary(item);
 
@@ -245,15 +225,10 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         playButton.click();
         await fixture.whenStable();
 
-        // Idea 130: the sheet, which has the app's own player, plays at once.
-        expect(router.navigate).toHaveBeenCalledWith(['17'], {
-            relativeTo: activatedRoute,
-            state: {
-                playOnArrival: true,
-                returnUrl: '/workspace/downloads?q=signal',
-            },
-        });
-        expect(downloadsService.playDownload).not.toHaveBeenCalled();
+        expect(downloadsService.playDownload).toHaveBeenCalledWith(
+            item.filePath
+        );
+        expect(router.navigate).not.toHaveBeenCalled();
         expect(navigation.open).not.toHaveBeenCalled();
 
         document
@@ -346,23 +321,6 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         await action;
     });
 
-    it('reports a missing file path as a typed file-missing result', async () => {
-        const { component, downloadsService, snackBar } = state();
-        await expect(
-            component.runAction({
-                type: 'reveal',
-                item: download(18, { filePath: undefined }),
-            })
-        ).resolves.toBe('file-missing');
-
-        expect(downloadsService.revealFile).not.toHaveBeenCalled();
-        expect(snackBar.open).toHaveBeenCalledWith(
-            'File not found',
-            undefined,
-            expect.objectContaining({ duration: 3000 })
-        );
-    });
-
     it('does not navigate an item whose source playlist is missing', async () => {
         const { component, navigation, snackBar } = state();
         const item = download(13, { playlistId: 'removed-playlist' });
@@ -427,11 +385,7 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         const { downloads, downloadsService, fixture, router } = state();
         // « Sur le disque », in its list: the row's round « Lire ».
         localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, 'list');
-        // A format the app does not read (idea 130): Windows, as before.
-        const item = download(25, {
-            title: 'Signal',
-            filePath: '/downloads/25.avi',
-        });
+        const item = download(25, { title: 'Signal' });
         downloads.set([item]);
         await fixture.whenStable();
         fixture.detectChanges();

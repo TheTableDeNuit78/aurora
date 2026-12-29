@@ -3,7 +3,6 @@ import {
     effect,
     inject,
     Injectable,
-    Injector,
     signal,
     type Signal,
 } from '@angular/core';
@@ -19,7 +18,6 @@ import {
     StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
-import { FreePlaceService } from '../account-full/free-place.service';
 import {
     vodMultiSourceMovieKey,
     vodMultiSourceSessionKey,
@@ -107,7 +105,6 @@ export class VodMultiSourceHostService {
     private readonly resolver = inject(VodSourceResolverService);
     private readonly pins = inject(VodSourcePinService);
     private readonly probes = inject(StreamProbeService);
-    private readonly injector = inject(Injector);
     private readonly probeCache = inject(VodSourceProbeCacheService);
     private readonly settingsStore = inject(SettingsStore);
 
@@ -161,6 +158,7 @@ export class VodMultiSourceHostService {
     readonly hasAlternatives = this.counts.hasAlternatives;
     readonly alternativeCount = this.counts.alternativeCount;
     readonly alternativePlaylistCount = this.counts.alternativePlaylistCount;
+    readonly matchKind = computed(() => this.controller.matchKind());
 
     /** Opt-in and off by default — a silent switch is never acceptable. */
     readonly autoFailoverEnabled = computed(
@@ -398,22 +396,6 @@ export class VodMultiSourceHostService {
         });
     }
 
-    /**
-     * 5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4 (`VOD_SOURCE_AHEAD`): « Play
-     * here » reached, its account is asked before the click. Never at the
-     * menu's opening: that would ask one account per row.
-     */
-    askAhead(sourceId: string): void {
-        const candidate = this.controller.findSource(sourceId);
-        if (candidate) this.resolver.askAhead(candidate);
-    }
-
-    /** The sheet's « Play » reached: the pinned copy it would start. */
-    askPinnedAhead(): void {
-        const pinned = this.pendingPinnedSourceId();
-        if (pinned) this.askAhead(pinned);
-    }
-
     /** Play from a specific source once; does not change the pin. */
     async play(sourceId: string): Promise<boolean> {
         return (await this.runPlay(sourceId)) === 'played';
@@ -504,8 +486,6 @@ export class VodMultiSourceHostService {
                 controller: this.controller,
                 resolver: this.resolver,
                 probes: this.probes,
-                // Built at the first check: opening the sheet asks it nothing.
-                places: this.injector.get(FreePlaceService),
                 isCurrent: (session) => session === this.sessionToken,
                 session: this.sessionToken,
                 publish: () => this.publish(),
@@ -559,16 +539,6 @@ export class VodMultiSourceHostService {
             this.controller.markPlaying(this.routeSourceId);
             this.publish();
         }
-    }
-
-    /**
-     * Idea 130: the downloaded copy plays, none of the sources: a file that
-     * turns out unreadable leaves them all to try, the route's own included.
-     */
-    markLocalCopyActive(): void {
-        this.supersedePendingSwitch();
-        this.controller.setActiveSource(null);
-        this.publish();
     }
 
     /** Cancel an older source resolution without claiming that route playback started. */

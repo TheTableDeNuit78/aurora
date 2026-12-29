@@ -19,7 +19,6 @@ import {
     XtreamCredentials,
 } from '../../services/xtream-api.service';
 import { XtreamFullEpgService } from '../../services/xtream-full-epg.service';
-import type { XtreamLiveLines } from './with-selection-live-lines.util';
 import { XtreamXmltvFallbackService } from '../../services/xtream-xmltv-fallback.service';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 
@@ -85,7 +84,6 @@ export function withEpg() {
             xtream_id?: number | null;
             epg_channel_id?: string | null;
         } | null;
-        liveLines?: () => Pick<XtreamLiveLines, 'guideLenderOf'>;
     };
 
     return signalStoreFeature(
@@ -192,44 +190,7 @@ export function withEpg() {
                         return [];
                     }
 
-                    const onAir = (epgItems: EpgItem[]): boolean =>
-                        !!findCurrentEpgItem(
-                            epgItems,
-                            epgProviderClockMs(
-                                Date.now(),
-                                settingsStore.resolvedEpgOffsetMinutes()
-                            )
-                        );
-                    // Read while the mouse was on its row: the ribbon goes
-                    // from one channel to the next in one image.
-                    const ahead = readGuide
-                        ? null
-                        : fullEpg.knownAhead(
-                              storeAny.currentPlaylist?.()?.id,
-                              xtreamId
-                          );
-                    patchState(
-                        store,
-                        ahead && onAir(ahead)
-                            ? { epgItems: ahead, isLoadingEpg: false }
-                            : { epgItems: [], isLoadingEpg: true }
-                    );
-                    // Idea 44: a version without a guide reads its sister's.
-                    const lender = storeAny.liveLines?.().guideLenderOf({
-                        ...selectedItem,
-                        xtream_id: xtreamId,
-                    });
-
-                    // This PC's guide until the provider's comes, which has
-                    // the last word. Only with a programme on air: an old
-                    // import would open the channel on an empty day.
-                    const showMeanwhile = (epgItems: EpgItem[]): void => {
-                        if (isCurrent() && onAir(epgItems))
-                            patchState(store, {
-                                epgItems,
-                                isLoadingEpg: false,
-                            });
-                    };
+                    patchState(store, { epgItems: [], isLoadingEpg: true });
 
                     try {
                         const guideItems =
@@ -245,15 +206,7 @@ export function withEpg() {
                                     id: storeAny.currentPlaylist?.()?.id,
                                 },
                                 xtreamId,
-                                (lender ?? selectedItem).epg_channel_id ?? null,
-                                {
-                                    ...(runtime.supportsEpgProgramLookup && {
-                                        meanwhile: showMeanwhile,
-                                    }),
-                                    ...(lender && {
-                                        guideStreamId: lender.xtream_id,
-                                    }),
-                                }
+                                selectedItem?.epg_channel_id ?? null
                             ));
 
                         if (!isCurrent()) return [];
