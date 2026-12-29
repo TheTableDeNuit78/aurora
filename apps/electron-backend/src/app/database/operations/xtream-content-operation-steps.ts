@@ -2,6 +2,7 @@ import { and, inArray, type Placeholder, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     createShortTermRank,
+    type OnePerFilm,
     rankedByShortTerm,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -254,16 +255,6 @@ export const SEARCH_RESULT_LIMIT = 50;
  * Without any, the list is what it was.
  */
 const FRENCH_NAME_PLACES = 10;
-
-/**
- * The rows without the copies of a film already among them, `limit` at most,
- * nor of one in `beside`.
- */
-export type OnePerFilm<T> = (
-    rows: readonly T[],
-    limit: number,
-    beside: readonly T[]
-) => readonly T[];
 
 /** Every row, as before the rule. */
 export const everyRow = <T>(rows: readonly T[]): readonly T[] => rows;

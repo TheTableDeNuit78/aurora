@@ -26,6 +26,7 @@ const {
 } = require('./defile-serveur.cjs');
 const chaine = require('./chaine-serveur.cjs');
 const ts = require('./ts-serveur.cjs');
+const { sortDeCePc } = require('./chaine-flux.cjs');
 
 const ARRIVES = [3000, 9000, 15000, 21000, 27000];
 
@@ -204,6 +205,27 @@ test('le film reprend au début : la coupure est annoncée, puis comptée', () =
     const apres = listeDe((MORCEAUX + 3) * SECONDES, '12');
     assert.match(apres, /#EXT-X-MEDIA-SEQUENCE:21\n/);
     assert.match(apres, /#EXT-X-DISCONTINUITY-SEQUENCE:1\n/);
+});
+
+// 5-SONDE-TMDB-PRISE-POUR-UN-FLUX-F4 : une fiche de TMDB demandée pendant le passage le faisait refuser, « un flux est parti hors de ce PC ».
+test('un flux parti : celui d’un autre serveur, jamais une fiche de TMDB', () => {
+    for (const flux of [
+        'http://ailleurs.test/live/a/b/12.m3u8',
+        'https://ailleurs.test:8080/movie/a/b/12.mp4',
+        'http://ailleurs.test/series/a/b/12.mkv',
+        'http://ailleurs.test/streaming/timeshift.php?stream=12',
+        'http://tmdb.org.ailleurs.test/movie/a/b/12.mp4',
+    ])
+        assert.equal(sortDeCePc(flux), true, flux);
+    for (const autre of [
+        'https://api.themoviedb.org/3/movie/550?language=fr-FR',
+        'https://api.themoviedb.org/3/movie/550/images',
+        'https://api.themoviedb.org/3/trending/movie/week',
+        'http://127.0.0.1:3969/live/a/b/12.m3u8',
+        'http://ailleurs.test/player_api.php?action=get_vod_info',
+        'blob:http://ailleurs.test/live/a/b/12.m3u8',
+    ])
+        assert.equal(sortDeCePc(autre), false, autre);
 });
 
 test('une adresse : une liste, un morceau de ce dossier, ou rien', () => {

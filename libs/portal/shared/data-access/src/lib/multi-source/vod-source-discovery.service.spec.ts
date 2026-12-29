@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 
 import { VodSourceDiscoveryService } from './vod-source-discovery.service';
 
@@ -174,5 +175,65 @@ describe('VodSourceDiscoveryService without the parental lock', () => {
                 currentContentId: null,
             },
         ]);
+    });
+});
+
+// The phone app has no database (4.34): the lists it keeps answer.
+describe('VodSourceDiscoveryService — the phone app', () => {
+    const page = globalThis as { AuroraPhone?: object };
+    const request = { title: 'Dune', currentPlaylistId: 'playlist-1' };
+    const findFilmSources = jest.fn();
+
+    beforeEach(() => {
+        findFilmSources.mockReset().mockResolvedValue([
+            {
+                playlistId: 'playlist-2',
+                playlistName: 'Autre',
+                categoryId: 201,
+                xtreamId: 7,
+                title: 'FR - Dune 4K',
+                posterUrl: null,
+                matchConfidence: 'exact',
+                year: null,
+                categoryNames: ['FR | Films'],
+            },
+        ]);
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: XTREAM_DATA_SOURCE, useValue: { findFilmSources } },
+            ],
+        });
+    });
+
+    afterEach(() => {
+        delete page.AuroraPhone;
+    });
+
+    it('offers the copies found in the lists it keeps', async () => {
+        page.AuroraPhone = { tell: jest.fn() };
+        const service = TestBed.inject(VodSourceDiscoveryService);
+
+        expect(service.isAvailable).toBe(true);
+        const { sources } = await service.discover(request);
+
+        expect(findFilmSources.mock.calls).toEqual([[request]]);
+        expect(sources).toEqual([
+            expect.objectContaining({
+                id: 'playlist-2:xtream:7',
+                contentId: 7,
+                categoryLanguage: 'FR',
+            }),
+        ]);
+    });
+
+    it('asks nothing in a browser', async () => {
+        const service = TestBed.inject(VodSourceDiscoveryService);
+
+        expect(service.isAvailable).toBe(false);
+        await expect(service.discover(request)).resolves.toMatchObject({
+            sources: [],
+        });
+        expect(findFilmSources).not.toHaveBeenCalled();
     });
 });

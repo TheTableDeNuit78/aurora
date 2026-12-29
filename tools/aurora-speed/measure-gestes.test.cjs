@@ -414,7 +414,7 @@ test("a sheet's gestures that follow one another each find their button and thei
         return said;
     };
 
-    const [biography, back, search] = await Promise.all([
+    const [biography, back, search, slow] = await Promise.all([
         sheet(
             '<button class="actor-view__bio-toggle" aria-expanded="false">Biography</button>',
             `const toggle = document.querySelector('.actor-view__bio-toggle');
@@ -449,11 +449,25 @@ test("a sheet's gestures that follow one another each find their button and thei
             'episode-chercher-large',
             'episode-chercher-vider'
         ),
+        // Its title at once, its summary grey until the provider answers, 1.1 s later: 34 to 50 ms were written of such a sheet (29 Dec 2026).
+        sheet(
+            '<app-content-hero><h1 class="details__title">A series</h1></app-content-hero>' +
+                '<div data-test-id="tmdb-creator"><button class="similar-card">Another</button></div>',
+            `document.querySelector('.similar-card').onclick = () => {
+                const hero = document.querySelector('app-content-hero');
+                hero.innerHTML = '<h1 class="details__title">Another</h1><span data-test-id="hero-pending-description">…</span>';
+                setTimeout(() => {
+                    hero.querySelector('span').outerHTML = '<p>Its summary</p>';
+                }, 1100);
+            };`,
+            'createur-ouvrir'
+        ),
     ]);
     for (const [name, step] of Object.entries({
         ...biography,
         ...back,
         ...search,
+        ...slow,
     })) {
         assert.equal(step.erreur, undefined, name);
         assert.ok(step.contenu !== null, name);
@@ -461,6 +475,8 @@ test("a sheet's gestures that follow one another each find their button and thei
     const { contenu, auMilieu } = back['acteur-titre-retour'];
     assert.ok(contenu >= 40, `${contenu} ms`);
     assert.equal(auMilieu, true);
+    const { complet } = slow['createur-ouvrir'];
+    assert.ok(complet >= 1000, `all shown in ${complet} ms`);
 });
 
 test('a category under the window, or a title the search found there: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {

@@ -61,7 +61,12 @@ const COUNT_KEY: Record<AuroraLoadingStepKey, string> = {
     selector: 'app-aurora-loading-screen',
     imports: [A11yModule, MatIcon, TranslatePipe],
     templateUrl: './aurora-loading-screen.component.html',
-    styleUrl: './aurora-loading-screen.component.scss',
+    // The phone's sheet after the PC's: its rules, all in the phone's query,
+    // win by coming later (`chargement.html`).
+    styleUrls: [
+        './aurora-loading-screen.component.scss',
+        './aurora-loading-screen-phone.scss',
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuroraLoadingScreenComponent {

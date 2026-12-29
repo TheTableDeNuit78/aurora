@@ -16,9 +16,9 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 36,
-            "reduitMax": 85,
-            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 81 (74–94), sans animations 65 (50–66)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 34 à 36 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 132 à 121"
+            "reduitMax": 103,
+            "mesure_du": "exe 9c46af0211, 2026-12-29 07:55 : sans animations 83 (68–99), neuf relevés, trois apps en alternance ; normal 83 (81–87), 2026-12-29 07:06",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 34 à 36 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 132 à 121 ; reduitMax relevé de 85 à 103 le 29 déc. 2026, l'app n'a pas ralenti (5-LIMITE-REPRENDRE-SERIE-POSEE-PC-RAPIDE-F4) : rejouées ce matin-là en alternance, l'app du 28 déc. 12:09 (e5d5e6ea6d) fait 88 (66–91) ms, celle du jour 86 (78–98), avec le remède du lecteur 83 (68–99) ; le 28 déc. au matin, ce PC sautait dans une vidéo en 14 à 19 ms, contre 33 à 50 tous les autres jours"
         },
         {
             "nom": "Fiche, lire un épisode",
@@ -49,9 +49,9 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 68,
-            "reduitMax": 118,
-            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 12:12 : normal 146 (146–158), sans animations 98 (98–121)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 148 à 160 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 330 à 290 ; resserrée le 2026-12-28 12:12 (5-FICHE-REPRENDRE-UNE-SERIE-283MS-ANIMATIONS-F6) : sans animations 130 → 118, l'écart 160 → 68, en tout 290 → 186"
+            "reduitMax": 161,
+            "mesure_du": "exe 9c46af0211, 2026-12-29 07:55 : sans animations 138 (116–161), neuf relevés, trois apps en alternance ; normal 163 (131–172), 2026-12-29 07:06",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 148 à 160 le 28 déc. 2026 à 05:47 : l'écart se recalcule sous le temps sans animations ; la limite du geste entier, elle, descend de 330 à 290 ; resserrée le 2026-12-28 12:12 (5-FICHE-REPRENDRE-UNE-SERIE-283MS-ANIMATIONS-F6) : sans animations 130 → 118, l'écart 160 → 68, en tout 290 → 186 ; reduitMax relevé de 118 à 161 le 29 déc. 2026, l'app n'a pas ralenti (5-LIMITE-REPRENDRE-SERIE-POSEE-PC-RAPIDE-F4) : rejouées ce matin-là en alternance, l'app du 28 déc. 12:09 (e5d5e6ea6d) fait 149 (118–194) ms, celle du jour 140 (116–160), avec le remède du lecteur 138 (116–161) ; le 28 déc. au matin, ce PC sautait dans une vidéo en 14 à 19 ms, contre 33 à 50 tous les autres jours"
         },
         {
             "nom": "Accueil, lire un film depuis la vitrine",
@@ -158,10 +158,10 @@
             "ecran": "panneau-saison",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
+            "normalMax": 79,
             "reduitMax": 79,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 57 (45–85), sans animations 59 (53–86)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; gardé le 28 déc. 2026 (normal 47, sans animations 45, de 14 à 68) : rien n'a changé dans ce geste, les deux mesures se recouvrent"
+            "mesure_du": "exe 913a82213a, 2026-12-29 07:06 : normal 63 (48–77), sans animations 13 (12–17) ; exe e5d5e6ea6d, 2026-12-28 12:09 : normal 40 (13–45), sans animations 46 (46–57)",
+            "raison": "ce geste prend 11 à 17 ms ou 40 à 77, avec comme sans animations : l’écart des deux milieux n’y dit rien, et sa limite (20) tombait sans raison ; le même plafond des deux côtés, 79, celui posé le 26 déc. 2026 (la mesure au calme plus un sixième) : avec les animations, il en était permis 99 (29 déc. 2026)"
         },
         {
             "nom": "Plein écran, choisir un épisode",
