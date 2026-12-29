@@ -16,8 +16,8 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 44,
-            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026 (colonne-films-1226-0225), après 5-FILMS-COLONNE-TIREE-A-COUP-F6, suivi 300 ms après le lâcher : normal 21 (21–26), sans animations 24 (20–25), dont après le lâcher 9 (8–13) ; l'app d'avant, la même nuit (colonne-films-avant-1226-0223), sans animations 39 (34–42) : elle tiendrait sous ce plafond, la cause est gardée par grid-list.near-rows.spec.ts et aurora-catalog-cover-sizes.e2e.ts",
+            "reduitMax": 89,
+            "mesure_du": "l'exe 2b80dc327c du 25 déc. 2026, la série de 06:50 (tele-apres-1225-0650) : normal 38 (33–60), sans animations 69 (62–73)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {

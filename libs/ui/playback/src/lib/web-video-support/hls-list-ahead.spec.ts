@@ -83,7 +83,6 @@ const settle = () => new Promise((done) => setTimeout(done));
 describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
     const real = globalThis.XMLHttpRequest;
     const engines: Hls[] = [];
-    const player = {};
     let ahead: HlsListAhead;
 
     beforeEach(() => {
@@ -91,7 +90,7 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
         globalThis.XMLHttpRequest =
             FakeRequest as unknown as typeof XMLHttpRequest;
         ahead = TestBed.inject(HlsListAhead);
-        ahead.opens(player, Hls.DefaultConfig);
+        ahead.plays({}, Hls.DefaultConfig);
     });
 
     afterEach(() => {
@@ -232,15 +231,15 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
         expect(lists).toEqual([]);
     });
 
-    it('asks for nothing once no player is there to take it', () => {
-        const next = {};
-        ahead.opens(next, Hls.DefaultConfig);
+    it('asks for nothing when hls.js plays no channel', () => {
+        const player = {};
+        ahead.plays(player, Hls.DefaultConfig);
         // The one before, gone after the next one came.
-        ahead.closes(player);
+        ahead.stopped({});
         ahead.ask(CHANNEL);
         expect(urls()).toEqual([CHANNEL]);
 
-        ahead.closes(next);
+        ahead.stopped(player);
         ahead.ask(OTHER);
         expect(urls()).toEqual([CHANNEL]);
     });

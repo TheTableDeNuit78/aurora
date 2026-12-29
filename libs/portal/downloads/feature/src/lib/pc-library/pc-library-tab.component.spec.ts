@@ -1059,10 +1059,7 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
             expect(titles()).toHaveLength(3);
             expect(badge).not.toHaveBeenCalled();
         } finally {
-            // jsdom has none: left there undefined, the next test's cards
-            // would find it and call it.
-            if (matchMedia) window.matchMedia = matchMedia;
-            else delete (window as { matchMedia?: unknown }).matchMedia;
+            window.matchMedia = matchMedia;
         }
     });
 });

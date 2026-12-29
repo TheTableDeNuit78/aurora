@@ -26,8 +26,6 @@ const MENU = '.catalog-card-menu-panel';
 //   tire : la poignée d'une colonne tirée de tant de px, et le temps est la plus longue image. reseau : l'écran attend une réponse, « complet » ne se lit pas.
 //   ranger : la poignée d'une ligne descendue sur la suivante, puis lâchée ; le temps est la plus longue image, « change » les noms dans leur ordre.
 // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur. defiler : amené au milieu de l'écran d'abord (y aller aussi).
-// pose : la souris arrive dessus et y reste ce temps-là avant le clic, d'où part le temps : un bouton que l'app prépare dès qu'elle y est
-//   (« Démarrer le serveur ») ne se clique jamais autrement à la main.
 // sousLeBord : « vu » compte aussi plus bas que la fenêtre, à 681 px de haut ici : la grille de Films commence sous le bord (la 3, 24 déc.).
 const SUITE_1 = [
     { va: T('bar-brand'), jusqua: '.rails-page img' },
@@ -289,7 +287,6 @@ function gesteDansLaPage({
     tire,
     ranger,
     sousLeBord,
-    pose,
     silence = 800,
 }) {
     const place = (e) => {
@@ -553,19 +550,6 @@ function gesteDansLaPage({
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
-                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
-                if (
-                    m.target === document.body &&
-                    !m.addedNodes.length &&
-                    m.removedNodes.length &&
-                    [...m.removedNodes].every(
-                        (n) =>
-                            n.hasAttribute?.('inert') ||
-                            (n.getAttribute?.('aria-hidden') === 'true' &&
-                                n.style.left === '-9999px')
-                    )
-                )
-                    continue;
                 if (m.type !== 'childList')
                     noter(m.target, m.attributeName ?? 'texte', [], m.target);
                 for (const n of m.addedNodes)
@@ -635,24 +619,6 @@ function gesteDansLaPage({
                     'aria-selected',
                 ],
             });
-        if (pose) {
-            const b = element.getBoundingClientRect();
-            for (const nom of ['pointerover', 'pointerenter'])
-                element.dispatchEvent(
-                    new PointerEvent(nom, {
-                        bubbles: nom === 'pointerover',
-                        pointerType: 'mouse',
-                        clientX: b.left + b.width / 2,
-                        clientY: b.top + b.height / 2,
-                    })
-                );
-            setTimeout(() => {
-                t0 = performance.now();
-                element.click();
-                requestAnimationFrame(tour);
-            }, pose);
-            return;
-        }
         t0 = performance.now();
         if (par === 'menu') {
             const b = element.getBoundingClientRect();
@@ -880,29 +846,14 @@ async function mesurer(port, sortie, sansAnimations, profil) {
 }
 
 /**
- * Combien de tours joue un passage : deux, ou SPEED_ROUNDS, de 2 à 6 (la 7, 25 déc. 2026, 5-MESURE-TOURS-DE-PLUS-F7 ; Hugo à 00:33 : « pour les
- * freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »). Une préparation coûte presque un tour : un lancement de quatre
- * tours donne autant de temps à chaud que trois lancements de deux. Un nombre qui n'en est pas un ne se devine pas : refus.
- */
-function toursDemandes(dit = process.env.SPEED_ROUNDS) {
-    const tours = Number(dit || 2);
-    if (!Number.isInteger(tours) || tours < 2 || tours > 6)
-        throw new Error(
-            `SPEED_ROUNDS : un nombre entier de 2 à 6, pas « ${dit} »`
-        );
-    return tours;
-}
-
-/**
- * La série, deux fois ou plus (toursDemandes) ; ce que dit chaque étape va dans « etapes ». Un geste « neuf », et ses étapes marquées pareil, rate à part : dit (« passe »),
+ * La série, deux fois ; ce que dit chaque étape va dans « etapes ». Un geste « neuf », et ses étapes marquées pareil, rate à part : dit (« passe »),
  * sans « erreur » ni temps — le passage des autres reste bon (pass.sh), et son plafond dit « rien mesuré ». Une de ses étapes ratée, il ne se joue
  * pas : son temps serait celui d'autre chose.
  */
 async function jouer(page, suite, etapes, sortie, profil) {
     const court = (x) => String(x.message).split('\n')[0].slice(0, 200);
     let perdu = null;
-    const tours = toursDemandes();
-    for (let tour = 1; tour <= tours; tour++)
+    for (const tour of [1, 2])
         for (const e of suite) {
             if (e.neuf && perdu && !e.geste) continue;
             if (e.va) {

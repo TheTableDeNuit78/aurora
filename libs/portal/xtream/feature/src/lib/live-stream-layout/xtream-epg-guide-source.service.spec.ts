@@ -194,16 +194,10 @@ describe('XtreamEpgGuideSourceService', () => {
             category: null,
         };
         const play = jest.fn();
-        const ahead = jest.fn();
-        service.bind(jest.fn(), undefined, play, ahead);
+        service.bind(jest.fn(), undefined, play);
         const catchUp = service.catchUp!;
         expect(catchUp.canWatch(channel, programme)).toBe(true);
         expect(catchUp.canWatch(noArchive, programme)).toBe(false);
-        // As the button goes down on it (5-EMISSION-PASSEE-DEMARRE-F5).
-        const press = new MouseEvent('pointerdown') as PointerEvent;
-        catchUp.ahead?.(press, noArchive, programme);
-        catchUp.ahead?.(press, channel, programme);
-        expect(ahead.mock.calls).toEqual([[press, programme, archived]]);
         for (const other of [
             { startTimestamp: start - 86400 },
             { stopTimestamp: start + 7200 },
@@ -438,15 +432,8 @@ describe('XtreamEpgGuideSourceService', () => {
         liveStreams.set([one, hidden]);
         expect(service.channels()).toEqual(rows);
         expect(sortMode).not.toHaveBeenCalled();
-        // 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: at rest, it waits with those of now;
-        // open, it has them already.
-        const times = service.held();
-        service.holdRows();
-        expect(service.channels().map(({ id }) => id)).toEqual(['101']);
         service.open();
         expect(service.channels().map(({ id }) => id)).toEqual(['101']);
-        service.holdRows();
-        expect(service.held()).toBe(times + 1);
     });
 
     it('refreshes the dock schedule for a playing stream outside the guide scope', async () => {

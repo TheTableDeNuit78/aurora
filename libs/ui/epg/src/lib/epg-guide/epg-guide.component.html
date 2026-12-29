@@ -97,7 +97,6 @@
 <div
     class="epg-guide__grid"
     [style.--epg-guide-channel-col.px]="channelColumnPx"
-    [style.--epg-guide-day.px]="channelColumnPx + view.trackWidthPx()"
 >
     <div class="epg-guide__ruler">
         <!-- Idée 2: « 6 chaînes sur 10 », what the filters leave. -->
@@ -188,11 +187,7 @@
             (watchRequested)="watch(channel, $event)"
         />
         @if (rows().length === 0) {
-            <!-- As wide as the window, not as the day it slides over. -->
-            <div
-                class="epg-guide__no-rows"
-                [style.width.px]="channelColumnPx + view.laneWidthPx()"
-            >
+            <div class="epg-guide__no-rows">
                 <mat-icon svgIcon="search_off" />
                 <p>
                     {{
@@ -208,10 +203,9 @@
         }
     </cdk-virtual-scroll-viewport>
 
-    <!-- Clipped to the lane so the line never paints over the sticky column;
-         without a channel, it would cross the message. -->
+    <!-- Clipped to the lane so the line never paints over the sticky column. -->
     <div class="epg-guide__now-clip">
-        @if (rows().length && view.nowLineLeftPx() !== null) {
+        @if (view.nowLineLeftPx() !== null) {
             <div
                 class="epg-guide__now-line"
                 [style.left.px]="view.nowLineLeftPx()"

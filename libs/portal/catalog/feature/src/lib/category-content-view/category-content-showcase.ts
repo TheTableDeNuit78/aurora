@@ -97,7 +97,9 @@ export function createCategoryContentShowcase(
             loader !== null &&
             catalog.provider === 'xtream' &&
             showcaseType() !== null &&
-            !!catalog.playlist()?.id
+            !!catalog.playlist()?.id &&
+            // The account's warning strip stays in view, below the bar.
+            !layout.noticeAbove()
     );
     // Already loaded (the shell warms it once the first page has rendered):
     // in the page's first render, with no wait for `import()` (R1).

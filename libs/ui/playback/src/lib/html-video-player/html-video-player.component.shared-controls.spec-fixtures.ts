@@ -175,7 +175,6 @@ jest.unstable_mockModule('mpegts.js', () => ({
         Events: {
             ERROR: 'error',
             MEDIA_INFO: 'media_info',
-            PES_PRIVATE_DATA_DESCRIPTOR: 'pes_private_data_descriptor',
             LOADING_COMPLETE: 'loading_complete',
             STATISTICS_INFO: 'statistics_info',
         },

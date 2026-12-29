@@ -425,13 +425,7 @@ describe('CategoryContentViewComponent', () => {
                 ['WORKSPACE.PLATFORMS.ALL', 'true'],
                 ['Netflix', 'false'],
             ]);
-            // The buttons alone, no line naming where they come from (#3068).
-            expect(
-                page
-                    .querySelector('[data-test-id="catalog-platforms"]')
-                    ?.textContent?.replace(/\s+/g, ' ')
-                    .trim()
-            ).toBe('WORKSPACE.PLATFORMS.ALL Netflix');
+            expect(page.textContent).toContain('WORKSPACE.PLATFORMS.SOURCE');
             const every = fixture.componentInstance.gridResetKey();
             const ownEmptyList = () =>
                 fixture.debugElement

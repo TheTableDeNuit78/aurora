@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds en ms de la partie « hors-accueil » de run-speed-locks.sh : measure.cjs avec MESURE_HORS_ACCUEIL=1 (Favoris, le catalogue changé, une lecture de titres par numéros, puis Séries, Direct, Séries de nouveau). Aucun glob ceilings-*.json ne le prend. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds en ms de la partie « hors-accueil » de run-speed-locks.sh : measure.cjs avec MESURE_HORS_ACCUEIL=1 (Favoris, le catalogue changé, une lecture de titres par numéros, puis Séries, Direct, Séries de nouveau). Pas de verrou pour le Direct de ce passage : son temps après une mise à jour n'a pas été mesuré. Aucun glob ceilings-*.json ne le prend. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
     "temoin": {
         "nom": "Séries rouverte (2e tour du même passage), sans animations",
         "ecran": "series",
@@ -15,22 +15,10 @@
             "ecran": "series",
             "tour": 1,
             "mesure": "contenu",
-            "reduitMax": 109,
-            "coutMax": 28,
-            "commit": "5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4 (a069718e0e ; sa cause : dashboard-catalog-ahead.spec.ts, l'avance reprise sur la page ouverte quand le catalogue change) et 5-NUMERO-DU-CATALOGUE-LECTURE-COMPTEE-F4 (aaf948b988 ; sa cause : catalog-revision.spec.ts, une lecture ne fait pas monter le numéro du catalogue) et 5-SERIES-TITRES-PAR-PAYS-REFAITS-AU-CLIC-F5 (d11abb2f1a ; sa cause : with-content-live-read-ahead.spec.ts)",
-            "mesure_du": "fec7a72745, 25 déc. 2026, 18:11, 3 passages chacun : sans animations 89 (86–115), avec 97 (90–101)",
-            "raison": "la médiane mesurée plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; il remplace les 230 ms empruntés à « Séries d'abord » le 25 déc. 2026"
-        },
-        {
-            "nom": "Direct ouvert juste après elle, du clic à ses chaînes",
-            "ecran": "direct",
-            "tour": 1,
-            "mesure": "contenu",
-            "reduitMax": 81,
-            "coutMax": 20,
-            "commit": "5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4 (a069718e0e ; sa cause : dashboard-catalog-ahead.spec.ts)",
-            "mesure_du": "fec7a72745, 25 déc. 2026, 18:11, 3 passages chacun : sans animations 61 (44–64), avec 49 (44–56)",
-            "raison": "la médiane mesurée plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "reduitMax": 230,
+            "commit": "5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4 (a069718e0e ; sa cause : dashboard-catalog-ahead.spec.ts, l'avance reprise sur la page ouverte quand le catalogue change) et 5-NUMERO-DU-CATALOGUE-LECTURE-COMPTEE-F4 (aaf948b988 ; sa cause : catalog-revision.spec.ts, une lecture ne fait pas monter le numéro du catalogue)",
+            "mesure_du": "PAS ENCORE MESURÉ EN ENTIER SUR CE PC : une seule série, coupée au 3e passage sur six (24 déc. 2026, 11:25, app b6c6c8a697), 138 et 125 ms avec les animations, 125 sans (un seul passage, il en faut trois). GitHub, 25 déc. 2026 (run 51750708837), sans animations, trois machines, douze lancements par façon : 125 / 179 / 143 ms avec les deux corrections, 131 / 187 / 137 depuis l'Accueil quand rien n'a changé, 290 / 482 / 285 sans la première, 274 / 427 / 290 sans la seconde",
+            "raison": "le plafond de « Séries d'abord » (series-first-ceilings-f1.json, 230 : 197 ms sur ce PC le 24 déc. 2026, plus un sixième) : après une mise à jour, Séries s'ouvre aussi vite que depuis l'Accueil, sur les trois machines. À remplacer par son propre temps, plus bas, à la première série entière de ce PC"
         }
     ]
 }

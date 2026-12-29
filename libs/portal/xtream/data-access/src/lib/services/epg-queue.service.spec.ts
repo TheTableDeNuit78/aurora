@@ -868,42 +868,6 @@ describe('EpgQueueService', () => {
         await runQueueFor(3000);
 
         expect(xtreamApi.getShortEpg).toHaveBeenCalledTimes(1);
-
-        // Closed while its request still waits for the guides tied by hand.
-        const bridge = window as { electron?: unknown };
-        const electron = bridge.electron;
-        let answer!: (mappings: Record<string, string>) => void;
-        bridge.electron = {
-            getEpgMappingsBatch: () =>
-                new Promise((resolve) => (answer = resolve)),
-        };
-        const tiles = (...streamIds: number[]) =>
-            service.enqueue(
-                streamIds.map((streamId) => ({ streamId, playlistId: 'one' })),
-                new Set(streamIds),
-                credentials
-            );
-        const asked = () =>
-            xtreamApi.getShortEpg.mock.calls.map(([, streamId]) => streamId);
-        try {
-            const closed = tiles(7, 8, 9);
-            service.forgetVisible([7, 8, 9]);
-            answer({});
-            await closed;
-            await runQueueFor(3000);
-            const askedOnceClosed = asked();
-
-            // Back after a newer request, an older one leaves its queue alone.
-            const older = tiles(10, 11, 12);
-            await service.enqueue([13, 14], new Set([13, 14]), credentials);
-            answer({});
-            await older;
-            await runQueueFor(3000);
-
-            expect([askedOnceClosed, asked()]).toEqual([[1], [1, 13, 14]]);
-        } finally {
-            bridge.electron = electron;
-        }
     });
 
     it('keeps asking for the channels still on screen when another list leaves', async () => {

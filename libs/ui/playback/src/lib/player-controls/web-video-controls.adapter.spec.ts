@@ -122,7 +122,6 @@ describe('WebVideoControlsAdapter', () => {
             timeline: () => ({
                 offsetSeconds: 600,
                 durationSeconds: 5400,
-                resumedSeconds: 600,
                 seek,
             }),
         });
@@ -131,8 +130,6 @@ describe('WebVideoControlsAdapter', () => {
         expect(state.positionSeconds).toBe(615);
         expect(state.durationSeconds).toBe(5400);
         expect(state.canSeek).toBe(true);
-        // « Tu reprends à » says it, as the bar does.
-        expect(state.resumedSeconds).toBe(600);
 
         // A place pointed on the bar may start on the keyframe before it; a
         // step from here is exact (C658 B).

@@ -119,15 +119,10 @@ describe('DashboardHeroPhoneComponent', () => {
     // Hugo's choice C120 1: touching a title opens its page, never playing;
     // on the phone the whole card is the title's, off its buttons.
     it("opens the title's page from its card, and a channel's card stays still", () => {
-        const first = slide('a', 'First');
         render(
             [
                 {
-                    ...first,
-                    primaryAction: {
-                        ...first.primaryAction,
-                        state: { play: true },
-                    },
+                    ...slide('a', 'First'),
                     detailLink: {
                         link: ['/workspace', 'a', 'details'],
                         state: { fav: true },
@@ -158,25 +153,6 @@ describe('DashboardHeroPhoneComponent', () => {
         expect(navigate.mock.calls[0][1]).toMatchObject({
             state: { fav: true },
         });
-
-        // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: its button alone says
-        // that it starts the title. Both hand over the state they open with:
-        // a favourite names its film there alone.
-        const asked = jest.fn();
-        fixture.componentInstance.prefetched.subscribe(asked);
-        for (const selector of ['.hero-phone__open', '.hero-phone__primary'])
-            cards[0].querySelector(selector)?.dispatchEvent(
-                Object.assign(new Event('pointerdown'), {
-                    button: 0,
-                    isPrimary: true,
-                })
-            );
-        expect(
-            asked.mock.calls.map(([{ plays, state }]) => [plays, state])
-        ).toEqual([
-            [undefined, { fav: true }],
-            [true, { play: true }],
-        ]);
     });
 
     it('finds the card whose left edge is nearest to where the track rests', () => {

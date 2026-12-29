@@ -41,8 +41,6 @@ export class NetworkStatusService {
     readonly signIn = this.signInFirst.asReadonly();
     /** False while the device has no network at all. */
     readonly online = computed(() => this.since() === null);
-    /** `performance.now()`: the clock is often set right when it comes back. */
-    private returnedAt = -Infinity;
 
     constructor() {
         const view = this.view;
@@ -72,20 +70,7 @@ export class NetworkStatusService {
     check(): boolean {
         const offline = lacksInternet();
         this.signInFirst.set(phoneApp()?.network?.state === 'signIn');
-        this.since.update((since) => {
-            if (offline) return since ?? Date.now();
-            if (since !== null) this.returnedAt = performance.now();
-            return null;
-        });
+        this.since.update((since) => (offline ? (since ?? Date.now()) : null));
         return !offline;
-    }
-
-    /**
-     * How long ago (ms) the network came back, `Infinity` while it never left:
-     * who starts listening just after « online » missed it, and asks here
-     * (DEFAUT-FICHE-RETOUR-RESEAU-15-S-F1).
-     */
-    sinceReturn(): number {
-        return performance.now() - this.returnedAt;
     }
 }

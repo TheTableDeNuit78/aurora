@@ -34,11 +34,7 @@ import {
 } from './app/startup/deferred-bootstrap';
 import type { DeferredEventsModule } from './app/startup/deferred-events';
 import { installErrorJournal } from './app/services/error-journal-install';
-import {
-    acquireSingleInstanceLock,
-    noteQuit,
-    waitForQuittingInstance,
-} from './app/services/single-instance';
+import { acquireSingleInstanceLock } from './app/services/single-instance';
 import { holdQuitUntilSettled } from './app/services/quit-hold';
 import {
     createPlaylistOpenRequest,
@@ -207,9 +203,6 @@ function startApp(): void {
         return;
     }
 
-    // The Aurora that has just quit may still hold the profile.
-    waitForQuittingInstance(app.getPath('userData'));
-
     // IDEE-199: what fails from here on is kept on this PC, by the instance
     // that owns the profile alone.
     installErrorJournal(app);
@@ -238,7 +231,6 @@ function startApp(): void {
         beforeQuit: () =>
             deferredEvents?.module?.beforeQuitDeferredServices() ?? null,
         tearDown: () => {
-            noteQuit(app.getPath('userData'));
             // Nothing to tear down when the deferred group never loaded.
             deferredEvents?.module?.shutdownDeferredServices();
         },

@@ -218,7 +218,7 @@ export class DownloadsComponent {
     readonly selectedCategoryId = this.collectionCtx.selectedCategoryId;
     readonly model = computed(() =>
         buildDownloadManagerViewModel({
-            downloads: this.actions.staying(this.downloadsService.downloads()),
+            downloads: this.downloadsService.downloads(),
             playlists: this.playlistItems(),
             scopePlaylistId: this.playlistId() || undefined,
             filter: this.selectedCategoryId(),
