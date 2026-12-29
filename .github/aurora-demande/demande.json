@@ -1,78 +1,38 @@
 {
- "source": "2c27b0c5a4e30fbd5da38e27cd2f7ee6d2fc96a2",
+ "source": "f316507b60efa585b058f705debcb245d7c74260",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "live-list-speed.test.cjs",
+  "liste-2863909958.json"
  ],
- "base": "913a82213a840df70156b58a849676558e7ebd1e",
+ "base": "1073165e02a1d9c2917e121d9dc6fedae10ba500",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-liste.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "gestes-planche.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "gestes-planche.png"
-   ]
+   "images": [],
+   "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "gestes-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-reduit-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "gestes-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-reduit-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png",
-    "gestes-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-reduit-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png",
-    "gestes-planche.png"
-   ]
+   "images": [],
+   "machine": 3
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "tools/aurora-speed/live-list-speed.test.cjs"
   ],
   "fausses": [],
   "formes": []
