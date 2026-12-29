@@ -1,5 +1,5 @@
 {
- "source": "d3d39c4775ecb8e80291c77ca16111c7b09e05a2",
+ "source": "b787526c656ca63656c5023c694f2bc869295090",
  "lots": [
   "commit",
   "petits.json",
@@ -9,57 +9,63 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "ts-planche.png"
    ]
   }
  ],

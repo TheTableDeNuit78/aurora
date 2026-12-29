@@ -38,6 +38,23 @@ function compterLesTravailleurs(surLaPage) {
             super.terminate();
         }
     };
+    const Canal = window.MessageChannel;
+    window.__moteurs = [];
+    window.MessageChannel = class extends Canal {
+        constructor() {
+            super();
+            const moteur = { cree: performance.now(), demande: null };
+            window.__moteurs.push(moteur);
+            const port = this.port1;
+            const entend = ({ data }) => {
+                if (data?.msg !== 'ask') return;
+                moteur.demande = performance.now();
+                port.removeEventListener('message', entend);
+            };
+            // L'app n'a pas de zone.js (app.config.ts:126) : un écouteur de plus ne lui fait rien revoir.
+            port.addEventListener('message', entend);
+        }
+    };
 }
 
 /** Dans la page : le n-ième élément visible touché, puis la 1re image de la vidéo chargée depuis, en ms. */
@@ -72,7 +89,7 @@ function premiereImage({ sur, n, delai = 15000 }) {
             fin(
                 image === null
                     ? { erreur: `aucune image en ${delai / 1000} s` }
-                    : { image }
+                    : { image, debut }
             );
         }, 100);
         debut = performance.now();
@@ -134,10 +151,24 @@ async function ouvrirUneCategorie(page) {
 }
 
 async function ouvrir(page, sur, n) {
-    const { image, erreur } = await page.evaluate(premiereImage, { sur, n });
+    const { image, debut, erreur } = await page.evaluate(premiereImage, { sur, n });
     if (erreur) throw new Error(erreur);
+    const moteur = await page.evaluate(
+        (d) => window.__moteurs.find((m) => m.cree >= d && m.demande) ?? null,
+        debut
+    );
+    CHRONOS.push([moteur && moteur.cree - debut, moteur && moteur.demande - debut, image]);
     return image;
 }
+
+/** Chaque chaîne ouverte, dans l'ordre ; la toute première, jamais comptée, en tête. */
+const CHRONOS = [];
+const direLesChronos = (rafale) =>
+    BLOCS.flatMap((r, k) =>
+        r === Number(rafale) ? [CHRONOS.slice(1 + k * (1 + SUIVANTES), 1 + (k + 1) * (1 + SUIVANTES))] : []
+    )
+        .map((bloc) => bloc.map((t) => t.map((ms) => (ms === null ? '-' : Math.round(ms))).join('/')).join(' '))
+        .join(' | ');
 
 /** Ce que disent les départs d'un écran : [{ premiere, suivantes: [...] }], un par bloc. */
 const resumer = (blocs) => ({
@@ -200,6 +231,7 @@ async function etapes(page) {
             tour: 1,
             ...resumer(lus[rafale]),
             chacun: lus[rafale],
+            passe: direLesChronos(rafale),
             travailleurs,
             ...(erreur ? { erreur } : {}),
         })),
