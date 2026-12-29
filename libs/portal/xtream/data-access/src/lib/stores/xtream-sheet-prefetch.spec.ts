@@ -272,8 +272,8 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         expect(kept.vodHelpers()).toBeDefined();
     });
 
-    it("H26 4-R9: reads a hovered film's stored position at every hover, its sheet whole or not; a series' hover reads none", async () => {
-        const { prefetch, dataSource } = setUp();
+    it("H26 4-R9: reads a hovered film's stored position at every hover, its sheet whole or not; a series' hover reads its episodes'", async () => {
+        const { prefetch, dataSource, store } = setUp();
         const ahead = TestBed.inject(XtreamPositionsAhead);
         const row = {
             contentXtreamId: 42,
@@ -300,9 +300,20 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         expect(dataSource.getPlaybackPosition).toHaveBeenCalledTimes(2);
         expect(ahead.peek('p', 42)).toBeNull();
 
+        expect(ahead.peekSeries('p', 7)).toBeUndefined();
+        store.seriesRowsAhead.mockResolvedValueOnce([row]);
         prefetch.prefetch({ kind: 'series', id: 7 }, false);
         await settle();
         expect(dataSource.getPlaybackPosition).toHaveBeenCalledTimes(2);
+        expect(ahead.peekSeries('p', 7)).toEqual([row]);
+        prefetch.prefetch({ kind: 'series', id: 7 }, true);
+        await settle();
+        expect(ahead.peekSeries('p', 7)).toEqual([]);
+        // Once a hover, the season its sheet opens on included.
+        expect(store.seriesRowsAhead.mock.calls).toEqual([
+            ['p', 7],
+            ['p', 7],
+        ]);
     });
 
     it('asks nobody ahead for a phone hot or short of battery, pressed or not: only what is read on the spot', async () => {

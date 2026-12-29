@@ -3,6 +3,8 @@ import {
     fillDetailsFromFallback,
     fillSeasonFromFallback,
     seasonNeedsTextFallback,
+    videoLanguages,
+    withShownVideos,
 } from './tmdb-language-fallback';
 import { TmdbSeasonDetails } from './tmdb.types';
 
@@ -52,6 +54,68 @@ describe('detailsFallbackLanguage', () => {
     });
 });
 
+describe('the trailers of both languages in one page (5-TMDB-UNE-SEULE-DEMANDE-F6)', () => {
+    const video = (iso_639_1: string, type = 'Trailer') => ({
+        site: 'YouTube',
+        key: `${iso_639_1}-${type}`,
+        type,
+        iso_639_1,
+    });
+    const page = (original_language: string, results = [video('en')]) => ({
+        id: 1,
+        overview: 'Résumé',
+        original_language,
+        videos: { results },
+    });
+    const shown = (details: ReturnType<typeof page>) => {
+        const read = withShownVideos(details, 'fr-FR');
+        return {
+            keys: read.videos?.results?.map(({ key }) => key),
+            asksAgain: detailsFallbackLanguage(read, 'fr-FR'),
+        };
+    };
+
+    // 5-TMDB-ENCORE-DEUX-DEMANDES-F1: TMDB reads five, and drops the others.
+    it.each([
+        ['fr-FR', 'fr,en,ja,ko,es'],
+        ['en-US', 'en,fr,ja,ko,es'],
+        ['de-DE', 'de,en,fr,ja,ko'],
+    ])('asks "%s" for five languages, its own first: %s', (app, asked) => {
+        expect(videoLanguages(app)).toBe(asked);
+    });
+
+    it('keeps the ones in the app language when a trailer is among them', () => {
+        expect(
+            shown(page('en', [video('en'), video('fr', 'Clip'), video('fr')]))
+        ).toEqual({ keys: ['fr-Clip', 'fr-Trailer'], asksAgain: null });
+    });
+
+    it('shows the original language without a trailer in the app one, never a third', () => {
+        expect(
+            shown(page('ko', [video('en'), video('fr', 'Clip'), video('ko')]))
+        ).toEqual({ keys: ['ko-Trailer'], asksAgain: null });
+    });
+
+    it('asks no second page for a trailer neither language has', () => {
+        expect(shown(page('ko', [video('en'), video('fr', 'Clip')]))).toEqual({
+            keys: ['fr-Clip'],
+            asksAgain: null,
+        });
+    });
+
+    it('asks a language the page did not bring, and a page kept before', () => {
+        expect(shown(page('ka'))).toEqual({ keys: [], asksAgain: 'ka' });
+        expect(detailsFallbackLanguage(page('en', []), 'fr-FR')).toBe('en');
+    });
+
+    it('still asks for a missing overview, and leaves a page without videos alone', () => {
+        const untold = { ...page('en'), overview: '' };
+        expect(shown(untold).asksAgain).toBe('en');
+        const bare = { id: 1, original_language: 'en' };
+        expect(withShownVideos(bare, 'fr-FR')).toBe(bare);
+    });
+});
+
 describe('fillDetailsFromFallback', () => {
     it('fills only the missing overview', () => {
         const merged = fillDetailsFromFallback(
@@ -60,6 +124,8 @@ describe('fillDetailsFromFallback', () => {
         );
         expect(merged.overview).toBe('Русское описание');
         expect(merged.original_language).toBe('ru');
+        // Said, for the provider's own text to go first (DEFAUT-RESUME-LANGUE).
+        expect(merged.aurora_original_overview).toBe(true);
     });
 
     it('keeps an existing overview', () => {
@@ -68,6 +134,7 @@ describe('fillDetailsFromFallback', () => {
             { id: 1, overview: 'Русское описание', videos }
         );
         expect(merged.overview).toBe('English plot');
+        expect(merged).not.toHaveProperty('aurora_original_overview');
     });
 
     it('fills both overview and trailer when the primary payload has neither', () => {
@@ -163,6 +230,17 @@ describe('season fallback', () => {
         // Existing (non-empty) names stay in the app language
         expect(merged.episodes?.[0].name).toBe('Episode 1');
         expect(merged.episodes?.[1].name).toBe('Эпизод 2');
+        const said = (season: TmdbSeasonDetails) =>
+            season.episodes?.map((episode) => episode.aurora_original_overview);
+        expect(said(merged)).toEqual([true, true]);
+        expect(
+            said(fillSeasonFromFallback(russianSeason, russianSeason))
+        ).toEqual([undefined, undefined]);
+        // No text there either: nothing said of a text that is not shown.
+        expect(said(fillSeasonFromFallback(emptySeason, emptySeason))).toEqual([
+            undefined,
+            undefined,
+        ]);
     });
 
     it('is a no-op without a fallback payload', () => {

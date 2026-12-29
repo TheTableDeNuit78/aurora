@@ -13,6 +13,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+import { savesData } from '@iptvnator/shared/interfaces';
 import { TrailerDialogState } from './trailer-dialog-state';
 
 /** Idle time on the page before the trailer takes over the backdrop. */
@@ -137,7 +138,7 @@ export class HeroTrailerBackdropComponent {
     }
 }
 
-/** Reduced motion and metered connections keep the backdrop still. */
+/** Reduced motion and data saved on purpose keep the backdrop still. */
 export function canAutoplayTrailer(): boolean {
     if (typeof window === 'undefined') {
         return false;
@@ -145,10 +146,7 @@ export function canAutoplayTrailer(): boolean {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         return false;
     }
-    const connection = (
-        navigator as Navigator & { connection?: { saveData?: boolean } }
-    ).connection;
-    return connection?.saveData !== true;
+    return !savesData();
 }
 
 /** Autoplay muted, loop the single video, no controls, JS API for the mute toggle. */

@@ -19,7 +19,7 @@
         </div>
         <!-- What the page says while its channels arrive. -->
         <ng-content select="[liveTilesNotice]" />
-        @if (showcase.toolbar()) {
+        @if (!loading()) {
             <app-live-showcase-toolbar
                 class="live-showcase-toolbar"
                 [count]="rows().length"
@@ -32,8 +32,6 @@
                 [view]="liveView.view()"
                 (viewChange)="liveView.set($event)"
             />
-        } @else if (searchField() && !loading()) {
-            <app-live-list-search class="live-root-list-search" />
         }
     </ng-template>
     <!-- On a phone held upright the head scrolls with the channels, inside
@@ -42,6 +40,7 @@
         <ng-container *ngTemplateOutlet="head" />
     }
     <app-grid-list
+        #tiles
         id="live-channel-tiles"
         class="live-all-items-grid app-scrollbar"
         appInfiniteScroll
@@ -51,6 +50,8 @@
         (infiniteLoadMore)="loadMore()"
         [isLoading]="loading()"
         [items]="items()"
+        [firstScreenFirst]="true"
+        [infiniteAppending]="tiles.filling()"
         [searchTerm]="searchTerm()"
         [variant]="'logo'"
         [type]="'live'"
@@ -61,6 +62,7 @@
         [favoriteIds]="favoriteIds()"
         (favoriteToggled)="toggleFavorite($event)"
         [tilePrograms]="tilePrograms()"
+        [tilesPassing]="tellPassing"
         (visibleItemsChange)="tellVisible($event)"
         (itemClicked)="activate($event)"
     >

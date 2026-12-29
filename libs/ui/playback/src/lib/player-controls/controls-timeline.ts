@@ -90,7 +90,8 @@ export class ControlsTimeline {
         return this.normalize(Number((event.target as HTMLInputElement).value));
     }
 
-    private normalize(value: number): number | null {
+    /** The nearest place the engine can reach; null for what is no number. */
+    normalize(value: number): number | null {
         if (!Number.isFinite(value)) {
             return null;
         }

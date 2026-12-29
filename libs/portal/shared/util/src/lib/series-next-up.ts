@@ -157,7 +157,7 @@ function getOrderedSeriesEpisodes(
  */
 export function isExtrasSeason(
     seasonKey: string,
-    episodes: readonly XtreamSerieEpisode[] | null | undefined
+    episodes: readonly EpisodeSeason[] | null | undefined
 ): boolean {
     return episodes && episodes.length > 0
         ? episodes.every(
@@ -166,8 +166,13 @@ export function isExtrasSeason(
         : toSeasonNumber(seasonKey) === 0;
 }
 
+/** All that says which season an episode is of. */
+interface EpisodeSeason {
+    readonly season?: string | number;
+}
+
 function episodeSeasonNumber(
-    episode: XtreamSerieEpisode,
+    episode: EpisodeSeason,
     seasonKey: string
 ): number | null {
     return toSeasonNumber(episode.season) ?? toSeasonNumber(seasonKey);

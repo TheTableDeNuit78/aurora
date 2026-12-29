@@ -1,14 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { TmdbApiService } from './tmdb-api.service';
 import { TmdbCacheService } from './tmdb-cache.service';
-import {
-    TMDB_TRENDING_CACHE_TTL_MS,
-    tmdbPosterUrl,
-} from './tmdb-config';
-import { extractYear } from '@iptvnator/shared/interfaces';
+import { TMDB_TRENDING_CACHE_TTL_MS, tmdbPosterUrl } from './tmdb-config';
+import { extractYear, phoneApp } from '@iptvnator/shared/interfaces';
 import { keepTmdbRow } from '@iptvnator/shared/tmdb';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
 import { TmdbSearchResult, TmdbTrendingEntry } from './tmdb.types';
+
+const TRENDING_LOOKUP_KEY = 'trending:week';
+/** The phone app shows a list this old while it asks for the new one. */
+const PHONE_TRENDING_SHOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Weekly TMDB trending for the dashboard rail. Movie and TV lists are
@@ -36,50 +37,78 @@ export class TmdbTrendingService {
             .slice(0, limit);
     }
 
+    /**
+     * The list kept outlives a failed request: a known week is better than
+     * none. The phone app (4.41) shows it at once, a week old at most, and
+     * keeps the new one for its next opening: nothing moves under the finger.
+     */
     private async getTrendingFor(
         mediaType: 'movie' | 'tv'
     ): Promise<TmdbTrendingEntry[]> {
+        let kept: TmdbTrendingEntry[] | null = null;
         try {
             const language = this.runtime.language();
-            const lookupKey = 'trending:week';
-
             const cached = await this.cache.get(
                 mediaType,
-                lookupKey,
+                TRENDING_LOOKUP_KEY,
                 language
             );
+            kept = this.readKept(cached?.payload, mediaType);
             if (
-                this.cache.isFresh(cached, TMDB_TRENDING_CACHE_TTL_MS) &&
-                cached?.payload
+                kept &&
+                this.cache.isFresh(cached, TMDB_TRENDING_CACHE_TTL_MS)
             ) {
-                try {
-                    return this.toEntries(
-                        JSON.parse(cached.payload) as TmdbSearchResult[],
-                        mediaType
-                    );
-                } catch {
-                    // Corrupt cache row — fall through to a fresh fetch
-                }
+                return kept;
             }
 
-            const results = await this.api.getTrending(
-                mediaType,
-                language,
-                this.runtime.apiKey()
-            );
-
-            keepTmdbRow(this.cache, {
-                mediaType,
-                lookupKey,
-                language,
-                tmdbId: null,
-                payload: JSON.stringify(results),
-            });
-
-            return this.toEntries(results, mediaType);
+            const asked = this.ask(mediaType, language);
+            if (
+                kept &&
+                phoneApp() &&
+                this.cache.isFresh(cached, PHONE_TRENDING_SHOWN_MS)
+            ) {
+                asked.catch(() => undefined);
+                return kept;
+            }
+            return await asked;
         } catch (error) {
             console.warn(`TMDB trending (${mediaType}) failed:`, error);
-            return [];
+            return kept ?? [];
+        }
+    }
+
+    private async ask(
+        mediaType: 'movie' | 'tv',
+        language: string
+    ): Promise<TmdbTrendingEntry[]> {
+        const results = await this.api.getTrending(
+            mediaType,
+            language,
+            this.runtime.apiKey()
+        );
+        keepTmdbRow(this.cache, {
+            mediaType,
+            lookupKey: TRENDING_LOOKUP_KEY,
+            language,
+            tmdbId: null,
+            payload: JSON.stringify(results),
+        });
+        return this.toEntries(results, mediaType);
+    }
+
+    /** Null: nothing kept, or a damaged row — it is asked again. */
+    private readKept(
+        payload: string | null | undefined,
+        mediaType: 'movie' | 'tv'
+    ): TmdbTrendingEntry[] | null {
+        if (!payload) return null;
+        try {
+            return this.toEntries(
+                JSON.parse(payload) as TmdbSearchResult[],
+                mediaType
+            );
+        } catch {
+            return null;
         }
     }
 

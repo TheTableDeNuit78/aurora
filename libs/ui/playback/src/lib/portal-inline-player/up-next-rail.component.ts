@@ -6,13 +6,18 @@ import {
     ElementRef,
     input,
     output,
-    signal,
     untracked,
     viewChild,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { FailedUntilBack } from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
+import { episodeRowsNearPlaying } from '../fullscreen-episode-panel/episode-rows-near-playing';
 import type { UpNextRailItem } from './up-next-rail.util';
+
+/** The most of the window the stage takes (`.player-shell__viewport`): the rail is no taller. */
+export const upNextRailTallest = (windowHeight: number): number =>
+    Math.min(windowHeight * 0.7, 720);
 
 /**
  * "Up Next" side rail shown next to the inline series player when the
@@ -31,8 +36,14 @@ export class UpNextRailComponent {
 
     readonly episodeSelected = output<UpNextRailItem>();
 
+    /** The rows to build now: those in sight, then the whole season. */
+    protected readonly rows = episodeRowsNearPlaying(
+        this.items,
+        upNextRailTallest
+    );
+
     /** Stills that failed to load; their rows fall back to the number. */
-    readonly failedStills = signal<ReadonlySet<number>>(new Set());
+    private readonly failedStills = new FailedUntilBack();
 
     private readonly list = viewChild<ElementRef<HTMLElement>>('list');
     private readonly playingId = computed(
@@ -53,11 +64,13 @@ export class UpNextRailComponent {
     }
 
     hasStill(item: UpNextRailItem): boolean {
-        return item.thumbnailUrl !== null && !this.failedStills().has(item.id);
+        return (
+            item.thumbnailUrl !== null && !this.failedStills.has(`${item.id}`)
+        );
     }
 
     onStillError(item: UpNextRailItem): void {
-        this.failedStills.update((failed) => new Set(failed).add(item.id));
+        this.failedStills.add(`${item.id}`);
     }
 
     /** « 02 », as the series sheet writes an episode's number. */

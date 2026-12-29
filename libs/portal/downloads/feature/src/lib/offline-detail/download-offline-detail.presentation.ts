@@ -1,10 +1,16 @@
+import {
+    durationChipLabel,
+    ratingChipLabel,
+} from '@iptvnator/portal/shared/util';
 import type { DownloadItem } from '@iptvnator/services';
-import type {
-    DownloadMetadataPerson,
-    DownloadMetadataSnapshot,
-    TmdbEnrichedCastMember,
+import {
+    playsInApp,
+    type DownloadMetadataPerson,
+    type DownloadMetadataSnapshot,
+    type TmdbEnrichedCastMember,
 } from '@iptvnator/shared/interfaces';
 import { episodeOwnName } from '@iptvnator/shared/m3u-utils';
+import type { VodMoreMenuSection } from '@iptvnator/ui/components';
 import type {
     DeepReadonly,
     DownloadOfflineDetail,
@@ -28,6 +34,29 @@ export function offlineDetailRepresentative(
 ): OfflineDetailItem | undefined {
     if (!detail) return undefined;
     return detail.kind === 'movie' ? detail.item : detail.representative;
+}
+
+/** The film's « ⋯ », as on its sheet. */
+export function offlineMovieMenu(
+    item: OfflineDetailItem,
+    pending: boolean
+): readonly VodMoreMenuSection[] {
+    const reveal = {
+        id: 'reveal',
+        labelKey: 'DOWNLOADS.REVEAL',
+        icon: 'folder_open',
+        testId: 'movie-reveal',
+        disabled: pending,
+    };
+    if (!playsInApp(item.filePath)) return [{ items: [reveal] }];
+    const playOutside = {
+        id: 'play-outside',
+        labelKey: 'DOWNLOADS.OPEN_IN_SYSTEM',
+        icon: 'open_in_new',
+        testId: 'movie-play-outside',
+        disabled: pending,
+    };
+    return [{ items: [playOutside, reveal] }];
 }
 
 export function offlineMetadataResolutionKey(
@@ -117,12 +146,16 @@ export function offlineFileByteCount(
     );
 }
 
-export function offlineDurationLabel(
-    duration: number | undefined
-): string | undefined {
-    return duration !== undefined && Number.isFinite(duration) && duration > 0
-        ? `${duration} min`
-        : undefined;
+/** The duration as the title's own sheet writes it: « 1 h 59 ». */
+export function offlineDurationLabel(minutes: number | undefined) {
+    return durationChipLabel((minutes ?? 0) * 60);
+}
+
+/** Its rating, to one decimal as well: « 5.5 », never « 5.538 ». */
+export function offlineRatingLabel(rating: number | undefined): string | null {
+    return rating !== undefined && offlinePositiveFinite(rating)
+        ? ratingChipLabel(rating)
+        : null;
 }
 
 export function offlinePositiveFinite(value: number): boolean {
@@ -170,6 +203,22 @@ function offlinePersonNameKey(person: DownloadMetadataPerson): string {
         person.name.trim().toLowerCase(),
         person.role?.trim().toLowerCase() ?? '',
     ].join(':');
+}
+
+/**
+ * Whether a page of the app opened this sheet: the Downloads page, or since
+ * idea 130 « Lire » on Home and on a film's sheet without internet. « Back »
+ * goes back there.
+ */
+export function cameFromTheApp(state: unknown): boolean {
+    if (!state || typeof state !== 'object') return false;
+    const { navigationId, returnUrl } = state as Record<string, unknown>;
+    return (
+        typeof returnUrl === 'string' &&
+        returnUrl.startsWith('/workspace/') &&
+        typeof navigationId === 'number' &&
+        navigationId > 1
+    );
 }
 
 export function safeOfflineManagerReturnUrl(

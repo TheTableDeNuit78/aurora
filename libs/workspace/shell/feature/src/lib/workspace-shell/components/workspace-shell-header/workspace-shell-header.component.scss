@@ -75,6 +75,59 @@
     color: var(--app-selection-text-color, #b9a8ff);
 }
 
+// The account at work (idea 111): the arc is the import's share; an update
+// in place has none, and a quarter of the ring turns. A typed property: the
+// arc slides from one percentage to the next.
+@property --work-ring {
+    syntax: '<percentage>';
+    inherits: true;
+    initial-value: 25%;
+}
+
+.header-work-ring::before {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: conic-gradient(
+        var(--app-selection-text-color, #b9a8ff) var(--work-ring),
+        color-mix(in srgb, var(--bar-text, #eeeef2) 20%, transparent) 0
+    );
+    mask: radial-gradient(
+        farthest-side,
+        transparent calc(100% - 3px),
+        #000 calc(100% - 2.5px)
+    );
+    transition: --work-ring 240ms linear;
+    content: '';
+}
+
+// Not a button: the round stays still under the mouse, its arc turns.
+.header-work-ring--turning {
+    &,
+    &:hover {
+        background: color-mix(
+            in srgb,
+            var(--bar-text, #eeeef2) 10%,
+            transparent
+        );
+        cursor: default;
+    }
+
+    &::before {
+        animation: header-work-ring-turn 900ms linear infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+            animation: none;
+        }
+    }
+}
+
+@keyframes header-work-ring-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 // "Retour" (the old `.globalBack`): a pill 4px under the bar, 24px from the
 // window's left edge; the page below keeps its room (`has-back`, shell).
 .header-back {

@@ -4,7 +4,7 @@ import { registerAppDateLocale } from './app/app-date-locales';
 import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
 import { applyEarlyTheme } from './app/early-theme';
-import { shouldPlayStartupIntro } from './app/intro/intro-gate';
+import { dropSplash, shouldPlayStartupIntro } from './app/intro/intro-gate';
 import {
     prepareSourceConnection,
     sourceConnection,
@@ -46,12 +46,19 @@ const rendererRecovery =
         : import('./renderer-reload').then(({ prepareRendererReload }) =>
               prepareRendererReload(window, restoredHref)
           );
-// The film Android closed the phone app on (`Reopen.java`); a failure here
-// must never keep the page from opening.
+// Where the page was when the phone app was closed, its steps back included
+// (`Reopen.java`), then the film that played over them; a failure here must
+// never keep the page from opening.
+const phoneSteps =
+    'AuroraPhone' in window
+        ? import('./app/phone-steps')
+              .then(({ keepPhoneSteps }) => keepPhoneSteps(window))
+              .catch(() => undefined)
+        : undefined;
 const phoneFilm =
     'AuroraReopenFilm' in window
-        ? import('./app/phone-reopen')
-              .then(({ reopenPhoneFilm }) => reopenPhoneFilm(window))
+        ? Promise.all([import('./app/phone-reopen'), phoneSteps])
+              .then(([{ reopenPhoneFilm }]) => reopenPhoneFilm(window))
               .catch(() => [])
         : undefined;
 
@@ -70,6 +77,7 @@ const phoneCopy =
 // (the default) resolves immediately.
 Promise.all([
     phoneFilm,
+    phoneSteps,
     phoneCopy,
     preparePlayerLoading(),
     rendererRecovery,
@@ -105,18 +113,24 @@ Promise.all([
         void import('./app/forget-muted-titles').then(({ forgetMutedTitles }) =>
             forgetMutedTitles(localStorage)
         );
-        // C277 b1: « Retirer de ton accueil », shared with the PC's server.
+        // IDEE-199: the journal of errors reads what this console says; the
+        // built app alone (`file:`), a developer's console keeps its objects.
+        if (window.electron && window.location.protocol === 'file:')
+            void import('./app/services/page-errors-in-words').then(
+                ({ putErrorsInWords }) => putErrorsInWords(console)
+            );
+        // C277 b1, idea 122: « Retirer de ton accueil » and his lists of
+        // titles, shared with the PC's server.
         if (!window.electron)
             void Promise.all([
-                import('./app/services/aurora-home-hidden-sync'),
+                import('./app/services/aurora-lists-sync'),
                 import('./app/services/source-sync.lazy'),
-            ]).then(
-                ([{ startAuroraHomeHiddenSync }, { requestSourceServer }]) =>
-                    startAuroraHomeHiddenSync(window, {
-                        storage: localStorage,
-                        request: requestSourceServer,
-                        instanceId: () => sourceConnection()?.instanceId,
-                    })
+            ]).then(([{ startAuroraListsSync }, { requestSourceServer }]) =>
+                startAuroraListsSync(window, {
+                    storage: localStorage,
+                    request: requestSourceServer,
+                    instanceId: () => sourceConnection()?.instanceId,
+                })
             );
         // What the phone reads, told to the PC's server, so the PC's
         // downloads wait while it reads (T3, step 5); and the films cut
@@ -145,6 +159,8 @@ Promise.all([
                         ...pc,
                         playingNow: streams.playingNow,
                         withoutPlaceNow: streams.withoutPlaceNow,
+                        seenHere: streams.othersSeen.seenHere,
+                        filmNow: streams.filmNow,
                         injector: appRef.injector,
                     });
                 }
@@ -155,9 +171,7 @@ Promise.all([
         // splash. requestAnimationFrame ensures the swap happens after the
         // first AppComponent paint, avoiding a flash of empty background
         // between splash removal and Angular's first frame.
-        requestAnimationFrame(() => {
-            document.getElementById('initial-splash')?.remove();
-        });
+        void dropSplash(window, startupIntro);
     })
     .catch((err) => {
         // A startup error must be readable: the intro goes at once.

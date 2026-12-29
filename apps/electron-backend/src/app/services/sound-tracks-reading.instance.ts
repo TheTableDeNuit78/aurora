@@ -8,6 +8,7 @@ import { databaseWorkerClient } from './database-worker-client';
 import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
 import { readSheet } from './french-audio-listening.instance';
 import { getFrenchContentOnlySetting } from './french-content-only-setting';
+import { followGames, gameSeen } from './game/game-mode';
 import { readSoundTracks, remoteSoundTracksFile } from './sound-tracks-file';
 import { SoundTracksReading } from './sound-tracks-reading.service';
 
@@ -38,7 +39,8 @@ function soundTracksReading(): SoundTracksReading {
         mayRead: () =>
             ffmpeg !== null &&
             getFrenchContentOnlySetting() &&
-            !hasDownloadsUnderWay(),
+            !hasDownloadsUnderWay() &&
+            !gameSeen(),
         notifyChanged: () => {
             const window = App.mainWindow;
             if (window && !window.isDestroyed())
@@ -53,6 +55,10 @@ function soundTracksReading(): SoundTracksReading {
 export function registerSoundTracksReading(): void {
     ipcMain.handle('SOUND_TRACKS_READ', () => soundTracksReading().run());
     ipcMain.handle('SOUND_TRACKS_STOP', () => stopSoundTracksReading());
+    // Idea 148: a game starts, the file being read is let go.
+    followGames((gameRuns) => {
+        if (gameRuns) stopSoundTracksReading();
+    });
 }
 
 export function stopSoundTracksReading(): void {

@@ -8,8 +8,8 @@ import { ELECTRON_BRIDGE_DOWNLOAD_START_REASONS } from '@iptvnator/shared/interf
 import {
     createEpisodeDownloadIdentityKey,
     createLogger,
+    indexEpisodeDownloads,
     isEpisodeDownloadEligible,
-    resolveEpisodeDownload,
     type EpisodeDownloadIdentity,
     type EpisodeDownloadResolution,
 } from '@iptvnator/portal/shared/util';
@@ -31,6 +31,13 @@ export class SeasonDownloadCoordinator {
     private readonly downloadsService = inject(DownloadsService);
     private readonly logger = createLogger('SeasonDownloadCoordinator');
     private readonly pending = signal<ReadonlySet<string>>(new Set());
+    /** The list last read, by episode; the next list replaces it. */
+    private indexed: {
+        readonly list: readonly DownloadItem[];
+        readonly resolve: ReturnType<
+            typeof indexEpisodeDownloads<DownloadItem>
+        >;
+    } | null = null;
 
     isPending(identity: EpisodeDownloadIdentity): boolean {
         return this.pending().has(createEpisodeDownloadIdentityKey(identity));
@@ -39,10 +46,11 @@ export class SeasonDownloadCoordinator {
     resolveDownload(
         identity: EpisodeDownloadIdentity
     ): EpisodeDownloadResolution<DownloadItem> {
-        return resolveEpisodeDownload(
-            identity,
-            this.downloadsService.downloads()
-        );
+        const list = this.downloadsService.downloads();
+        if (this.indexed?.list !== list) {
+            this.indexed = { list, resolve: indexEpisodeDownloads(list) };
+        }
+        return this.indexed.resolve(identity);
     }
 
     isEligible(candidate: EpisodeDownloadCandidate): boolean {

@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Component, input, output, signal } from '@angular/core';
+import {
+    afterEveryRender,
+    Component,
+    Injector,
+    input,
+    output,
+    signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
@@ -29,7 +36,9 @@ class StubWebPlayerViewComponent {
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
     readonly providerSilent = input(false);
-    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+    readonly hearTime = input<
+        ((event: { currentTime: number; duration: number }) => void) | null
+    >(null);
     // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
     // U1, with its PlaybackFallbackRequest type).
     readonly alternativeSourceRequested = output<string>();
@@ -410,6 +419,82 @@ describe('PortalInlinePlayerComponent', () => {
             )
         ).not.toContain('arrow_back');
         expect('backClicked' in component).toBe(false);
+    });
+
+    // 5-LECTEUR-SOURIS-SANS-REVERIFIER-F7: heard in the template, each step of
+    // the mouse over the film checked the page that holds the player.
+    it('checks nothing while the mouse moves over the film, until its header comes back', async () => {
+        fixture.componentRef.setInput('playback', {
+            streamUrl: 'https://example.test/vod/1.mp4',
+            title: 'Movie',
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+        const move = async () => {
+            (fixture.nativeElement as HTMLElement)
+                .querySelector('.player-shell')
+                ?.dispatchEvent(new MouseEvent('mousemove'));
+            await settle();
+        };
+        const idle = () =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '.player-shell__header--idle'
+            );
+        // The counter asks for a first check itself.
+        await settle();
+        checks = 0;
+
+        await move();
+        await move();
+        expect(checks).toBe(0);
+
+        component['headerControls']['visibleSignal'].set(false);
+        await settle();
+        expect(idle()).not.toBeNull();
+        checks = 0;
+
+        await move();
+        expect(checks).toBeGreaterThan(0);
+        expect(idle()).toBeNull();
+    });
+
+    // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the same, four times a second.
+    it('hands its page each second of the film, and checks nothing', async () => {
+        const heard: number[] = [];
+        fixture.componentRef.setInput(
+            'hearTime',
+            (event: { currentTime: number }) => heard.push(event.currentTime)
+        );
+        fixture.componentRef.setInput('playback', {
+            streamUrl: 'https://example.test/vod/1.mp4',
+            title: 'Movie',
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const view = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+        // The counter asks for a first check itself.
+        await settle();
+        checks = 0;
+
+        view.hearTime()?.({ currentTime: 8, duration: 5_400 });
+        await settle();
+        view.hearTime()?.({ currentTime: 9, duration: 5_400 });
+        await settle();
+
+        expect(heard).toEqual([8, 9]);
+        expect(checks).toBe(0);
     });
 
     describe('with strip country prefix enabled', () => {

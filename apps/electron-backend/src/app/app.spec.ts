@@ -167,9 +167,9 @@ describe('Electron app security helpers', () => {
         );
     });
 
-    it('exposes video.audioTracks, the first sign of a sound Chromium cannot decode', () => {
+    it('exposes video.audioTracks, the first sign of a sound Chromium cannot decode, and reads the startup code hints', () => {
         expect(getMainWindowWebPreferences()?.enableBlinkFeatures).toBe(
-            'AudioVideoTracks'
+            'AudioVideoTracks,JavaScriptCompileHintsPerFunctionMagicRuntime'
         );
     });
 
@@ -242,26 +242,35 @@ describe('Electron app security helpers', () => {
         ).toBe(false);
     });
 
-    it('clears Electron service worker storage before loading the packaged renderer', async () => {
+    // 5-LANCEMENT-NETTOYAGE-SANS-ATTENDRE-F4: waited for, the cleanup kept the
+    // window hidden at each start.
+    it('loads the packaged renderer at once, then clears Electron service worker storage without waiting for it', async () => {
         const appInternals = getAppInternals();
         const mainWindow = createMockMainWindow();
         appInternals.mainWindow = mainWindow;
         (electronApp as unknown as { isPackaged: boolean }).isPackaged = true;
+        let pageLoaded: () => void = () => undefined;
+        mainWindow.loadFile.mockReturnValueOnce(
+            new Promise((resolve) => (pageLoaded = resolve))
+        );
+        mockClearStorageData.mockReturnValueOnce(new Promise(() => undefined));
 
-        await appInternals.loadMainWindow();
+        const loading = appInternals.loadMainWindow();
+
+        expect(mainWindow.loadFile).toHaveBeenCalledWith(
+            expect.stringContaining('index.html')
+        );
+        expect(mockClearStorageData).not.toHaveBeenCalled();
+
+        pageLoaded();
+        await loading;
 
         expect(mockClearStorageData).toHaveBeenCalledWith({
             storages: ['serviceworkers', 'cachestorage'],
         });
-        expect(mainWindow.loadFile).toHaveBeenCalledWith(
-            expect.stringContaining('index.html')
-        );
-        expect(mockClearStorageData.mock.invocationCallOrder[0]).toBeLessThan(
-            mainWindow.loadFile.mock.invocationCallOrder[0]
-        );
     });
 
-    it('continues packaged renderer loading when Electron service worker cleanup fails', async () => {
+    it('says a failed Electron service worker cleanup, the packaged renderer loaded all the same', async () => {
         const appInternals = getAppInternals();
         const mainWindow = createMockMainWindow();
         const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
@@ -271,6 +280,7 @@ describe('Electron app security helpers', () => {
         mockClearStorageData.mockRejectedValueOnce(new Error('cleanup failed'));
 
         await appInternals.loadMainWindow();
+        await new Promise((resolve) => setImmediate(resolve));
 
         expect(mainWindow.loadFile).toHaveBeenCalledWith(
             expect.stringContaining('index.html')

@@ -103,6 +103,46 @@ describe('EpgListScrollController (channel-select auto-scroll)', () => {
         expect(scrollSpy).toHaveBeenCalledTimes(1);
     });
 
+    // 5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5: the guide of this PC first, then the
+    // provider's, in the same list.
+    it('comes back to the now row for another guide of the same channel only where it left the list', () => {
+        const list = { scrollTop: 0 } as HTMLElement;
+        jest.spyOn(controller['deps'], 'list').mockReturnValue(list);
+        scrollSpy.mockImplementation(() => (list.scrollTop = 300));
+        const guide = (rows: number, today = true, key = 'one') =>
+            controller.maybeAutoScroll(
+                list,
+                Array.from({ length: rows }, () => programAt(0, 120)),
+                today,
+                'ch',
+                key
+            );
+        guide(1);
+        list.scrollTop = 300;
+        guide(2);
+        expect(scrollSpy).toHaveBeenCalledTimes(2);
+
+        // Moved by hand, or on another day: it stays there.
+        list.scrollTop = 120;
+        guide(3);
+        list.scrollTop = 300;
+        guide(4, false);
+        expect(scrollSpy).toHaveBeenCalledTimes(2);
+        expect(commitToday).not.toHaveBeenCalled();
+
+        // The same channel read again, in a new list: its day is kept too.
+        controller.maybeAutoScroll(
+            {} as HTMLElement,
+            [programAt(0, 60)],
+            false,
+            'ch',
+            'one'
+        );
+        expect(commitToday).not.toHaveBeenCalled();
+        guide(6, false, 'two');
+        expect(commitToday).toHaveBeenCalledTimes(1);
+    });
+
     it('leaves day navigation alone while the set is unchanged', () => {
         // Same channel, user steps to yesterday: same set key → no snap back.
         const list = {} as HTMLElement;

@@ -71,6 +71,7 @@ function searchService(
                     supportsProviderEpg: isElectron,
                     supportsStartupWindowMode: isElectron,
                     supportsPortalConnectivityGuard: isElectron,
+                    supportsWaitDuringGames: isElectron,
                 } satisfies Pick<
                     RuntimeCapabilitiesService,
                     | 'isElectron'
@@ -80,6 +81,7 @@ function searchService(
                     | 'supportsProviderEpg'
                     | 'supportsStartupWindowMode'
                     | 'supportsPortalConnectivityGuard'
+                    | 'supportsWaitDuringGames'
                 >,
             },
             {
@@ -122,6 +124,12 @@ describe('the hint of the Settings summary field', () => {
                     text['SETTINGS.OVERVIEW_SEARCH_PLACEHOLDER']
                 );
                 expect(words).toHaveLength(3);
+                // The phone's narrow field holds the first one only.
+                expect(
+                    suggestedWords(
+                        text['SETTINGS.OVERVIEW_SEARCH_PLACEHOLDER_PHONE']
+                    )
+                ).toEqual(words.slice(0, 1));
 
                 const service = searchService(text, isElectron);
                 const foundNothing = words.filter(

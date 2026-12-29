@@ -85,6 +85,20 @@ export class ControlsLiveLag {
         this.anchor.set(null);
     }
 
+    /**
+     * Idea 43: a jump inside what the player holds. The delay follows it; left
+     * to `follow`, a place behind the anchor is a reloaded source's.
+     */
+    jump(move: () => void): void {
+        const broadcast = this.state().positionSeconds + this.seconds();
+        move();
+        const position = this.state().positionSeconds;
+        this.anchor.set({
+            wallMs: this.now() - Math.max(0, broadcast - position) * 1000,
+            position,
+        });
+    }
+
     private follow(state: PlayerControlsState): void {
         if (
             !state.isLive ||

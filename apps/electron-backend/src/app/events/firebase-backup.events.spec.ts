@@ -262,11 +262,11 @@ class MemoryQueue {
         return value === undefined ? null : { ...value };
     };
 
-    readonly clearMark = (mark: BackupMark): boolean => {
-        const id = `${mark.kind}|${mark.key}`;
-        if (this.marks.get(id)?.seq !== mark.seq) return false;
-        this.marks.delete(id);
-        return true;
+    readonly clearMarks = (marks: readonly BackupMark[]): void => {
+        for (const mark of marks) {
+            const id = `${mark.kind}|${mark.key}`;
+            if (this.marks.get(id)?.seq === mark.seq) this.marks.delete(id);
+        }
     };
 
     readonly localAccountIds = (): string[] => [ACCOUNT_ID];

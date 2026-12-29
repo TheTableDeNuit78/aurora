@@ -1,4 +1,5 @@
 import { Signal, computed, signal } from '@angular/core';
+import { isRefusalClip } from '@iptvnator/shared/interfaces';
 import type {
     PlayerControlsCapabilities,
     PlayerControlsState,
@@ -46,8 +47,8 @@ export function upNextOf(controls: UpNextControls): ControlsUpNextDeps {
 
 /**
  * When the "Up next" card shows: a series host supplied the next episode
- * (possibly the first of the following season, which the transport's
- * season-local `canNextEpisode` does not cover), the engine plays series,
+ * (possibly the first one after the extras, which the transport's
+ * `canNextEpisode` does not cover), the engine plays series,
  * the episode has a known length, and its last 30 seconds are reached. Live
  * streams and open-ended VOD never qualify because they have no remaining time
  * to count down. The viewer can dismiss the card for the episode it points to,
@@ -87,6 +88,11 @@ export class ControlsUpNext {
             !item ||
             remaining === null ||
             remaining > UP_NEXT_LEAD_SECONDS ||
+            // The provider's refusal, not the episode: its end starts nothing.
+            isRefusalClip(
+                this.duration() ?? 0,
+                item.playingTitleSeconds ?? 0
+            ) ||
             item.label === this.dismissedLabel() ||
             state.isLive ||
             // An ended episode with autoplay off schedules no switch: a

@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     EpgProgramActivationEvent,
+    EpgProgramPress,
     EpgTimelineSummary,
 } from '@iptvnator/ui/epg';
 import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
@@ -26,12 +27,15 @@ export class StubPortalChannelsListComponent {
     readonly sortMode = input<'server' | 'name-asc' | 'name-desc'>('server');
     readonly channelsOverride = input<unknown[] | null>(null);
     readonly searchTermInput = input('');
+    readonly fullscreenPanelCopy = input(false);
     readonly revealRequest = input<unknown>(null);
     /** The channel whose start waits (3R-CASE-ROND-SONDE). */
     readonly startingIds = input<ReadonlySet<string> | null>(null);
     readonly filteredChannels = signal<unknown[]>([]);
     readonly playClicked = output<unknown>();
     readonly playbackRequested = output<unknown>();
+    /** Another version, from a row's menu (idea 44). */
+    readonly versionChosen = output<unknown>();
 }
 
 @Component({
@@ -52,6 +56,9 @@ export class StubGridListComponent {
     readonly auroraTiles = input(false);
     /** One row per channel, the old list view (direct.md § 6 point 5). */
     readonly listRows = input(false);
+    /** What the window holds first, then the rest (5-DIRECT-F5). */
+    readonly firstScreenFirst = input(false);
+    readonly filling = signal(false);
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
     /** The tiles' stars (C68 A). */
@@ -61,8 +68,25 @@ export class StubGridListComponent {
     readonly startingIds = input<ReadonlySet<string> | null>(null);
     /** The programme on air under each tile on screen (C88 A). */
     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
+    /** Told of the tiles a scroll is passing over. */
+    readonly tilesPassing = input<
+        ((tiles: readonly Record<string, unknown>[]) => void) | null
+    >(null);
+    /** Told of the tile about to be opened. */
+    readonly tileAboutToOpen = input<
+        ((tile: Record<string, unknown>) => void) | null
+    >(null);
+    /** What a channel really sent when it was watched here (idea 50). */
+    readonly seenQuality = input<((id: number) => string | null) | null>(null);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
+    /** The version a tile shows, and its menu asked for (idea 44). */
+    readonly channelVersion = input<((item: object) => string | null) | null>(
+        null
+    );
+    readonly versionMenuRequested = output<unknown>();
+    /** A tile's right click (C704 A). */
+    readonly cardMenuRequested = output<unknown>();
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
     readonly retryLoadMore = output<void>();
@@ -87,8 +111,11 @@ export class StubWebPlayerViewComponent {
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
     readonly playbackReconnecting = output<void>();
     readonly accountInUse = input(false);
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly hasStartedPlayback = signal(false);
     readonly retryFailedPlayback = jest.fn(() => false);
+    readonly pausedByAurora = jest.fn(() => false);
+    readonly accountFull = jest.fn(() => false);
 }
 
 // Matches both live-panel selectors so the host's timeline ↔ list swap can be
@@ -119,6 +146,8 @@ export class StubEpgTimelineComponent {
     readonly summary = input<EpgTimelineSummary | null>(null);
     readonly summaryLabelKey = input('');
     readonly offsetMinutes = input(0);
+    /** The ribbon's alone: the list has none. */
+    readonly programPressed = output<EpgProgramPress>();
     readonly programActivated = output<EpgProgramActivationEvent>();
     readonly guideAvailable = input(false);
     readonly openGuide = output<void>();

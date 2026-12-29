@@ -12,7 +12,9 @@ import {
 import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
 import {
     dashboardPortalLiveEpgProgramStopMs,
+    hasDashboardPortalLiveEpgProgramEnded,
     resolveDashboardPortalLiveEpgProgram,
+    sameDashboardPortalLiveEpgProgram,
     type DashboardPortalLiveEpgEntry,
 } from './dashboard-portal-live-epg.util';
 
@@ -24,8 +26,9 @@ interface CachedProgram {
 /**
  * Same numbers `EpgQueueService` uses against real Xtream panels: two
  * requests in flight, 200 ms between starts. A programme is trusted for a
- * minute; a programme that ended is asked again, but never more often than
- * every 30 s in case the portal keeps returning the stale row.
+ * minute; a programme that ended since is asked again at once, and one that
+ * had ended when it was read (a portal returning the stale row) never more
+ * often than every 30 s.
  *
  * An answer with no programme expires sooner (`emptyTtlMs`) because the
  * collection resolver reports a failed portal and a channel with no guide
@@ -51,6 +54,14 @@ export const DASHBOARD_PORTAL_LIVE_EPG_TIMING = Object.freeze({
  * only wanted keys, so a card scrolled away before its turn is never
  * requested. One instance for the app: favourites and recent rows of the
  * same channel share the key and therefore the answer.
+ *
+ * No card waits its turn to say what this PC's guide already knows: it is
+ * shown at once, for all of them, and the portal's answer keeps the last word
+ * (5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7).
+ *
+ * The answers outlive the dashboard: opened again, it may hold programmes that
+ * have ended. The guide is asked what follows them, and the presenter shows
+ * none of them (DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR).
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardPortalLiveEpgService implements OnDestroy {
@@ -66,6 +77,11 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
     private wanted = new Map<string, DashboardPortalLiveEpgEntry>();
     private queue: string[] = [];
     private readonly inFlight = new Set<string>();
+    /** What each card held when this PC's guide was last asked for it. */
+    private readonly askedOnThisPc = new Map<
+        string,
+        EpgProgram | null | undefined
+    >();
     private processing = false;
     /** Display offset every cached answer was evaluated under. */
     private stateOffsetMinutes = this.offsetMinutes();
@@ -112,6 +128,7 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
             }
         }
         this.publishPending();
+        void this.showWhatThisPcKnows(entries);
         if (!this.processing && this.queue.length > 0) {
             void this.processQueue();
         }
@@ -140,12 +157,68 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
             return true;
         }
         const stopMs = dashboardPortalLiveEpgProgramStopMs(cached.program);
+        const clockMs = (atMs: number) =>
+            epgProviderClockMs(atMs, this.stateOffsetMinutes);
         return (
             stopMs !== null &&
-            epgProviderClockMs(now, this.stateOffsetMinutes) >= stopMs &&
-            now - cached.fetchedAt >=
-                DASHBOARD_PORTAL_LIVE_EPG_TIMING.endedRefetchFloorMs
+            clockMs(now) >= stopMs &&
+            (clockMs(cached.fetchedAt) < stopMs ||
+                now - cached.fetchedAt >=
+                    DASHBOARD_PORTAL_LIVE_EPG_TIMING.endedRefetchFloorMs)
         );
+    }
+
+    /** One question for every card with nothing to show, or a programme over. */
+    private async showWhatThisPcKnows(
+        entries: readonly DashboardPortalLiveEpgEntry[]
+    ): Promise<void> {
+        const shown = this.programsState();
+        const offsetMinutes = this.offsetMinutes();
+        const clockMs = epgProviderClockMs(Date.now(), offsetMinutes);
+        const unknown = entries.filter(({ key }) => {
+            const held = shown.get(key);
+            const asked =
+                this.askedOnThisPc.has(key) &&
+                this.askedOnThisPc.get(key) === held;
+            return (
+                !asked &&
+                (held === undefined ||
+                    hasDashboardPortalLiveEpgProgramEnded(held, clockMs))
+            );
+        });
+        if (unknown.length === 0) {
+            return;
+        }
+        for (const { key } of unknown) {
+            this.askedOnThisPc.set(key, shown.get(key));
+        }
+
+        const revision = this.sourceSettings.revision();
+        const onThisPc = await this.streamResolver
+            .loadEpgOnThisPc(unknown.map(({ item }) => item))
+            .catch(() => null);
+        // Read on the previous clock or guide: the next `sync` asks again.
+        if (
+            !onThisPc?.size ||
+            offsetMinutes !== this.offsetMinutes() ||
+            revision !== this.sourceSettings.revision()
+        ) {
+            return;
+        }
+        this.programsState.update((programs) => {
+            const next = new Map(programs);
+            for (const entry of unknown) {
+                const program = resolveDashboardPortalLiveEpgProgram(
+                    onThisPc,
+                    entry
+                );
+                // A portal that was faster has the last word already.
+                if (program && next.get(entry.key) === shown.get(entry.key)) {
+                    next.set(entry.key, program);
+                }
+            }
+            return next;
+        });
     }
 
     private async processQueue(): Promise<void> {
@@ -220,6 +293,9 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
 
         this.cache.set(key, { program, fetchedAt: Date.now() });
         this.programsState.update((programs) => {
+            if (sameDashboardPortalLiveEpgProgram(programs.get(key), program)) {
+                return programs;
+            }
             const next = new Map(programs);
             next.set(key, program);
             return next;
@@ -261,6 +337,7 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
 
     private dropAnswers(): void {
         this.cache.clear();
+        this.askedOnThisPc.clear();
         this.programsState.set(new Map());
     }
 

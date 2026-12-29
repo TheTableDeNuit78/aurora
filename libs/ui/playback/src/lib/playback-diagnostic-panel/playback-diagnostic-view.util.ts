@@ -58,6 +58,9 @@ export const PROVIDER_SILENT = 'PLAYBACK_DIAGNOSTICS.PROVIDER_SILENT';
  */
 export const PROVIDER_UNREACHABLE = 'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE';
 
+/** Idea 137: the phone plays a download of its PC, which stopped sending it. */
+export const PC_SILENT = 'PLAYBACK_DIAGNOSTICS.PC_SILENT';
+
 export function namesAccountInUse(
     issue: PlaybackDiagnostic,
     accountInUse: boolean

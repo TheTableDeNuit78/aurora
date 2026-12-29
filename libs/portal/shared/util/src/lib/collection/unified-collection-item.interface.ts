@@ -57,6 +57,9 @@ export interface UnifiedCollectionItem {
     /** Xtream numeric stream ID */
     xtreamId?: number;
 
+    /** The guide channel the Xtream provider names for this stream */
+    epgChannelId?: string;
+
     /** Xtream DB content id — used for reorder / remove IPC */
     contentId?: number;
     /** Durable favorite identity, usable even after its catalog row is gone. */

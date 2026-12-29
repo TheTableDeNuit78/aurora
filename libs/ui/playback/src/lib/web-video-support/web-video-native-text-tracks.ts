@@ -3,7 +3,8 @@ import {
     chosenFilmSubtitleTrack,
     forgetChosenFilmSubtitleTrack,
     isRetiredFilmSubtitleTrack,
-} from './web-video-film-subtitles';
+} from './web-video-film-subtitle-tracks';
+import { isPictureSubtitleTrack } from './web-video-subtitle-pictures';
 
 const NATIVE_TRACK_EVENTS = ['addtrack', 'removetrack', 'change'] as const;
 
@@ -93,6 +94,7 @@ export class WebVideoNativeTextTracks {
             label: track.label || track.language || `Subtitle ${id + 1}`,
             selected: track.mode === 'showing',
             language: track.language || undefined,
+            ...(isPictureSubtitleTrack(track) ? { picture: true } : {}),
         }));
     }
 

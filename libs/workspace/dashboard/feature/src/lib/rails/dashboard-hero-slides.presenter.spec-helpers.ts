@@ -111,6 +111,8 @@ export let remember: jest.Mock;
 export let tmdbEnabled: ReturnType<typeof signal<boolean>>;
 export let tmdbLanguage: ReturnType<typeof signal<string>>;
 export let getExtras: jest.Mock;
+/** What TMDB answered before the showcase opened. */
+export let tmdbAnswers: Map<string, unknown>;
 export let decodeImage: jest.Mock;
 export let recentLoading: ReturnType<typeof signal<boolean>>;
 export let favoritesLoading: ReturnType<typeof signal<boolean>>;
@@ -165,6 +167,7 @@ export function resetHeroSlidesPresenterState(): void {
     tmdbEnabled = signal(false);
     tmdbLanguage = signal('en-US');
     getExtras = jest.fn().mockResolvedValue(null);
+    tmdbAnswers = new Map();
     // Never decoded unless a test says so
     decodeImage = jest.fn(() => new Promise<void>(() => undefined));
     recentLoading = signal(false);
@@ -271,6 +274,7 @@ export function create(
                     keyFor: (item: PortalActivityItem) =>
                         `${tmdbLanguage()}//${item.title}`,
                     getExtras,
+                    answers: tmdbAnswers,
                 },
             },
             {

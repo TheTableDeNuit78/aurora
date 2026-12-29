@@ -1,6 +1,7 @@
 import {
     DestroyRef,
     inject,
+    Injector,
     provideAppInitializer,
     type EnvironmentProviders,
 } from '@angular/core';
@@ -54,24 +55,29 @@ export function provideFirebaseRestoreReload(): EnvironmentProviders {
  * again by the page (`firebase-applied-refresh.ts`), from the app's start to
  * its end. Its code loads only with a bridge that has the channel, none of
  * it in the first load (R-octets-initiaux); the app gone before it loaded,
- * it never listens.
+ * it never listens. Idea 166 starts there too: the backup stopped, said by a
+ * dot and one message (`firebase-stopped-notice.ts`).
  */
 function startFirebaseAppliedRefresh(
     bridge: ElectronBridgeApi | undefined
 ): void {
     if (typeof bridge?.onFirebaseBackupApplied !== 'function') return;
     const store = inject(Store, { optional: true });
-    let stop: (() => void) | null = null;
+    const injector = inject(Injector);
+    const stops: (() => void)[] = [];
     let gone = false;
     inject(DestroyRef).onDestroy(() => {
         gone = true;
-        stop?.();
+        for (const stop of stops) stop();
     });
     void import('./firebase-applied-refresh')
-        .then(({ listenFirebaseApplied }) => {
+        .then(({ listenFirebaseApplied, startFirebaseStopped }) => {
             if (gone) return;
-            stop = listenFirebaseApplied(bridge, (action) =>
-                store?.dispatch(action)
+            stops.push(startFirebaseStopped(bridge, injector));
+            stops.push(
+                listenFirebaseApplied(bridge, (action) =>
+                    store?.dispatch(action)
+                )
             );
         })
         .catch(() => undefined);

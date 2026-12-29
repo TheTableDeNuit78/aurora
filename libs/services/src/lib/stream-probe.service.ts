@@ -58,6 +58,21 @@ export interface StreamProbeAnswer {
     readonly at: number;
 }
 
+/**
+ * What {@link OpenWhenFree} gives back: the stream's answer, or why it was not
+ * opened — a place of its account is `taken`, or the account did not say.
+ */
+export type OpenedWhenFree<T> =
+    { readonly answer: T } | { readonly refused: 'taken' | 'unsaid' };
+
+/**
+ * Runs `open`, which opens a stream for a moment, only while its account has
+ * nothing else open (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
+ */
+export type OpenWhenFree = <T>(
+    open: () => Promise<T>
+) => Promise<OpenedWhenFree<T>>;
+
 /** The server part of an address (never its path: it holds the account). */
 function serverOf(url: string | undefined): string | null {
     if (!url) return null;
@@ -163,18 +178,21 @@ export class StreamProbeService {
      * that requires them answers 401/403 without them, and a source that plays
      * fine must never be reported as dead.
      * @param options `detectEmptyBody` (C72 A) waits for the first byte.
+     * @param whenFree asked before the GET that follows a refused HEAD: it
+     * opens the stream, which takes a place of the account.
      */
     async probe(
         url: string,
         method: 'GET' | 'HEAD' = 'HEAD',
         headers?: StreamProbeHeaders,
-        options?: StreamProbeOptions
+        options?: StreamProbeOptions,
+        whenFree?: OpenWhenFree
     ): Promise<VodSourceProbeResult> {
         if (!this.isAvailable || !url) {
             // Not "offline" — we are simply unable to find out.
             return { status: 'unknown' };
         }
-        return this.askOnce(url, method, headers, options);
+        return this.askOnce(url, method, headers, options, undefined, whenFree);
     }
 
     /**
@@ -202,7 +220,8 @@ export class StreamProbeService {
         method: 'GET' | 'HEAD',
         headers?: StreamProbeHeaders,
         options?: StreamProbeOptions,
-        bridge?: HostedStreamProbeBridge
+        bridge?: HostedStreamProbeBridge,
+        whenFree?: OpenWhenFree
     ): Promise<VodSourceProbeResult> {
         const key = this.cacheKey(url, method, headers, options);
         const cached = this.peek(url, method, headers, options);
@@ -219,7 +238,8 @@ export class StreamProbeService {
             method,
             headers,
             options,
-            bridge
+            bridge,
+            whenFree
         ).finally(() => {
             this.inFlight.delete(key);
         });
@@ -340,11 +360,10 @@ export class StreamProbeService {
         method: 'GET' | 'HEAD',
         headers?: StreamProbeHeaders,
         options?: StreamProbeOptions,
-        bridge?: HostedStreamProbeBridge
+        bridge?: HostedStreamProbeBridge,
+        whenFree?: OpenWhenFree
     ): Promise<VodSourceProbeResult> {
         let result: VodSourceProbeResult;
-        // The method of the request that gave the answer (a HEAD may retry).
-        let answeredBy = method;
         // Without an option, the bridge is asked exactly as before.
         const ask = (asked: 'GET' | 'HEAD') =>
             // C510 B: the phone's probe, asked of its PC.
@@ -353,17 +372,36 @@ export class StreamProbeService {
                 : options?.detectEmptyBody === true
                   ? window.electron.probeStreamUrl(url, asked, headers, options)
                   : window.electron.probeStreamUrl(url, asked, headers);
+        // A GET the provider answered opened the stream (`openedWithin`):
+        // noted before the next one of its account may ask (`whenFree`).
+        const open = async () => {
+            const answer = await ask('GET');
+            if (toProbeStatus(answer.status) === 'ok') this.noteOpened(url);
+            return answer;
+        };
 
         try {
-            let response = await ask(method);
+            let response = await (method === 'GET' ? open() : ask(method));
 
             // Plenty of stream servers reject HEAD outright yet serve the media
             // happily over GET. Reporting those as unavailable would be a
             // confident lie, so retry once with the ranged GET the main process
-            // already supports.
+            // already supports — which opens the film: never on an account
+            // that serves, when the caller asks it (`whenFree`).
             if (method === 'HEAD' && refusesHeadRequests(response.status)) {
-                answeredBy = 'GET';
-                response = await ask('GET');
+                const opened = whenFree
+                    ? await whenFree(open)
+                    : { answer: await open() };
+                if ('refused' in opened) {
+                    this.noteReach(url, 'answered');
+                    return {
+                        status: 'unknown',
+                        ...(opened.refused === 'taken'
+                            ? { placeTaken: true as const }
+                            : {}),
+                    };
+                }
+                response = opened.answer;
             }
 
             result = {
@@ -394,11 +432,6 @@ export class StreamProbeService {
         // 3R-DIAG-SANS-CAUSE-F5: the same facts, for this address alone.
         if (result.unreachable || (result.httpStatus ?? 0) > 0)
             this.noteAnswer(url, result);
-
-        // A GET the provider answered opened the stream (`openedWithin`).
-        if (answeredBy === 'GET' && result.status === 'ok') {
-            this.noteOpened(url);
-        }
 
         // Only cache answers. An 'unknown' is a failure to measure, and
         // caching it would keep a perfectly good source looking unverified

@@ -56,9 +56,6 @@ final class TvShellBridge {
             case "toast":
                 if (first instanceof String) activity.toast((String) first);
                 break;
-            case "openSettings":
-                activity.openSettings();
-                break;
             default:
                 activity.onOrder(order, args);
         }

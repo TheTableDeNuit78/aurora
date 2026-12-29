@@ -132,13 +132,17 @@ describe('EpgGuideNowPlayingComponent, Idée 2', () => {
         expect(text(host.querySelector('.now-playing__left'))).toBe(
             'EPG.GUIDE.LEFT_HOURS_MINUTES {"hours":1,"minutes":"03"}'
         );
-        const body = Array.from(
-            host.querySelector('.now-playing__body')!.children
-        ).map((child) => child.className);
-        expect(body).toEqual([
+        const inside = (selector: string) =>
+            Array.from(host.querySelector(selector)!.children).map(
+                (child) => child.className
+            );
+        expect(inside('.now-playing__body')).toEqual([
             'now-playing__eyebrow',
             'now-playing__title',
             'now-playing__tags',
+            'now-playing__rest',
+        ]);
+        expect(inside('.now-playing__rest')).toEqual([
             'now-playing__desc',
             'now-playing__progress',
         ]);
@@ -254,9 +258,33 @@ describe('EpgGuideNowPlayingComponent, Idée 2', () => {
         expect(logo.getAttribute('alt')).toBe('');
         // The channel name is still the first span (the e2e reads it so).
         expect(text(eyebrow.querySelector(':scope > span'))).toBe('Nova Info');
-        logo.dispatchEvent(new Event('error'));
+        // 5-GUIDE-BANDEAU-LOGO-D-AVANT-F5: another channel, another picture;
+        // the same one kept the last logo beside the new name.
+        fixture.componentRef.setInput(
+            'channelLogo',
+            'https://logos.example.test/orbit.png'
+        );
+        fixture.detectChanges();
+        const next = host.querySelector('.now-playing__logo')!;
+        expect(next).not.toBe(logo);
+        expect(host.querySelectorAll('.now-playing__logo')).toHaveLength(1);
+        const onLine = jest.spyOn(navigator, 'onLine', 'get');
+        const network = (there: boolean) => {
+            onLine.mockReturnValue(there);
+            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+            TestBed.tick();
+            fixture.detectChanges();
+        };
+        network(false);
+        next.dispatchEvent(new Event('error'));
         fixture.detectChanges();
         expect(host.querySelector('.now-playing__logo')).toBeNull();
+        // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7
+        network(true);
+        expect(
+            host.querySelector('.now-playing__logo')?.getAttribute('src')
+        ).toBe('https://logos.example.test/orbit.png');
+        onLine.mockRestore();
         TestBed.resetTestingModule();
         expect(
             render(programme(-20, 63)).host.querySelector('.now-playing__logo')
@@ -344,6 +372,19 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
             expect(sheet.available()).toBe(false);
         } finally {
             globalThis.ResizeObserver = real;
+        }
+    });
+
+    // Idea 57: the guide opens on a programme found in the search; its sheet
+    // came after it, and the dialog took its place.
+    it('is tall from its first drawing, before the observer says it', () => {
+        const styles = jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+            getPropertyValue: () => ' 1',
+        } as unknown as CSSStyleDeclaration);
+        try {
+            expect(playing().sheet.available()).toBe(true);
+        } finally {
+            styles.mockRestore();
         }
     });
 
@@ -465,8 +506,9 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         const { component, host, fixture, sheet } = playing();
         component.setTallSheet(true);
         const seen: unknown[] = [];
+        const ahead = jest.fn();
         sheet
-            .open(picked(-15, 75, { startOver: true }), [])
+            .open(picked(-15, 75, { startOver: true, ahead }), [])
             .subscribe((action) => seen.push(action));
         fixture.detectChanges();
         const buttons = () =>
@@ -480,6 +522,14 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
             'EPG.GUIDE.CLOSE_DETAILS WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE',
         ]);
         expect(buttons()[1].dataset['testid']).toBe('start-over');
+        // Told as the button goes down on it, never on the two others
+        // (5-EMISSION-PASSEE-DEMARRE-F5).
+        const presses = buttons().map((button) => {
+            const press = new MouseEvent('pointerdown', { bubbles: true });
+            button.dispatchEvent(press);
+            return press;
+        });
+        expect(ahead.mock.calls).toEqual([[presses[1]]]);
         buttons()[1].click();
         expect(seen).toEqual(['start-over']);
 
@@ -492,8 +542,9 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         const { component, host, fixture, sheet } = playing();
         component.setTallSheet(true);
         const seen: unknown[] = [];
+        const ahead = jest.fn();
         sheet
-            .open(picked(-180, -120, { primaryAction: 'timeshift' }), [])
+            .open(picked(-180, -120, { primaryAction: 'timeshift', ahead }), [])
             .subscribe((action) => seen.push(action));
         fixture.detectChanges();
         const first = () =>
@@ -506,6 +557,9 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         expect(
             Array.from(host.querySelectorAll('.now-playing__tag')).map(text)
         ).toEqual(['Débat']);
+        const press = new MouseEvent('pointerdown', { bubbles: true });
+        first().dispatchEvent(press);
+        expect(ahead.mock.calls).toEqual([[press]]);
         first().click();
         expect(seen).toEqual(['timeshift']);
 

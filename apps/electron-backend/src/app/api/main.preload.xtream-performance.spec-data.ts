@@ -188,6 +188,7 @@ export const XTREAM_PRELOAD_TARGET_CASES: TargetCase[] = [
             'provider-search-secret',
             ['live'],
             true,
+            true,
         ],
         expectedMetadata: { ...EMPTY_METADATA, playlistId: 'playlist-8' },
         invoke: (api) =>
@@ -195,6 +196,7 @@ export const XTREAM_PRELOAD_TARGET_CASES: TargetCase[] = [
                 'playlist-8',
                 'provider-search-secret',
                 ['live'],
+                true,
                 true
             ),
         method: 'dbSearchContent',

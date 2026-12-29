@@ -16,6 +16,7 @@ import { CastService, type CastServiceDeps } from '../services/cast/cast.service
 import { tvFacingAddress } from '../services/cast/tv-address';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { pcPositionSaved } from '../services/hosted-mirror-signal';
+import { pictureAddress } from '../services/moved-pictures';
 import { UnsafeUrlError, validateRemoteUrl } from './url-safety';
 
 /**
@@ -79,6 +80,7 @@ export const castDeps: CastServiceDeps = {
     // The cable before the Wi-Fi when both are on the TV's network (16:16).
     localAddressFor: (tvHost) => tvFacingAddress(tvHost),
     validateUrl: castValidateUrl,
+    pictureAddress,
     sendToPage: (channel, payload) => {
         const window = App.mainWindow;
         if (!window || window.isDestroyed()) return false;

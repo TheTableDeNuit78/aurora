@@ -49,34 +49,19 @@ describe('xtream portal utilities', () => {
     });
 
     describe('resolveXtreamPortalStatus', () => {
-        const now = new Date('2026-06-14T00:00:00.000Z');
-
         it('accepts active status case-insensitively and treats exp_date 0 as unlimited', () => {
             expect(
-                resolveXtreamPortalStatus(
-                    {
-                        user_info: {
-                            auth: 1,
-                            status: 'active',
-                            exp_date: '0',
-                        },
-                    },
-                    now
-                )
+                resolveXtreamPortalStatus({
+                    user_info: { auth: 1, status: 'active', exp_date: '0' },
+                })
             ).toBe('active');
         });
 
         it('uses auth=1 as active when status is missing', () => {
             expect(
-                resolveXtreamPortalStatus(
-                    {
-                        user_info: {
-                            auth: '1',
-                            exp_date: String(now.getTime() / 1000 + 3600),
-                        },
-                    },
-                    now
-                )
+                resolveXtreamPortalStatus({
+                    user_info: { auth: '1', exp_date: '4102444800' },
+                })
             ).toBe('active');
         });
 
@@ -90,19 +75,22 @@ describe('xtream portal utilities', () => {
             ).toBe('inactive');
         });
 
-        it('marks active accounts with past expiration as expired', () => {
+        // DEFAUT-COMPTE-DIT-EXPIRE-MAIS-ACCEPTE-F6: on a PC with nothing
+        // saved, the app stayed empty for an account its provider accepted.
+        it('believes the provider, not the date: accepted stays active, « Expired » is expired', () => {
+            const status = (user_info: Record<string, string | number>) =>
+                resolveXtreamPortalStatus({ user_info });
+            const past = '1577836800';
+            expect(status({ auth: 1, status: 'Active', exp_date: past })).toBe(
+                'active'
+            );
+            expect(status({ auth: 1, exp_date: past })).toBe('active');
             expect(
-                resolveXtreamPortalStatus(
-                    {
-                        user_info: {
-                            auth: 1,
-                            status: 'Active',
-                            exp_date: String(now.getTime() / 1000 - 3600),
-                        },
-                    },
-                    now
-                )
+                status({ auth: 1, status: 'Expired', exp_date: '4102444800' })
             ).toBe('expired');
+            expect(status({ auth: 0, status: 'Active', exp_date: past })).toBe(
+                'inactive'
+            );
         });
     });
 
@@ -126,9 +114,7 @@ describe('xtream portal utilities', () => {
                     user_info: { exp_date: '' },
                 })
             ).toBeNull();
-            expect(
-                resolveXtreamPortalExpiration({ user_info: {} })
-            ).toBeNull();
+            expect(resolveXtreamPortalExpiration({ user_info: {} })).toBeNull();
             expect(resolveXtreamPortalExpiration(null)).toBeNull();
         });
 

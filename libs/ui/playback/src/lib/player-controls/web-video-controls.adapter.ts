@@ -4,8 +4,10 @@ import {
     DEFAULT_PLAYER_CAPABILITIES,
     DEFAULT_SPEED_PRESETS,
 } from './player-controls-defaults';
+import { readPictureBars } from './picture-enlarged';
 import {
     applyPictureFormat,
+    pictureFormatName,
     pictureRatioOf,
     supportedPictureFormats,
 } from './picture-format';
@@ -18,7 +20,11 @@ import type {
     PlayerSubtitleStyle,
     PlayerTrack,
 } from './player-controls.model';
-import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
+import {
+    DEFAULT_SUBTITLE_STYLE,
+    type SubtitleFrameRate,
+} from './subtitle-style';
+import { LiveChannelPace } from './live-channel-pace';
 import { followPhoneUpright } from './touch-phone';
 import {
     injectSubtitleFallback,
@@ -34,9 +40,11 @@ import {
     canJumpNowhere,
     hasSeekableRange,
     isVideoStalled,
+    jumpInsideLive,
     jumpVideoTowardLive,
     mapVideoStatus,
     normalizeVideoDuration,
+    readLiveHeld,
     readVideoDuration,
     readVideoIsLive,
     readVideoVolume,
@@ -69,6 +77,9 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     setSubtitleDelay?: (seconds: number) => void | Promise<void>;
     /** Runtime gate for the delay UI (e.g. only once a file is loaded). */
     canAdjustSubtitleDelay?: () => boolean;
+    /** Idea 19: undefined unless a loaded file is the subtitle shown. */
+    getSubtitleFrameRate?: () => SubtitleFrameRate | undefined;
+    setSubtitleFrameRate?: (rate: SubtitleFrameRate) => void;
     getSubtitleStyle?: () => PlayerSubtitleStyle;
     setSubtitleStyle?: (style: PlayerSubtitleStyle) => void | Promise<void>;
     getQualityLevels?: () => PlayerTrack[];
@@ -88,8 +99,15 @@ export interface WebVideoTimeline {
     readonly offsetSeconds: number;
     /** The whole film; the element only knows what it was handed. */
     readonly durationSeconds: number;
-    /** Moves the source to an absolute second of the film. */
-    seek(seconds: number): void;
+    /** Where its resume really started, when not the second asked. */
+    readonly resumedSeconds?: number;
+    /**
+     * Moves the source to an absolute second of the film; `pointed`: a place
+     * chosen on the bar, not a step from here (C658 B).
+     */
+    seek(seconds: number, pointed?: boolean): void;
+    /** The source can start nowhere else: its jumps go (C491 A). */
+    readonly jumpsBlocked?: boolean;
     /** A burst of jumps holds the element empty until its last restart (C1). */
     readonly restarting?: boolean;
     /** While restarting: whether that restart plays. */
@@ -114,6 +132,8 @@ export class WebVideoControlsAdapter implements PlayerController {
     private bindingGeneration = 0;
     /** One of `pictureFormats`; a new player starts with the whole picture. */
     private pictureFormat = 'no';
+    /** The last format set or measure asked: an older measure is dropped. */
+    private pictureAsk = 0;
     private readonly pictureFormats = supportedPictureFormats();
     /**
      * 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53: « ne pas
@@ -167,6 +187,7 @@ export class WebVideoControlsAdapter implements PlayerController {
         return {
             ...DEFAULT_PLAYER_CAPABILITIES,
             seek: !isLive,
+            liveBack: isLive && !this.opts.timeline?.(),
             volume: true,
             playbackSpeed: true,
             fullscreen: true,
@@ -220,7 +241,10 @@ export class WebVideoControlsAdapter implements PlayerController {
         // C491 A: a film its server lets jump nowhere would land each jump on
         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
         const jumpsBlocked =
-            canSeek && timeline === null && canJumpNowhere(video);
+            canSeek &&
+            (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
+        const liveHeld =
+            isLive && timeline === null ? readLiveHeld(video) : null;
 
         return {
             // C1, C2: a burst of jumps holds the element empty until its
@@ -241,11 +265,16 @@ export class WebVideoControlsAdapter implements PlayerController {
             isLive,
             canSeek,
             ...(jumpsBlocked ? { jumpsBlocked } : {}),
+            ...(timeline?.resumedSeconds === undefined
+                ? {}
+                : { resumedSeconds: timeline.resumedSeconds }),
+            ...(liveHeld ? { liveHeld } : {}),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
             subtitlesEnabled: subtitleTracks.some((track) => track.selected),
             subtitleDelaySeconds: this.opts.getSubtitleDelay?.() ?? 0,
+            subtitleFrameRate: this.opts.getSubtitleFrameRate?.(),
             subtitleStyle:
                 this.opts.getSubtitleStyle?.() ?? DEFAULT_SUBTITLE_STYLE,
             filmSubtitles: this.opts.getFilmSubtitles?.() ?? null,
@@ -254,7 +283,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             qualityAutoEnabled: this.opts.isAutoQualityEnabled?.() ?? true,
             playbackSpeed: video?.playbackRate ?? 1,
             speedPresets: DEFAULT_SPEED_PRESETS,
-            aspectRatio: this.pictureFormat,
+            aspectRatio: pictureFormatName(this.pictureFormat),
             aspectPresets: this.pictureFormats,
             ...(pictureRatio ? { pictureRatio } : {}),
             pictureInPictureActive: pictureInPicture.active,
@@ -278,7 +307,7 @@ export class WebVideoControlsAdapter implements PlayerController {
         seekTo: (seconds) => {
             const timeline = this.opts.timeline?.() ?? null;
             if (timeline) {
-                if (Number.isFinite(seconds)) timeline.seek(seconds);
+                if (Number.isFinite(seconds)) timeline.seek(seconds, true);
                 return;
             }
             applyVideoCurrentTime(this.video, seconds, () =>
@@ -295,6 +324,15 @@ export class WebVideoControlsAdapter implements PlayerController {
                             delta
                     );
                 }
+                return;
+            }
+            if (
+                Number.isFinite(delta) &&
+                readVideoIsLive(this.video, this.opts)
+            ) {
+                jumpInsideLive(this.video, delta);
+                // The place is read at once: the delay follows it.
+                this.refresh();
                 return;
             }
             applyVideoCurrentTime(
@@ -334,6 +372,10 @@ export class WebVideoControlsAdapter implements PlayerController {
             applyTrackSelection(this.opts.setSubtitleDelay, seconds, () =>
                 this.refresh()
             ),
+        setSubtitleFrameRate: (rate) => {
+            this.opts.setSubtitleFrameRate?.(rate);
+            this.refresh();
+        },
         setSubtitleStyle: (style) =>
             applyTrackSelection(this.opts.setSubtitleStyle, style, () =>
                 this.refresh()
@@ -344,15 +386,24 @@ export class WebVideoControlsAdapter implements PlayerController {
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
         setAspectRatio: (value) => {
+            const name = pictureFormatName(value);
             if (
                 !this.video ||
-                !this.pictureFormats.some((format) => format.value === value)
+                !this.pictureFormats.some((format) => format.value === name)
             ) {
                 return;
             }
+            this.pictureAsk += 1;
             this.pictureFormat = value;
             this.drawPicture(this.video);
             this.refresh();
+        },
+        measurePictureBars: async () => {
+            const ask = (this.pictureAsk += 1);
+            const bars = this.video
+                ? await readPictureBars(this.video)
+                : 'keep';
+            return ask === this.pictureAsk ? bars : 'keep';
         },
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
         goToLive: (behindSeconds) => {
@@ -369,8 +420,10 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.video = video;
         this.opts = opts;
 
-        const onEvent = () => {
+        const pace = new LiveChannelPace(video, opts);
+        const onEvent = (event?: Event) => {
             if (this.video === video && this.bindingGeneration === generation) {
+                pace.follow(event);
                 this.drawPicture(video);
                 this.refresh();
             }
@@ -411,6 +464,7 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.detachFn?.();
         this.detachFn = null;
         this.pictureFormat = 'no';
+        this.pictureAsk += 1;
         if (previousVideo) {
             applyPictureFormat(previousVideo, 'no');
         }

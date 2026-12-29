@@ -75,6 +75,11 @@ describe('VodMoreMenuComponent — the old list’s look', () => {
         expect(item).toContain('border-radius: 9px;');
         expect(item).toContain('font-size: 13px;');
         expect(item).toContain('line-height: 1.5;');
+        // The mobile app, 3.31: 48 px under a finger, and there only.
+        expect(item).not.toContain('min-height');
+        expect(css).toContain(
+            '@media (hover: none) and (pointer: coarse) { .more-menu__item { min-height: 48px; } }'
+        );
         expect(rule('.more-menu__item:hover:not(:disabled)')).toBe(
             'background: var(--app-card-hover-bg, #24242e); outline: none;'
         );

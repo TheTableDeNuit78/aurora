@@ -153,6 +153,21 @@
                     }
                 </div>
             </div>
+            @if (app.pageBefore) {
+                <button
+                    type="button"
+                    class="sync-block__line sync-block__action"
+                    (click)="tell('pageBefore')"
+                    data-test-id="phone-page-before"
+                >
+                    <span class="sync-block__body">
+                        {{ 'SETTINGS.PHONE_APP.PAGE_BEFORE' | translate }}
+                        <span class="sync-block__sub">{{
+                            'SETTINGS.PHONE_APP.PAGE_BEFORE_HINT' | translate
+                        }}</span>
+                    </span>
+                </button>
+            }
             <button
                 type="button"
                 class="sync-block__line sync-block__action"

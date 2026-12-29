@@ -2,6 +2,7 @@ package fr.aurora.telephone.server;
 
 import android.content.Context;
 import android.content.res.AssetManager;
+import android.os.Build;
 import android.util.Log;
 
 import fr.aurora.telephone.ShellApp;
@@ -49,8 +50,8 @@ public final class TvShellServer extends NanoHTTPD {
         this.port = port;
         this.key = key;
         this.assets = context.getApplicationContext().getAssets();
-        this.site = new ShellSite(pages.over(this::readAsset), "/api");
-        this.backend = new WebBackend(new AndroidHttpFetcher(), "/api");
+        this.site = new ShellSite(pages.over(this::readAsset), "/api", Build.VERSION.SDK_INT);
+        this.backend = new WebBackend(new AndroidHttpFetcher(context), "/api");
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
             public void exec(ClientHandler handler) {

@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test';
 import {
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
+    AURORA_ELSEWHERE_SEEN_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     HOSTED_SERVER_PORT,
+    type AuroraOthersSeenAgo,
 } from '@iptvnator/shared/interfaces';
 import { HOSTED_SERVER_PORT_LOCK } from './e2e-locks';
 import {
@@ -16,6 +18,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import { reloadFromMainProcess } from './renderer-reload.support';
 import { enterAccount } from './support/open-active-account';
 import {
     configureLiveFormat,
@@ -87,7 +90,7 @@ test('@compte-plein @electron the place Hugo’s phone just let go is his: no «
         const { instanceId } = await (
             await fetch(origin + '/api/v1/instance')
         ).json();
-        const tell = (urls: string[]) =>
+        const tell = (urls: string[], seen?: AuroraOthersSeenAgo[]) =>
             fetch(origin + '/api/v1/aurora/playing', {
                 method: 'PUT',
                 headers: {
@@ -95,7 +98,7 @@ test('@compte-plein @electron the place Hugo’s phone just let go is his: no «
                     'x-iptvnator-instance-id': instanceId,
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ device: 'phone-e2e', urls }),
+                body: JSON.stringify({ device: 'phone-e2e', urls, seen }),
             });
 
         const sheet = page.locator('[data-test-id="account-full-sheet"]');
@@ -217,6 +220,50 @@ test('@compte-plein @electron the place Hugo’s phone just let go is his: no «
             )
             .toBe(1);
         expect(await pcFor('pc')).toEqual([]);
+
+        // DEFAUT-PARENT-COUPE-SIX-MINUTES (24 Dec 2026): whom one of them saw
+        // on an account this evening, the other knows too, or its next start
+        // could cut them. The phone's:
+        const seenFor = async (except: string) => {
+            const answer = await fetch(
+                `${origin}/api/v1/aurora/playing?except=${except}`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${code}`,
+                        'x-iptvnator-instance-id': instanceId,
+                    },
+                }
+            );
+            const { othersSeen = [] } = (await answer.json()) as {
+                othersSeen?: AuroraOthersSeenAgo[];
+            };
+            return othersSeen.map(({ username }) => username).sort();
+        };
+        await tell([], [{ username: 'by-the-phone', agoMs: 60_000 }]);
+        await expect
+            .poll(() => inPage(page, AURORA_ELSEWHERE_SEEN_GLOBAL), {
+                message: 'whom the phone saw never reached the page',
+                timeout: 10_000,
+            })
+            .toBe(1);
+        // The PC's, known again when Aurora opens again the same evening. The
+        // main process reloads the page: page.reload() finds no file there.
+        await page.evaluate(
+            (at) =>
+                localStorage.setItem(
+                    'aurora-others-seen',
+                    JSON.stringify({ 'by-the-pc': at })
+                ),
+            Date.now() - 60_000
+        );
+        await reloadFromMainProcess(app);
+        await expect
+            .poll(() => seenFor('phone-e2e'), {
+                message: 'whom the PC saw never reached its server',
+                timeout: 20_000,
+            })
+            .toEqual(expect.arrayContaining(['by-the-pc', 'by-the-phone']));
+        expect(await seenFor('pc')).toEqual(['by-the-phone']);
     } finally {
         await closeElectronApp(app);
     }

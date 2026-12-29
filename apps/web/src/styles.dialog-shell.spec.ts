@@ -35,7 +35,9 @@ const SHELL = compiled(
 /** Material's own sheets, as its library carries them. */
 const LIBRARY = resolve(ROOT, 'node_modules/@angular/material/fesm2022');
 const MATERIAL = readdirSync(LIBRARY)
-    .filter((name) => /^_?(?:menu|select|snack-bar)\b.*\.mjs$/.test(name))
+    .filter((name) =>
+        /^_?(?:menu|select|snack-bar|tooltip)\b.*\.mjs$/.test(name)
+    )
     .map((name) => readFileSync(resolve(LIBRARY, name), 'utf8'))
     .join('');
 
@@ -233,9 +235,14 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
     });
 
     // Material keeps a closed menu 125ms and a closed list 100ms, for a fade
-    // under a veil that takes the next click.
-    it('takes a closed menu or list away at once, as a closed dialog', () => {
-        for (const [leaving, exit] of [
+    // under a veil that takes the next click; a closed toast 75ms, which the
+    // next one waits out before it shows (5-MESSAGES-FERMENT-D-UN-COUP-F8).
+    it('takes a closed menu, list or toast away at once, as a closed dialog', () => {
+        for (const [
+            leaving,
+            exit,
+            ours = 'animation-duration: 0s; animation-delay: 0s;',
+        ] of [
             [
                 '.mat-mdc-menu-panel.mat-menu-panel-exit-animation',
                 '_mat-menu-exit 100ms 25ms linear forwards',
@@ -244,14 +251,29 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
                 '.mat-select-panel-animations-enabled.mat-select-panel-exit',
                 '_mat-select-exit 100ms linear forwards',
             ],
+            [
+                '.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit',
+                '_mat-snack-bar-exit 75ms cubic-bezier(0.4, 0, 1, 1) forwards',
+                // At 0s, a still page never tells its end: 200ms.
+                'animation-duration: 1ms; visibility: hidden;',
+            ],
         ]) {
             // Renamed by the library, our rule would no longer do anything;
             // without its `forwards`, the panel would show again.
             expect(MATERIAL).toContain(`${leaving} {\\n  animation: ${exit};`);
             expect(declarations(GLOBAL, `.cdk-overlay-pane ${leaving}`)).toBe(
-                'animation-duration: 0s; animation-delay: 0s;'
+                ours
             );
         }
+        // A closed tooltip, 75ms: hidden at once instead, its animation left
+        // as it is, whose end alone has Material take the tooltip away
+        // (5-BULLES-FERMENT-D-UN-COUP-F4).
+        expect(MATERIAL).toContain(
+            '.mat-mdc-tooltip-hide {\\n  animation: mat-mdc-tooltip-hide 75ms cubic-bezier(0.4, 0, 1, 1) forwards;'
+        );
+        expect(
+            declarations(GLOBAL, '.cdk-overlay-pane .mat-mdc-tooltip-hide')
+        ).toBe('visibility: hidden;');
     });
 
     it("draws the shell's head, cross, body and footer from the tokens", () => {
@@ -304,6 +326,35 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
         expect(declarations(SHELL, '.app-dialog__footer')).toContain(
             'border-top: var(--app-dialog-footer-edge, 1px solid var(--app-widget-header-border));'
         );
+    });
+
+    // The mobile app, 3.31: a 24px cross in Aurora, 48px under the finger.
+    it('answers a finger over 48px on its cross, a mouse on its drawing', () => {
+        const CLOSE = '.app-dialog__header ~ .app-dialog__close';
+        const touch = `@media (hover: none) and (pointer: coarse) { ${CLOSE} { --mat-icon-button-touch-target-display: block; } }`;
+        expect(SHELL).toContain(touch);
+        expect(declarations(SHELL.replace(touch, ''), CLOSE)).toContain(
+            '--mat-icon-button-touch-target-display: none;'
+        );
+    });
+
+    it('gives a row of any menu or list 48px under a finger, 36px under a mouse', () => {
+        // Each row by its name: the theme's sheet holds the menus' too.
+        for (const [sheet, row] of [
+            [GLOBAL, '.mat-mdc-menu-panel .mat-mdc-menu-item'],
+            [THEME, '.mat-mdc-select-panel .mat-mdc-option'],
+        ]) {
+            const [touch, selector] =
+                [
+                    ...sheet.matchAll(
+                        /@media \(hover: none\) and \(pointer: coarse\) \{ ([^{}]*) \{ min-height: 48px; \} \}/g
+                    ),
+                ].find(([, name]) => name.endsWith(row)) ?? [];
+            expect(selector).toBeDefined();
+            expect(
+                declarations(sheet.replace(touch ?? '', ''), selector ?? '')
+            ).toContain('min-height: 36px;');
+        }
     });
 
     // The sheet was 16.40 kB for the 15 the build accepts (19 Dec 2026): a

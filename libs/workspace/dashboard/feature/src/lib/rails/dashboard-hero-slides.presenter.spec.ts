@@ -8,6 +8,11 @@ import {
     HIDDEN_TITLES_STORAGE_KEY,
     XtreamHiddenTitlesService,
 } from '@iptvnator/portal/xtream/data-access';
+import {
+    tellTmdbTitleChoice,
+    tmdbMatchTitleKey,
+    type TmdbMatchChoice,
+} from '@iptvnator/services';
 import type { DashboardHeroTmdbExtras } from './dashboard-hero-tmdb.service';
 import {
     dashboardHeroActionsFor,
@@ -46,6 +51,7 @@ import {
     toggleXtreamFavorite,
     watchedMovie,
 } from './dashboard-hero-slides.presenter.spec-helpers';
+import { cutThenBack } from './dashboard-rail.spec-helpers';
 
 // The titles, the fakes and `create` are shared with
 // dashboard-hero-slides.presenter.films.spec.ts (a page's own titles).
@@ -644,6 +650,21 @@ describe('DashboardHeroSlidesPresenter', () => {
         expect(beta(presenter).backdropUrl).toBe(
             'https://provider/titled-wide.jpg'
         );
+
+        // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: a title he put right on
+        // its sheet, with no such image: TMDB's, never the row's, which is
+        // the first match's.
+        const choose = (choice: TmdbMatchChoice | null) => {
+            const key = tmdbMatchTitleKey('movie', series.title) as string;
+            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+            else localStorage.removeItem(key);
+            const { title } = series;
+            tellTmdbTitleChoice({ mediaType: 'movie', title, choice });
+        };
+        choose({ mode: 'manual', tmdbId: 2, title: 'Another' });
+        expect(beta(presenter).backdropUrl).toBe('https://tmdb/titled.jpg');
+        choose(null);
+
         presenter.markImageFailed('https://provider/titled-wide.jpg');
         expect(beta(presenter).backdropUrl).toBe('https://tmdb/titled.jpg');
         presenter.markImageFailed('https://tmdb/titled.jpg');
@@ -685,6 +706,14 @@ describe('DashboardHeroSlidesPresenter', () => {
                 .slides()
                 .some((slide) => slide.title === 'Synthetic Series Beta')
         ).toBe(false);
+
+        // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: a cut broke it; the
+        // network back, it is asked for once more, and shown.
+        decodeImage.mockResolvedValue(undefined);
+        cutThenBack();
+        await Promise.resolve();
+        expect(decodeImage).toHaveBeenCalledTimes(2);
+        expect(beta(presenter).backdropUrl).toBe('https://tmdb/missing.jpg');
     });
 
     it('loads the extras again when the TMDB language changes', async () => {

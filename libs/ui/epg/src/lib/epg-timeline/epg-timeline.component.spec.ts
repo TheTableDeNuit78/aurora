@@ -1,9 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, NEVER, of } from 'rxjs';
+import { EpgTimelineTrackComponent } from './epg-timeline-track.component';
 import { EpgTimelineComponent } from './epg-timeline.component';
 import { TimelineBlock } from './epg-timeline.utils';
 import { TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN } from './epg-timeline.utils';
@@ -188,9 +190,12 @@ describe('EpgTimelineComponent', () => {
         expect(component.canCatchUp(past as TimelineBlock)).toBe(false);
     });
 
-    it('emits a timeshift activation when a catch-up block is clicked', () => {
+    it('emits a timeshift activation when a catch-up block is clicked, told before as the button goes down on it', () => {
+        const earlier = programAt(-180, 60, 'Earlier');
         setInputs({
-            programs: [programAt(-180, 60, 'Earlier')],
+            programs: [earlier],
+            // Drawn: just after midnight, it is on the day before.
+            selectedDate: localDateKey(earlier.start),
             archivePlaybackAvailable: true,
             archiveDownloadAvailable: true,
             archiveDays: 7,
@@ -202,17 +207,42 @@ describe('EpgTimelineComponent', () => {
 
         component.onBlockClick(past as TimelineBlock);
         expect(events).toEqual(['timeshift']);
+
+        // 5-EMISSION-PASSEE-DEMARRE-F5: what the click plays, asked before.
+        fixture.detectChanges();
+        const track: EpgTimelineTrackComponent = fixture.debugElement.query(
+            By.directive(EpgTimelineTrackComponent)
+        ).componentInstance;
+        const told: unknown[] = [];
+        component.programPressed.subscribe((press) => told.push(press));
+        const press = {
+            event: new MouseEvent('pointerdown') as PointerEvent,
+            block: past as TimelineBlock,
+        };
+        track.blockPress.emit(press);
+        expect(told).toEqual([{ event: press.event, program: earlier }]);
+        setInputs({ archivePlaybackAvailable: false });
+        track.blockPress.emit(press);
+        expect(told).toHaveLength(1);
     });
 
-    it('emits returnToLive when the on-now block is clicked', () => {
-        setInputs({ programs: [programAt(-30, 60, 'Live')] });
+    it('emits returnToLive when the on-now block, or its button, is clicked', () => {
+        setInputs({
+            programs: [programAt(-30, 60, 'Live')],
+            isLivePlayback: false,
+        });
         const now = component.blocks().find((b) => b.when === 'now');
         expect(now).toBeDefined();
-        let returned = false;
-        component.returnToLive.subscribe(() => (returned = true));
+        let returned = 0;
+        component.returnToLive.subscribe(() => returned++);
 
         component.onBlockClick(now as TimelineBlock);
-        expect(returned).toBe(true);
+        expect(returned).toBe(1);
+
+        // Direct asks for the channel as the button goes down on it.
+        fixture.detectChanges();
+        fixture.nativeElement.querySelector('[data-return-to-live]').click();
+        expect(returned).toBe(2);
     });
 
     it.each(['copy-catchup-url', 'download-catchup'])(
@@ -363,30 +393,34 @@ describe('EpgTimelineComponent', () => {
         expect(component.scale()).toBe(3.4);
     });
 
+    /** Turned over the ribbon, as the mouse does. */
     function wheel(init: WheelEventInit): WheelEvent {
-        return new WheelEvent('wheel', { cancelable: true, ...init });
+        const event = new WheelEvent('wheel', { cancelable: true, ...init });
+        fixture.nativeElement
+            .querySelector('.epg-timeline__ribbon')
+            .dispatchEvent(event);
+        return event;
     }
 
     it('zooms the ribbon with Ctrl/⌘ + wheel and blocks page zoom', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
+        fixture.detectChanges();
         const before = component.scale();
 
         const zoomIn = wheel({ deltaY: -100, ctrlKey: true });
-        component.onRibbonWheel(zoomIn);
         expect(zoomIn.defaultPrevented).toBe(true);
         expect(component.scale()).toBeGreaterThan(before);
 
-        const zoomOut = wheel({ deltaY: 300, metaKey: true });
-        component.onRibbonWheel(zoomOut);
+        wheel({ deltaY: 300, metaKey: true });
         expect(component.scale()).toBeLessThan(before);
         expect(component.scale()).toBeGreaterThanOrEqual(TIMELINE_ZOOM_MIN);
     });
 
     it('leaves a plain wheel to native scrolling', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
+        fixture.detectChanges();
         const before = component.scale();
         const plain = wheel({ deltaY: -100 });
-        component.onRibbonWheel(plain);
         expect(plain.defaultPrevented).toBe(false);
         expect(component.scale()).toBe(before);
     });

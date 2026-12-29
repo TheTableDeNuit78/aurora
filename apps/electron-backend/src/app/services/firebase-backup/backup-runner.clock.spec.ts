@@ -87,10 +87,9 @@ describe('FirebaseBackupRunner and the clock (3R-FIREBASE-HORLOGE)', () => {
                     .sort((a, b) => a.seq - b.seq)
                     .slice(0, limit),
             readItem: () => ({ seconds: 60, duration: 6000 }),
-            clearMark: (mark) => {
-                const here = marks.get(mark.key);
-                if (here === undefined || here.seq !== mark.seq) return false;
-                return marks.delete(mark.key);
+            clearMarks: (sent) => {
+                for (const { key, seq } of sent)
+                    if (marks.get(key)?.seq === seq) marks.delete(key);
             },
             localAccountIds: () => [ACCOUNT_ID],
             apply,

@@ -4,7 +4,7 @@ import {
     provideEnvironmentInitializer,
 } from '@angular/core';
 import { MatIconRegistry } from '@angular/material/icon';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { DomSanitizer } from '@angular/platform-browser';
 import { LUCIDE_ICON_BODIES } from './lucide-icon-bodies';
 import {
     FILLED_MATERIAL_ICONS,
@@ -48,38 +48,6 @@ export function auroraIconSvg(materialName: string): string | null {
         'stroke-linecap="round" stroke-linejoin="round">' +
         `${LUCIDE_ICON_BODIES[lucide]}</svg>`
     );
-}
-
-const INLINE_ICONS = new Map<string, SafeHtml>();
-
-/**
- * The drawing `<mat-icon svgIcon>` gives a Material name, as HTML for an
- * `[innerHTML]` binding: for a place that draws many icons at once without a
- * MatIcon each — grid-list's cards (R1, 18 Nov 2026: a MatIcon per card cost
- * 260 DOM mutations before the first page of Films), which drew them with the
- * Material Icons font until C99 A took it out. The `<svg>` carries what
- * `MatIconRegistry` sets on the ones it clones (the whole box, never
- * focusable), so it sits in a `.mat-icon` span as in a `<mat-icon>`. One
- * value per name, kept: Angular sees the same value and leaves the DOM alone.
- * Null for a name the registry does not know.
- */
-export function auroraIconHtml(
-    sanitizer: DomSanitizer,
-    materialName: string
-): SafeHtml | null {
-    const kept = INLINE_ICONS.get(materialName);
-    if (kept) return kept;
-    const svg = auroraIconSvg(materialName);
-    if (!svg) return null;
-    const html = sanitizer.bypassSecurityTrustHtml(
-        svg.replace(
-            '<svg ',
-            '<svg fit="" height="100%" width="100%" ' +
-                'preserveAspectRatio="xMidYMid meet" focusable="false" '
-        )
-    );
-    INLINE_ICONS.set(materialName, html);
-    return html;
 }
 
 /**

@@ -114,7 +114,11 @@ const film: CastItem = {
     title: 'Stardust',
     poster: 'http://provider.example/stardust.jpg',
     startSeconds: 600.6,
-    contentInfo: { playlistId: 'pl-1', contentXtreamId: 42, contentType: 'vod' },
+    contentInfo: {
+        playlistId: 'pl-1',
+        contentXtreamId: 42,
+        contentType: 'vod',
+    },
 };
 
 function episode(n: number, startSeconds = 0): CastItem {
@@ -257,7 +261,9 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
         const states = t.statuses.map((status) => status.state);
         expect(states[0]).toBe('connecting');
         expect(states.indexOf('loading')).toBeGreaterThan(0);
-        expect(states.indexOf('loading')).toBeLessThan(states.indexOf('playing'));
+        expect(states.indexOf('loading')).toBeLessThan(
+            states.indexOf('playing')
+        );
         expect(t.last()).toMatchObject({
             deviceName: 'TV Chambre',
             title: 'Stardust',
@@ -305,6 +311,11 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
         await until(() => t.last().state === 'paused', 'paused');
         await t.polls(1);
         expect(t.last().positionSeconds).toBe(670);
+        // Said again at each question, unchanged too: a page opened again
+        // gets the TV's bar back from it alone (tv-bar-watch.ts).
+        const said = t.statuses.length;
+        await until(() => t.statuses.length >= said + 2, 'paused, again');
+        expect(t.statuses[said + 1]).toEqual(t.statuses[said]);
 
         t.tv.state = 'TRANSITIONING';
         await until(() => t.last().state === 'buffering', 'buffering');
@@ -423,7 +434,10 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
             { label: 'S1 E2', start: 200 },
         ]);
         expect(t.tv.loads[1].url).toBe('http://pc/relay/t2?start=200');
-        expect(t.tv.loads[1].meta).toMatchObject({ subtitle: 'S1 E2', durationSeconds: 1300 });
+        expect(t.tv.loads[1].meta).toMatchObject({
+            subtitle: 'S1 E2',
+            durationSeconds: 1300,
+        });
 
         // STOPPED again while the TV opens E2: not an end.
         await t.polls(3);
@@ -433,11 +447,20 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
         t.tv.state = 'PLAYING';
         t.tv.at = 1200;
         await until(() => t.last().positionSeconds === 1400, 'E2 at 1400');
-        expect(t.last().queue?.[0]).toMatchObject({ label: 'S1 E1', seen: true, progress: 1 });
+        expect(t.last().queue?.[0]).toMatchObject({
+            label: 'S1 E1',
+            seen: true,
+            progress: 1,
+        });
         t.tv.state = 'STOPPED';
         t.tv.at = 0;
-        await until(() => t.last().state === 'stopped', 'stopped after the last one');
-        expect(t.finals().map((entry) => [entry.label, entry.position])).toEqual([
+        await until(
+            () => t.last().state === 'stopped',
+            'stopped after the last one'
+        );
+        expect(
+            t.finals().map((entry) => [entry.label, entry.position])
+        ).toEqual([
             ['S1 E1', 1500],
             ['S1 E2', 1500],
         ]);
@@ -457,7 +480,10 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
         const before = t.control.position.mock.calls.length;
         t.tv.at = 300;
         t.tv.holdPosition = late.promise;
-        await until(() => t.control.position.mock.calls.length > before, 'a question held');
+        await until(
+            () => t.control.position.mock.calls.length > before,
+            'a question held'
+        );
         t.tv.holdPosition = null;
         t.tv.state = 'TRANSITIONING';
 
@@ -467,12 +493,18 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
             url: 'http://pc/relay/t2?start=1200',
             meta: expect.objectContaining({ durationSeconds: 4800 }),
         });
-        expect(t.last()).toMatchObject({ state: 'loading', positionSeconds: 1200 });
+        expect(t.last()).toMatchObject({
+            state: 'loading',
+            positionSeconds: 1200,
+        });
 
         late.resolve();
         await t.polls(3);
         // Not 1500 (the new start plus the old clock), and not « playing ».
-        expect(t.last()).toMatchObject({ state: 'loading', positionSeconds: 1200 });
+        expect(t.last()).toMatchObject({
+            state: 'loading',
+            positionSeconds: 1200,
+        });
 
         t.tv.state = 'PLAYING';
         t.tv.at = 4;
@@ -544,20 +576,31 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
         expect(t.opened[1]).toEqual({ label: 'S1 E3', start: 90 });
         expect(t.last().index).toBe(2);
         const queue = t.last().queue ?? [];
-        expect(queue.map((entry) => entry.label)).toEqual(['S1 E1', 'S1 E2', 'S1 E3']);
+        expect(queue.map((entry) => entry.label)).toEqual([
+            'S1 E1',
+            'S1 E2',
+            'S1 E3',
+        ]);
         expect(queue[0].seen).toBe(false);
         expect(queue[0].progress).toBeCloseTo(400 / 1500, 6);
         expect(queue[1].progress).toBeNull();
 
         t.tv.state = 'PLAYING';
         t.tv.at = 10;
-        await until(() => t.last().state === 'playing' && t.last().positionSeconds === 100, 'E3 at 100');
+        await until(
+            () =>
+                t.last().state === 'playing' &&
+                t.last().positionSeconds === 100,
+            'E3 at 100'
+        );
         t.tv.state = 'STOPPED';
         t.tv.at = 0;
         await t.session.playEpisode(0);
         // E1 again: where it was left in this session.
         expect(t.opened[2]).toEqual({ label: 'S1 E1', start: 400 });
-        expect(t.finals().map((entry) => [entry.label, entry.position])).toEqual([
+        expect(
+            t.finals().map((entry) => [entry.label, entry.position])
+        ).toEqual([
             ['S1 E1', 400],
             ['S1 E3', 100],
         ]);
@@ -631,7 +674,10 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
         t.tv.state = 'TRANSITIONING';
         await t.session.seekTo(1200);
         await t.polls(2);
-        expect(t.last()).toMatchObject({ state: 'loading', positionSeconds: 1200 });
+        expect(t.last()).toMatchObject({
+            state: 'loading',
+            positionSeconds: 1200,
+        });
 
         await t.session.stop();
         expect(t.finals()).toEqual([
@@ -644,11 +690,13 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
     it('stop while the TV is told to play: once that ends, it is told to stop again — nothing saved, never played', async () => {
         const t = setup({ streamSeconds: 6000 });
         const gate = deferred<void>();
-        t.control.load.mockImplementationOnce(async (url: string, meta: DlnaMeta) => {
-            t.tv.log.push('load');
-            await gate.promise;
-            t.tv.loads.push({ url, meta });
-        });
+        t.control.load.mockImplementationOnce(
+            async (url: string, meta: DlnaMeta) => {
+                t.tv.log.push('load');
+                await gate.promise;
+                t.tv.loads.push({ url, meta });
+            }
+        );
         const started = t.session.start([film]);
         await until(() => t.tv.log.includes('load'), 'the load sent');
 
@@ -699,9 +747,14 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
             if (fault === 'relay') broken.relay.fails = true;
             else broken.tv.loadFails = true;
             await broken.session.start([film]);
-            expect(broken.last()).toMatchObject({ state: 'error', error: 'load-failed' });
+            expect(broken.last()).toMatchObject({
+                state: 'error',
+                error: 'load-failed',
+            });
             expect(broken.relay.closed).toBe(1);
-            expect(broken.control.load).toHaveBeenCalledTimes(fault === 'relay' ? 0 : 1);
+            expect(broken.control.load).toHaveBeenCalledTimes(
+                fault === 'relay' ? 0 : 1
+            );
             await sleep(30);
             expect(broken.asked()).toBe(0);
         }
@@ -713,7 +766,10 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
         await until(() => t.last().state === 'playing', 'playing');
         t.relay.fails = true;
         await t.session.seekTo(1200);
-        expect(t.last()).toMatchObject({ state: 'error', error: 'load-failed' });
+        expect(t.last()).toMatchObject({
+            state: 'error',
+            error: 'load-failed',
+        });
         expect(t.relay.closed).toBe(1);
         const asked = t.asked();
         await sleep(30);
@@ -744,7 +800,11 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
     it('an empty run cannot start: « load-failed », nothing sent to the TV', async () => {
         const t = setup();
         await t.session.start([]);
-        expect(t.last()).toMatchObject({ state: 'error', error: 'load-failed', count: 0 });
+        expect(t.last()).toMatchObject({
+            state: 'error',
+            error: 'load-failed',
+            count: 0,
+        });
         expect(t.opened).toEqual([]);
         expect(t.control.load).not.toHaveBeenCalled();
         await sleep(20);

@@ -11,10 +11,11 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- 16:9 on a phone held upright (412 points wide); the picture keeps its own shape inside. -->
+        <!-- Lying, the picture alone on the whole screen: DecoderTestActivity.arrange(). -->
         <FrameLayout
+            android:id="@+id/decodertest_frame"
             android:layout_width="match_parent"
-            android:layout_height="232dp"
+            android:layout_height="@dimen/decodertest_frame"
             android:background="@android:color/black">
 
             <SurfaceView
@@ -25,8 +26,9 @@
         </FrameLayout>
 
         <LinearLayout
+            android:id="@+id/decodertest_buttons"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/decodertest_buttons"
             android:orientation="horizontal"
             android:paddingHorizontal="12dp"
             android:paddingTop="8dp">
@@ -85,6 +87,7 @@
     </LinearLayout>
 
     <ScrollView
+        android:id="@+id/decodertest_text"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">

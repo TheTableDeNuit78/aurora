@@ -1,15 +1,30 @@
 import {
     computed,
     effect,
+    inject,
     signal,
     untracked,
     type Signal,
 } from '@angular/core';
 import type { ActivatedRoute, Router } from '@angular/router';
-import { queryParamSignal } from '@iptvnator/portal/shared/util';
+import {
+    pcLibraryTitles,
+    queryParamSignal,
+} from '@iptvnator/portal/shared/util';
+import { PcLibraryService } from '@iptvnator/services/pc-library';
 
-/** The page's two tabs (C205 b): « En cours » and « Sur le disque ». */
-export type DownloadsTab = 'active' | 'disk';
+/**
+ * The page's tabs: « En cours » and « Sur le disque » (C205 b), then « Mes
+ * fichiers », the films that were on his disks before Aurora.
+ */
+export type DownloadsTab = 'active' | 'disk' | 'files';
+
+export interface DownloadsTabButton {
+    readonly tab: DownloadsTab;
+    readonly labelKey: string;
+    /** `null`: not read yet, and no disk is woken up to know it. */
+    readonly count: number | null;
+}
 
 /** How many items each tab lists, as the read lists say. */
 export interface DownloadsTabContents {
@@ -29,15 +44,15 @@ export interface DownloadsTabContents {
  * something: « En cours » while something is running or needs a look, else
  * « Sur le disque » — then it never moves by itself as downloads finish.
  *
+ * On its phone, which downloads nothing by itself, « Mes fichiers » is alone.
+ *
  * Its signals and effects need an injection context: build it in a field.
  */
 export class DownloadsTabs {
     private readonly viewParam: Signal<DownloadsTab | null>;
     private readonly firstTab = signal<DownloadsTab | null>(null);
     readonly tab: Signal<DownloadsTab>;
-    readonly diskTab: Signal<boolean>;
-    /** « En cours (N) »: its downloads. */
-    readonly activeCount: Signal<number>;
+    readonly buttons: Signal<readonly DownloadsTabButton[]>;
     /** What « En cours » can list: the files on the disk are in their tab. */
     readonly hasActive: Signal<boolean>;
 
@@ -45,13 +60,16 @@ export class DownloadsTabs {
         private readonly route: ActivatedRoute,
         private readonly router: Router,
         contents: () => DownloadsTabContents,
-        loaded: () => boolean
+        loaded: () => boolean,
+        /** Whether this Aurora downloads: its phone does not. */
+        downloads: () => boolean
     ) {
+        const library = inject(PcLibraryService);
         this.viewParam = queryParamSignal(route, 'view', (value) =>
             value === 'disk' || value === 'library'
                 ? ('disk' as const)
-                : value === 'active'
-                  ? ('active' as const)
+                : value === 'active' || value === 'files'
+                  ? value
                   : null
         );
         const legacyLibraryView = queryParamSignal(
@@ -59,12 +77,46 @@ export class DownloadsTabs {
             'view',
             (value) => value === 'library'
         );
-        this.tab = computed<DownloadsTab>(
-            () => this.viewParam() ?? this.firstTab() ?? 'active'
-        );
-        this.diskTab = computed(() => this.tab() === 'disk');
-        this.activeCount = computed(() => contents().active);
-        this.hasActive = computed(() => this.activeCount() > 0);
+        this.tab = computed<DownloadsTab>(() => {
+            const asked = this.viewParam();
+            if (library.available()) {
+                if (asked === 'files' || !downloads()) return 'files';
+            } else if (asked === 'files') return this.firstTab() ?? 'active';
+            return asked ?? this.firstTab() ?? 'active';
+        });
+        const filesCount = computed(() => {
+            const known = library.contents();
+            if (!known) return null;
+            const { films, series } = pcLibraryTitles(known.files);
+            return films.length + series.length;
+        });
+        this.buttons = computed(() => {
+            const buttons: DownloadsTabButton[] = [];
+            if (downloads()) {
+                const { active, disk } = contents();
+                buttons.push(
+                    {
+                        count: active,
+                        labelKey: 'DOWNLOADS.TABS.ACTIVE',
+                        tab: 'active',
+                    },
+                    {
+                        count: disk,
+                        labelKey: 'DOWNLOADS.TABS.DISK',
+                        tab: 'disk',
+                    }
+                );
+            }
+            if (library.available()) {
+                buttons.push({
+                    count: filesCount(),
+                    labelKey: 'DOWNLOADS.TABS.FILES',
+                    tab: 'files',
+                });
+            }
+            return buttons;
+        });
+        this.hasActive = computed(() => contents().active > 0);
         // Picked once the list has been read and holds something (an empty
         // list says « En cours », and waits).
         effect(() => {
@@ -80,6 +132,16 @@ export class DownloadsTabs {
             if (!legacyLibraryView()) return;
             untracked(() => this.choose('disk'));
         });
+    }
+
+    /** ← and →: from one tab to the one beside it, round again at the end. */
+    move(event: Event, step: 1 | -1): void {
+        const buttons = this.buttons();
+        const at = buttons.findIndex(({ tab }) => tab === this.tab());
+        const to = (at + step + buttons.length) % buttons.length;
+        this.choose(buttons[to].tab);
+        const list = (event.currentTarget as HTMLElement).parentElement;
+        list?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
     }
 
     /** A tab clicked: kept in the address, so a reload or Back keeps it. */

@@ -19,6 +19,8 @@ interface PhoneAppState {
     readonly memory: number;
     /** A line each: the engine, the phone, why the app last closed. */
     readonly diagnostics: string;
+    /** These screens came after the app's own: the ones before can come back. */
+    readonly pageBefore?: boolean;
     readonly appBytes?: number;
     readonly dataBytes?: number;
     readonly imageBytes?: number;
@@ -125,7 +127,10 @@ export class SettingsPhoneAppSectionComponent {
         this.asking = setTimeout(() => this.tell('askApp'), IMAGES_GONE_MS);
     }
 
-    /** `shareReport`, and `clearData`, which Android's own window confirms. */
+    /**
+     * `shareReport`; `pageBefore`, which opens this page again as it was; and
+     * `clearData`, which Android's own window confirms.
+     */
     tell(order: string, ...args: unknown[]): void {
         phoneApp()?.tell(order, ...args);
     }

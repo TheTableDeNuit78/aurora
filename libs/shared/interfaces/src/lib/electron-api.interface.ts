@@ -14,6 +14,7 @@ import type {
 } from './xtream-content-selection';
 import type { FirebaseBackupPasswordBridge } from './firebase-backup-password.interface';
 import type { FirebaseBackupFileBridge } from './firebase-backup-file.interface';
+import type { PcLibraryBridge, PcLibraryVideoSize } from './pc-library';
 import type {
     KeptXtreamDetailAnswer,
     XtreamDetailAnswerWrite,
@@ -25,11 +26,21 @@ import type {
 } from './catchup-download.interface';
 import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
+import type {
+    ElectronDownloadFoundFile,
+    ElectronDownloadRelocationProgress,
+    ElectronDownloadRelocationResult,
+} from './download-relocation.interface';
+import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
+import type {
+    ProgrammeSearchHit,
+    ProgrammeSearchRequest,
+} from './programme-search.interface';
 import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
 import {
     XtreamBackupFavoriteItem,
@@ -72,6 +83,10 @@ import {
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from './tmdb.interface';
+import type {
+    AccountTakeoverChoice,
+    AccountTakeoverPreview,
+} from './account-takeover.interface';
 import { XtreamCategory } from './xtream-category.interface';
 
 export const ELECTRON_BRIDGE_CONTENT_TYPES = {
@@ -259,9 +274,36 @@ export interface ElectronBridgeDialogFilter {
     extensions: string[];
 }
 
+/** Idea 3: where the picture is in its window, in shares of its size. */
+export interface ElectronBridgePicturePlace {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+/** Idea 3: a photo of it, four bytes a pixel, the colours first. */
+export interface ElectronBridgePictureStill {
+    data: Uint8Array;
+    width: number;
+    height: number;
+}
+
 export interface ElectronBridgeWindowState {
     isMaximized: boolean;
     isFullScreen: boolean;
+}
+
+/** Windows' notification of the end of his downloads (idea 150). */
+export interface DownloadNotice {
+    readonly title: string;
+    readonly body: string;
+    /** Its buttons, two at most. */
+    readonly actions: readonly {
+        readonly label: string;
+        /** Pressed, it brings Aurora's window back in front. */
+        readonly front: boolean;
+    }[];
 }
 
 /** Windows' notification of titles he was waiting for (4-15-B). */
@@ -494,6 +536,15 @@ export interface ElectronBridgeDbOperationEvent {
     error?: string;
 }
 
+/**
+ * A row of the `playlists` table as SQLite keeps it: its columns, and the
+ * whole document still in text in `payload` (`parseAppPlaylist` decodes it).
+ */
+export interface StoredPlaylistRow {
+    readonly id: string;
+    readonly payload: string | null;
+}
+
 export interface ElectronBridgePlaylistInput {
     id?: string;
     _id?: string;
@@ -549,6 +600,8 @@ export interface ElectronBridgeXtreamContent {
     added_at?: string;
     viewed_at?: string;
     position?: number | null;
+    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
+    nearMatch?: boolean;
 }
 
 export type ElectronBridgeXtreamContentStream =
@@ -797,6 +850,8 @@ export interface ElectronDownloadItem {
     filePath?: string;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
+    /** Its pictures kept on this PC (idea 138): the address, its `file:`. */
+    keptImages?: Readonly<Record<string, string>>;
     status: ElectronBridgeDownloadStatus;
     fileAvailability: ElectronDownloadFileAvailability;
     bytesDownloaded?: number;
@@ -849,7 +904,10 @@ export interface FirebaseBackupAnswer {
 }
 
 export interface ElectronBridgeApi
-    extends FirebaseBackupPasswordBridge, FirebaseBackupFileBridge {
+    extends
+        FirebaseBackupPasswordBridge,
+        FirebaseBackupFileBridge,
+        PcLibraryBridge {
     onAppMenuAction: (
         callback: (action: ElectronBridgeAppMenuAction) => void
     ) => () => void;
@@ -903,12 +961,35 @@ export interface ElectronBridgeApi
      * C407 D: the PC page's own stops (its players', its probes'), kept in
      * memory by the main process for its server's phone; and what its
      * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2:
-     * left out when they read nothing).
+     * left out when they read nothing), and the places it knows lost a
+     * moment ago (left out without any). `playing` holds the download that
+     * runs too: `players`, said with one, is the players' alone — no download
+     * takes their place (idea 146). `seen`: the accounts the page saw
+     * somebody else on this evening, left out without any. Answers the
+     * downloads the provider cut a moment ago, and when
+     * (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
      */
     hostedServerPcStops?: (
         stops: import('./aurora-playing').AuroraElsewhereStop[],
-        playing?: string[]
+        playing?: string[],
+        lost?: import('./aurora-playing').AuroraElsewhereStop[],
+        players?: string[],
+        seen?: readonly import('./aurora-others-seen').AuroraOthersSeen[]
+    ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
+    /**
+     * Idea 174: the film or episode the PC's player plays (null: none), kept
+     * in memory by the main process for its server's phone.
+     */
+    hostedServerPcFilm?: (
+        film: import('./aurora-playing-film').AuroraPlayingFilm | null
     ) => Promise<void>;
+    /**
+     * Idea 174, the other way: this phone closes its player and gives its
+     * film (null: it plays none any more). Null: the phone does not answer.
+     */
+    hostedServerTakePhoneFilm?: (device: string) => Promise<{
+        film: import('./phone-app-film').PhoneAppFilm | null;
+    } | null>;
     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
     onHostedMirrorIncoming?: (
         callback: (
@@ -960,11 +1041,29 @@ export interface ElectronBridgeApi
      */
     databaseCheckRunning?: () => Promise<boolean>;
     /**
+     * Idea 148 — resolves once he plays no game, at once when he does not;
+     * `true` when it had to wait.
+     */
+    whenGameOver?: () => Promise<boolean>;
+    /**
      * 4b-1 b — the pin of the mini out of the app: its little window kept
      * over the other windows (`true`) or let go behind them. Resolves with
      * the state the little window is in (`false` when there is none).
      */
     setMiniFloatOnTop?: (onTop: boolean) => Promise<boolean>;
+    /**
+     * Idea 2 — the mouse comes over the mini out of the app (`true`) or
+     * leaves it: its page does not see it where the window is dragged by.
+     * Returns the unsubscribe.
+     */
+    onMiniFloatPointer?: (callback: (over: boolean) => void) => () => void;
+    /**
+     * Idea 3: a photo of the calling page at that place, for the black bars
+     * of a film it shows but may not read; null when there is none.
+     */
+    photographPicture?: (
+        place: ElectronBridgePicturePlace
+    ) => Promise<ElectronBridgePictureStill | null>;
     /**
      * Platform Back gestures the window receives, forwarded from the main
      * process. Subscribe-only: the renderer runs the workspace Back (or
@@ -996,8 +1095,9 @@ export interface ElectronBridgeApi
     ) => () => void;
     /**
      * Aurora: fires when the window's close button hid the app in the
-     * notification area instead of quitting (Windows). Playback pauses —
-     * it does not stop — so the window comes back to the same moment.
+     * notification area instead of quitting (Windows), and when the PC locks
+     * or goes to sleep. Playback pauses — it does not stop — so the window
+     * comes back to the same moment.
      */
     onWindowHiddenToTray?: (callback: () => void) => () => void;
     /**
@@ -1013,6 +1113,15 @@ export interface ElectronBridgeApi
     closeWaitedArrivalNotice?: () => Promise<void>;
     /** The notification was clicked; the window is in front again. */
     onWaitedArrivalNoticeClicked?: (callback: () => void) => () => void;
+    /**
+     * Idea 150: the end of his downloads, shown as `showWaitedArrivalNotice`
+     * is — never while Aurora is in front of him — with its own buttons.
+     */
+    showDownloadNotice?: (notice: DownloadNotice) => Promise<boolean>;
+    /** The button pressed, by its rank; `null`, the notification itself. */
+    onDownloadNoticeClicked?: (
+        callback: (action: number | null) => void
+    ) => () => void;
     /**
      * While active, the main process holds a
      * `powerSaveBlocker('prevent-display-sleep')` so the screen stays awake
@@ -1032,6 +1141,11 @@ export interface ElectronBridgeApi
     onFilmRedemand?: (
         mayGoOn: (url: string, cut: boolean) => Promise<boolean>
     ) => void;
+    /**
+     * IDEE-160: the film of these addresses fell asleep in a long pause, its
+     * place given back: its next request asks `onFilmRedemand` too.
+     */
+    filmsRested?: (urls: readonly string[]) => void;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -1165,6 +1279,11 @@ export interface ElectronBridgeApi
      * stubs may leave it out.
      */
     resetAllHostConnectivityGuards?: () => Promise<ElectronBridgeResult>;
+    /**
+     * Puts the errors kept on this PC in the clipboard, everything personal
+     * hidden (IDEE-199), and says how many they are. Optional, as above.
+     */
+    copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;
@@ -1256,14 +1375,27 @@ export interface ElectronBridgeApi
     ) => Promise<ElectronBridgeCountResult>;
     dbGetAppPlaylists: () => Promise<Playlist[]>;
     dbGetAppPlaylistMetas: () => Promise<Playlist[]>;
-    dbGetAppPlaylist: (
-        playlistId: string,
+    dbGetAppPlaylist: {
+        (
+            playlistId: string,
+            /**
+             * Instrumentation-only; stripped before the DB invoke.
+             * Never enters the DB worker payload or persisted playlist data.
+             */
+            operationId?: string
+        ): Promise<Playlist | null>;
         /**
-         * Instrumentation-only; stripped before the DB invoke.
-         * Never enters the DB worker payload or persisted playlist data.
+         * The row as stored, for the page to decode: a list of 10,000
+         * channels crosses as one text (24 ms), where its objects are copied
+         * one by one, twice (150 ms). A store that has no row to give
+         * answers the document.
          */
-        operationId?: string
-    ) => Promise<Playlist | null>;
+        (
+            playlistId: string,
+            operationId: undefined,
+            asStored: true
+        ): Promise<Playlist | StoredPlaylistRow | null>;
+    };
     dbGetAppPlaylistFavoriteChannels: (
         playlistId: string
     ) => Promise<M3uFavoriteChannel[]>;
@@ -1333,6 +1465,11 @@ export interface ElectronBridgeApi
         playlistId: string
     ) => Promise<{ live: number; movie: number; series: number }>;
     /**
+     * 5-FILMS-F3: the saved catalogs' revision, null while one may be
+     * changing. Optional: without it, no list is read ahead.
+     */
+    dbGetCatalogRevision?: () => Promise<number | null>;
+    /**
      * D798: per type, the keys (`titlesToldApartByCountry`) of a playlist's
      * films and series that a closing country tells apart, read in the
      * database worker as the grids list them. Optional: without it, the home
@@ -1341,6 +1478,14 @@ export interface ElectronBridgeApi
     dbTitlesToldApartByCountry?: (
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
+    /**
+     * Idea 57: the programmes on now or to come whose title holds a term, on
+     * an account's channels, read in the guide already on the PC. Optional:
+     * without it, the search page has no « À la télé ».
+     */
+    dbSearchProgrammes?: (
+        request: ProgrammeSearchRequest
+    ) => Promise<ProgrammeSearchHit[]>;
     /**
      * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
      * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
@@ -1380,7 +1525,9 @@ export interface ElectronBridgeApi
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        /** Nothing as typed: the titles nearest to it (`nearMatch`). */
+        nearly?: boolean
     ) => Promise<ElectronBridgeXtreamContent[]>;
     dbGetGlobalRecentlyAdded: (
         kind: ElectronBridgeGlobalRecentlyAddedKind,
@@ -1436,6 +1583,12 @@ export interface ElectronBridgeApi
         identity?: ContentMetadataPatch,
         categoryId?: number
     ) => Promise<ElectronBridgeXtreamContent | null>;
+    /** Several titles of one kind, in the order asked: null for one that is gone. */
+    dbGetContentByXtreamIds?: (
+        xtreamIds: number[],
+        playlistId: string,
+        contentType: ElectronBridgePortalContentType
+    ) => Promise<(ElectronBridgeXtreamContent | null)[]>;
     dbSetContentMetadataIfMissing: (
         contentId: number,
         patch?: ContentMetadataPatch
@@ -1562,6 +1715,17 @@ export interface ElectronBridgeApi
          */
         currentContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
+    /** Idea 159: what `to` can take from `from`; writes nothing. */
+    dbPreviewAccountTakeover: (
+        from: string,
+        to: string
+    ) => Promise<AccountTakeoverPreview>;
+    /** Those found, and the ones he chose; `from` stays as it is. */
+    dbApplyAccountTakeover: (
+        from: string,
+        to: string,
+        choices: readonly AccountTakeoverChoice[]
+    ) => Promise<{ success: boolean }>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
     /** Every pin pointing at this playlist — used by playlist backup. */
@@ -1715,6 +1879,26 @@ export interface ElectronBridgeApi
      */
     downloadsFolderExists?: (folder: string) => Promise<boolean>;
     /**
+     * Idea 145: Windows' own dialog opens, then these downloads' files go to
+     * the chosen folder and their rows follow; for a lost file, its row takes
+     * the one shown there. Older preloads lack them.
+     */
+    downloadsRelocateFiles?: (
+        downloadIds: number[]
+    ) => Promise<ElectronDownloadRelocationResult>;
+    downloadsStopRelocation?: () => Promise<void>;
+    downloadsFindFile?: (
+        downloadId: number
+    ) => Promise<ElectronDownloadFoundFile>;
+    onDownloadsRelocateProgress?: (
+        callback: (progress: ElectronDownloadRelocationProgress) => void
+    ) => () => void;
+    /**
+     * Idea 132: the free space of the download folder's disk, and the
+     * downloads waiting for room that fit again. Older preloads lack it.
+     */
+    downloadsDiskSpace?: () => Promise<ElectronDownloadDiskSpace>;
+    /**
      * Opens the native folder dialog on `defaultPath` when it is a folder on
      * this PC (the `downloadsFolderExists` rules), else on the system
      * Downloads folder; resolves the folder picked, which the main then
@@ -1727,6 +1911,20 @@ export interface ElectronBridgeApi
         filePath: string
     ) => Promise<ElectronBridgeErrorResult>;
     downloadsPlayFile: (filePath: string) => Promise<ElectronBridgeErrorResult>;
+    /**
+     * Idea 130: the address the app's own player reads a downloaded film at,
+     * checked as `downloadsPlayFile` does. Older preloads lack it.
+     */
+    downloadsOpenFileHere?: (
+        filePath: string
+    ) => Promise<ElectronBridgeErrorResult & { url?: string }>;
+    /**
+     * The size of a downloaded film's picture, read in its file; `null` when
+     * it could not be. Older preloads lack it.
+     */
+    downloadsVideoSize?: (
+        filePath: string
+    ) => Promise<PcLibraryVideoSize | null>;
     downloadsClearCompleted: (
         playlistId?: string
     ) => Promise<DownloadRecoveryResult>;
