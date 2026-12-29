@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
+index 1e03d97..7062068 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
+@@ -331,6 +331,7 @@ export class WorkspaceShellSearchService {
+         // Not asked here: the page being built, its first result came up to
+         // 23 ms later than when the page asks (measured, 28 Dec 2026).
+         clearTimeout(this.aheadTimer);
++        this.askAhead(trimmedValue);
+ 
+         // Films, Series, Direct — and Downloads, Favourites, History (C200):
+         // the account's search, the page's list left as it is.

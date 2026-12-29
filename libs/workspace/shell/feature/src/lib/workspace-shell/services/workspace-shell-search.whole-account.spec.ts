@@ -24,6 +24,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
     let service: WorkspaceShellSearchService;
     let navigate: jest.Mock;
     let setSearchTerm: jest.Mock;
+    let searchAhead: jest.Mock;
     let syncInput: jest.Mock;
     let applySearchQuery: jest.Mock;
     const url = signal('/workspace/xtreams/pl-1/vod');
@@ -50,6 +51,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
     beforeEach(() => {
         navigate = jest.fn();
         setSearchTerm = jest.fn();
+        searchAhead = jest.fn();
         syncInput = jest.fn();
         applySearchQuery = jest.fn();
         searchQuery.set('');
@@ -65,6 +67,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
                     provide: XtreamStore,
                     useValue: {
                         setSearchTerm,
+                        searchAhead,
                     },
                 },
                 {
@@ -151,6 +154,50 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
         expect(applySearchQuery).not.toHaveBeenCalled();
         expect(searchQuery()).toBe('matrix');
         expect(service.barQuery()).toBe('');
+        // Too late to ask ahead: the page being built asks (measured).
+        expect(searchAhead).not.toHaveBeenCalled();
+    });
+
+    // 5-RECHERCHE-PREMIERE-FOIS-LENTE-F3: the answer is there at Enter.
+    it('asks the account’s database once the typing pauses, from three letters, never at each one', () => {
+        jest.useFakeTimers();
+        try {
+            for (const typed of ['du', 'dun', 'dune']) {
+                service.onSearchInput(typed);
+                jest.advanceTimersByTime(100);
+            }
+            expect(searchAhead).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(50);
+            expect(searchAhead.mock.calls).toEqual([['pl-1', 'dune']]);
+
+            service.onSearchInput('du');
+            jest.advanceTimersByTime(1000);
+            expect(searchAhead).toHaveBeenCalledTimes(1);
+
+            // Enter leaves it to the page: the pause under way asks nothing.
+            service.onSearchInput('dune 2');
+            service.onSearchEnter('dune 2');
+            jest.advanceTimersByTime(1000);
+            expect(searchAhead).toHaveBeenCalledTimes(1);
+
+            // The account Enter would open; Stalker's and lists: never.
+            for (const path of [
+                '/workspace/downloads',
+                '/workspace/stalker/pl-1/itv',
+                '/workspace/stalker/pl-1/vod',
+                '/workspace/stalker/st-1/actor/976',
+                '/workspace/playlists/pl-1/all',
+            ]) {
+                goTo(path);
+                service.onSearchInput('alien');
+                jest.advanceTimersByTime(1000);
+            }
+            expect(searchAhead.mock.calls.slice(1)).toEqual([
+                ['pl-9', 'alien'],
+            ]);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('starts the bar empty on another page or category', () => {

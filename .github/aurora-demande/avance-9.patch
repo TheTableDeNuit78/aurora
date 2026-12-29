@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index 86338ca..7dfa776 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -156,7 +156,7 @@ export function withSearch() {
+                     () => ({ items: rows.length })
+                 );
+             const ahead = new SearchAhead();
+-            onContentLanguageChange(() => ahead.forget());
++            onContentLanguageChange(() => undefined);
+ 
+             return {
+                 /**

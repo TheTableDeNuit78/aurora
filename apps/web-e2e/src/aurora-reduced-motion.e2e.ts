@@ -2,7 +2,6 @@ import type { Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { createPwaMockIdentity } from './pwa-mock-state';
-import { tellStuck, watchChromium } from './stuck-request-probe';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -100,9 +99,8 @@ async function settled(page: Page): Promise<void> {
         // eslint-disable-next-line playwright/no-networkidle -- the screen's every request, not one element (see above)
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
     } catch {
-        const stuck = [...(waiting.get(page) ?? [])];
-        const told = stuck.slice(0, 3).map((r) => tellStuck(page, r));
-        throw new Error(`${stuck.length} stuck: ${told.join(' || ')}`);
+        const urls = [...(waiting.get(page) ?? [])].map((r) => r.url());
+        throw new Error(`still waited for: ${urls.join(' ') || 'nothing'}`);
     }
 }
 
@@ -116,18 +114,6 @@ function watchRequests(page: Page): void {
     page.on('request', (request) => asked.add(request));
     page.on('requestfinished', (request) => asked.delete(request));
     page.on('requestfailed', (request) => asked.delete(request));
-}
-
-/**
- * Leaves the page through a blank one. A request the page left behind can reach
- * Playwright just after the next page came: it counts as that page's, is never
- * over, and « networkidle » never comes. The blank page takes it, and the next
- * one starts from nothing.
- */
-async function open(page: Page, url: string): Promise<void> {
-    await page.goto('about:blank');
-    waiting.get(page)?.clear();
-    await page.goto(url);
 }
 
 async function moved(page: Page): Promise<Moved[]> {
@@ -215,7 +201,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
         testInfo.parallelIndex
     );
     watchRequests(page);
-    await watchChromium(page);
     await page.addInitScript(watchAnimations);
     await configureMockProviderBackend(page);
     await page.goto('/');
@@ -232,7 +217,7 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
     const found: Record<string, Moved[]> = {};
 
     await test.step('Accueil', async () => {
-        await open(page, '/workspace/dashboard');
+        await page.goto('/workspace/dashboard');
         await expect(page.locator('main').first()).toBeVisible({
             timeout: 20_000,
         });
@@ -246,7 +231,7 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
         ['Séries', 'series'],
     ] as const) {
         await test.step(screen, async () => {
-            await open(page, `${base}/${path}`);
+            await page.goto(`${base}/${path}`);
             await page.locator(CATEGORY).first().click({ timeout: 20_000 });
             const cards = page.locator('.category-content-layout mat-card');
             await expect(cards.first()).toBeVisible({ timeout: 20_000 });
@@ -270,7 +255,7 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
     }
 
     await test.step('Direct', async () => {
-        await open(page, `${base}/live`);
+        await page.goto(`${base}/live`);
         await page.locator(CATEGORY).first().click({ timeout: 20_000 });
         const tiles = page.locator('#live-channel-tiles mat-card');
         await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
@@ -290,7 +275,7 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
             await star.click();
             await expect(star).toHaveAttribute('aria-pressed', 'true');
         }
-        await open(page, `${base}/favorites`);
+        await page.goto(`${base}/favorites`);
         await page
             .locator('.fav-pill[data-pill="live"]')
             .click({ timeout: 20_000 });

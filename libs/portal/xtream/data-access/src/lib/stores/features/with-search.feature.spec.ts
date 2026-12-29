@@ -9,7 +9,8 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 import { XTREAM_DATA_SOURCE } from '../../data-sources/xtream-data-source.interface';
-import { withSearch } from './with-search.feature';
+import { SEARCH_AHEAD_KEPT_MS } from './search-ahead';
+import { SEARCH_EXCLUDE_HIDDEN_KEY, withSearch } from './with-search.feature';
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
     createLogger: () => ({ error: jest.fn() }),
@@ -274,6 +275,159 @@ describe('withSearch results and errors', () => {
             expect(store.searchError()).toBe(false);
         }
     );
+
+    // 5-RECHERCHE-PREMIERE-FOIS-LENTE-F3: the bar asks the database before the
+    // search page is built, which asked 29 to 44 ms after Enter.
+    describe('asked ahead by the bar', () => {
+        const TYPES = ['live', 'movie', 'series'];
+        const QUESTION = {
+            term: 'matrix',
+            types: TYPES,
+            excludeHidden: false,
+            nearly: true,
+        };
+        let database: jest.SpyInstance;
+        const answered = () => new Promise((done) => setTimeout(done));
+
+        beforeEach(() => {
+            database = jest
+                .spyOn(
+                    TestBed.inject(RuntimeCapabilitiesService),
+                    'supportsXtreamSqliteDataSource',
+                    'get'
+                )
+                .mockReturnValue(true);
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+            localStorage.removeItem(SEARCH_EXCLUDE_HIDDEN_KEY);
+        });
+
+        it('shows at once the answer already there, once, and asks nothing more', async () => {
+            store.searchAhead('playlist-1', 'matrix');
+            // The pause of the typing, then Enter: one question.
+            store.searchAhead('playlist-1', 'matrix');
+            expect(searchContent.mock.calls).toEqual([
+                ['playlist-1', 'matrix', TYPES, false, false],
+            ]);
+            await answered();
+
+            const search = store.searchContent(QUESTION);
+            // In the page's first image: no wait, no wheel.
+            expect(store.searchResults()).toEqual([{ xtream_id: 1 }]);
+            expect(store.searchResultsTerm()).toBe('matrix');
+            expect(store.isSearching()).toBe(false);
+            await search;
+            expect(searchContent).toHaveBeenCalledTimes(1);
+
+            // The lists just read: the page asks again, as before.
+            await store.searchContent(QUESTION);
+            expect(searchContent).toHaveBeenCalledTimes(2);
+        });
+
+        it('waits for the answer on its way, without a second question', async () => {
+            const answer = createDeferred<unknown[]>();
+            searchContent.mockReturnValueOnce(answer.promise);
+            const images: FrameRequestCallback[] = [];
+            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+                (draw) => images.push(draw)
+            );
+            store.searchAhead('playlist-1', 'matrix');
+
+            const search = store.searchContent(QUESTION);
+            expect(store.isSearching()).toBe(true);
+            answer.resolve([{ xtream_id: 5 }]);
+            await answered();
+            // Not in the image that finishes the page: in the next one.
+            expect(store.isSearching()).toBe(true);
+            expect(images).toHaveLength(1);
+            images[0](0);
+            await search;
+
+            expect(store.searchResults()).toEqual([{ xtream_id: 5 }]);
+            expect(store.isSearching()).toBe(false);
+            expect(searchContent).toHaveBeenCalledTimes(1);
+        });
+
+        const nothing = () => undefined;
+        it.each<[string, string, Partial<typeof QUESTION>, () => void]>([
+            ['another account', 'playlist-2', {}, nothing],
+            ['another word', 'playlist-1', { term: 'matrices' }, nothing],
+            ['a type less', 'playlist-1', { types: ['movie'] }, nothing],
+            ['hidden left out', 'playlist-1', { excludeHidden: true }, nothing],
+            [
+                'an answer too old',
+                'playlist-1',
+                {},
+                () => {
+                    const later = Date.now() + SEARCH_AHEAD_KEPT_MS;
+                    jest.spyOn(Date, 'now').mockReturnValue(later);
+                },
+            ],
+            [
+                'French content only, changed',
+                'playlist-1',
+                {},
+                () => {
+                    announceContentLanguageChange();
+                    TestBed.flushEffects();
+                },
+            ],
+        ])(
+            'asks as before for %s',
+            async (_what, account, changed, meanwhile) => {
+                searchContent.mockResolvedValueOnce([{ xtream_id: 9 }]);
+                store.searchAhead(account, 'matrix');
+                await answered();
+                meanwhile();
+
+                await store.searchContent({ ...QUESTION, ...changed });
+
+                expect(searchContent).toHaveBeenCalledTimes(2);
+                expect(store.searchResults()).toEqual([{ xtream_id: 1 }]);
+            }
+        );
+
+        it.each<[string, () => Promise<unknown[]>]>([
+            ['found nothing as typed', async () => []],
+            ['failed', () => Promise.reject(new Error('locked'))],
+        ])(
+            'asks for the nearest titles too when the question ahead %s',
+            async (_what, answer) => {
+                searchContent.mockImplementationOnce(answer);
+                store.searchAhead('playlist-1', 'matrix');
+
+                await store.searchContent(QUESTION);
+
+                expect(searchContent).toHaveBeenCalledTimes(2);
+                expect(searchContent).toHaveBeenLastCalledWith(
+                    'playlist-1',
+                    'matrix',
+                    TYPES,
+                    false,
+                    true
+                );
+                expect(store.searchError()).toBe(false);
+                expect(store.searchResults()).toEqual([{ xtream_id: 1 }]);
+            }
+        );
+
+        it('asks with what the page has ticked, from two letters, never on the phone', () => {
+            store.searchAhead('playlist-1', 'm');
+            database.mockReturnValue(false);
+            store.searchAhead('playlist-1', 'matrix');
+            expect(searchContent).not.toHaveBeenCalled();
+
+            database.mockReturnValue(true);
+            store.updateSearchFilter('live', false);
+            localStorage.setItem(SEARCH_EXCLUDE_HIDDEN_KEY, 'true');
+            store.searchAhead('playlist-1', 'm6');
+            expect(searchContent.mock.calls).toEqual([
+                ['playlist-1', 'm6', ['movie', 'series'], true, false],
+            ]);
+        });
+    });
 
     // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the phone folds its titles ahead; the
     // PC's source has nothing to ready (its database has its index).

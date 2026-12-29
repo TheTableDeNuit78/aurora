@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index 86338ca..489bde0 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -223,7 +223,7 @@ export function withSearch() {
+                         // get the next one (measured, 28 Dec 2026).
+                         if (results && answers(results, nearly)) {
+                             if (!localStorage.getItem('f2-aussitot'))
+-                                await waitForNextFrame();
++                                void waitForNextFrame();
+                         }
+                         if (early && requestVersion !== searchRequestVersion) {
+                             return [];
