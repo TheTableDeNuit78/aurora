@@ -708,7 +708,7 @@ jobs:
 
     releve-jest:
         name: Relevé, jest
-        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve electron') && !startsWith(github.event.head_commit.message, 'Releve parcours') && !startsWith(github.event.head_commit.message, 'Releve mobile') && !startsWith(github.event.head_commit.message, 'Releve app-pc') }}
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve electron') && !startsWith(github.event.head_commit.message, 'Releve parcours') && !startsWith(github.event.head_commit.message, 'Releve mobile') && !startsWith(github.event.head_commit.message, 'Releve app-pc') && !startsWith(github.event.head_commit.message, 'Releve depot-mobile') }}
         runs-on: windows-latest
         timeout-minutes: 40
         steps:
@@ -987,6 +987,24 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
               run: node .github/scripts/aurora-app-pc.mjs deposer
+
+    # L'APP DU TÉLÉPHONE, SON DÉPÔT (la 1, 29 déc. 2026 ; C672 A) : signée au PC, jamais ici, elle arrive toute faite dans .github/aurora-depot/. Ce job peut
+    # écrire dans ce dépôt, donc il n'installe rien et n'exécute que ce script : instantane.sh --releve=depot-mobile (ou depot-mobile-essai) --paquet <dossier>.
+    app-mobile-depot:
+        name: App mobile, son dépôt
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve depot-mobile') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Déposer la version
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  MESSAGE: ${{ github.event.head_commit.message }}
+              run: node .github/scripts/aurora-mobile-depot.mjs deposer
 
     # L'APP MOBILE (la 2, 22 déc. 2026 ; APK-MOBILE.md, 1.9 et 1.14) : construite sous Linux, puis posée, ouverte, essayée et mise à jour sur
     # deux téléphones simulés sans fenêtre. instantane.sh --releve=mobile. Signée par la clé d'essai publique du modèle : jamais la vraie.
