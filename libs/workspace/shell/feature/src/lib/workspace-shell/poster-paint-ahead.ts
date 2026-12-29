@@ -10,39 +10,19 @@ const ODD_POSTER =
 /** With a colour profile: Chromium keeps its colours together, not in three. */
 const PROFILE_POSTER =
     'data:image/webp;base64,UklGRmYDAABXRUJQVlA4WAoAAAAgAAAAVQEAxwEASUNDUOABAAAAAAHgbGNtcwQgAABtbnRyUkdCIFhZWiAH4gADABQACQAOAB1hY3NwTVNGVAAAAABzYXdzY3RybAAAAAAAAAAAAAAAAAAA9tYAAQAAAADTLWhhbmSC4qhyi4o/9yU+uZLuJNauAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApkZXNjAAAA/AAAACRjcHJ0AAABIAAAACJ3dHB0AAABRAAAABRjaGFkAAABWAAAACxyWFlaAAABhAAAABRnWFlaAAABmAAAABRiWFlaAAABrAAAABRyVFJDAAABwAAAACBnVFJDAAABwAAAACBiVFJDAAABwAAAACBtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUAAzAENtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAYAAAAcAEMAQwAwAABYWVogAAAAAAAA9tYAAQAAAADTLXNmMzIAAAAAAAEMQgAABd7///MlAAAHkwAA/ZD///uh///+TgAAA5oAAMAUWFlaIAAAAAAAAIPfAAA9vwAAAABYWVogAAAAAAAASr8AALE3AAAKtVhZWiAAAAAAAAAoOAAAEQoAAMh4cGFyYQAAAAAAAwAAAAJmaQAA8qcAAA1ZAAAT0AAACltWUDggYAEAAJAmAJ0BKlYByAE/zebxc7+4M6ygCAPwOYlpbuF3YRtAC0tk5D32ych77ZOcRHvvNHkvv/t77zR071hwgu0qBZLteLk5D32ych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77ZOcRFych77ZOQ9+AIB77ZOQ99snI/55OQ99snIe+3Mv09snIe+2TkRA8nIe+2TkPfbMZae2TkPfbJyH0L6Xa8XJyHvtlAy8XJyHvtk5D4D9LteLk5D32yc4iLk5D32ych78AQD32ych77ZOR/zych77ZOQ99uZfp7ZOQ99snIiB5OQ99snIe+sAAP7/hp6ysTcNaDVW+DLSDtP0oEAAAAAAAAAAAAAAAAAAAAA=';
-/** As high as the card, the usual one: whole in some columns, cut in others. */
-const POSTER =
-    'data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAABwKwCdASpWAQECP83m8XO/uDOsoAgD8DmJaW7hd2EbQAtLZOQ99snIe+2TnER77zR5L7/7e+80dO9YcILtKgWS7Xi5OQ99snIe+2UDLxcnIe+2TkPgP0u14uTkPfbJziIuTkPfbJyHvwBAPfbJyHvtk5H/PJyHvtk5D325l+ntk5D32yciIHk5D32ych77ZjLT2ych77ZOQ+hfS7Xi5OQ99soGXi5OQ99snIfAfpdrxcnIe+2TnERcnIe+2TkPfgCAe+2TkPfbJyP+eTkPfbJyHvtzL9PbJyHvtk5EQPJyHvtk5D32zGWntk5D32ych9C+l2vFych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77Y4AAD+/4aesrE3DWg1Vvgy0g7T9KBAAAAAAAAAAAAAAAAAAAAAAAAA';
-const POSTER_WITH_PROFILE =
-    'data:image/webp;base64,UklGRpADAABXRUJQVlA4WAoAAAAgAAAAVQEAAAIASUNDUOABAAAAAAHgbGNtcwQgAABtbnRyUkdCIFhZWiAH4gADABQACQAOAB1hY3NwTVNGVAAAAABzYXdzY3RybAAAAAAAAAAAAAAAAAAA9tYAAQAAAADTLWhhbmSC4qhyi4o/9yU+uZLuJNauAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApkZXNjAAAA/AAAACRjcHJ0AAABIAAAACJ3dHB0AAABRAAAABRjaGFkAAABWAAAACxyWFlaAAABhAAAABRnWFlaAAABmAAAABRiWFlaAAABrAAAABRyVFJDAAABwAAAACBnVFJDAAABwAAAACBiVFJDAAABwAAAACBtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUAAzAENtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAYAAAAcAEMAQwAwAABYWVogAAAAAAAA9tYAAQAAAADTLXNmMzIAAAAAAAEMQgAABd7///MlAAAHkwAA/ZD///uh///+TgAAA5oAAMAUWFlaIAAAAAAAAIPfAAA9vwAAAABYWVogAAAAAAAASr8AALE3AAAKtVhZWiAAAAAAAAAoOAAAEQoAAMh4cGFyYQAAAAAAAwAAAAJmaQAA8qcAAA1ZAAAT0AAACltWUDggigEAAHArAJ0BKlYBAQI/zebxc7+4M6ygCAPwOYlpbuF3YRtAC0tk5D32ych77ZOcRHvvNHkvv/t77zR071hwgu0qBZLteLk5D32ych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77ZOcRFych77ZOQ9+AIB77ZOQ99snI/55OQ99snIe+3Mv09snIe+2TkRA8nIe+2TkPfbMZae2TkPfbJyH0L6Xa8XJyHvtlAy8XJyHvtk5D4D9LteLk5D32yc4iLk5D32ych78AQD32ych77ZOR/zych77ZOQ99uZfp7ZOQ99snIiB5OQ99snIe+2Yy09snIe+2TkPoX0u14uTkPfbKBl4uTkPfbJyHwH6Xa8XJyHvtjgAAP7/hp6ysTcNaDVW+DLSDtP0oEAAAAAAAAAAAAAAAAAAAAAAAAA=';
-/** As a provider sends them, 100 points wide: one colour on nothing. */
-const LOGO =
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAAA4AQMAAAAxYM+bAAAABlBMVEUAAADwkCxTOizmAAAAAnRSTlMA/1uRIrUAAACISURBVHjavZKxEYAgFEPxLCwdgVEYTUdzFEewtOCMp/9/IHhHpf7uNQkkce6j64A9UwCwGPQAEI38RZiVppvWpHGd6gxCh9AohKyP5DEpiYwCtkJSRXujWBiohRmIBZNPND8oJFp+odZbWn/g33ISnBInWKXLyXMr3Bi3yU1XK+CF8HqqZb18J/fyXCK+lWOgAAAAAElFTkSuQmCC';
-
-/** Where a card is, in the window: its edges are rarely whole pixels. */
-export interface PosterPlace {
-    readonly left: number;
-    readonly top: number;
-    readonly width: number;
-    readonly height: number;
-}
-/** Until a list was seen in this window (`poster-places.ts`). */
-const ANYWHERE: readonly PosterPlace[] = [
-    { left: 0, top: 0, width: 196, height: 294 },
-];
 
 /**
  * A card of Films and Series, as `grid-list-aurora.scss` draws it: another
  * frame would be another drawing program.
  */
 const FRAME =
-    'position:absolute;box-sizing:border-box;border:1px solid #24242e;border-radius:14px;overflow:hidden;isolation:isolate;background:#1a1a22';
+    'position:relative;box-sizing:border-box;width:100%;aspect-ratio:2/3;border:1px solid #24242e;border-radius:14px;overflow:hidden;isolation:isolate;background:#1a1a22';
 /**
  * Drawn for real, so on the page and over everything (what is covered is not
  * drawn), but too faint for any screen to show.
  */
 const BOX =
-    'position:fixed;inset:0;z-index:2147483647;pointer-events:none;opacity:.001;will-change:opacity;contain:layout paint';
+    'position:fixed;top:0;left:0;z-index:2147483647;width:196px;opacity:.001;will-change:opacity;contain:layout paint';
 /**
  * From six stroked concave paths on, Chromium paints a whole layer with
  * multisampling (`LayerTreeHostImpl::GetMSAASampleCountForRaster`), and each
@@ -77,14 +57,13 @@ const waiting: Paint = (frame) => {
     frame.append(back);
 };
 
-/** `cut`: a hair off its four sides, so that it is held inside its edges. */
 const poster =
-    (src: string, opacity = 1, cut = false): Paint =>
+    (src: string): Paint =>
     async (frame) => {
         const picture = frame.ownerDocument.createElement('img');
         picture.alt = '';
-        picture.style.cssText = `display:block;width:100%;height:100%;object-fit:cover;opacity:${opacity}`;
-        if (cut) picture.style.setProperty('object-view-box', 'inset(1%)');
+        picture.style.cssText =
+            'display:block;width:100%;height:100%;object-fit:cover';
         picture.src = src;
         await picture.decode();
         frame.append(picture);
@@ -114,89 +93,14 @@ const halfSeen: Paint = (frame) => {
     frame.append(group);
 };
 
-/** How far a film was watched: `app-progress-capsule`. */
-const progress: Paint = (frame) => {
-    const bar = frame.ownerDocument.createElement('span');
-    bar.style.cssText =
-        'position:absolute;bottom:0;left:0;right:0;height:5px;overflow:hidden;background:rgba(255,255,255,.2)';
-    const fill = frame.ownerDocument.createElement('span');
-    fill.style.cssText =
-        'display:block;width:40%;height:100%;border-radius:0 2px 2px 0;background:linear-gradient(90deg,#6a5cff,#ff6cab)';
-    bar.append(fill);
-    frame.append(bar);
-};
-
-/**
- * 5-DIRECT-1RE-TUILE-SOULEVEE-190MS-F8 (Hugo, 28 Dec 2026): a piece of the
- * window itself, not a card. In Direct, the star of the first tile raised under
- * the mouse is the sixth stroke of its layer (`STROKES`): the whole window is
- * painted again, the other way, and the first wheel back up held one picture
- * for 94 to 121 ms, its programs being made ready. In a corner, on whole
- * pixels: at a card's place, the cut would be another program.
- */
-const piece =
-    (style: string, inside?: Paint): Paint =>
-    (frame) => {
-        frame.style.cssText = `position:absolute;top:0;left:0;${style}`;
-        return inside?.(frame);
-    };
-
-/**
- * A provider's logo, whole in its cell, as Direct has it: loaded, then read
- * while it is drawn, already smaller. `decode()` reads it ahead, at its full
- * size, and that is another program: the wheel still asked for this one.
- */
-const logo =
-    (src: string): Paint =>
-    (frame) =>
-        new Promise<void>((loaded, failed) => {
-            const picture = frame.ownerDocument.createElement('img');
-            picture.alt = '';
-            picture.style.cssText =
-                'display:block;width:100%;height:100%;object-fit:contain';
-            picture.onload = () => loaded();
-            picture.onerror = failed;
-            picture.src = src;
-            frame.append(picture);
-        });
-
-/**
- * One drawing for each program that the first wheel down Films, then the first
- * tile raised in Direct, asked for, and no more.
- */
+/** One drawing for each program the first wheel asked for, and no more. */
 const PAINTS: readonly Paint[] = [
-    // The usual one first: what the wheel stops starts again from here.
-    poster(POSTER),
-    // From elsewhere than TMDB (one French film in sixteen), in any size: cut
-    // both ways, which none of the others is.
-    poster(POSTER, 1, true),
     waiting,
     poster(CUT_POSTER),
     poster(ODD_POSTER),
     poster(PROFILE_POSTER),
     hdrTag,
     halfSeen,
-    poster(POSTER_WITH_PROFILE),
-    // A film already seen: `.grid-card--seen`.
-    poster(POSTER, 0.55),
-    progress,
-    // The window's own halo (`--app-shell-gradient`).
-    piece(
-        'width:196px;height:120px;background:radial-gradient(115px 64px at 8% -12%,rgba(124,92,255,.2),transparent 60%)'
-    ),
-    // The mask of Direct's halos (`_live-tiles-page.scss`).
-    piece(
-        'width:196px;height:120px;background:#2a2440;mask-image:linear-gradient(180deg,transparent,#000 40px)'
-    ),
-    piece(
-        'width:44px;height:44px;border-radius:12px;overflow:hidden',
-        logo(LOGO)
-    ),
-    // Round at the top only: a cell cut by the foot of its page.
-    piece(
-        'width:44px;height:44px;border-radius:12px 12px 0 0;overflow:hidden',
-        logo(LOGO)
-    ),
 ];
 
 // The PC only (`warmPosterPaint`): Electron has `requestIdleCallback`.
@@ -213,13 +117,10 @@ const nextPicture = () =>
  * card was getting its drawing programs ready, 35 ms each, for what no screen
  * had shown yet: every one of `PAINTS`. Electron keeps none of them from one
  * launch to the next. So each is drawn once at rest, one idle moment and two
- * pictures each, then dropped, at `places`: a poster is cut to the pixel, and
- * another cut is another program. `stopped`: the list moves, it comes first.
+ * pictures each, then dropped.
  */
 export async function paintPostersAhead(
     doc: Document,
-    places: readonly PosterPlace[] = ANYWHERE,
-    stopped: () => boolean = () => false,
     paints: readonly Paint[] = PAINTS,
     idle: () => Promise<void> = nextIdle,
     picture: () => Promise<void> = nextPicture
@@ -229,17 +130,12 @@ export async function paintPostersAhead(
     box.inert = true;
     box.setAttribute('aria-hidden', 'true');
     for (const paint of paints) {
-        if (stopped()) break;
         try {
-            const frames = places.map(({ left, top, width, height }) => {
-                const frame = doc.createElement('div');
-                frame.style.cssText = `${FRAME};left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
-                return frame;
-            });
-            await Promise.all(frames.map((frame) => paint(frame)));
+            const frame = doc.createElement('div');
+            frame.style.cssText = FRAME;
+            await paint(frame);
             await idle();
-            if (stopped()) break;
-            box.replaceChildren(...frames, strokes(doc));
+            box.replaceChildren(frame, strokes(doc));
             doc.body.append(box);
             await picture();
             await picture();

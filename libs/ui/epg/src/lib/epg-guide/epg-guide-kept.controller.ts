@@ -13,7 +13,6 @@ import type { EpgGuideFocus } from './epg-guide-keyboard.controller';
 import type { EpgGuideProgramsService } from './epg-guide-programs.service';
 import type { createEpgGuideRowActivation } from './epg-guide-row-activation';
 import type { EpgGuideSearchController } from './epg-guide-search.controller';
-import { EPG_GUIDE_SOURCE } from './epg-guide-source';
 import type { EpgGuideViewState } from './epg-guide-view-state';
 import type { EpgGuideViewportController } from './epg-guide-viewport.controller';
 
@@ -59,20 +58,12 @@ export function keepEpgGuide(
             else rest(guide, parts);
         });
     });
-    // 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: another channel opened in Direct while
-    // it was closed. It waits there, or its next opening would draw it again.
-    const { held } = inject(EPG_GUIDE_SOURCE);
-    if (held)
-        effect(() => {
-            held();
-            untracked(() => parts.viewport.resting.redraw());
-        });
     // The window resized (full screen and back too), the CDK measures its list
     // again: off the page it finds nothing and goes back to the first rows.
     inject(ViewportRuler)
         .change(0)
         .pipe(debounceTime(RESIZED_MS), takeUntilDestroyed())
-        .subscribe(() => parts.viewport.resting.draw());
+        .subscribe(() => parts.viewport.drawResting());
 }
 
 function rest(

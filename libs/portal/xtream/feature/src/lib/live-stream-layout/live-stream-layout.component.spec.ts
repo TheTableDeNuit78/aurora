@@ -50,7 +50,6 @@ import {
     StubPortalChannelsListComponent,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
-import { replayForms } from './replay-forms.spec-data';
 import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
 
 const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
@@ -66,6 +65,7 @@ describe('LiveStreamLayoutComponent', () => {
     const categories = signal([{ category_id: 1, category_name: 'News' }]);
     const categoryItemCounts = signal(new Map<number, number>([[1, 1]]));
     const epgItems = signal<EpgItem[]>([]);
+    const currentEpgItem = signal<EpgItem | null>(null);
     const isLoadingEpg = signal(false);
     const selectedTypeContentLoading = signal(false);
     const selectedCategoryId = signal<number | null>(1);
@@ -83,6 +83,7 @@ describe('LiveStreamLayoutComponent', () => {
         getPaginatedContent: paginatedContent,
         hasMoreContent,
         epgItems,
+        currentEpgItem,
         isLoadingEpg,
         selectedTypeContentLoading,
         selectedTypeContentReady: signal(true),
@@ -118,11 +119,6 @@ describe('LiveStreamLayoutComponent', () => {
         resolveCatchupUrl: jest
             .fn()
             .mockResolvedValue('https://example.com/timeshift.ts'),
-        startCatchup: jest
-            .fn()
-            .mockResolvedValue(
-                replayForms(['https://example.com/timeshift.ts'])
-            ),
     };
     const settingsStore = {
         // Reset in beforeEach: the store is module-scoped, so a test failure
@@ -138,7 +134,6 @@ describe('LiveStreamLayoutComponent', () => {
         jest.useFakeTimers();
         jest.setSystemTime(fixedNow);
         settingsStore.resolvedEpgViewMode.set('timeline');
-        settingsStore.resolvedEpgOffsetMinutes.set(0);
         localStorage.removeItem(LIVE_CHANNEL_SORT_STORAGE_KEY);
         localStorage.removeItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY);
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
@@ -161,9 +156,9 @@ describe('LiveStreamLayoutComponent', () => {
         hasMoreContent.set(false);
         favoritesService.getFavorites.mockClear();
         xtreamUrlService.resolveCatchupUrl.mockClear();
-        xtreamUrlService.startCatchup.mockClear();
 
         epgItems.set([]);
+        currentEpgItem.set(null);
         isLoadingEpg.set(false);
         categories.set([{ category_id: 1, category_name: 'News' }]);
         categoryItemCounts.set(new Map<number, number>([[1, 1]]));
@@ -758,6 +753,7 @@ describe('LiveStreamLayoutComponent', () => {
                 '2026-04-05T12:30:00.000Z'
             ),
         ]);
+        currentEpgItem.set(epgItems()[0]);
 
         component.playLive(sampleChannel);
         fixture.detectChanges();
@@ -772,9 +768,7 @@ describe('LiveStreamLayoutComponent', () => {
         ).toContain('EPG.CURRENT_PROGRAM');
     });
 
-    // DEFAUT-PANNEAU-EMISSION-FINIE-F2: the header kept naming the programme
-    // that had ended, until the guide was read again.
-    it('names the programme on air, not the first of the schedule, then the next one as it starts', () => {
+    it('uses currentEpgItem instead of assuming the first schedule item is current', () => {
         epgItems.set([
             buildEpgItem(
                 'past',
@@ -788,32 +782,17 @@ describe('LiveStreamLayoutComponent', () => {
                 '2026-04-05T11:30:00.000Z',
                 '2026-04-05T12:30:00.000Z'
             ),
-            buildEpgItem(
-                'next',
-                'Next Show',
-                '2026-04-05T12:30:00.000Z',
-                '2026-04-05T13:30:00.000Z'
-            ),
         ]);
+        currentEpgItem.set(epgItems()[1]);
 
         component.playLive(sampleChannel);
         fixture.detectChanges();
 
-        const summary = () =>
-            fixture.nativeElement
-                .querySelector('.live-epg-panel-summary')
-                .textContent.trim();
-        expect(summary()).toBe('Current Show');
-
-        jest.setSystemTime(new Date('2026-04-05T12:29:30.000Z'));
-        jest.advanceTimersByTime(30_000);
-        fixture.detectChanges();
-        expect(summary()).toBe('Next Show');
-
-        // A guide an hour behind: moved on by an hour, the one before is on.
-        settingsStore.resolvedEpgOffsetMinutes.set(60);
-        fixture.detectChanges();
-        expect(summary()).toBe('Current Show');
+        const summary = fixture.nativeElement.querySelector(
+            '.live-epg-panel-summary'
+        ).textContent;
+        expect(summary).toContain('Current Show');
+        expect(summary).not.toContain('Past Show');
     });
 
     it('resolves a catchup url for archived program activation, and plays it in the app', async () => {
@@ -831,9 +810,7 @@ describe('LiveStreamLayoutComponent', () => {
             },
         });
 
-        // The channel may still play: the address is not asked for first.
-        expect(xtreamUrlService.resolveCatchupUrl).not.toHaveBeenCalled();
-        expect(xtreamUrlService.startCatchup).toHaveBeenCalledWith(
+        expect(xtreamUrlService.resolveCatchupUrl).toHaveBeenCalledWith(
             'playlist-1',
             {
                 allowedOutputFormats: undefined,
@@ -921,8 +898,8 @@ describe('LiveStreamLayoutComponent', () => {
     });
 
     it('does not attach a pending catchup result to a newer live owner', async () => {
-        let resolveCatchup!: (replay: ReturnType<typeof replayForms>) => void;
-        xtreamUrlService.startCatchup.mockReturnValueOnce(
+        let resolveCatchup!: (url: string) => void;
+        xtreamUrlService.resolveCatchupUrl.mockReturnValueOnce(
             new Promise((resolve) => {
                 resolveCatchup = resolve;
             })
@@ -941,9 +918,7 @@ describe('LiveStreamLayoutComponent', () => {
             'https://example.com/channel-202.ts'
         );
         component.playLive(newerChannel);
-        resolveCatchup(
-            replayForms(['https://stale.example/channel-101-timeshift.ts'])
-        );
+        resolveCatchup('https://stale.example/channel-101-timeshift.ts');
         await catchup;
 
         expect(component.activePlayback()?.streamUrl).toBe(
@@ -967,13 +942,15 @@ describe('LiveStreamLayoutComponent', () => {
                 archivedProgram.start,
                 archivedProgram.stop
             ),
+        ]);
+        currentEpgItem.set(
             buildEpgItem(
                 'current',
                 'Current Show',
                 '2026-04-05T11:30:00.000Z',
                 '2026-04-05T12:30:00.000Z'
-            ),
-        ]);
+            )
+        );
 
         component.playLive(sampleChannel);
         await component.onProgramActivated({
@@ -1008,14 +985,14 @@ describe('LiveStreamLayoutComponent', () => {
 
     it('returns archive playback to the selected live stream from the panel action', async () => {
         const archivedProgram = buildArchivedProgram();
-        epgItems.set([
+        currentEpgItem.set(
             buildEpgItem(
                 'current',
                 'Current Show',
                 '2026-04-05T11:30:00.000Z',
                 '2026-04-05T12:30:00.000Z'
-            ),
-        ]);
+            )
+        );
 
         component.playLive(sampleChannel);
         await component.onProgramActivated({

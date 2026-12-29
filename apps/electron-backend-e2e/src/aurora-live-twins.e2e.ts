@@ -255,15 +255,13 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
                 .getByRole('button', { name: 'Enter fullscreen' })
                 .click();
             await expect.poll(inFullscreen).toBe(true);
-            // The document has its full screen a frame before it says so; the app
-            // hears C from then on, its list, still shut, on the page.
-            const picturePanel = page.getByTestId('fullscreen-channel-panel');
-            await expect(picturePanel).toBeAttached();
             await page.keyboard.press('c');
             await page
                 .getByTestId('fullscreen-channel-panel-search')
                 .fill('tf1');
-            const pictureRows = picturePanel.getByTestId('channel-item');
+            const pictureRows = page
+                .getByTestId('fullscreen-channel-panel')
+                .getByTestId('channel-item');
             await expect(pictureRows).toHaveCount(1);
             await pictureRows.click();
             await expect

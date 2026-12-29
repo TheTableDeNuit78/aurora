@@ -10,6 +10,7 @@ import {
     XtreamServerMirrorsService,
 } from '@iptvnator/portal/xtream/data-access';
 import {
+    accountHealth,
     isStalkerAccountPlaylist,
     isXtreamAccountPlaylist,
     PlaylistMeta,
@@ -17,7 +18,6 @@ import {
     SourceHealthResult,
     sourceHealthError,
     sourceHealthKey,
-    xtreamAccountHealth,
 } from '@iptvnator/shared/interfaces';
 import { AccountFacts, CHECKING_FACTS } from './account-poster';
 
@@ -60,6 +60,12 @@ export function accountFactsFromHealth(
         disabled: result.state === 'inactive',
         ...extra,
     };
+}
+
+/** `"1798200000"` → 1798200000; empty, zero or not a number → undefined. */
+function expirySeconds(value: unknown): number | undefined {
+    const parsed = Number.parseInt(String(value ?? ''), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
 /**
@@ -187,7 +193,10 @@ export class AccountFactsService {
             );
             const userInfo = info?.user_info;
             const connections = xtreamConnectionState(userInfo);
-            const health = xtreamAccountHealth(info);
+            const health = accountHealth(
+                userInfo?.status,
+                expirySeconds(userInfo?.exp_date)
+            );
             // The portal's gate (« Account inactive ») puts the provider's
             // word before the date: a « Disabled » account whose date has
             // passed reads disabled here too, as when the account is opened.

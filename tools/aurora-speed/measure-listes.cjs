@@ -5,13 +5,10 @@
 //   - « contenu » : la 1re image où l'effet attendu est là (la liste a changé, le menu est ouvert) ;
 //   - « apresImage » : cette image est peinte ;
 //   - « place » (fiche-quitter) : la carte quittée est revenue à la hauteur qu'elle avait, à 2 px près, ET y reste jusqu'au calme ;
-//   - « complet » : le dernier changement visible, affiches arrivées comprises, une fois 1 s sans rien de neuf ; null si ça bouge encore 8 s après ;
-//   - « derniers » : les derniers changements, nommés, l'origine d'une image avec eux.
+//   - « complet » : le dernier changement visible, affiches arrivées comprises, une fois 1 s sans rien de neuf ; null si ça bouge encore 8 s après.
 // L'effet attendu déjà là AVANT le geste : une erreur, jamais un temps.
 // PAS ICI : « Actualiser la source » (ligne 40) — il relit tout chez le fournisseur ; les images de la vitrine venues du réseau (43) ont la leur ; déjà sur le PC, elles sont ici. Une lettre tapée (38, 63) : ici
 // une seule, pour son plafond ; toute une frappe, de vraies touches, la liste vide et le gel compris : measure-frappe.cjs.
-// LES FICHES (5-LISTES-FICHE-DERNIERE-IMAGE-F3, 28 déc. 2026) : l'app en demande une dès que la souris s'y pose (sheet-prefetch.directive.ts). Le clic
-// seul comptait deux attentes d'internet qu'aucune main n'a, le fournisseur puis TMDB : un « complet » d'avant ne se compare pas à un d'après.
 // RIEN NE SORT DU PC. Une copie branchée à la sauvegarde en ligne : refusée, code 4 (la taille des affiches y partirait).
 //   node measure-listes.cjs <port> <sortie.json> [--sans-animations]      node measure-listes.cjs --liste
 // Trois réglages d'environnement, pour comparer deux façons dans le même exe (depart-fenetre.sh) :
@@ -60,9 +57,6 @@ const MENU_VU = T('catalog-card-watched');
 //   l'effet : change (le texte de ces éléments), vu, parti, bascule (un attribut de l'élément touché), compte (un nombre qui monte ou descend),
 //     images (dans l'écran qui s'ouvre, une image au moins de chaque sorte se voit, et toutes celles qui se voient sont arrivées), partie (la carte retenue n'est plus dans la liste).
 // facultatif : absent de ce compte ou à cette taille de fenêtre, il se dit sans compter pour une erreur.
-// survole : la main d'abord, hors du temps mesuré : la souris posée 300 ms sur l'élément, puis le bouton enfoncé 80 ms ; le temps part du clic.
-// connues : avant elle, la souris posée 0,9 s sur tant d'autres cartes qu'on voit, sans cliquer. L'app juge un compte sur ses dernières séries demandées
-//   au survol, dès trois (xtream-sheets-ahead-habits.ts) ; la copie du profil n'en sait aucune, et la fiche attendait 150 ms que l'app n'attend plus chez Hugo.
 // titreMasque : ce titre masqué juste avant le geste, puis rendu juste après, hors du temps mesuré.
 // egal : l'effet peut ne rien changer dans ses données (un tri qui rend la même liste) : « pareil », sans temps et sans erreur.
 const tri = (nom, valeur) => ({
@@ -134,7 +128,6 @@ const DES_DEUX = [
         nom: 'fiche-ouvrir',
         ligne: 45,
         sur: CARTE,
-        survole: true,
         vu: 'app-content-hero .details__title',
         retient: CLE,
     },
@@ -299,12 +292,7 @@ const TOUT = [
         ...DES_DEUX.slice(2),
     ]),
     { va: onglet('series'), jusqua: CARTE },
-    ...dans(
-        'series',
-        DES_DEUX.map((e) =>
-            e.nom === 'fiche-ouvrir' ? { ...e, connues: 4 } : e
-        )
-    ),
+    ...dans('series', DES_DEUX),
     // Nouveautés, ses deux grilles dans une seule page qui défile, jusqu'à sa fin (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3). « glisse » dès l'aller :
     // sans molette demandée, on n'y va pas
     {
@@ -354,7 +342,6 @@ const TOUT = [
             nom: 'resultat-ouvrir',
             ligne: 65,
             sur: RESULTAT_TITRE,
-            survole: true,
             vu: 'app-content-hero .details__title',
         },
         {
@@ -417,7 +404,6 @@ const TOUT = [
             nom: 'vitrine-ouvrir',
             ligne: 43,
             sur: VITRINE,
-            survole: true,
             vu: FICHE,
             facultatif: true,
         },
@@ -445,7 +431,6 @@ const TOUT = [
             nom: 'filtre-fiche-ouvrir',
             ligne: 37,
             sur: `${FILTRE_ALLUME} ${CARTE}`,
-            survole: true,
             vu: FICHE,
             retient: CLE,
             facultatif: true,
@@ -471,22 +456,13 @@ const TOUT = [
         },
     ]),
 ];
-/** Les gestes voulus, chacun avec tous les « aller » qui le préparent : deux de suite (Films tout en haut, puis Séries) se gardent tous les deux. */
+/** Les gestes voulus, et les seuls « aller » suivis d'un geste gardé. */
 function garder(suite, motif) {
     if (!motif) return suite.filter((e) => !e.glisse);
-    const voulu = new RegExp(motif);
-    const voulus = [];
-    let allers = [];
-    let avant;
-    for (const e of suite) {
-        if (!e.geste) allers = avant?.geste ? [e] : [...allers, e];
-        else if (voulu.test(e.geste)) {
-            voulus.push(...allers, e);
-            allers = [];
-        }
-        avant = e;
-    }
-    return voulus;
+    const voulus = suite.filter(
+        (e) => !e.geste || new RegExp(motif).test(e.geste)
+    );
+    return voulus.filter((e, i) => e.geste || voulus[i + 1]?.geste);
 }
 const SUITE = garder(TOUT, process.env.GESTES);
 const GESTES = SUITE.filter((e) => e.geste);
@@ -503,11 +479,9 @@ const EFFETS = [
 ];
 
 /** Le geste et sa mesure, dans la page (rien d'extérieur : la fonction y est envoyée en texte). */
-async function gesteDansLaListe({
+function gesteDansLaListe({
     geste,
     sur,
-    survole,
-    connues,
     par,
     valeur,
     change,
@@ -572,43 +546,6 @@ async function gesteDansLaListe({
         Promise.resolve({ ecran: geste, erreur, ...plus });
     if (!element) return rate(`rien à toucher : ${sur}`, { absent: true });
     if (element.disabled) return rate(`inerte : ${sur}`);
-    const souris = (type, bubbles, button, carte = element) =>
-        carte.dispatchEvent(
-            new PointerEvent(type, {
-                bubbles,
-                cancelable: bubbles,
-                button,
-                isPrimary: true,
-                pointerType: 'mouse',
-            })
-        );
-    const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
-    if (connues) {
-        const autres = tous(sur)
-            .filter((e) => e !== element && place(e))
-            .slice(0, connues);
-        if (autres.length < 3)
-            return rate(
-                `${autres.length} autre(s) carte(s) à survoler, il en faut trois : la fiche attendrait 150 ms pour rien`
-            );
-        for (const carte of autres) {
-            souris('pointerover', true, -1, carte);
-            souris('pointerenter', false, -1, carte);
-            await attendre(900);
-            souris('pointerout', true, -1, carte);
-            souris('pointerleave', false, -1, carte);
-        }
-        // La dernière demandée : le fournisseur, puis TMDB
-        await attendre(1500);
-    }
-    if (survole) {
-        souris('pointerover', true, -1);
-        souris('pointerenter', false, -1);
-        await attendre(300);
-        souris('pointerdown', true, 0);
-        await attendre(80);
-        if (!place(element)) return rate(`parti pendant le survol : ${sur}`);
-    }
     if (par === 'choisir') {
         if (![...element.options].some((o) => o.value === valeur))
             return rate(`pas de choix « ${valeur} » dans ${sur}`, {
@@ -708,59 +645,9 @@ async function gesteDansLaListe({
         const attente = egal ? 2000 : 8000;
         let dernier = 0;
         const bouges = [];
-        const vus = [];
-        /**
-         * Ce qui a bougé en dernier à l'œil, nommé une fois le geste fini (rien de plus pendant), comme dans measure-gestes.cjs. Une image dit aussi
-         * qui la sert, quand elle est demandée et reçue : une fiche finie tard, c'est l'app, ou internet (5-LISTES-FICHE-DERNIERE-IMAGE-F3).
-         * Jamais son adresse : celle d'un fournisseur peut porter le compte.
-         */
-        const derniers = () => {
-            const nom = (n) =>
-                n.nodeType === 1
-                    ? [n.localName, ...n.classList].join('.')
-                    : n.nodeName;
-            const venue = (i) => {
-                const adresse = i.currentSrc || i.src;
-                if (!adresse) return '';
-                const { protocol, hostname, href } = new URL(
-                    adresse,
-                    location.href
-                );
-                const serveur = !protocol.startsWith('http')
-                    ? protocol
-                    : /(^|\.)tmdb\.org$/.test(hostname)
-                      ? 'tmdb'
-                      : 'autre serveur';
-                // Moins de 0 : demandée avant le geste. Aucune : jamais demandée, l'image était en mémoire.
-                const [p] = performance.getEntriesByName(href).slice(-1);
-                return p
-                    ? ` [${serveur}, demandée à ${Math.round(p.startTime - t0)}, reçue à ${Math.round(p.responseEnd - t0)}]`
-                    : ` [${serveur}, en mémoire]`;
-            };
-            const lignes = new Map();
-            for (const [quand, signe, noeuds, ou] of vus) {
-                const ligne =
-                    [
-                        `${Math.round(quand)} ms :`,
-                        signe,
-                        ...[...noeuds].map(nom),
-                        'dans',
-                        nom(ou),
-                    ]
-                        .join(' ')
-                        .slice(0, 200) +
-                    (signe === 'image' ? venue(noeuds[0]) : '');
-                lignes.set(ligne, (lignes.get(ligne) ?? 0) + 1);
-            }
-            return [...lignes]
-                .slice(-12)
-                .map(([ligne, fois]) =>
-                    fois > 1 ? `${ligne} (${fois} fois)` : ligne
-                );
-        };
         let t0 = 0;
         const ms = () => performance.now() - t0;
-        const noter = (n, ...quoi) => {
+        const noter = (n) => {
             const e = n.nodeType === 1 ? n : n.parentElement;
             // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
             if (
@@ -771,48 +658,31 @@ async function gesteDansLaListe({
                 return;
             // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
             // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
-            if (e && r.contenu !== null) bouges.push([e, ms(), quoi]);
+            if (e && r.contenu !== null) bouges.push([e, ms()]);
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
-                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
-                if (
-                    m.target === document.body &&
-                    !m.addedNodes.length &&
-                    m.removedNodes.length &&
-                    [...m.removedNodes].every(
-                        (n) =>
-                            n.hasAttribute?.('inert') ||
-                            (n.getAttribute?.('aria-hidden') === 'true' &&
-                                n.style.left === '-9999px')
-                    )
-                )
-                    continue;
-                if (m.type !== 'childList')
-                    noter(m.target, m.attributeName ?? 'texte', [], m.target);
+                if (m.type !== 'childList') noter(m.target);
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
-                        noter(n, '+', [n], m.target);
+                        noter(n);
                 const cale = [...m.removedNodes].some((n) =>
                     n.classList?.contains('grid-list__spacer')
                 );
                 if (cale) r.cale = Math.round(ms());
                 else if (m.removedNodes.length && !m.addedNodes.length)
-                    noter(m.target, '−', m.removedNodes, m.target);
+                    noter(m.target);
             }
         });
-        const image = ({ target: i }) =>
-            i?.tagName === 'IMG' &&
-            noter(i, 'image', [i], i.parentElement ?? i);
+        const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
         if (retrouve) r.place = null;
         const tour = () => {
             const t = ms();
-            for (const [e, quand, quoi] of bouges.splice(0))
+            for (const [e, quand] of bouges.splice(0))
                 if (vis(e)) {
                     // Son arrivée, plus la mise en page qu'il demande, faite ici.
                     dernier = quand + ms() - t;
                     r.changements++;
-                    vus.push([quand, ...quoi]);
                 }
             if (retrouve) {
                 const c = carte(retrouve, quittee.cle);
@@ -842,7 +712,6 @@ async function gesteDansLaListe({
                 guet.disconnect();
                 document.removeEventListener('load', image, true);
                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
-                r.derniers = derniers();
                 // Aucune carte entière à l'écran : l'app remontre la carte coupée, son « écart » ne juge rien
                 if (quittee?.coupee) r.coupee = true;
                 if (images) r.images = images.map((sel) => neuves(sel).length);
@@ -892,8 +761,6 @@ async function gesteDansLaListe({
             if (prend) prend.focus({ preventScroll: true });
             else document.activeElement?.blur?.();
         }
-        // Chrome n'en garde que 250 : après vingt gestes, une image n'y était plus (« derniers »)
-        performance.setResourceTimingBufferSize(5000);
         t0 = performance.now();
         if (par === 'choisir' || par === 'ecrire') {
             element.value = valeur;
@@ -930,14 +797,7 @@ async function gesteDansLaListe({
             );
         } else if (par === 'defiler') {
             boite.scrollTop = boite.scrollHeight;
-        } else {
-            if (survole) souris('pointerup', true, 0);
-            element.click();
-            if (survole) {
-                souris('pointerout', true, -1);
-                souris('pointerleave', false, -1);
-            }
-        }
+        } else element.click();
         requestAnimationFrame(tour);
     });
 }
@@ -1207,9 +1067,7 @@ async function amener([sur, grille]) {
     );
     if (!posees.length || posees.some((e) => la(e).top < innerHeight))
         return false;
-    // Pas de grille (la Recherche) : ce qui défile autour de ce qu'on vise. Aux affiches de taille normale, « star » n'y montre que des chaînes, et
-    // « ouvrir un résultat » n'avait rien à toucher (28 déc. 2026, 07:37) ; la série entière passait, les affiches rapetissées par un geste d'avant
-    let boite = document.querySelector(grille) ?? posees[0];
+    let boite = document.querySelector(grille);
     while (
         boite &&
         !(

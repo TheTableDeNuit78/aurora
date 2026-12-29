@@ -19,7 +19,6 @@ import {
     EPG_GUIDE_ROW_HEIGHT_PX,
     EpgGuideDensity,
     EpgGuideSpan,
-    guideEntryBlock,
     guideNowBadgeCentrePx,
     guideNowBadgeCoversTick,
     guideNowLeftPx,
@@ -215,13 +214,6 @@ export class EpgGuideViewState {
             : visible;
     }
 
-    /** The field's words; says whether they are just gone. */
-    putWords(words: string): boolean {
-        const before = this.filter();
-        this.filter.set(words);
-        return !words.trim() && before.trim() !== '';
-    }
-
     /** C65 A (2): whether that row is there without the field's words. */
     showsWithoutWords(
         channels: readonly EpgGuideChannel[],
@@ -287,11 +279,6 @@ export class EpgGuideViewState {
             offsetMinutes,
             canWatch,
         });
-    }
-
-    /** Where ← or → enters a row of these blocks (`guideEntryBlock`). */
-    entryBlock(blocks: readonly TimelineRenderBlock[]): number {
-        return guideEntryBlock(blocks, this.scrollLeft(), this.visibleEndPx());
     }
 
     destroy(): void {

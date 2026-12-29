@@ -32,11 +32,8 @@ import type {
 } from '@iptvnator/ui/epg';
 import { guideChannelNamer } from './xtream-guide-channel-names';
 import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
-import { xtreamGuideScopes } from './xtream-guide-scopes';
-import {
-    createXtreamGuideCatchUp,
-    type XtreamReplayAhead,
-} from './xtream-live-archive-actions';
+import { xtreamGuideGroupScopes } from './xtream-guide-scopes';
+import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
 import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
 import {
     searchXtreamGuide,
@@ -58,6 +55,7 @@ import {
 } from './xtream-live-channel-navigation.service';
 
 const ALL = 'all';
+const FAVORITES = 'favorites';
 
 function channelEpgKey(item: XtreamLiveChannelItem): string {
     return `${categoryKey(item.category_id)}:${scheduleKey(item)}`;
@@ -156,11 +154,22 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
 
     readonly scopes = computed<EpgGuideScope[]>(() => {
         this.languageTick();
-        return xtreamGuideScopes(
-            this.translate,
-            this.categories(),
-            this.categorySort.mode()
-        );
+        return [
+            {
+                id: ALL,
+                label: this.translate.instant('CHANNELS.ALL_CHANNELS'),
+                kind: 'all',
+            },
+            {
+                id: FAVORITES,
+                label: this.translate.instant('CHANNELS.FAVORITES'),
+                kind: 'favorites',
+            },
+            ...xtreamGuideGroupScopes(
+                this.categories(),
+                this.categorySort.mode()
+            ),
+        ];
     });
 
     readonly scopeId = linkedSignal({
@@ -197,9 +206,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             rows ?? previous?.value ?? new Map<string, XtreamLiveChannelItem>(),
     });
 
-    /** A closed guide has other rows to wait with (`holdRows`). */
-    readonly held = signal(0);
-
     private readonly scopedItems = computed(() => [
         ...this.scopedRows().values(),
     ]);
@@ -208,7 +214,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.scopedItems().map((item, index) => ({
             id: String(item.xtream_id),
             number: index + 1,
-            name: this.channelName()(item),
+            name: this.displayChannelName(item),
             logoUrl: item.poster_url || item.stream_icon || null,
             epgKey: channelEpgKey(item),
         }))
@@ -286,7 +292,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         item: XtreamLiveChannelItem,
         scope: readonly XtreamLiveChannelItem[]
     ) => void;
-    private replayAhead?: XtreamReplayAhead;
 
     readonly catchUp = this.runtime.supportsProviderCatchUp
         ? createXtreamGuideCatchUp(
@@ -299,8 +304,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                       item,
                       this.visibleItems(displayed)
                   );
-              },
-              (event, program, item) => this.replayAhead?.(event, program, item)
+              }
           )
         : undefined;
 
@@ -322,16 +326,18 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         )
     );
 
+    private displayChannelName(item: XtreamLiveChannelItem): string {
+        return this.channelName()(item);
+    }
+
     bind(
         play: NonNullable<XtreamEpgGuideSourceService['play']>,
         canRetuneActive?: (watchLive?: boolean) => boolean,
-        playArchive?: XtreamEpgGuideSourceService['playArchive'],
-        replayAhead?: XtreamReplayAhead
+        playArchive?: XtreamEpgGuideSourceService['playArchive']
     ): void {
         this.play = play;
         this.canRetuneActive = canRetuneActive;
         this.playArchive = playArchive;
-        this.replayAhead = replayAhead;
     }
 
     setPlayback(item: XtreamLiveChannelItem | null, live: boolean): void {
@@ -356,16 +362,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             item,
             this.settings.resolvedEpgOffsetMinutes()
         );
-    }
-
-    /**
-     * The rows a closed guide waits with, those it would open on. Called at
-     * rest: at each channel opened, they would all be worked out at its click.
-     */
-    holdRows(): void {
-        if (this.session()) return;
-        this.scopedRows.set(this.liveRows());
-        this.held.update((times) => times + 1);
     }
 
     close(): void {
@@ -444,7 +440,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             hitOf: (channel, program) => ({
                 channelId: String(channel.xtream_id),
                 channelEpgKey: channelEpgKey(channel),
-                channelName: this.channelName()(channel),
+                channelName: this.displayChannelName(channel),
                 program,
             }),
             report,

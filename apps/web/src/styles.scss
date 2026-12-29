@@ -369,36 +369,20 @@ body.dark-theme {
     animation-delay: -16ms;
 }
 
-// A closed menu or list leaves at once, as a closed dialog (above) and the old
-// app's: Material keeps a menu 125ms and a list 100ms, for a fade under a
-// see-through veil that takes the next click.
+// A closed menu, list or toast leaves at once, as a closed dialog (above) and
+// the old app's: Material keeps a menu 125ms and a list 100ms, for a fade under
+// a see-through veil that takes the next click, and a toast 75ms, which the
+// toast that replaces it waits out, unseen (5-MESSAGES-FERMENT-D-UN-COUP-F8).
 // 0s, never `none`: Material takes the panel away at the end of this very
 // animation, else after 200ms; and never 1ms, which would still paint the
 // panel once more: at 0s, the next image already shows the end that Material's
 // `forwards` holds, nothing.
 .cdk-overlay-pane .mat-mdc-menu-panel.mat-menu-panel-exit-animation,
-.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit {
-    animation-duration: 0s;
-    animation-delay: 0s;
-}
-
-// A closed toast too: Material keeps it 75ms, which the toast that replaces it
-// waits out, unseen (5-MESSAGES-FERMENT-D-UN-COUP-F8). Hidden from the next
-// image on, and 1ms, never 0s: over as it starts, an animation asks for no
-// other image, and on a page where nothing moves its end was never told; the
-// toast then left on Material's own timer, after 200ms.
+.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit,
 .cdk-overlay-pane
     .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit {
-    animation-duration: 1ms;
-    visibility: hidden;
-}
-
-// A closed tooltip is out of sight at once too; Material fades it for 75ms
-// (5-BULLES-FERMENT-D-UN-COUP-F4). Hidden, its animation left as it is: the end
-// of that one alone has Material take a tooltip away, with no timer behind it,
-// and at 0s one was seen to stay in the page.
-.cdk-overlay-pane .mat-mdc-tooltip-hide {
-    visibility: hidden;
+    animation-duration: 0s;
+    animation-delay: 0s;
 }
 
 // UI-kit toast for every snack-bar: the floating panel's surface, hairline
@@ -550,12 +534,6 @@ body.dark-theme {
     @include focus-ring.focus-ring-declarations($offset: -2px);
 }
 
-// Clicked into, not reached by a key: no ring at a key that is not the
-// list's own, ⌫ for the previous channel (`channel-scroll-focus.directive.ts`).
-.channel-scroll-focus--pointer:focus-visible {
-    outline: none;
-}
-
 // That outline is painted under whatever the rows put on a layer: the whole of
 // a virtual list (its wrapper is positioned), the channel that plays and the
 // logos elsewhere. The box around the list draws the same ring over them, at
@@ -582,12 +560,6 @@ body.dark-theme {
         z-index: 4;
         pointer-events: none;
         @include focus-ring.focus-ring-declarations($offset: -2px);
-    }
-
-    .channel-scroll-frame:has(
-            > .channel-scroll-focus--pointer:focus-visible
-        )::after {
-        outline: none;
     }
 }
 

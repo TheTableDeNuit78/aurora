@@ -168,10 +168,7 @@ const XTREAM: Etape[] = [
     { defile: 'accueil-remonter', ligne: 13, vers: 'haut' },
 ];
 
-/**
- * Le Direct d'un portail Stalker : au téléphone, ses catégories sont une page, comme celles d'un compte Xtream (05f8819613, 19 déc. 2026) ;
- * plus de tiroir, donc ni ✕ ni voile à toucher : le ‹ la ferme.
- */
+/** Le vrai tiroir, avec son ✕ et son voile : une liste M3U ou un portail Stalker (un compte Xtream a la page des catégories). */
 const TIROIR: Etape[] = [
     {
         geste: 'tiroir-ouvrir',
@@ -181,24 +178,36 @@ const TIROIR: Etape[] = [
         panneau: COLONNE,
     },
     {
-        geste: 'tiroir-fermer',
+        geste: 'tiroir-fermer-croix',
         ligne: 12,
-        sur: T('context-category-page-back'),
+        sur: T('context-drawer-close'),
+        parti: OUVERTE,
+        panneau: COLONNE,
+    },
+    { va: T('context-drawer-toggle'), jusqua: CATEGORIES_LUES },
+    {
+        geste: 'tiroir-fermer-voile',
+        ligne: 12,
+        sur: T('context-drawer-backdrop'),
         parti: OUVERTE,
         panneau: COLONNE,
     },
 ];
 
 /**
- * Copier entre appareils, une fois relié au PC par son code : l'app a déjà allumé les trois copies (C278 a, `enableSyncAfterQr`), l'une
- * après l'autre ; on attend les trois. Puis voir ce qui partirait, éteindre, rallumer : chaque tour finit comme il a commencé. Jamais
- * « importer ». « Annuler » ferme l'aperçu hors du temps : celui de l'activité restait là une fois éteint, et le 2e tour l'aurait
- * trouvé déjà ouvert.
+ * Copier entre appareils, une fois relié au PC : allumer, voir ce qui partirait, éteindre. Jamais « importer ». « Annuler » ferme
+ * l'aperçu hors du temps : celui de l'activité restait là une fois éteint, et le 2e tour l'aurait trouvé déjà ouvert.
  */
 const COPIES: Etape[] = [
+    { pret: `${T('activity-sync-enabled')} [role="switch"]` },
+    {
+        geste: 'copie-activite-allumer',
+        ligne: 151,
+        sur: `${T('activity-sync-enabled')} [role="switch"]`,
+        defiler: true,
+        bascule: 'aria-checked',
+    },
     { pret: T('activity-import-preview') },
-    { pret: T('favorites-import-preview') },
-    { pret: T('history-import-preview') },
     {
         geste: 'copie-activite-voir',
         ligne: 151,
@@ -218,11 +227,11 @@ const COPIES: Etape[] = [
         defiler: true,
         bascule: 'aria-checked',
     },
-    { pret: `${T('activity-sync-enabled')} [role="switch"]` },
+    { pret: `${T('favorites-sync-enabled')} [role="switch"]` },
     {
-        geste: 'copie-activite-allumer',
+        geste: 'copie-favoris-allumer',
         ligne: 151,
-        sur: `${T('activity-sync-enabled')} [role="switch"]`,
+        sur: `${T('favorites-sync-enabled')} [role="switch"]`,
         defiler: true,
         bascule: 'aria-checked',
     },
@@ -246,11 +255,11 @@ const COPIES: Etape[] = [
         defiler: true,
         bascule: 'aria-checked',
     },
-    { pret: `${T('favorites-sync-enabled')} [role="switch"]` },
+    { pret: `${T('history-sync-enable')} [role="switch"]` },
     {
-        geste: 'copie-favoris-allumer',
+        geste: 'copie-historique-allumer',
         ligne: 151,
-        sur: `${T('favorites-sync-enabled')} [role="switch"]`,
+        sur: `${T('history-sync-enable')} [role="switch"]`,
         defiler: true,
         bascule: 'aria-checked',
     },
@@ -269,14 +278,6 @@ const COPIES: Etape[] = [
     { pret: `${T('history-sync-enable')} [role="switch"]` },
     {
         geste: 'copie-historique-eteindre',
-        ligne: 151,
-        sur: `${T('history-sync-enable')} [role="switch"]`,
-        defiler: true,
-        bascule: 'aria-checked',
-    },
-    { pret: `${T('history-sync-enable')} [role="switch"]` },
-    {
-        geste: 'copie-historique-allumer',
         ligne: 151,
         sur: `${T('history-sync-enable')} [role="switch"]`,
         defiler: true,
@@ -486,11 +487,7 @@ async function unGeste(page: Page, e: Geste): Promise<Resultat> {
     }, e) as Promise<Resultat>;
 }
 
-/**
- * Un vrai doigt (CDP) : quatre glissés de 600 px en 250 ms, au milieu de la page, entre la barre du haut et celle du bas ; huit pour
- * remonter. Point par point : `Input.synthesizeScrollGesture` ne fait rien descendre sur GitHub. Le doigt s'arrête avant de se lever : la
- * page ne court pas sur sa lancée.
- */
+/** Un vrai doigt (CDP) : quatre glissés de 600 px, au milieu de la page, entre la barre du haut et celle du bas ; huit pour remonter. */
 async function unDefilement(
     page: Page,
     vers: 'bas' | 'haut'
@@ -506,23 +503,18 @@ async function unDefilement(
         haut
     );
     if (refus) return { erreur: refus };
-    const cdp = await liaison(page);
-    const doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
-        cdp.send('Input.dispatchTouchEvent', {
-            type,
-            touchPoints: y === undefined ? [] : [{ x: DEBOUT.width / 2, y }],
-        });
-    const [debut, pas] = haut ? [140, 40] : [740, -40];
-    for (let glisse = 0; glisse < (haut ? 8 : 4); glisse++) {
-        await doigt('touchStart', debut);
-        for (let n = 1; n <= 15; n++) {
-            await pause(16);
-            await doigt('touchMove', debut + n * pas);
-        }
-        await pause(80);
-        await doigt('touchEnd');
-        await pause(60);
-    }
+    await (
+        await liaison(page)
+    ).send('Input.synthesizeScrollGesture', {
+        x: DEBOUT.width / 2,
+        y: haut ? 140 : 740,
+        yDistance: haut ? 600 : -600,
+        speed: 2400,
+        preventFling: true,
+        gestureSourceType: 'touch',
+        repeatCount: haut ? 7 : 3,
+        repeatDelayMs: 60,
+    });
     await pause(500);
     return page.evaluate(() =>
         (

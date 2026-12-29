@@ -1,5 +1,4 @@
 import { Injectable, signal } from '@angular/core';
-import { lacksInternet } from '@iptvnator/shared/interfaces';
 import { PHONE_UPRIGHT_MEDIA } from '../season-container/phone-upright';
 import {
     PC_POSTER_WIDTH,
@@ -120,12 +119,9 @@ export class PosterTwins {
         return all;
     }
 
-    /**
-     * `url` broke in an image: counts for its site when it had a twin — not
-     * while the device has no network, which says nothing of the site.
-     */
+    /** `url` broke in an image: counts for its site when it had a twin. */
     broke(url: string | null | undefined): void {
-        if (!url || !tmdbPosterTwin(url) || lacksInternet()) return;
+        if (!url || !tmdbPosterTwin(url)) return;
         const host = hostOf(url);
         if (!host) return;
         const seen = this.hosts.get(host) ?? { broken: 0, drawn: false };

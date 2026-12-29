@@ -55,7 +55,6 @@ export * from './lib/scroll-position/create-scroll-position-preserver';
 export * from './lib/menu-at-pointer/menu-at-pointer';
 export * from './lib/menu-item-radio/menu-item-radio.directive';
 export * from './lib/mini-player-keep-clear/mini-player-keep-clear.directive';
-export * from './lib/sheet-prefetch/about-to-open';
 export * from './lib/sheet-prefetch/sheet-prefetch.directive';
 
 export * from './lib/detail-ui/cast-crew.util';

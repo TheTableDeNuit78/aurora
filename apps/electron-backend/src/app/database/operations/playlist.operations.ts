@@ -32,11 +32,7 @@ import {
     moveDownloadAddresses,
     readDownloadAccount,
 } from './download-account-address';
-import {
-    accountHasPlacesToTakeBack,
-    giveBackDownloadPlaces,
-    keepDownloadPlaces,
-} from './download-place.operations';
+import { keepDownloadPlaces } from './download-place.operations';
 import {
     noteHeardFrenchWrite,
     noteLanguageExceptionsWrite,
@@ -179,21 +175,13 @@ export async function upsertAppPlaylist(
 
     const write = async () => {
         const before = await readDownloadAccount(db, row.id, row);
-        const upsert = db
+        await db
             .insert(schema.playlists)
             .values(row)
             .onConflictDoUpdate({
                 target: schema.playlists.id,
                 set: playlistConflictUpdate(row, playlist),
             });
-        if (!before && accountHasPlacesToTakeBack(db, row)) {
-            db.transaction(() => {
-                upsert.run();
-                giveBackDownloadPlaces(db, row.id);
-            });
-        } else {
-            await upsert;
-        }
         await moveDownloadAddresses(db, row.id, before, row);
     };
     if (capturePhase) {
@@ -804,11 +792,6 @@ export async function setAppState(
     return { success: true };
 }
 
-/**
- * Removes every account and what hangs on it. The downloads stay, as when a
- * single account is removed: their files are still on the disk, and their
- * rows are the only way back to them.
- */
 export async function deleteAllPlaylists(
     db: AppDatabase,
     control?: OperationControl
@@ -825,6 +808,10 @@ export async function deleteAllPlaylists(
         {
             phase: 'deleting-playback-positions',
             execute: () => db.delete(schema.playbackPositions),
+        },
+        {
+            phase: 'deleting-downloads',
+            execute: () => db.delete(schema.downloads),
         },
         {
             phase: 'deleting-content',

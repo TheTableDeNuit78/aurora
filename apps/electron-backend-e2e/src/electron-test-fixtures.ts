@@ -86,27 +86,17 @@ export const e2eContentTraceMainPath = join(
  * while this suite was written in English. The Electron windows get the
  * English hint from e2e-english-ui.preload.cjs; a PWA page that a test opens
  * itself gets it with `await context.addInitScript(startInEnglish)` right after
- * `browser.newContext()`. A page that already stored a language keeps it. Like
- * the preload, never at the birth of the page (e2e-main-loader.cjs says why).
+ * `browser.newContext()`. A page that already stored a language keeps it.
  */
 export function startInEnglish(): void {
     const key = 'iptvnator:preferred-language';
-    document.addEventListener(
-        'readystatechange',
-        () => {
-            try {
-                if (
-                    window.top === window &&
-                    localStorage.getItem(key) === null
-                ) {
-                    localStorage.setItem(key, 'en');
-                }
-            } catch {
-                // about:blank and other opaque origins have no storage.
-            }
-        },
-        { once: true }
-    );
+    try {
+        if (window.top === window && localStorage.getItem(key) === null) {
+            localStorage.setItem(key, 'en');
+        }
+    } catch {
+        // about:blank and other opaque origins have no storage.
+    }
 }
 
 export const m3uFixturePath = join(

@@ -1,33 +1,19 @@
-import Hls, {
-    ErrorDetails,
-    ErrorTypes,
-    type LevelUpdatedData,
-    type Loader,
-    type LoaderCallbacks,
-    type LoaderConfiguration,
-    LoadStats,
-    type PlaylistLoaderContext,
-} from 'hls.js';
+import Hls, { ErrorDetails, ErrorTypes } from 'hls.js';
 import {
     decideHlsFatalRecovery,
+    HlsFatalRecovery,
+    type HlsRecoveryEngine,
     hlsReloadDelayMs,
     LIVE_MAX_NETWORK_ATTEMPTS,
     MEDIA_RECOVERED_AFTER_PLAYED_S,
     REFUSED_SOURCE_MAX_ATTEMPTS,
-    VOD_MAX_NETWORK_ATTEMPTS,
-} from './hls-fatal-decision';
-import {
-    HlsFatalRecovery,
-    type HlsRecoveryEngine,
-    msAhead,
     secondsPlayed,
     SILENT_CAME_BACK_MS,
+    VOD_MAX_NETWORK_ATTEMPTS,
 } from './hls-fatal-recovery';
-import { HlsListAgain } from './hls-list-again';
-import { PausedCut } from './paused-cut';
 import type { AskPlaceBeforeRestart } from './place-before-restart';
 
-/** An element's `played` or `buffered`: its ranges, in seconds. */
+/** An element's `played`: its ranges, in seconds. */
 function played(...ranges: Array<readonly [number, number]>): TimeRanges {
     return {
         length: ranges.length,
@@ -217,12 +203,9 @@ class FakeHls {
     readonly stopLoad = jest.fn();
     readonly recoverMediaError = jest.fn();
     readonly swapAudioCodec = jest.fn();
-    media: Partial<
-        Pick<
-            HTMLMediaElement,
-            'currentTime' | 'played' | 'buffered' | 'playbackRate'
-        >
-    > | null = { currentTime: 0 };
+    media: { currentTime: number; played?: TimeRanges } | null = {
+        currentTime: 0,
+    };
 
     emit(event: string): void {
         for (const handler of this.handlers.get(event) ?? []) handler();
@@ -245,13 +228,8 @@ describe('HlsFatalRecovery', () => {
         error: new Error('Nothing received'),
     };
 
-    function setup(
-        isLive = true,
-        askPlace?: AskPlaceBeforeRestart,
-        pausedCut?: PausedCut
-    ) {
+    function setup(isLive = true, askPlace?: AskPlaceBeforeRestart) {
         const hls = new FakeHls();
-        const askSource = jest.fn();
         const timers: Array<{ callback: () => void; delayMs: number }> = [];
         const play = jest.fn();
         const onReconnecting = jest.fn();
@@ -264,8 +242,6 @@ describe('HlsFatalRecovery', () => {
                 play,
                 onReconnecting,
                 askPlace,
-                pausedCut,
-                list: isLive ? { askSource } : undefined,
                 now: () => now,
                 setTimer: (callback, delayMs) => {
                     const timer = { callback, delayMs };
@@ -288,7 +264,6 @@ describe('HlsFatalRecovery', () => {
             recovery,
             play,
             onReconnecting,
-            askSource,
             timers,
             runTimers,
             advance: (ms: number) => (now += ms),
@@ -725,316 +700,6 @@ describe('HlsFatalRecovery', () => {
         });
     });
 
-    // DEFAUT-CHAINE-REFUSEE-RECHARGEE-TROP-TOT-F3 (TF1, 28 Dec 2026): 20 s of
-    // picture thrown away, for a list its source gave at the first try.
-    describe('the list of a channel refused, its picture going on', () => {
-        const listLost = {
-            ...fragLost,
-            details: ErrorDetails.LEVEL_LOAD_ERROR,
-        };
-
-        interface Channel {
-            speed?: number;
-            code?: number;
-            ask?: AskPlaceBeforeRestart;
-            pausedCut?: PausedCut;
-        }
-
-        /** It holds `seconds` more to show. */
-        function channel(seconds: number, options: Channel = {}) {
-            const { speed = 1, code = 403, ask, pausedCut } = options;
-            const test = setup(true, ask, pausedCut);
-            const media = {
-                currentTime: 100,
-                playbackRate: speed,
-                buffered: played([60, 100 + seconds]),
-            };
-            test.hls.media = media;
-            test.hls.emit(Hls.Events.FRAG_BUFFERED);
-            const fail = jest.fn();
-            const says = (details: ErrorDetails, fatal: boolean) =>
-                test.recovery.handle(
-                    {
-                        type: ErrorTypes.NETWORK_ERROR,
-                        details,
-                        fatal,
-                        response: { url: '', code, text: '' },
-                    },
-                    fail
-                );
-            return {
-                ...test,
-                media,
-                fail,
-                /** hls.js gave up on it, and stopped. */
-                refused: (details = ErrorDetails.LEVEL_LOAD_ERROR) =>
-                    expect(says(details, true)).toBe(true),
-                /** Asked again, refused at once: hls.js would try again. */
-                refusedAgain: () =>
-                    expect(says(ErrorDetails.LEVEL_LOAD_ERROR, false)).toBe(
-                        true
-                    ),
-                /** The picture goes on until what waits is done; how long. */
-                next: async (): Promise<number> => {
-                    expect(test.timers).toHaveLength(1);
-                    const [{ delayMs }] = test.timers;
-                    media.currentTime += (delayMs * speed) / 1_000;
-                    test.runTimers();
-                    await settle();
-                    return delayMs;
-                },
-            };
-        }
-
-        it('asks the source for its list alone, and lets the picture go on', async () => {
-            const test = channel(20);
-            test.refused();
-            expect(await test.next()).toBe(0);
-
-            expect(test.askSource).toHaveBeenCalledTimes(1);
-            expect(test.hls.startLoad.mock.calls).toEqual([[100]]);
-            expect(test.askSource.mock.invocationCallOrder[0]).toBeLessThan(
-                test.hls.startLoad.mock.invocationCallOrder[0]
-            );
-            expect(test.recovery.inCharge).toBe(true);
-            test.hls.emit(Hls.Events.LEVEL_UPDATED);
-            expect(test.recovery.inCharge).toBe(false);
-            expect(test.timers).toHaveLength(0);
-            expect(test.hls.loadSource).not.toHaveBeenCalled();
-            expect(test.onReconnecting).not.toHaveBeenCalled();
-
-            // Its pieces came again: refused later, it is asked at once.
-            test.hls.emit(Hls.Events.FRAG_BUFFERED);
-            test.refused();
-            expect(await test.next()).toBe(0);
-        });
-
-        it.each([
-            ['', 8, 1, 403, [0, 1_000, 2_000, 3_000, 1_000]],
-            [' twice as fast', 8, 2, 403, [0, 1_000, 2_000]],
-            [' from a saturated provider', 8, 1, 503, [3_000, 4_000]],
-            // What a reload always waited for, not that much more.
-            [' almost over, from the same', 2.5, 1, 503, [3_000]],
-        ])(
-            'asks for it again and again, then loads the channel in the last second of a picture%s',
-            async (_what, seconds, speed, code, delays) => {
-                const test = channel(seconds, { speed, code });
-                const waited: number[] = [];
-                test.refused();
-                while (test.timers.length > 0) {
-                    expect(test.hls.loadSource).not.toHaveBeenCalled();
-                    expect(test.onReconnecting).not.toHaveBeenCalled();
-                    waited.push(await test.next());
-                    if (test.recovery.inCharge) test.refusedAgain();
-                }
-
-                expect(waited).toEqual(delays);
-                const asked = delays.length - 1;
-                expect(test.askSource).toHaveBeenCalledTimes(asked);
-                expect(test.hls.startLoad).toHaveBeenCalledTimes(asked);
-                expect(test.hls.stopLoad).toHaveBeenCalledTimes(asked);
-                expect(test.hls.loadSource).toHaveBeenCalledTimes(1);
-                expect(test.play).toHaveBeenCalledTimes(1);
-                expect(test.onReconnecting).toHaveBeenCalledTimes(1);
-                expect(test.fail).not.toHaveBeenCalled();
-            }
-        );
-
-        it('never lets a list that does not answer use the picture up', async () => {
-            const test = channel(20);
-            test.refused(ErrorDetails.LEVEL_LOAD_TIMEOUT);
-            await test.next();
-            expect(await test.next()).toBe(19_000);
-
-            expect(test.hls.stopLoad).toHaveBeenCalledTimes(1);
-            expect(test.hls.loadSource).toHaveBeenCalledTimes(1);
-            expect(test.onReconnecting).toHaveBeenCalledTimes(1);
-        });
-
-        it('loads the channel at once when the picture itself breaks', async () => {
-            const test = channel(20);
-            test.refused();
-            await test.next();
-            test.refusedAgain();
-            expect(
-                test.recovery.handle({
-                    type: ErrorTypes.MEDIA_ERROR,
-                    details: ErrorDetails.BUFFER_STALLED_ERROR,
-                    fatal: true,
-                })
-            ).toBe(true);
-            await settle();
-
-            expect(test.timers).toHaveLength(0);
-            expect(test.hls.loadSource).toHaveBeenCalledTimes(1);
-            expect(test.hls.recoverMediaError).not.toHaveBeenCalled();
-        });
-
-        it('waits longer when he goes back in what it holds', async () => {
-            const test = channel(3);
-            test.refused();
-            for (const delay of [0, 1_000]) {
-                expect(await test.next()).toBe(delay);
-                test.refusedAgain();
-            }
-            test.media.currentTime = 70;
-            expect(await test.next()).toBe(1_000);
-
-            expect(test.hls.loadSource).not.toHaveBeenCalled();
-            expect(test.timers[0].delayMs).toBe(3_000);
-        });
-
-        it.each([
-            ['somebody took', 'full', 1, []],
-            ['the account does not tell of', 'unreachable', 0, [1_000]],
-        ])(
-            'asks for nothing at a place %s',
-            async (_what, answer, failures, waits) => {
-                const ask = jest.fn().mockResolvedValue(answer);
-                const test = channel(20, { ask });
-                test.refused();
-                await test.next();
-
-                expect(ask).toHaveBeenCalledTimes(1);
-                expect(test.hls.startLoad).not.toHaveBeenCalled();
-                expect(test.fail).toHaveBeenCalledTimes(failures);
-                expect(test.timers.map(({ delayMs }) => delayMs)).toEqual(
-                    waits
-                );
-            }
-        );
-
-        /** A channel he can pause; `plays`: « Lecture ». */
-        function pausable() {
-            const video = document.createElement('video');
-            const ask = jest.fn().mockResolvedValue('free');
-            let paused = false;
-            const pausedCut = new PausedCut({
-                paused: () => paused,
-                video: () => video,
-            });
-            return {
-                ...channel(20, { ask, pausedCut }),
-                ask,
-                pauses: () => (paused = true),
-                plays: () => {
-                    paused = false;
-                    video.dispatchEvent(new Event('play'));
-                },
-            };
-        }
-        type Pausable = ReturnType<typeof pausable>;
-
-        it.each([
-            [
-                'cut in pause',
-                0,
-                async (test: Pausable) => {
-                    test.pauses();
-                    test.refused();
-                },
-            ],
-            [
-                'paused before its list is asked for',
-                0,
-                async (test: Pausable) => {
-                    test.refused();
-                    test.pauses();
-                    await test.next();
-                },
-            ],
-            [
-                'paused, its list refused again',
-                1,
-                async (test: Pausable) => {
-                    test.refused();
-                    await test.next();
-                    test.pauses();
-                    test.refusedAgain();
-                },
-            ],
-            [
-                'left in pause while its list is asked for, its account silent then',
-                1,
-                async (test: Pausable) => {
-                    test.refused();
-                    await test.next();
-                    test.pauses();
-                    test.recovery.rest(listLost, test.fail);
-                    test.ask.mockResolvedValueOnce('unreachable');
-                },
-            ],
-        ])(
-            'goes to the broadcast at « Lecture », as before: %s',
-            async (_what, asked, cut) => {
-                const test = pausable();
-                await cut(test);
-                expect(test.timers).toHaveLength(0);
-                expect(test.hls.loadSource).not.toHaveBeenCalled();
-
-                test.plays();
-                await settle();
-                await test.next();
-                expect(test.hls.loadSource).toHaveBeenCalledTimes(1);
-                expect(test.hls.startLoad).toHaveBeenCalledTimes(asked);
-            }
-        );
-
-        it('changes nothing for a piece refused, for a picture that ends, nor for a film', () => {
-            const film = setup(false);
-            film.hls.emit(Hls.Events.FRAG_BUFFERED);
-            film.hls.media = {
-                currentTime: 100,
-                playbackRate: 1,
-                buffered: played([60, 120]),
-            };
-            for (const [test, lost] of [
-                [channel(20), fragLost],
-                [channel(1), listLost],
-                [film, listLost],
-            ] as const) {
-                expect(test.recovery.handle(lost)).toBe(true);
-                expect(test.onReconnecting).toHaveBeenCalledTimes(1);
-                test.runTimers();
-                expect(test.askSource).not.toHaveBeenCalled();
-                expect(test.timers).toHaveLength(0);
-            }
-        });
-
-        it('leaves nothing behind once another stream plays', async () => {
-            const waiting = channel(20);
-            waiting.refused();
-            const asked = channel(20);
-            asked.refused();
-            await asked.next();
-            for (const { recovery, timers, hls } of [waiting, asked]) {
-                expect(timers).toHaveLength(1);
-                recovery.dispose();
-                expect(timers).toHaveLength(0);
-                expect(
-                    [...hls.handlers.values()].every(
-                        (handlers) => handlers.length === 0
-                    )
-                ).toBe(true);
-            }
-        });
-    });
-
-    it('says how long the picture goes on, at its speed, up to the first hole', () => {
-        const ahead = (currentTime: number, playbackRate = 1) =>
-            msAhead({
-                currentTime,
-                playbackRate,
-                buffered: played([0, 10], [12, 20]),
-            });
-        expect([ahead(4), ahead(4, 1.5), ahead(12)]).toEqual([
-            6_000, 4_000, 8_000,
-        ]);
-        expect([ahead(10), ahead(11), ahead(20), msAhead(null)]).toEqual([
-            0, 0, 0, 0,
-        ]);
-    });
-
     it('counts the seconds played over every range, none without a source', () => {
         expect(secondsPlayed({ played: played([0, 2], [10, 13.5]) })).toBe(5.5);
         expect(secondsPlayed({ played: played() })).toBe(0);
@@ -1081,250 +746,5 @@ describe('HlsFatalRecovery', () => {
         );
         expect(recovery.handle(fragLost)).toBe(false);
         expect(hls.loadSource).not.toHaveBeenCalled();
-    });
-});
-
-/** What hls.js loads its lists with: each request waits for its answer. */
-class FakeLists implements Loader<PlaylistLoaderContext> {
-    /** Those not read yet. */
-    static sent: FakeLists[] = [];
-    context: PlaylistLoaderContext | null = null;
-    readonly stats = new LoadStats();
-    private request!: PlaylistLoaderContext;
-    private told: LoaderCallbacks<PlaylistLoaderContext> | null = null;
-
-    get url(): string {
-        return this.request.url;
-    }
-
-    load(
-        context: PlaylistLoaderContext,
-        _config: LoaderConfiguration,
-        callbacks: LoaderCallbacks<PlaylistLoaderContext>
-    ): void {
-        this.context = this.request = context;
-        this.told = callbacks;
-        FakeLists.sent.push(this);
-    }
-    abort(): void {
-        this.told = null;
-    }
-    destroy(): void {
-        this.told = null;
-    }
-
-    /** `url`: where the request ended, after its redirect. */
-    gives(url: string, data: string): void {
-        const { loading } = this.stats;
-        loading.start = loading.first = loading.end = performance.now();
-        this.told?.onSuccess({ url, data }, this.stats, this.request, null);
-    }
-    refuses(): void {
-        const refusal = { code: 509, text: '' };
-        this.told?.onError(refusal, this.request, null, this.stats);
-    }
-    staysSilent(): void {
-        this.told?.onTimeout(this.stats, this.request, null);
-    }
-}
-
-// DEFAUT-CHAINE-REFUSEE-RECHARGEE-TROP-TOT-F3: hls.js itself, whose own list
-// address is refused, and the recovery that asks the source for it.
-describe('HlsListAgain', () => {
-    const SOURCE = 'http://tv.example/live/u/p/1.m3u8';
-    /** Where the source sends each session: the pieces are there too. */
-    const session = (name: string) =>
-        `http://edge.example/${name}/1.m3u8?token=${name}`;
-    const byNumber = (number: number) => `1_${number}.ts`;
-    /** Three pieces of ten seconds, from number `first`. */
-    const list = (first: number, nameOf = byNumber, more: string[] = []) =>
-        [
-            '#EXTM3U',
-            '#EXT-X-VERSION:3',
-            '#EXT-X-TARGETDURATION:10',
-            `#EXT-X-MEDIA-SEQUENCE:${first}`,
-            ...more,
-            ...[first, first + 1, first + 2].map(
-                (number) => `#EXTINF:10.0,\n${nameOf(number)}`
-            ),
-            '',
-        ].join('\n');
-    const QUALITIES = [
-        '#EXTM3U',
-        '#EXT-X-STREAM-INF:BANDWIDTH=800000',
-        'high/1.m3u8',
-        '',
-    ].join('\n');
-    /** Said to last ten seconds, each piece really lasts a little less. */
-    const PIECE_S = 9.7;
-    const tenths = (seconds: number) => Math.round(seconds * 10) / 10;
-    const engines: Hls[] = [];
-
-    beforeEach(() => {
-        jest.useFakeTimers();
-        FakeLists.sent = [];
-    });
-
-    afterEach(() => {
-        for (const hls of engines.splice(0)) hls.destroy();
-        jest.useRealTimers();
-    });
-
-    /** What hls.js asks next, whatever it waits for first. */
-    function next(): FakeLists {
-        for (let i = 0; i < 100 && FakeLists.sent.length === 0; i++)
-            jest.advanceTimersByTime(250);
-        expect(FakeLists.sent).toHaveLength(1);
-        return FakeLists.sent.splice(0)[0];
-    }
-
-    function open(first: string) {
-        const again = new HlsListAgain(SOURCE);
-        const hls = new Hls({
-            enableWorker: false,
-            pLoader: again.loader(FakeLists),
-        });
-        engines.push(hls);
-        /** The pieces hls.js knows after each list: their place, their address. */
-        const lists: string[][] = [];
-        /** What was not taken in charge. */
-        const errors: string[] = [];
-        const recovery = new HlsFatalRecovery(
-            {
-                // No video here: what it would hold is said to the recovery.
-                media: {
-                    currentTime: 100,
-                    playbackRate: 1,
-                    buffered: played([60, 190]),
-                },
-                on: (event: string, told: () => void) => {
-                    if (event === Hls.Events.FRAG_BUFFERED) told();
-                    else hls.on(event as typeof Hls.Events.LEVEL_UPDATED, told);
-                },
-                startLoad: (place: number) => hls.startLoad(place),
-                stopLoad: () => hls.stopLoad(),
-            } as unknown as HlsRecoveryEngine,
-            { url: SOURCE, isLive: () => true, play: jest.fn(), list: again }
-        );
-        hls.on(Hls.Events.LEVEL_UPDATED, (_, data: LevelUpdatedData) =>
-            lists.push(
-                data.details.fragments.map(
-                    ({ start, url }) => `${tenths(start)} ${url}`
-                )
-            )
-        );
-        hls.on(Hls.Events.ERROR, (_, data) => {
-            if (!recovery.handle(data)) errors.push(data.details);
-        });
-        hls.loadSource(SOURCE);
-        next().gives(session('a'), first);
-        return { hls, lists, errors };
-    }
-
-    /** All it holds is read: hls.js knows where each piece really is. */
-    function read(hls: Hls): void {
-        for (const piece of hls.levels[0].details?.fragments ?? []) {
-            piece.startPTS = piece.startDTS = (piece.sn - 7) * PIECE_S;
-            piece.endPTS = piece.endDTS = piece.startPTS + PIECE_S;
-        }
-    }
-
-    /** Three times, at `address`: hls.js stops, and its recovery is called. */
-    function stops(address: string, how: 'refuses' | 'staysSilent'): void {
-        for (let i = 0; i < 3; i++) {
-            const asked = next();
-            expect(asked.url).toBe(address);
-            asked[how]();
-        }
-    }
-
-    it('goes on with the list the source gives, its pieces in another folder', () => {
-        const { hls, lists, errors } = open(list(7));
-        let address = session('a');
-        for (const [how, name, first] of [
-            ['refuses', 'b', 8],
-            ['staysSilent', 'c', 9],
-        ] as const) {
-            stops(address, how);
-            errors.length = 0;
-            read(hls);
-            const asked = next();
-            expect(asked.url).toBe(SOURCE);
-            address = session(name);
-            // Its pieces named with their folder: the same pieces still.
-            const named = (number: number) => `/${name}/${byNumber(number)}`;
-            asked.gives(address, list(first, named));
-
-            // Each piece where it was played, the next one right after.
-            expect(lists[lists.length - 1]).toEqual(
-                [first, first + 1, first + 2].map(
-                    (number) =>
-                        `${tenths((number - 7) * PIECE_S)} http://edge.example${named(number)}`
-                )
-            );
-            expect(errors).toEqual([]);
-        }
-        expect(next().url).toBe(address);
-    });
-
-    it.each([
-        [
-            'other pieces under the same numbers',
-            list(8, (number) => byNumber(number + 40)),
-        ],
-        ['no piece in common', list(50)],
-        ['a list of qualities', QUALITIES],
-    ])('refuses %s, and asks the source no more', (_what, other) => {
-        const { lists, errors } = open(list(7));
-        const before = lists.length;
-        stops(session('a'), 'refuses');
-        errors.length = 0;
-        const asked = next();
-        expect(asked.url).toBe(SOURCE);
-        asked.gives(session('b'), other);
-        expect(lists).toHaveLength(before);
-        expect(errors).toEqual([]);
-
-        const back = next();
-        expect(back.url).toBe(session('a'));
-        back.gives(session('a'), list(8));
-        expect(lists[before][0]).toBe('10 http://edge.example/a/1_8.ts');
-        stops(session('a'), 'refuses');
-        expect(next().url).toBe(session('a'));
-    });
-
-    it('refuses a list a little behind, and asks the source for the next one', () => {
-        const { lists, errors } = open(list(7));
-        const before = lists.length;
-        stops(session('a'), 'refuses');
-        errors.length = 0;
-        next().gives(session('b'), list(6));
-        expect(lists).toHaveLength(before);
-
-        const asked = next();
-        expect(asked.url).toBe(SOURCE);
-        asked.gives(session('b'), list(8));
-        expect(lists[before][0]).toBe('10 http://edge.example/b/1_8.ts');
-        expect(errors).toEqual([]);
-    });
-
-    const repeated = list(7, (number) => `piece.ts?n=${number}`);
-    const lowLatency = list(7, byNumber, [
-        '#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,HOLD-BACK=30',
-    ]);
-    it.each([
-        ['of one quality among others', QUALITIES, list(7)],
-        ['whose pieces have one name', repeated, repeated],
-        ['that hls.js asks for by number', lowLatency, lowLatency],
-    ])('never asks the source for a list %s', (_what, first, then) => {
-        const { errors } = open(first);
-        const level = next();
-        level.gives(level.url, then);
-        for (let i = 0; i < 3; i++) next().refuses();
-        errors.length = 0;
-
-        const asked = next();
-        expect(asked.url).toMatch(/^http:\/\/edge\.example\/a\//);
-        expect(errors).toEqual([]);
     });
 });
