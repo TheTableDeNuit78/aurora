@@ -1,45 +1,38 @@
 {
- "source": "4212ebf62cfb6dfd02f0f3ce22c2e9d023d39fa0",
+ "source": "159c01db66c88f963fdf100b2e9abda3303b9b0d",
  "lots": [
   "commit",
-  "telephone-passages.test.cjs",
-  "telephone-blanc.json"
+  "live-list-speed.test.cjs",
+  "liste-blanc.json"
  ],
- "base": "311dce22eff97bc0f804450a99c673143fe4c763",
+ "base": "05c0f5774f1f4c5c538cf0983af0032464625e09",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-normal.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-liste.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-reduit.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [],
    "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-normal.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [],
    "machine": 3
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-reduit.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 4
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/telephone-passages.test.cjs"
+   "tools/aurora-speed/live-list-speed.test.cjs"
   ],
   "fausses": [],
   "formes": []
