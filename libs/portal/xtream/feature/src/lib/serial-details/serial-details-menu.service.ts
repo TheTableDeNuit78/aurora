@@ -1,4 +1,11 @@
-import { computed, inject, Injectable, Signal, signal } from '@angular/core';
+import {
+    computed,
+    DestroyRef,
+    inject,
+    Injectable,
+    Signal,
+    signal,
+} from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -31,6 +38,7 @@ import {
     type SeasonContainerComponent,
     type VodMoreMenuSection,
 } from '@iptvnator/ui/components';
+import { OtherPlayerService } from '../other-player/other-player.service';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 
 interface SerialDetailsMenuBindings {
@@ -65,7 +73,13 @@ export class SerialDetailsMenuService {
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
     private readonly logger = createLogger('SerialDetailsMenu');
+    readonly otherPlayer = inject(OtherPlayerService);
+    private gone = false;
     private readonly bindings = signal<SerialDetailsMenuBindings | null>(null);
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => (this.gone = true));
+    }
 
     bind(bindings: SerialDetailsMenuBindings): void {
         this.bindings.set(bindings);
@@ -280,6 +294,33 @@ export class SerialDetailsMenuService {
                 : {}),
             contentInfo,
         };
+    }
+
+    /**
+     * « Lire dans un autre lecteur »: the episode « Lire » plays, from where
+     * it was left, under its series' name — the other player knows nothing of
+     * the sheet it comes from.
+     */
+    async openInOtherPlayer(): Promise<boolean> {
+        const playback = this.buildEpisodePlayback();
+        const { episode } = this.startableQuickStart() ?? {};
+        if (!playback || !episode) return false;
+        const seriesId = this.seriesId();
+        const code = formatSeriesEpisodeCode(
+            episode.season,
+            episode.episode_num
+        );
+        const series = this.bindings()?.selectedItem()?.info?.name?.trim();
+        return this.otherPlayer.open(
+            this.xtreamStore.currentPlaylist(),
+            {
+                ...playback,
+                title: series
+                    ? [series, code].filter(Boolean).join(' ')
+                    : playback.title,
+            },
+            () => !this.gone && this.seriesId() === seriesId
+        );
     }
 
     private async copyStreamUrl(): Promise<void> {

@@ -1,34 +1,23 @@
-diff --git a/apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts b/apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts
-index c1555bddb..41db71575 100644
---- a/apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts
-+++ b/apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts
-@@ -243,29 +243,6 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
-         await expect(card).toBeVisible();
-         await expect(toast).toHaveCount(0);
-         await expect(dot).toBeVisible();
--
--        // For one run only: the pictures of « Mot de passe oublié ? ».
--        await app.electronApp.evaluate(
--            ({ BrowserWindow }, { channel, status }) => {
--                for (const window of BrowserWindow.getAllWindows())
--                    window.webContents.send(channel, status);
--            },
--            { channel: FIREBASE_BACKUP_STATUS_CHANGED, status: stopped }
--        );
--        await expect(card.locator('[data-test="password"]')).toBeVisible();
--        await card.screenshot({
--            path: testInfo.outputPath('mdp-carte.png'),
+diff --git a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
+index e9a5a7fe8..ccaec46d3 100644
+--- a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
+@@ -780,18 +780,6 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+         });
+         await page.reload();
+         await expect(lire).toBeVisible({ timeout: 20_000 });
+-        // For one run only: the sheets' buttons in the phone app.
+-        const ficheFilm = page.url();
+-        await importFini(page);
+-        await pictureForCase(page, 'tel-autre-lecteur-film');
+-        await page.goto(`${ficheFilm.replace(/\/vod.*$/, '')}/series`);
+-        await page.locator('app-grid-list mat-card').first().click();
+-        await expect(page.getByTestId('series-quick-start')).toBeVisible({
+-            timeout: 20_000,
 -        });
--        const forgotten = card.locator('[data-test="forgot-password"]');
--        if ((await forgotten.count()) > 0) {
--            await forgotten.click();
--            await expect(
--                card.locator('app-settings-firebase-forgotten')
--            ).toBeVisible();
--            await card.screenshot({
--                path: testInfo.outputPath('mdp-boite.png'),
--            });
--        }
-     } finally {
-         await closeElectronApp(app);
-     }
+-        await pictureForCase(page, 'tel-autre-lecteur-serie');
+-        await page.goto(ficheFilm);
+-        await expect(lire).toBeVisible({ timeout: 20_000 });
+         await lire.click();
+         const erreur = page.getByTestId('playback-diagnostic-banner');
+         await expect(erreur).toBeVisible({ timeout: 20_000 });

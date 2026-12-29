@@ -8,7 +8,7 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import type { PlayerContentInfo } from '@iptvnator/shared/interfaces';
-import { FilmAhead } from '@iptvnator/ui/playback';
+import { FilmAhead, MiniPlayerService } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import type { VodResetTarget } from './vod-details-reset-target';
@@ -241,6 +241,96 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
 
         await expect(switching).resolves.toBe(false);
         expect(service.inlinePlayback()).toBeNull();
+    });
+
+    describe('« Lire dans un autre lecteur » (Hugo, 29 Dec 2026)', () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        const tell = jest.fn();
+        let closeMini: jest.SpyInstance;
+
+        beforeEach(() => {
+            app.AuroraPhone = { tell: tell.mockReset() };
+            closeMini = jest.spyOn(TestBed.inject(MiniPlayerService), 'close');
+        });
+        afterEach(() => delete app.AuroraPhone);
+
+        it('hands the film over under its sheet name, from where it was left, once what plays here let its place go', async () => {
+            service.bind({
+                vodId: routeVodId,
+                vodInfo: signal(null),
+                activeSource,
+                sheetTitle: signal('Le Film'),
+            });
+            tell.mockImplementation(() =>
+                expect(closeMini).toHaveBeenCalledTimes(1)
+            );
+            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
+                true
+            );
+            expect(tell.mock.calls).toEqual([
+                ['openExternal', ROUTE_STREAM, 'Le Film', 0],
+            ]);
+
+            service.routePlaybackPosition.set({
+                contentXtreamId: ROUTE_VOD_ID,
+                contentType: 'vod',
+                positionSeconds: 1980,
+                durationSeconds: 7200,
+            });
+            tell.mockReset();
+            await service.openInOtherPlayer(routeMovie);
+            expect(tell.mock.calls).toEqual([
+                ['openExternal', ROUTE_STREAM, 'Le Film', 1980],
+            ]);
+            // Nothing plays here, and it is no view of this app's.
+            expect(service.inlinePlayback()).toBeNull();
+            expect(startFilm).not.toHaveBeenCalled();
+            expect(addRecentItem).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['« Compte plein » says no', false, ROUTE_VOD_ID],
+            ['he left the sheet meanwhile', true, ROUTE_VOD_ID + 1],
+        ])('hands nothing over when %s', async (_why, go, shownAfter) => {
+            const answer = heldByAccountFull();
+            const opening = service.openInOtherPlayer(routeMovie);
+            // A second press while the first waits asks nothing more.
+            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
+                false
+            );
+            routeVodId.set(shownAfter);
+            answer(go);
+
+            await expect(opening).resolves.toBe(false);
+            expect(beforeStart).toHaveBeenCalledTimes(1);
+            expect(tell).not.toHaveBeenCalled();
+            // What plays here goes on.
+            expect(closeMini).not.toHaveBeenCalled();
+        });
+
+        it('hands nothing over while its progress is being cleared, nor outside the phone app', async () => {
+            const target = {
+                playlistId: ROUTE_PLAYLIST,
+                contentId: ROUTE_VOD_ID,
+            };
+            service.bind({
+                vodId: routeVodId,
+                vodInfo: signal(null),
+                activeSource,
+                resetTarget: signal(target),
+            });
+            service.pendingResets.set([target]);
+            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
+                false
+            );
+            service.pendingResets.set([]);
+            delete app.AuroraPhone;
+            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
+                false
+            );
+            expect(beforeStart).not.toHaveBeenCalled();
+            expect(tell).not.toHaveBeenCalled();
+        });
     });
 
     it('drops a switch that a plain Play overtook', async () => {

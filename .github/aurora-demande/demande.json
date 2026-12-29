@@ -1,31 +1,32 @@
 {
- "source": "e403bd40fedeb9aa3fc3b6b6c3b846cedb38fd0e",
+ "source": "d0fd2d1cd96a25639f099e0634b80f1e7b6471e3",
  "lots": [
   "commit",
-  "settings-firebase-password.component.spec.ts",
-  "apres.json"
+  "vod-details-route.preview.spec.ts",
+  "photos-apres.json"
  ],
- "base": "841269b5b39fee30dfb13606390fb8880c15f90f",
+ "base": "de19f8ce10e26a3d9bd5792af17b1da4e01d2070",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "sorte": "web",
    "telephone": false,
+   "captures": "apres",
    "images": [
-    "mdp-carte.png",
-    "mdp-boite.png"
+    "tel-autre-lecteur-film-apres.png",
+    "tel-autre-lecteur-serie-apres.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings-firebase-password.component.spec.ts"
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts"
+   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts"
   ]
  }
 }
