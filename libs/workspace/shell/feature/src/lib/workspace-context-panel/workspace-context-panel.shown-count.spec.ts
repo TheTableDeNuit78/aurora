@@ -10,12 +10,14 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 
 import {
     type CategoryListRequest,
     categoryListRequest,
     EveryXtreamCategoryService,
+    FOREIGN_HIDDEN_KEY,
 } from './every-xtream-category.service';
 import { WorkspaceContextPanelComponent } from './workspace-context-panel.component';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
@@ -37,6 +39,9 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     const everyCategory = jest.fn();
     const ready = signal('ready');
     const loadingCategories = signal(false);
+    const frenchOnly = signal(true);
+    /** The PC, which has its own base, or a page without one. */
+    const runtime = { supportsXtreamSqliteDataSource: false };
     const settle = async (): Promise<void> => {
         for (let turn = 0; turn < 5; turn += 1) {
             TestBed.flushEffects();
@@ -55,6 +60,9 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         everyCategory.mockResolvedValue(new Array(5).fill({}));
         ready.set('ready');
         loadingCategories.set(false);
+        frenchOnly.set(true);
+        runtime.supportsXtreamSqliteDataSource = false;
+        localStorage.removeItem(FOREIGN_HIDDEN_KEY);
         await TestBed.configureTestingModule({
             imports: [WorkspaceContextPanelComponent, NoopAnimationsModule],
             providers: [
@@ -102,6 +110,11 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
                     provide: XTREAM_DATA_SOURCE,
                     useValue: { getAllCategories: everyCategory },
                 },
+                {
+                    provide: SettingsStore,
+                    useValue: { showFrenchContentOnly: frenchOnly },
+                },
+                { provide: RuntimeCapabilitiesService, useValue: runtime },
                 { provide: StalkerStore, useValue: {} },
                 { provide: Router, useValue: { navigate: jest.fn() } },
                 { provide: MatDialog, useValue: { open: jest.fn() } },
@@ -123,6 +136,95 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         });
         fixture.componentRef.setInput('section', 'vod');
     }
+
+    // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
+    // langue » came once the list was painted, and the line pushed it down.
+    // The first test here: Angular reads that file once, for all of them.
+    it('keeps the place of the line under « Tout » while it comes', async () => {
+        const list = categoryListRequest('playlist-1', 'vod');
+        if (!list) throw new Error('no list');
+        const every = TestBed.inject(EveryXtreamCategoryService);
+        const panel = fixture.componentInstance;
+        fixture.componentRef.setInput('showcase', true);
+        // No line to come: never counted where no base will say, or the
+        // option off.
+        expect(panel.keepsForeignLine()).toBe(false);
+        every.keepForeignHidden(list.key, 2);
+        frenchOnly.set(false);
+        expect(panel.keepsForeignLine()).toBe(false);
+        frenchOnly.set(true);
+
+        // The line reads its count again once there: the same.
+        const keep = jest
+            .spyOn(every, 'keepForeignHidden')
+            .mockImplementation(() => undefined);
+
+        /** The place kept, and the line in it. */
+        const seen = () => {
+            const place = fixture.nativeElement.querySelector(
+                '.context-foreign-place'
+            );
+            return [
+                !!place?.classList.contains('is-kept'),
+                !!place?.querySelector('app-context-foreign-hidden-chip'),
+            ];
+        };
+        fixture.detectChanges();
+        expect(seen()).toEqual([true, false]);
+        await settle();
+        expect(seen()).toEqual([true, true]);
+
+        // None hidden any more: nothing is left empty above the list.
+        keep.mockRestore();
+        every.keepForeignHidden(list.key, 0);
+        fixture.detectChanges();
+        expect(seen()).toEqual([false, true]);
+
+        // 5-LIGNE-AUTRE-LANGUE-TOUTE-PREMIERE-FOIS-F6: Séries never opened
+        // yet. On the PC its base is about to say: the line came above the
+        // list, and pushed it 33px down.
+        runtime.supportsXtreamSqliteDataSource = true;
+        const keptOn = (section: string) => {
+            fixture.componentRef.setInput('section', section);
+            fixture.detectChanges();
+            return seen()[0];
+        };
+        const series = 'playlist-1\nseries';
+        // Its first import failed: a base without a category counted none.
+        everyCategory.mockResolvedValue([]);
+        expect(keptOn('series')).toBe(true);
+        await settle();
+        expect(every.foreignHidden(series)).toBeNull();
+        expect(keptOn('vod')).toBe(false);
+        everyCategory.mockResolvedValue([{ id: 1, name: 'DE | Krimi' }]);
+        expect(keptOn('series')).toBe(true);
+        await settle();
+        expect(every.foreignHidden(series)).toBe(1);
+        expect(keptOn('series')).toBe(true);
+        // « Mettre à jour les listes » empties the base before it fills it:
+        // the line went meanwhile, and pushed the list down once back.
+        everyCategory.mockResolvedValue([]);
+        shown.update((rows) => [...rows]);
+        await settle();
+        expect(every.foreignHidden(series)).toBe(1);
+        expect(keptOn('series')).toBe(true);
+
+        // None after all: the list does not go up while it is looked at. It
+        // is known from then on, at the next launch too.
+        const live = 'playlist-1\nlive';
+        everyCategory.mockResolvedValue([{ id: 1, name: 'FR | Info' }]);
+        expect(keptOn('live')).toBe(true);
+        await settle();
+        expect(every.foreignHidden(live)).toBe(0);
+        expect(keptOn('live')).toBe(true);
+        expect(keptOn('series')).toBe(true);
+        expect(keptOn('live')).toBe(false);
+        const nextLaunch = TestBed.runInInjectionContext(
+            () => new EveryXtreamCategoryService()
+        );
+        expect(nextLaunch.foreignHidden(live)).toBe(0);
+        expect(nextLaunch.foreignHidden(series)).toBe(1);
+    });
 
     it('gives the 3 shown when 5 exist, reading every film category of the account', async () => {
         fixture.componentRef.setInput('showcase', true);

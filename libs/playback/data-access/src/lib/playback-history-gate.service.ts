@@ -1,5 +1,5 @@
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
 import { Injectable } from '@angular/core';
 
 /** What a playback is known by, for correlating a write with its playback. */
@@ -71,9 +71,9 @@ export class PlaybackHistoryGate {
 
     defer(target: PlaybackHistoryTarget, commit: () => void): void {
         const current = captureHistoryOwner(
-            sourceConnection()?.instanceId,
+            sourceProfileId(),
             target.sourceId ?? '',
-            () => sourceConnection()?.instanceId
+            sourceProfileId
         );
         const confirmedCommit = () => {
             if (current()) commit();

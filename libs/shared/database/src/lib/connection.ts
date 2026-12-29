@@ -17,6 +17,7 @@ import { ensureBackupOutbox } from './backup-outbox';
 import {
     ensureHeardFrenchTable,
     HEARD_FRENCH_TABLE_SQL,
+    tidyHeardFrenchRows,
 } from './heard-french-store';
 import {
     ensureHeardFrenchKept,
@@ -70,6 +71,7 @@ import {
     markSchemaGeneration,
     tooRecentDatabaseHandler,
 } from './schema-generation';
+import { noteSchemaStepFailed, setUpSchemaUnlessWhole } from './schema-whole';
 
 export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
 
@@ -283,8 +285,9 @@ const CREATE_TABLE_STATEMENTS = [
   )`,
     favoritesTableSql(),
     FAVORITES_RECEIPT_CLEANUP_TRIGGER,
+    // Its rows come in the order of their ids: `ORDER BY id` on one type sorts
+    // nothing, which `idx_content_type_added` cannot give (C717).
     `CREATE INDEX IF NOT EXISTS idx_content_type ON content(type)`,
-    `CREATE INDEX IF NOT EXISTS idx_content_category ON content(category_id)`,
     `CREATE INDEX IF NOT EXISTS idx_categories_playlist ON categories(playlist_id)`,
     `CREATE INDEX IF NOT EXISTS idx_content_title ON content(title)`,
     `CREATE INDEX IF NOT EXISTS idx_content_xtream ON content(xtream_id)`,
@@ -356,7 +359,6 @@ const CREATE_TABLE_STATEMENTS = [
     // EPG indexes
     `CREATE INDEX IF NOT EXISTS idx_epg_channels_source ON epg_channels(source_url)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_channels_name ON epg_channels(display_name)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_channel ON epg_programs(channel_id)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_start ON epg_programs(start)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_stop ON epg_programs(stop)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_time_range ON epg_programs(channel_id, start, stop)`,
@@ -516,8 +518,29 @@ const INDEX_MIGRATION_STATEMENTS = [
     // v1.6.0 -> v1.7.0: Query global favorites in stable display order
     `CREATE INDEX IF NOT EXISTS favorites_playlist_position_idx ON favorites(playlist_id, position, added_at DESC)`,
     // v1.7.1 -> v1.7.2: Query playlist-scoped EPG by source URL and channel/time
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_source ON epg_programs(source_url)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_source_time_range ON epg_programs(source_url, channel_id, start, stop)`,
+];
+
+/**
+ * 5-BASE-INDEX-EN-DOUBLE-F6 (C717, Hugo, 27 Dec 2026): three indexes whose
+ * columns another one starts with. SQLite reads through the wider one as well,
+ * and each of the three was written again with every row: on a copy of Hugo's
+ * base, a refreshed guide is published in 14.9 s without them, 17.7 with
+ * (27 Dec 2026).
+ */
+const COVERED_INDEXES: ReadonlyArray<{ name: string; coveredBy: string }> = [
+    {
+        name: 'idx_epg_programs_channel',
+        coveredBy: 'idx_epg_programs_time_range',
+    },
+    {
+        name: 'idx_epg_programs_source',
+        coveredBy: 'idx_epg_programs_source_time_range',
+    },
+    {
+        name: 'idx_content_category',
+        coveredBy: 'content_category_type_xtream_unique',
+    },
 ];
 
 export const __databaseConnectionTestHooks = {
@@ -752,6 +775,7 @@ function normalizeXtreamContentAddedEpochs(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `Xtream added timestamp normalization failed (continuing): ${message}`
         );
@@ -900,6 +924,7 @@ function upgradeContentTitleFtsTokenizer(sqliteDb: Database.Database): boolean {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `Content title FTS tokenizer upgrade failed (continuing): ${message}`
         );
@@ -944,6 +969,7 @@ function ensureContentTitleFts(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `Content title FTS rebuild failed (continuing): ${message}`
         );
@@ -1001,6 +1027,7 @@ function narrowUpdateTrigger(
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `${trigger.label} update trigger upgrade failed (continuing): ${message}`
         );
@@ -1100,6 +1127,7 @@ function backfillEpgProgramSourceUrls(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `EPG program source URL backfill failed (continuing): ${message}`
         );
@@ -1127,11 +1155,30 @@ function runMigrationStatements(
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
+            noteSchemaStepFailed();
             console.warn(
                 `Migration failed (continuing): ${compactStmt} :: ${message}`
             );
         }
     }
+}
+
+/**
+ * Drops the indexes another one covers (`COVERED_INDEXES`), after the steps
+ * that make those: one whose cover could not be made stays, or deleting a
+ * category or a channel would walk its whole child table. That failed step
+ * keeps the base unmarked, so the next start comes back here.
+ */
+function dropCoveredIndexes(sqliteDb: Database.Database): void {
+    const index = sqliteDb.prepare(
+        `SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?`
+    );
+    runMigrationStatements(
+        sqliteDb,
+        COVERED_INDEXES.filter(({ coveredBy }) => index.get(coveredBy)).map(
+            ({ name }) => `DROP INDEX IF EXISTS ${name}`
+        )
+    );
 }
 
 /**
@@ -1162,6 +1209,7 @@ function widenTmdbMetadataMediaTypeCheck(sqliteDb: Database.Database): void {
             '[DB] Rebuilt tmdb_metadata cache with widened media_type CHECK'
         );
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] tmdb_metadata CHECK widening failed:', error);
     }
 }
@@ -1247,6 +1295,7 @@ function cleanupLegacyTmdbSearchCache(sqliteDb: Database.Database): void {
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
+            noteSchemaStepFailed();
             console.warn(
                 `Legacy TMDB search cache cleanup failed (continuing): ${message}`
             );
@@ -1373,7 +1422,23 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
         rebuild();
         console.log('[DB] Rebuilt downloads table with local ownership schema');
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] downloads ownership migration failed:', error);
+    }
+}
+
+/**
+ * What the setup does that is no change of the schema, done on each start,
+ * the setup run or not: the listening's rows of an account back or gone. One
+ * that fails leaves the rows as they were and the other still runs.
+ */
+function tidyHeardFrench(sqliteDb: Database.Database): void {
+    for (const tidy of [tidyHeardFrenchRows, refreshTakenBackHeardFrench]) {
+        try {
+            tidy(sqliteDb);
+        } catch (error) {
+            console.warn('[DB] heard_french tidying failed:', error);
+        }
     }
 }
 
@@ -1403,6 +1468,8 @@ function runMigrations(sqliteDb: Database.Database): void {
     deduplicateXtreamCache(sqliteDb);
     normalizeXtreamContentAddedEpochs(sqliteDb);
     runMigrationStatements(sqliteDb, INDEX_MIGRATION_STATEMENTS);
+    // Before the backfill below, which would write them once more.
+    dropCoveredIndexes(sqliteDb);
     backfillEpgProgramSourceUrls(sqliteDb);
     // The listening's older rows moved into its table (3R-ECOUTE-TOUT):
     // before the backup's outbox, whose first marks then see them. A failure
@@ -1411,6 +1478,7 @@ function runMigrations(sqliteDb: Database.Database): void {
     try {
         ensureHeardFrenchTable(sqliteDb);
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] heard_french setup failed:', error);
     }
     // C335 c: a deleted account's titles kept under its provider, taken back
@@ -1421,6 +1489,7 @@ function runMigrations(sqliteDb: Database.Database): void {
         ensureHeardFrenchKept(sqliteDb);
         refreshTakenBackHeardFrench(sqliteDb);
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] heard_french_kept setup failed:', error);
     }
     // Last: the first marks see the tables as the migrations above left them
@@ -1428,8 +1497,22 @@ function runMigrations(sqliteDb: Database.Database): void {
     try {
         ensureBackupOutbox(sqliteDb);
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] backup outbox setup failed:', error);
     }
+}
+
+/**
+ * The tables and their migrations, on an open and writable connection: by the
+ * PC's app unless its base says its schema is whole (schema-whole.ts), and by
+ * the phone's worker when its base is not of this generation
+ * (phone-worker-connection.ts).
+ */
+export function setUpDatabaseSchema(connection: Database.Database): void {
+    createTables(connection);
+    runMigrations(connection);
+    // 4-24 b: last, once the schema is whole.
+    markSchemaGeneration(connection);
 }
 
 export interface DatabaseOptions {
@@ -1515,10 +1598,11 @@ export async function initDatabase(
                     setUpSchema: skipTableCreation
                         ? null
                         : (connection) => {
-                              createTables(connection);
-                              runMigrations(connection);
-                              // 4-24 b: last, once the schema is whole.
-                              markSchemaGeneration(connection);
+                              const ran = setUpSchemaUnlessWhole(
+                                  connection,
+                                  () => setUpDatabaseSchema(connection)
+                              );
+                              if (!ran) tidyHeardFrench(connection);
                           },
                     replaceTooRecent: replace,
                     // 4-24 d: his tables copied before an update writes.

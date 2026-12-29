@@ -1,4 +1,4 @@
-// The engine's ceilings, judged (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts times nine gestures of the app's
+// The engine's ceilings, judged (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts times fifteen gestures of the app's
 // own code, and a witness that runs none of it beside them in each round. A loaded machine only slows a gesture, so a median under its
 // ceiling passes whatever the witness says; over it, a witness over its own ceiling says « machine chargée » (run again), a calm one
 // « tombé ». A gesture that fell wins over a loaded one. Pure.
@@ -10,9 +10,10 @@ const ms = (value) =>
 /**
  * @param {{temoin: number[], gestes: Record<string, number[]>}} times one time per round, in ms
  * @param {{temoin: {max: number}, verrous: {nom: string, geste: string, max: number}[]}} ceilings
+ * @param {string} [quoi] what its last line counts (film-picture-speed.cjs judges with it too)
  * @returns {{code: 0 | 1 | 3, verrous: {nom: string, verdict: 'passe' | 'tombé' | 'machine chargée', mediane: number | null}[], lignes: string[]}}
  */
-export function judgeEngine(times, ceilings) {
+export function judgeEngine(times, ceilings, quoi = 'geste(s) du moteur') {
     if (!Number.isFinite(ceilings?.temoin?.max))
         throw new Error('engine ceilings: temoin without max');
     if (!Array.isArray(ceilings.verrous) || ceilings.verrous.length === 0)
@@ -48,7 +49,7 @@ export function judgeEngine(times, ceilings) {
     const verdict = { 0: 'passe', 1: 'tombé', 3: 'machine chargée' }[code];
     lignes.push(
         code === 0
-            ? `passe : ${verrous.length} geste(s) du moteur, chacun sous son plafond`
+            ? `passe : ${verrous.length} ${quoi}, chacun sous son plafond`
             : `${verdict} : ${those(verdict).map(time).join(' ; ')}`
     );
     return { code, verrous, lignes };

@@ -1,0 +1,21 @@
+diff --git a/dist/main.cjs b/dist/main.cjs
+index 33b3716b007ca37e7e2645ebe2caee3a1fceeddb..b4bf840e3bdcc749954af40537b0d627638f0d67 100644
+--- a/dist/main.cjs
++++ b/dist/main.cjs
+@@ -4,7 +4,6 @@ var node_url = require('node:url');
+ var electron = require('electron');
+ var path = require('node:path');
+ var fs = require('node:fs');
+-var Ajv = require('ajv');
+ var util = require('node:util');
+ var process$1 = require('node:process');
+ var os = require('node:os');
+@@ -783,6 +782,8 @@ class BaseConf {
+         this.events = new EventTarget();
+         this.serializer = serializer || JsonSerializer;
+         if (schema) {
++            // Aurora patch: asked only here, no settings file of ours has a schema
++            const Ajv = require('ajv');
+             this.validator = new Ajv({ allErrors: true }).compile(schema);
+         }
+         // call the getter to read the store file.

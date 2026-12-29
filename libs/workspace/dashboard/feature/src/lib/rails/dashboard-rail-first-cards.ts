@@ -30,6 +30,11 @@ export interface DashboardRailShown {
 export interface DashboardRailFirstCards {
     /** The cards to build now: those the window can show, then all of them. */
     readonly built: Signal<readonly DashboardRailCard[]>;
+    /**
+     * The cards the window can show, all of them once the row was scrolled:
+     * those the phone app names (4.32). Read there alone.
+     */
+    readonly near: Signal<ReadonlySet<DashboardRailCard>>;
     /** The width of the cards that wait for the first image; null: none. */
     readonly room: Signal<string | null>;
     /**
@@ -99,10 +104,13 @@ export class DashboardRailWindow {
     private height = this.view?.innerHeight ?? 0;
     private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
     private readonly settings = inject(SettingsStore);
-    /** The rows' order and switches `tops` was noted under. */
+    /** The rows' order, switches and covers `places` was noted under. */
     private notedUnder: readonly unknown[] = [];
-    /** From the page's top to each row's, in CSS pixels, by `testId`. */
-    private readonly tops = new Map<string, number>();
+    /** From the page's top to each row's two ends, in CSS pixels, by `testId`. */
+    private readonly places = new Map<
+        string,
+        { readonly top: number; readonly bottom: number }
+    >();
     private readonly rows = new Map<
         Element,
         { readonly page: Element; readonly id: () => string | null }
@@ -149,27 +157,45 @@ export class DashboardRailWindow {
      */
     opensAbove(id: string | null): boolean {
         this.forgetMovedRows();
-        const top = id === null ? undefined : this.tops.get(id);
-        return (
-            top !== undefined &&
-            top >= this.scrollMemory.openingTop() + this.height
-        );
+        const place = id === null ? undefined : this.places.get(id);
+        return place !== undefined && place.top >= this.openingBottom();
+    }
+
+    /**
+     * The room these rows took together at the last visit, once the window
+     * will open above them all; null when it may show one of them, or when
+     * none was ever seen laid out.
+     */
+    roomBelow(ids: readonly string[]): number | null {
+        this.forgetMovedRows();
+        const seen = ids
+            .map((id) => this.places.get(id))
+            .filter((place) => place !== undefined);
+        const top = Math.min(...seen.map((place) => place.top));
+        if (!seen.length || top < this.openingBottom()) return null;
+        return Math.max(...seen.map((place) => place.bottom)) - top;
+    }
+
+    private openingBottom(): number {
+        return this.scrollMemory.openingTop() + this.height;
     }
 
     /**
      * Idea 195: once the rows are put in another order, or one is switched
      * on or off, each may stand elsewhere: a row moved up to the window
-     * would open with a single card.
+     * would open with a single card, or none. Covers of another size move
+     * them all.
      */
     private forgetMovedRows(): void {
         const now = [
             this.settings.dashboardRailOrder?.(),
             this.settings.dashboardRails?.(),
+            this.settings.coverSize?.(),
         ];
         if (now.every((value, index) => value === this.notedUnder[index]))
             return;
         this.notedUnder = now;
-        this.tops.clear();
+        this.places.clear();
     }
 
     private note(entries: readonly IntersectionObserverEntry[]): void {
@@ -178,12 +204,35 @@ export class DashboardRailWindow {
             const row = this.rows.get(target);
             const id = row?.id();
             if (!row || !id) continue;
-            this.tops.set(
-                id,
-                boundingClientRect.top - row.page.getBoundingClientRect().top
-            );
+            const pageTop = row.page.getBoundingClientRect().top;
+            this.places.set(id, {
+                top: boundingClientRect.top - pageTop,
+                bottom: boundingClientRect.bottom - pageTop,
+            });
         }
     }
+}
+
+/** True once the first image of what asks is drawn. */
+export function injectFirstImageDrawn(): Signal<boolean> {
+    const view = inject(DOCUMENT).defaultView;
+    const drawn = signal(!view);
+    if (view) {
+        let frame = 0;
+        let timer = 0;
+        // The frame's own callback runs before it is drawn; the task after
+        // it, once it is.
+        afterNextRender(() => {
+            frame = view.requestAnimationFrame(() => {
+                timer = view.setTimeout(() => drawn.set(true));
+            });
+        });
+        inject(DestroyRef).onDestroy(() => {
+            view.cancelAnimationFrame(frame);
+            view.clearTimeout(timer);
+        });
+    }
+    return drawn;
 }
 
 /**
@@ -206,45 +255,33 @@ export function dashboardRailFirstCards(
     const shared = inject(DashboardRailWindow);
     const settings = inject(SettingsStore);
     const destroyRef = inject(DestroyRef);
-    const view = shared.view;
     const row = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const painted = signal(!view);
-    if (view) {
-        let frame = 0;
-        let timer = 0;
-        let unwatch: (() => void) | undefined;
-        // The frame's own callback runs before it is drawn; the task after
-        // it, once it is.
-        afterNextRender(() => {
-            unwatch = shared.watch(row, rail.testId);
-            frame = view.requestAnimationFrame(() => {
-                timer = view.setTimeout(() => painted.set(true));
-            });
-        });
-        destroyRef.onDestroy(() => {
-            view.cancelAnimationFrame(frame);
-            view.clearTimeout(timer);
-            unwatch?.();
-        });
-    }
+    const painted = injectFirstImageDrawn();
+    let unwatch: (() => void) | undefined;
+    afterNextRender(() => {
+        unwatch = shared.watch(row, rail.testId);
+    });
     destroyRef.onDestroy(() => {
+        unwatch?.();
         const id = rail.testId();
         if (id === null) return;
         if (rail.canScrollLeft()) shared.leftScrolled.add(id);
         else shared.leftScrolled.delete(id);
     });
 
-    const built = computed(() => {
-        const all = rail.items();
-        const id = rail.testId();
-        if (painted() || (id !== null && shared.leftScrolled.has(id)))
-            return all;
-        const shown = dashboardRailShownCards(
+    const shownCards = () =>
+        dashboardRailShownCards(
             shared.width,
             rail.layout(),
             rail.resume(),
             settings.coverSize?.()
         );
+    const built = computed(() => {
+        const all = rail.items();
+        const id = rail.testId();
+        if (painted() || (id !== null && shared.leftScrolled.has(id)))
+            return all;
+        const shown = shownCards();
         // « Reprendre » on a PC has no height of its own: whole wherever it is.
         const first = shown !== Infinity && shared.opensAbove(id) ? 1 : shown;
         return all.length <= first ? all : all.slice(0, first);
@@ -252,6 +289,12 @@ export function dashboardRailFirstCards(
     const waiting = computed(() => rail.items().length - built().length);
     return {
         built,
+        near: computed(() => {
+            const all = rail.items();
+            return new Set(
+                rail.canScrollLeft() ? all : all.slice(0, shownCards())
+            );
+        }),
         // The track's own gap stands before it, as before any card.
         room: computed(() =>
             waiting() > 0

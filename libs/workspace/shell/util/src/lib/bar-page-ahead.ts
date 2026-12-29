@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 
 /** The bar's pages whose list can be read before they open. */
-export type BarPageAhead = 'favorites' | 'recent';
+export type BarPageAhead = 'favorites' | 'recent' | 'catalog';
 
 /**
  * Asked by the bar when the pointer or the keyboard reaches a page's tab,

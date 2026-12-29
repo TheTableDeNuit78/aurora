@@ -619,7 +619,7 @@ test.describe("The PC's mini-player (4b-1)", () => {
         }
     });
 
-    test('a channel of Direct left while it plays: its programme on air, the channel, the « Direct » pill; played again, left, then Direct again: its guide on the programme on air, the bar with its guide button', async ({
+    test('a channel of Direct left while it plays: its programme on air, the channel, the « Direct » pill; played again, left, then Direct again: its guide on the programme on air, the bar with its guide button, its channel lit in its category', async ({
         dataDir,
         request,
     }) => {
@@ -743,6 +743,38 @@ test.describe("The PC's mini-player (4b-1)", () => {
                 await expect(guideButton).toBeEnabled();
                 await expect(onAir).toBeInViewport({ ratio: 0.5 });
             }
+            // DEFAUT-CHAINE-PAS-SURLIGNEE-APRES-AGRANDIR (24 Dec 2026): by
+            // Films, whose page empties the selection it shares with Direct.
+            // The channel playing was no longer lit, and its list had gone
+            // from its category to « All Items ».
+            const lit = page.locator(
+                'app-live-stream-layout [data-test-id="channel-item"].active'
+            );
+            const listed = page.locator(
+                'app-live-stream-layout .sidebar .category-title'
+            );
+            await expect(lit).toContainText(LIVE_CHANNEL);
+            await expect(listed).toHaveText(fixture.categoryName);
+            await page
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await expect(mini).toBeVisible();
+            await expect(page.locator('app-category-content-view')).toHaveCount(
+                1
+            );
+            await expect(page.locator('app-live-stream-layout')).toHaveCount(0);
+            await miniPart(page, 'mini-expand').click();
+            await expect(mini).toHaveCount(0);
+            await expectSameVideoPlaying(page);
+            await expect(onAir).toBeInViewport({ ratio: 0.5 });
+            await page.mouse.move(800, 300);
+            await page.screenshot({
+                path: test.info().outputPath('direct-retour-films-1600.png'),
+            });
+            await expect(lit).toContainText(LIVE_CHANNEL);
+            await expect(lit).toBeInViewport();
+            await expect(listed).toHaveText(fixture.categoryName);
+
             // Another page of Direct opened meanwhile, its own guide button
             // on the bar: leaving it never takes the button of the page
             // kept aside (the exe did, 15:09: the tab opened a second page).

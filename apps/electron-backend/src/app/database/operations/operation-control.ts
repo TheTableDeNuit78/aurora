@@ -6,10 +6,10 @@ export interface OperationProgressUpdate {
 }
 
 export interface OperationControl {
+    /** Rows per commit while others wait to write; else the usual budget. */
+    rowsPerTransaction?: number;
     checkpoint?: () => void | Promise<void>;
-    onProgress?: (
-        progress: OperationProgressUpdate
-    ) => void | Promise<void>;
+    onProgress?: (progress: OperationProgressUpdate) => void | Promise<void>;
 }
 
 export async function checkpointOperation(
@@ -26,10 +26,7 @@ export async function reportOperationProgress(
     await checkpointOperation(control);
 }
 
-export function chunkValues<T>(
-    values: T[],
-    chunkSize: number
-): T[][] {
+export function chunkValues<T>(values: T[], chunkSize: number): T[][] {
     const chunks: T[][] = [];
 
     for (let index = 0; index < values.length; index += chunkSize) {

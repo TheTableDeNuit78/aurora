@@ -7,6 +7,7 @@ import {
     SCHEMA_GENERATION,
     type RestorableUpdateCopy,
 } from './schema-generation';
+import { forgetWholeSchema } from './schema-whole';
 
 /**
  * 4-24 d (idea 32, Hugo, 9 Dec 2026 at 20:32: « 32 oui » — « la base est
@@ -409,6 +410,7 @@ export function restoreFromUpdateCopy(
                 .prepare(`DELETE FROM main.${OUTBOX} WHERE seq > ?`)
                 .run(before);
             if (tables.includes(OUTBOX)) putBack(OUTBOX);
+            forgetWholeSchema(connection);
         })();
     } finally {
         // A copy that is no base fails to attach: the keys come back on too.

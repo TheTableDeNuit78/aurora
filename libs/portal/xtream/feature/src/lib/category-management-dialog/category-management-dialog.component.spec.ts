@@ -851,6 +851,34 @@ describe('CategoryManagementDialogComponent', () => {
             expect(bulkButtons()).toHaveLength(2);
         });
 
+        it('says no count of a category whose titles are not loaded, never « (0) »', async () => {
+            // Shown by hand, 303 is loaded; the hidden and the foreign, not.
+            data.itemCounts.set(303, 12);
+            await createPhoneDialog(true);
+            data.itemCounts.clear();
+
+            const text = (row: Element, part: string) =>
+                row.querySelector(part)?.textContent?.trim() ?? null;
+            const rows: Element[] = Array.from(
+                fixture.nativeElement.querySelectorAll('.category-item')
+            );
+            expect(
+                Object.fromEntries(
+                    rows.map((row) => [
+                        text(row, '.category-name'),
+                        text(row, '.item-count'),
+                    ])
+                )
+            ).toEqual({
+                // On the screen, and truly empty.
+                'FR | Info': '(0)',
+                'DE | Sport': null,
+                'IT | Cinema': '(12)',
+                'FR | Kids': null,
+                'PL | Kino': null,
+            });
+        });
+
         it('sends the PC what its own dialog would write, in the provider’s ids', async () => {
             await createPhoneDialog(true);
             component.toggleCategory(component.categories()[0]); // FR Info: off
@@ -1112,6 +1140,13 @@ describe('CategoryManagementDialogComponent', () => {
                 'padding: 5px 7px; border-radius: 9px; color: var(--app-muted-color, #9494a4); font-size: 13px; line-height: 1.5;'
             );
             expect(row).toBe(29.5);
+            // Off screen it is neither laid out nor drawn: 8,700 elements were
+            // gone through at each notch of the wheel (window 3, 24 Dec 2026).
+            // It counts for that same height, its two paddings of 5px added by
+            // the browser: `${row}px` made 300 rows 2,520px too tall.
+            expect(sheet).toContain(
+                `content-visibility: auto; contain-intrinsic-size: auto ${row - 10}px;`
+            );
         });
     });
 });

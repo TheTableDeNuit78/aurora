@@ -2,6 +2,7 @@ import { and, inArray, type Placeholder, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     createShortTermRank,
+    type OnePerFilm,
     rankedByShortTerm,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -28,10 +29,9 @@ import {
  * for a whole 5,000-row commit would exceed it.
  */
 export const INSERT_ROWS_PER_STATEMENT = 100;
-const INSERT_STATEMENTS_PER_TRANSACTION = Math.max(
-    1,
-    Math.floor(CONTENT_ROWS_PER_TRANSACTION / INSERT_ROWS_PER_STATEMENT)
-);
+const insertStatementsPerTransaction = (
+    rows = CONTENT_ROWS_PER_TRANSACTION
+): number => Math.max(1, Math.floor(rows / INSERT_ROWS_PER_STATEMENT));
 
 export type XtreamContentValue = {
     categoryId: number;
@@ -194,7 +194,7 @@ export async function writeXtreamContentValues(
     // 100 rows is the expensive part of a large import.
     for (const statements of chunkValues(
         chunkValues(values, INSERT_ROWS_PER_STATEMENT),
-        INSERT_STATEMENTS_PER_TRANSACTION
+        insertStatementsPerTransaction(control?.rowsPerTransaction)
     )) {
         await checkpointOperation(control);
         await db.transaction((tx) => {
@@ -255,16 +255,6 @@ export const SEARCH_RESULT_LIMIT = 50;
  * Without any, the list is what it was.
  */
 const FRENCH_NAME_PLACES = 10;
-
-/**
- * The rows without the copies of a film already among them, `limit` at most,
- * nor of one in `beside`.
- */
-export type OnePerFilm<T> = (
-    rows: readonly T[],
-    limit: number,
-    beside: readonly T[]
-) => readonly T[];
 
 /** Every row, as before the rule. */
 export const everyRow = <T>(rows: readonly T[]): readonly T[] => rows;

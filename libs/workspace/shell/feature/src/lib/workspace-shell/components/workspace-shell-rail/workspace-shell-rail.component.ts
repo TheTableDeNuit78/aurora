@@ -81,6 +81,10 @@ export class WorkspaceShellRailComponent {
     readonly overShowcase = input(false);
     readonly tabs = input<WorkspaceBarTab[]>([]);
     readonly activeTab = input<WorkspaceBarTabKey | null>(null);
+    /** The tab just clicked, its page on the way (`WorkspaceBarService`). */
+    readonly openingTab = input<WorkspaceBarTabKey | null>(null);
+    /** The one tab lit: the one clicked, then the open screen's. */
+    readonly litTab = computed(() => this.openingTab() ?? this.activeTab());
     /** The account's pages without a tab, listed under "More". */
     readonly moreLinks = input<PortalRailLink[]>([]);
     readonly downloadsCount = input(0);
@@ -179,10 +183,15 @@ export class WorkspaceShellRailComponent {
                 (tab) => tab.key === 'favorites' && tab.disabled !== true
             ) ?? null
     );
-    /** Favoris or Historique is open: the star is lit. */
+    /** Favoris or Historique is open. */
     readonly starActive = computed(() => {
         const active = this.activeTab();
         return active !== null && STAR_TAB_KEYS.includes(active);
+    });
+    /** The star is lit: one of them is open, or just clicked. */
+    readonly starLit = computed(() => {
+        const lit = this.litTab();
+        return lit !== null && STAR_TAB_KEYS.includes(lit);
     });
     /** Its id, which the bar's nav owns (`aria-owns`). */
     readonly pinnedTabId = 'rail-pinned-tab';
@@ -224,11 +233,11 @@ export class WorkspaceShellRailComponent {
     /** The open screen sits under "More": the button shows it as open. */
     readonly moreHasActive = computed(() => {
         this.navigationTick();
-        const active = this.activeTab();
+        const lit = this.litTab();
         if (
-            active &&
-            (this.overflowKeys().has(active) ||
-                this.moreTabs().some((tab) => tab.key === active))
+            lit &&
+            (this.overflowKeys().has(lit) ||
+                this.moreTabs().some((tab) => tab.key === lit))
         ) {
             return true;
         }

@@ -147,38 +147,16 @@ export function registerShowcaseTopCases({
         }
     });
 
-    // 5-FICHE-QUITTEE-LISTE-REVIENT-F3: the PC's wheel up is slower
-    // with them; a phone's or a tablet's finger keeps them (3.28).
-    it.each([
-        ['every card on the PC', false],
-        ['only the rows near the screen by touch', true],
-    ])('keeps %s', async (_what, touch) => {
-        const kept = Object.getOwnPropertyDescriptor(window, 'matchMedia');
-        Object.defineProperty(window, 'matchMedia', {
-            configurable: true,
-            value: (query: string) => ({
-                matches:
-                    touch && query === '(hover: none) and (pointer: coarse)',
-                addEventListener: jest.fn(),
-                removeEventListener: jest.fn(),
-            }),
-        });
-        const own = TestBed.createComponent(CategoryContentViewComponent);
-        try {
-            own.detectChanges();
-            await own.whenStable();
-            own.detectChanges();
-            const grid = own.debugElement.query(By.css('app-grid-list'))
-                .componentInstance as {
-                auroraCards(): boolean;
-                nearRows(): boolean;
-            };
-            expect(grid.auroraCards()).toBe(true);
-            expect(grid.nearRows()).toBe(touch);
-        } finally {
-            own.destroy();
-            if (kept) Object.defineProperty(window, 'matchMedia', kept);
-            else Reflect.deleteProperty(window, 'matchMedia');
-        }
+    // 5-FICHE-QUITTEE-LISTE-REVIENT-F3, and by touch (3.28): the grid says
+    // where it can (`grid-near-rows.ts`), the page asks for it everywhere.
+    it('keeps only the rows near the screen', async () => {
+        await render();
+        const grid = getFixture().debugElement.query(By.css('app-grid-list'))
+            .componentInstance as {
+            auroraCards(): boolean;
+            nearRows(): boolean;
+        };
+        expect(grid.auroraCards()).toBe(true);
+        expect(grid.nearRows()).toBe(true);
     });
 }

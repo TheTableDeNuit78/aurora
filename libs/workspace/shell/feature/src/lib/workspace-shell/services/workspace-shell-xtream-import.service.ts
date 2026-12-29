@@ -14,9 +14,11 @@ import { PlaylistActions } from '@iptvnator/m3u-state';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
+    OpenPlayerService,
     RuntimeCapabilitiesService,
     injectTranslationTick,
 } from '@iptvnator/services';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { filter } from 'rxjs';
 import {
     AURORA_LOADING_SCREEN_DELAY_MS,
@@ -42,6 +44,7 @@ export class WorkspaceShellXtreamImportService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly translate = inject(TranslateService);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
+    private readonly openPlayer = inject(OpenPlayerService);
 
     private readonly languageTick = injectTranslationTick();
 
@@ -80,9 +83,13 @@ export class WorkspaceShellXtreamImportService {
     });
     readonly isCancellingXtreamImport = this.xtreamStore.isCancellingImport;
 
+    /**
+     * In the phone app too (4.18): a first load there is the provider's 83 MB,
+     * perhaps on mobile data. A page that asks the PC has little to stop.
+     */
     readonly canCancelXtreamImport = computed(
         () =>
-            this.isElectron &&
+            (this.isElectron || phoneApp() !== null) &&
             Boolean(this.xtreamStore.activeImportSessionId()) &&
             !this.xtreamStore.isCancellingImport()
     );
@@ -290,8 +297,18 @@ export class WorkspaceShellXtreamImportService {
                 ((isJustAdded || this.xtreamStore.isFirstImport()) &&
                     this.isShownPageWaiting());
             const isOver = !this.isBarWorking() && !this.isRingDue();
+            const isPlayerOpen = this.openPlayer.isOpen();
             untracked(() => {
                 const state = this.auroraScreenState();
+                // Never over a player, whole or small: opening one is
+                // « Continuer sans attendre » for this work.
+                if (
+                    isPlayerOpen &&
+                    !asked &&
+                    (providerWait || state !== 'hidden')
+                ) {
+                    this.auroraDismissed.set(true);
+                }
                 if (providerWait) {
                     if (state === 'hidden' && due && mayCover) {
                         this.auroraLoadingShownAt.set(

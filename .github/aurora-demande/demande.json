@@ -1,71 +1,71 @@
 {
- "source": "5d343914466f0cb4ab18286c48e159232039147e",
+ "source": "07a038083e3aea33d9648ea818f85412e6e4b38b",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "51cb79bc088d83cdfcfedf6fd4d2f1bfbfa5debf",
+ "base": "19db1e2a373c86ae2b14ff1a93b66cec4a3ea13b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "lecture-planche.png"
    ]
   }
  ],

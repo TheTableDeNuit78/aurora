@@ -1,0 +1,258 @@
+<!-- « Mes fichiers », the third tab of Téléchargements: its tab, in the
+     page's head, names it (`downloads-tab-files`). -->
+<section
+    class="downloads-disk"
+    id="downloads-panel-files"
+    role="tabpanel"
+    data-test-id="downloads-files"
+    aria-labelledby="downloads-tab-files"
+>
+    <header class="downloads-disk__head">
+        @if (total().files > 0) {
+            <span
+                class="downloads-disk__total"
+                data-test-id="downloads-files-total"
+            >
+                {{
+                    (total().files === 1
+                        ? 'DOWNLOADS.LIBRARY.PAGE_TOTAL_ONE'
+                        : 'DOWNLOADS.LIBRARY.PAGE_TOTAL_OTHER'
+                    ) | translate: { size: total().size, count: total().files }
+                }}
+            </span>
+        }
+        <label class="downloads-disk__filter">
+            <mat-icon aria-hidden="true" svgIcon="search" />
+            <input
+                type="search"
+                data-test-id="downloads-files-filter"
+                autocomplete="off"
+                spellcheck="false"
+                [value]="query()"
+                [attr.placeholder]="
+                    'DOWNLOADS.LIBRARY.FILTER_TITLE' | translate
+                "
+                [attr.aria-label]="'DOWNLOADS.LIBRARY.FILTER_LABEL' | translate"
+                (input)="setQuery($event)"
+                (keydown.escape)="query.set('')"
+            />
+        </label>
+        <span
+            class="downloads-disk__rescanned"
+            data-test-id="downloads-files-status"
+            role="status"
+        >
+            @if (statusKey(); as key) {
+                {{ key | translate }}
+            }
+        </span>
+        @if (library.can('pcLibraryRescan')) {
+            <button
+                type="button"
+                class="downloads-disk__pill"
+                data-test-id="downloads-files-rescan"
+                [attr.aria-busy]="rescanState() === 'busy'"
+                [disabled]="rescanState() === 'busy'"
+                (click)="rescan()"
+            >
+                <mat-icon aria-hidden="true" svgIcon="refresh" />
+                {{
+                    (rescanState() === 'busy'
+                        ? 'DOWNLOADS.LIBRARY.RESCANNING'
+                        : 'DOWNLOADS.LIBRARY.RESCAN'
+                    ) | translate
+                }}
+            </button>
+        }
+        @if (library.can('pcLibraryAddFolder') && folders().length > 0) {
+            <button
+                type="button"
+                class="downloads-disk__pill"
+                data-test-id="downloads-files-add"
+                [attr.aria-busy]="adding()"
+                [disabled]="adding()"
+                (click)="addFolder()"
+            >
+                <mat-icon aria-hidden="true" svgIcon="add" />
+                {{ 'DOWNLOADS.PC_FILES.ADD_FOLDER' | translate }}
+            </button>
+        }
+    </header>
+
+    @if (folders().length > 0) {
+        <ul
+            class="pc-library__folders"
+            data-test-id="downloads-files-folders"
+            [attr.aria-label]="'DOWNLOADS.PC_FILES.FOLDERS_LABEL' | translate"
+        >
+            @for (folder of folders(); track folder.path) {
+                <li
+                    class="pc-library__folder"
+                    [class.is-missing]="folder.missing"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="folder_open" />
+                    <span class="pc-library__path">{{ folder.path }}</span>
+                    @if (folder.missing) {
+                        &ngsp;
+                        <span class="pc-library__missing">{{
+                            'DOWNLOADS.PC_FILES.FOLDER_MISSING' | translate
+                        }}</span>
+                    }
+                    @if (library.can('pcLibraryRemoveFolder')) {
+                        <button
+                            type="button"
+                            class="pc-library__remove"
+                            [matTooltip]="
+                                'DOWNLOADS.PC_FILES.REMOVE_FOLDER_HINT'
+                                    | translate
+                            "
+                            [attr.aria-label]="
+                                'DOWNLOADS.PC_FILES.REMOVE_FOLDER'
+                                    | translate: { path: folder.path }
+                            "
+                            (click)="removeFolder(folder.path)"
+                        >
+                            <mat-icon aria-hidden="true" svgIcon="close" />
+                        </button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (total().files > 0) {
+        <div class="downloads-disk__choices">
+            <!-- No « Tout »: a grid draws films or series, never both. -->
+            <nav
+                class="downloads-disk__kinds"
+                data-test-id="downloads-files-kinds"
+                [attr.aria-label]="'DOWNLOADS.LIBRARY.KINDS_LABEL' | translate"
+            >
+                @for (pill of pills(); track pill.kind) {
+                    <button
+                        type="button"
+                        class="downloads-disk__pill"
+                        [class.is-on]="kind() === pill.kind"
+                        [attr.aria-pressed]="kind() === pill.kind"
+                        [attr.data-test-id]="
+                            'downloads-files-kind-' + pill.kind
+                        "
+                        (click)="chooseKind(pill.kind)"
+                    >
+                        {{ pill.labelKey | translate }}
+                        @if (pill.count !== null) {
+                            <b class="downloads-disk__count">{{
+                                pill.count
+                            }}</b>
+                        }
+                    </button>
+                }
+            </nav>
+        </div>
+    }
+
+    @switch (state()) {
+        @case (null) {
+            <app-grid-list
+                class="pc-library__grid"
+                data-workspace-scroll-key="downloads-files"
+                [items]="cards()"
+                [type]="kind() === 'films' ? 'vod' : 'series'"
+                [auroraCards]="true"
+                [nearRows]="true"
+                [searchTerm]="query()"
+                [seenHintKey]="
+                    kind() === 'films'
+                        ? 'WORKSPACE.SEEN_BADGE.HINT'
+                        : 'DOWNLOADS.PC_FILES.SEEN_SERIES'
+                "
+                (itemClicked)="open($event)"
+            />
+        }
+        @case ('sagas') {
+            <div
+                class="pc-library__grid pc-library__sagas"
+                data-workspace-scroll-key="downloads-files-sagas"
+                data-test-id="downloads-files-sagas"
+            >
+                @for (saga of sagaRows(); track saga.id) {
+                    <app-similar-rail
+                        testId="downloads-files-saga"
+                        [title]="
+                            saga.name ?? ('XTREAM.SAGA_UNNAMED' | translate)
+                        "
+                        [items]="saga.items"
+                        (selected)="sagas.open($event)"
+                    />
+                }
+            </div>
+        }
+        @case ('loading') {
+            <p class="downloads-disk__message" aria-busy="true">
+                {{ 'CHANNELS.LOADING' | translate }}
+            </p>
+        }
+        @case ('no-folder') {
+            <div
+                class="downloads-disk__message"
+                data-test-id="downloads-files-no-folder"
+            >
+                <mat-icon aria-hidden="true" svgIcon="video_library" />
+                <h2>{{ 'DOWNLOADS.PC_FILES.EMPTY_TITLE' | translate }}</h2>
+                <p>{{ 'DOWNLOADS.PC_FILES.EMPTY_BODY' | translate }}</p>
+                <button
+                    type="button"
+                    class="downloads-disk__pill is-on pc-library__first"
+                    data-test-id="downloads-files-add"
+                    [attr.aria-busy]="adding()"
+                    [disabled]="adding()"
+                    (click)="addFolder()"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="add" />
+                    {{ 'DOWNLOADS.PC_FILES.ADD_FOLDER' | translate }}
+                </button>
+            </div>
+        }
+        @case ('no-match') {
+            <p
+                class="downloads-disk__message"
+                data-test-id="downloads-files-no-match"
+            >
+                @if (query().trim()) {
+                    {{
+                        'DOWNLOADS.LIBRARY.NO_MATCH'
+                            | translate: { query: query().trim() }
+                    }}
+                } @else {
+                    {{ 'DOWNLOADS.LIBRARY.NO_KIND' | translate }}
+                }
+            </p>
+        }
+        @default {
+            <p
+                class="downloads-disk__message"
+                data-test-id="downloads-files-message"
+                [attr.aria-busy]="
+                    state() === 'reading' || state() === 'sagas-sorting'
+                "
+            >
+                {{
+                    (state() === 'reading'
+                        ? 'DOWNLOADS.PC_FILES.READING'
+                        : state() === 'missing'
+                          ? 'DOWNLOADS.PC_FILES.ALL_MISSING'
+                          : state() === 'phone-empty'
+                            ? 'DOWNLOADS.PC_FILES.PHONE_EMPTY'
+                            : state() === 'failed'
+                              ? 'DOWNLOADS.PC_FILES.FAILED'
+                              : state() === 'sagas-sorting'
+                                ? 'DOWNLOADS.PC_FILES.SAGAS_SORTING'
+                                : state() === 'no-saga'
+                                  ? 'DOWNLOADS.PC_FILES.SAGAS_NONE'
+                                  : 'DOWNLOADS.PC_FILES.NOTHING'
+                    ) | translate
+                }}
+            </p>
+        }
+    }
+</section>

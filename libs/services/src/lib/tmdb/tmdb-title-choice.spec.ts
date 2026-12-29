@@ -1,11 +1,14 @@
+import { computed } from '@angular/core';
 import {
     askCardTitle,
     followTitleChoice,
     onTmdbTitleChoice,
     readTmdbTitleChoice,
+    rowWideImage,
     tellTmdbTitleChoice,
     titlesFollowingChoice,
     tmdbMatchTitleKey,
+    tmdbTitleChoice,
 } from './tmdb-title-choice';
 
 // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
@@ -117,6 +120,48 @@ describe('readTmdbTitleChoice', () => {
             },
         };
         expect(readTmdbTitleChoice('movie', ODYSSEY, storage)).toBeNull();
+    });
+});
+
+describe('tmdbTitleChoice', () => {
+    it('follows each choice saved, and reads the storage once between two', () => {
+        const save = (choice: typeof chosen | { mode: 'provider' } | null) => {
+            const key = tmdbMatchTitleKey('movie', ODYSSEY) as string;
+            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+            else localStorage.removeItem(key);
+            tellTmdbTitleChoice({
+                mediaType: 'movie',
+                title: ODYSSEY,
+                choice,
+            });
+        };
+        const seen = computed(() =>
+            tmdbTitleChoice('movie', 'The Odyssey (2026)')
+        );
+        // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: the row's wide image
+        // comes from the match he turned down.
+        const wide = 'https://image.tmdb.org/t/p/w1280/first-match.jpg';
+        const kept = computed(() => rowWideImage('movie', ODYSSEY, wide));
+        save(null);
+        expect(seen()).toBeNull();
+        expect(kept()).toBe(wide);
+
+        save(chosen);
+        expect(seen()).toEqual(chosen);
+        expect(kept()).toBeUndefined();
+        expect(rowWideImage('tv', ODYSSEY, wide)).toBe(wide);
+        const listed = jest.spyOn(Storage.prototype, 'key');
+        expect(tmdbTitleChoice('movie', ODYSSEY)).toEqual(chosen);
+        expect(tmdbTitleChoice('tv', ODYSSEY)).toBeNull();
+        expect(tmdbTitleChoice('movie', 'The Odyssey (1997)')).toBeNull();
+        expect(listed).not.toHaveBeenCalled();
+
+        save({ mode: 'provider' });
+        expect(seen()).toEqual({ mode: 'provider' });
+        expect(kept()).toBeUndefined();
+        save(null);
+        expect(seen()).toBeNull();
+        expect(kept()).toBe(wide);
     });
 });
 

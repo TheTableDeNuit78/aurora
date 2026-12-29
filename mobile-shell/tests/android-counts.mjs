@@ -42,6 +42,17 @@ const adb = (...args) =>
         { encoding: 'utf8', timeout: 60000, maxBuffer: 64 * 1024 * 1024 }
     ).trim();
 const key = (code) => adb('shell', 'input', 'keyevent', String(code));
+/** From Android 17, this computer is on the phone's local network, which only the trial app may ask for
+ * (android/app/src/trial). Ours never does: no other test gives it. */
+const localNetwork = (verb) =>
+    Number(adb('shell', 'getprop', 'ro.build.version.sdk')) >= 37 &&
+    adb(
+        'shell',
+        'pm',
+        verb,
+        'aurora.app',
+        'android.permission.ACCESS_LOCAL_NETWORK'
+    );
 const HOME_KEY = 3;
 const BACK = 4;
 const WAKE = 224;
@@ -239,8 +250,13 @@ const provider = createServer((req, res) => {
         const body = JSON.stringify(answer(action, searchParams));
         return send('application/json', Buffer.from(body));
     }
-    if (pathname.startsWith('/poster/') || pathname === OUTSIDE) {
-        if (pathname !== OUTSIDE) asked.push(pathname);
+    if (pathname === OUTSIDE) {
+        // Closed at once: left open, node closes it 6 s later, and Android counts those bytes too,
+        // in the very seconds when nothing may leave.
+        return send('image/png', POSTER, { headers: { Connection: 'close' } });
+    }
+    if (pathname.startsWith('/poster/')) {
+        asked.push(pathname);
         return send('image/png', POSTER, {
             headers: { 'Cache-Control': 'public, max-age=31536000' },
         });
@@ -516,6 +532,7 @@ try {
     key(WAKE);
     adb('shell', 'wm', 'dismiss-keyguard');
     adb('shell', 'am', 'force-stop', 'aurora.app');
+    localNetwork('grant');
     // Plugged in, Android counts no byte.
     adb('shell', 'dumpsys', 'battery', 'unplug');
     reversed = adb('reverse', 'tcp:0', `tcp:${provider.address().port}`);
@@ -546,7 +563,18 @@ try {
     await page.evaluate((place) => {
         new Image().src = `http://10.0.2.2:${place}`;
     }, `${provider.address().port}${OUTSIDE}`);
-    await until(bytes, (count) => count > 0, 'Android must count the bytes.');
+    let counted = await until(
+        bytes,
+        (count) => count > 0,
+        'Android must count the bytes.'
+    );
+    const more = async () => {
+        const last = counted;
+        await delay(1000);
+        counted = bytes();
+        return counted - last;
+    };
+    await until(more, (count) => count === 0, 'That picture must end.');
     await until(
         () => (Date.now() - Math.max(lastAsked, openedAt)) / 1000,
         (quietFor) =>
@@ -601,6 +629,15 @@ try {
             requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
+        // On a busy phone a finger can lose its moves, or make them too late: what is left is a tap or
+        // a long press, which would open a film or its menu. They open nothing here: the next finger
+        // goes on.
+        seen.press = (event) => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        };
+        for (const kind of ['click', 'contextmenu'])
+            window.addEventListener(kind, seen.press, true);
     });
     const list = () =>
         page.evaluate(() => {
@@ -618,6 +655,8 @@ try {
     }
     await page.evaluate(() => {
         window.syntheticList.on = false;
+        for (const kind of ['click', 'contextmenu'])
+            window.removeEventListener(kind, window.syntheticList.press, true);
     });
     const wentBy = `${JSON.stringify(down)} in ${flicks} flicks`;
     assert.ok(down.titles >= TITLES_SEEN, `The list must go by: ${wentBy}`);
@@ -750,6 +789,7 @@ try {
         () => adb('shell', 'dumpsys', 'battery', 'reset'),
         () => reversed && adb('reverse', '--remove', `tcp:${reversed}`),
         () => device?.close(),
+        () => localNetwork('revoke'),
         () => provider.close(),
         () => provider.closeAllConnections(),
     ]) {

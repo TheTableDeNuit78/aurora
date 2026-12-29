@@ -20,9 +20,11 @@ import {
     DetailTitleSuffixTemplateDirective,
     MetaChipComponent,
     PortalDetailShellComponent,
+    SheetPrefetchDirective,
     SimilarRailComponent,
     DETAIL_SIMILAR_SOURCE,
     mergeSimilarRailItems,
+    type SheetTrailer,
     TrailerDialogService,
     VOD_DISK_ACTION,
     VodDiskActionsService,
@@ -97,6 +99,7 @@ import type { HearPlayerTime } from '../playback-history/player-time-update';
         DetailTitleSuffixTemplateDirective,
         MetaChipComponent,
         PortalDetailShellComponent,
+        SheetPrefetchDirective,
         SimilarRailComponent,
         VodMoreMenuComponent,
         PortalInlinePlayerComponent,
@@ -306,14 +309,26 @@ export class VodDetailsComponent {
         }
     }
 
+    /**
+     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
+     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
+     */
+    prepareTrailer(): void {
+        this.trailerDialog.prepare(this.trailer());
+    }
+
+    /** The trailer, or YouTube's search for it. */
     openTrailer(): void {
-        const embedUrl = this.trailerEmbedUrl();
-        if (embedUrl) {
-            this.trailerDialog.open({
-                embedUrl,
-                title: this.normalizedMeta().title ?? '',
-            });
-        }
+        this.trailerDialog.show(this.trailer());
+    }
+
+    private trailer(): SheetTrailer {
+        const { title, year } = this.normalizedMeta();
+        return {
+            embedUrl: this.trailerEmbedUrl(),
+            title: this.hero.heading().title ?? title ?? '',
+            year,
+        };
     }
 
     readonly scrollToCast = scrollToCastCrewRow;

@@ -25,6 +25,7 @@ import {
     MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
     type MatSlideToggleDefaultOptions,
 } from '@angular/material/slide-toggle';
+import { onceDrawn } from '@iptvnator/workspace/shell/util';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -218,6 +219,7 @@ export class SettingsComponent
     readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
     readonly supportsPortalConnectivityGuard =
         this.runtime.supportsPortalConnectivityGuard;
+    readonly supportsWaitDuringGames = this.runtime.supportsWaitDuringGames;
 
     /** Settings form object */
     readonly settingsForm = this.form.form;
@@ -389,6 +391,7 @@ export class SettingsComponent
         await this.form.loadSettings();
         this.form.hydrateFromStore();
         this.form.bindDashboardControlsEnabledState();
+        this.form.phoneDraft.restore();
         this.formReady.set(true);
         // No app version and no update status: Aurora has no automatic
         // updates (Hugo #434) and shows no version (17 Nov 2026 at 03:51).
@@ -436,6 +439,10 @@ export class SettingsComponent
         }
 
         if (choice === 'discard') {
+            // The question off the screen first: the page that comes is built
+            // in one go, and the click seemed unheard all that time
+            // (5-REGLAGES-QUESTION-PARTIE-D-ABORD-F8).
+            await new Promise<void>((drawn) => onceDrawn(window, drawn));
             this.discardChanges();
             return true;
         }

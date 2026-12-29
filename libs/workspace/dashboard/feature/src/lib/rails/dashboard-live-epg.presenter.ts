@@ -283,8 +283,9 @@ export class DashboardLiveEpgPresenter {
     }
 
     /**
-     * True only before a card's FIRST portal answer, so a refresh keeps the
-     * previous answer on screen instead of flashing a placeholder.
+     * True before a card's FIRST portal answer, and while the one it had is
+     * over; else a refresh keeps the previous answer on screen instead of
+     * flashing a placeholder.
      */
     private isAwaitingFirstAnswer(card: DashboardRailCard): boolean {
         return (

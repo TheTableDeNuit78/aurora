@@ -3,6 +3,7 @@ import {
     createEnvironmentInjector,
     EnvironmentInjector,
     inject,
+    type Injector,
     OnDestroy,
     signal,
     type Type,
@@ -21,13 +22,43 @@ import {
 import { RouterTestingHarness } from '@angular/router/testing';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import { Observable, of } from 'rxjs';
-import { barPageLoaders, loadBarPages } from './load-bar-pages';
+import {
+    barPageLoaders,
+    keepNewTitlesReady,
+    loadBarPages,
+} from './load-bar-pages';
 import {
     createXtreamRoutes,
     warmXtreamSheets,
+    XTREAM_PAGE_LOADERS,
     XTREAM_SHEET_LOADERS,
     xtreamSpaceWarmLoaders,
 } from './xtream-feature.routes';
+
+// The pages' and the sheets' own modules: a class each, the router's only need.
+jest.mock('./xtream-content-gate.component', () => ({
+    XtreamContentGateComponent: class {},
+}));
+jest.mock('@iptvnator/portal/catalog/feature', () => ({
+    CategoryContentViewComponent: class {},
+}));
+jest.mock('./live-stream-layout/live-stream-layout.component', () => ({
+    LiveStreamLayoutComponent: class {},
+}));
+jest.mock('./search-results/search-results.component', () => ({
+    SearchResultsComponent: class {},
+}));
+jest.mock('./vod-details/vod-details-route.component', () => ({
+    VodDetailsRouteComponent: class {},
+}));
+class MockSerialSheet {}
+const mockSerialSheet = { failures: 0 };
+jest.mock('./serial-details/serial-details.component', () => ({
+    get SerialDetailsComponent() {
+        if (mockSerialSheet.failures-- > 0) throw new Error('offline');
+        return MockSerialSheet;
+    },
+}));
 
 @Component({ template: '<router-outlet />', imports: [RouterOutlet] })
 class ContentGateStubComponent {}
@@ -89,6 +120,11 @@ describe('createXtreamRoutes', () => {
         expect(
             gateRoute?.children?.filter((route) => route.matcher)
         ).toHaveLength(1);
+        // DEFAUT-RECHERCHE-PLACE: Back from a sheet finds the results where
+        // they were left.
+        expect(
+            gateRoute?.children?.find((route) => route.path === 'search')?.data
+        ).toEqual({ workspaceKeepScrollOnBack: true });
 
         expect(
             xtreamRoute.children?.find((route) => route.path === 'favorites')
@@ -98,7 +134,10 @@ describe('createXtreamRoutes', () => {
         ).toMatchObject({ path: 'recent' });
         expect(
             xtreamRoute.children?.find((route) => route.path === 'downloads')
-        ).toMatchObject({ path: 'downloads' });
+        ).toMatchObject({
+            path: 'downloads',
+            data: { workspaceKeepScrollOnBack: true },
+        });
     });
 
     it.each([
@@ -205,6 +244,21 @@ describe('createXtreamRoutes', () => {
             expect(failing).toHaveBeenCalledTimes(1);
         });
 
+        // 5-FICHES-1RE-OUVERTURE-IMPORT-DEJA-LA-F4: `import()` answers a task
+        // later even once done, under the first click on each page or sheet.
+        it('hands over at once the page or the sheet whose code is here, a failed one asked again', async () => {
+            mockSerialSheet.failures = 1;
+            const loaders = [...XTREAM_PAGE_LOADERS, ...XTREAM_SHEET_LOADERS];
+            const serial = loaders[loaders.length - 1];
+            await expect(serial()).rejects.toThrow('offline');
+
+            const loaded = await Promise.all(loaders.map((load) => load()));
+            expect(loaded[loaded.length - 1]).toBe(MockSerialSheet);
+            expect(new Set(loaded).size).toBe(6);
+            // The very components, not a promise of them.
+            loaders.forEach((load, i) => expect(load()).toBe(loaded[i]));
+        });
+
         it('subscribes a loader that answers with an Observable', async () => {
             const scheduled: Array<() => void> = [];
             let subscribed = 0;
@@ -287,12 +341,14 @@ describe('createXtreamRoutes', () => {
             const settings = page(':section');
             const downloads = page('downloads');
             const favorites = page('global-favorites');
+            const accounts = page('sources');
             const loaders = barPageLoaders([
                 { path: '', pathMatch: 'full', redirectTo: 'workspace' },
                 {
                     path: 'workspace',
                     children: [
                         page('dashboard'),
+                        accounts,
                         favorites,
                         page('downloads/:downloadId'),
                         downloads,
@@ -317,6 +373,7 @@ describe('createXtreamRoutes', () => {
                 settings.loadComponent,
                 downloads.loadComponent,
                 favorites.loadComponent,
+                accounts.loadComponent,
             ]);
             expect(loaders).not.toContain(undefined);
         });
@@ -353,6 +410,51 @@ describe('createXtreamRoutes', () => {
                 'idle',
                 'last',
             ]);
+        });
+
+        // The mobile app, 4.76: the phone may get hot on the way.
+        it('loads and reads nothing ahead while the phone is hot or short of battery', async () => {
+            const phone = globalThis as { AuroraPhone?: unknown };
+            const say = (calm: boolean) => {
+                phone.AuroraPhone = { tell: jest.fn(), calm };
+                window.dispatchEvent(
+                    new CustomEvent('aurora:app', { detail: { order: 'calm' } })
+                );
+            };
+            const moments = async () => {
+                for (let i = 0; i < 10; i++) {
+                    await new Promise((resolve) => setTimeout(resolve, 0));
+                }
+            };
+            const follow = jest.fn();
+            const steps: string[] = [];
+            try {
+                const loading = loadBarPages([
+                    async () => {
+                        steps.push('films');
+                        say(true);
+                        return class {};
+                    },
+                    async () => {
+                        steps.push('last');
+                        return class {};
+                    },
+                ]);
+                await moments();
+                keepNewTitlesReady({
+                    get: () => ({ follow }),
+                } as unknown as Injector);
+                const [rest] = follow.mock.calls[0] as [() => Promise<void>];
+                const titles = rest().then(() => steps.push('titles'));
+                await moments();
+                expect(steps).toEqual(['films']);
+
+                say(false);
+                await Promise.all([loading, titles]);
+                expect([...steps].sort()).toEqual(['films', 'last', 'titles']);
+            } finally {
+                delete phone.AuroraPhone;
+            }
         });
     });
 

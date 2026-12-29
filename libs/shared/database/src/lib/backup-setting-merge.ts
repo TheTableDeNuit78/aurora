@@ -3,7 +3,11 @@ import {
     AURORA_HOME_HIDDEN_CAP,
     auroraHomeHiddenAdd,
     auroraHomeHiddenMarksOf,
+    auroraTitleListsHoldMore,
+    auroraTitleListsText,
+    mergeAuroraTitleLists,
     parseAuroraHomeHiddenStore,
+    parseAuroraTitleLists,
     type AuroraHomeHiddenMarks,
 } from '@iptvnator/shared/interfaces/aurora-sync';
 import type { BackupModuleItem } from './backup-kind';
@@ -25,8 +29,22 @@ import { BACKUP_SETTING_PREFIX } from './backup-settings';
  * device alone stay. When this PC holds a mark the read-back lacks, its list
  * leaves again, so both PCs end with both; never at the cap, where each side
  * drops its own oldest marks and the two could send for ever.
+ *
+ * Idea 122 (22 Dec 2026): his own lists of films and series merge the same
+ * way, the latest gesture on each title winning (`aurora-title-lists.ts`).
  */
-export const BACKUP_MERGED_SETTINGS: readonly string[] = ['lists.homeHidden'];
+interface ListMerge {
+    /** The page's text to keep; null: this PC's says it all already. */
+    readonly text: string | null;
+    /** This PC holds what the read-back lacks. */
+    readonly more: boolean;
+}
+
+const MERGES: ReadonlyMap<string, (mine: string, theirs: string) => ListMerge> =
+    new Map([
+        ['lists.homeHidden', mergeHomeHidden],
+        ['lists.titleLists', mergeTitleLists],
+    ]);
 
 export interface BackupSettingMerge {
     readonly outcome: 'applied' | 'unchanged' | 'failed';
@@ -34,14 +52,13 @@ export interface BackupSettingMerge {
     readonly resend: boolean;
 }
 
-/** The list an `app_state` value holds (the JSON of the page's text), or null. */
-function storedList(json: unknown): string[] | null {
+/** The page's text an `app_state` value holds (its JSON), a list, or null. */
+function storedList(json: unknown): string | null {
     if (typeof json !== 'string') return null;
     try {
         const text: unknown = JSON.parse(json);
         if (typeof text !== 'string') return null;
-        const list: unknown = JSON.parse(text);
-        return Array.isArray(list) ? parseAuroraHomeHiddenStore(text) : null;
+        return Array.isArray(JSON.parse(text)) ? text : null;
     } catch {
         return null;
     }
@@ -61,6 +78,31 @@ function holdsMore(
     return false;
 }
 
+function mergeHomeHidden(mine: string, theirs: string): ListMerge {
+    const their = auroraHomeHiddenMarksOf(parseAuroraHomeHiddenStore(theirs));
+    const { store, added } = auroraHomeHiddenAdd(
+        parseAuroraHomeHiddenStore(mine),
+        their,
+        AURORA_HOME_HIDDEN_CAP
+    );
+    return {
+        text: added > 0 ? JSON.stringify(store) : null,
+        more:
+            store.length < AURORA_HOME_HIDDEN_CAP &&
+            holdsMore(auroraHomeHiddenMarksOf(store), their),
+    };
+}
+
+function mergeTitleLists(mine: string, theirs: string): ListMerge {
+    const own = parseAuroraTitleLists(mine);
+    const their = parseAuroraTitleLists(theirs);
+    const text = auroraTitleListsText(mergeAuroraTitleLists(own, their));
+    return {
+        text: text === auroraTitleListsText(own) ? null : text,
+        more: auroraTitleListsHoldMore(own, their),
+    };
+}
+
 /**
  * A merged setting read back on a PC that has a list of its own. Null when
  * the name is not merged, when this PC has no list (a new PC takes the
@@ -71,8 +113,8 @@ export function mergeBackupSetting(
     sqliteDb: Database.Database,
     item: BackupModuleItem
 ): BackupSettingMerge | null {
-    if (BACKUP_MERGED_SETTINGS.indexOf(item.key) < 0) return null;
-    if (item.deleted === true) return null;
+    const merge = MERGES.get(item.key);
+    if (merge === undefined || item.deleted === true) return null;
     const key = BACKUP_SETTING_PREFIX + item.key;
     const row = sqliteDb
         .prepare('SELECT value FROM app_state WHERE key = ?')
@@ -86,23 +128,15 @@ export function mergeBackupSetting(
             : item.value['json']
     );
     if (remote === null) return { outcome: 'failed', resend: false };
-    const theirs = auroraHomeHiddenMarksOf(remote);
-    const { store, added } = auroraHomeHiddenAdd(
-        local,
-        theirs,
-        AURORA_HOME_HIDDEN_CAP
-    );
-    if (added > 0) {
+    const { text, more } = merge(local, remote);
+    if (text !== null) {
         sqliteDb
             .prepare(
                 `UPDATE app_state SET value = ?, updated_at = datetime('now') WHERE key = ?`
             )
-            .run(JSON.stringify(JSON.stringify(store)), key);
+            .run(JSON.stringify(text), key);
     }
-    const resend =
-        store.length < AURORA_HOME_HIDDEN_CAP &&
-        holdsMore(auroraHomeHiddenMarksOf(store), theirs);
-    return { outcome: added > 0 ? 'applied' : 'unchanged', resend };
+    return { outcome: text === null ? 'unchanged' : 'applied', resend: more };
 }
 
 /**

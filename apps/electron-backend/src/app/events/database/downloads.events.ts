@@ -1,4 +1,5 @@
 import { localFilms } from '../../services/local-film/local-film.server';
+import { audioRelay } from '../audio-relay.events';
 import { comingFilmOf } from './download-coming';
 import { nativeStrings } from '../../services/native-strings';
 import {
@@ -25,7 +26,10 @@ import {
 } from './download-file-availability';
 import { updateDownloadMetadataRequest } from './download-metadata-update';
 import { withKeptArtwork } from './download-kept-artwork';
-import { isDownloadMediaFile } from './download-media-file';
+import {
+    isDownloadMediaFile,
+    isDownloadStreamList,
+} from './download-media-file';
 import {
     resumeDownloadRequest,
     retryDownloadRequest,
@@ -35,7 +39,10 @@ import {
 import { redownloadMissingRequest } from './download-redownload';
 import { moveDownloadRequest } from './download-move-request';
 import { isMovePlacement, readQueueOrder } from './download-queue-order';
-import { resetStaleDownloads as recoverStaleDownloads } from './download-recovery';
+import {
+    removeLeftPartials,
+    resetStaleDownloads as recoverStaleDownloads,
+} from './download-recovery';
 import {
     forgetStartupResume,
     resumeDownloadsCutByRestart,
@@ -44,6 +51,7 @@ import { cancelSpeedTest, speedTestRequest } from './download-speed-test';
 import {
     broadcastDownloadUpdate,
     cancelDownload,
+    hasRuntimeDownload,
     pauseDownload,
     setMainWindow,
 } from './download-runtime';
@@ -366,6 +374,18 @@ ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
         : { error, success: false };
 });
 
+// « Sur le disque »: the size of its picture, read in the file itself — what its
+// quality is told from, as for « Mes fichiers ». Null: it could not be read.
+ipcMain.handle('DOWNLOADS_VIDEO_SIZE', async (_event, filePath: string) => {
+    if ((await playRefusal(filePath)) || isDownloadStreamList(filePath)) {
+        return null;
+    }
+    return audioRelay.inspectDetails({ url: filePath }).then(
+        ({ videoSize }) => videoSize ?? null,
+        () => null
+    );
+});
+
 ipcMain.handle('DOWNLOADS_CLEAR_COMPLETED', (_event, playlistId?: string) =>
     clearCompletedDownloadsRequest(playlistId)
 );
@@ -377,7 +397,9 @@ ipcMain.handle('DOWNLOADS_CLEAR_COMPLETED', (_event, playlistId?: string) =>
  * network — and in the folder « Resume » would use.
  */
 async function resetStaleDownloads(): Promise<void> {
-    const cutByRestart = await recoverStaleDownloads();
+    const cutByRestart = await recoverStaleDownloads(hasRuntimeDownload);
+    // Not waited for: it asks the disk for every film it has.
+    void removeLeftPartials();
     if (!Array.isArray(cutByRestart) || cutByRestart.length === 0) return;
     void resumeDownloadsCutByRestart(cutByRestart, {
         isOnline: () => net.isOnline(),

@@ -140,6 +140,12 @@ export function resolveBarPageAhead(
     const unheard = () => undefined;
     if (!runtime.supportsPortalActivityStorage) return unheard;
     return (page) => {
+        if (page === 'catalog') {
+            import('./catalog-tab-ahead')
+                .then((c) => injector.get(c.CatalogTabAhead).ask())
+                .catch(unheard);
+            return;
+        }
         import('./global-collection-route.component').catch(unheard);
         import('./global-collection-ahead')
             .then((c) => injector.get(c.GlobalCollectionAhead).ask(page))
@@ -202,7 +208,7 @@ export const routes: Routes = [
             {
                 path: 'sources',
                 loadComponent: () =>
-                    import('@iptvnator/workspace/shell/feature').then(
+                    import('@iptvnator/workspace/shell/feature/sources').then(
                         (c) => c.WorkspaceSourcesComponent
                     ),
             },
@@ -259,6 +265,20 @@ export const routes: Routes = [
                 redirectTo: 'downloads',
             },
             { path: 'downloads/recording', redirectTo: 'downloads' },
+            // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the sheet of a
+            // film or a series of the PC's disks, and its list, a tab of
+            // Downloads; ahead of `downloads/:downloadId` as well.
+            {
+                path: 'downloads/files/:key',
+                loadComponent: () =>
+                    import('@iptvnator/portal/downloads/feature').then(
+                        (c) => c.PcLibrarySheetComponent
+                    ),
+            },
+            {
+                path: 'downloads/files',
+                redirectTo: '/workspace/downloads?view=files',
+            },
             {
                 path: 'downloads/:downloadId',
                 loadComponent: () =>
@@ -268,6 +288,9 @@ export const routes: Routes = [
             },
             {
                 path: 'downloads',
+                // Back from a sheet: the list where it was left, « En cours »
+                // or « Sur le disque ».
+                data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                 loadComponent: () =>
                     import('@iptvnator/portal/downloads/feature').then(
                         (c) => c.DownloadsComponent

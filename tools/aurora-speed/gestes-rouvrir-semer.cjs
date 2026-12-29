@@ -1,19 +1,25 @@
 // La 4, 24 déc. 2026, 07:10 — ce que la série « rouvrir » (gestes-rouvrir.cjs) demande à la copie du profil d'une mesure, posé juste avant l'exe :
 //   - les faux téléchargements de la 3e série (gestes-semer.cjs), et où en sont douze de ces films : la colonne « Où tu en es » a de quoi se remplir ;
 //   - la fausse liste M3U de 10 000 chaînes (semer-m3u.cjs), six d'entre elles en favori, et un guide pour toutes : trois émissions et un logo chacune.
-//     Un guide d'une seule chaîne répond avant la première image, et l'attente ne se verrait pas (run 51509870505) : le sien a une vraie taille.
+//     Un guide d'une seule chaîne répond avant la première image, et l'attente ne se verrait pas (run 51509870505) : le sien a une vraie taille ;
+//   - la soirée de ces six favoris, pour « Ce soir à la télé » (la 8).
 // Ses vraies chaînes n'ont rien ici : le fournisseur dit leurs émissions, comme chez lui (aucun guide dans sa base le 24 déc. 2026).
 // Rien ne part du PC : la liste a des adresses mortes, le guide aucune, et ses logos sont écrits dedans. mirror-profile.cjs remet la copie après.
 //   node gestes-rouvrir-semer.cjs <profil>      0 semé ; 1 refusé ; 2 usage
 'use strict';
 const path = require('node:path');
 const { semer: semerTelechargements } = require('./gestes-semer.cjs');
-const { sow: semerListe, TOTAL } = require('./semer-m3u.cjs');
+const { sow: semerListe, TOTAL, GUIDE } = require('./semer-m3u.cjs');
 const COMMENCES = 12;
 const FAVORIS = 6;
 const EMISSIONS = 3;
 const HEURE = 3600000;
-const SOURCE = 'mesure';
+// Ce qui commence entre 18:00, ou l'heure qu'il est, et minuit (tonight-on-favorites.model.ts) ; la dernière, assez tard pour une mesure de fin de soirée.
+const SOIREE = [
+    [20, 0],
+    [21, 30],
+    [23, 45],
+];
 const LOGO =
     'data:image/svg+xml,' +
     encodeURIComponent(
@@ -52,16 +58,37 @@ function semerGuide(db, chaines, maintenant) {
         new Date(maintenant + 4 * (i - EMISSIONS / 2) * HEURE).toISOString()
     );
     for (const { name } of chaines) {
-        chaine.run(name, name, LOGO, SOURCE);
+        chaine.run(name, name, LOGO, GUIDE);
         for (let i = 0; i < EMISSIONS; i++)
             emission.run(
                 name,
                 bornes[i],
                 bornes[i + 1],
                 `Émission ${i + 1} de ${name}`,
-                SOURCE
+                GUIDE
             );
     }
+}
+
+/** Le soir même et le lendemain : une mesure peut passer minuit. Cinq minutes chacune : « en ce moment » reste l'émission du guide, presque toujours. */
+function semerSoirees(db, favoris, maintenant) {
+    const emission = db.prepare(
+        'INSERT OR IGNORE INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
+    );
+    for (const { name } of favoris)
+        for (const jour of [0, 1])
+            for (const [heure, minute] of SOIREE) {
+                const debut = new Date(maintenant);
+                debut.setDate(debut.getDate() + jour);
+                debut.setHours(heure, minute, 0, 0);
+                emission.run(
+                    name,
+                    debut.toISOString(),
+                    new Date(debut.getTime() + HEURE / 12).toISOString(),
+                    `Ce soir à ${heure} h sur ${name}`,
+                    GUIDE
+                );
+            }
 }
 
 function semer(profil, maintenant = Date.now()) {
@@ -91,6 +118,7 @@ function semer(profil, maintenant = Date.now()) {
             id
         );
         semerGuide(db, chaines, maintenant);
+        semerSoirees(db, chaines.slice(0, FAVORIS), maintenant);
         db.exec('COMMIT');
         return { commences, favoris: favoris.length, chaines: chaines.length };
     } finally {
@@ -98,7 +126,7 @@ function semer(profil, maintenant = Date.now()) {
     }
 }
 
-module.exports = { semer, COMMENCES, FAVORIS, EMISSIONS };
+module.exports = { semer, COMMENCES, FAVORIS, EMISSIONS, SOIREE };
 
 if (require.main === module) {
     const profil = process.argv[2];

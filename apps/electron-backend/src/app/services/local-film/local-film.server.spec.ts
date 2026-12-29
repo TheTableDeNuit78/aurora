@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isLocalFilmUrl } from '@iptvnator/shared/interfaces';
+import { FILM_LET_GO_MS, isFilmWatched } from './film-watched';
 import { hostedPcFilms } from './hosted-pc-films';
 import { LocalFilmServer, localFilms, type FilmEnd } from './local-film.server';
 
@@ -107,6 +108,35 @@ describe('LocalFilmServer (idea 130)', () => {
         expect(await ask(undefined, { at: second })).toEqual(
             expect.objectContaining({ body: 'other', type: 'video/mp2t' })
         );
+
+        // Moved, both ways to ask for it give the address it had (idea 145).
+        const moved = join(dir, 'moved.MKV');
+        await rename(film, moved);
+        server.follow(film, moved);
+        expect(await server.open(moved)).toBe(url);
+        expect((await ask(undefined, { at: url })).body).toBe('0123456789');
+        expect(await server.open(film)).not.toBe(url);
+    });
+
+    it('gives « Mes fichiers » its pictures, a thousand of them without looking through the others', async () => {
+        const picture = join(dir, 'poster.JPG');
+        await writeFile(picture, 'pixels');
+        const at = await server.open(picture);
+        expect(await ask(undefined, { at })).toEqual(
+            expect.objectContaining({ body: 'pixels', type: 'image/jpeg' })
+        );
+
+        // 1 000 posters: 72 ms at each reading of the list, one by one.
+        const looked = jest.spyOn(
+            Map.prototype as unknown as { entries: () => unknown },
+            Symbol.iterator as unknown as 'entries'
+        );
+        try {
+            expect(await server.open(picture)).toBe(at);
+            expect(looked).not.toHaveBeenCalled();
+        } finally {
+            looked.mockRestore();
+        }
     });
 
     it('serves nothing else of the disk, and only reads', async () => {
@@ -177,6 +207,30 @@ describe('LocalFilmServer (idea 130)', () => {
             expect(await ask('bytes=8-', { at: coming })).toEqual(
                 expect.objectContaining({ body: '89', range: 'bytes 8-9/10' })
             );
+        });
+
+        // Idea 148: a game holds the downloads, not the one he watches.
+        it('is watched while the player reads it, and a little after', async () => {
+            const watched = () => isFilmWatched(join(dir, 'next.mp4'));
+            expect(watched()).toBe(false);
+            const rest = await started();
+            expect(watched()).toBe(true);
+            await appendFile(partial, '56789');
+            await finish();
+            await rest();
+
+            let clock = Date.now();
+            const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+            try {
+                // The server lets it go just after its last byte.
+                for (let tries = 0; watched() && tries < 100; tries++) {
+                    await wait(20);
+                    clock += FILM_LET_GO_MS;
+                }
+                expect(watched()).toBe(false);
+            } finally {
+                now.mockRestore();
+            }
         });
 
         it('says its whole size at once, and waits where the player jumps', async () => {

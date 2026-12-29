@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 
+import fr.aurora.telephone.Prefs;
 import fr.aurora.telephone.backend.Json;
 
 import java.util.List;
@@ -19,8 +20,8 @@ import java.util.Map;
 /**
  * The one place of the app that knows the phone's network (APK-MOBILE.md, 4.38). A page only knows that
  * there is one: it is told `network`, and only when that changes — whether it leads to the Internet, is
- * paid by the gigabyte, is another country's, and whether data is being saved. Listened to only while the
- * app can be seen.
+ * paid by the gigabyte, is another country's, whether data is being saved, and whether what is heavy
+ * waits. Listened to only while the app can be seen.
  */
 final class PhoneNetwork extends PhonePart {
     private final ConnectivityManager.NetworkCallback changes = new ConnectivityManager.NetworkCallback() {
@@ -84,12 +85,36 @@ final class PhoneNetwork extends PhonePart {
         if (said != null) app.tell("network", said);
     }
 
-    /** From Android's list, a hotel's Wi-Fi opens its own page. */
+    /**
+     * What is heavy and can wait does (4.16): the catalog's lists, a newer page. « En Wi-Fi seulement » means
+     * a network that is not counted; abroad, or with data being saved, it waits whatever the user chose.
+     * What he asks for himself, a film first of all, never does.
+     */
+    static boolean heavyWaits(Context context) {
+        ConnectivityManager networks = context.getSystemService(ConnectivityManager.class);
+        Network now = networks.getActiveNetwork();
+        return heavyWaits(context, now == null ? null : networks.getNetworkCapabilities(now));
+    }
+
+    private static boolean heavyWaits(Context context, NetworkCapabilities network) {
+        if (network == null) return false;
+        return isAbroad(network) || isCounted(network) && (new Prefs(context).wifiOnly() || savesData(context));
+    }
+
     @Override
     boolean onOrder(String order, List<?> args) {
-        if (!order.equals("openWifi")) return false;
-        app.startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
-        return true;
+        switch (order) {
+            // From Android's list, a hotel's Wi-Fi opens its own page.
+            case "openWifi":
+                app.startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
+                return true;
+            case "wifiOnly":
+                new Prefs(app).setWifiOnly(!args.isEmpty() && Boolean.TRUE.equals(args.get(0)));
+                say();
+                return true;
+            default:
+                return false;
+        }
     }
 
     private void say() {
@@ -97,10 +122,10 @@ final class PhoneNetwork extends PhonePart {
         boolean counted = current != null && isCounted(current);
         now.put("state", state());
         now.put("counted", counted);
-        now.put("abroad", current != null && !current.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING));
+        now.put("abroad", current != null && isAbroad(current));
         // Android's « Économiseur de données » leaves a free network alone.
-        now.put("saving", counted
-            && networks.getRestrictBackgroundStatus() == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED);
+        now.put("saving", counted && savesData(app));
+        now.put("waits", heavyWaits(app, current));
         if (now.equals(said)) return;
         said = now;
         app.tell("network", now);
@@ -110,6 +135,15 @@ final class PhoneNetwork extends PhonePart {
         if (current == null || blocked) return "none";
         if (current.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) return "signIn";
         return current.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? "internet" : "unproven";
+    }
+
+    private static boolean isAbroad(NetworkCapabilities network) {
+        return !network.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING);
+    }
+
+    private static boolean savesData(Context context) {
+        return context.getSystemService(ConnectivityManager.class).getRestrictBackgroundStatus()
+            == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED;
     }
 
     /** Never « Wi-Fi or not »: a shared phone's Wi-Fi is counted, an unlimited 5G is not. */

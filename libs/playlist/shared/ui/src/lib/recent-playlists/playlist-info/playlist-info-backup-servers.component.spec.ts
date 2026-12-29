@@ -3,7 +3,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
@@ -52,7 +52,7 @@ describe('PlaylistInfoComponent backup addresses', () => {
                     useValue: {
                         getPlaylistById: jest.fn(() => of(playlist)),
                         getRawPlaylistById: jest.fn(() => of('#EXTM3U\n')),
-                        updatePlaylistMeta: jest.fn(),
+                        updatePlaylistMeta: jest.fn((saved) => of(saved)),
                     },
                 },
                 {
@@ -117,9 +117,43 @@ describe('PlaylistInfoComponent backup addresses', () => {
         );
         expect(control.valid).toBe(true);
 
-        await component.saveChanges(component.playlistDetails.value);
+        const { open } = TestBed.inject(MatSnackBar) as unknown as {
+            open: jest.Mock;
+        };
+        const { close } = TestBed.inject(MatDialogRef) as unknown as {
+            close: jest.Mock;
+        };
+        const dispatch = TestBed.inject(Store).dispatch as jest.Mock;
+        const write = TestBed.inject(PlaylistsService)
+            .updatePlaylistMeta as jest.Mock;
+        const says = () => open.mock.calls.map(([message]) => message);
 
-        const saved = (TestBed.inject(Store).dispatch as jest.Mock).mock.calls
+        // Refused: said, and the dialog stays, with what he typed.
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        write.mockReturnValueOnce(throwError(() => new Error('refused')));
+        await component.saveChanges(component.playlistDetails.value);
+        consoleError.mockRestore();
+        expect(says()).toEqual(['HOME.PLAYLISTS.PLAYLIST_UPDATE_FAILED']);
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+        open.mockClear();
+
+        // Nothing is said before it is written.
+        const written = new Subject<Playlist>();
+        write.mockReturnValueOnce(written);
+        const saving = component.saveChanges(component.playlistDetails.value);
+        await new Promise((done) => setTimeout(done));
+        expect(write).toHaveBeenCalledTimes(2);
+        expect(open).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+        written.next(xtream);
+        await saving;
+        expect(says()).toEqual(['HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS']);
+        expect(close).toHaveBeenCalledTimes(1);
+
+        const saved = dispatch.mock.calls
             .map(([action]) => action)
             .find(
                 (action) =>
@@ -130,6 +164,7 @@ describe('PlaylistInfoComponent backup addresses', () => {
             'http://backup-2.example',
         ]);
         expect(saved).not.toHaveProperty('backupServerUrlsText');
+        expect(write).toHaveBeenLastCalledWith(saved);
     });
 
     // 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the order and the pair

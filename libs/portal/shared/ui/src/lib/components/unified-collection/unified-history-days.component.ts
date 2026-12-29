@@ -41,7 +41,7 @@ import {
 } from '../content-card/content-card-category-names';
 import {
     GridPosterArtwork,
-    tmdbPosterOf,
+    drawnCardPoster,
 } from '../grid-list/grid-poster-artwork';
 import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
 import { FavoritesEmptyPill } from './unified-collection-favorites-empty';
@@ -335,12 +335,13 @@ export class UnifiedHistoryDaysComponent {
         const own = live
             ? (item.logo ?? item.posterUrl)
             : (item.posterUrl ?? item.logo);
-        const shown = this.artwork.shown(own ?? undefined, live, () =>
-            tmdbPosterOf(
-                this.tmdbPosters,
-                { name: item.name },
-                item.contentType
-            )
+        const shown = drawnCardPoster(
+            this.artwork,
+            this.tmdbPosters,
+            { name: item.name },
+            item.contentType,
+            own ?? undefined,
+            live
         );
         return shown ?? '';
     }

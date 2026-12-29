@@ -109,7 +109,8 @@
     flex-direction: column;
     box-sizing: border-box;
     min-width: 200px;
-    max-width: calc(100vw - 24px);
+    // The overlay keeps 16 px free at each side (`edges`).
+    max-width: calc(100vw - 32px);
     max-height: min(380px, 60vh);
     padding: 4px;
     overflow-y: auto;
@@ -265,6 +266,7 @@
         &.more-trigger--open {
             width: 100%;
             flex-direction: column;
+            justify-content: flex-start;
             gap: 6px;
             padding: 0;
             border: 0;
@@ -285,6 +287,11 @@
             font-size: 20px;
             line-height: 20px;
         }
+    }
+
+    // The word on its button stays in the middle of its row.
+    .more-trigger--labelled {
+        align-self: center;
     }
 
     .more-trigger__name {

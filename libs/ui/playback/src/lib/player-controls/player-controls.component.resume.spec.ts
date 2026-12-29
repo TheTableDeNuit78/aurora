@@ -1,10 +1,11 @@
-import { WritableSignal, signal } from '@angular/core';
+import { type Provider, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     WebPlayerResumeOffer,
     provideWebPlayerResumeOffer,
 } from '../web-player-view/web-player-resume-offer';
+import { PLAYER_TITLE_SOURCE } from './controls-title-memory';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
     createEmptyControlsState,
@@ -56,11 +57,14 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
     let fixtures: ComponentFixture<PlayerControlsComponent>[] = [];
     let surfaces: HTMLElement[] = [];
 
-    async function configure(withOffer = true) {
+    async function configure(withOffer = true, more: Provider[] = []) {
         TestBed.resetTestingModule();
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
-            providers: withOffer ? provideWebPlayerResumeOffer() : [],
+            providers: [
+                ...(withOffer ? provideWebPlayerResumeOffer() : []),
+                ...more,
+            ],
         }).compileComponents();
         return withOffer ? TestBed.inject(WebPlayerResumeOffer) : null;
     }
@@ -103,24 +107,34 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
     it('waits for the resumed title to play, then says where it resumed', async () => {
         const offer = await configure();
         offer?.observe('film-42', 5025, false);
-        const { find, play, refresh } = mount();
+        const { find, play, refresh, state } = mount();
         refresh();
         expect(find('player-resume-offer')).toBeNull();
 
         play();
+        const time = () =>
+            find('player-resume-offer-time')?.textContent?.trim();
         const bandeau = find('player-resume-offer');
         expect(bandeau?.textContent).toContain(
             'EMBEDDED_MPV.PLAYER.RESUMED_AT'
         );
-        expect(find('player-resume-offer-time')?.textContent?.trim()).toBe(
-            '1:23:45'
-        );
+        expect(time()).toBe('1:23:45');
         expect(find('player-resume-restart')?.textContent).toContain(
             'EMBEDDED_MPV.PLAYER.RESTART_FROM_START'
         );
         expect(find('player-resume-close')?.getAttribute('aria-label')).toBe(
             'CLOSE'
         );
+
+        // Its sound converted, it started on the keyframe before: the second
+        // the bar shows, not the one asked.
+        state.update((s) => ({
+            ...s,
+            positionSeconds: 5022,
+            resumedSeconds: 5022,
+        }));
+        refresh();
+        expect(time()).toBe('1:23:42');
     });
 
     it('« Recommencer depuis le début » goes back to 0, and the bandeau leaves', async () => {
@@ -230,6 +244,106 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
         const second = mount();
         second.play();
         expect(second.find('player-resume-offer')).toBeNull();
+    });
+
+    // APK-MOBILE.md, 4.19: a film Android plays, its sound read by nobody.
+    describe('a film whose sound nothing in the phone reads', () => {
+        const page = globalThis as {
+            AuroraPhone?: unknown;
+            ResizeObserver?: unknown;
+        };
+        const originalResizeObserver = page.ResizeObserver;
+        const FILM = 'http://provider.test/movie/film.mkv';
+        const tell = jest.fn();
+
+        beforeEach(() => {
+            tell.mockClear();
+            page.AuroraPhone = { tell };
+            // jsdom has none, and the app's controls watch their size.
+            page.ResizeObserver = class {
+                observe = jest.fn();
+                unobserve = jest.fn();
+                disconnect = jest.fn();
+            };
+            jest.useFakeTimers();
+        });
+
+        afterEach(() => {
+            delete page.AuroraPhone;
+            page.ResizeObserver = originalResizeObserver;
+        });
+
+        async function silentFilm() {
+            const offer = await configure(true, [
+                {
+                    provide: PLAYER_TITLE_SOURCE,
+                    useValue: {
+                        playbackSessionKey: signal('film-42'),
+                        resolvedPlayback: signal({
+                            streamUrl: FILM,
+                            title: 'Fight Club',
+                        }),
+                    },
+                },
+            ]);
+            offer?.observe('film-42', 5025, false);
+            const mounted = mount();
+            /** What is read of the film; undefined: another one loads. */
+            const reads = (unheardSound?: string) => {
+                mounted.state.update((s) => ({ ...s, unheardSound }));
+                mounted.refresh();
+            };
+            reads('MP2');
+            return { ...mounted, reads };
+        }
+
+        it('says it first, for 10 s; what it covered then has its own 10 s', async () => {
+            const { find, play, refresh } = await silentFilm();
+            expect(find('player-sound-unread')).toBeNull();
+            play();
+            expect(find('player-sound-unread')?.textContent).toContain(
+                'EMBEDDED_MPV.PLAYER.SOUND_UNREAD'
+            );
+            expect(find('player-resume-offer-time')).toBeNull();
+
+            jest.advanceTimersByTime(10_000);
+            refresh();
+            expect(find('player-sound-unread')).toBeNull();
+            jest.advanceTimersByTime(9_999);
+            refresh();
+            expect(find('player-resume-offer-time')).not.toBeNull();
+            jest.advanceTimersByTime(1);
+            refresh();
+            expect(find('player-resume-offer')).toBeNull();
+        });
+
+        it('once a film: closed, it does not come back; the next one says its own', async () => {
+            const { find, play, reads, refresh } = await silentFilm();
+            play();
+            find('player-resume-close')?.click();
+            refresh();
+            expect(find('player-sound-unread')).toBeNull();
+            // What it covered is still offered.
+            expect(find('player-resume-offer-time')).not.toBeNull();
+            jest.advanceTimersByTime(60_000);
+            refresh();
+            expect(find('player-resume-offer')).toBeNull();
+
+            reads(undefined);
+            reads('MP2');
+            expect(find('player-sound-unread')).not.toBeNull();
+        });
+
+        it('« Ouvrir dans un autre lecteur »: its address, its title, its second', async () => {
+            const { find, play, refresh } = await silentFilm();
+            play();
+            find('player-open-elsewhere')?.click();
+            refresh();
+            expect(
+                tell.mock.calls.filter(([order]) => order === 'openExternal')
+            ).toEqual([['openExternal', FILM, 'Fight Club', 5025]]);
+            expect(find('player-sound-unread')).toBeNull();
+        });
     });
 
     it('shows nothing under a host that offers nothing', async () => {
