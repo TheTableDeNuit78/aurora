@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-forgotten.component.ts b/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
+index 38cc50e2f..74a6fdfea 100644
+--- a/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
+@@ -44,7 +44,7 @@ const MAIL_WORDS: Words = {
+ /** The main's refusals of the new password. */
+ const PASSWORD_WORDS: Words = {
+     unreadable: 'forgot-no-key',
+-    'wrong-credentials': 'forgot-not-yet',
++
+ };
+ 
+ /** An answer whose code has words here takes them; the rest stays. */

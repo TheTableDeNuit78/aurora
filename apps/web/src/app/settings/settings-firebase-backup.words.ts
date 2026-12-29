@@ -81,7 +81,20 @@ export const KNOWN_ERRORS = [
     'password-unreadable',
     'password-offline',
     'password-timeout',
+    // « Mot de passe oublié ? » (its box), then a sign-in cut midway.
+    'forgot-no-key',
+    'forgot-email',
+    'forgot-no-answer',
+    'forgot-not-yet',
+    'password-cut',
 ];
+
+/** What the card says of a command's error code; `null`: no error. */
+export function errorKeyOf(code: string | null): string | null {
+    if (code === null) return null;
+    const name = KNOWN_ERRORS.indexOf(code) >= 0 ? code : 'unknown';
+    return `${BASE}ERROR_${name.toUpperCase().replace(/-/g, '_')}`;
+}
 
 /** « Envoi annulé » (3R-FIREBASE-ANNULER-ENVOI-F5). */
 export const CANCELLED_KEY = 'SETTINGS.FIREBASE_BACKUP.SEND_CANCELLED';

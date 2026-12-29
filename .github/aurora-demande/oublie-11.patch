@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+index e8f73d563..66a70a5a5 100644
+--- a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
++++ b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+@@ -170,7 +170,7 @@ export class FirebaseRestClient {
+         await this.accountsCall(
+             'sendOobCode',
+             { requestType: 'PASSWORD_RESET', email },
+-            { 'x-firebase-locale': 'fr' }
++            {}
+         );
+     }
+ 

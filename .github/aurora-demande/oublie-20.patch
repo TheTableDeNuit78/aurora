@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-forgotten.component.ts b/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
+index 38cc50e2f..786008968 100644
+--- a/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
+@@ -113,7 +113,7 @@ export class SettingsFirebaseForgottenComponent {
+ 
+     constructor() {
+         // Opened: the focus on the first step.
+-        afterNextRender(() => this.sendButton().nativeElement.focus());
++        afterNextRender(() => undefined);
+     }
+ 
+     typed(event: Event): void {

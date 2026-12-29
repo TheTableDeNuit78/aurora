@@ -47,10 +47,7 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
-import {
-    WORKSPACE_HISTORY_NAVIGATION,
-    WorkspaceBackNavigationService,
-} from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -137,19 +134,6 @@ export class MockRouter {
 
     navigateByUrl(url: string): string {
         return url;
-    }
-}
-
-/** The history as the Navigation API reports it, the page on screen last. */
-export class MockHistory extends EventTarget {
-    urls: string[] = [];
-
-    entries() {
-        return this.urls.map((url, index) => ({ url, index }));
-    }
-
-    get currentEntry() {
-        return this.entries().at(-1) ?? null;
     }
 }
 
@@ -328,7 +312,6 @@ export function settingsTestProviders(
             register: jest.fn(() => () => undefined),
             back: jest.fn(),
         }),
-        { provide: WORKSPACE_HISTORY_NAVIGATION, useClass: MockHistory },
         MockProvider(WorkspaceStartupPreferencesService, {
             resolveDashboardPath: jest
                 .fn()

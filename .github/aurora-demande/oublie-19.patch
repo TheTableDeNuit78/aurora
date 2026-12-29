@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-forgotten.component.ts b/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
+index 38cc50e2f..bc6bfe9ea 100644
+--- a/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
+@@ -162,6 +162,6 @@ export class SettingsFirebaseForgottenComponent {
+     /** Échap = « Annuler », greyed too while the main works. */
+     escape(event: Event): void {
+         event.preventDefault();
+-        if (!this.busy()) this.cancelled.emit();
++        this.cancelled.emit();
+     }
+ }

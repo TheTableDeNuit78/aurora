@@ -159,6 +159,21 @@ export class FirebaseRestClient {
         return this.passwordSession('update', fields, session.email);
     }
 
+    /**
+     * « Mot de passe oublié ? »: Firebase e-mails the link to its own page, in
+     * French, where a new password is chosen; that revokes every refresh token
+     * of the account. `wrong-credentials`: no account at this address — said
+     * only without Google's protection against guessed addresses (on for the
+     * newer projects), which answers an unknown one as a known one.
+     */
+    async sendPasswordReset(email: string): Promise<void> {
+        await this.accountsCall(
+            'sendOobCode',
+            { requestType: 'PASSWORD_RESET', email },
+            { 'x-firebase-locale': 'fr' }
+        );
+    }
+
     /** A new id token for the same user; `signed-out` when refused. */
     async refresh(session: FirebaseSession): Promise<FirebaseSession> {
         const url = `${serviceUrl(
@@ -266,16 +281,11 @@ export class FirebaseRestClient {
         fields: Readonly<Record<string, string>>,
         email: string
     ): Promise<FirebaseSession> {
-        const url = `${serviceUrl(
-            this.config.identityUrl ?? DEFAULT_IDENTITY_URL
-        )}/accounts:${action}?key=${this.apiKey()}`;
         const asked = this.now();
-        const reply = await this.exchange(url, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ ...fields, returnSecureToken: true }),
+        const reply = await this.accountsCall(action, {
+            ...fields,
+            returnSecureToken: true,
         });
-        if (!isOk(reply.status)) throw authError(reply, false);
         const body = asRecord(parseJson(reply.text));
         const uid = nonEmpty(body['localId']);
         const idToken = nonEmpty(body['idToken']);
@@ -295,6 +305,24 @@ export class FirebaseRestClient {
             refreshToken,
             expiresAt: asked + lifetime * 1000,
         };
+    }
+
+    /** One Identity Toolkit call; its refusal, thrown. */
+    private async accountsCall(
+        action: string,
+        body: Readonly<Record<string, unknown>>,
+        headers: Readonly<Record<string, string>> = {}
+    ): Promise<Exchange> {
+        const url = `${serviceUrl(
+            this.config.identityUrl ?? DEFAULT_IDENTITY_URL
+        )}/accounts:${action}?key=${this.apiKey()}`;
+        const reply = await this.exchange(url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...headers },
+            body: JSON.stringify(body),
+        });
+        if (!isOk(reply.status)) throw authError(reply, false);
+        return reply;
     }
 
     /**
@@ -404,7 +432,10 @@ function authErrorCode(
     const keyRefused = /API key not valid|API_KEY_INVALID/.test(message);
     if (keyRefused || NOT_CONFIGURED.includes(word)) return 'not-configured';
     if (SIGN_IN_DISABLED.includes(word)) return 'sign-in-disabled';
-    if (word === 'TOO_MANY_ATTEMPTS_TRY_LATER') return 'too-many-attempts';
+    if (
+        /^(TOO_MANY_ATTEMPTS_TRY_LATER|RESET_PASSWORD_EXCEED_LIMIT)$/.test(word)
+    )
+        return 'too-many-attempts';
     if (word === 'EMAIL_EXISTS') return 'email-exists';
     if (/^(WEAK_PASSWORD|PASSWORD_DOES_NOT_MEET_REQUIREMENTS)$/.test(word))
         return 'weak-password';

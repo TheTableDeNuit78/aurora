@@ -7,14 +7,17 @@ import type {
     FirebaseBackupStatus,
 } from '@iptvnator/shared/interfaces';
 import { BackupConfigStore } from './backup-config';
-import { deriveBackupKey } from './backup-crypto';
+import { deriveBackupKey, openSealed } from './backup-crypto';
 import type { BackupKeyParams, SecretBox } from './backup-crypto';
-import { FirebaseBackupServiceWithPasswordChange } from './backup-password-change';
+import { FirebaseBackupServiceWithForgottenPassword } from './backup-password-forgotten';
 import type {
     FirebaseBackupService,
     FirebaseBackupServiceDeps,
 } from './backup-service';
-import { FirebaseRestClient } from './firebase-rest-client';
+import {
+    FirebaseBackupError,
+    FirebaseRestClient,
+} from './firebase-rest-client';
 import type {
     FirebaseProjectConfig,
     FirebaseSession,
@@ -33,8 +36,9 @@ import {
 } from './testing/backup-service-fixtures';
 
 /**
- * « Changer le mot de passe » in the app (3R-FIREBASE-CHANGER-MDP), against
- * the fake Firebase (real HTTP on 127.0.0.1), the real settings file in a
+ * « Changer le mot de passe » in the app (3R-FIREBASE-CHANGER-MDP), then
+ * « Mot de passe oublié ? » (backup-password-forgotten.ts), against the fake
+ * Firebase (real HTTP on 127.0.0.1), the real settings file in a
  * temporary folder and a base in memory: the refusals, the change and its new
  * key kept, one gesture at a time, the last send first, the app closing during
  * it. Cut from backup-service.spec.ts (max-lines); the shared pieces:
@@ -55,8 +59,8 @@ describe('FirebaseBackupService', () => {
     const make = (
         overrides: Partial<FirebaseBackupServiceDeps> = {},
         sealing: SecretBox = box()
-    ): FirebaseBackupServiceWithPasswordChange => {
-        const service = new FirebaseBackupServiceWithPasswordChange({
+    ): FirebaseBackupServiceWithForgottenPassword => {
+        const service = new FirebaseBackupServiceWithForgottenPassword({
             store: new BackupConfigStore({ filePath: file(), box: sealing }),
             // Each request counted here: the clock's (3R-FIREBASE-HORLOGE)
             // has its own essays (backup-runner.clock.spec.ts).
@@ -122,20 +126,21 @@ describe('FirebaseBackupService', () => {
         rmSync(folder, { recursive: true, force: true });
     });
 
+    const NEW = 'Nouveau-Secret-43';
+
+    /** `users/<uid>` as Firebase holds it now. */
+    const inFirebase = (uid: string): Record<string, unknown> =>
+        (fake.snapshot() as { users: Record<string, Record<string, unknown>> })
+            .users[uid];
+
+    /** The key `password` gives with the params now stored in Firebase (users/<uid>/backupKey). */
+    const keyInFirebase = (uid: string, password: string): Promise<Buffer> =>
+        deriveBackupKey(
+            password,
+            (inFirebase(uid)['backupKey'] as { params: BackupKeyParams }).params
+        );
+
     describe('« Changer le mot de passe » (3R-FIREBASE-CHANGER-MDP)', () => {
-        const NEW = 'Nouveau-Secret-43';
-
-        /** The key `password` gives with the params now stored in Firebase (users/<uid>/backupKey). */
-        const keyInFirebase = async (
-            uid: string,
-            password: string
-        ): Promise<Buffer> => {
-            const users = (fake.snapshot() as Record<string, unknown>)[
-                'users'
-            ] as Record<string, Record<string, { params: BackupKeyParams }>>;
-            return deriveBackupKey(password, users[uid]['backupKey'].params);
-        };
-
         it('refuses empty, short or unchanged passwords, and no backup set, before any request', async () => {
             const service = make();
             const signInSpy = jest.spyOn(
@@ -830,6 +835,272 @@ describe('FirebaseBackupService', () => {
             expect(fake.requests).toHaveLength(before);
             expect(readFileSync(file(), 'utf8')).toBe(fileBefore);
             expect(made).toBe(1);
+        });
+    });
+
+    // Hugo, 29 Dec 2026, #3210: « ajoute un bouton mdp oublie […] pour que ca
+    // marche et que les trucs firebase ect remarche ».
+    describe('« Mot de passe oublié ? »', () => {
+        const ACCOUNT = { name: 'Compte 1', type: 'xtream', password: 'p' };
+
+        const stored = () =>
+            new BackupConfigStore({ filePath: file(), box: box() }).read();
+
+        /** A PC connected, its account sealed in Firebase. */
+        const connected = async (
+            overrides: Partial<FirebaseBackupServiceDeps> = {}
+        ) => {
+            const service = make(overrides);
+            await signIn(service);
+            await ready(service);
+            base.put('account', ACCOUNT_ID, ACCOUNT);
+            await waitFor(() => base.marks.size === 0);
+            return { service, uid: stored().session?.uid ?? '' };
+        };
+
+        /** Another PC of the same backup, its own file and base. */
+        const secondPc = () => {
+            const other = new MemoryBase();
+            const service = make({
+                store: new BackupConfigStore({
+                    filePath: join(folder, 'pc-2.json'),
+                    box: box(),
+                }),
+                base: async () => other,
+                newDeviceId: () => 'pc-2',
+            });
+            return { service, other };
+        };
+
+        /** The new password chosen on Google's page, an hour ago. */
+        const chooseOnGoogle = (password = NEW): void => {
+            fake.choosePassword(EMAIL, password);
+            fake.expireTokens();
+        };
+
+        /** The accounts in Firebase, opened with `password`'s key. */
+        const accountsOpenedWith = async (
+            uid: string,
+            password: string
+        ): Promise<string> => {
+            const key = await keyInFirebase(uid, password);
+            const places = inFirebase(uid)['accounts'] as Record<
+                string,
+                { v: unknown }
+            >;
+            return JSON.stringify(
+                Object.entries(places).map(([segment, { v }]) =>
+                    openSealed(v, key, `accounts/${segment}`)
+                )
+            );
+        };
+
+        it('a French e-mail, the app closed meanwhile, then the new password alone: everything sealed again, this PC and another one back', async () => {
+            const log = jest.fn();
+            const { service, uid } = await connected({ log });
+            const before = stored();
+
+            const asked = await service.forgotPassword();
+
+            expect(asked).toMatchObject({ ok: true, error: null });
+            expect(fake.resetEmails).toEqual([{ email: EMAIL, locale: 'fr' }]);
+            // The e-mail alone changes nothing.
+            expect(service.status().state).toBe('ready');
+            expect(stored()).toEqual(before);
+
+            service.stop();
+            chooseOnGoogle();
+            const reopened = make({ log });
+            void reopened.start();
+            await waitFor(() => reopened.status().state === 'needs-sign-in');
+            // What the card reads to offer the button again.
+            expect(reopened.status().configured).toBe(true);
+
+            const from = fake.requests.length;
+            const answer = await signIn(reopened, false, NEW);
+
+            expect(answer).toMatchObject({ ok: true, error: null });
+            // To open the account, then to seal: never an empty password
+            // tried on the way, which Google counts as a wrong one.
+            expect(
+                fake.requests
+                    .slice(from)
+                    .filter(({ path }) => path.endsWith('signInWithPassword'))
+            ).toHaveLength(2);
+            await ready(reopened);
+            const after = stored();
+            expect(after.settings).toEqual(before.settings);
+            expect(after.session?.uid).toBe(uid);
+            expect(after.key?.equals(await keyInFirebase(uid, NEW))).toBe(true);
+            expect(await accountsOpenedWith(uid, NEW)).toContain('Compte 1');
+            // It sends again, on the new key.
+            base.put('account', ACCOUNT_ID, { ...ACCOUNT, name: 'Compte 2' });
+            await waitFor(() => base.marks.size === 0);
+            expect(await accountsOpenedWith(uid, NEW)).toContain('Compte 2');
+
+            const { service: second, other } = secondPc();
+            expect((await signIn(second, false, PASSWORD)).error).toBe(
+                'wrong-credentials'
+            );
+            expect((await signIn(second, false, NEW)).ok).toBe(true);
+            await ready(second);
+            expect(JSON.stringify(other.applied)).toContain('Compte 2');
+
+            const journal = JSON.stringify(log.mock.calls);
+            const told = JSON.stringify([asked, answer, published]) + journal;
+            expect(told).not.toContain(PASSWORD);
+            expect(told).not.toContain(NEW);
+            expect(journal).not.toContain(EMAIL);
+        });
+
+        it('no e-mail from a PC that could not seal the backup again: never connected, its key lost, or no longer the backup’s', async () => {
+            const never = make();
+            expect((await never.forgotPassword()).error).toBe('not-configured');
+            expect(fake.requests).toHaveLength(0);
+
+            const { service } = await connected();
+            // Another Windows session: the file is there, its key is not.
+            const locked = make({}, box('other:'));
+            const from = fake.requests.length;
+            expect((await locked.forgotPassword()).error).toBe(
+                'needs-backup-key'
+            );
+            expect(fake.requests).toHaveLength(from);
+
+            // Changed from another PC: this one keeps a key that opens nothing.
+            const { service: second } = secondPc();
+            await signIn(second, false);
+            await ready(second);
+            await second.changePassword({
+                oldPassword: PASSWORD,
+                newPassword: NEW,
+            });
+            expect((await service.forgotPassword()).error).toBe('unreadable');
+            expect(fake.resetEmails).toHaveLength(0);
+        });
+
+        it('without internet or its key read, no e-mail and why; two clicks, one e-mail; asked again once the session is dead, a new one', async () => {
+            const { service } = await connected();
+            fake.setOffline(true);
+            expect((await service.forgotPassword()).error).toBe('offline');
+            fake.setOffline(false);
+            // The base alone is down: the key cannot be tested.
+            fake.failNext(503);
+            expect((await service.forgotPassword()).error).toBe('server');
+            expect(fake.resetEmails).toHaveLength(0);
+
+            const [first, twice] = await Promise.all([
+                service.forgotPassword(),
+                service.forgotPassword(),
+            ]);
+            expect([first.error, twice.error]).toEqual([null, 'busy']);
+            expect(fake.resetEmails).toHaveLength(1);
+
+            // Chosen, then forgotten too: the key kept still opens everything.
+            chooseOnGoogle();
+            expect((await service.forgotPassword()).error).toBeNull();
+            expect(fake.resetEmails).toHaveLength(2);
+        });
+
+        it('typed before Google’s page is done: « wrong-credentials », nothing changed anywhere', async () => {
+            const { service } = await connected();
+            await service.forgotPassword();
+            const [kept, held] = [stored(), fake.snapshot()];
+
+            expect((await signIn(service, false, NEW)).error).toBe(
+                'wrong-credentials'
+            );
+
+            expect(stored()).toEqual(kept);
+            expect(fake.snapshot()).toEqual(held);
+            expect(service.status().state).toBe('ready');
+        });
+
+        it('only the PC that holds the backup’s key ends it: the others are told, and write nothing', async () => {
+            const { service: old, uid } = await connected();
+            const { service: holder } = secondPc();
+            await signIn(holder, false);
+            await ready(holder);
+            await holder.changePassword({
+                oldPassword: PASSWORD,
+                newPassword: 'Entre-Deux-44',
+            });
+            await ready(holder);
+            await holder.forgotPassword();
+            chooseOnGoogle();
+            const held = fake.snapshot();
+
+            // The key of the password before; then no key at all.
+            expect((await signIn(old, false, NEW)).error).toBe('unreadable');
+            const blank = make({
+                store: new BackupConfigStore({
+                    filePath: join(folder, 'pc-3.json'),
+                    box: box(),
+                }),
+            });
+            expect((await signIn(blank, false, NEW)).error).toBe('unreadable');
+            expect(fake.snapshot()).toEqual(held);
+
+            expect((await signIn(holder, false, NEW)).error).toBeNull();
+            expect(await accountsOpenedWith(uid, NEW)).toContain('Compte 1');
+            expect((await signIn(old, false, NEW)).error).toBeNull();
+        });
+
+        it.each([
+            ['before it landed', false],
+            ['its answer lost', true],
+        ])(
+            'the one write cut, %s: « password-cut », then the same password ends it',
+            async (_cut, landed) => {
+                const { service, uid } = await connected();
+                await service.forgotPassword();
+                chooseOnGoogle();
+                const kept = stored();
+                const real = FirebaseRestClient.prototype.update;
+                const cut = jest
+                    .spyOn(FirebaseRestClient.prototype, 'update')
+                    .mockImplementation(async function (
+                        this: FirebaseRestClient,
+                        ...write
+                    ) {
+                        if (landed) await real.apply(this, write);
+                        throw new FirebaseBackupError('timeout');
+                    });
+
+                expect(await signIn(service, false, NEW)).toMatchObject({
+                    ok: false,
+                    error: 'password-cut',
+                });
+                expect(stored().key).toEqual(kept.key);
+                cut.mockRestore();
+
+                expect((await signIn(service, false, NEW)).error).toBeNull();
+                await ready(service);
+                expect(await accountsOpenedWith(uid, NEW)).toContain(
+                    'Compte 1'
+                );
+                expect(stored().key).toEqual(await keyInFirebase(uid, NEW));
+            }
+        );
+
+        it('a damaged place never holds it up: erased, counted in the journal, the rest sealed again', async () => {
+            const log = jest.fn();
+            const { service, uid } = await connected({ log });
+            await service.forgotPassword();
+            fake.seed(['users', uid, 'accounts', 'damaged'], {
+                v: 'no longer sealed',
+                at: 5,
+                by: 'pc-9',
+            });
+            chooseOnGoogle();
+
+            expect((await signIn(service, false, NEW)).error).toBeNull();
+
+            expect(inFirebase(uid)['accounts']).not.toHaveProperty('damaged');
+            expect(await accountsOpenedWith(uid, NEW)).toContain('Compte 1');
+            expect(log).toHaveBeenCalledWith(
+                'places the backup key does not open, erased to be sent again: 1'
+            );
         });
     });
 });
