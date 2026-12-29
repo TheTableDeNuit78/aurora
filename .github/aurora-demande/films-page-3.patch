@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
+index 41744ac45..e0e72bf22 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
+@@ -98,7 +98,7 @@ export class PhoneFilmSounds {
+         const { generation } = this;
+         void count.then((more) => {
+             if (generation !== this.generation) return;
+-            if (!more || !this.host.playElsewhere()) load(this.address());
++            if (true) load(this.address());
+         });
+     }
+ 

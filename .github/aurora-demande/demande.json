@@ -1,128 +1,68 @@
 {
- "source": "00c5b4c3ceba249447da2f6c4d80d3b8553a8208",
+ "source": "3b27b0dd2aaeb5748dab367107bb3e230fd3766b",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "lot-page.cjs"
  ],
- "base": "d6594ef4488368854d93b37693dc3c4201c223bf",
+ "base": "1164e8939003f32b24c803f02e5db7304db9019c",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 7,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 8,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 9,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 10,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 11,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 12,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-silence.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-hidden.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "films-page-1",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+    ],
+    "tombe": "counts the languages of an .mkv once",
+    "dit": "deux sons ne comptent pas"
+   },
+   {
+    "id": "films-page-2",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+    ],
+    "tombe": "counts the languages of an .mkv once",
+    "dit": "un seul sous-titre ne compte pas"
+   },
+   {
+    "id": "films-page-3",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "counts the languages of an .mkv before it loads",
+    "dit": "compté, il reste à la page"
+   }
+  ],
+  "formes": [
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.ts",
+   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/film-ahead.ts"
+  ]
  }
 }

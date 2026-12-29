@@ -49,11 +49,17 @@ class Films {
 const unreadable = new Films();
 /** Android's player could not open them. */
 const refused = new Films();
+/** Several sounds, or subtitles: the page would play one, and list none. */
+const unlisted = new Films();
+/** The page plays all there is of them. */
+const plain = new Films();
 
 /** The tests empty the session's memory after each of theirs. */
 export function forgetPhoneFilms(): void {
     unreadable.clear();
     refused.clear();
+    unlisted.clear();
+    plain.clear();
 }
 
 /** What another player may read where the page's cannot (`phone.js`, too). */
@@ -79,13 +85,28 @@ export interface FilmToOpen {
     readonly videoNalLengthSize?: number | null;
 }
 
-/** The page cannot read it, or not with its sound and its picture. */
+/** Its provider's, in the one container that says its languages at its start. */
+const COUNTED = /^https?:[^?#]*\.mkv(?:[?#]|$)/i;
+
+/**
+ * The page could play this one, and would say nothing of its other sounds nor
+ * of its subtitles: the app counts them first ({@link PhoneFilms.countsFirst}).
+ * Known already, or an app from before: nothing to ask.
+ */
+export function isToCount(url: string): boolean {
+    const app = phoneApp();
+    if (!app?.player || !app.filmLanguages || !COUNTED.test(url)) return false;
+    return !plain.has(url) && !refused.has(url);
+}
+
+/** The page cannot read it, or not whole: its sounds, its picture. */
 function pageFailsOn(film: FilmToOpen, video: HTMLVideoElement): boolean {
     const { url, audioCodec, videoNalLengthSize } = film;
     return (
         unreadable.has(url) ||
         isSoundlessFilm(url) ||
         isNoPictureFilm(url) ||
+        unlisted.has(url) ||
         pictureNeedsRewrap(videoNalLengthSize) ||
         announcedSoundIsDropped(audioCodec, video)
     );
@@ -124,7 +145,8 @@ export interface PhoneFilmsHost {
 /**
  * APK-MOBILE.md, 4.19: which films Android's player takes in the phone app —
  * those the page's own player cannot read, or plays without their sound or
- * their picture. Every other film stays with the page. A channel too (4.24),
+ * their picture, or whose other sounds and subtitles it lists nowhere (Hugo,
+ * 29 Dec 2026). Every other film stays with the page. A channel too (4.24),
  * but only once it was seen so: what its provider announces is not read.
  *
  * A film changes hands at the second it had reached, once each way at most:
@@ -178,11 +200,32 @@ export class PhoneFilms {
         return this.reachable() !== null && !this.host.phone.plays();
     }
 
-    /** The page plays it without one of the two. True: Android has it now. */
-    playWhole(missing: 'sound' | 'picture'): boolean {
+    /**
+     * Before the page loads it: true, it has more than the page would list,
+     * and {@link playWhole} is next. Null: there is nothing to ask.
+     */
+    countsFirst(): Promise<boolean> | null {
+        const url = this.reachable();
+        if (url === null || this.host.isLive() || !isToCount(url)) return null;
+        const count = phoneApp()?.filmLanguages?.(url);
+        if (!count) return null;
+        return count.then(
+            (found) => {
+                if (!found) return false;
+                const more = found.sounds > 1 || found.subtitles > 0;
+                if (!more) plain.add(url);
+                return more;
+            },
+            () => false
+        );
+    }
+
+    /** The page plays it without one of these. True: Android has it now. */
+    playWhole(missing: 'sound' | 'picture' | 'languages'): boolean {
         const url = this.reachable();
         if (url === null || this.host.phone.plays()) return false;
-        if (missing === 'sound') rememberSoundlessFilm(url);
+        if (missing === 'languages') unlisted.add(url);
+        else if (missing === 'sound') rememberSoundlessFilm(url);
         else rememberNoPictureFilm(url);
         this.host.play(this.place());
         return true;

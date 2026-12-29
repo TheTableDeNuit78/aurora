@@ -7,6 +7,7 @@
  *   AuroraPhone.tell(order, ...args)   page → app (TvShellBridge.java, then each PhonePart.onOrder)
  *   AuroraPhone.film(url, sound, track) where the player asks for a film (TvShellServer.java, /film)
  *   AuroraPhone.filmTracks(url)        the sounds of a film the app reads, said before it loads
+ *   AuroraPhone.filmLanguages(url)     how many sounds and subtitles a film has, that the page could play
  *   AuroraPhone.filmSubtitles(url, after) its subtitles, read as it goes by; their pictures: /film/subtitle/<number>.png
  *   AuroraPhone.player                 the app plays films itself, under the page (FilmPlayer.java)
  *   AuroraPhone.small                  the page is in Android's small window
@@ -663,6 +664,14 @@
     }
 
     /**
+     * How many sounds and subtitles a film has that the page could play by itself (FilmRelay.java): it
+     * lists neither, Android's player both. Null: refused, and the film asked for says why.
+     */
+    function filmLanguages(url) {
+        return fetch(readAt('/film/languages', url)).then(read);
+    }
+
+    /**
      * Its subtitles since `after`, read as it goes by to its player (FilmSubtitles.java): the phone's
      * browser shows none of them. Null: another film is read, this one says nothing more.
      */
@@ -726,6 +735,7 @@
     tell('engine', 'reset');
     window.AuroraPhone.film = film;
     window.AuroraPhone.filmTracks = filmTracks;
+    window.AuroraPhone.filmLanguages = filmLanguages;
     window.AuroraPhone.filmSubtitles = filmSubtitles;
     if (document.body) init();
     else document.addEventListener('DOMContentLoaded', init);

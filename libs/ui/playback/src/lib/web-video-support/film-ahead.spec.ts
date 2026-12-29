@@ -339,6 +339,15 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
             expect(loaded).toHaveLength(1);
             ask(film({ audioCodec: 'aac' }));
             expect(loaded.slice(1)).toEqual([EPISODE]);
+
+            // Its languages are counted first: Android's may open it.
+            const mkv = film({ streamUrl: EPISODE.replace('.mp4', '.mkv') });
+            page.AuroraPhone = { ...app, filmLanguages: jest.fn() };
+            ask(mkv);
+            expect(loaded).not.toContain(mkv.streamUrl);
+            page.AuroraPhone = app;
+            ask(mkv);
+            expect(loaded).toContain(mkv.streamUrl);
         } finally {
             forgetSoundlessFilms();
             delete page.AuroraPhone;

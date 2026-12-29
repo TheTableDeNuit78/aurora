@@ -32,6 +32,12 @@ export interface PhoneApp {
      */
     filmTracks?(url: string): Promise<AudioRelayFilmTracks | null>;
     /**
+     * How many sounds and subtitles a film the page could play has: the page
+     * lists neither, Android's player both. Its connection is given back at
+     * once; null: the app could not tell.
+     */
+    filmLanguages?(url: string): Promise<PhoneFilmLanguages | null>;
+    /**
      * What went by of that film's subtitles since `after`, as the PC's relay
      * says them, their pictures at `/film/subtitle/<id>.png`; null: the app
      * reads another film now, or none of this one's.
@@ -52,6 +58,11 @@ export interface PhoneApp {
     ): Promise<ElectronBridgePictureStill | null>;
     /** The page is in Android's small window. */
     readonly small?: boolean;
+}
+
+export interface PhoneFilmLanguages {
+    readonly sounds: number;
+    readonly subtitles: number;
 }
 
 /** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */

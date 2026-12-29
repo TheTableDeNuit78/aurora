@@ -37,6 +37,7 @@ const ROUTES = [
     ['GET', '/tvshell/phone.js'],
     ['GET', '/film?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/tracks?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
+    ['GET', '/film/languages?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/subtitles?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/subtitle/1.png'],
     ['GET', '/api/health'],
@@ -478,6 +479,12 @@ try {
         JSON.stringify(line)
     );
     console.log('PASS the subtitles of a film the app reads are said');
+    const counted = await page.evaluate(
+        (url) => window.AuroraPhone.filmLanguages(url),
+        url
+    );
+    assert.deepEqual(counted, { sounds: SOUNDS.length, subtitles: 1 });
+    console.log('PASS the sounds and subtitles of a film are counted');
     for (const played of [noise, silence])
         assert.ok(
             played.seconds > FILM_SECONDS - 0.5 && played.sound > 0,
