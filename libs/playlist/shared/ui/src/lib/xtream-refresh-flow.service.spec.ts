@@ -974,7 +974,8 @@ describe('XtreamRefreshFlowService', () => {
                         Promise.resolve(type === 'live' ? status : 'completed')
                 );
 
-            it.each(['failed', 'cancelled', 'idle'] as const)(
+            // « importing »: left by an app closed in the middle of it.
+            it.each(['failed', 'cancelled', 'idle', 'importing'] as const)(
                 'imports a type left « %s » on its own: no confirmation, the finished catalog updated in place and never emptied',
                 async (status) => {
                     const { reporter, calls, runs } = createReporter();
@@ -1114,30 +1115,33 @@ describe('XtreamRefreshFlowService', () => {
                 ]);
             });
 
-            it('starts nothing again for a type still importing: the update stays in place', async () => {
+            it('starts nothing again for a type importing now, whose import holds the account, and never says « à jour » over it', async () => {
                 const { reporter } = createReporter();
                 const item = createPlaylistMeta({
                     xtreamContentTypes: ['live', 'movie'],
                 });
                 directLeft('importing');
-                dailyRefresh.updateAccount.mockResolvedValueOnce(
-                    updatedInPlace()
-                );
+                const activity = TestBed.inject(SourceActivityService);
+                // Its page opened while the finished catalogs were updated.
+                dailyRefresh.updateAccount.mockImplementationOnce(async () => {
+                    activity.begin([item._id]);
+                    return updatedInPlace();
+                });
 
+                await service.refresh(item, reporter);
+                // Held from the click on: nothing at all.
                 await service.refresh(item, reporter);
 
                 expect(dailyRefresh.updateAccount).toHaveBeenCalledTimes(1);
                 expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
-                expect(
-                    databaseService.deleteXtreamPlaylistContent
-                ).not.toHaveBeenCalled();
+                expect(emptiedTypes()).toEqual([]);
                 expect(
                     databaseService.updateXtreamPlaylistDetails
                 ).not.toHaveBeenCalled();
                 expect(router.navigate).not.toHaveBeenCalled();
                 expect(
                     snackBar.open.mock.calls.map(([message]) => message)
-                ).toEqual([dialogKey('UPDATING'), dialogKey('UPDATED')]);
+                ).toEqual([dialogKey('UPDATING')]);
             });
 
             it.each<{

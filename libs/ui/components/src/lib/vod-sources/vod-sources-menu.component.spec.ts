@@ -21,8 +21,6 @@ class FakeTranslateLoader implements TranslateLoader {
                 MULTI_SOURCE: {
                     SOURCE: 'Source',
                     SOURCES_FOR: 'Sources for “{{title}}”',
-                    MATCHED_BY_TMDB: 'matched by TMDB',
-                    MATCHED_BY_TITLE: 'matched by title',
                     MATCH_BY_TITLE: 'by title',
                     AUTO_FAILOVER: 'Auto-switch on error',
                     PLAYING: 'Playing',
@@ -37,6 +35,8 @@ class FakeTranslateLoader implements TranslateLoader {
                     PROBE_OK: 'available',
                     PROBE_FAIL: 'unavailable',
                     PROBE_CHECKING: 'checking',
+                    PROBE_PLACE_TAKEN: 'account in use',
+                    PROBE_PLACE_TAKEN_TITLE: 'Not checked: try again later',
                     OPEN_SOURCES: 'Show alternative sources',
                     CHECK_ALL: 'check all',
                     FILTER_PLACEHOLDER: 'Filter by playlist',
@@ -184,6 +184,21 @@ describe('VodSourcesMenuComponent', () => {
             fixture.debugElement.queryAll(By.css('.source-tag--bad')).length
         ).toBe(0);
         expect(tagTexts().join(' | ')).not.toContain('unavailable');
+        expect(checkChip()).not.toBeNull();
+
+        // Not opened, its account in use: the row says why, and asks again.
+        render([
+            createSource({ probe: { status: 'unknown', placeTaken: true } }),
+        ]);
+        expect(
+            fixture.debugElement.queryAll(By.css('.source-tag--bad')).length
+        ).toBe(0);
+        expect(tagTexts()).toContain('account in use');
+        expect(
+            fixture.debugElement
+                .query(By.css('.source-tag--warn'))
+                .nativeElement.getAttribute('title')
+        ).toBe('Not checked: try again later');
         expect(checkChip()).not.toBeNull();
     });
 
@@ -711,13 +726,15 @@ describe('VodSourcesMenuComponent', () => {
         });
     });
 
-    it('shows the match kind in the header, or the resume label when given', () => {
+    // Never how the copies were matched (Hugo, 28 Dec 2026, #3068).
+    it('shows only the title in the header, and the resume label when given', () => {
         fixture.componentRef.setInput('sources', [createSource()]);
-        fixture.componentRef.setInput('matchKind', 'tmdb');
         fixture.detectChanges();
 
-        const hint = fixture.debugElement.query(By.css('.sources-menu__hint'));
-        expect(hint.nativeElement.textContent.trim()).toBe('matched by TMDB');
+        const header: HTMLElement = fixture.debugElement.query(
+            By.css('.sources-menu__header')
+        ).nativeElement;
+        expect(header.textContent?.trim()).toBe('Source');
 
         fixture.componentRef.setInput(
             'resumeLabel',
@@ -725,8 +742,8 @@ describe('VodSourcesMenuComponent', () => {
         );
         fixture.detectChanges();
 
-        expect(hint.nativeElement.textContent.trim()).toBe(
-            'timecode will be kept · 0:42:18'
-        );
+        expect(
+            header.querySelector('.sources-menu__hint')?.textContent?.trim()
+        ).toBe('timecode will be kept · 0:42:18');
     });
 });

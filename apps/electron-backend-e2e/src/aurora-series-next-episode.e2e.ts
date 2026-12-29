@@ -298,7 +298,7 @@ test('@electron @aurora announces the next episode under a series title, on a sh
         );
         await expect(line).toHaveAttribute(
             'title',
-            'The day it first airs in its country of origin, according to TMDB. Your provider adds it afterwards.'
+            'The day it first airs in its country of origin. Your provider adds it afterwards.'
         );
         // The old `.prochainEp`: `--text-dim`, 13.5 px, weight 600.
         expect(

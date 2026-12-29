@@ -1,21 +1,21 @@
 {
- "source": "09541d3ef251b77d03c99a61b3c011436154f165",
+ "source": "c06709f21dce405b8829421f5e107792677e2e1d",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "e5d5e6ea6d99dfeb0987211c436db90245006495",
+ "base": "9d5d9381a871dfbfa742c40a9cd14b2d60f351c3",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-trace-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-voir-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "lecteur-planche.png"
+    "lecture-planche.png"
    ]
   }
  ],

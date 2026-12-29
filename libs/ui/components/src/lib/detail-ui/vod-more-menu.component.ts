@@ -22,10 +22,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { TmdbRuntimeService, type TmdbMatchContext } from '@iptvnator/services';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
 import { dialogSize } from '../dialog-shell/dialog-size';
-import type {
-    VodSourceDescriptor,
-    VodSourceMatchKind,
-} from '@iptvnator/shared/interfaces';
+import type { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
 import { VodSourcesMenuComponent } from '../vod-sources/vod-sources-menu.component';
 import type {
     VodMoreMenuItem,
@@ -92,7 +89,6 @@ export class VodMoreMenuComponent {
     // Alternative sources, shown by the `sources` row.
     readonly sources = input<VodSourceDescriptor[]>([]);
     readonly sourcesTitle = input('');
-    readonly matchKind = input<VodSourceMatchKind>('title-year');
     readonly autoFailoverEnabled = input(false);
     readonly playbackLive = input(false);
     readonly resumeLabel = input<string | null>(null);
