@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-forgotten.component.ts b/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
+index 38cc50e2f..10cec2788 100644
+--- a/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-forgotten.component.ts
+@@ -140,7 +140,7 @@ export class SettingsFirebaseForgottenComponent {
+         const password = this.password();
+         if (!password) return this.refused.emit('missing-fields');
+         // Firebase's own minimum, as « Changer le mot de passe ».
+-        if (password.length < 6) return this.refused.emit('weak-password');
++
+         const { apiKey, databaseUrl, email } = this.status();
+         this.step.emit({
+             command: async (bridge) =>

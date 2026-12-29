@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-password-change.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-password-change.ts
+index e8f3e0133..a4a239e58 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-password-change.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-password-change.ts
+@@ -139,7 +139,7 @@ interface Run {
+ async function enter(
+     deps: BackupPasswordChangeDeps
+ ): Promise<{ session: FirebaseSession; authOld: boolean }> {
+-    if (deps.keptKey === undefined) {
++    if (deps.keptKey !== null) {
+         try {
+             const session = await deps.client.signIn(
+                 deps.email,

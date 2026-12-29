@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-password-forgotten.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-password-forgotten.ts
+index 6d99c90a9..bd392a2eb 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-password-forgotten.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-password-forgotten.ts
+@@ -66,7 +66,7 @@ export class FirebaseBackupServiceWithForgottenPassword extends FirebaseBackupSe
+             return this.answer(this.busyCode());
+         const { settings, session, key } = this.deps.store.read();
+         if (settings === null) return this.answer('not-configured');
+-        if (key === null) return this.answer('needs-backup-key');
++        if (key === null) return this.answer('unreadable');
+         this.busy = 'password';
+         try {
+             const client = this.deps.createClient({

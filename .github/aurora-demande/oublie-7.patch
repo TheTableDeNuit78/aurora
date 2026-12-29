@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-password-forgotten.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-password-forgotten.ts
+index 6d99c90a9..92b7985d8 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-password-forgotten.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-password-forgotten.ts
+@@ -125,7 +125,7 @@ export class FirebaseBackupServiceWithForgottenPassword extends FirebaseBackupSe
+             }
+         );
+         // Cut midway: only the new password is typed again, never two.
+-        return changed.error === 'password-half'
++        return changed.error === 'busy'
+             ? { ...changed, error: 'password-cut' }
+             : changed;
+     }

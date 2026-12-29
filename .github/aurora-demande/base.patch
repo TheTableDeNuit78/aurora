@@ -1,294 +1,2062 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-barre.e2e.ts b/apps/web-e2e/src/aurora-telephone-barre.e2e.ts
-index 5c445b416..80f642541 100644
---- a/apps/web-e2e/src/aurora-telephone-barre.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-barre.e2e.ts
-@@ -552,7 +552,6 @@ test.describe('@telephone le téléphone tenu debout', () => {
-         // téléphone ») : des lignes groupées sous leur titre, « Comptes » en
-         // dernier dans « Bibliothèque » ; la grille du PC n'y est plus.
-         await test.step('les Réglages : des lignes groupées, « Comptes » au bout de « Bibliothèque », une ligne ouvre sa section', async () => {
--            const avant = page.url();
-             await page.getByTestId('bar-settings').tap();
-             await expect(page).toHaveURL(/\/workspace\/settings\/overview$/);
-             await expect(page.locator('.settings-overview__grid')).toHaveCount(
-@@ -620,24 +619,8 @@ test.describe('@telephone le téléphone tenu debout', () => {
-                 await page.evaluate(() => document.documentElement.scrollWidth)
-             ).toBeLessThanOrEqual(TELEPHONE.width);
+diff --git a/apps/electron-backend/src/app/api/firebase-backup-password.preload.spec.ts b/apps/electron-backend/src/app/api/firebase-backup-password.preload.spec.ts
+index f8f06b078..0a5df9d79 100644
+--- a/apps/electron-backend/src/app/api/firebase-backup-password.preload.spec.ts
++++ b/apps/electron-backend/src/app/api/firebase-backup-password.preload.spec.ts
+@@ -1,7 +1,4 @@
+-import {
+-    FIREBASE_BACKUP_CHANGE_PASSWORD,
+-    FIREBASE_BACKUP_FORGOT_PASSWORD,
+-} from '@iptvnator/shared/interfaces/ipc-commands';
++import { FIREBASE_BACKUP_CHANGE_PASSWORD } from '@iptvnator/shared/interfaces/ipc-commands';
+ import type {
+     FirebaseBackupAnswer,
+     FirebaseBackupPasswordChange,
+@@ -61,20 +58,6 @@ describe('firebaseBackupPasswordPorts', () => {
+         expect(mockInvoke.mock.calls[0][1]).toBe(input);
+     });
  
--            // Toucher « Apparence » ouvre sa section ; le retour du téléphone
--            // rend les lignes, puis un autre quitte les Réglages, « ‹ » touché
--            // entre-temps ou non (Hugo, 29 déc. 2026, #3217 : « il met direct
--            // a l'accueil alors que je veux quil me met sur regalge »).
--            const apparence = page.getByTestId('settings-section-appearance');
--            for (const retour of [
--                () => page.goBack(),
--                () => page.getByTestId('workspace-header-back').tap(),
--            ]) {
--                await apparence.tap();
--                await expect(page).toHaveURL(/\/settings\/appearance$/);
--                await retour();
--                await expect(page).toHaveURL(/\/settings\/overview$/);
--            }
--            await page.goBack();
--            await expect(page).toHaveURL(avant);
--            await page.getByTestId('bar-settings').tap();
--            await apparence.tap();
-+            // Toucher « Apparence » ouvre sa section.
-+            await page.getByTestId('settings-section-appearance').tap();
-             await expect(page).toHaveURL(/\/workspace\/settings\/appearance$/);
-         });
- 
-diff --git a/apps/web/src/app/settings/settings-navigation.facade.ts b/apps/web/src/app/settings/settings-navigation.facade.ts
-index dfb09c235..775378aa5 100644
---- a/apps/web/src/app/settings/settings-navigation.facade.ts
-+++ b/apps/web/src/app/settings/settings-navigation.facade.ts
-@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
- import { ActivatedRoute, Router } from '@angular/router';
- import {
-     registerWorkspaceBack,
--    WORKSPACE_HISTORY_NAVIGATION,
-     WorkspaceBackNavigationService,
- } from '@iptvnator/portal/shared/data-access';
- import { RuntimeCapabilitiesService } from '@iptvnator/services';
-@@ -21,9 +20,6 @@ import {
-     SettingsSection,
- } from './settings.models';
- 
--/** The summary's address, its search (`?q=`) or not. */
--const SUMMARY_URL = /\/workspace\/settings\/overview(?:[?#]|$)/;
--
- /** The page's own search field: the cursor waits in it on the summary. */
- const PAGE_SEARCH_FIELD = 'input[data-test-id="settings-page-search"]';
- 
-@@ -42,7 +38,6 @@ export class SettingsNavigationFacade {
-     private readonly runtime = inject(RuntimeCapabilitiesService);
-     private readonly search = inject(SettingsSearchFacade);
-     private readonly backNavigation = inject(WorkspaceBackNavigationService);
--    private readonly history = inject(WORKSPACE_HISTORY_NAVIGATION);
-     private readonly startupPreferences = inject(
-         WorkspaceStartupPreferencesService
-     );
-@@ -104,42 +99,13 @@ export class SettingsNavigationFacade {
-         });
-     }
- 
--    /**
--     * A section opened from the summary is a step of its own: a phone's back
--     * shows the summary again, never the page before the settings (Hugo,
--     * 29 Dec 2026, #3217). One section takes another's place, and leading
--     * back takes that same step: the summary is never there twice.
--     */
-+    /** Switches page in place, like the pills and the cards do. */
-     openSection(sectionId: string): void {
--        const section = ['/workspace/settings', sectionId];
--        if (sectionId === SETTINGS_OVERVIEW_SECTION && this.isSummaryUnder()) {
--            this.backNavigation.back(() => section);
--            return;
--        }
--        void this.router.navigate(section, {
--            // Without the Navigation API, nothing tells what is under a page.
--            replaceUrl: !this.history || !this.isOverview(),
-+        void this.router.navigate(['/workspace/settings', sectionId], {
-+            replaceUrl: true,
-         });
-     }
- 
--    /** The previous history entry is the summary this section came from. */
--    private isSummaryUnder(): boolean {
--        const under = (this.history?.currentEntry?.index ?? 0) - 1;
--        return SUMMARY_URL.test(this.history?.entries()[under]?.url ?? '');
--    }
--
--    /**
--     * On the summary, or on the way back to it: that step changes the
--     * address first, the page a moment later. A second Back in between
--     * leaves the settings, as it does on the summary.
--     */
--    private isAtSummary(): boolean {
--        return (
--            this.isOverview() ||
--            SUMMARY_URL.test(this.history?.currentEntry?.url ?? '')
+-    it('« Mot de passe oublié ? »: asked alone on FIREBASE_BACKUP_FORGOT_PASSWORD, its answer given back', async () => {
+-        const answer = answerOf(true);
+-        mockInvoke.mockResolvedValue(answer);
+-        await expect(
+-            firebaseBackupPasswordPorts.firebaseBackupForgotPassword()
+-        ).resolves.toBe(answer);
+-        expect(FIREBASE_BACKUP_FORGOT_PASSWORD).toBe(
+-            'FIREBASE_BACKUP:FORGOT_PASSWORD'
 -        );
--    }
+-        expect(mockInvoke.mock.calls).toEqual([
+-            [FIREBASE_BACKUP_FORGOT_PASSWORD],
+-        ]);
+-    });
 -
-     /**
-      * Back from a section page is the summary; from the summary it leaves
-      * the settings — to the previous page, or to the first workspace view
-@@ -147,7 +113,7 @@ export class SettingsNavigationFacade {
-      * opened the session.
-      */
-     goBack(): void {
--        if (!this.isAtSummary()) {
-+        if (!this.isOverview()) {
-             this.openSection(SETTINGS_OVERVIEW_SECTION);
-             return;
-         }
-diff --git a/apps/web/src/app/settings/settings.component.spec.ts b/apps/web/src/app/settings/settings.component.spec.ts
-index a0fbb5ee4..e4e8429c3 100644
---- a/apps/web/src/app/settings/settings.component.spec.ts
-+++ b/apps/web/src/app/settings/settings.component.spec.ts
-@@ -1,13 +1,9 @@
--import { Injector } from '@angular/core';
- import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
- import { MatDialog } from '@angular/material/dialog';
- import { ActivatedRoute, Router } from '@angular/router';
- import { of } from 'rxjs';
- import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
--import {
--    WORKSPACE_HISTORY_NAVIGATION,
--    WorkspaceBackNavigationService,
--} from '@iptvnator/portal/shared/data-access';
-+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
- import { DEFAULT_SETTINGS as APP_DEFAULT_SETTINGS } from '@iptvnator/services';
- import { SettingsStore } from '../services/settings-store.service';
- import {
-@@ -20,13 +16,11 @@ import { MockStore } from '@ngrx/store/testing';
- import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
- import { SettingsComponent } from './settings.component';
- import { createSettingsFromFormValue } from './settings-form.utils';
--import { SettingsNavigationFacade } from './settings-navigation.facade';
- import {
-     configureSettingsComponentTestBed,
-     createElectronStub,
-     createEpgBridgeStub,
-     createPlaylistMeta,
--    MockHistory,
-     MockRouter,
-     MockSettingsStore,
-     setSettingsSearchQuery,
-@@ -291,7 +285,7 @@ describe('SettingsComponent', () => {
-             ).click();
-             expect(navigate()).toHaveBeenLastCalledWith(
-                 ['/workspace/settings', 'playback'],
--                { replaceUrl: false }
-+                { replaceUrl: true }
-             );
-         });
- 
-@@ -411,78 +405,6 @@ describe('SettingsComponent', () => {
-             expect(back.back).toHaveBeenCalledTimes(1);
-         });
- 
--        // Hugo, 29 Dec 2026 at 16:25 (#3217): « quand je passe par reglage
--        // puis je vais sur general et que je fais retour sur mon tel il met
--        // direct a l'accueil ».
--        it('goes back by the step a section opened from the summary made, never adding a second summary', () => {
--            const back = TestBed.inject(WorkspaceBackNavigationService);
--            const [target] = (back.register as jest.Mock).mock.calls[0];
--            const history = TestBed.inject(
--                WORKSPACE_HISTORY_NAVIGATION
--            ) as unknown as MockHistory;
--            const settings = 'http://localhost/workspace/settings';
--            const leadBack = () => {
--                target.run();
--                byTestId('settings-open-overview')?.click();
--            };
--            setSettingsSection('general');
--            fixture.detectChanges();
--
--            history.urls = [
--                `${settings}/overview?q=son`,
--                `${settings}/general`,
--            ];
--            leadBack();
--            expect(navigate()).not.toHaveBeenCalled();
--            expect(back.back).toHaveBeenCalledTimes(2);
--            for (const [parent] of (back.back as jest.Mock).mock.calls) {
--                expect(parent()).toEqual(['/workspace/settings', 'overview']);
--            }
--
--            // Opened from elsewhere (the player's « Réglages »): the summary
--            // takes its place, and a phone's back returns to that page.
--            history.urls = [
--                'http://localhost/workspace',
--                `${settings}/general`,
--            ];
--            leadBack();
--            expect(navigate().mock.calls).toEqual(
--                Array(2).fill([
--                    ['/workspace/settings', 'overview'],
--                    { replaceUrl: true },
--                ])
--            );
--            expect(back.back).toHaveBeenCalledTimes(2);
--
--            // A second Back just after the first: the address already says
--            // the summary, the page still shows the section. It leaves.
--            history.urls = [
--                'http://localhost/workspace',
--                `${settings}/overview`,
--            ];
--            target.run();
--            expect(back.back).toHaveBeenCalledTimes(3);
--            expect(navigate()).toHaveBeenCalledTimes(2);
--        });
--
--        it('keeps one entry for the settings in a browser without the Navigation API', () => {
--            const { injector } = fixture.debugElement;
--            setSettingsSection('overview');
--            Injector.create({
--                parent: injector,
--                providers: [
--                    SettingsNavigationFacade,
--                    { provide: WORKSPACE_HISTORY_NAVIGATION, useValue: null },
--                ],
--            })
--                .get(SettingsNavigationFacade)
--                .openSection('general');
--            expect(navigate()).toHaveBeenLastCalledWith(
--                ['/workspace/settings', 'general'],
--                { replaceUrl: true }
--            );
--        });
--
-         it('runs Back on Escape, but not while typing or with a modifier', () => {
-             const back = TestBed.inject(WorkspaceBackNavigationService);
-             setSettingsSection('overview');
-diff --git a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
-index c1af8dff9..b4bcf35f0 100644
---- a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
-+++ b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
-@@ -47,10 +47,7 @@ import {
-     VideoPlayer,
+     it('lets a refused invoke reach the window as it is', async () => {
+         const failure = new Error(
+             "No handler registered for 'FIREBASE_BACKUP:CHANGE_PASSWORD'"
+diff --git a/apps/electron-backend/src/app/api/firebase-backup-password.preload.ts b/apps/electron-backend/src/app/api/firebase-backup-password.preload.ts
+index 70faf9b63..f0ec977cf 100644
+--- a/apps/electron-backend/src/app/api/firebase-backup-password.preload.ts
++++ b/apps/electron-backend/src/app/api/firebase-backup-password.preload.ts
+@@ -2,22 +2,16 @@ import type {
+     FirebaseBackupPasswordBridge,
+     FirebaseBackupPasswordChange,
  } from '@iptvnator/shared/interfaces';
- import { DialogService } from '@iptvnator/ui/components';
 -import {
--    WORKSPACE_HISTORY_NAVIGATION,
--    WorkspaceBackNavigationService,
--} from '@iptvnator/portal/shared/data-access';
-+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
- import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
- import { provideMockStore } from '@ngrx/store/testing';
- import { TranslateModule } from '@ngx-translate/core';
-@@ -140,19 +137,6 @@ export class MockRouter {
-     }
+-    FIREBASE_BACKUP_CHANGE_PASSWORD,
+-    FIREBASE_BACKUP_FORGOT_PASSWORD,
+-} from '@iptvnator/shared/interfaces/ipc-commands';
++import { FIREBASE_BACKUP_CHANGE_PASSWORD } from '@iptvnator/shared/interfaces/ipc-commands';
+ import { ipcRenderer } from 'electron';
+ 
+ /**
+- * 3R-FIREBASE-CHANGER-MDP: « Changer le mot de passe » and « Mot de passe
+- * oublié ? » of Settings → Backup, spread into the bridge
+- * (`main.preload.ts`). Both passwords go to the main process; the answer
+- * never holds either.
++ * 3R-FIREBASE-CHANGER-MDP: « Changer le mot de passe » of Settings → Backup,
++ * spread into the bridge (`main.preload.ts`). Both passwords go to the main
++ * process; the answer never holds either.
+  */
+ export const firebaseBackupPasswordPorts: Required<FirebaseBackupPasswordBridge> =
+     {
+         firebaseBackupChangePassword: (input: FirebaseBackupPasswordChange) =>
+             ipcRenderer.invoke(FIREBASE_BACKUP_CHANGE_PASSWORD, input),
+-        firebaseBackupForgotPassword: () =>
+-            ipcRenderer.invoke(FIREBASE_BACKUP_FORGOT_PASSWORD),
+     };
+diff --git a/apps/electron-backend/src/app/api/main.preload.lifecycle.spec.ts b/apps/electron-backend/src/app/api/main.preload.lifecycle.spec.ts
+index 2c3daacdd..2073e0248 100644
+--- a/apps/electron-backend/src/app/api/main.preload.lifecycle.spec.ts
++++ b/apps/electron-backend/src/app/api/main.preload.lifecycle.spec.ts
+@@ -1,9 +1,6 @@
+ import { EventEmitter } from 'node:events';
+ import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
+-import {
+-    FIREBASE_BACKUP_CHANGE_PASSWORD,
+-    FIREBASE_BACKUP_FORGOT_PASSWORD,
+-} from '@iptvnator/shared/interfaces/ipc-commands';
++import { FIREBASE_BACKUP_CHANGE_PASSWORD } from '@iptvnator/shared/interfaces/ipc-commands';
+ 
+ const subscriptions: Array<{
+     name: string;
+@@ -213,11 +210,6 @@ describe.each([false, true])(
+                 FIREBASE_BACKUP_CHANGE_PASSWORD,
+                 input
+             );
+-            // « Mot de passe oublié ? » beside it (Hugo #3210).
+-            await api.firebaseBackupForgotPassword?.();
+-            expect(ipc.invoke).toHaveBeenLastCalledWith(
+-                FIREBASE_BACKUP_FORGOT_PASSWORD
+-            );
+         });
+ 
+         it("hands the day's update delay as a number read from its own environment: no IPC, nothing to count before the first card (R5)", () => {
+diff --git a/apps/electron-backend/src/app/events/firebase-backup.events.spec.ts b/apps/electron-backend/src/app/events/firebase-backup.events.spec.ts
+index 598706e1e..e3cf46e37 100644
+--- a/apps/electron-backend/src/app/events/firebase-backup.events.spec.ts
++++ b/apps/electron-backend/src/app/events/firebase-backup.events.spec.ts
+@@ -25,7 +25,6 @@ import {
+     FIREBASE_BACKUP_CONNECT,
+     FIREBASE_BACKUP_DISCONNECT,
+     FIREBASE_BACKUP_EXPORT_CONNECTION,
+-    FIREBASE_BACKUP_FORGOT_PASSWORD,
+     FIREBASE_BACKUP_IMPORT_CONNECTION,
+     FIREBASE_BACKUP_READ_SETTINGS,
+     FIREBASE_BACKUP_SEND_NOW,
+@@ -358,7 +357,7 @@ describe('firebase-backup.events', () => {
+         rmSync(mockDataRoot, { recursive: true, force: true });
+     });
+ 
+-    it('registers its eleven commands once, even when asked twice', () => {
++    it('registers its ten commands once, even when asked twice', () => {
+         events.registerFirebaseBackupEvents();
+         expect(mockHandleCalls.sort()).toEqual(
+             [
+@@ -373,8 +372,6 @@ describe('firebase-backup.events', () => {
+                 FIREBASE_BACKUP_STATUS,
+                 // 3R-FIREBASE-CHANGER-MDP: « Changer le mot de passe ».
+                 FIREBASE_BACKUP_CHANGE_PASSWORD,
+-                // « Mot de passe oublié ? » (Hugo #3210): Firebase's e-mail.
+-                FIREBASE_BACKUP_FORGOT_PASSWORD,
+                 // 3R-SAUVEGARDE-FICHIER-FIREBASE: the connection in the file.
+                 FIREBASE_BACKUP_EXPORT_CONNECTION,
+                 FIREBASE_BACKUP_IMPORT_CONNECTION,
+@@ -435,24 +432,6 @@ describe('firebase-backup.events', () => {
+         expect(weak).toMatchObject({ ok: false, error: 'weak-password' });
+     });
+ 
+-    // The whole way (e-mail, new password, everything sealed again):
+-    // `backup-service.password.spec.ts`, « Mot de passe oublié ? ».
+-    it('« Mot de passe oublié ? » is wired: no backup, no e-mail; connected, one e-mail to its address', async () => {
+-        const none = await invoke<FirebaseBackupAnswer>(
+-            FIREBASE_BACKUP_FORGOT_PASSWORD
+-        );
+-        expect(none).toMatchObject({ ok: false, error: 'not-configured' });
+-        await signIn(true);
+-        await waitForState('ready');
+-        const sent = await invoke<FirebaseBackupAnswer>(
+-            FIREBASE_BACKUP_FORGOT_PASSWORD
+-        );
+-        expect(sent).toMatchObject({ ok: true, error: null });
+-        expect(
+-            fake.requests.filter((r) => r.path.includes('accounts:sendOobCode'))
+-        ).toHaveLength(1);
+-    });
+-
+     it('« Changer le mot de passe » on a connected backup: a refused demand asks nothing of Firebase accounts', async () => {
+         await signIn(true);
+         await waitForState('ready');
+diff --git a/apps/electron-backend/src/app/events/firebase-backup.events.ts b/apps/electron-backend/src/app/events/firebase-backup.events.ts
+index 587392c7b..90931e681 100644
+--- a/apps/electron-backend/src/app/events/firebase-backup.events.ts
++++ b/apps/electron-backend/src/app/events/firebase-backup.events.ts
+@@ -28,7 +28,6 @@ import {
+     FIREBASE_BACKUP_CONNECT,
+     FIREBASE_BACKUP_DISCONNECT,
+     FIREBASE_BACKUP_EXPORT_CONNECTION,
+-    FIREBASE_BACKUP_FORGOT_PASSWORD,
+     FIREBASE_BACKUP_IMPORT_CONNECTION,
+     FIREBASE_BACKUP_READ_SETTINGS,
+     FIREBASE_BACKUP_SEND_NOW,
+@@ -244,10 +243,6 @@ export function registerFirebaseBackupEvents(): void {
+         (_event, input: FirebaseBackupPasswordChange) =>
+             backupService()?.changePassword(input) ?? offAnswer()
+     );
+-    ipcMain.handle(
+-        FIREBASE_BACKUP_FORGOT_PASSWORD,
+-        () => backupService()?.forgotPassword() ?? offAnswer()
+-    );
+     // 3R-FIREBASE-TOUT-PETIT: kept even with no backup yet, so one
+     // connected later finds them; never an error back to the window. At the
+     // window's start (C426 B), the shared settings the base read back from
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-connection-file.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-connection-file.ts
+index c4e631d38..5d1a808fe 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-connection-file.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-connection-file.ts
+@@ -13,7 +13,7 @@ import type {
+     FirebaseBackupFileRestore,
+ } from '@iptvnator/shared/interfaces';
+ import type { BackupConfig } from './backup-config';
+-import { FirebaseBackupServiceWithForgottenPassword } from './backup-password-forgotten';
++import { FirebaseBackupServiceWithPasswordChange } from './backup-password-change';
+ import type { FirebaseSession } from './firebase-rest-client';
+ 
+ /** The backup key's length, as `backup-config.ts` checks it. */
+@@ -81,9 +81,7 @@ function keyOf(value: unknown): Buffer | null {
+  * A file's connection, checked whole: the user's file is any JSON — one part
+  * missing or wrong, and nothing of it is taken.
+  */
+-export function connectionFromFile(
+-    value: unknown
+-): BackupFileConnection | null {
++export function connectionFromFile(value: unknown): BackupFileConnection | null {
+     const file = record(value);
+     if (file === null) return null;
+     const { apiKey, databaseUrl, email } = file;
+@@ -98,7 +96,7 @@ export function connectionFromFile(
+  * The app's backup service, with the connection of the backup file. Here
+  * rather than in `backup-service.ts`, full (400 lines).
+  */
+-export class FirebaseBackupServiceWithFile extends FirebaseBackupServiceWithForgottenPassword {
++export class FirebaseBackupServiceWithFile extends FirebaseBackupServiceWithPasswordChange {
+     /** This PC's connection for the file; `null` when not connected. */
+     exportConnection(): FirebaseBackupFileConnection | null {
+         return connectionForFile(this.deps.store.read());
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-password-change.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-password-change.ts
+index e8f3e0133..8a76f848f 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-password-change.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-password-change.ts
+@@ -16,6 +16,7 @@
+  * held in memory for the time of the change only: never logged, thrown,
+  * written nor given back.
+  */
++import { BACKUP_KIND_MODULES } from '@iptvnator/shared/database';
+ import type {
+     FirebaseBackupAnswer,
+     FirebaseBackupPasswordChange,
+@@ -31,8 +32,8 @@ import {
+     seal,
+ } from './backup-crypto';
+ import { BACKUP_KEY_BRANCH, storedKeyOf } from './backup-key';
+-import { readLive } from './backup-places-live';
+ import { BACKUP_FLUSH_LIMIT_MS } from './backup-runner';
++import { BACKUP_BRANCHES, backupBranch, isSealedKind } from './backup-sender';
+ import { FirebaseBackupService } from './backup-service';
+ import type { FirebaseBackupServiceDeps } from './backup-service';
+ import { codeOf, settlesWithin } from './backup-service-state';
+@@ -57,15 +58,8 @@ export interface BackupPasswordChangeDeps extends Pick<
+         'signIn' | 'read' | 'update' | 'changePassword'
+     >;
+     readonly email: string;
+-    /** Empty with `keptKey`. */
+     readonly oldPassword: string;
+     readonly newPassword: string;
+-    /**
+-     * « Mot de passe oublié ? » (`backup-password-forgotten.ts`): the key this
+-     * PC kept opens everything in place of the old password; the account is
+-     * already on the new one.
+-     */
+-    readonly keptKey?: Buffer;
  }
  
--/** The history as the Navigation API reports it, the page on screen last. */
--export class MockHistory extends EventTarget {
--    urls: string[] = [];
--
--    entries() {
--        return this.urls.map((url, index) => ({ url, index }));
+ export interface BackupPasswordChangeResult {
+@@ -101,7 +95,7 @@ function passwordChangeRefusal(
+ }
+ 
+ /** A client that can change the password (optional in the service's). */
+-export function canChangePassword(
++function canChangePassword(
+     client: Partial<Pick<FirebaseRestClient, 'changePassword'>>
+ ): client is Pick<FirebaseRestClient, 'changePassword'> {
+     return typeof client.changePassword === 'function';
+@@ -131,27 +125,98 @@ interface Run {
+     session: FirebaseSession;
+ }
+ 
++interface LivePlace {
++    /** `<branch>/<segment>`: where it lives, and what it is sealed for. */
++    readonly place: string;
++    readonly v: unknown;
++    /** `at` and `by` as read: another PC's write changes them. */
++    readonly mark: string;
++}
++
++/**
++ * Each sealed kind's branch (`isSealedKind`): `accounts`, then each `sealed`
++ * module's.
++ */
++function sealedBranches(): string[] {
++    const kinds = Object.keys(BACKUP_BRANCHES);
++    for (const module of BACKUP_KIND_MODULES) kinds.push(module.kind);
++    const branches: string[] = [];
++    for (const kind of kinds) {
++        const branch = backupBranch(kind);
++        if (
++            isSealedKind(kind) &&
++            branch !== undefined &&
++            branches.indexOf(branch) < 0
++        )
++            branches.push(branch);
++    }
++    return branches;
++}
++
++/**
++ * The places of a branch that hold a value and a date: a deleted one counts
++ * as none, even with a `v` left; one without its date is not read, as the
++ * restore.
++ */
++function livePlaces(branch: string, tree: unknown): LivePlace[] {
++    const out: LivePlace[] = [];
++    if (typeof tree !== 'object' || tree === null) return out;
++    const children = tree as Record<string, unknown>;
++    for (const segment of Object.keys(children)) {
++        const raw = children[segment];
++        if (typeof raw !== 'object' || raw === null) continue;
++        const place = raw as Record<string, unknown>;
++        const at = place['at'];
++        // As the restore (backup-restore.ts): a place without its date is not read.
++        if (typeof at !== 'number' || !Number.isFinite(at)) continue;
++        const v = place['v'];
++        if (place['deleted'] === true || v === undefined || v === null)
++            continue;
++        out.push({
++            place: `${branch}/${segment}`,
++            v,
++            mark: JSON.stringify([at, place['by']]),
++        });
++    }
++    return out;
++}
++
++/**
++ * Each live place of the sealed branches, as Firebase holds them now (the
++ * branches read together).
++ */
++async function readLive(run: Run): Promise<LivePlace[]> {
++    const session = run.session;
++    const branches = sealedBranches();
++    const replies = await Promise.all(
++        branches.map((branch) =>
++            run.deps.client.read(session, [...run.base, branch])
++        )
++    );
++    const out: LivePlace[] = [];
++    replies.forEach((reply, i) => {
++        run.session = reply.session;
++        for (const live of livePlaces(branches[i], reply.value)) out.push(live);
++    });
++    return out;
++}
++
+ /**
+  * (1) In with the old password; refused, with the new one — the account is
+  * already on it (a change cut, or reset in the console). Both refused:
+- * `wrong-credentials`. With the kept key, the new one only.
++ * `wrong-credentials`.
+  */
+ async function enter(
+     deps: BackupPasswordChangeDeps
+ ): Promise<{ session: FirebaseSession; authOld: boolean }> {
+-    if (deps.keptKey === undefined) {
+-        try {
+-            const session = await deps.client.signIn(
+-                deps.email,
+-                deps.oldPassword
+-            );
+-            return { session, authOld: true };
+-        } catch (error) {
+-            const wrong =
+-                error instanceof FirebaseBackupError &&
+-                error.code === 'wrong-credentials';
+-            if (!wrong) throw error;
+-        }
++    try {
++        const session = await deps.client.signIn(deps.email, deps.oldPassword);
++        return { session, authOld: true };
++    } catch (error) {
++        const wrong =
++            error instanceof FirebaseBackupError &&
++            error.code === 'wrong-credentials';
++        if (!wrong) throw error;
+     }
+     const session = await deps.client.signIn(deps.email, deps.newPassword);
+     return { session, authOld: false };
+@@ -162,11 +227,7 @@ async function enter(
+  * one at the same place; only its `v` (never `at`, `by`, a deleted place, one
+  * without its date or a branch in clear), with its mark as read, for (6) to
+  * count a place another PC rewrote before (5). One the old key does not open:
+- * `unreadable`, nothing sealed blind. With the kept key, already proven by
+- * the check, that place is damaged for everyone and the password is changed
+- * already: erased — left there, it would ask for the password at each start —
+- * and sent again by the PC that holds it (`backup-verify.ts`). Nothing
+- * written here.
++ * `unreadable`, nothing sealed blind. Nothing written here.
+  */
+ async function resealed(
+     run: Run,
+@@ -175,24 +236,10 @@ async function resealed(
+ ): Promise<{ after: Record<string, unknown>; marks: Record<string, string> }> {
+     const after: Record<string, unknown> = {};
+     const marks: Record<string, string> = {};
+-    let damaged = 0;
+     for (const { place, v, mark } of await readLive(run)) {
+-        let value: unknown;
+-        try {
+-            value = openSealed(v, oldKey, place);
+-        } catch (error) {
+-            if (run.deps.keptKey === undefined) throw error;
+-            after[place] = null;
+-            damaged += 1;
+-            continue;
+-        }
+-        after[`${place}/v`] = seal(value, key, place);
++        after[`${place}/v`] = seal(openSealed(v, oldKey, place), key, place);
+         marks[place] = mark;
+     }
+-    if (damaged > 0)
+-        run.deps.log?.(
+-            `places the backup key does not open, erased to be sent again: ${damaged}`
+-        );
+     return { after, marks };
+ }
+ 
+@@ -340,8 +387,7 @@ export async function changeBackupPassword(
+     const stored = storedKeyOf(read.value);
+     if (stored === null || stored.check === undefined)
+         throw new BackupCryptoError('unreadable');
+-    const oldKey =
+-        deps.keptKey ?? (await derive(deps.oldPassword, stored.params));
++    const oldKey = await derive(deps.oldPassword, stored.params);
+     if (!isRightKey(stored.check, oldKey)) {
+         // The data already on the new password: the account only, if need be.
+         // A place sealed late with the old key during a cut stays so (its old
+@@ -395,7 +441,8 @@ export class FirebaseBackupServiceWithPasswordChange extends FirebaseBackupServi
+             databaseUrl: settings.databaseUrl,
+         });
+         if (!canChangePassword(client)) return this.answer('not-configured');
+-        return this.runChange(settings, {
++        this.busy = 'password';
++        const changing = this.passwordJob(settings, {
+             client,
+             email: settings.email,
+             oldPassword,
+@@ -404,15 +451,6 @@ export class FirebaseBackupServiceWithPasswordChange extends FirebaseBackupServi
+             newParams: this.deps.newParams,
+             log: this.deps.log,
+         });
 -    }
 -
--    get currentEntry() {
--        return this.entries().at(-1) ?? null;
--    }
+-    /** One change, alone (`busy`), that the app's close waits for. */
+-    protected async runChange(
+-        settings: BackupSettings,
+-        change: BackupPasswordChangeDeps
+-    ): Promise<FirebaseBackupAnswer> {
+-        this.busy = 'password';
+-        const changing = this.passwordJob(settings, change);
+         this.changing = changing;
+         try {
+             return await changing;
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts
+index d3885ccc2..253ba2fe7 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts
+@@ -7,17 +7,14 @@ import type {
+     FirebaseBackupStatus,
+ } from '@iptvnator/shared/interfaces';
+ import { BackupConfigStore } from './backup-config';
+-import { deriveBackupKey, openSealed } from './backup-crypto';
++import { deriveBackupKey } from './backup-crypto';
+ import type { BackupKeyParams, SecretBox } from './backup-crypto';
+-import { FirebaseBackupServiceWithForgottenPassword } from './backup-password-forgotten';
++import { FirebaseBackupServiceWithPasswordChange } from './backup-password-change';
+ import type {
+     FirebaseBackupService,
+     FirebaseBackupServiceDeps,
+ } from './backup-service';
+-import {
+-    FirebaseBackupError,
+-    FirebaseRestClient,
+-} from './firebase-rest-client';
++import { FirebaseRestClient } from './firebase-rest-client';
+ import type {
+     FirebaseProjectConfig,
+     FirebaseSession,
+@@ -36,9 +33,8 @@ import {
+ } from './testing/backup-service-fixtures';
+ 
+ /**
+- * « Changer le mot de passe » in the app (3R-FIREBASE-CHANGER-MDP), then
+- * « Mot de passe oublié ? » (backup-password-forgotten.ts), against the fake
+- * Firebase (real HTTP on 127.0.0.1), the real settings file in a
++ * « Changer le mot de passe » in the app (3R-FIREBASE-CHANGER-MDP), against
++ * the fake Firebase (real HTTP on 127.0.0.1), the real settings file in a
+  * temporary folder and a base in memory: the refusals, the change and its new
+  * key kept, one gesture at a time, the last send first, the app closing during
+  * it. Cut from backup-service.spec.ts (max-lines); the shared pieces:
+@@ -59,8 +55,8 @@ describe('FirebaseBackupService', () => {
+     const make = (
+         overrides: Partial<FirebaseBackupServiceDeps> = {},
+         sealing: SecretBox = box()
+-    ): FirebaseBackupServiceWithForgottenPassword => {
+-        const service = new FirebaseBackupServiceWithForgottenPassword({
++    ): FirebaseBackupServiceWithPasswordChange => {
++        const service = new FirebaseBackupServiceWithPasswordChange({
+             store: new BackupConfigStore({ filePath: file(), box: sealing }),
+             // Each request counted here: the clock's (3R-FIREBASE-HORLOGE)
+             // has its own essays (backup-runner.clock.spec.ts).
+@@ -126,21 +122,20 @@ describe('FirebaseBackupService', () => {
+         rmSync(folder, { recursive: true, force: true });
+     });
+ 
+-    const NEW = 'Nouveau-Secret-43';
+-
+-    /** `users/<uid>` as Firebase holds it now. */
+-    const inFirebase = (uid: string): Record<string, unknown> =>
+-        (fake.snapshot() as { users: Record<string, Record<string, unknown>> })
+-            .users[uid];
++    describe('« Changer le mot de passe » (3R-FIREBASE-CHANGER-MDP)', () => {
++        const NEW = 'Nouveau-Secret-43';
+ 
+-    /** The key `password` gives with the params now stored in Firebase (users/<uid>/backupKey). */
+-    const keyInFirebase = (uid: string, password: string): Promise<Buffer> =>
+-        deriveBackupKey(
+-            password,
+-            (inFirebase(uid)['backupKey'] as { params: BackupKeyParams }).params
+-        );
++        /** The key `password` gives with the params now stored in Firebase (users/<uid>/backupKey). */
++        const keyInFirebase = async (
++            uid: string,
++            password: string
++        ): Promise<Buffer> => {
++            const users = (fake.snapshot() as Record<string, unknown>)[
++                'users'
++            ] as Record<string, Record<string, { params: BackupKeyParams }>>;
++            return deriveBackupKey(password, users[uid]['backupKey'].params);
++        };
+ 
+-    describe('« Changer le mot de passe » (3R-FIREBASE-CHANGER-MDP)', () => {
+         it('refuses empty, short or unchanged passwords, and no backup set, before any request', async () => {
+             const service = make();
+             const signInSpy = jest.spyOn(
+@@ -837,270 +832,4 @@ describe('FirebaseBackupService', () => {
+             expect(made).toBe(1);
+         });
+     });
+-
+-    // Hugo, 29 Dec 2026, #3210: « ajoute un bouton mdp oublie […] pour que ca
+-    // marche et que les trucs firebase ect remarche ».
+-    describe('« Mot de passe oublié ? »', () => {
+-        const ACCOUNT = { name: 'Compte 1', type: 'xtream', password: 'p' };
+-
+-        const stored = () =>
+-            new BackupConfigStore({ filePath: file(), box: box() }).read();
+-
+-        /** A PC connected, its account sealed in Firebase. */
+-        const connected = async (
+-            overrides: Partial<FirebaseBackupServiceDeps> = {}
+-        ) => {
+-            const service = make(overrides);
+-            await signIn(service);
+-            await ready(service);
+-            base.put('account', ACCOUNT_ID, ACCOUNT);
+-            await waitFor(() => base.marks.size === 0);
+-            return { service, uid: stored().session?.uid ?? '' };
+-        };
+-
+-        /** Another PC of the same backup, its own file and base. */
+-        const secondPc = () => {
+-            const other = new MemoryBase();
+-            const service = make({
+-                store: new BackupConfigStore({
+-                    filePath: join(folder, 'pc-2.json'),
+-                    box: box(),
+-                }),
+-                base: async () => other,
+-                newDeviceId: () => 'pc-2',
+-            });
+-            return { service, other };
+-        };
+-
+-        /** The new password chosen on Google's page, an hour ago. */
+-        const chooseOnGoogle = (password = NEW): void => {
+-            fake.choosePassword(EMAIL, password);
+-            fake.expireTokens();
+-        };
+-
+-        /** The accounts in Firebase, opened with `password`'s key. */
+-        const accountsOpenedWith = async (
+-            uid: string,
+-            password: string
+-        ): Promise<string> => {
+-            const key = await keyInFirebase(uid, password);
+-            const places = inFirebase(uid)['accounts'] as Record<
+-                string,
+-                { v: unknown }
+-            >;
+-            return JSON.stringify(
+-                Object.entries(places).map(([segment, { v }]) =>
+-                    openSealed(v, key, `accounts/${segment}`)
+-                )
+-            );
+-        };
+-
+-        it('a French e-mail, the app closed meanwhile, then the new password alone: everything sealed again, this PC and another one back', async () => {
+-            const log = jest.fn();
+-            const { service, uid } = await connected({ log });
+-            const before = stored();
+-
+-            const asked = await service.forgotPassword();
+-
+-            expect(asked).toMatchObject({ ok: true, error: null });
+-            expect(fake.resetEmails).toEqual([{ email: EMAIL, locale: 'fr' }]);
+-            // The e-mail alone changes nothing.
+-            expect(service.status().state).toBe('ready');
+-            expect(stored()).toEqual(before);
+-
+-            service.stop();
+-            chooseOnGoogle();
+-            const reopened = make({ log });
+-            void reopened.start();
+-            await waitFor(() => reopened.status().state === 'needs-sign-in');
+-            // What the card reads to offer the button again.
+-            expect(reopened.status().configured).toBe(true);
+-
+-            const from = fake.requests.length;
+-            const answer = await signIn(reopened, false, NEW);
+-
+-            expect(answer).toMatchObject({ ok: true, error: null });
+-            // To open the account, then to seal: never an empty password
+-            // tried on the way, which Google counts as a wrong one.
+-            expect(
+-                fake.requests
+-                    .slice(from)
+-                    .filter(({ path }) => path.endsWith('signInWithPassword'))
+-            ).toHaveLength(2);
+-            await ready(reopened);
+-            const after = stored();
+-            expect(after.settings).toEqual(before.settings);
+-            expect(after.session?.uid).toBe(uid);
+-            expect(after.key?.equals(await keyInFirebase(uid, NEW))).toBe(true);
+-            expect(await accountsOpenedWith(uid, NEW)).toContain('Compte 1');
+-            // It sends again, on the new key.
+-            base.put('account', ACCOUNT_ID, { ...ACCOUNT, name: 'Compte 2' });
+-            await waitFor(() => base.marks.size === 0);
+-            expect(await accountsOpenedWith(uid, NEW)).toContain('Compte 2');
+-
+-            const { service: second, other } = secondPc();
+-            expect((await signIn(second, false, PASSWORD)).error).toBe(
+-                'wrong-credentials'
+-            );
+-            expect((await signIn(second, false, NEW)).ok).toBe(true);
+-            await ready(second);
+-            expect(JSON.stringify(other.applied)).toContain('Compte 2');
+-
+-            const journal = JSON.stringify(log.mock.calls);
+-            const told = JSON.stringify([asked, answer, published]) + journal;
+-            expect(told).not.toContain(PASSWORD);
+-            expect(told).not.toContain(NEW);
+-            expect(journal).not.toContain(EMAIL);
+-        });
+-
+-        it('no e-mail from a PC that could not seal the backup again: never connected, its key lost, or no longer the backup’s', async () => {
+-            const never = make();
+-            expect((await never.forgotPassword()).error).toBe('not-configured');
+-            expect(fake.requests).toHaveLength(0);
+-
+-            const { service } = await connected();
+-            // Another Windows session: the file is there, its key is not.
+-            const locked = make({}, box('other:'));
+-            const from = fake.requests.length;
+-            expect((await locked.forgotPassword()).error).toBe(
+-                'needs-backup-key'
+-            );
+-            expect(fake.requests).toHaveLength(from);
+-
+-            // Changed from another PC: this one keeps a key that opens nothing.
+-            const { service: second } = secondPc();
+-            await signIn(second, false);
+-            await ready(second);
+-            await second.changePassword({
+-                oldPassword: PASSWORD,
+-                newPassword: NEW,
+-            });
+-            expect((await service.forgotPassword()).error).toBe('unreadable');
+-            expect(fake.resetEmails).toHaveLength(0);
+-        });
+-
+-        it('without internet or its key read, no e-mail and why; two clicks, one e-mail; asked again once the session is dead, a new one', async () => {
+-            const { service } = await connected();
+-            fake.setOffline(true);
+-            expect((await service.forgotPassword()).error).toBe('offline');
+-            fake.setOffline(false);
+-            // The base alone is down: the key cannot be tested.
+-            fake.failNext(503);
+-            expect((await service.forgotPassword()).error).toBe('server');
+-            expect(fake.resetEmails).toHaveLength(0);
+-
+-            const [first, twice] = await Promise.all([
+-                service.forgotPassword(),
+-                service.forgotPassword(),
+-            ]);
+-            expect([first.error, twice.error]).toEqual([null, 'busy']);
+-            expect(fake.resetEmails).toHaveLength(1);
+-
+-            // Chosen, then forgotten too: the key kept still opens everything.
+-            chooseOnGoogle();
+-            expect((await service.forgotPassword()).error).toBeNull();
+-            expect(fake.resetEmails).toHaveLength(2);
+-        });
+-
+-        it('typed before Google’s page is done: « wrong-credentials », nothing changed anywhere', async () => {
+-            const { service } = await connected();
+-            await service.forgotPassword();
+-            const [kept, held] = [stored(), fake.snapshot()];
+-
+-            expect((await signIn(service, false, NEW)).error).toBe(
+-                'wrong-credentials'
+-            );
+-
+-            expect(stored()).toEqual(kept);
+-            expect(fake.snapshot()).toEqual(held);
+-            expect(service.status().state).toBe('ready');
+-        });
+-
+-        it('only the PC that holds the backup’s key ends it: the others are told, and write nothing', async () => {
+-            const { service: old, uid } = await connected();
+-            const { service: holder } = secondPc();
+-            await signIn(holder, false);
+-            await ready(holder);
+-            await holder.changePassword({
+-                oldPassword: PASSWORD,
+-                newPassword: 'Entre-Deux-44',
+-            });
+-            await ready(holder);
+-            await holder.forgotPassword();
+-            chooseOnGoogle();
+-            const held = fake.snapshot();
+-
+-            // The key of the password before; then no key at all.
+-            expect((await signIn(old, false, NEW)).error).toBe('unreadable');
+-            const blank = make({
+-                store: new BackupConfigStore({
+-                    filePath: join(folder, 'pc-3.json'),
+-                    box: box(),
+-                }),
+-            });
+-            expect((await signIn(blank, false, NEW)).error).toBe('unreadable');
+-            expect(fake.snapshot()).toEqual(held);
+-
+-            expect((await signIn(holder, false, NEW)).error).toBeNull();
+-            expect(await accountsOpenedWith(uid, NEW)).toContain('Compte 1');
+-            expect((await signIn(old, false, NEW)).error).toBeNull();
+-        });
+-
+-        it.each([
+-            ['before it landed', false],
+-            ['its answer lost', true],
+-        ])(
+-            'the one write cut, %s: « password-cut », then the same password ends it',
+-            async (_cut, landed) => {
+-                const { service, uid } = await connected();
+-                await service.forgotPassword();
+-                chooseOnGoogle();
+-                const kept = stored();
+-                const real = FirebaseRestClient.prototype.update;
+-                const cut = jest
+-                    .spyOn(FirebaseRestClient.prototype, 'update')
+-                    .mockImplementation(async function (
+-                        this: FirebaseRestClient,
+-                        ...write
+-                    ) {
+-                        if (landed) await real.apply(this, write);
+-                        throw new FirebaseBackupError('timeout');
+-                    });
+-
+-                expect(await signIn(service, false, NEW)).toMatchObject({
+-                    ok: false,
+-                    error: 'password-cut',
+-                });
+-                expect(stored().key).toEqual(kept.key);
+-                cut.mockRestore();
+-
+-                expect((await signIn(service, false, NEW)).error).toBeNull();
+-                await ready(service);
+-                expect(await accountsOpenedWith(uid, NEW)).toContain(
+-                    'Compte 1'
+-                );
+-                expect(stored().key).toEqual(await keyInFirebase(uid, NEW));
+-            }
+-        );
+-
+-        it('a damaged place never holds it up: erased, counted in the journal, the rest sealed again', async () => {
+-            const log = jest.fn();
+-            const { service, uid } = await connected({ log });
+-            await service.forgotPassword();
+-            fake.seed(['users', uid, 'accounts', 'damaged'], {
+-                v: 'no longer sealed',
+-                at: 5,
+-                by: 'pc-9',
+-            });
+-            chooseOnGoogle();
+-
+-            expect((await signIn(service, false, NEW)).error).toBeNull();
+-
+-            expect(inFirebase(uid)['accounts']).not.toHaveProperty('damaged');
+-            expect(await accountsOpenedWith(uid, NEW)).toContain('Compte 1');
+-            expect(log).toHaveBeenCalledWith(
+-                'places the backup key does not open, erased to be sent again: 1'
+-            );
+-        });
+-    });
+ });
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-service.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-service.ts
+index d6c0743c1..85ff76469 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-service.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-service.ts
+@@ -78,13 +78,11 @@ export interface BackupConfigPort {
+     clear(): boolean;
+ }
+ 
+-type OptionalCall = 'changePassword' | 'readBytes' | 'sendPasswordReset';
+-
+ export type BackupServiceClient = Pick<
+     FirebaseRestClient,
+     'signIn' | 'signUp' | 'read' | 'update'
+ > &
+-    Partial<Pick<FirebaseRestClient, OptionalCall>>;
++    Partial<Pick<FirebaseRestClient, 'changePassword' | 'readBytes'>>;
+ 
+ export interface FirebaseBackupServiceDeps {
+     readonly store: BackupConfigPort;
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts
+index 8d37c3987..1dff4773d 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts
+@@ -78,29 +78,6 @@ function answering(
+     return { fetch: stub, urls };
+ }
+ 
+-/** A `fetch` that keeps each request as it goes out, and answers `body`. */
+-function recording(body: unknown): {
+-    readonly fetch: typeof fetch;
+-    readonly sent: unknown[];
+-} {
+-    const sent: unknown[] = [];
+-    const stub = async (
+-        input: unknown,
+-        init: RequestInit = {}
+-    ): Promise<Response> => {
+-        const headers = new Headers(init.headers);
+-        sent.push({
+-            url: String(input),
+-            method: init.method,
+-            type: headers.get('content-type'),
+-            locale: headers.get('x-firebase-locale'),
+-            body: JSON.parse(String(init.body)),
+-        });
+-        return new Response(JSON.stringify(body), { status: 200 });
+-    };
+-    return { fetch: stub, sent };
 -}
 -
  /**
-  * Stands in for the `:section` route param the settings page renders from
-  * and the shell-owned `q` search param. Specs switch section pages with
-@@ -328,12 +312,6 @@ export function settingsTestProviders(
-             register: jest.fn(() => () => undefined),
-             back: jest.fn(),
-         }),
--        // A factory: jsdom's `EventTarget` comes from another realm, and
--        // Angular does not take a class made from it for a class.
--        {
--            provide: WORKSPACE_HISTORY_NAVIGATION,
--            useFactory: () => new MockHistory(),
--        },
-         MockProvider(WorkspaceStartupPreferencesService, {
-             resolveDashboardPath: jest
-                 .fn()
+  * Waits for `promise` to fail with `code`, and checks that nothing the
+  * caller could show or log carries the password, a token, the API key or
+@@ -335,14 +312,34 @@ describe('FirebaseRestClient — accounts', () => {
+     );
+ 
+     it('speaks accounts:update as the REST docs say, and keeps the e-mail it had', async () => {
+-        const stub = recording({
+-            localId: 'u-stub',
+-            idToken: 'new-id-token-89',
+-            refreshToken: 'new-refresh-token-01',
+-            expiresIn: '7200',
+-        });
++        const sent: {
++            url: string;
++            method: string | undefined;
++            type: string | null;
++            body: unknown;
++        }[] = [];
++        const stub = async (
++            input: unknown,
++            init: RequestInit = {}
++        ): Promise<Response> => {
++            sent.push({
++                url: String(input),
++                method: init.method,
++                type: new Headers(init.headers).get('content-type'),
++                body: JSON.parse(String(init.body)),
++            });
++            return new Response(
++                JSON.stringify({
++                    localId: 'u-stub',
++                    idToken: 'new-id-token-89',
++                    refreshToken: 'new-refresh-token-01',
++                    expiresIn: '7200',
++                }),
++                { status: 200 }
++            );
++        };
+         const changing = new FirebaseRestClient(STUB_CONFIG, {
+-            fetch: stub.fetch,
++            fetch: stub,
+             now: () => 1_000_000,
+         });
+         const changed = await changing.changePassword(
+@@ -350,12 +347,11 @@ describe('FirebaseRestClient — accounts', () => {
+             'Nouveau-Secret-43'
+         );
+         // Exactly these fields: an `email` here would change the account's address.
+-        expect(stub.sent).toEqual([
++        expect(sent).toEqual([
+             {
+                 url: 'https://identitytoolkit.googleapis.com/v1/accounts:update?key=stub-api-key-0123',
+                 method: 'POST',
+                 type: 'application/json',
+-                locale: null,
+                 body: {
+                     idToken: 'stub-id-token-0123',
+                     password: 'Nouveau-Secret-43',
+@@ -373,29 +369,6 @@ describe('FirebaseRestClient — accounts', () => {
+         });
+     });
+ 
+-    it('asks for the « Mot de passe oublié ? » e-mail as the REST docs say, in French; an unknown address, « wrong-credentials »', async () => {
+-        const stub = recording({ email: EMAIL });
+-        const asking = new FirebaseRestClient(STUB_CONFIG, {
+-            fetch: stub.fetch,
+-        });
+-        await asking.sendPasswordReset(EMAIL);
+-        expect(stub.sent).toEqual([
+-            {
+-                url: 'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=stub-api-key-0123',
+-                method: 'POST',
+-                type: 'application/json',
+-                locale: 'fr',
+-                body: { requestType: 'PASSWORD_RESET', email: EMAIL },
+-            },
+-        ]);
+-        await failure(
+-            client.sendPasswordReset('personne@example.test'),
+-            'wrong-credentials',
+-            ['personne@example.test']
+-        );
+-        expect(fake.resetEmails).toEqual([]);
+-    });
+-
+     it('refuses a wrong API key as not-configured', async () => {
+         const wrong = new FirebaseRestClient({
+             ...fake.config,
+@@ -456,8 +429,6 @@ describe('FirebaseRestClient — accounts', () => {
+             'TOO_MANY_ATTEMPTS_TRY_LATER : Access to this account has been temporarily disabled',
+             'too-many-attempts',
+         ],
+-        // « Mot de passe oublié ? »: too many e-mails asked for.
+-        ['RESET_PASSWORD_EXCEED_LIMIT', 'too-many-attempts'],
+         ['API key not valid. Please pass a valid API key.', 'not-configured'],
+         ['API_KEY_INVALID', 'not-configured'],
+         ['PROJECT_NOT_FOUND', 'not-configured'],
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+index 7418f4ea6..3da6f15dd 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+@@ -24,7 +24,6 @@ import {
+     SEAL_PART_CHARS,
+ } from './backup-crypto';
+ import { obtainBackupKey } from './backup-key';
+-import { changeBackupPassword } from './backup-password-change';
+ import { backupBranch, hashedSegment, sendBackupMarks } from './backup-sender';
+ import { FirebaseRestClient } from './firebase-rest-client';
+ import type { FirebaseSession } from './firebase-rest-client';
+@@ -314,32 +313,6 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
+         await expect(read(old)).rejects.toMatchObject({ code: 'unreadable' });
+     });
+ 
+-    // « Mot de passe oublié ? » on the PC (`backup-password-forgotten.ts`).
+-    it('asks again once the PC took a new password for a forgotten one, and reads everything with it', async () => {
+-        await pcSends(...ACCOUNTS);
+-        const before = await readWhole();
+-        const newPassword = 'Tres-Secret-43';
+-        await client.sendPasswordReset(EMAIL);
+-        fake.choosePassword(EMAIL, newPassword);
+-        await changeBackupPassword({
+-            client,
+-            email: EMAIL,
+-            oldPassword: '',
+-            newPassword,
+-            keptKey: key,
+-            newParams: quick,
+-        });
+-        // The phone as it was: its key opens nothing, its session is cut.
+-        await expect(read(before.key)).rejects.toMatchObject({
+-            code: 'unreadable',
+-        });
+-        await expect(client.refresh(session)).rejects.toMatchObject({
+-            code: 'signed-out',
+-        });
+-        session = await client.signIn(EMAIL, newPassword);
+-        expect((await read(newPassword))?.accounts).toEqual(before.accounts);
+-    });
+-
+     it('refuses another password too when an old backup has no check', async () => {
+         await pcSends(...ACCOUNTS);
+         seedAt(['backupKey', 'check'], null);
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/testing/fake-firebase-update.ts b/apps/electron-backend/src/app/services/firebase-backup/testing/fake-firebase-update.ts
+index 6c9efa056..e45a21449 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/testing/fake-firebase-update.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/testing/fake-firebase-update.ts
+@@ -30,27 +30,18 @@ export interface FakeUpdateState {
+     readonly authFailure: (message: string) => FakeReply;
+ }
+ 
+-/** The account's new password; every refresh token it had is cut. */
+-export function setFakePassword(
+-    {
+-        accounts,
+-        refreshTokens,
+-    }: Pick<FakeUpdateState, 'accounts' | 'refreshTokens'>,
+-    account: FakeAccount,
+-    password: string
+-): FakeAccount {
+-    for (const [refreshToken, uid] of refreshTokens)
+-        if (uid === account.uid) refreshTokens.delete(refreshToken);
+-    const changed: FakeAccount = { ...account, password };
+-    accounts.set(changed.email, changed);
+-    return changed;
+-}
+-
+ /** The route, on the fake's maps. */
+ export function fakeUpdateRoute(
+     state: FakeUpdateState
+ ): (fields: Record<string, unknown>) => FakeReply {
+-    const { accounts, idTokens, expired, authFailure, newSession } = state;
++    const {
++        accounts,
++        refreshTokens,
++        idTokens,
++        expired,
++        authFailure,
++        newSession,
++    } = state;
+     return (fields) => {
+         const token = typeof fields.idToken === 'string' ? fields.idToken : '';
+         const owner = idTokens.get(token);
+@@ -69,7 +60,10 @@ export function fakeUpdateRoute(
+         const password =
+             typeof fields.password === 'string' ? fields.password : '';
+         if (password.length < 6) return authFailure(WEAK_PASSWORD_REPLY);
+-        const changed = setFakePassword(state, account, password);
++        for (const [refreshToken, uid] of refreshTokens)
++            if (uid === account.uid) refreshTokens.delete(refreshToken);
++        const changed: FakeAccount = { ...account, password };
++        accounts.set(changed.email, changed);
+         if (fields.returnSecureToken !== true)
+             return [200, { localId: changed.uid, email: changed.email }];
+         return [200, newSession(changed)];
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/testing/fake-firebase.ts b/apps/electron-backend/src/app/services/firebase-backup/testing/fake-firebase.ts
+index ac7454085..c212ef742 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/testing/fake-firebase.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/testing/fake-firebase.ts
+@@ -40,7 +40,6 @@ import {
+ } from 'node:http';
+ import type { AddressInfo, Socket } from 'node:net';
+ import type { FirebaseProjectConfig } from '../firebase-rest-client';
+-import { fakePasswordReset, type FakeResetEmail } from './fake-firebase-reset';
+ import { fakeUpdateRoute, WEAK_PASSWORD_REPLY } from './fake-firebase-update';
+ import type {
+     FakeAccount as Account,
+@@ -51,17 +50,9 @@ import {
+     lengthRefusal,
+     sizeRefusal,
+     type Stored,
++    type StoredNode,
+     type Write,
+ } from './fake-firebase-limits';
+-import {
+-    getAt,
+-    isKey,
+-    normalize,
+-    parsePath,
+-    patchWrites,
+-    put,
+-    render,
+-} from './fake-firebase-tree';
+ 
+ export interface FakeFirebaseRequest {
+     readonly method: string;
+@@ -86,10 +77,6 @@ export interface FakeFirebase {
+     failNext(status: number, times?: number): void;
+     delayNext(ms: number): void;
+     readonly requests: readonly FakeFirebaseRequest[];
+-    /** The « Mot de passe oublié ? » e-mails asked for, oldest first. */
+-    readonly resetEmails: readonly FakeResetEmail[];
+-    /** The link of such an e-mail opened, and a new password chosen there. */
+-    choosePassword(email: string, password: string): void;
+     close(): Promise<void>;
+ }
+ 
+@@ -102,13 +89,17 @@ const API_KEY = 'fake-api-key';
+ const IDENTITY_PATH = '/identitytoolkit/v1';
+ const TOKEN_PATH = '/securetoken/v1';
+ const JSON_SUFFIX = '.json';
++const FORBIDDEN = new Set(['.', '$', '#', '[', ']', '/']);
+ const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+ const DENIED: Reply = [401, { error: 'Permission denied' }];
+ const ROUTES =
+-    'token accounts:signUp accounts:signInWithPassword accounts:update accounts:sendOobCode'.split(
++    'token accounts:signUp accounts:signInWithPassword accounts:update'.split(
+         ' '
+     );
+ 
++/** Thrown inside the fake when a body is not what Firebase takes. */
++class InvalidData extends Error {}
++
+ export async function startFakeFirebase(
+     options: FakeFirebaseOptions = {}
+ ): Promise<FakeFirebase> {
+@@ -180,7 +171,6 @@ export async function startFakeFirebase(
+         newSession,
+         authFailure,
+     });
+-    const reset = fakePasswordReset({ accounts, refreshTokens, authFailure });
+ 
+     const tokenRoute = (fields: Record<string, unknown>): Reply => {
+         if (fields.grant_type !== 'refresh_token')
+@@ -195,12 +185,7 @@ export async function startFakeFirebase(
+         return [200, { ...body, refresh_token: refreshToken }];
+     };
+ 
+-    const serviceRoute = (
+-        method: string,
+-        url: URL,
+-        text: string,
+-        locale: string | undefined
+-    ): Reply => {
++    const serviceRoute = (method: string, url: URL, text: string): Reply => {
+         const endpoint =
+             url.pathname === `${TOKEN_PATH}/token`
+                 ? 'token'
+@@ -215,8 +200,6 @@ export async function startFakeFirebase(
+             );
+         const fields = formFields(text);
+         if (endpoint === 'accounts:update') return updateRoute(fields);
+-        if (endpoint === 'accounts:sendOobCode')
+-            return reset.route(fields, locale);
+         return endpoint === 'token'
+             ? tokenRoute(fields)
+             : accountRoute(endpoint, fields);
+@@ -279,13 +262,8 @@ export async function startFakeFirebase(
+             failure = times > 1 ? { status, times: times - 1 } : null;
+             return send(response, [status, { error: STATUS_CODES[status] }]);
+         }
+-        const locale = request.headers['x-firebase-locale']?.toString();
+-        send(
+-            response,
+-            database
+-                ? databaseRoute(method, url, text)
+-                : serviceRoute(method, url, text, locale)
+-        );
++        const route = database ? databaseRoute : serviceRoute;
++        send(response, route(method, url, text));
+     };
+ 
+     const server = createServer((request, response) => {
+@@ -326,8 +304,6 @@ export async function startFakeFirebase(
+         },
+         port,
+         requests: log,
+-        resetEmails: reset.emails,
+-        choosePassword: reset.choose,
+         snapshot: () => JSON.parse(JSON.stringify(root)) as unknown,
+         seed: (path, value) => {
+             const stored = normalize(value);
+@@ -386,3 +362,126 @@ function send(response: ServerResponse, [status, body]: Reply): void {
+     const type = { 'content-type': 'application/json; charset=utf-8' };
+     response.writeHead(status, json === undefined ? {} : type).end(json);
+ }
++
++/** Each place a multi-path PATCH writes; a bad body throws. */
++function patchWrites(base: readonly string[], body: unknown): Write[] {
++    if (typeof body !== 'object' || body === null || Array.isArray(body))
++        throw new InvalidData();
++    const changes = body as Record<string, unknown>;
++    const keys = Object.keys(changes);
++    const all = new Set(keys);
++    return keys.map((key): Write => {
++        const segments = key.split('/');
++        if (!segments.every(isKey)) throw new InvalidData();
++        // « a » and « a/b » in one PATCH: refused, not order-dependent.
++        for (let end = 1; end < segments.length; end++)
++            if (all.has(segments.slice(0, end).join('/')))
++                throw new InvalidData();
++        return [[...base, ...segments], normalize(changes[key])];
++    });
++}
++
++/** The path of a database URL, decoded; `null` when a key is invalid. */
++function parsePath(raw: string): string[] | null {
++    try {
++        const path = raw
++            .split('/')
++            .filter((part) => part !== '')
++            .map((part) => decodeURIComponent(part));
++        return path.every(isKey) ? path : null;
++    } catch {
++        return null;
++    }
++}
++
++/** What the database takes as a key — written apart from the client's. */
++function isKey(key: string): boolean {
++    if (key === '') return false;
++    for (const char of key) {
++        const code = char.codePointAt(0) ?? 0;
++        if (code < 32 || code === 127 || FORBIDDEN.has(char)) return false;
++        if (code >= 0xd800 && code <= 0xdfff) return false;
++    }
++    return true;
++}
++
++/** A value as the database keeps it: no `null`, no empty object. */
++function normalize(value: unknown): Stored | null {
++    if (value === null) return null;
++    if (typeof value === 'string' || typeof value === 'boolean') return value;
++    if (typeof value === 'number') {
++        if (!Number.isFinite(value)) throw new InvalidData();
++        return value;
++    }
++    if (typeof value !== 'object') throw new InvalidData();
++    const record = value as Record<string, unknown>;
++    const keys = Object.keys(record);
++    if (keys.length === 1 && keys[0] === '.sv') {
++        if (record['.sv'] !== 'timestamp') throw new InvalidData();
++        return Date.now();
++    }
++    const node = emptyNode();
++    for (const key of keys) {
++        if (!isKey(key)) throw new InvalidData();
++        const child = normalize(record[key]);
++        if (child !== null) node[key] = child;
++    }
++    return Object.keys(node).length > 0 ? node : null;
++}
++
++function getAt(node: Stored | null, path: readonly string[]): Stored | null {
++    let here = node;
++    for (const key of path) {
++        if (here === null || typeof here !== 'object' || !hasOwn(here, key))
++            return null;
++        here = here[key];
++    }
++    return here;
++}
++
++/** The tree with `value` at `path` (`null` erases); empty nodes pruned. */
++function put(
++    node: Stored | null,
++    path: readonly string[],
++    value: Stored | null
++): Stored | null {
++    if (path.length === 0) return value;
++    const [head, ...rest] = path;
++    const children = emptyNode();
++    if (node !== null && typeof node === 'object')
++        Object.assign(children, node);
++    const below = hasOwn(children, head) ? children[head] : null;
++    const child = put(below, rest, value);
++    if (child === null) delete children[head];
++    else children[head] = child;
++    return Object.keys(children).length > 0 ? children : null;
++}
++
++/** As the database answers: array-like objects become arrays. */
++function render(node: Stored | null): unknown {
++    if (node === null || typeof node !== 'object') return node;
++    const keys = Object.keys(node);
++    const indexes = keys.map((key) =>
++        /^(?:0|[1-9]\d{0,8})$/.test(key) ? Number(key) : -1
++    );
++    const top = indexes.reduce((high, index) => Math.max(high, index), -1);
++    if (indexes.every((index) => index >= 0) && keys.length * 2 > top + 1) {
++        const array = new Array<unknown>(top + 1).fill(null);
++        keys.forEach((key, i) => {
++            array[indexes[i]] = render(node[key]);
++        });
++        return array;
++    }
++    const out = Object.create(null) as Record<string, unknown>;
++    for (const key of keys) out[key] = render(node[key]);
++    return out;
++}
++
++/** No prototype: a `__proto__` key is a key like the others. */
++function emptyNode(): StoredNode {
++    return Object.create(null) as StoredNode;
++}
++
++function hasOwn(node: StoredNode, key: string): boolean {
++    return Object.prototype.hasOwnProperty.call(node, key);
++}
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.bridge.ts b/apps/web/src/app/settings/settings-firebase-backup.bridge.ts
+index 0bb57cfb2..0499ef192 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.bridge.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.bridge.ts
+@@ -16,13 +16,10 @@ export type FirebaseCardBridge = Required<
+         | 'firebaseBackupSendNow'
+     >
+ > &
+-    // Optional: an older main has no « Changer le mot de passe » nor « Mot
+-    // de passe oublié ? ».
++    // Optional: an older main has no « Changer le mot de passe ».
+     Pick<
+         ElectronBridgeApi,
+-        | 'onFirebaseBackupStatus'
+-        | 'firebaseBackupChangePassword'
+-        | 'firebaseBackupForgotPassword'
++        'onFirebaseBackupStatus' | 'firebaseBackupChangePassword'
+     > & {
+         // 3R-FIREBASE-ANNULER-ENVOI-F5: « Annuler » during the send; an
+         // older main has none (the button then never shows).
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.html b/apps/web/src/app/settings/settings-firebase-backup.component.html
+index 7ec69aab4..c8eb7bc11 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.html
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.html
+@@ -203,7 +203,7 @@
+                                     class="inline-actions__button settings-primary-button"
+                                     data-test="change-password"
+                                     [disabled]="busy() || askingSignOut()"
+-                                    (click)="askPassword('change')"
++                                    (click)="askChangePassword()"
+                                 >
+                                     {{
+                                         'SETTINGS.FIREBASE_BACKUP.CHANGE_PASSWORD'
+@@ -234,29 +234,17 @@
+ 
+                 <!-- « Changer le mot de passe »: closed, the box and its
+                      passwords are gone (reopened: empty). -->
+-                @if (passwordBox() === 'change') {
++                @if (changingPassword()) {
+                     <app-settings-firebase-password
+                         [busy]="busy()"
+                         (submitted)="changePassword($event)"
+                         (refused)="error.set($event)"
+-                        (cancelled)="closePasswordBox()"
+-                        (forgotten)="askPassword('forgotten')"
+-                    />
+-                }
+-                <!-- « Mot de passe oublié ? »: it takes the place of the box
+-                     above, and of the sign-in fields below. -->
+-                @if (passwordBox() === 'forgotten' && status(); as set) {
+-                    <app-settings-firebase-forgotten
+-                        [status]="set"
+-                        [busy]="busy()"
+-                        (step)="forgottenStep($event)"
+-                        (refused)="error.set($event)"
+-                        (cancelled)="closePasswordBox()"
++                        (cancelled)="cancelChangePassword()"
+                     />
+                 }
+             </div>
+ 
+-            @if (showFields() && passwordBox() !== 'forgotten') {
++            @if (showFields()) {
+                 <div class="setting-item__sub firebase-backup__fields">
+                     <mat-form-field
+                         appearance="outline"
+@@ -363,23 +351,6 @@
+                                     | translate
+                             }}
+                         </button>
+-                        <!-- Only where the backup is set: without its key,
+-                             a new password would open nothing. -->
+-                        @if (canChangePassword()) {
+-                            <button
+-                                mat-button
+-                                type="button"
+-                                class="inline-actions__button"
+-                                data-test="forgot-password"
+-                                [disabled]="busy() || askingSignOut()"
+-                                (click)="askPassword('forgotten')"
+-                            >
+-                                {{
+-                                    'SETTINGS.FIREBASE_BACKUP.FORGOT_PASSWORD'
+-                                        | translate
+-                                }}
+-                            </button>
+-                        }
+                     </div>
+                 </div>
+             }
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.spec.ts b/apps/web/src/app/settings/settings-firebase-backup.component.spec.ts
+index a112bb633..22e258b3f 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.spec.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.spec.ts
+@@ -751,7 +751,7 @@ describe('SettingsFirebaseBackupComponent', () => {
+         }
+     });
+ 
+-    it('while the sign-out dialog loads, « Changer le mot de passe » and « Envoyer maintenant » are greyed, askPassword() and sendNow() are dropped, never replayed once it opens', async () => {
++    it('while the sign-out dialog loads, « Changer le mot de passe » and « Envoyer maintenant » are greyed, askChangePassword() and sendNow() are dropped, never replayed once it opens', async () => {
+         const { bridge } = makeBridge(SIGNED_IN);
+         let opened: (() => void) | null = null;
+         // The dialog loads on demand: no password box under it.
+@@ -769,7 +769,7 @@ describe('SettingsFirebaseBackupComponent', () => {
+         );
+         expect((find('send-now') as HTMLButtonElement).disabled).toBe(true);
+         // Greyed (above); each method drops the call too.
+-        fixture.componentInstance.askPassword('change');
++        fixture.componentInstance.askChangePassword();
+         fixture.detectChanges();
+         expect(find('password-change')).toBeNull();
+         await fixture.componentInstance.sendNow();
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.ts b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+index 4ba17dc0c..214325d63 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+@@ -31,19 +31,15 @@ import {
+     asChangeAnswer,
+     SettingsFirebasePasswordComponent,
+ } from './settings-firebase-password.component';
+-import {
+-    type FirebaseForgottenStep,
+-    SettingsFirebaseForgottenComponent,
+-} from './settings-firebase-forgotten.component';
+ import {
+     type FirebaseCardBridge,
+     firebaseCardBridge,
+ } from './settings-firebase-backup.bridge';
+ import {
+     CANCELLED_KEY,
+-    errorKeyOf,
+     failedReasonKeyOf,
+     importNoteKeyOf,
++    KNOWN_ERRORS,
+     stateKeyOf,
+ } from './settings-firebase-backup.words';
+ import { SettingsLastStatus } from './settings-last-status.service';
+@@ -128,7 +124,6 @@ import { SettingsLastStatus } from './settings-last-status.service';
+         MatIconModule,
+         MatInputModule,
+         MatProgressSpinnerModule,
+-        SettingsFirebaseForgottenComponent,
+         SettingsFirebasePasswordComponent,
+         TranslateModule,
+     ],
+@@ -153,11 +148,8 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+     readonly error = signal<string | null>(null);
+     /** The last command's success, a translation key; `null`: none. */
+     readonly done = signal<string | null>(null);
+-    /**
+-     * The box open in the card, « Changer le mot de passe » or « Mot de passe
+-     * oublié ? » (closed: it forgets what was typed).
+-     */
+-    readonly passwordBox = signal<'change' | 'forgotten' | null>(null);
++    /** The « Changer le mot de passe » box is open (closed: it forgets). */
++    readonly changingPassword = signal(false);
+     /**
+      * The sign-out dialog is loading (its chunk loads on demand): the
+      * card's buttons wait, a second click is dropped.
+@@ -270,7 +262,14 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+     /** Why the last automatic send failed, under the state that says so. */
+     readonly failedReasonKey = computed(() => failedReasonKeyOf(this.status()));
+ 
+-    readonly errorKey = computed(() => errorKeyOf(this.error()));
++    readonly errorKey = computed(() => {
++        const code = this.error();
++        if (code === null) return null;
++        const name = KNOWN_ERRORS.indexOf(code) >= 0 ? code : 'unknown';
++        return `SETTINGS.FIREBASE_BACKUP.ERROR_${name
++            .toUpperCase()
++            .replace(/-/g, '_')}`;
++    });
+ 
+     ngOnInit(): void {
+         const bridge = this.bridge;
+@@ -388,38 +387,23 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+     }
+ 
+     /**
+-     * « Changer le mot de passe » (the cursor in « Mot de passe actuel ») or
+-     * « Mot de passe oublié ? » opens its box in the card, one at a time;
+-     * dropped while a command runs or the sign-out dialog loads.
++     * « Changer le mot de passe » opens its box in the card (the cursor in
++     * « Mot de passe actuel »); dropped while a command runs or the
++     * sign-out dialog loads.
+      */
+-    askPassword(box: 'change' | 'forgotten'): void {
++    askChangePassword(): void {
+         if (this.busy() || this.askingSignOut()) return;
+         this.forgetAnswer();
+-        this.passwordBox.set(box);
++        this.changingPassword.set(true);
+     }
+ 
+     /**
+      * Closed by « Annuler », Échap (both greyed during a command) or a change
+-     * done: the focus back on « Changer le mot de passe » — « Mot de passe
+-     * oublié ? » when the fields are back —, unless elsewhere.
++     * done: the focus back on « Changer le mot de passe », unless elsewhere.
+      */
+-    closePasswordBox(): void {
+-        const forgotten = this.passwordBox() === 'forgotten';
+-        this.passwordBox.set(null);
+-        this.focusUnlessElsewhere(
+-            forgotten && this.showFields()
+-                ? 'forgot-password'
+-                : 'change-password'
+-        );
+-    }
+-
+-    /** A step of « Mot de passe oublié ? »; its last one closes the box. */
+-    forgottenStep(step: FirebaseForgottenStep): Promise<void> {
+-        return this.run(step.command, step.done, () =>
+-            step.last
+-                ? this.closePasswordBox()
+-                : this.focusUnlessElsewhere('forgotten-password')
+-        );
++    cancelChangePassword(): void {
++        this.changingPassword.set(false);
++        this.focusUnlessElsewhere('change-password');
+     }
+ 
+     /**
+@@ -432,7 +416,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+         return this.run(
+             () => change(input).then(asChangeAnswer),
+             'SETTINGS.FIREBASE_BACKUP.PASSWORD_CHANGED',
+-            () => this.closePasswordBox()
++            () => this.cancelChangePassword()
+         );
+     }
+ 
+@@ -559,7 +543,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+             }
+         }
+         // Signed out meanwhile: the box goes with its button.
+-        if (!this.canChangePassword()) this.passwordBox.set(null);
++        if (!this.canChangePassword()) this.changingPassword.set(false);
+         if (!this.apiKey() && status.apiKey) this.apiKey.set(status.apiKey);
+         if (!this.databaseUrl() && status.databaseUrl)
+             this.databaseUrl.set(status.databaseUrl);
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.password.spec.ts b/apps/web/src/app/settings/settings-firebase-backup.password.spec.ts
+index 3ef6f5027..e57920e45 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.password.spec.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.password.spec.ts
+@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { MatIconTestingModule } from '@angular/material/icon/testing';
+ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+-import { TranslateModule, TranslateService } from '@ngx-translate/core';
++import { TranslateModule } from '@ngx-translate/core';
+ import type { FirebaseBackupAnswer } from '@iptvnator/shared/interfaces';
+ import { DialogService } from '@iptvnator/ui/components';
+ import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.component';
+@@ -344,195 +344,6 @@ describe('SettingsFirebaseBackupComponent: « Changer le mot de passe »', () =>
+         expect(find('password-change')).toBeNull();
+     });
+ 
+-    /**
+-     * « Mot de passe oublié ? » (Hugo #3210, 29 Dec 2026 at 15:47): opened
+-     * from the box above, or beside « Se connecter » when the password
+-     * changed elsewhere; (1) Firebase's e-mail, (2) the new password, a
+-     * sign-in the main finishes with the key this PC kept.
+-     */
+-    describe('« Mot de passe oublié ? »', () => {
+-        /** The password changed with the e-mail's link: the fields shown. */
+-        const TO_SIGN_IN = status({ ...SIGNED_IN, state: 'needs-sign-in' });
+-
+-        async function openFrom(
+-            from: 'change' | 'fields',
+-            bridge: ReturnType<typeof makeBridge>['bridge']
+-        ): Promise<void> {
+-            await mount(bridge);
+-            if (from === 'change') await click('change-password');
+-            await click(
+-                from === 'change'
+-                    ? 'password-change-forgotten'
+-                    : 'forgot-password'
+-            );
+-        }
+-
+-        function type(value: string): void {
+-            const input = find('forgotten-password') as HTMLInputElement;
+-            input.value = value;
+-            input.dispatchEvent(new Event('input'));
+-        }
+-
+-        async function press(key: string): Promise<void> {
+-            find('forgotten-password')?.dispatchEvent(
+-                new KeyboardEvent('keydown', { key, bubbles: true })
+-            );
+-            await settle();
+-        }
+-
+-        it.each([
+-            { from: 'change', how: 'Annuler', back: 'change-password' },
+-            { from: 'fields', how: 'Échap', back: 'forgot-password' },
+-        ] as const)(
+-            'opened from $from: alone in the card, the address said, the focus on the first step; $how: closed, nothing sent, the focus on $back; reopened, empty',
+-            async ({ from, how, back }) => {
+-                const { bridge } = makeBridge(
+-                    from === 'change' ? SIGNED_IN : TO_SIGN_IN
+-                );
+-                await openFrom(from, bridge);
+-                const translate = TestBed.inject(TranslateService);
+-                translate.setTranslation('fr', i18nText('fr'));
+-                translate.use('fr');
+-                await settle();
+-                expect(card()?.contains(find('password-forgotten'))).toBe(true);
+-                expect(find('password-change')).toBeNull();
+-                expect(find('password')).toBeNull();
+-                expect(find('forgotten-step-mail')?.textContent).toContain(
+-                    'hugo@example.test'
+-                );
+-                expect(find('forgotten-password')?.getAttribute('type')).toBe(
+-                    'password'
+-                );
+-                expect(document.activeElement).toBe(find('forgotten-send'));
+-                type(NEW);
+-                if (how === 'Annuler') await click('forgotten-no');
+-                else await press('Escape');
+-                expect(find('password-forgotten')).toBeNull();
+-                expect(document.activeElement).toBe(find(back));
+-                expect(
+-                    bridge.firebaseBackupForgotPassword
+-                ).not.toHaveBeenCalled();
+-                expect(bridge.firebaseBackupConnect).not.toHaveBeenCalled();
+-                if (from === 'change') await click('change-password');
+-                await click(
+-                    from === 'change'
+-                        ? 'password-change-forgotten'
+-                        : 'forgot-password'
+-                );
+-                expect(
+-                    (find('forgotten-password') as HTMLInputElement).value
+-                ).toBe('');
+-            }
+-        );
+-
+-        it('no backup set on this PC: the fields without « Mot de passe oublié ? », no key could open it', async () => {
+-            await mount(makeBridge(status()).bridge);
+-            expect(find('sign-in')).not.toBeNull();
+-            expect(find('forgot-password')).toBeNull();
+-        });
+-
+-        it('« Recevoir l’e-mail »: asked once, all greyed meanwhile (Échap too); sent, the box stays, the cursor in the new password', async () => {
+-            const { bridge } = makeBridge(TO_SIGN_IN);
+-            let finish: (done: FirebaseBackupAnswer) => void = () => undefined;
+-            bridge.firebaseBackupForgotPassword.mockImplementationOnce(
+-                () => new Promise((resolve) => (finish = resolve))
+-            );
+-            await openFrom('fields', bridge);
+-            const send = find('forgotten-send') as HTMLButtonElement;
+-            send.click();
+-            send.click();
+-            // Chrome drops the focus of a button once greyed; jsdom keeps it,
+-            // and ignores blur() on a greyed one: done just before.
+-            send.blur();
+-            await settle();
+-            expect(document.activeElement).toBe(document.body);
+-            for (const test of [
+-                'forgotten-send',
+-                'forgotten-password',
+-                'forgotten-yes',
+-                'forgotten-no',
+-            ])
+-                expect((find(test) as HTMLButtonElement).disabled).toBe(true);
+-            await press('Escape');
+-            expect(find('password-forgotten')).not.toBeNull();
+-            finish({ ok: true, error: null, status: TO_SIGN_IN });
+-            await settle();
+-            expect(bridge.firebaseBackupForgotPassword).toHaveBeenCalledTimes(
+-                1
+-            );
+-            expect(find('done')?.textContent).toContain(
+-                `${KEY}FORGOT_MAIL_SENT`
+-            );
+-            expect(find('password-forgotten')).not.toBeNull();
+-            expect(document.activeElement).toBe(find('forgotten-password'));
+-        });
+-
+-        it('« Valider » (Entrée too): a sign-in with this backup’s own project and address, never a new account; the box closed, « tout est rechiffré »', async () => {
+-            const { bridge } = makeBridge(TO_SIGN_IN);
+-            await openFrom('fields', bridge);
+-            type(NEW);
+-            await press('Enter');
+-            expect(bridge.firebaseBackupConnect.mock.calls).toEqual([
+-                [
+-                    {
+-                        apiKey: SIGNED_IN.apiKey,
+-                        databaseUrl: SIGNED_IN.databaseUrl,
+-                        email: SIGNED_IN.email,
+-                        password: NEW,
+-                        create: false,
+-                    },
+-                ],
+-            ]);
+-            expect(find('password-forgotten')).toBeNull();
+-            expect(find('done')?.textContent).toContain(`${KEY}FORGOT_DONE`);
+-            expect(document.activeElement).toBe(find('change-password'));
+-        });
+-
+-        it.each([
+-            { typed: '', key: 'ERROR_MISSING_FIELDS' },
+-            { typed: 'abc12', key: 'ERROR_WEAK_PASSWORD' },
+-        ])('« $typed » typed: $key, nothing sent', async ({ typed, key }) => {
+-            const { bridge } = makeBridge(SIGNED_IN);
+-            await openFrom('change', bridge);
+-            type(typed);
+-            await click('forgotten-yes');
+-            expect(find('error')?.textContent).toContain(`${KEY}${key}`);
+-            expect(bridge.firebaseBackupConnect).not.toHaveBeenCalled();
+-            expect(find('password-forgotten')).not.toBeNull();
+-        });
+-
+-        it.each([
+-            ['e-mail', 'needs-backup-key', 'ERROR_FORGOT_NO_KEY'],
+-            ['e-mail', 'unreadable', 'ERROR_FORGOT_NO_KEY'],
+-            ['e-mail', 'wrong-credentials', 'ERROR_FORGOT_EMAIL'],
+-            ['e-mail', 'offline', 'ERROR_FORGOT_NO_ANSWER'],
+-            ['e-mail', 'timeout', 'ERROR_FORGOT_NO_ANSWER'],
+-            ['e-mail', 'too-many-attempts', 'ERROR_TOO_MANY_ATTEMPTS'],
+-            ['password', 'unreadable', 'ERROR_FORGOT_NO_KEY'],
+-            ['password', 'wrong-credentials', 'ERROR_FORGOT_NOT_YET'],
+-            ['password', 'password-cut', 'ERROR_PASSWORD_CUT'],
+-            ['password', 'offline', 'ERROR_OFFLINE'],
+-        ])(
+-            'the %s refused, « %s »: %s, the box open, the password kept',
+-            async (step, code, key) => {
+-                const { bridge } = makeBridge(TO_SIGN_IN);
+-                const refuse = () => answer(false, code, TO_SIGN_IN);
+-                bridge.firebaseBackupForgotPassword.mockImplementation(refuse);
+-                bridge.firebaseBackupConnect.mockImplementation(refuse);
+-                await openFrom('fields', bridge);
+-                type(NEW);
+-                await click(
+-                    step === 'e-mail' ? 'forgotten-send' : 'forgotten-yes'
+-                );
+-                expect(find('error')?.textContent).toContain(`${KEY}${key}`);
+-                expect(find('done')).toBeNull();
+-                expect(
+-                    (find('forgotten-password') as HTMLInputElement).value
+-                ).toBe(NEW);
+-            }
+-        );
+-    });
+-
+     /** The part of a translation file this test reads. */
+     type I18nFile = { SETTINGS: { FIREBASE_BACKUP: Record<string, string> } };
+ 
+@@ -550,7 +361,7 @@ describe('SettingsFirebaseBackupComponent: « Changer le mot de passe »', () =>
+         ) as I18nFile;
+     }
+ 
+-    it('the 14 texts of « Changer le mot de passe », the 14 of « Mot de passe oublié ? », and « Remplis tous les champs. » (three fields here, four to sign in)', () => {
++    it('the 14 texts of « Changer le mot de passe », and « Remplis tous les champs. » (three fields here, four to sign in)', () => {
+         const nb = '\u00a0';
+         const fr = i18nText('fr').SETTINGS.FIREBASE_BACKUP;
+         const en = i18nText('en').SETTINGS.FIREBASE_BACKUP;
+@@ -614,70 +425,8 @@ describe('SettingsFirebaseBackupComponent: « Changer le mot de passe »', () =>
+                 'Remplis tous les champs.',
+                 'Fill in all the fields.',
+             ],
+-            [
+-                'PASSWORD_WARNING',
+-                `Ce mot de passe chiffre aussi tes comptes${nb}: garde-le bien. Si tu l'oublies, seul un PC encore branché à ta sauvegarde peut en mettre un nouveau.`,
+-                'This password also encrypts your accounts: keep it safe. If you forget it, only a PC still connected to your backup can set a new one.',
+-            ],
+-            [
+-                'FORGOT_PASSWORD',
+-                `Mot de passe oublié${nb}?`,
+-                'Forgot password?',
+-            ],
+-            [
+-                'FORGOT_HELP',
+-                `Ce PC garde la clé de ta sauvegarde${nb}: il peut tout rechiffrer avec un nouveau mot de passe, sans l'ancien. Ne te déconnecte pas avant la fin.`,
+-                "This PC keeps your backup's key: it can encrypt everything again with a new password, without the old one. Don't sign out before the end.",
+-            ],
+-            [
+-                'FORGOT_STEP_MAIL',
+-                "1. Reçois l'e-mail de Firebase à {{email}}, ouvre son lien et choisis ton nouveau mot de passe.",
+-                "1. Get Firebase's e-mail at {{email}}, open its link and choose your new password.",
+-            ],
+-            ['FORGOT_SEND', "Recevoir l'e-mail", 'Get the e-mail'],
+-            [
+-                'FORGOT_STEP_NEW',
+-                `2. Tape ici ce nouveau mot de passe${nb}: tout sera rechiffré avec lui. Sur ton téléphone et tes autres PC, tape-le seulement après.`,
+-                '2. Type that new password here: everything will be encrypted again with it. On your phone and your other PCs, type it only afterwards.',
+-            ],
+-            ['FORGOT_CONFIRM', 'Valider', 'Confirm'],
+-            [
+-                'FORGOT_MAIL_SENT',
+-                `E-mail envoyé${nb}: regarde aussi dans tes indésirables.`,
+-                'E-mail sent: check your spam folder too.',
+-            ],
+-            [
+-                'FORGOT_DONE',
+-                `Nouveau mot de passe validé${nb}: tout est rechiffré.`,
+-                'New password confirmed: everything is encrypted again.',
+-            ],
+-            [
+-                'ERROR_FORGOT_NO_KEY',
+-                `Ce PC n'a pas la bonne clé de ta sauvegarde${nb}: fais-le depuis le PC où elle marche encore.`,
+-                'This PC does not have the right key of your backup: do it from the PC where it still works.',
+-            ],
+-            [
+-                'ERROR_FORGOT_EMAIL',
+-                `Firebase ne connaît pas l'adresse de cette sauvegarde${nb}: aucun e-mail envoyé.`,
+-                "Firebase does not know this backup's address: no e-mail sent.",
+-            ],
+-            [
+-                'ERROR_FORGOT_NO_ANSWER',
+-                `Firebase ne répond pas${nb}: vérifie ta connexion, puis redemande l'e-mail.`,
+-                'Firebase does not answer: check your connection, then ask for the e-mail again.',
+-            ],
+-            [
+-                'ERROR_FORGOT_NOT_YET',
+-                `Firebase refuse ce mot de passe${nb}: choisis-le d'abord avec le lien de l'e-mail, puis retape le même ici.`,
+-                "Firebase refuses this password: choose it first with the e-mail's link, then type the same one here.",
+-            ],
+-            [
+-                'ERROR_PASSWORD_CUT',
+-                `Ça s'est coupé en route${nb}: retape le même mot de passe pour finir.`,
+-                'It was cut midway: type the same password again to finish.',
+-            ],
+         ];
+-        expect(texts).toHaveLength(29);
++        expect(texts).toHaveLength(15);
+         for (const [key, french, english] of texts) {
+             expect([key, fr[key]]).toEqual([key, french]);
+             expect([key, en[key]]).toEqual([key, english]);
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.words.ts b/apps/web/src/app/settings/settings-firebase-backup.words.ts
+index 2505d5791..25f4c7248 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.words.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.words.ts
+@@ -81,21 +81,8 @@ export const KNOWN_ERRORS = [
+     'password-unreadable',
+     'password-offline',
+     'password-timeout',
+-    // « Mot de passe oublié ? » (its box), then a sign-in cut midway.
+-    'forgot-no-key',
+-    'forgot-email',
+-    'forgot-no-answer',
+-    'forgot-not-yet',
+-    'password-cut',
+ ];
+ 
+-/** What the card says of a command's error code; `null`: no error. */
+-export function errorKeyOf(code: string | null): string | null {
+-    if (code === null) return null;
+-    const name = KNOWN_ERRORS.indexOf(code) >= 0 ? code : 'unknown';
+-    return `${BASE}ERROR_${name.toUpperCase().replace(/-/g, '_')}`;
+-}
+-
+ /** « Envoi annulé » (3R-FIREBASE-ANNULER-ENVOI-F5). */
+ export const CANCELLED_KEY = 'SETTINGS.FIREBASE_BACKUP.SEND_CANCELLED';
+ 
+diff --git a/apps/web/src/app/settings/settings-firebase-password.component.html b/apps/web/src/app/settings/settings-firebase-password.component.html
+index f2f3dd0df..e4e6e3d1b 100644
+--- a/apps/web/src/app/settings/settings-firebase-password.component.html
++++ b/apps/web/src/app/settings/settings-firebase-password.component.html
+@@ -62,14 +62,4 @@
+     >
+         {{ 'SETTINGS.FIREBASE_BACKUP.CANCEL' | translate }}
+     </button>
+-    <button
+-        mat-button
+-        type="button"
+-        class="inline-actions__button"
+-        data-test="password-change-forgotten"
+-        [disabled]="busy()"
+-        (click)="forgotten.emit()"
+-    >
+-        {{ 'SETTINGS.FIREBASE_BACKUP.FORGOT_PASSWORD' | translate }}
+-    </button>
+ </div>
+diff --git a/apps/web/src/app/settings/settings-firebase-password.component.ts b/apps/web/src/app/settings/settings-firebase-password.component.ts
+index 528c16106..8377ea513 100644
+--- a/apps/web/src/app/settings/settings-firebase-password.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-password.component.ts
+@@ -90,8 +90,6 @@ export class SettingsFirebasePasswordComponent {
+     /** Refused here, nothing sent: the card says why. */
+     readonly refused = output<FirebasePasswordRefusal>();
+     readonly cancelled = output<void>();
+-    /** « Mot de passe oublié ? »: its own box takes this one's place. */
+-    readonly forgotten = output<void>();
+ 
+     readonly oldPassword = signal('');
+     readonly newPassword = signal('');
+diff --git a/apps/web/src/app/settings/test-stubs/firebase-backup-bridge.stub.ts b/apps/web/src/app/settings/test-stubs/firebase-backup-bridge.stub.ts
+index d536efc2d..bcbfb65d3 100644
+--- a/apps/web/src/app/settings/test-stubs/firebase-backup-bridge.stub.ts
++++ b/apps/web/src/app/settings/test-stubs/firebase-backup-bridge.stub.ts
+@@ -62,9 +62,6 @@ export function makeBridge(initial: FirebaseBackupStatus) {
+             Promise<FirebaseBackupAnswer>,
+             [FirebaseBackupPasswordChange]
+         >(() => answer(true, null, SIGNED_IN)),
+-        firebaseBackupForgotPassword: jest.fn(() =>
+-            answer(true, null, SIGNED_IN)
+-        ),
+         onFirebaseBackupStatus: jest.fn(
+             (callback: (next: FirebaseBackupStatus) => void) => {
+                 listeners.add(callback);
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 776a8de3d..9f6ed972a 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -347,7 +347,7 @@
+             "DATABASE_URL": "Database address (Realtime Database)",
+             "EMAIL": "E-mail",
+             "PASSWORD": "Password",
+-            "PASSWORD_WARNING": "This password also encrypts your accounts: keep it safe. If you forget it, only a PC still connected to your backup can set a new one.",
++            "PASSWORD_WARNING": "This password also encrypts your accounts: if you lose it, they can no longer be read from Firebase. Keep it safe.",
+             "SIGN_IN": "Sign in",
+             "CREATE_ACCOUNT": "Create the account",
+             "SIGNED_IN_AS": "Signed in: {{email}}",
+@@ -409,19 +409,6 @@
+             "NEW_PASSWORD_AGAIN": "Type the new one again",
+             "CHANGE_PASSWORD_CONFIRM": "Change",
+             "PASSWORD_CHANGED": "Password changed: everything is encrypted again.",
+-            "FORGOT_PASSWORD": "Forgot password?",
+-            "FORGOT_HELP": "This PC keeps your backup's key: it can encrypt everything again with a new password, without the old one. Don't sign out before the end.",
+-            "FORGOT_STEP_MAIL": "1. Get Firebase's e-mail at {{email}}, open its link and choose your new password.",
+-            "FORGOT_SEND": "Get the e-mail",
+-            "FORGOT_STEP_NEW": "2. Type that new password here: everything will be encrypted again with it. On your phone and your other PCs, type it only afterwards.",
+-            "FORGOT_CONFIRM": "Confirm",
+-            "FORGOT_MAIL_SENT": "E-mail sent: check your spam folder too.",
+-            "FORGOT_DONE": "New password confirmed: everything is encrypted again.",
+-            "ERROR_FORGOT_NO_KEY": "This PC does not have the right key of your backup: do it from the PC where it still works.",
+-            "ERROR_FORGOT_EMAIL": "Firebase does not know this backup's address: no e-mail sent.",
+-            "ERROR_FORGOT_NO_ANSWER": "Firebase does not answer: check your connection, then ask for the e-mail again.",
+-            "ERROR_FORGOT_NOT_YET": "Firebase refuses this password: choose it first with the e-mail's link, then type the same one here.",
+-            "ERROR_PASSWORD_CUT": "It was cut midway: type the same password again to finish.",
+             "ERROR_SAME_PASSWORD": "The new password is the same as the current one.",
+             "ERROR_PASSWORD_MISMATCH": "The two new passwords are not the same.",
+             "ERROR_PASSWORD_HALF": "The change stopped midway: do “Change password” again with the same two passwords to finish it.",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index f23ec821a..795ff2236 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -347,7 +347,7 @@
+             "DATABASE_URL": "Adresse de la base (Realtime Database)",
+             "EMAIL": "E-mail",
+             "PASSWORD": "Mot de passe",
+-            "PASSWORD_WARNING": "Ce mot de passe chiffre aussi tes comptes : garde-le bien. Si tu l'oublies, seul un PC encore branché à ta sauvegarde peut en mettre un nouveau.",
++            "PASSWORD_WARNING": "Ce mot de passe chiffre aussi tes comptes : si tu le perds, ils restent illisibles dans Firebase. Garde-le bien.",
+             "SIGN_IN": "Se connecter",
+             "CREATE_ACCOUNT": "Créer le compte",
+             "SIGNED_IN_AS": "Connecté : {{email}}",
+@@ -409,19 +409,6 @@
+             "NEW_PASSWORD_AGAIN": "Retape le nouveau",
+             "CHANGE_PASSWORD_CONFIRM": "Changer",
+             "PASSWORD_CHANGED": "Mot de passe changé : tout est rechiffré.",
+-            "FORGOT_PASSWORD": "Mot de passe oublié ?",
+-            "FORGOT_HELP": "Ce PC garde la clé de ta sauvegarde : il peut tout rechiffrer avec un nouveau mot de passe, sans l'ancien. Ne te déconnecte pas avant la fin.",
+-            "FORGOT_STEP_MAIL": "1. Reçois l'e-mail de Firebase à {{email}}, ouvre son lien et choisis ton nouveau mot de passe.",
+-            "FORGOT_SEND": "Recevoir l'e-mail",
+-            "FORGOT_STEP_NEW": "2. Tape ici ce nouveau mot de passe : tout sera rechiffré avec lui. Sur ton téléphone et tes autres PC, tape-le seulement après.",
+-            "FORGOT_CONFIRM": "Valider",
+-            "FORGOT_MAIL_SENT": "E-mail envoyé : regarde aussi dans tes indésirables.",
+-            "FORGOT_DONE": "Nouveau mot de passe validé : tout est rechiffré.",
+-            "ERROR_FORGOT_NO_KEY": "Ce PC n'a pas la bonne clé de ta sauvegarde : fais-le depuis le PC où elle marche encore.",
+-            "ERROR_FORGOT_EMAIL": "Firebase ne connaît pas l'adresse de cette sauvegarde : aucun e-mail envoyé.",
+-            "ERROR_FORGOT_NO_ANSWER": "Firebase ne répond pas : vérifie ta connexion, puis redemande l'e-mail.",
+-            "ERROR_FORGOT_NOT_YET": "Firebase refuse ce mot de passe : choisis-le d'abord avec le lien de l'e-mail, puis retape le même ici.",
+-            "ERROR_PASSWORD_CUT": "Ça s'est coupé en route : retape le même mot de passe pour finir.",
+             "ERROR_SAME_PASSWORD": "Le nouveau mot de passe est le même que l'actuel.",
+             "ERROR_PASSWORD_MISMATCH": "Les deux nouveaux mots de passe ne sont pas pareils.",
+             "ERROR_PASSWORD_HALF": "Le changement s'est arrêté en route : refais « Changer le mot de passe » avec les deux mêmes mots de passe pour le finir.",
+diff --git a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+index e8f73d563..2e9c5c09f 100644
+--- a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
++++ b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+@@ -159,21 +159,6 @@ export class FirebaseRestClient {
+         return this.passwordSession('update', fields, session.email);
+     }
+ 
+-    /**
+-     * « Mot de passe oublié ? »: Firebase e-mails the link to its own page, in
+-     * French, where a new password is chosen; that revokes every refresh token
+-     * of the account. `wrong-credentials`: no account at this address — said
+-     * only without Google's protection against guessed addresses (on for the
+-     * newer projects), which answers an unknown one as a known one.
+-     */
+-    async sendPasswordReset(email: string): Promise<void> {
+-        await this.accountsCall(
+-            'sendOobCode',
+-            { requestType: 'PASSWORD_RESET', email },
+-            { 'x-firebase-locale': 'fr' }
+-        );
+-    }
+-
+     /** A new id token for the same user; `signed-out` when refused. */
+     async refresh(session: FirebaseSession): Promise<FirebaseSession> {
+         const url = `${serviceUrl(
+@@ -281,11 +266,16 @@ export class FirebaseRestClient {
+         fields: Readonly<Record<string, string>>,
+         email: string
+     ): Promise<FirebaseSession> {
++        const url = `${serviceUrl(
++            this.config.identityUrl ?? DEFAULT_IDENTITY_URL
++        )}/accounts:${action}?key=${this.apiKey()}`;
+         const asked = this.now();
+-        const reply = await this.accountsCall(action, {
+-            ...fields,
+-            returnSecureToken: true,
++        const reply = await this.exchange(url, {
++            method: 'POST',
++            headers: { 'content-type': 'application/json' },
++            body: JSON.stringify({ ...fields, returnSecureToken: true }),
+         });
++        if (!isOk(reply.status)) throw authError(reply, false);
+         const body = asRecord(parseJson(reply.text));
+         const uid = nonEmpty(body['localId']);
+         const idToken = nonEmpty(body['idToken']);
+@@ -307,24 +297,6 @@ export class FirebaseRestClient {
+         };
+     }
+ 
+-    /** One Identity Toolkit call; its refusal, thrown. */
+-    private async accountsCall(
+-        action: string,
+-        body: Readonly<Record<string, unknown>>,
+-        headers: Readonly<Record<string, string>> = {}
+-    ): Promise<Exchange> {
+-        const url = `${serviceUrl(
+-            this.config.identityUrl ?? DEFAULT_IDENTITY_URL
+-        )}/accounts:${action}?key=${this.apiKey()}`;
+-        const reply = await this.exchange(url, {
+-            method: 'POST',
+-            headers: { 'content-type': 'application/json', ...headers },
+-            body: JSON.stringify(body),
+-        });
+-        if (!isOk(reply.status)) throw authError(reply, false);
+-        return reply;
+-    }
+-
+     /**
+      * One database call. A token the database calls expired is renewed once
+      * and the call tried once more — the renewal `fresh` made counts as that
+@@ -432,10 +404,7 @@ function authErrorCode(
+     const keyRefused = /API key not valid|API_KEY_INVALID/.test(message);
+     if (keyRefused || NOT_CONFIGURED.includes(word)) return 'not-configured';
+     if (SIGN_IN_DISABLED.includes(word)) return 'sign-in-disabled';
+-    if (
+-        /^(TOO_MANY_ATTEMPTS_TRY_LATER|RESET_PASSWORD_EXCEED_LIMIT)$/.test(word)
+-    )
+-        return 'too-many-attempts';
++    if (word === 'TOO_MANY_ATTEMPTS_TRY_LATER') return 'too-many-attempts';
+     if (word === 'EMAIL_EXISTS') return 'email-exists';
+     if (/^(WEAK_PASSWORD|PASSWORD_DOES_NOT_MEET_REQUIREMENTS)$/.test(word))
+         return 'weak-password';
+diff --git a/libs/shared/interfaces/src/lib/firebase-backup-password.interface.ts b/libs/shared/interfaces/src/lib/firebase-backup-password.interface.ts
+index 471831cc5..4a13fa6f0 100644
+--- a/libs/shared/interfaces/src/lib/firebase-backup-password.interface.ts
++++ b/libs/shared/interfaces/src/lib/firebase-backup-password.interface.ts
+@@ -15,10 +15,4 @@ export interface FirebaseBackupPasswordBridge {
+     firebaseBackupChangePassword?: (
+         input: FirebaseBackupPasswordChange
+     ) => Promise<FirebaseBackupAnswer>;
+-    /**
+-     * « Mot de passe oublié ? »: Firebase's e-mail, to the address of this
+-     * PC's backup. The password chosen there then goes through
+-     * `firebaseBackupConnect`.
+-     */
+-    firebaseBackupForgotPassword?: () => Promise<FirebaseBackupAnswer>;
+ }
+diff --git a/libs/shared/interfaces/src/lib/ipc-commands.ts b/libs/shared/interfaces/src/lib/ipc-commands.ts
+index 22c9469db..d6f1d0030 100644
+--- a/libs/shared/interfaces/src/lib/ipc-commands.ts
++++ b/libs/shared/interfaces/src/lib/ipc-commands.ts
+@@ -152,10 +152,6 @@ export const FIREBASE_BACKUP_CANCEL_SEND = 'FIREBASE_BACKUP:CANCEL_SEND';
+ // again with the new one.
+ export const FIREBASE_BACKUP_CHANGE_PASSWORD =
+     'FIREBASE_BACKUP:CHANGE_PASSWORD';
+-// « Mot de passe oublié ? »: Firebase's e-mail; the new password then goes
+-// through FIREBASE_BACKUP_CONNECT.
+-export const FIREBASE_BACKUP_FORGOT_PASSWORD =
+-    'FIREBASE_BACKUP:FORGOT_PASSWORD';
+ // 3R-SAUVEGARDE-FICHIER-FIREBASE (C384 b): the connection the backup file
+ // carries, given to the export and taken back by « Reprends ta sauvegarde ».
+ export const FIREBASE_BACKUP_EXPORT_CONNECTION =

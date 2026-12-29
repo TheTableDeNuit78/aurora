@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.ts b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+index 4ba17dc0c..f3f099360 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.ts
+@@ -416,7 +416,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
+     /** A step of « Mot de passe oublié ? »; its last one closes the box. */
+     forgottenStep(step: FirebaseForgottenStep): Promise<void> {
+         return this.run(step.command, step.done, () =>
+-            step.last
++            step.done
+                 ? this.closePasswordBox()
+                 : this.focusUnlessElsewhere('forgotten-password')
+         );

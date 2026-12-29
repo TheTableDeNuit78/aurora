@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-backup.component.html b/apps/web/src/app/settings/settings-firebase-backup.component.html
+index 7ec69aab4..eadfa69e4 100644
+--- a/apps/web/src/app/settings/settings-firebase-backup.component.html
++++ b/apps/web/src/app/settings/settings-firebase-backup.component.html
+@@ -365,7 +365,7 @@
+                         </button>
+                         <!-- Only where the backup is set: without its key,
+                              a new password would open nothing. -->
+-                        @if (canChangePassword()) {
++                        @if (true) {
+                             <button
+                                 mat-button
+                                 type="button"
