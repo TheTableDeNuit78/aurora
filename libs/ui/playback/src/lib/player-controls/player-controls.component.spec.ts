@@ -1,16 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import {
-    afterEveryRender,
-    Injector,
-    WritableSignal,
-    signal,
-} from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DEFAULT_PLAYER_CAPABILITIES } from './player-controls-defaults';
 import { createEmptyControlsState } from './player-controls-defaults';
-import type { PictureBarsAnswer } from './picture-bars';
 import { PlayerControlsComponent } from './player-controls.component';
 import type {
     PlayerControlsCapabilities,
@@ -298,85 +290,6 @@ describe('PlayerControlsComponent', () => {
             );
             expect(fake.commands.setAspectRatio).toHaveBeenLastCalledWith('no');
         });
-
-        // Idea 3 (Hugo, 22 Dec 2026 at 17:40): the bars this film has.
-        it.each([
-            [
-                'the bars measured',
-                { aspectRatio: 'no', pictureRatio: 16 / 9 },
-                { height: 0.0556, width: 0 },
-                [['zoom:5.56:0.00']],
-                'Enlarged',
-            ],
-            [
-                'the widest film’s when it does not tell',
-                { aspectRatio: 'no', pictureRatio: 16 / 9 },
-                null,
-                [['zoom']],
-                'Enlarged',
-            ],
-            [
-                'nothing without bars, and says why',
-                { aspectRatio: 'no', pictureRatio: 16 / 9 },
-                { height: 0, width: 0 },
-                [['no']],
-                'No black bars',
-            ],
-            [
-                'nothing without bars, back to the whole picture',
-                { aspectRatio: 'cover', pictureRatio: 4 / 3 },
-                { height: 0, width: 0 },
-                [['no']],
-                'Whole',
-            ],
-            [
-                'nothing once another was chosen',
-                { aspectRatio: 'no', pictureRatio: 16 / 9 },
-                'keep',
-                [],
-                undefined,
-            ],
-        ] as const)(
-            'enlarged: it cuts %s',
-            async (_name, state, bars, drawn, said) => {
-                TestBed.inject(TranslateService).setTranslation(
-                    'en',
-                    {
-                        EMBEDDED_MPV: {
-                            PLAYER: {
-                                ASPECT_ENLARGED: 'Enlarged',
-                                ASPECT_NO_BARS: 'No black bars',
-                            },
-                        },
-                    },
-                    true
-                );
-                // The player fills a 16:9 screen.
-                Object.defineProperties(fixture.nativeElement, {
-                    clientWidth: { value: 1600 },
-                    clientHeight: { value: 900 },
-                });
-                let answer!: (bars: PictureBarsAnswer) => void;
-                const measured = new Promise<PictureBarsAnswer>(
-                    (resolve) => (answer = resolve)
-                );
-                fake.commands.measurePictureBars = jest.fn(() => measured);
-                setCapabilities({ aspectRatio: true });
-                setState(state);
-                fixture.detectChanges();
-
-                query(
-                    '[data-test-id="player-controls-picture-format"]'
-                )?.click();
-                expect(fake.commands.setAspectRatio).not.toHaveBeenCalled();
-                answer(bars);
-                await measured;
-                expect(fake.commands.setAspectRatio.mock.calls).toEqual(drawn);
-                expect(
-                    fixture.componentInstance.feedback.current()?.label
-                ).toBe(said);
-            }
-        );
 
         it('has no sound button on a phone, whose own keys set the volume', () => {
             Object.defineProperty(window, 'matchMedia', {
@@ -1084,67 +997,6 @@ describe('PlayerControlsComponent', () => {
 
             bar()?.dispatchEvent(new MouseEvent('pointerleave'));
             expect(fixture.componentInstance.chrome.hovered()).toBe(false);
-        });
-
-        // 5-LECTEUR-SOURIS-SANS-REVERIFIER-F7: heard in the template, each
-        // step of the mouse checked the player and all that holds it.
-        it('checks nothing while the mouse moves over the bar, until the controls come back', async () => {
-            setCapabilities({ volume: true });
-            setState({ status: 'playing' });
-            fixture.detectChanges();
-            await fixture.whenStable();
-            let checks = 0;
-            afterEveryRender(() => checks++, {
-                injector: TestBed.inject(Injector),
-            });
-            const settle = () =>
-                new Promise((resolve) => setTimeout(resolve, 30));
-            const moveOver = async (selector: string) => {
-                query(selector)?.dispatchEvent(
-                    new MouseEvent('pointermove', { bubbles: true })
-                );
-                await settle();
-            };
-            bar()?.dispatchEvent(new MouseEvent('pointerenter'));
-            query('.player-controls__volume')?.dispatchEvent(
-                new MouseEvent('pointerenter')
-            );
-            // The counter asks for a first check itself.
-            await settle();
-            checks = 0;
-
-            await moveOver('.player-controls__bar');
-            await moveOver('.player-controls__volume');
-            expect(checks).toBe(0);
-
-            const component = fixture.componentInstance;
-            component.menus.close('volume');
-            component.chrome.onPointerLeave();
-            component['visibility'].hide();
-            await settle();
-            expect(bar()?.classList).not.toContain(
-                'player-controls__bar--visible'
-            );
-            checks = 0;
-
-            await moveOver('.player-controls__bar');
-            expect(checks).toBeGreaterThan(0);
-            expect(component.chrome.hovered()).toBe(true);
-            expect(bar()?.classList).toContain('player-controls__bar--visible');
-
-            // The corner, the settings, the two cards and the time bar hear it
-            // the same way.
-            const templates = ['player-controls', 'player-timeline'].map(
-                (name) =>
-                    readFileSync(
-                        resolve(
-                            process.cwd(),
-                            `libs/ui/playback/src/lib/player-controls/${name}.component.html`
-                        ),
-                        'utf8'
-                    )
-            );
-            expect(templates.join()).not.toMatch(/\((pointer|mouse)move\)/);
         });
     });
 

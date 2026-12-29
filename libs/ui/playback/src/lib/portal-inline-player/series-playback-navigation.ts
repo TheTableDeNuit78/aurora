@@ -1,6 +1,4 @@
-import { isExtrasSeason } from '@iptvnator/portal/shared/util';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
-
 export interface SeriesEpisodeMetadata {
     label: string;
     seasonNumber: number;
@@ -21,8 +19,6 @@ export interface SeriesPlaybackEpisodeState<TEpisode> {
     episode: TEpisode;
     previous: TEpisode | null;
     next: TEpisode | null;
-    /** `next` is of a later season than the one that should follow. */
-    seasonMissing?: boolean;
 }
 
 export interface SeriesPlaybackEpisodeLike {
@@ -40,63 +36,6 @@ export interface ResolveSeriesPlaybackEpisodeStateOptions<
     currentEpisodeId: string | number | null | undefined;
     fallbackSeasonNumber?: number;
     fallbackEpisodeNumber?: number;
-}
-
-/**
- * The seasons in playback order: numbered ones first, by their number (object
- * key order is not reliable for numeric strings mixed with names), then the
- * named ones, as the provider lists them.
- */
-export function seasonsInPlaybackOrder<TEpisode>(
-    episodesBySeason: Record<string, readonly TEpisode[]>
-): [seasonKey: string, episodes: readonly TEpisode[]][] {
-    // Array.sort is stable: two named seasons keep their order.
-    return Object.entries(episodesBySeason).sort(([a], [b]) => {
-        const [aNumeric, bNumeric] = [a, b].map((key) =>
-            Number.isFinite(Number(key))
-        );
-        if (aNumeric && bNumeric) {
-            return Number(a) - Number(b);
-        }
-        return Number(bNumeric) - Number(aNumeric);
-    });
-}
-
-/**
- * The episodes before and after one. A season's last episode goes on to the
- * first one of the next season that has any, and back (idea 27). Extras
- * (season 0) stand apart: they neither follow a season nor lead to one. When
- * the provider lacks the season in between (1, then 3), `seasonMissing`: Next
- * goes there, nothing starts it by itself.
- */
-export function episodesAround<TEpisode extends SeriesPlaybackEpisodeLike>(
-    episodesBySeason: Record<string, readonly TEpisode[]>,
-    seasonKey: string,
-    episodeIndex: number
-): Pick<
-    SeriesPlaybackEpisodeState<TEpisode>,
-    'previous' | 'next' | 'seasonMissing'
-> {
-    const episodes = episodesBySeason[seasonKey] ?? [];
-    let previous = episodes[episodeIndex - 1] ?? null;
-    const next = episodes[episodeIndex + 1] ?? null;
-    if ((previous && next) || isExtrasSeason(seasonKey, episodes)) {
-        return { previous, next };
-    }
-    const seasons = seasonsInPlaybackOrder(episodesBySeason).filter(
-        ([key, list]) => list.length > 0 && !isExtrasSeason(key, list)
-    );
-    const index = seasons.findIndex(([key]) => key === seasonKey);
-    const before = seasons[index - 1]?.[1];
-    previous ??= before?.[before.length - 1] ?? null;
-    if (next) return { previous, next };
-    const after = seasons[index + 1];
-    return {
-        previous,
-        next: after?.[1][0] ?? null,
-        // A season with a name has no number to compare: it follows.
-        seasonMissing: Number(after?.[0]) - Number(seasonKey) > 1,
-    };
 }
 
 export function formatSeriesEpisodeLabel(
@@ -170,7 +109,8 @@ export function resolveSeriesPlaybackEpisodeState<
             seasonNumber,
             episodeNumber,
             episode,
-            ...episodesAround(episodesBySeason, seasonKey, episodeIndex),
+            previous: episodes[episodeIndex - 1] ?? null,
+            next: episodes[episodeIndex + 1] ?? null,
         };
     }
 
@@ -209,7 +149,7 @@ export function getSeriesPlaybackNavigation(
     return {
         canPrevious: Boolean(state.previous),
         canNext: Boolean(state.next),
-        autoplayEnabled: autoplayEnabled && !state.seasonMissing,
+        autoplayEnabled,
     };
 }
 

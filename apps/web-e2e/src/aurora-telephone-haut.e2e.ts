@@ -129,15 +129,6 @@ test.describe('@telephone le haut des écrans, téléphone tenu debout', () => {
             expect(
                 await grille.evaluate((g) => g.scrollHeight - g.clientHeight)
             ).toBeGreaterThanOrEqual(100);
-            // La page entre en montant de 6 px (220 ms, `live-page-fade-up`) :
-            // lue pendant, sa place donnait 102 px pour 100.
-            await expect
-                .poll(() =>
-                    page
-                        .locator('app-live-stream-layout')
-                        .evaluate((direct) => direct.getAnimations().length)
-                )
-                .toBe(0);
             const avant = await boite(haut);
             await grille.evaluate((g) => g.scrollTo({ top: 100 }));
             await expect

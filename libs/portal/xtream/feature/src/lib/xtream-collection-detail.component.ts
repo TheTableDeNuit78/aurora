@@ -11,8 +11,6 @@ import {
     untracked,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { Store } from '@ngrx/store';
-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { PortalDetailShellComponent } from '@iptvnator/ui/components';
 import {
     SeriesResumeTarget,
@@ -23,7 +21,7 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { PlaylistsService } from '@iptvnator/services';
-import { Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { Playlist } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, of } from 'rxjs';
 import { SerialDetailsComponent } from './serial-details/serial-details.component';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details/serial-details-resume-target.token';
@@ -42,21 +40,10 @@ interface XtreamCollectionStateSnapshot {
     detailsErrorCode: string | null;
 }
 
-function canConnect<T extends PlaylistMeta>(
-    playlist: T | null | undefined
-): playlist is T {
-    return !!(playlist?.serverUrl && playlist.username && playlist.password);
-}
-
 /**
  * A film or series of Favourites or Recent, shown here with its account's own
  * sheet. C152 c (Hugo, 27 Nov 2026 at 02:12): it no longer hands « ⋯ » an
  * « Open in <account> » row — that row led to this same sheet in its account.
- *
- * 5-HISTORIQUE-FAVORIS-FICHE-GRISE-F3: the sheet is built at once with the
- * account the app holds in memory. It waited for that account's row in the
- * database, grey 40 to 50 ms, even for a sheet its hover had made ready. The
- * row is still read: another connection there builds the sheet anew.
  */
 @Component({
     selector: 'app-xtream-collection-detail',
@@ -95,17 +82,13 @@ export class XtreamCollectionDetailComponent {
     private readonly parentInjector = inject(Injector);
     private readonly playlistsService = inject(PlaylistsService);
     private readonly xtreamStore = inject(XtreamStore);
-    private readonly accounts = inject(Store, {
-        optional: true,
-    })?.selectSignal(selectAllPlaylistsMeta);
 
     private readonly originalState = this.captureStoreState();
     readonly detailComponent = signal<Type<unknown> | null>(null);
     readonly detailInjector = signal<Injector | null>(null);
 
     private initRequestId = 0;
-    /** The title on screen, and the connection its sheet was built with. */
-    private shown: { title: string; connection: string } | null = null;
+    private preparedIdentity: string | null = null;
 
     constructor() {
         effect(() => {
@@ -127,57 +110,40 @@ export class XtreamCollectionDetailComponent {
     ): Promise<void> {
         const requestId = ++this.initRequestId;
 
-        const xtreamId = item && this.resolveXtreamId(item);
-        if (!item || !xtreamId) {
-            this.clearDetail();
+        if (!item) {
+            this.preparedIdentity = null;
+            this.detailComponent.set(null);
+            this.detailInjector.set(null);
             return;
         }
 
-        const title = JSON.stringify([
-            item.playlistId,
-            item.contentType,
-            xtreamId,
-            item.xtreamIdentity?.tmdbId,
-            item.xtreamIdentity?.releaseYear,
-        ]);
-        // Only for a title not on screen yet: its row may have named a newer
-        // connection than the memory's, and a refreshed list must not undo it.
-        if (this.shown?.title !== title) {
-            const known = this.accounts?.().find(
-                (account) => account._id === item.playlistId
-            );
-            if (canConnect(known)) {
-                this.showDetail(item, xtreamId, title, known);
-            }
+        const xtreamId = this.resolveXtreamId(item);
+        if (!xtreamId) {
+            this.preparedIdentity = null;
+            this.detailComponent.set(null);
+            this.detailInjector.set(null);
+            return;
         }
 
         const playlist = await this.loadPlaylist(item.playlistId);
         if (requestId !== this.initRequestId) {
             return;
         }
-        // Nothing read: the sheet on screen keeps the account it has.
-        if (!playlist && this.shown?.title === title) return;
-        if (!canConnect(playlist)) {
-            this.clearDetail();
+
+        if (!playlist?.serverUrl || !playlist.username || !playlist.password) {
+            this.preparedIdentity = null;
+            this.detailComponent.set(null);
+            this.detailInjector.set(null);
             return;
         }
-        this.showDetail(item, xtreamId, title, playlist);
-    }
 
-    private clearDetail(): void {
-        this.shown = null;
-        this.detailComponent.set(null);
-        this.detailInjector.set(null);
-    }
-
-    private showDetail(
-        item: UnifiedCollectionItem,
-        xtreamId: string,
-        title: string,
-        playlist: PlaylistMeta
-    ): void {
         const xtreamPlaylist = this.toXtreamPlaylist(playlist);
-        const connection = JSON.stringify([
+        const identity = JSON.stringify([
+            xtreamPlaylist.id,
+            item.contentType,
+            xtreamId,
+            item.xtreamIdentity?.tmdbId,
+            item.xtreamIdentity?.releaseYear,
             xtreamPlaylist.serverUrl,
             xtreamPlaylist.username,
             xtreamPlaylist.password,
@@ -185,13 +151,8 @@ export class XtreamCollectionDetailComponent {
             xtreamPlaylist.referrer ?? '',
             xtreamPlaylist.origin ?? '',
         ]);
-        if (
-            this.shown?.title === title &&
-            this.shown.connection === connection
-        ) {
-            return;
-        }
-        this.shown = { title, connection };
+        if (identity === this.preparedIdentity && this.detailInjector()) return;
+        this.preparedIdentity = identity;
         this.xtreamStore.setPlaylistId(xtreamPlaylist.id);
         this.xtreamStore.setCurrentPlaylist(xtreamPlaylist);
         this.xtreamStore.setSelectedContentType(
@@ -288,7 +249,7 @@ export class XtreamCollectionDetailComponent {
         }
     }
 
-    private toXtreamPlaylist(playlist: PlaylistMeta): XtreamPlaylistData {
+    private toXtreamPlaylist(playlist: Playlist): XtreamPlaylistData {
         return {
             id: playlist._id,
             name: playlist.title || '',

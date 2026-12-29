@@ -108,7 +108,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
         expect(lines('phone-space')).toEqual([]);
         expect(find('phone-clear-images')).not.toBeNull();
         expect(lines('phone-log')).toHaveLength(3);
-        expect(find('phone-page-before')).toBeNull();
         expect(find('phone-players')).toBeNull();
         expect(words(host)).toContain('Aucun autre lecteur installé.');
     });
@@ -141,14 +140,9 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
     it('hands the report and the erasing over, and counts again once the images are gone', () => {
         jest.useFakeTimers();
-        say('appState', { ...STATE, pageBefore: true });
+        say('appState', STATE);
         told.length = 0;
 
-        expect(words(find('phone-page-before'))).toMatch(
-            /^Revenir à la version d’avant .*la prochaine mise à jour/
-        );
-        find('phone-page-before')?.click();
-        expect(told.splice(0)).toEqual([['pageBefore']]);
         find('phone-share-report')?.click();
         find('phone-clear-data')?.click();
         find('phone-clear-images')?.click();

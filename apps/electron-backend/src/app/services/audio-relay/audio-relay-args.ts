@@ -29,19 +29,9 @@
  * 1.2 s after jumps to 13 and 31 s: 14.1 and 31.9, against 14 and 32;
  * `notes/mesures-hooks/sonde-son`). So the element's 0 is always N, and the
  * player adds N to its clock.
- *
- * 5-REPRISE-RELAYEE-IMAGE-CLE-F3 (C658 B): exact, that jump waits for all that
- * lies between the keyframe and N — downloaded, its sound thrown away. A
- * resume and a long jump start on the keyframe instead (`fromKeyframe`): the
- * sound is kept from there, and the first byte leaves ffmpeg after 453 ms, not
- * 1434 (23 Dec 2026, a resume at 60 s, a keyframe every 4 s, the same line).
- * `audio-relay-kept.ts` then moves the element's 0 to that keyframe.
  */
 
-import {
-    type AudioRelaySubtitleTrack,
-    RELAY_START_UNKNOWN,
-} from '@iptvnator/shared/interfaces';
+import type { AudioRelaySubtitleTrack } from '@iptvnator/shared/interfaces';
 import { isInsecureTlsAllowed } from '../../util/secure-https';
 import { subtitleOutputArgs } from './audio-relay-subtitles';
 
@@ -52,9 +42,9 @@ export interface AudioRelaySource {
     readonly referer?: string | null;
     readonly origin?: string | null;
     /**
-     * C367 C: the PC's player saw its picture never decode — the MP4 relay,
-     * or a channel's, converts it ({@link CONVERTED_VIDEO_ARGS}). The TV's
-     * runs never read it.
+     * C367 C: the PC's player saw its picture never decode — the MP4
+     * relay converts it ({@link CONVERTED_VIDEO_ARGS}). The TV's runs never
+     * read it.
      */
     readonly convertVideo?: boolean;
     /**
@@ -75,40 +65,6 @@ export function normalizeRelayStart(seconds: unknown): number {
     const value = typeof seconds === 'number' ? seconds : Number(seconds);
     if (!Number.isFinite(value) || value <= 0) return 0;
     return Math.round(value * 1000) / 1000;
-}
-
-/**
- * ffmpeg aims 3/23 s before the second asked in a film with B-frames
- * (`seek_frame`, « dts_heuristic »). Without this margin, a resume on a
- * keyframe — where the last one started — went back to the one before, one
- * more at each opening (16 s → 12 s).
- */
-const KEYFRAME_SEEK_MARGIN_SECONDS = 0.131;
-
-/** The `-ss` that lands on the last keyframe at `start` or before. */
-export function keyframeSeek(start: number): number {
-    return normalizeRelayStart(start + KEYFRAME_SEEK_MARGIN_SECONDS);
-}
-
-/**
- * A `.ts` has no list of its keyframes: ffmpeg enters it next to the second
- * asked, between two of them. Exact, it throws next to nothing away there.
- */
-export function entersBetweenKeyframes(url: string): boolean {
-    return /^[^?#]*\.ts(?:[?#]|$)/i.test(url);
-}
-
-/**
- * A raw MPEG-TS, by its name or by the panel's script that gives a programme
- * again, unless asked for a list. It has no table: where the provider serves
- * ranges, ffmpeg reads its last seconds for its length, and gropes for a place.
- */
-export function isRawTs(url: string): boolean {
-    return (
-        entersBetweenKeyframes(url) ||
-        (/^[^?#]*\/timeshift\.php\?/i.test(url) &&
-            !/[?&]extension=m3u8(?:[&#]|$)/i.test(url))
-    );
 }
 
 /**
@@ -187,10 +143,6 @@ export const AUDIO_RELAY_FRAGMENT_MICROSECONDS = 250000;
  *   picture without blocks.
  * - `main`, `yuv420p`: never High 10 nor 4:2:2 from such a source, which
  *   Chromium does not decode. `-crf 20`: close to the source.
- * - A keyframe every 2 s of film, whatever its frame rate: x264 alone writes
- *   one every 250 frames, and a jump inside what the relay kept
- *   (`audio-relay-kept.ts`) decodes for nothing all that lies between the
- *   keyframe before it and its second.
  */
 const CONVERTED_VIDEO_ARGS: readonly string[] = [
     '-c:v',
@@ -207,8 +159,6 @@ const CONVERTED_VIDEO_ARGS: readonly string[] = [
     'yuv420p',
     '-crf',
     '20',
-    '-force_key_frames',
-    'expr:gte(t,n_forced*2)',
 ];
 
 /**
@@ -261,16 +211,13 @@ function soundMap(sounds: AudioRelaySounds): string {
  * `notes/fenetre-1-22dec/film-coupe/sonde-ffmpeg.txt`), it cut in turn the
  * parent of Hugo's who had just taken the account's place (#2628), and the
  * player never knew. The stream ends there; the player asks the account.
- *
- * `fromKeyframe`: nothing is thrown away between the keyframe and `start`.
  */
 function relayInputArgs(
     source: AudioRelaySource,
     start: number,
     sounds: AudioRelaySounds = false,
     video: 'copy' | 'rewrap' | 'convert' = 'copy',
-    endsWhenCut = false,
-    fromKeyframe = false
+    endsWhenCut = false
 ): string[] {
     const args = [
         '-hide_banner',
@@ -295,10 +242,7 @@ function relayInputArgs(
 
     // Before `-i`: ffmpeg asks the server for that byte range instead of
     // reading the film up to it.
-    if (start > 0) {
-        if (fromKeyframe) args.push('-noaccurate_seek');
-        args.push('-ss', String(start));
-    }
+    if (start > 0) args.push('-ss', String(start));
 
     args.push(
         '-i',
@@ -337,36 +281,23 @@ function relayInputArgs(
  * `source.rewrapVideo` (3R-DBZ-NAL-3-OCTETS): copied, re-wrapped.
  * `endsWhenCut`: see {@link relayInputArgs}; the player's own runs, on an
  * account (`AudioRelayServerDeps.endsWhenCut`).
- * `fromKeyframe`: from the last keyframe at `startSeconds` or before, its
- * picture track named to say which (`relay-start-name`).
  */
 export function buildAudioRelayArgs(
     source: AudioRelaySource,
     startSeconds = 0,
     sounds: AudioRelaySounds = false,
     subtitleTracks: readonly AudioRelaySubtitleTrack[] = [],
-    endsWhenCut = false,
-    fromKeyframe = false
+    endsWhenCut = false
 ): string[] {
-    const asked = normalizeRelayStart(startSeconds);
-    const near = fromKeyframe && asked > 0;
-    const start = near ? keyframeSeek(asked) : asked;
+    const start = normalizeRelayStart(startSeconds);
     const video =
         source.convertVideo === true
             ? 'convert'
             : source.rewrapVideo === true
               ? 'rewrap'
               : 'copy';
-    // DEFAUT-REPLAY-SON-AC3-F7: a raw `.ts` read straight on, once. ffmpeg would
-    // ask for its last seconds first, which a play from 0 does without: an
-    // account of one place may be refused them, and the film with them.
-    const straightOn = endsWhenCut && start === 0 && isRawTs(source.url);
     return [
-        ...(straightOn ? ['-seekable', '0'] : []),
-        ...relayInputArgs(source, start, sounds, video, endsWhenCut, near),
-        ...(near
-            ? ['-metadata:s:v:0', `handler_name=${RELAY_START_UNKNOWN}`]
-            : []),
+        ...relayInputArgs(source, start, sounds, video, endsWhenCut),
         // A fragment at each keyframe AND at least every 0.25 s of film.
         '-frag_duration',
         String(AUDIO_RELAY_FRAGMENT_MICROSECONDS),
@@ -376,36 +307,6 @@ export function buildAudioRelayArgs(
         'mp4',
         'pipe:1',
         ...subtitleOutputArgs(subtitleTracks, start),
-    ];
-}
-
-/**
- * DEFAUT-CHAINE-SON-AC3-F7: a channel from now on, as MPEG-TS for mpegts.js,
- * its picture copied, its first sound in AAC. Its tracks known after 1 s of
- * it at most, not 5: the picture waits for that. Cut, it ends
- * (`endsWhenCut`): the page asks for the place before it opens it again.
- *
- * DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: `source.convertVideo`, a channel in
- * MPEG-2, which no engine of the page reads: its picture converted as a
- * film's. Broadcasts of that age are often interlaced: those frames alone are
- * made whole again (`yadif`), or all that moves would show a comb.
- */
-export function buildAudioRelayLiveArgs(source: AudioRelaySource): string[] {
-    const converted = source.convertVideo === true;
-    return [
-        '-analyzeduration',
-        '1000000',
-        ...relayInputArgs(
-            source,
-            0,
-            false,
-            converted ? 'convert' : 'copy',
-            true
-        ),
-        ...(converted ? ['-vf', 'yadif=deint=interlaced'] : []),
-        '-f',
-        'mpegts',
-        'pipe:1',
     ];
 }
 

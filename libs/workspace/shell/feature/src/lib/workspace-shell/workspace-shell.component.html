@@ -5,13 +5,18 @@
 @let categoryPage = drawerOpen && catalogShowcase() && phone();
 
 <div
+    #workspaceShellRoot
     class="workspace-shell"
     [class.content-under-bar]="contentUnderBar()"
     [class.catalog-showcase]="catalogShowcase()"
     [class.catalog-showcase--fixed]="catalogShowcase() && catalogFixedLead()"
-    [class.catalog-showcase--noticed]="catalogNoticed()"
     [class.sheet-under-bar]="sheetUnderBar()"
-    [style.--catalog-column-width]="catalogColumnWidth()"
+    [style.--catalog-lead-height]="
+        catalogShowcase() ? catalogLeadHeight() : null
+    "
+    [style.--catalog-column-width]="
+        catalogShowcase() ? catalogColumnWidth() : null
+    "
     appPlaylistDropZone
     #dropZone="playlistDropZone"
 >
@@ -48,7 +53,6 @@
         [overShowcase]="barOverShowcase()"
         [tabs]="bar.tabs()"
         [activeTab]="bar.activeTab()"
-        [openingTab]="bar.openingTab()"
         [moreLinks]="bar.moreLinks()"
         [downloadsCount]="facade.activeDownloadsCount()"
         [isSettingsRoute]="facade.isSettingsRoute()"
@@ -76,7 +80,6 @@
             [phoneSearchScreen]="bar.phoneSearchScreen()"
             [showContextDrawerToggle]="facade.hasContextPanelContent()"
             [isContextDrawerOpen]="drawerOpen"
-            [workRing]="facade.workRing()"
             (backRequested)="bar.runPhoneParentBack() || facade.goBack()"
             (contextDrawerToggleRequested)="contextDrawer.toggle()"
             (searchChanged)="facade.onSearchInput($event)"
@@ -84,7 +87,6 @@
             (searchPageRequested)="facade.onSearchEnter('')"
             (headerShortcutRequested)="facade.runHeaderShortcut()"
             (headerSidebarToggleRequested)="facade.toggleLiveSidebar()"
-            (workRingOpened)="facade.openLoadingScreen()"
         />
     </app-workspace-shell-rail>
 
@@ -123,12 +125,6 @@
                 [attr.inert]="facade.showContextPanel() ? null : ''"
                 [class.drawer-open]="drawerOpen"
                 [class.category-page]="catalogShowcase() && phone()"
-                [style.--catalog-lead-height]="
-                    catalogShowcase() ? catalogLeadHeight() : null
-                "
-                [style.--catalog-notice-height]="
-                    catalogNoticed() ? catalogNoticeHeight() : null
-                "
                 [cdkTrapFocus]="drawerOpen"
                 [cdkTrapFocusAutoCapture]="drawerOpen"
                 [attr.role]="drawerOpen ? 'dialog' : null"
@@ -152,7 +148,7 @@
         <div class="workspace-content-frame">
             <!-- No network at all (4-29): a row of its own above the
                  scroller, so full-height pages keep their height. -->
-            <app-workspace-shell-offline-banner #outageBanner />
+            <app-workspace-shell-offline-banner />
             <!-- tabindex="-1": programmatic focus target for the drawer-close
                  fallback when the toggle is gone (navigated to a route without
                  a context panel); not in the Tab order. -->
@@ -186,7 +182,6 @@
             [attr.inert]="drawerOpen && !categoryPage ? '' : null"
             [tabs]="bar.tabs()"
             [activeTab]="bar.activeTab()"
-            [openingTab]="bar.openingTab()"
             (tabSelected)="contextDrawer.close(); bar.open($event)"
         />
     }

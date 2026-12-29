@@ -5,8 +5,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.Configuration;
-import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -18,9 +16,7 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -49,8 +45,6 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
     private static final String TITLE = "title";
     private static final long EVERY_MS = 1000;
     private static final long JUMP_MS = 30_000;
-    /** Under the buttons, over the picture: they are read on a white one too. */
-    private static final int VEIL = 0xCC000000;
 
     /** What each title gave since the app opened, for « Copier le relevé ». */
     private static final List<String> done = new ArrayList<>();
@@ -58,10 +52,6 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
     private final Handler clock = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::tick;
     private SurfaceView picture;
-    private View frame;
-    private View buttons;
-    /** The picture alone on the whole screen: arrange(). */
-    private boolean alone;
     private TextView state;
     private TextView details;
     private Button pause;
@@ -86,20 +76,13 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
         // Android draws the app under its bars and the camera hole.
         findViewById(R.id.decodertest_root).setOnApplyWindowInsetsListener((view, insets) -> {
             Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            // As much on both sides: out of the camera hole, the picture stays in the middle.
-            int side = Math.max(bars.left, bars.right);
-            view.setPadding(side, bars.top, side, bars.bottom);
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return WindowInsets.CONSUMED;
         });
         picture = findViewById(R.id.decodertest_picture);
-        frame = findViewById(R.id.decodertest_frame);
-        buttons = findViewById(R.id.decodertest_buttons);
-        // The phone turned: the film says nothing, only its frame has another size. After this layout, not inside it.
-        frame.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) view.post(this::fitPicture);
-        });
-        frame.setOnClickListener(view -> {
-            if (alone) buttons.setVisibility(buttons.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+        // The phone turned: the film says nothing, only its frame is wider. After this layout, not inside it.
+        ((View) picture.getParent()).addOnLayoutChangeListener((frame, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) frame.post(this::fitPicture);
         });
         state = findViewById(R.id.decodertest_state);
         details = findViewById(R.id.decodertest_details);
@@ -110,8 +93,8 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
         otherSound = findViewById(R.id.decodertest_other_sound);
         // Media3's own: after the end it starts again, after an error it tries again.
         pause.setOnClickListener(view -> Util.handlePlayPauseButtonAction(player));
-        back.setOnClickListener(view -> jump(-JUMP_MS));
-        forward.setOnClickListener(view -> jump(JUMP_MS));
+        back.setOnClickListener(view -> player.seekTo(Math.max(0, player.getCurrentPosition() - JUMP_MS)));
+        forward.setOnClickListener(view -> player.seekTo(player.getCurrentPosition() + JUMP_MS));
         otherSound.setOnClickListener(view -> takeNextSound());
         findViewById(R.id.decodertest_read_copied).setOnClickListener(view -> readCopied());
         findViewById(R.id.decodertest_copy).setOnClickListener(view -> copy());
@@ -123,12 +106,6 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         load(intent);
-    }
-
-    @Override
-    public void onConfigurationChanged(Configuration configuration) {
-        super.onConfigurationChanged(configuration);
-        arrange();
     }
 
     /** Another title, the screen already in front: onStart does not come again. */
@@ -172,7 +149,6 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
 
     private void play() {
         if (player != null) return;
-        arrange(); // no picture yet
         Uri uri = getIntent().getData();
         findViewById(R.id.decodertest_player).setVisibility(uri == null ? View.GONE : View.VISIBLE);
         if (uri == null) {
@@ -199,11 +175,8 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
         String gave = title() + "\n" + trial.state(player) + "\n" + trial.details(player);
         done.removeIf(line -> line.startsWith(title() + "\n"));
         done.add(gave);
-        // No longer ours before it goes: a decoder that takes over 500 ms to close is an error Media3 says inside
-        // release(). onEvents would start the clock again, and the app would stop at its next tick (3.46).
-        ExoPlayer leaving = player;
+        player.release();
         player = null;
-        leaving.release();
         picture.setKeepScreenOn(false);
     }
 
@@ -222,38 +195,7 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
         picture.setKeepScreenOn(player.isPlaying());
         for (View jump : jumps) jump.setVisibility(player.isCurrentMediaItemSeekable() ? View.VISIBLE : View.GONE);
         otherSound.setVisibility(sounds().size() > 1 ? View.VISIBLE : View.GONE);
-        arrange();
         tick();
-    }
-
-    /**
-     * Lying, the picture alone on the whole screen; touched, it shows its buttons, or hides them. Not before there is
-     * a picture, nor after an error: the text says why.
-     */
-    private void arrange() {
-        boolean lying = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        boolean now = lying && player != null && player.getPlayerError() == null && player.getVideoSize().width > 0;
-        if (now == alone) return;
-        alone = now;
-        int others = alone ? View.GONE : View.VISIBLE;
-        buttons.setVisibility(others);
-        findViewById(R.id.decodertest_name).setVisibility(others);
-        findViewById(R.id.decodertest_text).setVisibility(others);
-        findViewById(R.id.decodertest_root).setBackgroundColor(alone ? Color.BLACK : Color.TRANSPARENT);
-        buttons.setBackgroundColor(alone ? VEIL : Color.TRANSPARENT);
-        findViewById(R.id.decodertest_player).getLayoutParams().height =
-            alone ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
-        LinearLayout.LayoutParams over = (LinearLayout.LayoutParams) buttons.getLayoutParams();
-        over.topMargin = alone ? -getResources().getDimensionPixelSize(R.dimen.decodertest_buttons) : 0;
-        LinearLayout.LayoutParams room = (LinearLayout.LayoutParams) frame.getLayoutParams();
-        room.height = alone ? 0 : getResources().getDimensionPixelSize(R.dimen.decodertest_frame);
-        room.weight = alone ? 1 : 0;
-        frame.setLayoutParams(room); // asks for the new layout of all
-        WindowInsetsController bars = getWindow().getInsetsController();
-        if (bars == null) return;
-        bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        if (alone) bars.hide(WindowInsets.Type.systemBars());
-        else bars.show(WindowInsets.Type.systemBars());
     }
 
     @Override
@@ -265,6 +207,7 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
     private void fitPicture() {
         if (player == null) return;
         VideoSize size = player.getVideoSize();
+        View frame = (View) picture.getParent();
         if (size.width == 0 || size.height == 0 || frame.getWidth() == 0) return;
         float shape = size.width * size.pixelWidthHeightRatio / size.height;
         ViewGroup.LayoutParams box = picture.getLayoutParams();
@@ -283,13 +226,7 @@ public final class DecoderTestActivity extends Activity implements Player.Listen
         return out;
     }
 
-    /** A button may still be touched while the screen leaves, its player gone. */
-    private void jump(long ms) {
-        if (player != null) player.seekTo(Math.max(0, player.getCurrentPosition() + ms));
-    }
-
     private void takeNextSound() {
-        if (player == null) return;
         List<Tracks.Group> sounds = sounds();
         int next = 0;
         for (int i = 0; i < sounds.size(); i++) if (sounds.get(i).isSelected()) next = (i + 1) % sounds.size();

@@ -8,7 +8,6 @@
 //   @include grid.content-card;
 
 @use 'focus-ring';
-@use 'hover-at-rest' as at-rest;
 
 @mixin content-grid(
     $min-width: var(--cover-grid-min-width, 148px),
@@ -27,7 +26,7 @@
         transform 0.2s ease,
         box-shadow 0.2s ease;
 
-    &#{at-rest.hover('.content-card')} {
+    &:hover {
         transform: translateY(-3px);
         box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
     }
@@ -99,7 +98,7 @@
     height: 28px;
     padding: 0;
 
-    &#{at-rest.hover('.remove-button')} {
+    &:hover {
         background: rgba(0, 0, 0, 0.8);
     }
 

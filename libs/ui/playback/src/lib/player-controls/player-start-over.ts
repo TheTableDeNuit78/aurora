@@ -21,11 +21,6 @@ export interface PlayerStartOverHost {
     /** Plays it from its start. */
     readonly startOver: () => void;
     /**
-     * The button goes down on it: the click is told once it is released, and
-     * what it plays can be asked for before.
-     */
-    readonly startOverAhead?: (event: PointerEvent) => void;
-    /**
      * Whether the player plays such a replay — a programme that was on air
      * when it started. The corner then offers the broadcast back.
      */

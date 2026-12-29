@@ -13,12 +13,6 @@ import {
 } from './html-video-cut-watch';
 import { HtmlVideoElementSession } from './html-video-element-session';
 import { forgetReadSources } from './html-video-read-sources';
-import {
-    FILM_RESTED,
-    REST_AFTER_MS,
-    REST_CLOSING_MS,
-    type FilmRested,
-} from './html-video-rest';
 
 /**
  * 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1, on the phone (Hugo, 22 Dec 2026 at
@@ -182,7 +176,6 @@ describe('a film cut on the phone (3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1)', () => 
             [navigator, 'connection'],
             [navigator, 'onLine'],
             [window, 'electron'],
-            [document, 'pictureInPictureElement'],
         ] as const)
             Reflect.deleteProperty(target, name);
         jest.useRealTimers();
@@ -498,18 +491,6 @@ describe('a film cut on the phone (3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1)', () => 
         it.each<[string, (p: Asleep) => void]>([
             ['it read again', (p) => p.fire('play')],
             ['he jumped in it', (p) => p.fire('seeking')],
-            [
-                'he jumped in it, the end of the request before heard after',
-                (p) => {
-                    p.fire('seeking');
-                    requestEnded();
-                    jest.advanceTimersByTime(LONG);
-                },
-            ],
-            [
-                'Electron holds its request, on the PC',
-                () => setGlobal(window, 'electron', {}),
-            ],
             ['another film came', (p) => p.session.newPlayback()],
             [
                 'the audio relay reads it',
@@ -545,168 +526,8 @@ describe('a film cut on the phone (3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1)', () => 
         });
     });
 
-    it('leaves a cut on the PC to Electron, which holds the request', () => {
-        setGlobal(window, 'electron', {});
-        const p = player();
-        p.watched();
-        requestEnded();
-        decide();
-        expect(p.letGo()).toBe(false);
-    });
-
-    // IDEE-160 (« Une longue pause rend ta place », his choice of 22 Dec
-    // 2026). What the view does then: cut-restart.spec.ts.
-    describe('a film in a long pause on the PC', () => {
-        const drawImage = jest.fn();
-
-        beforeEach(() => {
-            setGlobal(window, 'electron', {});
-            // A computer says no network.
-            setGlobal(navigator, 'connection', undefined);
-            drawImage.mockClear();
-            jest.spyOn(
-                HTMLCanvasElement.prototype,
-                'getContext'
-            ).mockReturnValue({ drawImage } as never);
-        });
-        afterEach(() => jest.restoreAllMocks());
-
-        /** A film seen, then paused `ms` ago; a download waits for it. */
-        function paused(ms = 0, awaited = true) {
-            const p = player();
-            const stage = document.createElement('div');
-            stage.append(p.video);
-            setGlobal(p.video, 'videoWidth', 1920);
-            setGlobal(p.video, 'videoHeight', 800);
-            const rested: number[] = [];
-            stage.addEventListener(FILM_RESTED, (event) =>
-                rested.push((event as CustomEvent<FilmRested>).detail.closedAt)
-            );
-            p.watched();
-            p.session.placeAwaited(awaited);
-            p.state.paused = true;
-            p.fire('pause');
-            jest.advanceTimersByTime(ms);
-            return {
-                ...p,
-                rested,
-                /** Small, under a copy of its picture. */
-                small: () =>
-                    p.video.style.scale === '0.05' &&
-                    p.video.nextSibling instanceof HTMLCanvasElement,
-                /** Its size again, the copy gone two pictures later. */
-                asBefore: () => {
-                    expect(p.video.style.scale ?? '').toBe('');
-                    jest.advanceTimersByTime(40);
-                    expect(stage.childElementCount).toBe(1);
-                },
-            };
-        }
-
-        it('gives its place back after fifteen minutes, its picture untouched', () => {
-            const p = paused(REST_AFTER_MS - 1);
-            expect(p.small()).toBe(false);
-            jest.advanceTimersByTime(1);
-            expect(p.small()).toBe(true);
-            expect(drawImage).toHaveBeenCalledWith(p.video, 0, 0);
-            expect(p.rested).toEqual([]);
-
-            jest.advanceTimersByTime(4_000);
-            requestEnded();
-            expect(p.rested).toEqual([expect.closeTo(Date.now() - 1, 1)]);
-            p.asBefore();
-            expect(p.letGo()).toBe(false);
-
-            // Said once.
-            requestEnded();
-            jest.advanceTimersByTime(REST_AFTER_MS);
-            expect(p.rested).toHaveLength(1);
-            expect(p.small()).toBe(false);
-        });
-
-        it('that had closed by itself is said when a download waits, nothing touched', () => {
-            const p = paused(20_000, false);
-            requestEnded();
-            const closedAt = Date.now() - 1;
-            jest.advanceTimersByTime(REST_AFTER_MS);
-            expect(p.rested).toEqual([]);
-            p.session.placeAwaited(true);
-            expect(p.rested).toEqual([expect.closeTo(closedAt, 1)]);
-            expect(drawImage).not.toHaveBeenCalled();
-        });
-
-        it('falls asleep as soon as a download waits, once the pause is long', () => {
-            const p = paused(REST_AFTER_MS, false);
-            expect(p.small()).toBe(false);
-            p.session.placeAwaited(true);
-            expect(p.small()).toBe(true);
-        });
-
-        it('waits fifteen more minutes after a jump', () => {
-            const p = paused(REST_AFTER_MS - 1);
-            p.fire('seeking');
-            jest.advanceTimersByTime(REST_AFTER_MS - 1);
-            expect(p.small()).toBe(false);
-            jest.advanceTimersByTime(1);
-            expect(p.small()).toBe(true);
-        });
-
-        type Paused = ReturnType<typeof paused>;
-        it.each<[string, (p: Paused) => void]>([
-            ['no download waits', (p) => p.session.placeAwaited(false)],
-            [
-                'it is on the phone',
-                () => Reflect.deleteProperty(window, 'electron'),
-            ],
-            ['it is a channel', (p) => (p.state.film = false)],
-            [
-                'the audio relay reads it',
-                (p) =>
-                    (p.state.relay = {
-                        offsetSeconds: 0,
-                        durationSeconds: 3600,
-                    }),
-            ],
-            ['it was cut meanwhile', (p) => p.session.letGoOfCutFilm()],
-            [
-                'it is in its small window',
-                (p) => setGlobal(document, 'pictureInPictureElement', p.video),
-            ],
-        ])('is left as it is when %s', (_why, given) => {
-            const p = paused();
-            given(p);
-            jest.advanceTimersByTime(REST_AFTER_MS);
-            expect(p.small()).toBe(false);
-            requestEnded();
-            expect(p.rested).toEqual([]);
-        });
-
-        it.each<[string, (p: Paused) => void]>([
-            [
-                'his « Lecture »',
-                (p) => {
-                    p.state.paused = false;
-                    p.fire('play');
-                },
-            ],
-            ['a jump', (p) => p.fire('seeking')],
-            ['another film', (p) => p.session.newPlayback()],
-            ['the player closed', (p) => p.session.destroy()],
-            [
-                'forty seconds with its connection open',
-                () => jest.advanceTimersByTime(REST_CLOSING_MS),
-            ],
-        ])('is back as it was at once: %s', (_what, happens) => {
-            const p = paused(REST_AFTER_MS);
-            expect(p.small()).toBe(true);
-            happens(p);
-            p.asBefore();
-            requestEnded();
-            expect(p.rested).toEqual([]);
-        });
-    });
-
     it.each([
+        ['on the PC, where Electron holds the request', window, 'electron', {}],
         ['in a browser not Chromium', navigator, 'connection', undefined],
         [
             'on a computer, which says no network but its speed',

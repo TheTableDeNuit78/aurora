@@ -122,7 +122,12 @@ describe('EpgQueryService', () => {
 
     it('scopes display-name current program fallback by program source ownership for shared channels', async () => {
         const whereCalls: unknown[] = [];
-        const select = jest.fn(() => createSelectChain([], whereCalls));
+        const select = jest
+            .fn()
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls))
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls))
+            .mockReturnValueOnce(createSelectChain([], whereCalls))
+            .mockReturnValueOnce(createSelectChain([], whereCalls));
 
         getDatabase.mockResolvedValue({ select });
 
@@ -148,9 +153,9 @@ describe('EpgQueryService', () => {
         const whereCalls: unknown[] = [];
         const select = jest
             .fn()
-            .mockReturnValueOnce(createSelectChain([], whereCalls))
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls))
             .mockReturnValueOnce(
-                createSelectChain(
+                createLimitedSelectChain(
                     [
                         {
                             id: 1,
@@ -195,10 +200,8 @@ describe('EpgQueryService', () => {
         const whereCalls: unknown[] = [];
         const select = jest
             .fn()
-            .mockReturnValueOnce(createSelectChain([], whereCalls))
-            .mockReturnValueOnce(createSelectChain([], whereCalls))
-            // No channel of that id: the names are looked for next.
-            .mockReturnValueOnce(createSelectChain([], whereCalls))
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls))
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls))
             .mockReturnValueOnce(
                 createSelectChain(
                     [
@@ -217,7 +220,7 @@ describe('EpgQueryService', () => {
                 )
             )
             .mockReturnValueOnce(
-                createSelectChain(
+                createLimitedSelectChain(
                     [
                         {
                             id: 1,
@@ -261,13 +264,13 @@ describe('EpgQueryService', () => {
 
         expect(result['News Channel']?.title).toBe('News Now');
         expect(result['Sports Channel']?.title).toBe('Sports Now');
-        expect(select).toHaveBeenCalledTimes(5);
+        expect(select).toHaveBeenCalledTimes(4);
     });
 
     it('compares current-programme windows with timezone-aware datetime() rather than raw strings', async () => {
         const whereCalls: unknown[] = [];
         const select = jest.fn().mockReturnValueOnce(
-            createSelectChain(
+            createLimitedSelectChain(
                 [
                     {
                         id: 1,
@@ -307,7 +310,7 @@ describe('EpgQueryService', () => {
         const whereCalls: unknown[] = [];
         const select = jest
             .fn()
-            .mockReturnValue(createSelectChain([], whereCalls));
+            .mockReturnValue(createLimitedSelectChain([], whereCalls));
         getDatabase.mockResolvedValue({ select });
         // The renderer hands over its wall clock shifted into the provider's
         // EPG clock (display offset); the SQL must compare against exactly that.
@@ -333,7 +336,7 @@ describe('EpgQueryService', () => {
             for (const nowMs of [undefined, Number.NaN, 1e20, -1e20]) {
                 const whereCalls: unknown[] = [];
                 const select = jest.fn().mockReturnValue(
-                    createSelectChain(
+                    createLimitedSelectChain(
                         [
                             {
                                 id: 1,
@@ -396,25 +399,23 @@ describe('EpgQueryService', () => {
         const select = jest
             .fn()
             // 1 direct current (scoped) – no channel_id '360'
-            .mockReturnValueOnce(createSelectChain([], whereCalls))
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls))
             // 2 direct current (legacy)
-            .mockReturnValueOnce(createSelectChain([], whereCalls))
-            // 3 candidate lookup by id – none is '360'
-            .mockReturnValueOnce(createSelectChain([], whereCalls))
-            // 4 by name – channel row '360' is in scope (its own source)
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls))
+            // 3 candidate lookup – channel row '360' is in scope (its own source)
             .mockReturnValueOnce(
                 createSelectChain(
                     [{ id: '2265', displayName: '360', iconUrl: null }],
                     whereCalls
                 )
             )
-            // 5 candidate current (scoped) – empty, programmes are out of scope
-            .mockReturnValueOnce(createSelectChain([], whereCalls))
-            // 6 candidate current (legacy) – empty
-            .mockReturnValueOnce(createSelectChain([], whereCalls))
-            // 7 candidate current (UNSCOPED fallback) – finds the programme
+            // 4 candidate current (scoped) – empty, programmes are out of scope
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls))
+            // 5 candidate current (legacy) – empty
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls))
+            // 6 candidate current (UNSCOPED fallback) – finds the programme
             .mockReturnValueOnce(
-                createSelectChain([currentProgram], whereCalls)
+                createLimitedSelectChain([currentProgram], whereCalls)
             );
 
         getDatabase.mockResolvedValue({ select });
@@ -424,24 +425,23 @@ describe('EpgQueryService', () => {
         });
 
         expect(result['360']?.title).toBe('Podcast Now');
-        expect(select).toHaveBeenCalledTimes(7);
+        expect(select).toHaveBeenCalledTimes(6);
     });
 
     it('resolves a Cyrillic channel by exact display-name (ASCII-only SQL LOWER would miss it)', async () => {
         const whereCalls: unknown[] = [];
         const select = jest
             .fn()
-            .mockReturnValueOnce(createSelectChain([], whereCalls)) // 1 direct current
-            .mockReturnValueOnce(createSelectChain([], whereCalls)) // 2 legacy current
-            .mockReturnValueOnce(createSelectChain([], whereCalls)) // 3 candidate lookup by id
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls)) // 1 direct current
+            .mockReturnValueOnce(createLimitedSelectChain([], whereCalls)) // 2 legacy current
             .mockReturnValueOnce(
                 createSelectChain(
                     [{ id: '2407', displayName: 'Киноман', iconUrl: null }],
                     whereCalls
                 )
-            ) // 4 candidate lookup by name
+            ) // 3 candidate lookup
             .mockReturnValueOnce(
-                createSelectChain(
+                createLimitedSelectChain(
                     [
                         {
                             id: 1,
@@ -459,7 +459,7 @@ describe('EpgQueryService', () => {
                     ],
                     whereCalls
                 )
-            ); // 5 candidate current
+            ); // 4 candidate current
 
         getDatabase.mockResolvedValue({ select });
 
@@ -474,6 +474,85 @@ describe('EpgQueryService', () => {
         expect(
             flattened.some((condition) => condition.includes('Киноман'))
         ).toBe(true);
+    });
+
+    it('chunks the candidate lookup to bound SQL parameters for large batches', async () => {
+        // Each candidate-lookup query binds every key up to 4× (raw/lower ×
+        // id/displayName), so a large batch is split to stay under SQLite's
+        // SQLITE_LIMIT_VARIABLE_NUMBER.
+        const select = jest.fn(() => createSelectChain([], []));
+        getDatabase.mockResolvedValue({ select });
+
+        const ids = Array.from({ length: 600 }, (_, i) => `ch-${i}`);
+        await service.getChannelMetadata(ids); // no sourceUrls → candidate lookup only
+
+        // 600 unique keys → ceil(600 / 500) = 2 chunked candidate-lookup queries.
+        expect(select).toHaveBeenCalledTimes(2);
+    });
+
+    /** Records the LIMIT (= channel ids bound) of each current-programme query. */
+    function recordCurrentProgramQueries(): number[] {
+        const programLimits: number[] = [];
+        const select = jest.fn(() => {
+            const chain: Record<string, jest.Mock> = {};
+            chain.groupBy = jest.fn(() => chain);
+            chain.limit = jest.fn((count: number) => {
+                programLimits.push(count);
+                return Promise.resolve([]);
+            });
+            // Candidate lookups await where() directly; programme queries
+            // continue with groupBy().limit().
+            const where = jest.fn(() =>
+                Object.assign(Promise.resolve([]), chain)
+            );
+            return { from: jest.fn(() => ({ where })) };
+        });
+        getDatabase.mockResolvedValue({ select });
+        return programLimits;
+    }
+
+    // GROUP BY picks a channel's row by query plan when sources overlap, so a
+    // request that fits one statement must not be split. Each query binds the
+    // ids, four airing bounds and the LIMIT, plus the source URLs (scoped)
+    // or one '' (legacy).
+    it.each([
+        {
+            name: 'unscoped ids at the limit',
+            idCount: 32_761,
+            sourceUrls: [] as string[],
+            expected: [32_761],
+        },
+        {
+            name: 'scoped and legacy queries with two source URLs',
+            idCount: 32_759,
+            sourceUrls: [
+                'https://a.example.com/epg.xml',
+                'https://b.example.com/epg.xml',
+            ],
+            expected: [32_759, 32_759],
+        },
+    ])(
+        'keeps one current-programme statement for $name',
+        async ({ idCount, sourceUrls, expected }) => {
+            const programLimits = recordCurrentProgramQueries();
+            const ids = Array.from({ length: idCount }, (_, i) => `ch-${i}`);
+
+            await service.getCurrentProgramsBatch(ids, { sourceUrls });
+
+            expect(programLimits).toEqual(expected);
+        }
+    );
+
+    it('splits current-programme ids past the SQLite variable limit', async () => {
+        // A single `IN (…)` over every playlist channel failed with "too many
+        // SQL variables" past 32766 ids, and the batch came back empty.
+        const programLimits = recordCurrentProgramQueries();
+        const ids = Array.from({ length: 40_000 }, (_, i) => `ch-${i}`);
+
+        const result = await service.getCurrentProgramsBatch(ids);
+
+        expect(programLimits).toEqual([32_761, 7_239]);
+        expect(Object.keys(result)).toHaveLength(40_000);
     });
 
     it('scopes channel metadata by program source ownership for shared channels', async () => {

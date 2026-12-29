@@ -1,11 +1,8 @@
 import {
-    AURORA_ELSEWHERE_SEEN_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     parseAuroraElsewhereStops,
-    parseAuroraOthersSeen,
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
-    type AuroraOthersSeen,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -26,16 +23,6 @@ export function readElsewhereStops(): AuroraElsewhereStop[] {
     return parseAuroraElsewhereStops(
         (window as unknown as Record<string, unknown>)[
             AURORA_ELSEWHERE_STOPPED_GLOBAL
-        ]
-    );
-}
-
-/** Who the phone saw on an account this evening, on the PC's clock. */
-export function readElsewhereSeen(): AuroraOthersSeen[] {
-    if (typeof window === 'undefined') return [];
-    return parseAuroraOthersSeen(
-        (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_SEEN_GLOBAL
         ]
     );
 }

@@ -15,12 +15,8 @@ const ACCOUNT_STREAM_PATH =
 export function playsOnAccount(url: string | null | undefined): boolean {
     if (!url) return false;
     try {
-        const address = new URL(url);
-        return (
-            /^https?:$/.test(address.protocol) &&
-            (ACCOUNT_STREAM_PATH.test(address.pathname) ||
-                accountOfReplayScript(address) !== null)
-        );
+        const { protocol, pathname } = new URL(url);
+        return /^https?:$/.test(protocol) && ACCOUNT_STREAM_PATH.test(pathname);
     } catch {
         return false;
     }
@@ -40,19 +36,6 @@ export interface StreamAccount {
     readonly userAgent?: string;
 }
 
-/**
- * DEFAUT-REPLAY-PHP-PLACE-DU-COMPTE-F7: a replay by the panel's script,
- * `<server>/streaming/timeshift.php?username=<user>&password=<password>`, its
- * account in the query. Null: another address.
- */
-function accountOfReplayScript(address: URL): StreamAccount | null {
-    const server = /^(.*?)\/+streaming\/timeshift\.php$/.exec(address.pathname);
-    const username = address.searchParams.get('username');
-    const password = address.searchParams.get('password');
-    if (!server || !username || !password) return null;
-    return { serverUrl: address.origin + server[1], username, password };
-}
-
 /** What comes before the user name and the password in an Xtream address. */
 const STREAM_KINDS = new Set(['movie', 'series', 'timeshift', 'live']);
 
@@ -67,11 +50,8 @@ export function xtreamAccountOfStream(
     stream: AccountStream
 ): StreamAccount | null {
     try {
-        const address = new URL(stream.streamUrl);
-        const { protocol, origin, pathname } = address;
+        const { protocol, origin, pathname } = new URL(stream.streamUrl);
         if (!/^https?:$/.test(protocol)) return null;
-        const asked = accountOfReplayScript(address);
-        if (asked) return { ...asked, userAgent: stream.userAgent };
         const segments = pathname.split('/').filter(Boolean);
         const kind = segments.findIndex((part) => STREAM_KINDS.has(part));
         if (kind < 0 || segments.length < kind + 4) return null;
@@ -84,15 +64,4 @@ export function xtreamAccountOfStream(
     } catch {
         return null;
     }
-}
-
-/** Whether two streams play on one Xtream account, whatever server has them. */
-export function onSameAccount(one: string, other: string): boolean {
-    const account = xtreamAccountOfStream({ streamUrl: one });
-    const its = account && xtreamAccountOfStream({ streamUrl: other });
-    return (
-        !!its &&
-        its.username === account.username &&
-        its.password === account.password
-    );
 }

@@ -234,12 +234,10 @@ export function registerInfiniteScrollCases({
         // 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: « Tout » and a category
         // are routes of their own. The page is left 2400 px down, its offset
         // saved in the name of the list just picked; the next page gives it
-        // back, on the phone's boxes (the lead 559 px tall). No frame runs
-        // before it is left: a list the page saw is placed as it is drawn.
-        function nextPageAfter(picked: 'nothing' | 'unseen' | 'seen'): {
-            leftAt: number;
-            shownAt: number;
-        } {
+        // back, on the phone's boxes (the lead 559 px tall).
+        function nextPageAfter(
+            picked: 'nothing' | 'unseen' | 'seen, its frame to come' | 'placed'
+        ): number {
             const drawn = (page: ComponentFixture<unknown>, start: number) => {
                 const grid = page.nativeElement.querySelector(
                     'app-grid-list'
@@ -267,6 +265,7 @@ export function registerInfiniteScrollCases({
             drawn(left, 2400).dispatchEvent(new Event('scroll'));
             if (picked !== 'nothing') contentSortMode.set('name-asc');
             if (picked !== 'unseen') left.detectChanges();
+            if (picked === 'placed') flushAnimationFrames();
             left.destroy();
             const [saved] = catalog.saveScrollPosition.mock.lastCall as [
                 number,
@@ -280,29 +279,24 @@ export function registerInfiniteScrollCases({
             flushAnimationFrames();
             const shownAt = grid.scrollTop;
             next.destroy();
-            return { leftAt: saved, shownAt };
+            return shownAt;
         }
 
         it('starts under the filters a list picked as the page went, never as far down as the old one', () => {
             createInfiniteFixture().destroy();
 
-            // The route came before the page heard of the pick.
-            expect(nextPageAfter('unseen')).toEqual({
-                leftAt: 2400,
-                shownAt: 559,
-            });
+            // The route came before the page heard of the pick, or before
+            // the frame that would have placed the list.
+            expect(nextPageAfter('unseen')).toBe(559);
+            expect(nextPageAfter('seen, its frame to come')).toBe(559);
         });
 
-        it('gives a list back where it was: the same one, or one placed before any frame ran', () => {
+        it('gives a list back where it was: the same one, or one the page had placed', () => {
             createInfiniteFixture().destroy();
-            const same = { leftAt: 2400, shownAt: 2400 };
 
-            expect(nextPageAfter('nothing')).toEqual(same);
-            expect(nextPageAfter('seen')).toEqual({
-                leftAt: 559,
-                shownAt: 559,
-            });
-            expect(nextPageAfter('nothing')).toEqual(same);
+            expect(nextPageAfter('nothing')).toBe(2400);
+            expect(nextPageAfter('placed')).toBe(559);
+            expect(nextPageAfter('nothing')).toBe(2400);
         });
     });
 }

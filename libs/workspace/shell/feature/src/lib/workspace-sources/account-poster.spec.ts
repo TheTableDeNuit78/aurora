@@ -5,7 +5,6 @@ import {
     accountServerLine,
     AccountFacts,
     accountInitials,
-    accountPill,
     accountState,
     accountTimeLeft,
     accountTimeline,
@@ -61,19 +60,10 @@ describe('account poster (T19 Comptes)', () => {
         expect(accountState(left)).toBe('ok');
     });
 
-    it('says a date gone by on an account the provider still accepts: it plays, in red', () => {
-        const late = accountTimeLeft(facts({ expiresAtSeconds: NOV_2 }), NOW);
-        expect(late).toEqual({
-            kind: 'overdue',
-            since: new Date(NOV_2 * 1000),
-        });
-        expect(accountState(late)).toBe('ok');
-        expect(accountBigLine(late)).toEqual({ key: 'OVERDUE' });
-        expect(accountTimeline(late)).toBeNull();
-        expect(isUrgent(late)).toBe(true);
-    });
-
-    it('says expired or disabled as the provider says it — never active', () => {
+    it('says expired by the date, by the provider, or disabled — never active', () => {
+        expect(
+            accountTimeLeft(facts({ expiresAtSeconds: NOV_2 }), NOW)
+        ).toEqual({ kind: 'expired', since: new Date(NOV_2 * 1000) });
         expect(
             accountTimeLeft(
                 facts({ expiresAtSeconds: FEB_1, reportedExpired: true }),
@@ -105,22 +95,6 @@ describe('account poster (T19 Comptes)', () => {
         );
         expect(down).toEqual({ kind: 'unreachable' });
         expect(accountState(down)).toBe('ko');
-    });
-
-    it('counts from the date read last time while the provider is asked, its pill still grey; a date gone by since says nothing', () => {
-        const waiting = { ...CHECKING_FACTS, expiresAtSeconds: MARCH_20 };
-        const left = accountTimeLeft(waiting, NOW);
-        expect(left).toEqual({
-            kind: 'active',
-            days: 121,
-            ends: new Date(MARCH_20 * 1000),
-        });
-        expect(accountState(accountPill(waiting, left))).toBe('neutral');
-        const answered = facts({ expiresAtSeconds: MARCH_20 });
-        expect(accountState(accountPill(answered, left))).toBe('ok');
-        expect(
-            accountTimeLeft({ ...CHECKING_FACTS, expiresAtSeconds: NOV_2 }, NOW)
-        ).toEqual({ kind: 'checking' });
     });
 
     it('writes months from 60 days on (« 4 mois. »), days below', () => {
@@ -192,10 +166,6 @@ describe('account poster (T19 Comptes)', () => {
             { title: 'Bureau', left: daysLeft(225) },
             { title: 'Lu', left: { kind: 'checking' } as const },
             { title: 'Salon', left: daysLeft(9) },
-            {
-                title: 'Garage',
-                left: { kind: 'overdue', since: new Date(NOV_2) } as const,
-            },
             { title: 'Sans', left: { kind: 'no-date' } as const },
             {
                 title: 'Chalet',
@@ -204,7 +174,6 @@ describe('account poster (T19 Comptes)', () => {
         ];
         expect([...cards].sort(compareByUrgency).map((c) => c.title)).toEqual([
             'Chalet',
-            'Garage',
             'Salon',
             'Bureau',
             'Sans',

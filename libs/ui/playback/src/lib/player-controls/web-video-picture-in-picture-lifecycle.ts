@@ -56,59 +56,7 @@ function exitWebKitPictureInPicture(video: WebKitPictureInPictureVideo): void {
     }
 }
 
-/**
- * 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: the video whose small window
- * waits for the next one. A cut film starts again in a new `<video>`, and
- * Chromium lets that one in without a click only while the old one is still
- * there. Closed with the old one, the window left the film's sound alone.
- */
-let held: HTMLVideoElement | null = null;
-
-/** The film starts again in a new `<video>`: its small window stays open. */
-export function holdPictureInPicture(host: Element): void {
-    const video = host.querySelector('video');
-    if (!video || video.ownerDocument.pictureInPictureElement !== video) return;
-    held = video;
-    // He closes it meanwhile: nothing opens it again.
-    video.addEventListener(
-        'leavepictureinpicture',
-        () => {
-            if (held === video) held = null;
-        },
-        { once: true }
-    );
-}
-
-/** Its small window waits for the next video: emptied, it would close it. */
-export function holdsPictureInPicture(video: HTMLVideoElement): boolean {
-    return video === held;
-}
-
-/** The new `<video>` has its first metadata: the window held is its own. */
-export async function takeHeldPictureInPicture(
-    video: HTMLVideoElement
-): Promise<void> {
-    const before = held;
-    if (!before || before === video) return;
-    held = null;
-    try {
-        await video.requestPictureInPicture();
-        // Gone while it entered: nobody else would close it.
-        if (!video.isConnected) exitOwnedPictureInPicture(video);
-    } catch {
-        exitOwnedPictureInPicture(before);
-    }
-}
-
-/** Nothing starts again there any more: the window held closes. */
-export function dropHeldPictureInPicture(): void {
-    const video = held;
-    held = null;
-    if (video) exitOwnedPictureInPicture(video);
-}
-
 export function exitOwnedPictureInPicture(video: HTMLVideoElement): void {
-    if (video === held) return;
     try {
         const ownerDocument = video.ownerDocument;
         if (

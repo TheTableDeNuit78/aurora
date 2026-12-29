@@ -9,19 +9,15 @@ import {
  * The titles heard in French the catalog leaves out: their French copy is
  * listed (`heard-french-copies.util`, Hugo, 20 Dec 2026 at 01:25). Which
  * copies a title has is written by the listening's passes; whether one is
- * there and shown is asked of the base again at the first filtered read after
- * any write to it, so a copy the provider takes away, or whose category Hugo
- * hides, gives the heard title back at once, not at the next pass. While
- * nothing is written, the last answer stands: asked at every read, it took a
- * millisecond of each (5-FILTRE-FRANCAIS-REDEMANDE-A-CHAQUE-LECTURE-F1).
- * Two titles heard that are one film,
+ * there and shown is asked of the base at each filtered read, so a copy the
+ * provider takes away, or whose category Hugo hides, gives the heard title
+ * back at once, not at the next pass. Two titles heard that are one film,
  * without a French copy, are listed once too: the first of them
  * (3R-DEUX-COPIES-ETRANGERES-EN-FRANCAIS-F4), for as long as it is listed and
  * heard in French itself.
  */
 type HeardType = 'movie' | 'series';
-type Source = Pick<BetterSqlite3.Database, 'prepare'> &
-    Partial<Pick<BetterSqlite3.Database, 'inTransaction'>>;
+type Source = Pick<BetterSqlite3.Database, 'prepare'>;
 
 /** A title of an account, as `content-language-filter.ts` keys them. */
 export const heardTitleId = (
@@ -54,36 +50,18 @@ const SHOWN_COPIES_SQL = `SELECT c.xtream_id AS id, c.title AS title
     WHERE c.xtream_id IN (SELECT value FROM json_each(?))
     AND +c.type = ? AND k.playlist_id = ? AND k.hidden = 0`;
 
-/**
- * The same two numbers as before: nobody wrote to the base since. The rows
- * this connection wrote, then the commits of the others (the refresh's
- * process, the main one): SQLite counts both, a few microseconds a time.
- */
-const BASE_STAMP_SQL = `SELECT total_changes() AS own,
-    data_version AS others FROM pragma_data_version`;
-
 export class HeardFrenchLeftOut {
     private readonly accounts = new Map<string, AccountCopies[]>();
     private statement: BetterSqlite3.Statement | null = null;
-    private stampStatement: BetterSqlite3.Statement | null = null;
-    /** The last answer of `now`, and the base it was read from. */
-    private weighed: { stamp: string; left: ReadonlySet<string> } | null = null;
 
     constructor(private readonly source: Source | null) {}
 
     clear(): void {
         this.accounts.clear();
-        this.forget();
-    }
-
-    /** The titles heard changed: their copies are weighed again. */
-    forget(): void {
-        this.weighed = null;
     }
 
     /** One account's row, at the start and after each pass that changed it. */
     replace(playlistId: string, raw: string | null): void {
-        this.forget();
         const types = new Map<HeardType, Map<string, HeardFrenchCopies>>();
         for (const [key, copies] of Object.entries(
             parseHeardFrenchCopies(raw)
@@ -118,19 +96,6 @@ export class HeardFrenchLeftOut {
      */
     now(heard: ReadonlyMap<string, string>): ReadonlySet<string> {
         if (heard.size === 0) return NONE;
-        // Before the read: a write in between is seen by the next one.
-        const stamp = this.baseStamp();
-        if (stamp !== null && this.weighed?.stamp === stamp)
-            return this.weighed.left;
-        const left = this.weigh(heard);
-        this.weighed = stamp !== null && left ? { stamp, left } : null;
-        return left ?? NONE;
-    }
-
-    /** What `now` answers, asked of the base; null when it cannot be read. */
-    private weigh(
-        heard: ReadonlyMap<string, string>
-    ): ReadonlySet<string> | null {
         let left: Set<string> | null = null;
         for (const account of [...this.accounts.values()].flat()) {
             let shown: ReadonlySet<string>;
@@ -138,7 +103,7 @@ export class HeardFrenchLeftOut {
                 shown = this.shownCopies(account);
             } catch {
                 // Not readable now: nothing is left out, a title twice at worst.
-                return null;
+                return NONE;
             }
             const { playlistId, type } = account;
             for (const [id, { n, c, h = [] }] of account.titles) {
@@ -199,24 +164,6 @@ export class HeardFrenchLeftOut {
             }
         }
         return [...hidden].map(([xtreamId, title]) => ({ xtreamId, title }));
-    }
-
-    /**
-     * Null inside a transaction, whose rows a rollback takes back without
-     * telling anyone, and on a base that cannot say: weighed at each read.
-     */
-    private baseStamp(): string | null {
-        if (!this.source || this.source.inTransaction) return null;
-        try {
-            this.stampStatement ??= this.source.prepare(BASE_STAMP_SQL);
-            const { own, others } = this.stampStatement.get() as {
-                own: number;
-                others: number;
-            };
-            return `${own}/${others}`;
-        } catch {
-            return null;
-        }
     }
 
     private shownCopies({

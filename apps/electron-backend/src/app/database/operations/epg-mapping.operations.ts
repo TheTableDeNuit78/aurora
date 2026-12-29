@@ -1,6 +1,13 @@
-import { eq, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
+import { chunkValues } from './operation-control';
+
+/**
+ * Max keys per batch-lookup query (one bound parameter each). Playlists can
+ * carry more than SQLite's 32766-variable limit.
+ */
+const MAPPING_LOOKUP_CHUNK_SIZE = 10_000;
 
 /**
  * Get a single EPG channel mapping by lookup key.
@@ -8,12 +15,7 @@ import type { AppDatabase } from '../database.types';
 export async function getEpgMapping(
     db: AppDatabase,
     channelKey: string
-): Promise<{
-    id: number;
-    channelKey: string;
-    epgChannelId: string;
-    playlistId: string | null;
-} | null> {
+): Promise<{ id: number; channelKey: string; epgChannelId: string; playlistId: string | null } | null> {
     const rows = await db
         .select({
             id: schema.epgChannelMappings.id,
@@ -31,12 +33,6 @@ export async function getEpgMapping(
 /**
  * Batch lookup of EPG channel mappings for multiple keys.
  * Returns a Map of channelKey → epgChannelId (only for keys that have mappings).
- *
- * The table is read whole: its links are made by hand, one at a time, so it
- * holds few of them, while a list asks for all its channels at once, twice a
- * minute, in the process that holds the whole app. Looked up by their keys,
- * ten thousand channels took 18 ms, linked or not
- * (5-LIENS-DU-GUIDE-TOUTES-LES-CHAINES-F1).
  */
 export async function getEpgMappingsBatch(
     db: AppDatabase,
@@ -46,18 +42,21 @@ export async function getEpgMappingsBatch(
         return new Map();
     }
 
-    const asked = new Set(channelKeys);
-    const links = await db
-        .select({
-            channelKey: schema.epgChannelMappings.channelKey,
-            epgChannelId: schema.epgChannelMappings.epgChannelId,
-        })
-        .from(schema.epgChannelMappings);
-    return new Map(
-        links
-            .filter(({ channelKey }) => asked.has(channelKey))
-            .map(({ channelKey, epgChannelId }) => [channelKey, epgChannelId])
-    );
+    const mapping = new Map<string, string>();
+    for (const chunk of chunkValues(channelKeys, MAPPING_LOOKUP_CHUNK_SIZE)) {
+        const rows = await db
+            .select({
+                channelKey: schema.epgChannelMappings.channelKey,
+                epgChannelId: schema.epgChannelMappings.epgChannelId,
+            })
+            .from(schema.epgChannelMappings)
+            .where(inArray(schema.epgChannelMappings.channelKey, chunk));
+
+        for (const row of rows) {
+            mapping.set(row.channelKey, row.epgChannelId);
+        }
+    }
+    return mapping;
 }
 
 /**

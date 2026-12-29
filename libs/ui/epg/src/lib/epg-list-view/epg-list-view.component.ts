@@ -154,10 +154,9 @@ export class EpgListViewComponent {
     });
 
     readonly viewDate = computed(() => parseEpgDateKey(this.viewDayKey()));
-    readonly isViewToday = computed(() => {
-        this.nowMs();
-        return this.viewDayKey() === getTodayEpgDateKey();
-    });
+    readonly isViewToday = computed(
+        () => this.viewDayKey() === getTodayEpgDateKey()
+    );
 
     readonly renderState = computed<RenderState>(() => {
         if (this.loading()) {
@@ -237,7 +236,6 @@ export class EpgListViewComponent {
             programs: () => this.programs(),
             isViewToday: () => this.isViewToday(),
             channelName: () => this.channelName(),
-            channelKey: () => this.archiveContextKey(),
             scroll: this.scroll,
         });
     }
@@ -329,6 +327,10 @@ export class EpgListViewComponent {
                     });
                 }
             });
+    }
+
+    onListScroll(): void {
+        this.scroll.updateNowStrip();
     }
 
     private commitDay(dayKey: string): void {

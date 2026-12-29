@@ -3,13 +3,8 @@ import { join, resolve } from 'node:path';
 import { EnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
-    type FollowedSeries,
-    NEW_EPISODES_STORAGE_KEY,
-    NewEpisodesService,
     WAITED_SEARCHES_STORAGE_KEY,
     WaitedSearchesService,
     type WaitedSearch,
@@ -17,22 +12,14 @@ import {
 import {
     type HiddenTitle,
     XTREAM_DATA_SOURCE,
-    XtreamApiService,
 } from '@iptvnator/portal/xtream/data-access';
 import { LazySnackBar } from '@iptvnator/services';
 import type {
-    PlaylistMeta,
     WaitedArrivalNotice,
     XtreamCatalogUpdateOutcome,
 } from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
 import { waitedSearchesAfterUpdate } from './xtream-daily-update';
-import {
-    newEpisodesText,
-    openNewEpisodesToast,
-    queueNewEpisodes,
-} from './xtream-new-episodes';
-import { updateArrivals } from './xtream-update-arrivals';
 import {
     checkAfterUpdate,
     openWaitedArrivalsToast,
@@ -171,7 +158,6 @@ function onThePc(pc: ReturnType<typeof noticesFake>): () => void {
 /** The app's texts in a language, as the web tests find them (ES modules). */
 function i18n(language: 'fr' | 'en'): {
     PORTALS: { SEARCH_VIEW: { WAIT: Record<string, string> } };
-    WORKSPACE: { NEW_EPISODES: Record<string, string> };
 } {
     const roots = [process.cwd(), resolve(process.cwd(), '../..')];
     const root =
@@ -716,275 +702,6 @@ describe('xtream-waited-arrivals', () => {
                 false
             );
             expect(bar.toasts).toHaveLength(1);
-        });
-    });
-
-    /**
-     * Idea 76: what an update brings, for the day's (`updateArrivals`) and
-     * « Préparer » — the searches he waits for, then the new episodes.
-     */
-    describe('« Nouvel épisode » (idea 76)', () => {
-        const NEW = 'WORKSPACE.NEW_EPISODES';
-        const ACCOUNT = {
-            _id: 'a',
-            serverUrl: 'http://host',
-            username: 'user',
-            password: 'secret',
-            userAgent: ' VLC ',
-        } as PlaylistMeta;
-        let bar: ReturnType<typeof toastBar>;
-        let source: Record<
-            | 'searchContent'
-            | 'getAllPlaybackPositions'
-            | 'getContentByXtreamId',
-            jest.Mock
-        >;
-        let api: { getSeriesInfo: jest.Mock };
-        let router: { navigateByUrl: jest.Mock; navigate: jest.Mock };
-        let followed: NewEpisodesService;
-
-        /** The update read the account's series list too. */
-        function withSeries(): XtreamCatalogUpdateOutcome {
-            const { types } = outcome(1);
-            return { types: [...types, { ...types[0], type: 'series' }] };
-        }
-
-        const row = (seriesId: number, title: string): FollowedSeries => ({
-            playlistId: 'a',
-            seriesId,
-            changed: 100,
-            arrived: { season: 1, number: 3, at: 2, title, count: 1 },
-            said: false,
-        });
-
-        beforeEach(() => {
-            localStorage.removeItem(NEW_EPISODES_STORAGE_KEY);
-            bar = toastBar();
-            // « Dark », its first episode played, its date moved since.
-            source = {
-                searchContent: jest
-                    .fn()
-                    .mockResolvedValue([{ title: 'Dune', type: 'movie' }]),
-                getAllPlaybackPositions: jest.fn().mockResolvedValue([
-                    {
-                        contentType: 'episode',
-                        seriesXtreamId: 7,
-                        seasonNumber: 1,
-                        episodeNumber: 1,
-                    },
-                ]),
-                getContentByXtreamId: jest.fn().mockResolvedValue({
-                    title: 'Dark',
-                    category_id: 5,
-                    added: '200',
-                }),
-            };
-            const episode = (episode_num: number, added: string) => ({
-                season: 1,
-                episode_num,
-                added,
-            });
-            api = {
-                getSeriesInfo: jest.fn().mockResolvedValue({
-                    episodes: { '1': [episode(1, '50'), episode(3, '200')] },
-                }),
-            };
-            router = {
-                navigateByUrl: jest.fn().mockResolvedValue(true),
-                navigate: jest.fn().mockResolvedValue(true),
-            };
-            TestBed.configureTestingModule({
-                providers: [
-                    { provide: XTREAM_DATA_SOURCE, useValue: source },
-                    { provide: XtreamApiService, useValue: api },
-                    {
-                        provide: LazySnackBar,
-                        useValue: { resolve: async () => bar.bar },
-                    },
-                    { provide: TranslateService, useValue: translate },
-                    { provide: Router, useValue: router },
-                    provideMockStore({
-                        selectors: [
-                            {
-                                selector: selectAllPlaylistsMeta,
-                                value: [ACCOUNT],
-                            },
-                        ],
-                    }),
-                ],
-            });
-            followed = TestBed.inject(NewEpisodesService);
-            followed.follow({ playlistId: 'a', seriesId: 7, changed: 100 });
-            TestBed.inject(WaitedSearchesService).wait({
-                term: 'dune',
-                playlistId: 'a',
-                types: ['movie'],
-                excludeHidden: false,
-            });
-        });
-        afterEach(() => localStorage.removeItem(NEW_EPISODES_STORAGE_KEY));
-
-        const texts = () => bar.toasts.map((toast) => toast.data.text());
-        const episodesDeps = () => ({
-            snackBar: { resolve: async () => bar.bar as never },
-            translate,
-            router,
-            followed,
-            catalog: source,
-        });
-
-        it('the day’s update: asked with the account’s own access when its series list was read, said once what he waited for is gone', async () => {
-            const arrivals = TestBed.runInInjectionContext(updateArrivals);
-            await arrivals.check(ACCOUNT, outcome(1));
-            await arrivals.check({ ...ACCOUNT, password: '' }, withSeries());
-            expect(source.getAllPlaybackPositions).not.toHaveBeenCalled();
-
-            await arrivals.check(ACCOUNT, withSeries());
-            expect(api.getSeriesInfo.mock.calls).toEqual([
-                [
-                    {
-                        serverUrl: 'http://host',
-                        username: 'user',
-                        password: 'secret',
-                        userAgent: 'VLC',
-                    },
-                    7,
-                    { suppressErrorLog: true },
-                ],
-            ]);
-
-            const toasts: Promise<void>[] = [];
-            let filmOver: () => void = () => undefined;
-            arrivals.queue(
-                toasts,
-                () => new Promise((resolve) => (filmOver = resolve))
-            );
-            expect(toasts).toHaveLength(2);
-            await settle();
-            expect(texts()).toEqual([]);
-            filmOver();
-            await settle();
-            expect(texts()).toEqual([`${WAIT}.ARRIVED_ONE|Dune|dune`]);
-            bar.toasts[0].dismissed.next();
-            await settle();
-            // A film again: the second toast waits for its end too.
-            expect(texts()).toHaveLength(1);
-            expect(followed.unsaid()).toHaveLength(1);
-            // Another update before its end finds one more, and waits too.
-            followed.follow({
-                ...row(7, 'Dark'),
-                arrived: {
-                    season: 1,
-                    number: 4,
-                    at: 3,
-                    title: 'Dark',
-                    count: 1,
-                },
-            });
-            queueNewEpisodes(episodesDeps(), toasts);
-            filmOver();
-            await settle();
-            expect(texts()[1]).toBe(`${NEW}.ONE|Dark|1|4|1`);
-            // Shown: never said again, « Voir » or not.
-            expect(followed.unsaid()).toEqual([]);
-            bar.toasts[1].dismissed.next();
-            await Promise.all(toasts);
-            expect(texts()).toHaveLength(2);
-        });
-
-        it('after « Préparer »: once its « à jour » toast and what he waited for are gone', async () => {
-            const after = TestBed.runInInjectionContext(
-                waitedSearchesAfterUpdate
-            );
-            let shownOver: () => void = () => undefined;
-            after(
-                'a',
-                withSeries(),
-                new Promise<void>((resolve) => (shownOver = resolve))
-            );
-            for (let i = 0; i < 5 && followed.unsaid().length === 0; i++)
-                await settle();
-            expect(followed.unsaid()).toHaveLength(1);
-            expect(texts()).toEqual([]);
-
-            shownOver();
-            await settle();
-            expect(texts()).toEqual([`${WAIT}.ARRIVED_ONE|Dune|dune`]);
-            bar.toasts[0].dismissed.next();
-            await settle();
-            expect(texts()[1]).toBe(`${NEW}.ONE|Dark|1|3|1`);
-        });
-
-        it('« Voir » opens the series’ sheet; several, or one gone from the catalog, the Home page', async () => {
-            const view = async (series: FollowedSeries[]) => {
-                void openNewEpisodesToast(episodesDeps(), series);
-                await settle();
-                bar.toasts[bar.toasts.length - 1].action.next();
-                await settle();
-            };
-            await view([row(7, 'Dark')]);
-            expect(router.navigate).toHaveBeenCalledWith(
-                ['/workspace', 'xtreams', 'a', 'series', '5', '7'],
-                { state: undefined }
-            );
-            expect(router.navigateByUrl).not.toHaveBeenCalled();
-
-            await view([row(7, 'Dark'), row(8, '1899')]);
-            source.getContentByXtreamId.mockResolvedValue(null);
-            await view([row(7, 'Dark')]);
-            expect(router.navigateByUrl.mock.calls).toEqual([
-                ['/workspace/dashboard'],
-                ['/workspace/dashboard'],
-            ]);
-            expect(router.navigate).toHaveBeenCalledTimes(1);
-        });
-
-        it('says one episode, several of a series, several series by their first three names; Windows’ notification too', () => {
-            const one = newEpisodesText(translate, [
-                row(7, 'FR - Dark (2017)'),
-            ]);
-            expect(one.text).toBe(`${NEW}.ONE|Dark|1|3|1`);
-            expect(one.notice).toEqual({
-                title: `${NEW}.NOTICE_ONE_TITLE|Dark|1|3|1`,
-                body: `${NEW}.NOTICE_BODY|Dark|1|3|1`,
-            });
-            const many = row(7, 'Dark');
-            expect(
-                newEpisodesText(translate, [
-                    {
-                        ...many,
-                        arrived: many.arrived && { ...many.arrived, count: 4 },
-                    },
-                ]).text
-            ).toBe(`${NEW}.MANY|Dark|1|3|4`);
-            const four = ['A', 'B', 'C', 'D'].map((name, i) => row(i, name));
-            expect(newEpisodesText(translate, four)).toEqual({
-                text: `${NEW}.SERIES|4|A, B, C…`,
-                notice: {
-                    title: `${NEW}.NOTICE_SERIES_TITLE|4|A, B, C…`,
-                    body: `${NEW}.NOTICE_SERIES_BODY|4|A, B, C…`,
-                },
-            });
-        });
-
-        it('its texts are in French and in English, with their values', () => {
-            const values = {
-                ONE: ['title', 'season', 'number'],
-                MANY: ['count', 'title', 'season', 'number'],
-                SERIES: ['count', 'names'],
-                NOTICE_ONE_TITLE: ['title'],
-                NOTICE_MANY_TITLE: ['count', 'title'],
-                NOTICE_BODY: ['season', 'number'],
-                NOTICE_SERIES_TITLE: ['count'],
-                NOTICE_SERIES_BODY: ['names'],
-            };
-            for (const language of ['fr', 'en'] as const) {
-                const said = i18n(language).WORKSPACE.NEW_EPISODES;
-                expect(Object.keys(said)).toEqual(Object.keys(values));
-                for (const [key, names] of Object.entries(values))
-                    for (const name of names)
-                        expect(said[key]).toContain(`{{${name}}}`);
-            }
         });
     });
 });

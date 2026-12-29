@@ -76,20 +76,15 @@ test('@downloads @electron rejects executable downloads and never opens legacy e
                 filePath,
             }
         );
-        for (const open of [
-            'downloadsPlayFile',
-            'downloadsOpenFileHere',
-        ] as const) {
-            await expect(
-                app.mainWindow.evaluate(
-                    ([method, file]) => window.electron[method]?.(file),
-                    [open, filePath] as const
-                )
-            ).resolves.toEqual({
-                success: false,
-                error: 'Unsupported download media type',
-            });
-        }
+        await expect(
+            app.mainWindow.evaluate(
+                (file) => window.electron.downloadsPlayFile(file),
+                filePath
+            )
+        ).resolves.toEqual({
+            success: false,
+            error: 'Unsupported download media type',
+        });
         const row = await app.mainWindow.evaluate(
             async (file) =>
                 (await window.electron.downloadsGetList()).find(

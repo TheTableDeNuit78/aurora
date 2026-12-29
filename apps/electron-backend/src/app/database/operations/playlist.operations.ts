@@ -29,15 +29,6 @@ import type {
 import { setConditionalCatalogState } from './xtream-catalog-state';
 import { deleteExplicitCategoryVisibility } from './category-visibility';
 import {
-    moveDownloadAddresses,
-    readDownloadAccount,
-} from './download-account-address';
-import {
-    accountHasPlacesToTakeBack,
-    giveBackDownloadPlaces,
-    keepDownloadPlaces,
-} from './download-place.operations';
-import {
     noteHeardFrenchWrite,
     noteLanguageExceptionsWrite,
 } from '../content-language-filter';
@@ -178,23 +169,13 @@ export async function upsertAppPlaylist(
     }
 
     const write = async () => {
-        const before = await readDownloadAccount(db, row.id, row);
-        const upsert = db
+        await db
             .insert(schema.playlists)
             .values(row)
             .onConflictDoUpdate({
                 target: schema.playlists.id,
                 set: playlistConflictUpdate(row, playlist),
             });
-        if (!before && accountHasPlacesToTakeBack(db, row)) {
-            db.transaction(() => {
-                upsert.run();
-                giveBackDownloadPlaces(db, row.id);
-            });
-        } else {
-            await upsert;
-        }
-        await moveDownloadAddresses(db, row.id, before, row);
     };
     if (capturePhase) {
         await capturePhase.captureAsync(
@@ -323,11 +304,11 @@ function readBackupServerUrls(json: string | null): string[] {
         : [];
 }
 
-async function readAppPlaylistRow(
+export async function getAppPlaylist(
     db: AppDatabase,
     playlistId: string,
     capturePhase?: AppPlaylistGetPhaseCapture
-): Promise<schema.Playlist | null> {
+) {
     const read = () =>
         db
             .select()
@@ -341,16 +322,7 @@ async function readAppPlaylistRow(
               (value) => ({ itemCount: value.length })
           )
         : await read();
-    return rows[0] ?? null;
-}
-
-export async function getAppPlaylist(
-    db: AppDatabase,
-    playlistId: string,
-    capturePhase?: AppPlaylistGetPhaseCapture
-) {
-    const row = await readAppPlaylistRow(db, playlistId, capturePhase);
-    const deserialize = () => (row ? parseAppPlaylist(row) : null);
+    const deserialize = () => (rows[0] ? parseAppPlaylist(rows[0]) : null);
 
     return capturePhase
         ? capturePhase.captureSync(
@@ -361,27 +333,6 @@ export async function getAppPlaylist(
               })
           )
         : deserialize();
-}
-
-/**
- * The same row, not decoded: the page decodes it (`parseAppPlaylist` too), so
- * the channels of an M3U list leave here as one text and are never copied
- * object by object on their way (5-M3U-OUVRIR-LISTE-RECOPIEE-F1).
- */
-export async function getStoredAppPlaylist(
-    db: AppDatabase,
-    playlistId: string,
-    capturePhase?: AppPlaylistGetPhaseCapture
-): Promise<schema.Playlist | null> {
-    const row = await readAppPlaylistRow(db, playlistId, capturePhase);
-    // Both phases of this request are always told: 0 items decoded here.
-    return capturePhase
-        ? capturePhase.captureSync(
-              APP_PLAYLIST_GET_PERFORMANCE_PHASE.DESERIALIZE_PLAYLIST,
-              () => row,
-              () => ({ itemCount: 0 })
-          )
-        : row;
 }
 
 export async function getAppPlaylistFavoriteChannels(
@@ -500,7 +451,6 @@ export async function updatePlaylist(
         columns.serverUrl === undefined
             ? sql`${schema.playlists.payload}`
             : serverTimezoneInvalidation(columns.serverUrl);
-    const before = await readDownloadAccount(db, playlistId, columns);
     await db
         .update(schema.playlists)
         .set({
@@ -514,7 +464,6 @@ export async function updatePlaylist(
                   : { payload }),
         })
         .where(eq(schema.playlists.id, playlistId));
-    await moveDownloadAddresses(db, playlistId, before, columns);
 
     return { success: true };
 }
@@ -660,15 +609,13 @@ async function deleteCollectedPlaylistRows(
             continue;
         }
         await checkpointOperation(control);
-        const changes = await db.transaction((tx) => {
-            if (stage.table === schema.playbackPositions) {
-                keepDownloadPlaces(db, playlistId);
-            }
-            return tx
-                .delete(stage.table)
-                .where(eq(stage.table.playlistId, playlistId))
-                .run().changes;
-        });
+        const changes = await db.transaction(
+            (tx) =>
+                tx
+                    .delete(stage.table)
+                    .where(eq(stage.table.playlistId, playlistId))
+                    .run().changes
+        );
         // The content cascade has already taken the history of the titles
         // deleted above, and rows added since the count go too: a finished
         // stage reports its whole share, never past 100 % nor stuck below.
@@ -804,11 +751,6 @@ export async function setAppState(
     return { success: true };
 }
 
-/**
- * Removes every account and what hangs on it. The downloads stay, as when a
- * single account is removed: their files are still on the disk, and their
- * rows are the only way back to them.
- */
 export async function deleteAllPlaylists(
     db: AppDatabase,
     control?: OperationControl
@@ -827,6 +769,10 @@ export async function deleteAllPlaylists(
             execute: () => db.delete(schema.playbackPositions),
         },
         {
+            phase: 'deleting-downloads',
+            execute: () => db.delete(schema.downloads),
+        },
+        {
             phase: 'deleting-content',
             execute: () => db.delete(schema.content),
         },
@@ -840,7 +786,6 @@ export async function deleteAllPlaylists(
         },
     ] as const;
 
-    keepDownloadPlaces(db);
     let current = 0;
     const total = deleteStages.length;
 

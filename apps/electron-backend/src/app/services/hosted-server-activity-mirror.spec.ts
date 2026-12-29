@@ -25,7 +25,7 @@ type Act = {
     resume: { positionSeconds: number; durationSeconds?: number } | null;
     watched: boolean;
     updatedAt: string;
-    positionMetadata?: Record<string, number | string>;
+    positionMetadata?: Record<string, number>;
 };
 type Hist = {
     reference: { provider: string; kind: string; id: string };
@@ -517,7 +517,6 @@ describe('hosted server activity mirror (T3 step 3)', () => {
                 contentType: 'vod',
                 positionSeconds: 1234.8,
                 durationSeconds: 5400.2,
-                audioCodec: 'ac3',
                 updatedAt: '2026-11-30 19:00:00',
             });
             pc.positions.push({
@@ -536,8 +535,6 @@ describe('hosted server activity mirror (T3 step 3)', () => {
             expect(server.activity.get('vod:7')).toMatchObject({
                 resume: { positionSeconds: 1234, durationSeconds: 5400 },
                 watched: false,
-                // 5-TEL-FILM-SON-RETENU: the phone starts it by the relay.
-                positionMetadata: { contentXtreamId: 7, audioCodec: 'ac3' },
             });
             expect(server.activity.get('episode:5:70')).toMatchObject({
                 resume: { positionSeconds: 600, durationSeconds: 2400 },
@@ -633,7 +630,6 @@ describe('hosted server activity mirror (T3 step 3)', () => {
             server.phone.position('vod:7', {
                 resume: { positionSeconds: 2000, durationSeconds: 5400 },
                 watched: false,
-                positionMetadata: { contentXtreamId: 7, audioCodec: 'ac3' },
             });
             server.phone.position('episode:5:70', {
                 resume: null,
@@ -652,8 +648,6 @@ describe('hosted server activity mirror (T3 step 3)', () => {
                 'savePosition vod:7 2000/5400',
                 'savePosition episode:70 1/1',
             ]);
-            // 5-TEL-FILM-SON-RETENU: the sound the phone's viewing learnt.
-            expect(pc.positions[0]).toMatchObject({ audioCodec: 'ac3' });
             expect(pc.positions[1]).toMatchObject({
                 seriesXtreamId: 5,
                 seasonNumber: 1,

@@ -313,21 +313,13 @@ export function dropGoneShownHeardFrench(
 }
 
 /**
- * The move of the older rows, then the rows of the accounts gone. On every
- * start, a base whose schema is whole included (5-LANCEMENT-SCHEMA-REJOUE-F4):
- * an account may come back under the id of an older row.
+ * The table, the move of the older rows, then the rows of the accounts gone;
+ * a failure leaves the base as it was.
  */
-export function tidyHeardFrenchRows(db: Sqlite): void {
-    db.transaction(() => {
-        migrateHeardFrenchRows(db);
-        dropGoneShownHeardFrench(db);
-    })();
-}
-
-/** The table, then its rows tidied; a failure leaves the base as it was. */
 export function ensureHeardFrenchTable(db: Sqlite): void {
     db.transaction(() => {
         db.prepare(HEARD_FRENCH_TABLE_SQL).run();
-        tidyHeardFrenchRows(db);
+        migrateHeardFrenchRows(db);
+        dropGoneShownHeardFrench(db);
     })();
 }

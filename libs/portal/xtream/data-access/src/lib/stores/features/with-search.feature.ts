@@ -50,8 +50,6 @@ type SearchContentParams = {
     term: string;
     types: string[];
     excludeHidden?: boolean;
-    /** Nothing as typed: the titles nearest to it (idea 115). */
-    nearly?: boolean;
 };
 
 /**
@@ -127,10 +125,6 @@ export function withSearch() {
                         typeof searchTermOrParams === 'string'
                             ? excludeHiddenArg
                             : searchTermOrParams.excludeHidden;
-                    const nearly =
-                        typeof searchTermOrParams === 'string'
-                            ? undefined
-                            : searchTermOrParams.nearly;
 
                     // Access parent store's playlistId (from withPortal)
                     const storeAny = store as ParentSearchStoreLike;
@@ -163,8 +157,7 @@ export function withSearch() {
                             playlistId,
                             searchTerm,
                             types,
-                            excludeHidden,
-                            nearly
+                            excludeHidden
                         );
                         if (runtime.supportsXtreamSqliteDataSource) {
                             databaseQuery = query.then(

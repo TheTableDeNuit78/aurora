@@ -202,19 +202,15 @@ test.describe('Aurora: Direct’s « Rechercher dans cette liste… » and its p
                 });
                 const playing = sidebar.locator('.channel-list-item.active');
                 await expect(playing.locator('.channel-name')).toHaveText(far);
-                await expect
-                    .poll(() =>
-                        playing.evaluate((row) => {
-                            const list = row.closest(
-                                '.scroll-viewport-portals'
-                            );
-                            const box = row.getBoundingClientRect();
-                            const top = list?.getBoundingClientRect().top ?? 0;
-                            // The playing row is lifted by 1px.
-                            return Math.round((box.top - top) / box.height);
-                        })
-                    )
-                    .toBe(3);
+                expect(
+                    await playing.evaluate((row) => {
+                        const list = row.closest('.scroll-viewport-portals');
+                        const box = row.getBoundingClientRect();
+                        const top = list?.getBoundingClientRect().top ?? 0;
+                        // The playing row is lifted by 1px.
+                        return Math.round((box.top - top) / box.height);
+                    })
+                ).toBe(3);
                 await expect
                     .poll(() =>
                         sidebar.evaluate(

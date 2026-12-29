@@ -2,14 +2,11 @@ import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Store } from '@ngrx/store';
-import { BehaviorSubject, Observable, of, Subject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { FavoritesActions } from '@iptvnator/m3u-state';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import {
-    LiveTilesPageComponent,
-    TILE_PASSING_GAP_MS,
-} from '@iptvnator/portal/shared/ui';
+import { LiveTilesPageComponent } from '@iptvnator/portal/shared/ui';
 import {
     EpgPreferencesService,
     RuntimeCapabilitiesService,
@@ -43,7 +40,6 @@ class StubLiveTilesPageComponent {
     readonly channelActivated = output<Channel>();
     readonly favoriteToggled = output<Channel>();
     readonly visibleRowsChange = output<readonly Channel[]>();
-    readonly rowsPassing = input<(rows: readonly Channel[]) => void>();
 }
 
 function channel(name: string, extra: Partial<Channel> = {}): Channel {
@@ -73,7 +69,6 @@ describe('M3uLiveTilesComponent', () => {
     const guides = signal<string[]>([]);
     const offset = signal(0);
     const available = new BehaviorSubject(false);
-    const playlist = signal<{ _id: string; epgUrls?: string[] }>({ _id: '' });
     const now = Date.parse('2026-12-19T12:00:00Z');
     const program = {
         title: 'Le journal',
@@ -82,15 +77,12 @@ describe('M3uLiveTilesComponent', () => {
     } as unknown as EpgProgram;
     const epg = {
         epgAvailable$: available.asObservable(),
-        getCurrentProgramsForChannels: jest.fn(
-            (_keys: string[]): Observable<Map<string, EpgProgram | null>> =>
-                of(new Map([['tf1.fr', program]]))
+        getCurrentProgramsForChannels: jest.fn(() =>
+            of(new Map([['tf1.fr', program]]))
         ),
         getChannelMetadataForChannels: jest.fn(() =>
             of(new Map([['tf1.fr', { iconUrl: 'http://logo.test/tf1' }]]))
         ),
-        lastChannelLogos: jest.fn(),
-        lastProgramsForChannels: jest.fn(),
     };
     const dispatch = jest.fn();
 
@@ -108,12 +100,6 @@ describe('M3uLiveTilesComponent', () => {
         offset.set(0);
         available.next(false);
         jest.clearAllMocks();
-        epg.getCurrentProgramsForChannels.mockImplementation(() =>
-            of(new Map([['tf1.fr', program]]))
-        );
-        epg.lastProgramsForChannels.mockReturnValue(new Map());
-        epg.lastChannelLogos.mockReturnValue(new Map());
-        playlist.set({ _id: 'liste' });
         TestBed.configureTestingModule({
             imports: [M3uLiveTilesComponent],
             providers: [
@@ -140,7 +126,7 @@ describe('M3uLiveTilesComponent', () => {
                 },
                 {
                     provide: PlaylistContextFacade,
-                    useValue: { activePlaylist: playlist },
+                    useValue: { activePlaylist: signal({ _id: 'liste' }) },
                 },
             ],
         }).overrideComponent(M3uLiveTilesComponent, {
@@ -281,141 +267,6 @@ describe('M3uLiveTilesComponent', () => {
         fixture.detectChanges();
         expect(epg.getCurrentProgramsForChannels).toHaveBeenCalledTimes(1);
         expect(page().tileOf()).toBe(known);
-    });
-
-    // The lock of 5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4: the page
-    // opened again came without a programme, then filled.
-    it('opens on what the guide said last, its answer having the last word', () => {
-        const answer = new Subject<Map<string, EpgProgram | null>>();
-        epg.getCurrentProgramsForChannels.mockReturnValue(answer);
-        epg.lastProgramsForChannels.mockReturnValue(
-            new Map([['tf1.fr', { ...program, title: 'Dit avant' }]])
-        );
-        const shown = () => {
-            fixture.detectChanges();
-            const tile = page().tilePrograms()?.get(tf1.url);
-            return tile && [tile.program.title, tile.progress];
-        };
-        guides.set(['http://guide.test/xmltv']);
-        fixture.detectChanges();
-
-        page().visibleRowsChange.emit([tf1, arte]);
-        expect(shown()).toEqual(['Dit avant', 25]);
-        expect(epg.lastProgramsForChannels).toHaveBeenLastCalledWith(
-            expect.arrayContaining(['tf1.fr']),
-            undefined
-        );
-        answer.next(new Map([['tf1.fr', program]]));
-        expect(shown()).toEqual(['Le journal', 25]);
-        answer.next(new Map([['tf1.fr', null]]));
-        expect(shown()).toBeUndefined();
-    });
-
-    // The lock of 5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4: the page opened again
-    // came with the channels' letters, then took the guide's logos.
-    it('opens with the logos its guides gave last, their answer having the last word', () => {
-        epg.lastChannelLogos.mockImplementation(
-            (scope?: { sourceUrls: string[] }) =>
-                new Map([['tf1.fr', scope ? 'own.png' : 'last.png']])
-        );
-        const logo = () => {
-            fixture.detectChanges();
-            return page().tileOf()?.(tf1)['stream_icon'];
-        };
-        // No guide to read: nothing of it is shown.
-        expect(logo()).toBe('');
-
-        // Before any tile is known to be on screen.
-        guides.set(['http://guide.test/xmltv']);
-        expect(logo()).toBe('last.png');
-        // The playlist's own guide, known after its channels.
-        playlist.set({ _id: 'liste', epgUrls: ['http://guide.test/liste'] });
-        expect(logo()).toBe('own.png');
-        expect(epg.lastChannelLogos).toHaveBeenLastCalledWith({
-            sourceUrls: ['http://guide.test/liste'],
-        });
-
-        page().visibleRowsChange.emit([tf1]);
-        expect(logo()).toBe('http://logo.test/tf1');
-        // The next tiles' answer does not bring the old one back.
-        epg.getChannelMetadataForChannels.mockReturnValueOnce(of(new Map()));
-        page().visibleRowsChange.emit([arte, tf1]);
-        expect(logo()).toBe('http://logo.test/tf1');
-    });
-
-    // The lock of 5-M3U-TUILES-PROGRAMME-300-MS-F2: a tile a scroll passed over
-    // never had its programme, it waited for the grid to stand still.
-    it('gives the tiles a scroll passes over their programme, one read at a time', () => {
-        const names = ['A', 'B', 'C', 'D', 'E'];
-        const [a, b, c, d, e] = names.map((name) =>
-            channel(name, {
-                tvg: { id: name, name: '', url: '', logo: '', rec: '' },
-            })
-        );
-        const reads: string[][] = [];
-        const answers: Subject<Map<string, EpgProgram | null>>[] = [];
-        epg.getCurrentProgramsForChannels.mockImplementation((keys) => {
-            reads.push(keys);
-            const answer = new Subject<Map<string, EpgProgram | null>>();
-            answers.push(answer);
-            return answer;
-        });
-        const pass = (...tiles: Channel[]) => {
-            page().rowsPassing()?.(tiles);
-            fixture.detectChanges();
-        };
-        const answer = () => {
-            const keys = reads.at(-1) ?? [];
-            answers.at(-1)?.next(new Map(keys.map((key) => [key, program])));
-            fixture.detectChanges();
-        };
-        const shown = () =>
-            names.filter((name) =>
-                page().tilePrograms()?.has(`http://liste.test/${name}.ts`)
-            );
-        guides.set(['http://guide.test/xmltv']);
-        fixture.componentRef.setInput('channels', [a, b, c, d, e]);
-        fixture.detectChanges();
-        page().visibleRowsChange.emit([a]);
-        fixture.detectChanges();
-        answer();
-        epg.getChannelMetadataForChannels.mockClear();
-
-        // Nothing waited for; the tiles already there keep theirs meanwhile.
-        pass(a, b);
-        expect(reads).toEqual([['A'], ['A', 'B']]);
-        expect(shown()).toEqual(['A']);
-        // The scroll goes on: that read is not thrown away for the next rows.
-        pass(b, c);
-        pass(c, d);
-        expect(reads).toHaveLength(2);
-        answer();
-        expect(shown()).toEqual(['A', 'B']);
-        // Then the tiles now on screen, once the grid has had time to draw.
-        jest.advanceTimersByTime(TILE_PASSING_GAP_MS - 1);
-        fixture.detectChanges();
-        expect(reads).toHaveLength(2);
-        jest.advanceTimersByTime(1);
-        fixture.detectChanges();
-        expect(reads.at(-1)).toEqual(['C', 'D']);
-        expect(shown()).toEqual(['A', 'B']);
-
-        // The grid stands still before that answer: its tiles win, the ones
-        // still waiting are dropped, and the logos are asked for at last.
-        pass(d);
-        expect(epg.getChannelMetadataForChannels).not.toHaveBeenCalled();
-        page().visibleRowsChange.emit([e]);
-        fixture.detectChanges();
-        expect(reads.at(-1)).toEqual(['E']);
-        answer();
-        jest.advanceTimersByTime(TILE_PASSING_GAP_MS);
-        fixture.detectChanges();
-        expect(shown()).toEqual(['E']);
-        expect(reads).toHaveLength(4);
-        expect(epg.getChannelMetadataForChannels).toHaveBeenCalledTimes(1);
-        // The next scroll is heard at once.
-        pass(d, e);
-        expect(reads.at(-1)).toEqual(['D', 'E']);
     });
 
     it('asks again as soon as a guide is imported, even if one was already there', () => {

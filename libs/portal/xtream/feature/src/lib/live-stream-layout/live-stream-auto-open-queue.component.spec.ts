@@ -18,11 +18,9 @@ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
-import { eachRowItsLine } from './live-lines.test-fixture';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
 import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
-import { XtreamLiveGuideService } from './xtream-live-guide.service';
 
 const target = { xtream_id: 202, category_id: '7', name: 'Search Channel' };
 const alpha = { xtream_id: 201, category_id: '7', name: 'Alpha' };
@@ -75,8 +73,6 @@ describe('Xtream live auto-open playback queue', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
-        liveVersionRows: visibleItems,
-        liveLines: jest.fn(() => eachRowItsLine()),
         setSelectedItem: jest.fn((item: XtreamLiveChannelItem) =>
             selectedItem.set(item)
         ),
@@ -86,15 +82,7 @@ describe('Xtream live auto-open playback queue', () => {
         }),
     };
 
-    const accountFull = {
-        holds: jest.fn(),
-        confirmStart: jest.fn(),
-        askChannelAhead: jest.fn(),
-    };
-
     beforeEach(async () => {
-        accountFull.holds.mockReset().mockReturnValue(true);
-        accountFull.confirmStart.mockReset().mockResolvedValue(true);
         selectedCategoryId.set(1);
         selectedItem.set(null);
         categorySearchTerm.set('');
@@ -114,7 +102,10 @@ describe('Xtream live auto-open playback queue', () => {
                 // « Compte plein »: this app reads the account, start at once.
                 {
                     provide: AccountFullCheckService,
-                    useValue: accountFull,
+                    useValue: {
+                        holds: () => true,
+                        confirmStart: async () => true,
+                    },
                 },
                 {
                     provide: EpgArchiveDownloadService,
@@ -182,7 +173,7 @@ describe('Xtream live auto-open playback queue', () => {
         { category: null, query: '' },
     ])(
         'auto-opens with the destination category queue from $category',
-        async ({ category, query: previousQuery }) => {
+        ({ category, query: previousQuery }) => {
             selectedCategoryId.set(category);
             categorySearchTerm.set(previousQuery);
             query.next(convertToParamMap({ q: previousQuery }));
@@ -201,77 +192,8 @@ describe('Xtream live auto-open playback queue', () => {
             ]);
             component['handleRemoteChannelChange']('down');
             expect(store.constructStreamUrl).toHaveBeenLastCalledWith(zulu);
-
-            // DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): in
-            // the full screen's list, with its own word, he picks a channel
-            // the word still typed on the left does not find. The list he
-            // searched there stays; without a word, the category opens.
-            const picked = (item: typeof target) => {
-                store.setSelectedCategory.mockClear();
-                component.onLiveTileClick(item, [alpha, target, zulu]);
-                expect(store.constructStreamUrl).toHaveBeenLastCalledWith(item);
-                return store.setSelectedCategory.mock.calls;
-            };
-            const opened = previousQuery ? [] : [[7]];
-            expect(picked(alpha)).toEqual(opened);
-            // Nor does a channel handed over, then given up in « Compte
-            // plein », leave its category to the next click on it.
-            accountFull.holds.mockReturnValue(false);
-            accountFull.confirmStart.mockResolvedValue(false);
-            window.history.replaceState(
-                { openXtreamLiveItemId: target.xtream_id },
-                ''
-            );
-            events.next(new NavigationEnd(2, '/live', '/live'));
-            fixture.detectChanges();
-            await new Promise<void>((resolve) => setTimeout(resolve));
-            expect(accountFull.confirmStart).toHaveBeenCalledTimes(1);
-            expect(store.constructStreamUrl).toHaveBeenLastCalledWith(alpha);
-            accountFull.holds.mockReturnValue(true);
-            expect(picked(target)).toEqual(opened);
         }
     );
-
-    // DEFAUT-VERSION-CHOISIE-ROUVRE-AUTRE-CATEGORIE (25 Dec 2026): from the
-    // Accueil too, the version chosen opens in the category of its line.
-    it('auto-opens the version chosen among the channels of its line', () => {
-        store.liveLines.mockReturnValue(
-            eachRowItsLine({
-                oneLine: signal(true),
-                homeOf: <T>(row: T) =>
-                    ((row as unknown) === other ? target : row) as T,
-                // It stands at the place of its line, as in the real store.
-                linesOf: <T>(rows: readonly T[]) =>
-                    rows.map((row) =>
-                        (row as unknown) === target ? (other as T) : row
-                    ),
-            })
-        );
-        selectedCategoryId.set(null);
-        window.history.replaceState(
-            { openXtreamLiveItemId: other.xtream_id },
-            ''
-        );
-        events.next(new NavigationEnd(1, '/live', '/live'));
-        fixture.detectChanges();
-
-        expect(store.constructStreamUrl).toHaveBeenLastCalledWith(other);
-        expect(store.setSelectedCategory.mock.calls).toEqual([[7]]);
-        expect(component.channelNavigation.remoteChannels()).toEqual([
-            alpha,
-            other,
-            zulu,
-        ]);
-        store.liveLines.mockImplementation(() => eachRowItsLine());
-    });
-
-    /** The guide opened on a programme (idea 57), told apart from by hand. */
-    function guideOpenedOn() {
-        return jest.spyOn(
-            fixture.debugElement.injector.get(XtreamLiveGuideService),
-            'openAt'
-        );
-    }
 
     function autoOpenState(): LiveStreamAutoOpenStateService {
         return fixture.debugElement.injector.get(
@@ -294,59 +216,10 @@ describe('Xtream live auto-open playback queue', () => {
 
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
         component = fixture.componentInstance;
-        const openAt = guideOpenedOn();
         fixture.detectChanges();
 
         expect(store.constructStreamUrl).toHaveBeenCalledWith(target);
         expect(window.history.state).toEqual({});
-        expect(openAt).not.toHaveBeenCalled();
-    });
-
-    // Idea 57: « Un clic lance la chaîne si c'est en cours, sinon ouvre
-    // l'émission dans le Guide »: the guide is only there over a channel, and
-    // the account's first start asks the provider before anything plays.
-    it('opens the guide on the programme to come once its channel plays', async () => {
-        let answer!: (go: boolean) => void;
-        accountFull.holds.mockReturnValue(false);
-        accountFull.confirmStart.mockReturnValueOnce(
-            new Promise<boolean>((resolve) => (answer = resolve))
-        );
-        const program = {
-            title: 'Koh-Lanta',
-            desc: null,
-            start: '2026-12-24T19:55:00.000Z',
-            stop: '2026-12-24T22:00:00.000Z',
-            channel: 'Search Channel',
-            category: null,
-        };
-        const openAt = guideOpenedOn();
-        window.history.replaceState(
-            {
-                openXtreamLiveItemId: target.xtream_id,
-                openXtreamLivePlaylistId: 'playlist-1',
-                openXtreamLiveProgramme: program,
-            },
-            ''
-        );
-        events.next(new NavigationEnd(1, '/live', '/live'));
-        fixture.detectChanges();
-
-        expect(openAt).toHaveBeenCalledTimes(1);
-        const [hit, isItsChannel] = openAt.mock.calls[0];
-        expect(hit).toEqual({
-            channelId: '202',
-            channelName: 'Search Channel',
-            program,
-        });
-        expect(window.history.state).toEqual({});
-        expect(isItsChannel()).toBe(false);
-        answer(true);
-        await new Promise<void>((resolve) => setTimeout(resolve));
-        expect(store.constructStreamUrl).toHaveBeenLastCalledWith(target);
-        expect(isItsChannel()).toBe(true);
-        // Another channel is asked for: the programme's is no longer awaited.
-        component.playLive(zulu);
-        expect(isItsChannel()).toBe(false);
     });
 
     it('keeps waiting while the shared store still serves another playlist', () => {

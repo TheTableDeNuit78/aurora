@@ -1,7 +1,5 @@
 import {
-    CHANNEL_QUALITY_AT_START,
     channelNameWithoutFrames,
-    channelQualityAtEnd,
     classifyTitleLanguage,
     foldSearchCase,
 } from '@iptvnator/shared/interfaces';
@@ -40,8 +38,7 @@ export interface LiveTwinRow {
 /** Each row's key, read once: the store keeps its row objects. */
 const keys = new WeakMap<object, string>();
 
-/** `liveTwinKey` of a row, read once. */
-export function liveTwinKeyOf(row: LiveTwinRow): string {
+function keyOf(row: LiveTwinRow): string {
     let key = keys.get(row);
     if (key === undefined) {
         key = liveTwinKey(row.title ?? row.name);
@@ -76,7 +73,7 @@ export function groupLiveTwins<T extends LiveTwinRow>(
     let kept: T[] | null = null;
     for (let index = 0; index < rows.length; index++) {
         const row = rows[index];
-        const name = liveTwinKeyOf(row);
+        const name = keyOf(row);
         const seen = !name
             ? null
             : scopeOf
@@ -107,34 +104,21 @@ export interface LiveVersionName {
     readonly channel: string;
 }
 
+// « |4K| TF1 HDR/UHD/4K »: a quality written before the name, in bars.
+const LEADING_QUALITY = /^\|\s*(?:4k|8k|uhd|fhd|hd|sd|hdr|hevc)\s*\|\s*/u;
 // « FR - », « |FR| », « CAFR: », « LUX| »: letters only, so « TF1 - » is none.
 // The separator class starts with the bar: Tailwind reads this file (its
 // content globs take every .ts of libs/) and took the class that started with
 // the dash and the colon for an arbitrary property, written « -: | » into the
 // built CSS (« Expected identifier but found "-" », 3R-BUILD-CSS-TIRET-779).
 const COUNTRY = /^\|?\s*(\p{L}{2,4})\s*\|?\s*[|:-]\s*/u;
+// What the end of a name says of the picture, not of the channel; « +1 »
+// (another hour) is a channel of its own and stays.
+const QUALITY =
+    /(?:\s|\/)+(?:hd|fhd|uhd|sd|4k|8k|hevc|h\.?265|hdr|raw|lq|hq|50fps|60fps)\+?$/u;
 const HEVC = /(?:^|[\s/|])(?:hevc|h\.?265)(?=$|[\s/|+])/u;
 
-/** A name, and the quality marks taken off it, as the name writes them. */
-interface LiveVersionRead extends LiveVersionName {
-    readonly marks: readonly string[];
-}
-
-const versionReads = new WeakMap<object, LiveVersionRead>();
-
-const NO_MARKS: readonly string[] = [];
-
-/** « 4K HDR », « FHD HEVC »: capitals, once each; UHD is what 4K says. */
-function shownMarks(marks: readonly string[]): readonly string[] {
-    if (marks.length === 0) return NO_MARKS;
-    const all = new Set(
-        marks.map((mark) =>
-            /^h\.?265$/u.test(mark) ? 'HEVC' : mark.toUpperCase()
-        )
-    );
-    if (all.has('4K') || all.has('8K')) all.delete('UHD');
-    return [...all];
-}
+const versionNames = new WeakMap<object, LiveVersionName>();
 
 /**
  * C235 b (Hugo, 30 Nov 2026 at 17:59 and 18:07): the versions of one channel
@@ -148,54 +132,27 @@ function shownMarks(marks: readonly string[]): readonly string[] {
 export function liveVersionName(
     name: string | null | undefined
 ): LiveVersionName {
-    const { country, channel } = readVersion(liveTwinKey(name));
-    return { country, channel };
-}
-
-/** `key`: the name as `liveTwinKey` gives it. */
-function readVersion(key: string): LiveVersionRead {
-    const marks: string[] = [];
-    const takeLeading = (text: string) => {
-        const mark =
-            text.startsWith('|') && CHANNEL_QUALITY_AT_START.exec(text);
-        if (!mark) return text;
-        marks.push(mark[1]);
-        return text.slice(mark[0].length);
-    };
-    let text = takeLeading(key);
+    let text = liveTwinKey(name);
+    text = text.replace(LEADING_QUALITY, '');
     const country = COUNTRY.exec(text);
     if (country) text = text.slice(country[0].length);
-    text = takeLeading(text);
-    // Read from the end, said in the name's order.
-    const before = marks.length;
-    let quality: ReturnType<typeof channelQualityAtEnd>;
-    while ((quality = channelQualityAtEnd(text))) {
-        marks.splice(before, 0, quality.mark);
-        text = text.slice(0, quality.end);
-    }
-    return {
-        country: country?.[1] ?? '',
-        channel: text.trim(),
-        marks: shownMarks(marks),
-    };
+    text = text.replace(LEADING_QUALITY, '');
+    let before: string;
+    do {
+        before = text;
+        text = text.replace(QUALITY, '').trim();
+    } while (text !== before);
+    return { country: country?.[1] ?? '', channel: text };
 }
 
-function versionReadOf(row: LiveTwinRow): LiveVersionRead {
-    let read = versionReads.get(row);
-    if (!read) {
-        read = readVersion(liveTwinKeyOf(row));
-        versionReads.set(row, read);
+function versionNameOf(row: LiveVersionRow): LiveVersionName {
+    let name = versionNames.get(row);
+    if (!name) {
+        name = liveVersionName(row.title ?? row.name);
+        versionNames.set(row, name);
     }
-    return read;
+    return name;
 }
-
-/** `liveVersionName` of a row, read once. */
-export const liveVersionNameOf = (row: LiveTwinRow): LiveVersionName =>
-    versionReadOf(row);
-
-/** What the row's name says of its picture: [« FHD », « HEVC »], [] for none. */
-export const liveVersionMarksOf = (row: LiveTwinRow): readonly string[] =>
-    versionReadOf(row).marks;
 
 /** Whether a name says its stream is HEVC (H.265), which not every player decodes. */
 export function isHevcName(name: string | null | undefined): boolean {
@@ -216,8 +173,7 @@ export interface LiveVersionIndex<T extends LiveVersionRow> {
 
 const FRANCE = 'fr';
 
-/** The guide the provider ties to the row, folded; '' for none. */
-export const liveGuideIdOf = (row: LiveVersionRow) =>
+const guideOf = (row: LiveVersionRow) =>
     String(row.epg_channel_id ?? '')
         .trim()
         .toLowerCase();
@@ -243,10 +199,10 @@ export function indexLiveVersions<T extends LiveVersionRow>(
         if (isLiveSectionTitle(row)) continue;
         const id = String(row.xtream_id);
         if (!byId.has(id)) byId.set(id, row);
-        const { channel, country } = liveVersionNameOf(row);
+        const { channel, country } = versionNameOf(row);
         if (!channel) continue;
         file(byChannel, channel, row);
-        const guide = country === FRANCE ? liveGuideIdOf(row) : '';
+        const guide = country === FRANCE ? guideOf(row) : '';
         if (guide) file(frenchByGuide, guide, row);
     }
     return { byChannel, byId, frenchByGuide };
@@ -295,7 +251,7 @@ function frenchOnGuideOf<T extends LiveVersionRow>(
     index: LiveVersionIndex<T>,
     seen: Set<number>
 ): T[] {
-    const guide = liveGuideIdOf(channel);
+    const guide = guideOf(channel);
     if (
         !guide ||
         !name.country ||
@@ -308,7 +264,7 @@ function frenchOnGuideOf<T extends LiveVersionRow>(
     const sameName: T[] = [];
     const renamed: T[] = [];
     for (const row of index.frenchByGuide.get(guide) ?? []) {
-        const rowName = liveVersionNameOf(row);
+        const rowName = versionNameOf(row);
         if (seen.has(row.xtream_id) || hourShiftOf(rowName) !== hour) continue;
         seen.add(row.xtream_id);
         if (withoutAccents(rowName.channel) === own) sameName.push(row);
@@ -321,7 +277,7 @@ export function liveVersionsOf<T extends LiveVersionRow>(
     channel: T,
     index: LiveVersionIndex<T>
 ): LiveVersions<T> {
-    const name = liveVersionNameOf(channel);
+    const name = versionNameOf(channel);
     const isChannel = !!name.channel && !isLiveSectionTitle(channel);
     const rows = isChannel ? (index.byChannel.get(name.channel) ?? []) : [];
     const seen = new Set<number>([channel.xtream_id]);
@@ -331,13 +287,12 @@ export function liveVersionsOf<T extends LiveVersionRow>(
     const sameCountry: T[] = [];
     const sameGuide: T[] = [];
     const elsewhere: T[] = [];
-    const guide = liveGuideIdOf(channel);
+    const guide = guideOf(channel);
     for (const row of rows) {
         if (seen.has(row.xtream_id)) continue;
         seen.add(row.xtream_id);
-        if (liveVersionNameOf(row).country === name.country)
-            sameCountry.push(row);
-        else if (guide && liveGuideIdOf(row) === guide) sameGuide.push(row);
+        if (versionNameOf(row).country === name.country) sameCountry.push(row);
+        else if (guide && guideOf(row) === guide) sameGuide.push(row);
         else elsewhere.push(row);
     }
     return {
@@ -370,12 +325,12 @@ export function liveWorkingVersion<T extends LiveVersionRow>(
 export function liveTwinsOf<
     T extends LiveTwinRow & { readonly xtream_id: number },
 >(channel: T, rows: readonly T[]): T[] {
-    const key = liveTwinKeyOf(channel);
+    const key = keyOf(channel);
     if (!key) return [];
     const seen = new Set<number>([channel.xtream_id]);
     const twins: T[] = [];
     for (const row of rows) {
-        if (seen.has(row.xtream_id) || liveTwinKeyOf(row) !== key) continue;
+        if (seen.has(row.xtream_id) || keyOf(row) !== key) continue;
         seen.add(row.xtream_id);
         twins.push(row);
     }

@@ -15,7 +15,6 @@ import {
     TmdbRuntimeService,
 } from '@iptvnator/services';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
 
 /**
@@ -56,9 +55,8 @@ export function provideHostedTmdb(): EnvironmentProviders {
  * 3R-TEL-ACCUEIL-TMDB-F5: the home's « Recommandations » and « Tendances de
  * la semaine », the actor page's « Tous les comptes », as on the PC — the
  * titles found in the catalogs this phone keeps from its PC, across its Xtream
- * accounts. Only on a page its PC serves, or in the phone app, which keeps the
- * provider's own lists (3.51); the data source loads the matcher with its first
- * call, never at startup.
+ * accounts. Only on a page its PC serves; the data source loads the matcher
+ * with its first call, never at startup.
  */
 function matchKeptCatalogs(injector: Injector, destroyRef: DestroyRef): void {
     const store = injector.get(Store);
@@ -79,7 +77,7 @@ function matchKeptCatalogs(injector: Injector, destroyRef: DestroyRef): void {
                 .get(PwaXtreamDataSource)
                 .matchKeptTitles(titles, accounts);
         },
-        () => sourceConnection() !== null || phoneApp() !== null
+        () => sourceConnection() !== null
     );
     destroyRef.onDestroy(() => setLocalTitleMatcher(null));
 }

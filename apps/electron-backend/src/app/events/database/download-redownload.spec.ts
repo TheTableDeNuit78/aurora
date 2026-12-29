@@ -3,7 +3,6 @@ interface SetupOptions {
     cleanupError?: Error;
     claim?: { changes: number };
     fileReappeared?: boolean;
-    pieceOfAnother?: boolean;
     playlistType?: 'xtream' | 'stalker';
     row?: Record<string, unknown> | null;
     urlError?: Error;
@@ -34,13 +33,10 @@ async function setup(options: SetupOptions = {}) {
     const where = jest.fn().mockResolvedValue(options.claim ?? { changes: 1 });
     const set = jest.fn(() => ({ where }));
     const db = {
-        select: jest.fn((selection?: object) => ({
+        select: jest.fn((selection?: unknown) => ({
             from: jest.fn(() => ({
                 where: jest.fn(() => ({
-                    limit:
-                        selection && 'type' in selection
-                            ? playlistLimit
-                            : downloadLimit,
+                    limit: selection ? playlistLimit : downloadLimit,
                 })),
             })),
         })),
@@ -51,11 +47,7 @@ async function setup(options: SetupOptions = {}) {
             throw options.accessError;
         }
     });
-    /** What the disk was asked without holding the app. */
-    const asked: string[] = [];
-    const lstatSync = jest.fn((path: string) => {
-        // In one go: a disk asleep would hold the app, unless asked before.
-        expect(asked).toContain(path);
+    const lstatSync = jest.fn(() => {
         if (!options.fileReappeared) {
             throw new Error('ENOENT');
         }
@@ -86,19 +78,11 @@ async function setup(options: SetupOptions = {}) {
         accessSync,
         lstatSync,
     }));
-    jest.doMock('node:fs/promises', () => ({
-        ...jest.requireActual<typeof import('node:fs/promises')>(
-            'node:fs/promises'
-        ),
-        lstat: async (path: string) => void asked.push(path),
-    }));
     jest.doMock('../../database/connection', () => ({
         getDatabase: jest.fn().mockResolvedValue(db),
     }));
     jest.doMock('../url-safety', () => ({ assertRemoteUrlAllowed }));
     jest.doMock('./download-file-path', () => ({ removePartialDownloadFile }));
-    const isPartialClaimed = jest.fn(async () => !!options.pieceOfAnother);
-    jest.doMock('./download-path-claimed', () => ({ isPartialClaimed }));
     jest.doMock('./download-catchup-journal', () => ({
         recordArchiveCleanupPath,
         readArchiveFinalizations: jest
@@ -115,7 +99,6 @@ async function setup(options: SetupOptions = {}) {
         accessSync,
         assertRemoteUrlAllowed,
         enqueueDownload,
-        isPartialClaimed,
         removeJournaledCatchupPartial,
         proof,
         lstatSync,
@@ -168,31 +151,6 @@ describe('redownload missing completed file', () => {
             totalBytes: null,
             url: 'https://example.test/movie.mp4',
         });
-    });
-
-    // DEFAUT-TELECHARGER-MORCEAU-D-UN-AUTRE: its film erased by hand, another
-    // download took its name: that `.part` is the other's, never written into.
-    it('leaves the piece of the download that took its name, and takes a free one', async () => {
-        const harness = await setup({ pieceOfAnother: true });
-
-        await expect(harness.redownloadMissingRequest(42)).resolves.toEqual({
-            success: true,
-        });
-        expect(harness.isPartialClaimed).toHaveBeenCalledWith(
-            '/downloads/movie.mp4',
-            [42]
-        );
-        expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
-        expect(harness.set).toHaveBeenCalledWith(
-            expect.objectContaining({ status: 'queued', filePath: null })
-        );
-        expect(harness.enqueueDownload).toHaveBeenCalledWith(
-            expect.objectContaining({
-                directory: '/downloads',
-                fileName: 'movie.mp4',
-                filePath: null,
-            })
-        );
     });
 
     it('reserves a fresh archive path and uses journal-backed previous-partial cleanup', async () => {

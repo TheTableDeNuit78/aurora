@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, Injector, signal } from '@angular/core';
+import { inject, Injectable, Injector, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -142,15 +142,6 @@ export class XtreamRefreshFlowService {
         new Set()
     );
 
-    private readonly runs = signal(0);
-
-    /**
-     * Whether « Actualiser » is at work on any account, from the bar or from
-     * the accounts page: the bar then shows its ring (idea 111). The day's
-     * update at launch is not one of them, and stays silent (R5).
-     */
-    readonly isWorking = computed(() => this.runs() > 0);
-
     /**
      * Whether a destructive run is in flight for the playlist. Opening the
      * playlist meanwhile would start its import against a half-deleted
@@ -251,7 +242,6 @@ export class XtreamRefreshFlowService {
             mode: 'update',
         };
         reporter.begin(run);
-        this.runs.update((runs) => runs + 1);
         let reimport = false;
         // C220 b: the ticked types whose import did not finish, imported on
         // their own once the finished ones are updated in place.
@@ -283,13 +273,7 @@ export class XtreamRefreshFlowService {
                     this.offerApplyAnyway(item, reporter, update.shrunk);
                     announce = false;
                 } else if (update.updateDate === undefined) {
-                    // « Gardé tel quel » is said of the whole catalog only
-                    // when none of its lists was read (Hugo #3070).
-                    const partly = update.outcome.types.some(
-                        (type) => type.downloaded && !type.skipped
-                    );
-                    if (partly) this.say('NOT_READ_PARTLY', item, 8000);
-                    else this.say('NOT_READ', item, 6000);
+                    this.say('NOT_READ', item, 6000);
                     announce = false;
                 } else if (!importUnfinished) {
                     // Not « up to date » while a type is still to import;
@@ -320,7 +304,6 @@ export class XtreamRefreshFlowService {
             announce = false;
         } finally {
             reporter.end(run);
-            this.runs.update((runs) => runs - 1);
             if (reimport) this.confirmAndRefresh(item, reporter);
             else if (importUnfinished)
                 await this.runRefresh(item, reporter, {
@@ -334,10 +317,10 @@ export class XtreamRefreshFlowService {
      * The ticked types whose import failed, was stopped or never ran
      * (R5-echoue). The update in place reads only finished catalogs, so
      * « Actualiser » imports these again — on their own since C220 b, the
-     * finished catalogs kept and nothing asked. A type left « importing » by
-     * an app closed meanwhile is one of them: skipped, « est à jour » was said
-     * over half a catalog. An import running now holds its account busy: the
-     * guards of `refresh` and `runRefresh` leave it alone.
+     * finished catalogs kept and nothing asked. An import still running is
+     * not: the busy guards above wait for the ones this app runs, and the
+     * next opening of the account reads again a type left « importing » by a
+     * closed app.
      */
     private async unfinishedTypes(
         item: PlaylistMeta
@@ -350,7 +333,8 @@ export class XtreamRefreshFlowService {
                 item._id,
                 type
             );
-            if (status !== 'completed') unfinished.push(type);
+            if (status !== 'completed' && status !== 'importing')
+                unfinished.push(type);
         }
         return unfinished;
     }
@@ -471,7 +455,6 @@ export class XtreamRefreshFlowService {
             mode: 'reimport',
         };
         reporter.begin(run);
-        this.runs.update((runs) => runs + 1);
         this.setRunning(item._id, true);
         const release = this.activity.begin([item._id]);
 
@@ -583,7 +566,6 @@ export class XtreamRefreshFlowService {
             this.setRunning(item._id, false);
             release();
             reporter.end(run);
-            this.runs.update((runs) => runs - 1);
         }
     }
 
@@ -598,7 +580,6 @@ export class XtreamRefreshFlowService {
                 databaseService: this.databaseService,
                 pendingRestoreService: this.pendingRestoreService,
                 injector: this.injector,
-                activity: this.activity,
             },
             item,
             types

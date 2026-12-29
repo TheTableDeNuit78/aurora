@@ -55,8 +55,6 @@ final class AppPage extends PhonePart {
     @Override
     void onCreate(Bundle saved) {
         prefs = new Prefs(app);
-        // The error screen has it too: there, « Gérer l'espace » leads to a page that does not open.
-        app.findViewById(R.id.error_clear).setOnClickListener(v -> confirmClear());
         // Made again by Android, the app comes back where it was, not where it was once asked for.
         if (saved == null) onNewIntent(app.getIntent());
     }
@@ -129,7 +127,6 @@ final class AppPage extends PhonePart {
         // The app's own: the page's process is Android's, and what it takes is not told.
         state.put("memory", Debug.getPss() * 1024);
         state.put("diagnostics", app.diagnostics());
-        state.put("pageBefore", ShellApp.pages().hasBefore());
         putSpace(state);
         putNetwork(state, "wifiBytes", ConnectivityManager.TYPE_WIFI);
         putNetwork(state, "mobileBytes", ConnectivityManager.TYPE_MOBILE);
@@ -189,7 +186,7 @@ final class AppPage extends PhonePart {
     }
 
     /** The page goes first: alive, it could write back what is being erased. Then a new one opens. */
-    private void clear() {
+    void clear() {
         app.dropPage();
         prefs.reset();
         Runnable done = () -> {

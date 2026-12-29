@@ -11,7 +11,9 @@ import {
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+    DbCategoryType,
     XTREAM_DATA_SOURCE,
+    XtreamCategoryFromDb,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -19,11 +21,6 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import {
-    type CategoryListRequest,
-    categoryListRequest,
-    EveryXtreamCategoryService,
-} from '../every-xtream-category.service';
 import { hiddenFrenchCategories } from './french-hidden-categories';
 
 const KEYS = 'WORKSPACE.CONTEXT.FRENCH_HIDDEN';
@@ -31,6 +28,12 @@ const KEYS = 'WORKSPACE.CONTEXT.FRENCH_HIDDEN';
 const UNDO_MS = 8000;
 /** As the categories dialog's failure (`showSaveFailure`). */
 const FAILURE_MS = 3000;
+
+interface NoticeRequest {
+    readonly key: string;
+    readonly playlistId: string;
+    readonly type: DbCategoryType;
+}
 
 /**
  * 3R-CATEGORIES-FR-CACHEES C (C406 C, Hugo, 8 Dec 2026 at 08:18): with
@@ -57,7 +60,6 @@ export class ContextFrenchHiddenNoticeComponent {
     private readonly settingsStore = inject(SettingsStore);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
-    private readonly every = inject(EveryXtreamCategoryService);
     private destroyed = false;
 
     readonly provider = input.required<string>();
@@ -72,22 +74,38 @@ export class ContextFrenchHiddenNoticeComponent {
     );
 
     /** Films' or Séries' list of an Xtream account, French only on. */
-    private readonly request = computed(() =>
-        this.section() === 'live' ||
-        this.provider() !== 'xtreams' ||
-        !this.dataSource ||
-        !this.frenchOnly()
-            ? null
-            : categoryListRequest(this.playlistId(), this.section())
-    );
+    private readonly request = computed((): NoticeRequest | null => {
+        const section = this.section();
+        const type: DbCategoryType | null =
+            section === 'vod'
+                ? 'movies'
+                : section === 'series'
+                  ? 'series'
+                  : null;
+        if (
+            !type ||
+            this.provider() !== 'xtreams' ||
+            !this.dataSource ||
+            !this.frenchOnly()
+        ) {
+            return null;
+        }
+        const playlistId = this.playlistId();
+        return { key: `${playlistId}\n${type}`, playlistId, type };
+    });
+
+    /** The stored categories, the hidden ones too, of the request read. */
+    private readonly read = signal<{
+        readonly key: string;
+        readonly rows: readonly XtreamCategoryFromDb[];
+    } | null>(null);
 
     /** Every French category of the list, when all of them are hidden. */
     readonly hidden = computed(() => {
         const request = this.request();
-        const every = request && this.every.known(request.key);
-        return every
-            ? hiddenFrenchCategories(every.categories, this.frenchOnly())
-            : [];
+        const read = this.read();
+        if (!request || read?.key !== request.key) return [];
+        return hiddenFrenchCategories(read.rows, this.frenchOnly());
     });
     readonly count = computed(() => this.hidden().length);
     readonly noticeKey = computed(() =>
@@ -105,14 +123,28 @@ export class ContextFrenchHiddenNoticeComponent {
         // account), once it has loaded — as the column's own count does.
         effect((onCleanup) => {
             const request = this.request();
-            if (!request) return;
-            const shown = this.xtreamStore.getCategoriesBySelectedType();
+            const dataSource = this.dataSource;
+            if (!request || !dataSource) return;
+            this.xtreamStore.getCategoriesBySelectedType();
             if (this.xtreamStore.isLoadingCategories()) return;
+            let current = true;
             const later = setTimeout(() =>
-                // Unread, the column stays as it is, without a word.
-                this.every.read(request, shown).catch(() => undefined)
+                dataSource
+                    .getAllCategories(request.playlistId, request.type)
+                    .then(
+                        (rows) => {
+                            if (current) {
+                                this.read.set({ key: request.key, rows });
+                            }
+                        },
+                        // Unread, the column stays as it is, without a word.
+                        () => undefined
+                    )
             );
-            onCleanup(() => clearTimeout(later));
+            onCleanup(() => {
+                current = false;
+                clearTimeout(later);
+            });
         });
     }
 
@@ -141,7 +173,7 @@ export class ContextFrenchHiddenNoticeComponent {
      * shows the account it started on. Failed, nothing moves.
      */
     private async write(
-        request: CategoryListRequest,
+        request: NoticeRequest,
         ids: readonly number[],
         hidden: boolean
     ): Promise<boolean> {
@@ -167,10 +199,26 @@ export class ContextFrenchHiddenNoticeComponent {
             );
             return false;
         }
-        this.every.markHidden(request.key, ids, hidden);
+        this.markHidden(request.key, ids, hidden);
         if (!this.destroyed && this.playlistId() === request.playlistId) {
             void this.xtreamStore.reloadCategories();
         }
         return true;
+    }
+
+    private markHidden(
+        key: string,
+        ids: readonly number[],
+        hidden: boolean
+    ): void {
+        const read = this.read();
+        if (read?.key !== key) return;
+        const changed = new Set(ids);
+        this.read.set({
+            key,
+            rows: read.rows.map((row) =>
+                changed.has(row.id) ? { ...row, hidden } : row
+            ),
+        });
     }
 }

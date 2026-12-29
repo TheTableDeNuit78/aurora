@@ -225,22 +225,6 @@ describe('the rows under a sheet, on a phone held upright', () => {
         expect(cast.pc('.person__avatar')).toContain('width: 72px;');
     });
 
-    // The mobile app, 3.41 (Hugo, 23 Dec 2026 at 02:54: « Quand je clique
-    // sur les acteurs, ça fait rien »).
-    it('draws names nobody can open as words, without a round to touch', () => {
-        const cast = sheet('detail-ui/cast-crew-row.component.scss');
-        const row = ':host(.cast-crew--names-only)';
-        expect(cast.phone(`${row} .person__avatar--initials`)).toBe(
-            'display: none;'
-        );
-        const name = cast.phone(`${row} .person__name`);
-        expect(name).toContain('color: #a3a3b3;');
-        expect(name).toContain('font-weight: 400;');
-        expect(cast.phone(`${row} .person`)).toContain('max-width: 160px;');
-        // The PC keeps its rounds: its pointer says what can be clicked.
-        expect(cast.pc(`${row} .person__avatar--initials`)).toBe('');
-    });
-
     it('sets the credits 4 px apart, each cut at two lines, their words greyed', () => {
         const credits = sheet('detail-ui/detail-credits.component.scss');
         expect(credits.phone(':host')).toContain('gap: 4px;');

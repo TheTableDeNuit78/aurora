@@ -27,10 +27,6 @@ import {
 } from './portal-request-outcome';
 import { UnsafeUrlError } from './url-safety';
 import {
-    type AskedAgainConfig,
-    askAgainWhileSilent,
-} from '../util/ask-again-while-silent';
-import {
     requestWithValidatedRedirects,
     ValidatedAxiosRequestConfig,
 } from '../util/validated-axios';
@@ -84,12 +80,6 @@ interface XtreamRequestPayload {
      */
     fallbackUrls?: unknown[];
 }
-
-/** A title's sheet: a short read, waited for on screen, that may be sent twice. */
-const SHEET_ACTIONS: ReadonlySet<string> = new Set([
-    XtreamCodeActions.GetVodInfo,
-    XtreamCodeActions.GetSeriesInfo,
-]);
 
 /** `url` did not serve and a backup is still to be tried; never logged. */
 class XtreamServerDownError extends Error {
@@ -217,7 +207,7 @@ async function requestXtream(
         }
 
         // Configure axios request
-        const config: AskedAgainConfig = {
+        const config: ValidatedAxiosRequestConfig = {
             onConnect: () => {
                 socketConnected = true;
                 reportGuardedHostConnected(guardToken);
@@ -239,28 +229,21 @@ async function requestXtream(
             );
         }
 
-        const send = (asked: ValidatedAxiosRequestConfig) =>
-            requestWithValidatedRedirects<unknown>(apiUrl.toString(), asked, {
-                allowPrivateNetworks: true,
-            });
-        const isSheet =
-            SHEET_ACTIONS.has(params.action) &&
-            !payload.probe &&
-            !payload.connectionTest;
-        const request = () =>
-            isSheet
-                ? askAgainWhileSilent(
-                      `${apiUrl.host} ${params.action}`,
-                      config,
-                      send
-                  )
-                : send(config);
         const response = performanceCapture
             ? await performanceCapture.measureAsync(
                   XTREAM_MAIN_PERFORMANCE_PHASE.NETWORK_TOTAL,
-                  request
+                  () =>
+                      requestWithValidatedRedirects<unknown>(
+                          apiUrl.toString(),
+                          config,
+                          { allowPrivateNetworks: true }
+                      )
               )
-            : await request();
+            : await requestWithValidatedRedirects<unknown>(
+                  apiUrl.toString(),
+                  config,
+                  { allowPrivateNetworks: true }
+              );
 
         // The host answered — whatever the status says, it is reachable.
         reportGuardedHostSuccess(guardToken);

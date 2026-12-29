@@ -1,4 +1,4 @@
-import { phoneApp, phoneSaysCopied } from './phone-app';
+import { phoneApp } from './phone-app';
 
 describe('phoneApp', () => {
     const page = globalThis as { AuroraPhone?: unknown };
@@ -20,19 +20,5 @@ describe('phoneApp', () => {
         page.AuroraPhone = { tell };
         phoneApp()?.tell('player', true);
         expect(tell).toHaveBeenCalledWith('player', true);
-    });
-
-    it('leaves « Copié » to Android from its version 13, and to us elsewhere', () => {
-        expect(phoneSaysCopied()).toBe(false);
-        // An app from before says nothing of its Android.
-        for (const [android, says] of [
-            [undefined, false],
-            [32, false],
-            [33, true],
-            [36, true],
-        ]) {
-            page.AuroraPhone = { tell: jest.fn(), android };
-            expect(phoneSaysCopied()).toBe(says);
-        }
     });
 });

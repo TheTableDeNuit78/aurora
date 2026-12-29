@@ -92,6 +92,7 @@
                                         alt=""
                                         loading="lazy"
                                         decoding="async"
+                                        (load)="onPictureLoaded($event)"
                                         (error)="
                                             artwork.broke($event, cover.src)
                                         "
@@ -206,6 +207,7 @@
                                                 alt=""
                                                 loading="lazy"
                                                 decoding="async"
+                                                (load)="onPictureLoaded($event)"
                                                 (error)="
                                                     artwork.broke(
                                                         $event,

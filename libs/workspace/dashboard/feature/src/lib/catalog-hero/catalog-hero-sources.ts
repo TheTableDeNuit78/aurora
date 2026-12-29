@@ -27,7 +27,6 @@ import {
     dashboardHeroItemKey,
     type DashboardHeroSource,
 } from '../rails/dashboard-hero-slides.utils';
-import { CatalogHeroKept } from './catalog-hero-kept';
 import { createStoreTitlesReader } from './catalog-hero-store-titles';
 
 /** The old Films showcase's five rotating titles (`VITRINE_TITRES`, D732). */
@@ -98,7 +97,6 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
     private readonly shown = inject(DashboardHeroShownTitles);
     private readonly downloads = inject(DownloadsService);
     private readonly injector = inject(Injector);
-    private readonly kept = inject(CatalogHeroKept);
     /**
      * T-CATALOGUE-A (Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres
      * ecrans de telephone »): the catalogue database is the desktop app's
@@ -196,14 +194,10 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         revision: number
     ): Promise<void> {
         const read = ++this.reads;
-        const page = `${playlistId}::${contentType}`;
-        // The store answers at once: nothing to show meanwhile.
-        const kept = this.fromStore ? null : this.kept.open(page);
         if (fresh) {
-            // Another account or type: its titles only, the ones it showed
-            // last until this read answers; the first time, a skeleton.
-            this.itemsFor = page;
-            this.items.set(kept?.last ?? null);
+            // Another account or type: its titles only, after a skeleton.
+            this.itemsFor = `${playlistId}::${contentType}`;
+            this.items.set(null);
         }
         let items: readonly PortalAddedItem[] | null = null;
         try {
@@ -235,15 +229,15 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         this.answered.set(revision);
         // A failed re-read keeps the titles on screen; a failed first read
         // shows nothing rather than a skeleton for ever.
-        if (items === null && this.items() !== null) {
+        if (items === null && !fresh && this.items() !== null) {
             return;
         }
-        if (items) kept?.keep(items);
         const next = items ?? [];
         const before = this.items();
         // The same titles: the slides stay as they are (no restart when the
         // catalogue changes further down).
         if (
+            !fresh &&
             before !== null &&
             sameTitles(
                 this.pick(before, playlistId),

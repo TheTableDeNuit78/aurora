@@ -1,12 +1,9 @@
 import {
     MINI_FLOAT_HEIGHT,
-    MINI_FLOAT_POINTER_MS,
     MINI_FLOAT_WIDTH,
-    WM_NCMOUSEMOVE,
     attachMiniFloat,
     miniFloatBounds,
     miniFloatOpenResponse,
-    miniFloatShape,
     miniFloatWindowOptions,
     resetMiniFloatPlace,
     setMiniFloatOnTop,
@@ -20,21 +17,14 @@ const screens = { home: SCREEN, areas: [SCREEN, LEFT_SCREEN] };
 function fakeOwner() {
     const contents = new Map<string, (...args: unknown[]) => void>();
     const own = new Map<string, () => void>();
-    const desk = {
-        keepWidth: jest.fn(),
-        pointer: jest.fn(() => ({ x: 0, y: 0 })),
-    };
-    const send = jest.fn();
     const owner = {
         webContents: {
-            isDestroyed: () => false,
-            send,
             on: (event: string, listener: (...args: unknown[]) => void) =>
                 contents.set(event, listener),
         },
         on: (event: string, listener: () => void) => own.set(event, listener),
     };
-    attachMiniFloat(owner as never, desk);
+    attachMiniFloat(owner as never);
     /** What `attachMiniFloat` listens to, or the essay falls. */
     const listener = <T>(found: T | undefined, name: string): T => {
         if (!found) {
@@ -43,8 +33,6 @@ function fakeOwner() {
         return found;
     };
     return {
-        desk,
-        send,
         sender: owner.webContents,
         create: (child: unknown, frameName = 'aurora-mini-float') =>
             listener(contents.get('did-create-window'), 'did-create-window')(
@@ -61,10 +49,7 @@ function fakeOwner() {
 }
 
 function fakeFloat(bounds = { x: 1496, y: 692, width: 400, height: 316 }) {
-    const listeners = new Map<string, ((...args: unknown[]) => void)[]>();
-    const emit = (event: string, ...args: unknown[]) =>
-        (listeners.get(event) ?? []).forEach((listener) => listener(...args));
-    const hooks = new Map<number, () => void>();
+    const listeners = new Map<string, () => void>();
     let onTop = true;
     let destroyed = false;
     const float = {
@@ -76,21 +61,13 @@ function fakeFloat(bounds = { x: 1496, y: 692, width: 400, height: 316 }) {
         }),
         isAlwaysOnTop: () => onTop,
         getBounds: () => float.bounds,
-        setBounds: jest.fn((next: typeof bounds) => {
-            float.bounds = next;
-        }),
-        setAspectRatio: jest.fn(),
-        hookWindowMessage: (message: number, callback: () => void) =>
-            hooks.set(message, callback),
         close: jest.fn(() => {
             destroyed = true;
-            emit('closed');
+            listeners.get('closed')?.();
         }),
         on: (event: string, listener: () => void) =>
-            listeners.set(event, [...(listeners.get(event) ?? []), listener]),
-        emit,
-        /** The mouse moves where the window is dragged by. */
-        mouseMoves: () => hooks.get(WM_NCMOUSEMOVE)?.(),
+            listeners.set(event, listener),
+        emit: (event: string) => listeners.get(event)?.(),
     };
     return float;
 }
@@ -136,127 +113,6 @@ describe('the mini out of the app (4b-1 b, mini.html frame 2)', () => {
         ).toEqual(miniFloatBounds(screens, null));
     });
 
-    // Idea 2 (« tu tires un coin du petit lecteur pour l'agrandir, et il
-    // garde sa taille »).
-    it.each([
-        ['the width it was given, its height following', 640, 640, 449],
-        ['never wider than its screen holds', 5000, 1608, 984],
-        ['never under the mock-up', 120, 400, 316],
-    ])('opens at %s', (_, asked, width, height) => {
-        expect(miniFloatBounds({ ...screens, width: asked })).toEqual({
-            x: 1920 - width - 24,
-            y: 1032 - height - 24,
-            width,
-            height,
-        });
-    });
-
-    it('goes back where it was left at the width it was given, if it still fits there', () => {
-        const left = { x: 40, y: 60, width: 400, height: 316 };
-        expect(miniFloatBounds({ ...screens, width: 640 }, left)).toEqual({
-            x: 40,
-            y: 60,
-            width: 640,
-            height: 449,
-        });
-        // Its bottom would leave the screen: the corner again.
-        expect(
-            miniFloatBounds({ ...screens, width: 640 }, { ...left, y: 700 })
-        ).toEqual(miniFloatBounds({ ...screens, width: 640 }, null));
-    });
-
-    // Windows counts 8 px it does not draw on the left, the right and the
-    // bottom of the rectangle it asks about.
-    it.each([
-        ['right', { x: 992, y: 500, width: 616, height: 324 }, 600, 427],
-        ['left', { x: 792, y: 500, width: 616, height: 324 }, 600, 427],
-        ['top-left', { x: 792, y: 400, width: 616, height: 424 }, 600, 427],
-        ['bottom', { x: 992, y: 500, width: 416, height: 524 }, 762, 516],
-        ['bottom-right', { x: 992, y: 500, width: 700, height: 524 }, 762, 516],
-        ['right', { x: 992, y: 500, width: 216, height: 324 }, 400, 316],
-        ['top', { x: 992, y: 700, width: 416, height: 124 }, 400, 316],
-    ])(
-        'pulled by its %s edge, holds the shape that shows the picture whole',
-        (edge, next, width, height) => {
-            const now = { x: 1000, y: 500, width: 400, height: 316 };
-            expect(miniFloatShape(now, next, edge)).toBeCloseTo(
-                (width + 16) / (height + 8),
-                10
-            );
-        }
-    );
-
-    it('follows the pull step by step, then keeps its exact size for the next time', () => {
-        const aurora = fakeOwner();
-        const float = fakeFloat({ x: 1000, y: 500, width: 400, height: 316 });
-        aurora.create(float);
-        float.emit(
-            'will-resize',
-            {},
-            { x: 992, y: 500, width: 616, height: 324 },
-            { edge: 'right' }
-        );
-        expect(float.setAspectRatio).toHaveBeenCalledTimes(1);
-        expect(float.setAspectRatio).toHaveBeenCalledWith(616 / 435);
-        expect(aurora.desk.keepWidth).not.toHaveBeenCalled();
-
-        // Let go: Windows rounded one pixel away.
-        float.bounds = { x: 100, y: 200, width: 640, height: 450 };
-        float.emit('resized');
-        const exact = { x: 100, y: 200, width: 640, height: 449 };
-        expect(float.setBounds.mock.calls).toEqual([[exact]]);
-        expect(aurora.desk.keepWidth.mock.calls).toEqual([[640]]);
-        expect(miniFloatBounds({ ...screens, width: 640 })).toEqual(exact);
-
-        // Exact already: nothing to put right.
-        float.emit('resized');
-        expect(float.setBounds).toHaveBeenCalledTimes(1);
-    });
-
-    it('tells Aurora’s page when the mouse is over it, and when it leaves', () => {
-        jest.useFakeTimers();
-        try {
-            const aurora = fakeOwner();
-            const float = fakeFloat({
-                x: 100,
-                y: 100,
-                width: 400,
-                height: 316,
-            });
-            aurora.create(float);
-            const mouse = (x: number, y: number) =>
-                aurora.desk.pointer.mockReturnValue({ x, y });
-            const told = () => aurora.send.mock.calls;
-
-            // On a border Windows does not draw: not over it.
-            mouse(96, 200);
-            float.mouseMoves();
-            expect(told()).toEqual([]);
-
-            mouse(300, 200);
-            float.mouseMoves();
-            float.mouseMoves();
-            expect(told()).toEqual([['WINDOW:MINI_FLOAT_POINTER', true]]);
-            jest.advanceTimersByTime(MINI_FLOAT_POINTER_MS * 5);
-            expect(told()).toHaveLength(1);
-
-            mouse(900, 200);
-            jest.advanceTimersByTime(MINI_FLOAT_POINTER_MS);
-            expect(told().slice(1)).toEqual([
-                ['WINDOW:MINI_FLOAT_POINTER', false],
-            ]);
-            // Elsewhere, nothing runs; closed under the mouse, neither.
-            expect(jest.getTimerCount()).toBe(0);
-            mouse(300, 200);
-            float.mouseMoves();
-            expect(jest.getTimerCount()).toBe(1);
-            float.close();
-            expect(jest.getTimerCount()).toBe(0);
-        } finally {
-            jest.useRealTimers();
-        }
-    });
-
     it('is a frameless window over the others, out of the taskbar, shown later', () => {
         const options = miniFloatWindowOptions({
             x: 1,
@@ -273,9 +129,7 @@ describe('the mini out of the app (4b-1 b, mini.html frame 2)', () => {
                 frame: false,
                 alwaysOnTop: true,
                 skipTaskbar: true,
-                resizable: true,
-                minWidth: 400,
-                minHeight: 316,
+                resizable: false,
                 minimizable: false,
                 maximizable: false,
                 fullscreenable: false,

@@ -183,32 +183,6 @@ must close that response before the app shuts down and play the new channel
 without an unhandled renderer error. Run it with
 `pnpm nx run electron-backend-e2e:e2e-ci--src/mpegts-stalled-stream.e2e.ts`.
 
-## mpegts.js worker patch
-
-The same patch lets the app give mpegts.js a worker of its own. `Transmuxer`
-takes `config.worker` in place of the one it would make, and the package also
-exports `TransmuxingWorker`, which `apps/web/src/assets/ts.worker.js` runs. With
-`enableWorker` alone, mpegts.js starts a cold worker for each channel, and that
-worker asks for the stream itself, beside the request `TsAhead` made as the
-button went down: two connections, on accounts that may allow one.
-
-`TsWorker` (`libs/ui/playback/src/lib/web-video-support/ts-worker.ts`) keeps one
-worker from a stream to the next and leaves the requests to the page.
-`apps/web/project.json` copies the patched `dist/mpegts.js` beside the worker.
-`ts-ahead.spec.ts` runs the same cases on the page and in the worker, with the
-installed bundle: an update that drops the patch fails there.
-
-## mpegts.js first segments patch
-
-The same patch changes what `MSEController` appends when its `MediaSource`
-opens. A stream asked for ahead (`TsAhead`) can be read before that moment: the
-picture's initialization was then appended alone, and Chromium takes no other
-`SourceBuffer` once it has read one, so the programme played without its sound.
-The patch waits for a media segment, which only comes once every track is told.
-It changes `dist/mpegts.js` and, for readers, `src/core/mse-controller.js`.
-`ts-ahead.spec.ts` checks it with the shipped bundle and a real stream cut
-between its picture and its sound.
-
 ## mpegts.js live clock patch
 
 The same patch file carries a second change. A live MPEG-TS stream may restart
@@ -341,11 +315,7 @@ imports unless a sub-entrypoint is explicitly configured. One is
 `@iptvnator/shared/interfaces/ipc-commands`, for the Electron preload: the
 `@iptvnator/shared/interfaces` barrel pulls in `ngx-indexed-db`, which the
 preload bundle must not carry, so the preload only type-imports the barrel
-and value-imports that dependency-free module directly. The main process does
-the same for what it loads before its window (`main.spec.ts` checks it): with
-`language`, `settings`, `aurora-playing` and `renderer-reload-route` beside it,
-and `@iptvnator/shared/host-health/network-family-autoselection`, it reads 59 of
-our files there instead of 205.
+and value-imports that dependency-free module directly.
 `@iptvnator/workspace/shell/util/settings-search` exists for the opposite
 reason: the main `workspace-shell-util` barrel is imported eagerly, and the
 settings search index must stay in the lazy settings and shell chunks.
@@ -428,17 +398,11 @@ off the launch path without changing the module-boundary rules.
 season requests do not pull their response handling into eager metadata imports.
 The shared root barrel retains its type only; Angular and TV consumers use the
 explicit entry for construction.
-`@iptvnator/shared/tmdb/people-and-platforms` holds what the search and the platforms'
-page ask, off the launch path the same way.
 
 `@iptvnator/shared/tmdb/matcher` likewise exposes the pure confidence matcher
 without re-exporting its runtime functions from the eager shared/services
 barrels. Asynchronous metadata lookups load it through their local matcher loader;
 lightweight title helpers remain direct shared-interface imports.
-
-`@iptvnator/services/pc-films` holds the two services of the PC's films on its
-phone (ideas 137 and 143). Only the sheets and the Home's rows use them: left in
-the services barrel, they were read at every start.
 
 The web app's root shell (`app.component.ts`, `app.config.ts` and the services
 they construct) is on the renderer's initial path, where a barrel costs its
@@ -461,16 +425,12 @@ not the library alias, is the dynamic-import target because
 project also loads dynamically.
 
 The lazy `/workspace` route is entered at every start, so the workspace shell
-follows the same rule and never imports the `@iptvnator/ui/playback` or
-`@iptvnator/portal/shared/ui` barrel. Either one puts the web player and its
-engines (hls.js, mpegts.js, Shaka) on the first route; a
-`no-restricted-imports` block in `eslint.config.mjs` keeps both out of
-`libs/workspace/shell/feature`. Its own barrel exports the shell alone, since
-the route opens all of it: the accounts' page has a path of its own,
-`@iptvnator/workspace/shell/feature/sources`. Even its file-level import of
-`@iptvnator/ui/playback/playing-streams` brought hls.js before the home page,
-through `@iptvnator/playback/util`. What the home page waits for is counted by
-`renderer.homeBytes` ([performance journeys](performance-journeys.md)).
+follows the same rule: it imports `PlayingAnywhereService` from
+`@iptvnator/ui/playback/playing-streams` and re-exports the global
+favourites list from `@iptvnator/portal/shared/ui/global-favorites-list`.
+Either barrel puts the web player and its engines (hls.js, mpegts.js, Shaka)
+on the first route; a `no-restricted-imports` block in
+`eslint.config.mjs` keeps both barrels out of `libs/workspace/shell/feature`.
 
 A barrel the initial path imports also costs code it never runs itself:
 code splitting places a module in the chunk shared by every entry point
@@ -486,16 +446,6 @@ Packaged renderer reload recovery uses the pure
 validator separate from other navigation code; the navigation barrel
 re-exports the same API for route consumers. Recovery itself loads only for
 an actual restore request, never on ordinary startup.
-The barrels the start reads (`services`, `portal/xtream/data-access`,
-`shared/interfaces`, `shared/m3u-utils`, `shared/tmdb`) only hold `export *`
-lines. esbuild drops such a file; one `export { Name } from` keeps it, and code
-splitting then ties every file it cites to the first load, used there or not:
-124,908 bytes on 24 Dec 2026, through the Xtream one. The barrels the shell and
-the home page read (`playback/util`, `portal/shared/data-access`,
-`portal/shared/util`, `portal/stalker/data-access`, `ui/components`, `ui/epg`)
-follow the same rule, each library with `"sideEffects": false` in its
-`package.json`.
-`libs/services/src/lib/xtream-open-catalogs.spec.ts` holds the rule.
 A type-only import of a barrel uses `import type`, so it can never keep the
 barrel reachable. `renderer.initialBytes` in
 [performance journeys](performance-journeys.md) guards the result; to see why a

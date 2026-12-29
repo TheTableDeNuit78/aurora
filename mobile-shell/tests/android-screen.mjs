@@ -81,7 +81,6 @@ try {
     set('secure', 'immersive_mode_confirmations', 'confirmed');
     // Before the app opens: Android makes every open screen again for it.
     adb('shell', `cmd overlay enable --user 0 ${HOLE} || true`);
-    set('system', 'font_scale', 1.15);
     await delay(3000);
 
     adb(
@@ -105,38 +104,6 @@ try {
     await page.evaluate(() => {
         window.syntheticMark = true;
     });
-
-    // ------------------------------------------------- the letters (TextSize.java)
-    /** A box 200 points wide, and its line of 100 points: the second alone may grow. */
-    const letters = () =>
-        page.evaluate(() => {
-            const probe = document.createElement('div');
-            probe.style.cssText =
-                'position:fixed;visibility:hidden;width:200px;font-size:100px;line-height:1';
-            probe.textContent = 'a';
-            document.body.append(probe);
-            const { width, height } = probe.getBoundingClientRect();
-            probe.remove();
-            return `${Math.round(width)} × ${Math.round(height)}`;
-        });
-    assert.equal(await letters(), '200 × 115', 'Opened with larger letters.');
-    for (const [phone, line] of [
-        [2, 130],
-        [0.85, 85],
-        [1, 100],
-    ]) {
-        set('system', 'font_scale', phone);
-        await until(
-            letters,
-            (read) => read === `200 × ${line}`,
-            `The phone's letters at ${phone}.`
-        );
-    }
-    assert.ok(
-        await page.evaluate(() => window.syntheticMark),
-        'The page was loaded again.'
-    );
-    console.log("PASS the text follows the phone's letters, up to 130 %");
 
     const [wide, high] = /(\d+)x(\d+)/
         .exec(adb('shell', 'wm', 'size'))
@@ -395,6 +362,5 @@ try {
     turn(0);
     hold('upright');
     set('system', 'accelerometer_rotation', 1);
-    set('system', 'font_scale', 1);
     adb('shell', `cmd overlay disable --user 0 ${HOLE} || true`);
 }

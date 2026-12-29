@@ -197,18 +197,11 @@ export function createBackgroundEvidence(
     if (raw.scenarioId !== XTREAM_SCENARIO_ID.BACKGROUND_UI) return null;
     // R5-e2e-banc-fond: the mock holds the update's last list until Aurora's
     // actions are done, so they all end before its first catalog write.
-    const firstWrite = requireFixtureValue(
-        requests.find(
-            ({ operation }) => operation === 'DB_BEGIN_CATALOG_SYNC_APART'
-        )?.workStartedEpochMs
+    const syncs = requests.filter(
+        ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
     );
-    const syncEnd = requireFixtureValue(
-        requests
-            .filter(
-                ({ operation }) => operation === 'DB_END_CATALOG_SYNC_APART'
-            )
-            .at(-1)?.workEndedEpochMs
-    );
+    const firstWrite = requireFixtureValue(syncs[0]?.workStartedEpochMs);
+    const syncEnd = requireFixtureValue(syncs.at(-1)?.workEndedEpochMs);
     const step = (syncEnd - firstWrite) / 12;
     const categories = [
         'navigation',

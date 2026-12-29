@@ -5,11 +5,9 @@ import { join } from 'path';
 import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
-    clickFirstGridListCard,
     closeElectronApp,
     expect,
     launchElectronApp,
-    openWorkspaceSection,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
@@ -24,8 +22,7 @@ import { openDownloads } from './workspace-bar.helpers';
 // once — the running one steps aside and resumes where it was —, the order
 // survives a restart; a server that cannot resume is never cut. 4-40 (idea
 // 40): the one a restart cut off starts again on its own, where it was; one
-// paused by hand stays paused. The one cut off is known for his own by the
-// next Aurora (DEFAUT-COMPTE-PLEIN-TELECHARGEMENT-PUIS-REOUVERT).
+// paused by hand stays paused.
 
 const ETAG = '"e2e-order-etag"';
 
@@ -167,25 +164,6 @@ async function storedStatus(page: Page, id: number): Promise<string | null> {
     );
 }
 
-/**
- * A film's page: what counts his streams (« Compte plein ») is made with the
- * first one — or 30 s after the launch, never in these runs.
- */
-async function openAFilm(page: Page): Promise<void> {
-    await openWorkspaceSection(page, 'Movies');
-    await clickFirstGridListCard(page);
-    await expect(page.locator('app-portal-detail-shell')).toBeVisible({
-        timeout: 20000,
-    });
-}
-
-/** The streams the next Aurora takes for his own. */
-async function streamsOnDisk(page: Page): Promise<unknown> {
-    return page.evaluate(() =>
-        JSON.parse(localStorage.getItem('aurora-stopped-streams') ?? '[]')
-    );
-}
-
 async function downloadFirst(page: Page, id: number, title: string) {
     await row(page, id)
         .getByRole('button', { name: `More actions for ${title}` })
@@ -319,18 +297,6 @@ test.describe('Electron download queue order (4-22)', () => {
                         entry.path.endsWith('/Order-B.mp4') && entry.range
                 );
             expect(bRanges()).toHaveLength(0);
-            await openAFilm(app.mainWindow);
-            const [aStopped, bStopped] = ['Order-A', 'Order-B'].map((name) => ({
-                url: server.url(name),
-                at: expect.any(Number),
-            }));
-            // A was done before that first page: it counts too.
-            await expect
-                .poll(() => streamsOnDisk(app.mainWindow))
-                .toEqual([
-                    { ...aStopped, download: 'ended' },
-                    { ...bStopped, download: 'running' },
-                ]);
 
             await closeElectronApp(app);
             app = await launchElectronApp(dataDir);
@@ -348,12 +314,6 @@ test.describe('Electron download queue order (4-22)', () => {
                 .toBe('completed');
             // C, paused by hand, stays paused: never started again.
             expect(await storedStatus(app.mainWindow, c)).toBe('paused');
-            // The B Aurora closed on: a stop of his, not another device's
-            // (B's own end, a moment ago, may be there as well).
-            await openAFilm(app.mainWindow);
-            await expect
-                .poll(() => streamsOnDisk(app.mainWindow))
-                .toEqual(expect.arrayContaining([aStopped, bStopped]));
             await openDownloadsPage(app.mainWindow);
             await expectStatus(app.mainWindow, c, 'Paused');
             await expect

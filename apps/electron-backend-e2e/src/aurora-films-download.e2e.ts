@@ -1,6 +1,6 @@
 import { mkdirSync } from 'fs';
 import { join } from 'path';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -10,8 +10,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { lateIndexFilm } from './support/late-index-film.fixture';
-import { createSparseVodPortal } from './support/sparse-vod-portal';
 import { openDownloads } from './workspace-bar.helpers';
 
 // ---------------------------------------------------------------------------
@@ -20,19 +18,7 @@ import { openDownloads } from './workspace-bar.helpers';
 // la file de téléchargement ». Here it opens the film's page, which presses its
 // own download button once. The download goes to this test's folder, chosen
 // through the Downloads page as a user would — never the machine's Downloads.
-//
-// Idea 131: « Lecture », while the film downloads, plays it from the disk. Its
-// provider holds the rest back until the test lets it come. Idea 36: so does
-// the picture above the bar, for any moment of the film.
 // ---------------------------------------------------------------------------
-
-/** What the app asks before the index of a film (`download-film-end.ts`). */
-const ASKED_BEFORE_INDEX = 64 * 1024;
-/**
- * What it asks again to go on, and compares with the disk before it adds
- * anything: this provider names no version of its film (`download-overlap.ts`).
- */
-const CHECKED_AGAIN = 256 * 1024;
 
 async function vodDownloads(page: Page) {
     return page.evaluate(async () =>
@@ -42,37 +28,13 @@ async function vodDownloads(page: Page) {
     );
 }
 
-/** The pointer over the bar, at that share of the film. */
-async function pointAt(bar: Locator, share: number): Promise<void> {
-    const place = await bar.boundingBox();
-    if (!place) throw new Error('the bar is not on the screen');
-    await bar.hover({
-        position: { x: place.width * share, y: place.height / 2 },
-    });
-}
-
-/** The colours of the picture above the bar: one alone is an empty square. */
-const coloursOf = (picture: Locator) =>
-    picture.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
-        const pixels = canvas
-            .getContext('2d')
-            ?.getImageData(0, 0, canvas.width, canvas.height).data;
-        const colours = new Set<string>();
-        for (let i = 0; pixels && i < pixels.length; i += 4) {
-            colours.add(pixels.slice(i, i + 4).join());
-        }
-        return colours.size;
-    });
-
 test.describe("Films' showcase download round", () => {
-    test('downloads the featured film once, from its own page, and only on Films; plays it while it downloads, by the one connection', async ({
+    test('downloads the featured film once, from its own page, and only on Films', async ({
         dataDir,
         request,
     }) => {
         test.setTimeout(180_000);
         await resetMockServers(request, ['xtream']);
-        const film = lateIndexFilm();
-        const portal = await createSparseVodPortal(film);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
@@ -80,7 +42,6 @@ test.describe("Films' showcase download round", () => {
             // The default catalogue, its films real ones: the default account
             // answers a film with an HLS list, which the app refuses to keep.
             await addXtreamPortal(page, {
-                serverUrl: portal.origin,
                 username: 'vraisfilms',
                 password: 'vraisfilms',
             });
@@ -167,90 +128,8 @@ test.describe("Films' showcase download round", () => {
             if (rows[0].filePath) {
                 expect(rows[0].filePath.startsWith(folder)).toBe(true);
             }
-
-            expect(portal.mediaRanges).toEqual(['whole']);
-            await page.locator('[data-testid="vod-primary-action"]').click();
-            const video = page
-                .locator('app-portal-inline-player video')
-                .first();
-            const at = () =>
-                video.evaluate((el: HTMLVideoElement) => el.currentTime);
-            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(0);
-            await expect
-                .poll(() =>
-                    video.evaluate((el: HTMLVideoElement) => el.currentSrc)
-                )
-                .toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
-            // Its index, which ends it, then the rest where it was: never a
-            // second connection, never one of the player's.
-            const asked = [
-                'whole',
-                `bytes=${film.indexAt - ASKED_BEFORE_INDEX}-`,
-                `bytes=${film.heldFrom - CHECKED_AGAIN}-`,
-            ];
-            await expect.poll(() => portal.mediaRanges).toEqual(asked);
-
-            // Past what is there, it waits and says what it waits for.
-            await video.evaluate((el: HTMLVideoElement) => {
-                el.currentTime = 25;
-            });
-            const coming = page.getByTestId('player-rest-coming');
-            await expect(coming).toHaveText('The rest is on its way…', {
-                timeout: 15_000,
-            });
-            // Idea 146: its bar says where the download is.
-            const keep = page.getByTestId('player-controls-download');
-            await expect(keep).toHaveAttribute(
-                'aria-label',
-                /^Downloading… \d+%$/
-            );
-            await page.mouse.move(800, 450);
-            await expect(keep).toBeVisible();
-            await page.screenshot({
-                path: test.info().outputPath('film-en-cours.png'),
-            });
-            await expect
-                .poll(() => vodDownloads(page))
-                .toEqual([expect.objectContaining({ status: 'downloading' })]);
-
-            // Idea 36: the film under the pointer, read from the disk too —
-            // of what is there; the time alone for the rest.
-            const bar = page.locator('.player-controls__timeline-bar');
-            const label = page.getByTestId('player-controls-timeline-label');
-            const picture = page.getByTestId(
-                'player-controls-timeline-picture'
-            );
-            await pointAt(bar, 0.09);
-            await expect(label).toContainText('0:03');
-            await expect(picture).toBeVisible();
-            // The very first one too, the pointer still: never a black square.
-            await expect.poll(() => coloursOf(picture)).toBeGreaterThan(1);
-            await pointAt(bar, 0.915);
-            await expect(label).toContainText('0:27');
-            await expect(picture).toHaveCount(0);
-
-            portal.release();
-            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(25);
-            await expect(coming).toHaveCount(0);
-            await video.evaluate((el: HTMLVideoElement) => el.pause());
-            await expect
-                .poll(() => vodDownloads(page), { timeout: 20_000 })
-                .toEqual([expect.objectContaining({ status: 'completed' })]);
-            await expect(keep).toHaveAttribute('aria-label', 'Downloaded');
-            // The rest is there: so is its picture.
-            await pointAt(bar, 0.09);
-            await expect(label).toContainText('0:03');
-            await pointAt(bar, 0.915);
-            await expect(label).toContainText('0:27');
-            await expect(picture).toBeVisible();
-            await page.screenshot({
-                path: test.info().outputPath('image-au-dessus-de-la-barre.png'),
-            });
-            expect(portal.mediaRanges).toEqual(asked);
         } finally {
-            portal.release();
             await closeElectronApp(app);
-            await portal.close();
         }
     });
 });

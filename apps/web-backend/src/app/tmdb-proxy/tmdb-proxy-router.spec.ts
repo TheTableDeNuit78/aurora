@@ -1,11 +1,6 @@
 import { request as httpRequest } from 'node:http';
 import express, { type RequestHandler } from 'express';
 import { TmdbApiClient } from '@iptvnator/shared/tmdb';
-import {
-    getPlatforms,
-    getPlatformTitles,
-    searchPerson,
-} from '@iptvnator/shared/tmdb/people-and-platforms';
 import { createWebBackendApp } from '../web-backend-app';
 import { withServer } from '../web-backend-app.spec-helpers';
 import { TMDB_UPSTREAM, isTmdbProxyPath } from './tmdb-proxy-paths';
@@ -143,8 +138,7 @@ describe('TMDB through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
                 '/tmdb/3/person/abc',
                 '/tmdb/3/person/-1',
                 '/tmdb/3/movie/1/account_states',
-                '/tmdb/3/search/person/31',
-                '/tmdb/3/search/company',
+                '/tmdb/3/search/person',
                 '/tmdb/3',
                 '/tmdb/4/list/1',
                 '/tmdb/30/person/31',
@@ -283,15 +277,9 @@ describe('TMDB through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
         try {
             const api = new TmdbApiClient();
             const k = 'key';
-            const page = { providers: [8, 1796], region: 'FR', page: 1 };
             const calls: Promise<unknown>[] = [
-                getPlatforms(api, 'movie', 'FR', 'fr-FR', k),
-                getPlatforms(api, 'tv', 'FR', 'fr-FR', k),
-                getPlatformTitles(api, 'movie', page, 'fr-FR', k),
-                getPlatformTitles(api, 'tv', page, 'fr-FR', k),
                 api.searchMovie('Alien', 1979, 'fr-FR', k),
                 api.searchTv('Lost', null, 'fr-FR', k),
-                searchPerson(api, 'Jason Statham', 'fr-FR', k),
                 api.getMovieDetails(603, 'fr-FR', k),
                 api.getTvDetails(1399, 'fr-FR', k),
                 api.getMovieWithCredits(603, k),
@@ -313,7 +301,7 @@ describe('TMDB through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
         } finally {
             spy.mockRestore();
         }
-        expect(asked.length).toBeGreaterThanOrEqual(23);
+        expect(asked.length).toBeGreaterThanOrEqual(18);
         for (const url of asked) {
             const { origin, pathname } = new URL(url);
             expect(`${origin}/3`).toBe(TMDB_UPSTREAM);

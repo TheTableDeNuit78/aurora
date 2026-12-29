@@ -55,31 +55,25 @@ class FakeIndexedDb {
                 return this.store(name, store);
             },
             transaction: () => {
-                // As in a browser: over once its last request is answered.
-                let waiting = 0;
-                const transaction = {
-                    oncomplete: undefined as (() => void) | undefined,
+                const transaction: { oncomplete?: () => void } = {};
+                setTimeout(() => transaction.oncomplete?.(), 5);
+                return {
                     objectStore: (name: string) =>
-                        this.store(name, stores.get(name) as FakeStore, () => {
-                            waiting++;
-                            return () => {
-                                if (!--waiting) transaction.oncomplete?.();
-                            };
-                        }),
+                        this.store(name, stores.get(name) as FakeStore),
+                    set oncomplete(done: () => void) {
+                        transaction.oncomplete = done;
+                    },
                 };
-                return transaction;
             },
         };
     }
 
-    private store(name: string, store: FakeStore, ask?: () => () => void) {
+    private store(name: string, store: FakeStore) {
         const answer = (result: unknown) => {
             const request: { result?: unknown; onsuccess?: () => void } = {};
-            const answered = ask?.();
             setTimeout(() => {
                 request.result = result;
                 request.onsuccess?.();
-                answered?.();
             });
             return request;
         };
