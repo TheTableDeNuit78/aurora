@@ -8,7 +8,6 @@ import {
     inject,
     Injectable,
     Injector,
-    linkedSignal,
     RendererFactory2,
     Signal,
     signal,
@@ -82,16 +81,6 @@ export class XtreamLiveGuideService {
             ? (this.playlistId() ?? null)
             : null
     );
-    /**
-     * What a closed guide opens on is read: it is built, off the page. Asked
-     * for again after each opening: closed under a window of its own, it was
-     * thrown away.
-     */
-    readonly built = linkedSignal(() => {
-        this.keptFor();
-        this.isOpen();
-        return false;
-    });
 
     constructor() {
         effect((onCleanup) => {
@@ -284,28 +273,12 @@ export class XtreamLiveGuideService {
         });
         // 5-GUIDE-EMISSIONS-LUES-AU-SURVOL-F5: its rows, with what this PC
         // knows of them; none behind the mini player. One that fails is read
-        // at the opening, as before. 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: then it
-        // waits with them, built off the page.
+        // at the opening, as before.
         effect((onCleanup) => {
             this.source.opensOn();
             if (phone() || !this.keptFor() || this.isOpen()) return;
-            let isDue = true;
-            const hold = () => {
-                if (!isDue || this.destroyRef.destroyed) return;
-                this.source.holdRows();
-                this.built.set(true);
-            };
-            const cancel = whenQuiet(
-                () =>
-                    void this.source
-                        .readAhead()
-                        .catch(() => undefined)
-                        .then(() => whenIdle(hold))
-            );
-            onCleanup(() => {
-                isDue = false;
-                cancel();
-            });
+            const read = () => this.source.readAhead().catch(() => undefined);
+            onCleanup(whenQuiet(read));
         });
     }
 

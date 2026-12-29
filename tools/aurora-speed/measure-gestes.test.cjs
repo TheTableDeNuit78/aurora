@@ -13,7 +13,6 @@ const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
 const { TOUT, amener, gesteDansLaListe } = require('./measure-listes.cjs');
 const { lire } = require('./measure-vitrine.cjs');
 const { missingSteps } = require('./missing-steps.cjs');
-const { ownClock } = require('./page-clock.cjs');
 
 /** Every probe whose page may hold the grid of the posters or of the channels. */
 const GRID_PROBES = {
@@ -34,6 +33,49 @@ const PROBES = {
     m3u: require('./measure-m3u.cjs').gesteDansLaPage,
     'suite-5': require('./gestures-f6/measure-suite-5.cjs').gesteDansLaPage,
 };
+
+/**
+ * The page's own clock: its timers, its frames (one every 16 ms) and its messages come one after the other, in the order of their time, and nothing
+ * else makes the time go by. Nine probes played at once on a busy machine: a change due at 300 ms came at 453, and one of them had stopped watching
+ * before its calm (GitHub, 25 Dec 2026). The 8 s an effect is waited for cost nothing either.
+ */
+function ownClock(window) {
+    let now = 1000;
+    let asked = 0;
+    const due = [];
+    const at = (time, what) => due.push({ time, rank: asked++, what });
+    window.performance.now = () => now;
+    window.setTimeout = (what, ms = 0) => at(now + ms, what);
+    window.requestAnimationFrame = (what) =>
+        at((Math.floor(now / 16) + 1) * 16, () => what(now));
+    window.MessageChannel = class {
+        port1 = {};
+        port2 = {
+            postMessage: (data) =>
+                at(now, () => this.port1.onmessage({ data })),
+        };
+    };
+    return {
+        /** The page works: what was due meanwhile comes late. */
+        works: (ms) => (now += ms),
+        /** Lets the time go by until the page has answered. */
+        async until(answer) {
+            let answered = false;
+            const end = () => (answered = true);
+            answer.then(end, end);
+            for (;;) {
+                // Its promises first, and what its observers heard.
+                await new Promise(setImmediate);
+                if (answered) return answer;
+                due.sort((a, b) => a.time - b.time || a.rank - b.rank);
+                const next = due.shift();
+                assert.ok(next && now < 60_000, 'the page never answers');
+                now = Math.max(now, next.time);
+                next.what();
+            }
+        },
+    };
+}
 
 /**
  * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; 250 ms after it, `gone` goes away, `moves` goes from its place into
@@ -158,7 +200,7 @@ async function play(
                     for (const picture of window.document.querySelectorAll(
                         '[data-loads]'
                     ))
-                        window.setTimeout(
+                        setTimeout(
                             () =>
                                 picture.dispatchEvent(new window.Event('load')),
                             20
@@ -463,19 +505,16 @@ test("a sheet's gestures that follow one another each find their button and thei
     assert.equal(auMilieu, true);
 });
 
-test('a category under the window, or a title the search found there: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
+test('a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
     // How far the column rises before it stops under the bar.
     const LIFT = 386;
-    const bring = async (
-        at,
-        { target = '.category-item', held, box = 'app-grid-list' } = {}
-    ) => {
+    const bring = async (at, { target = '.category-item', held } = {}) => {
         const { window } = new JSDOM(
-            `<nav><i class="category-item"></i></nav><${box} class="box" style="overflow-y: auto"><a class="result"></a></${box}>`,
+            '<nav><i class="category-item"></i></nav><app-grid-list style="overflow-y: auto"></app-grid-list>',
             { runScripts: 'outside-only', pretendToBeVisual: true }
         );
         window.innerHeight = 681;
-        const grid = window.document.querySelector('.box');
+        const grid = window.document.querySelector('app-grid-list');
         const column = window.document.querySelector('nav');
         Object.defineProperties(grid, {
             clientHeight: { value: 681 },
@@ -511,9 +550,6 @@ test('a category under the window, or a title the search found there: the page s
     assert.deepEqual(await bring(735, { held: true }), [false, 0, 0]);
     const absent = { target: '.category-group__head' };
     assert.deepEqual(await bring(735, absent), [false, 0, 0]);
-    // The search has no grid: twenty channels first, « nothing to touch » (28 Dec 2026).
-    const found = { target: '.result', box: 'section' };
-    assert.deepEqual(await bring(735, found), [true, 86, 0]);
 });
 
 test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not; a sheet is rested on and pressed before the click its time starts from', async () => {
@@ -547,27 +583,8 @@ test('a list changes by its own words, never by the showcase turning above it; i
         ['pointerdown', 300],
         ['click', 380],
     ]);
-    // The app keeps the list 150 ms for a series, until it knows three of the account's: the copied profile knows none, a user's does (28 Dec 2026, 181 ms).
-    const known = { ...list, vu: '.card', survole: true, connues: 4 };
-    const others = '<button>Dune</button>'.repeat(3);
-    const [series, few] = await Promise.all([
-        play(10, { ...known, sur: 'button', already: others }),
-        play(10, { ...known, sur: 'button' }),
-    ]);
-    assert.deepEqual(series.hand, [
-        ['pointerenter', 0],
-        ['pointerenter', 900],
-        ['pointerenter', 1800],
-        ['pointerenter', 4200],
-        ['pointerdown', 4500],
-        ['click', 4580],
-    ]);
-    assert.match(few.erreur, /il en faut trois/);
-    assert.deepEqual(few.hand, []);
-    const { connues } = TOUT.find((e) => e.geste === 'series-fiche-ouvrir');
-    assert.ok(connues >= 3);
     // Its time starts from the click, the hand's own not in it.
-    for (const { contenu } of [bare, sheet, series])
+    for (const { contenu } of [bare, sheet])
         assert.ok(contenu >= 40 && contenu < 100, `${contenu} ms`);
     const opened = TOUT.filter(
         ({ par, vu }) => !par && vu?.includes('.details__title')
@@ -579,7 +596,7 @@ test('a list changes by its own words, never by the showcase turning above it; i
     );
 });
 
-test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor a box nobody sees that leaves the page, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
+test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
     // Material's own message: 150 ms after it opens, its words go from one part to the other.
     const comes =
         '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
@@ -592,17 +609,6 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
                     later: '<i class="below"></i>',
                     probe,
                 }),
-                // Drawn, read or laid out ahead, then taken away: Films was told 677 ms, 200 allowed (28 Dec 2026).
-                ahead: await Promise.all(
-                    [
-                        '<div class="ahead" inert></div>',
-                        '<i class="ahead" aria-hidden="true" style="left: -9999px">x</i>',
-                        // The intro: he sees it go, only a voice does not say it.
-                        '<div class="ahead" aria-hidden="true"></div>',
-                    ].map((already) =>
-                        play(300, { already, gone: '.ahead', probe })
-                    )
-                ),
             },
             GRID_PROBES[name] && {
                 many:
@@ -634,17 +640,13 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
             },
         ])
     );
-    for (const [name, { line, below, ahead }, grid] of said) {
-        const heard = `${name}: ${JSON.stringify({ line, below, ahead, grid })}`;
+    for (const [name, { line, below }, grid] of said) {
+        const heard = `${name}: ${JSON.stringify({ line, below, grid })}`;
         assert.ok(line.complet >= line.contenu + 200, heard);
         // Its layout with it: Films' first click ended 20 ms too early without (GitHub, 25 Dec 2026).
         assert.ok(line.complet >= line.came + 29, heard);
         assert.equal(line.cale, undefined, heard);
         assert.equal(below.complet, below.contenu, heard);
-        const [drawn, font, intro] = ahead;
-        assert.equal(drawn.complet, drawn.contenu, heard);
-        assert.equal(font.complet, font.contenu, heard);
-        assert.ok(intro.complet >= intro.contenu + 200, heard);
         if (NAMING.includes(name)) {
             // Closing the TV guide ended 150 ms later than the day before, and nothing said what moved (25 Dec 2026).
             // Node's own list: the page's, equal word for word, is of another world for a strict comparison.

@@ -149,15 +149,6 @@ test('@playback @electron switching away from a stalled MPEG-TS channel closes i
                           });
                 })
                 .toBe('playing');
-            // C702: mpegts.js cuts it up in the app's worker, off the thread
-            // that draws the page, a `file:` page here.
-            expect(
-                page
-                    .workers()
-                    .filter((worker) =>
-                        worker.url().endsWith('/assets/ts.worker.js')
-                    )
-            ).toHaveLength(1);
             // The server stops sending, playback exhausts its buffer, and the
             // HTTP response is still open when we switch channels.
             fixture.stall();

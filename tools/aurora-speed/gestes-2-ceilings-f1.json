@@ -109,17 +109,6 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
         },
         {
-            "nom": "Accueil, annuler, la rangée vidée revient, la 1re fois",
-            "ligne": 15,
-            "ecran": "accueil-annuler",
-            "tour": 1,
-            "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 38,
-            "mesure_du": "l'exe 73f97395e9 du 26 déc. 2026, la série de 11:12 (vrai-suite-2-1226-1112) : normal 18 (18–20), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026) ; le 1er passage n'avait que son essai (relevé par la 7, 25 déc. 2026, 11:53)"
-        },
-        {
             "nom": "Accueil, annuler, la rangée vidée revient",
             "ligne": 15,
             "ecran": "accueil-annuler",

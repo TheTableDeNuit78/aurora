@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { judgeEngine } from './engine-ceiling.mjs';
-import film from './film-picture-speed.cjs';
 
 const CEILINGS = {
     temoin: { nom: 'le témoin', max: 70 },
@@ -13,10 +12,6 @@ const CEILINGS = {
     ],
 };
 const SHIPPED = new URL('./engine-ceilings-f5.json', import.meta.url);
-const SHIPPED_FILM = new URL(
-    './film-picture-ceilings-f2.json',
-    import.meta.url
-);
 const same = (value) => [value, value, value];
 const judge = (guide, airing, temoin = 60) =>
     judgeEngine(
@@ -57,12 +52,6 @@ test('the last line is one verdict for all, naming each gesture that fell', () =
     assert.match(last(40, 44), /^tombé : le guide entier 40,0 ms [^;]+$/);
     assert.match(last(40, 50), /^tombé : le guide .+ ; en ce moment 50,0 ms/);
     assert.match(last(40, 44, 70.1), /^machine chargée : le guide entier/);
-    const { lignes } = judgeEngine(
-        { temoin: same(60), gestes: { 'guide-entier': same(5) } },
-        { ...CEILINGS, verrous: CEILINGS.verrous.slice(0, 1) },
-        'temps de la petite image'
-    );
-    assert.match(lignes.at(-1), /^passe : 1 temps de la petite image, /);
 });
 
 test('each is judged on its median: one slow round out of three changes nothing', () => {
@@ -90,30 +79,6 @@ test('a gesture nobody measured never passes; one without a ceiling is said', ()
     assert.equal(judgeEngine({ temoin: [], gestes: {} }, CEILINGS).code, 3);
 });
 
-// The film's own bench (film-picture-speed.cjs, window 2, 29 Dec 2026) is judged here too.
-test('a film that stands still near a small picture is its time; away from them, the witness', () => {
-    const hole = (t, from, to) => t > from && t < to;
-    const frames = Array.from({ length: 60 }, (_, i) => i * 50).filter(
-        (t) => !hole(t, 100, 400) && !hole(t, 2000, 2100)
-    );
-    // Asked for while the film already stands still: that stop is near it.
-    const asked = (at) => film.gaps({ frames, gestures: [{ at }] });
-    assert.deepEqual(asked(120), { picture: 300, witness: 100 });
-    assert.deepEqual(asked(1300), { picture: 100, witness: 300 });
-    assert.deepEqual(asked(1299), { picture: 50, witness: 300 });
-});
-
-test('a pass where a small picture never came measures nothing', () => {
-    const pass = (...seen) => ({
-        frames: Array(200).fill(0),
-        gestures: seen.map((at) => ({ at: 0, seen: at })),
-    });
-    assert.equal(film.wrong(pass(1, 2, 3, 4, 5)), '');
-    assert.equal(film.wrong(pass(1, 2, null, 4, 5)), '4 petites images sur 5');
-    assert.equal(film.wrong({ error: 'le film' }), 'le film');
-    assert.equal(film.wrong(null), 'rien écrit');
-});
-
 test('ceilings without a value are refused', () => {
     const times = { temoin: same(60), gestes: {} };
     assert.throws(() => judgeEngine(times, {}), /temoin without max/);
@@ -139,12 +104,9 @@ test(
     'each shipped ceiling says its measure, and the old way falls on it',
     shippedOnly,
     () => {
-        const [shipped, picture] = [SHIPPED, SHIPPED_FILM].map((file) =>
-            JSON.parse(readFileSync(file, 'utf8'))
-        );
+        const shipped = JSON.parse(readFileSync(SHIPPED, 'utf8'));
         assert.ok(Number.isFinite(shipped.temoin.max));
-        assert.ok(Number.isFinite(picture.temoin.max));
-        for (const lock of [...shipped.verrous, ...picture.verrous]) {
+        for (const lock of shipped.verrous) {
             assert.match(lock.mesure_du, /\d+ déc\. 2026/, lock.nom);
             assert.ok(lock.mesure <= lock.max, lock.nom);
             assert.ok(

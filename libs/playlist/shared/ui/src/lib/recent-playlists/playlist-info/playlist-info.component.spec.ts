@@ -85,7 +85,7 @@ describe('PlaylistInfoComponent', () => {
         playlistsService = {
             getPlaylistById: jest.fn(),
             getRawPlaylistById: jest.fn(() => of('#EXTM3U\n')),
-            updatePlaylistMeta: jest.fn((saved: PlaylistMeta) => of(saved)),
+            updatePlaylistMeta: jest.fn(),
         };
         databaseService = {
             updateXtreamPlaylistDetails: jest.fn(),
@@ -201,11 +201,6 @@ describe('PlaylistInfoComponent', () => {
         window.electron = originalElectron;
     });
 
-    /** Written already: the store takes it without another write. */
-    function published(playlist: PlaylistMeta) {
-        return PlaylistActions.updatePlaylistMeta({ playlist, persist: false });
-    }
-
     function createComponent(): void {
         fixture = TestBed.createComponent(PlaylistInfoComponent);
         component = fixture.componentInstance;
@@ -242,7 +237,9 @@ describe('PlaylistInfoComponent', () => {
         expect(
             databaseService.updateXtreamPlaylistDetails
         ).not.toHaveBeenCalled();
-        expect(store.dispatch).toHaveBeenCalledWith(published(updatedPlaylist));
+        expect(store.dispatch).toHaveBeenCalledWith(
+            PlaylistActions.updatePlaylistMeta({ playlist: updatedPlaylist })
+        );
         expect(snackBar.open).toHaveBeenCalledWith(
             'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS',
             'CLOSE',
@@ -306,7 +303,6 @@ describe('PlaylistInfoComponent', () => {
                     username: 'new-user',
                     password: 'new-pass',
                 },
-                persist: false,
             })
         );
     });
@@ -786,7 +782,11 @@ describe('PlaylistInfoComponent', () => {
                 stalkerConnectionEditor.applyResolvedConnection
             ).not.toHaveBeenCalled();
             expect(store.dispatch).toHaveBeenCalledWith(
-                published(expect.objectContaining({ title: 'Renamed' }))
+                PlaylistActions.updatePlaylistMeta({
+                    playlist: expect.objectContaining({
+                        title: 'Renamed',
+                    }) as PlaylistMeta,
+                })
             );
             const dispatchedPlaylist = store.dispatch.mock.calls[0][0]
                 .playlist as PlaylistMeta;
@@ -1018,7 +1018,10 @@ describe('PlaylistInfoComponent', () => {
                 preserveCurrentMetadata: true,
             });
             expect(store.dispatch).toHaveBeenCalledWith(
-                published(currentPlaylist)
+                PlaylistActions.updatePlaylistMeta({
+                    playlist: currentPlaylist,
+                    persist: false,
+                })
             );
             expect(snackBar.open).not.toHaveBeenCalled();
             expect(dialogRef.close).not.toHaveBeenCalled();
@@ -1075,7 +1078,10 @@ describe('PlaylistInfoComponent', () => {
                 preserveCurrentMetadata: true,
             });
             expect(store.dispatch).toHaveBeenCalledWith(
-                published(currentPlaylist)
+                PlaylistActions.updatePlaylistMeta({
+                    playlist: currentPlaylist,
+                    persist: false,
+                })
             );
             expect(snackBar.open).not.toHaveBeenCalled();
             expect(dialogRef.close).not.toHaveBeenCalled();
@@ -1249,7 +1255,11 @@ describe('PlaylistInfoComponent', () => {
             );
 
             expect(store.dispatch).toHaveBeenCalledWith(
-                published(expect.objectContaining({ title: 'Renamed' }))
+                PlaylistActions.updatePlaylistMeta({
+                    playlist: expect.objectContaining({
+                        title: 'Renamed',
+                    }) as PlaylistMeta,
+                })
             );
             const dispatchedPlaylist = store.dispatch.mock.calls[0][0]
                 .playlist as PlaylistMeta;

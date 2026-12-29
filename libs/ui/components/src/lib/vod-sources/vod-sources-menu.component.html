@@ -10,9 +10,13 @@
                 {{ 'PORTALS.MULTI_SOURCE.SOURCE' | translate }}
             }
         </h3>
-        @if (resumeLabel(); as resume) {
-            <span class="sources-menu__hint">{{ resume }}</span>
-        }
+        <span class="sources-menu__hint">
+            @if (resumeLabel(); as resume) {
+                {{ resume }}
+            } @else {
+                {{ matchKindLabelKey() | translate }}
+            }
+        </span>
     </div>
 
     @if (showFilter() || uncheckedCount() > 0) {

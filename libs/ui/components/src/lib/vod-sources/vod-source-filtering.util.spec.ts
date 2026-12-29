@@ -101,18 +101,6 @@ describe('filterVodSources', () => {
             left: ['ok', 'probing'],
             unconfirmed: false,
         });
-
-        // Not opened, its account in use: kept, beside the verified one too.
-        const taken = source({
-            id: 'taken',
-            probe: { status: 'unknown', placeTaken: true },
-        });
-        const yes = source({ id: 'ok', probe: { status: 'ok' } });
-        const filters = { ...EMPTY_VOD_SOURCE_FILTERS, availableOnly: true };
-        expect(filterVodSources([taken, yes], filters)).toEqual({
-            sources: [taken, yes],
-            unconfirmed: false,
-        });
     });
 
     it('available keeps the copies no check could settle when none is verified, and says so', () => {

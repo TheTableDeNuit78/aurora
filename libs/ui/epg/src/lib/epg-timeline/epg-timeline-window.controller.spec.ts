@@ -302,10 +302,6 @@ describe('EpgTimelineComponent ribbon windowing', () => {
     // 5-GUIDE-DEFILE-SANS-REVERIFIER-F7: heard in the template, each step of
     // the scroll, or of the wheel, checked every component above the ribbon.
     it('checks nothing while the ribbon scrolls inside its window', async () => {
-        // The ribbon looks at the time each half-minute (`onWallClock`), and
-        // that checks it too: the clock stands on one, the next 30 s away.
-        const halfMinute = Date.now() - (Date.now() % 30_000);
-        jest.spyOn(Date, 'now').mockReturnValue(halfMinute);
         render(mockSchedule());
         await fixture.whenStable();
         let checks = 0;

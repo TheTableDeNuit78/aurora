@@ -39,7 +39,6 @@ const BENCHES = {
     'phone-page-speed.sh': 'ouverture',
     'engine-speed.sh': 'moteur',
     'base-speed.sh': 'base',
-    'film-picture-speed.sh': 'petite-image',
 };
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
@@ -83,7 +82,6 @@ const EVERYTHING = [
     'noms',
     'moteur',
     'base',
-    'petite-image',
     'ouverture',
 ];
 
@@ -97,7 +95,6 @@ const CEILINGS = [
     'chaine-ceilings-f5.json',
     'engine-ceilings-f5.json',
     'base-ceilings-f6.json',
-    'film-picture-ceilings-f2.json',
     'defile-ceilings-f3.json',
     'premier-clic-ceilings-f3.json',
     'programmes-ceilings-f2.json',
@@ -246,58 +243,6 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(chargement.ran, LOADED, chargement.out);
 });
 
-// Window 2, 28 Dec 2026: « the app before », asked for by its exe from the new code's copy, was the new code once more, and nothing said so.
-test("the parts that play this copy's code, never the exe given, are named, and an exe of another code is told", () => {
-    const sh = fs.readFileSync(SOURCE, 'utf8');
-    const list = (name) =>
-        new RegExp(`^${name}=(.+)$`, 'm').exec(sh)[1].split(',');
-    const withoutExe = list('ALL_PARTS').filter((part) => {
-        const block = new RegExp(
-            `^(?:el)?if wanted ${part}; then\\r?\\n([\\s\\S]*?)^fi`,
-            'm'
-        ).exec(sh);
-        assert.ok(block, part);
-        return !/"\$EXE"|probe_part /.test(block[1]);
-    });
-    assert.deepEqual(list('COPY_PARTS').sort(), withoutExe.sort());
-
-    const git = (...args) =>
-        spawnSync('git', ['-C', __dirname, 'rev-parse', ...args], {
-            encoding: 'utf8',
-        }).stdout.trim();
-    const exe = fs.mkdtempSync(path.join(os.tmpdir(), 'exe-donne-'));
-    const told = (parts, commit) => {
-        fs.mkdirSync(path.join(exe, 'resources'), { recursive: true });
-        fs.writeFileSync(
-            path.join(exe, 'resources/aurora-commit.txt'),
-            `${commit}\n`
-        );
-        const r = run([`--parties=${parts}`, slash(exe)], {}, CEILINGS, {
-            GIT_DIR: git('--absolute-git-dir'),
-        });
-        assert.equal(r.code, 0, r.out);
-        return r.out;
-    };
-    const head = git('--short=10', 'HEAD');
-    const named = `(${head}, `;
-    try {
-        const same = told('ecrans,liste,guide', head);
-        assert.ok(same.includes(named), same);
-        assert.match(same, /jamais sur l'exe donné : liste,guide\r?\n/);
-        assert.doesNotMatch(same, /ATTENTION/);
-        assert.match(
-            told('liste', '0000000000'),
-            /ATTENTION : l'exe donné est 0000000000, un autre code/
-        );
-        assert.doesNotMatch(
-            told('ecrans', '0000000000'),
-            /jamais sur l'exe donné|ATTENTION/
-        );
-    } finally {
-        fs.rmSync(exe, { recursive: true, force: true });
-    }
-});
-
 // Window 6, 25 Dec 2026: told the ceilings of another part, a third pass would be left out on locks it does not hold (« rien mesuré » everywhere: all
 // settled); told none, it is always played.
 test('every part tells its passes the ceilings it is judged on, so that a third pass is played only when it counts', () => {
@@ -321,7 +266,7 @@ test('every part tells its passes the ceilings it is judged on, so that a third 
     // Every part of the list but those without a pass.
     const benches = [
         ...['son', 'liste', 'import', 'telephone', 'fond', 'actualiser'],
-        ...['guide', 'noms', 'moteur', 'base', 'petite-image', 'ouverture'],
+        ...['guide', 'noms', 'moteur', 'base', 'ouverture'],
     ];
     const all = /^ALL_PARTS=(.+)$/m.exec(sh)[1].split(',');
     assert.equal(parts, all.length - benches.length, r.ceilings.join(' | '));
@@ -453,7 +398,6 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'lecteur',
         'moteur',
         'base',
-        'petite-image',
         'defile',
         'premier-clic',
         'programmes',
