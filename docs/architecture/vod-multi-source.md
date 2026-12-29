@@ -478,10 +478,6 @@ one that does not exist — the chip simply does not appear. So:
   Both ask the same `filmCopyOf` — only the picture's quality may differ —
   and this read has no window: a copy past it would be on no screen. Copies in
   a hidden category stay apart in the search, since no sheet offers them.
-  The rule itself is one function, `onePerFilm` (`search-one-per-film.util.ts`).
-  The phone app has no database: its search (`pwa-one-per-film.ts`) and its
-  sheets (`pwa-title-sources.ts`) read the lists kept on the phone, and
-  without them every copy stays in the results.
 - **The title index is asked for whole words only** (`titleIndexWords`): the
   name's folding cuts Arabic, Japanese and Korean words at marks the index
   keeps, and a piece found nothing, not even its own title.

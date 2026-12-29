@@ -60,13 +60,6 @@ function followClosing(asked: Promise<void>): Promise<void> {
     return asked;
 }
 
-/** Whether the page's bridge reads the subtitles inside a film. */
-export function readsFilmSubtitles(
-    bridge: () => AudioRelayBridge | null = readAudioRelayBridge
-): boolean {
-    return typeof bridge()?.readAudioRelaySubtitles === 'function';
-}
-
 /** The Electron bridge, or null on the web build and in older preloads. */
 export function readAudioRelayBridge(): AudioRelayBridge | null {
     const api =

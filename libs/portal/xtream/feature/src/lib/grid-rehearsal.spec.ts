@@ -31,20 +31,6 @@ const page = () =>
             )
     );
 
-/** The phone app says whether it is hot or short of battery (4.76). */
-const phone = globalThis as { AuroraPhone?: unknown };
-const sayCalm = (calm: boolean) => {
-    phone.AuroraPhone = { tell: jest.fn(), calm };
-    window.dispatchEvent(
-        new CustomEvent('aurora:app', { detail: { order: 'calm' } })
-    );
-};
-const aWhile = async () => {
-    for (let i = 0; i < 20; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-};
-
 describe("Films' page drawn once before the first click", () => {
     const cards = () =>
         Array.from(document.querySelectorAll<HTMLElement>('mat-card'));
@@ -231,21 +217,6 @@ describe("Films' page drawn once before the first click", () => {
         await drawGridAhead(TestBed.inject(Injector));
         expect(cardsMade()).toHaveLength(40);
         expect(cards()).toEqual([]);
-
-        // A phone hot or short of battery: later (the mobile app, 4.76).
-        made.mockClear();
-        try {
-            sayCalm(true);
-            const drawing = drawGridAhead(TestBed.inject(Injector));
-            await aWhile();
-            expect(cardsMade()).toEqual([]);
-            sayCalm(false);
-            delete phone.AuroraPhone;
-            await drawing;
-            expect(cardsMade()).toHaveLength(40);
-        } finally {
-            delete phone.AuroraPhone;
-        }
     });
 });
 
@@ -288,7 +259,6 @@ describe('The player drawn once before the first film', () => {
 
     afterEach(() => {
         jest.restoreAllMocks();
-        Reflect.deleteProperty(navigator, 'mediaSession');
         document.documentElement.classList.remove('tv-shell');
         document
             .querySelector('app-web-player-view, app-html-video-player')
@@ -299,12 +269,6 @@ describe('The player drawn once before the first film', () => {
         const before = page();
         const app = TestBed.inject(ApplicationRef);
         const views = app.viewCount;
-        // What plays meanwhile keeps its media keys, and Android's buttons.
-        const mediaKeys = { setActionHandler: jest.fn(), metadata: 'his film' };
-        Object.defineProperty(navigator, 'mediaSession', {
-            configurable: true,
-            value: mediaKeys,
-        });
         // Kept here and checked after: whatever throws in a step is dropped.
         const steps: {
             box: HTMLElement | null;
@@ -351,8 +315,6 @@ describe('The player drawn once before the first film', () => {
             false,
             false,
         ]);
-        expect(mediaKeys.setActionHandler).not.toHaveBeenCalled();
-        expect(mediaKeys.metadata).toBe('his film');
         // No film is asked of anyone.
         expect(videosMade().length).toBeGreaterThan(0);
         for (const video of videosMade()) {
@@ -423,20 +385,5 @@ describe('The player drawn once before the first film', () => {
         await drawPlayerAhead(TestBed.inject(Injector), now);
         expect(videosMade().length).toBeGreaterThan(0);
         expect(box()).toBeNull();
-
-        // A phone hot or short of battery: later, as the grid.
-        made.mockClear();
-        try {
-            sayCalm(true);
-            const drawing = drawPlayerAhead(TestBed.inject(Injector), now);
-            await aWhile();
-            expect(videosMade()).toEqual([]);
-            sayCalm(false);
-            delete phone.AuroraPhone;
-            await drawing;
-            expect(videosMade().length).toBeGreaterThan(0);
-        } finally {
-            delete phone.AuroraPhone;
-        }
     });
 });

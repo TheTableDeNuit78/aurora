@@ -65,9 +65,6 @@ export async function rehearsePlayer(
                     hostElement: box,
                 });
                 player.setInput('isLive', false);
-                // Gone, it would take the page's media keys with it, and
-                // Android's buttons off what plays (`ControlsMediaKeys`).
-                player.setInput('shortcutsEnabled', false);
                 page.body.append(box);
             },
             () => {

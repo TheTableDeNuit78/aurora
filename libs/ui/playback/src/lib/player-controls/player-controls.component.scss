@@ -240,9 +240,9 @@
 }
 
 // Two buttons in the corner: the previous channel (idea 34) and « Revoir
-// depuis le début » (idea 17). 40 px more for a touch screen's third (4.57).
+// depuis le début » (idea 17).
 .player-controls__title:has(~ .player-controls__corner--wide) {
-    padding-right: calc(32px + 40px * var(--player-corner-buttons, 2));
+    padding-right: 112px;
 }
 
 .player-controls__title--visible {

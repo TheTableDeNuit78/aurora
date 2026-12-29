@@ -194,69 +194,6 @@ function mergeTitleLists(storage: Storage, read: string): boolean {
     }
 }
 
-/**
- * The lists of a backup read back, taken by this window: one it already has
- * (`own`, or in its storage) is never replaced; the Home marks and his own
- * lists of titles are merged.
- * The PC's read-back and the phone's reading of Firebase (the mobile app,
- * 4.2) both come here. True when sheets chosen by hand were taken.
- */
-export function takeBackupLists(
-    host: Pick<BackupListsHost, 'storage' | 'window'>,
-    kept: unknown,
-    own: BackupLists = {},
-    stopped: () => boolean = () => false
-): boolean {
-    if (typeof kept !== 'object' || kept === null) return false;
-    const { storage } = host;
-    const lists = kept as Record<string, unknown>;
-    let taken = false;
-    for (const [name, key] of OWN_LISTS) {
-        const text = lists[name];
-        if (
-            own[name] === undefined &&
-            isListText(text) &&
-            putIfAbsent(storage, key, text)
-        )
-            taken = true;
-    }
-    if (taken) host.window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
-    const { homeHidden, sheetChoices, titleLists } = lists;
-    if (isListText(titleLists) && mergeTitleLists(storage, titleLists))
-        host.window.dispatchEvent(new Event(AURORA_TITLE_LISTS_EVENT));
-    let chose = false;
-    if (
-        own.sheetChoices === undefined &&
-        isListText(sheetChoices) &&
-        readSheetChoices(storage) === NO_CHOICE
-    ) {
-        const put = putSheetChoices(storage, sheetChoices);
-        chose = put.length > 0;
-        tellTmdbChoicesTaken(put);
-    }
-    if (!isListText(homeHidden)) return chose;
-    const moved = (): void => {
-        host.window.dispatchEvent(new Event(AURORA_HOME_HIDDEN_EVENT));
-    };
-    if (
-        own.homeHidden === undefined &&
-        putIfAbsent(storage, AURORA_HOME_HIDDEN_STORAGE_KEY, homeHidden)
-    ) {
-        moved();
-        return chose;
-    }
-    void mergeHomeHidden(storage, homeHidden).then(
-        (changed) => {
-            if (changed && !stopped()) moved();
-        },
-        () => {
-            // Not merged (a storage that refuses): the next read-back
-            // tries again.
-        }
-    );
-    return chose;
-}
-
 /** Starts the lists' backup on this window; answers its stop. */
 export function startBackupLists(
     bridge: BackupListsBridge,
@@ -267,6 +204,7 @@ export function startBackupLists(
     if (!keep && !read) return () => undefined;
     const { storage } = host;
     const atLaunch = readWindowLists(storage);
+    const wantsHome = atLaunch.homeHidden === undefined;
     /** This window held a chosen sheet: the launch hand-over sees it first. */
     let chose = false;
     let stopped = false;
@@ -315,11 +253,57 @@ export function startBackupLists(
         );
     };
 
+    const merge = (homeHidden: string): void => {
+        void mergeHomeHidden(storage, homeHidden).then(
+            (moved) => {
+                if (moved && !stopped)
+                    host.window.dispatchEvent(
+                        new Event(AURORA_HOME_HIDDEN_EVENT)
+                    );
+            },
+            () => {
+                // Not merged (a storage that refuses): the next read-back
+                // tries again.
+            }
+        );
+    };
+
     const take = (kept: unknown): void => {
-        if (stopped) return;
-        // A sheet chosen here meanwhile: this window's choices are its own.
-        const own = chose ? { ...atLaunch, sheetChoices: NO_CHOICE } : atLaunch;
-        if (takeBackupLists(host, kept, own, () => stopped)) chose = true;
+        if (stopped || typeof kept !== 'object' || kept === null) return;
+        const lists = kept as Record<string, unknown>;
+        let taken = false;
+        for (const [name, key] of OWN_LISTS) {
+            const text = lists[name];
+            if (
+                atLaunch[name] === undefined &&
+                isListText(text) &&
+                putIfAbsent(storage, key, text)
+            )
+                taken = true;
+        }
+        if (taken)
+            host.window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
+        const { homeHidden, sheetChoices, titleLists } = lists;
+        if (isListText(titleLists) && mergeTitleLists(storage, titleLists))
+            host.window.dispatchEvent(new Event(AURORA_TITLE_LISTS_EVENT));
+        if (
+            !chose &&
+            isListText(sheetChoices) &&
+            readSheetChoices(storage) === NO_CHOICE
+        ) {
+            const put = putSheetChoices(storage, sheetChoices);
+            chose = put.length > 0;
+            tellTmdbChoicesTaken(put);
+        }
+        if (!isListText(homeHidden)) return;
+        if (
+            wantsHome &&
+            putIfAbsent(storage, AURORA_HOME_HIDDEN_STORAGE_KEY, homeHidden)
+        ) {
+            host.window.dispatchEvent(new Event(AURORA_HOME_HIDDEN_EVENT));
+            return;
+        }
+        merge(homeHidden);
     };
 
     const readBack = (): void => {

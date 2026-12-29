@@ -1,7 +1,4 @@
-import {
-    pictureCutOf,
-    pictureRatioOf,
-} from '../player-controls/picture-format';
+import { pictureRatioOf } from '../player-controls/picture-format';
 import { type FilmView, subtitlePicturePlace } from './subtitle-picture-place';
 import {
     isPictureSubtitleTrack,
@@ -173,6 +170,10 @@ export class SubtitlePictureLayer {
         const room = this.image.parentElement;
         const ratio = pictureRatioOf(video);
         if (!room?.clientWidth || !room.clientHeight || !ratio) return null;
+        const enlarged = video.dataset['pictureFormat'] === 'zoom';
+        const cut = enlarged
+            ? Number.parseFloat(video.style.getPropertyValue('--picture-cut'))
+            : 0;
         return {
             room: { width: room.clientWidth, height: room.clientHeight },
             video: {
@@ -183,7 +184,7 @@ export class SubtitlePictureLayer {
             },
             ratio,
             fit: getComputedStyle(video).objectFit,
-            cut: pictureCutOf(video),
+            cut: Number.isFinite(cut) ? cut / 100 : 0,
         };
     }
 
