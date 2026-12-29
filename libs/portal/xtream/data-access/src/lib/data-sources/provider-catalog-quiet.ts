@@ -1,7 +1,7 @@
 /**
  * When the phone app may ask the provider for its lists again (3.39, 3.42):
  * not under his finger, nor twice at once (4.15); nor on his mobile data
- * (`onCountedNetwork`, 4.38).
+ * (`heavyWaits`, 4.38 and 4.16).
  */
 
 /**

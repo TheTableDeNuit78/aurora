@@ -264,6 +264,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
     // a cut its round alone.
     #{$mini} > app-web-player-view {
         --player-reconnecting-words: none;
+        --player-reconnecting-raise: 0px;
 
         display: block;
         width: 100%;

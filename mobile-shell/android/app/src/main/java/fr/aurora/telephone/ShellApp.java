@@ -49,6 +49,8 @@ public class ShellApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // LockService's own process: neither page nor server there.
+        if (!getPackageName().equals(getProcessName())) return;
         Crashes.watch(this);
         if (BuildConfig.TRIAL) ScreenThread.watch();
         beside.execute(this::ensureServer);

@@ -6,7 +6,7 @@ import {
     MEDIA_RECOVERED_AFTER_PLAYED_S,
     MEDIA_RECOVERY_WINDOW_MS,
     REFUSED_SOURCE_MAX_ATTEMPTS,
-} from './hls-fatal-recovery';
+} from './hls-fatal-decision';
 import type { PausedCut } from './paused-cut';
 import {
     PlaceBeforeRestart,
@@ -44,6 +44,27 @@ const NOT_RECOVERABLE_DETAILS: ReadonlySet<string> = new Set([
     'CodecUnsupported',
     'FormatUnsupported',
 ]);
+
+/** A failure, as mpegts.js says it. */
+export interface MpegTsFailure {
+    readonly type: string;
+    readonly details: string;
+    readonly info: { readonly code: number; readonly msg: string };
+}
+
+/** What a stream the provider closed for good tells the panel. */
+export const CLOSED_FOR_GOOD: MpegTsFailure = {
+    type: NETWORK_ERROR,
+    details: 'UnrecoverableEarlyEof',
+    info: { code: -1, msg: 'The provider closed the stream' },
+};
+
+/** What no engine says of a stream open and silent. */
+export const NOTHING_RECEIVED: MpegTsFailure = {
+    type: NETWORK_ERROR,
+    details: 'ConnectingTimeout',
+    info: { code: -1, msg: 'Nothing received' },
+};
 
 /** How long a restarted stream must hold before its tries count from zero:
  * a provider that sends a few seconds (an « unavailable » clip) and closes
@@ -183,6 +204,17 @@ export class MpegTsLiveRecovery {
         this.playedSinceRestart = true;
     }
 
+    /**
+     * DEFAUT-CHAINE-SANS-SON-COUPEE-FIGEE-F7: mpegts.js tells no media of a
+     * channel without a sound it knows, so nobody calls {@link markPlaying}:
+     * cut, it stayed frozen. The picture its engine played tells it. Not that
+     * of an engine already stopped: a try put off is not a stream that held.
+     */
+    private markSeen(): void {
+        if (!this.inCharge && this.options.secondsPlayed() > 0)
+            this.markPlaying();
+    }
+
     /** True when the error is taken in charge: no failure to show. */
     handleError(
         type: unknown,
@@ -190,6 +222,7 @@ export class MpegTsLiveRecovery {
         info: unknown,
         fail: () => void = () => undefined
     ): boolean {
+        this.markSeen();
         return this.handle(
             {
                 event: 'error',
@@ -207,6 +240,7 @@ export class MpegTsLiveRecovery {
      * stays frozen with no message.
      */
     handleEnd(fail: () => void = () => undefined): boolean {
+        this.markSeen();
         const restarts = this.handle({ event: 'end' }, fail);
         if (
             !restarts &&
@@ -226,6 +260,7 @@ export class MpegTsLiveRecovery {
     rest(close: () => void, fail: () => void): void {
         if (this.disposed || !this.options.isLive()) return;
         if (this.inCharge) return;
+        this.markSeen();
         const rests = this.options.pausedCut?.rests(this.place, {
             restart: () => this.options.restart(),
             tryLater: () => this.handle({ event: 'end' }, fail),

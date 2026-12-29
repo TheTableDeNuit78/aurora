@@ -53,14 +53,19 @@ export interface HeldAnswer {
  *
  * Nothing answered yet, a failed search, or an empty catalog still loading
  * (`waitsForCatalog`): nothing to hold, the spinner at once.
+ *
+ * 5-RECHERCHE-TITRES-PARTIS-SUITE-LENTE-F1: the titles of this very question
+ * are there and it only runs again (`completes`: the lists are read, or Back
+ * from a sheet): they stay however long it takes, never a spinner for them.
  */
 export function injectHeldAnswer(
     store: SearchAnswerStore,
-    waitsForCatalog: () => boolean
+    waitsForCatalog: () => boolean,
+    completes: () => boolean
 ): HeldAnswer {
     const late = signal(false);
     effect((onCleanup) => {
-        if (!store.isSearching()) return;
+        if (!store.isSearching() || completes()) return;
         const timer = setTimeout(() => late.set(true), SEARCH_HOLD_MS);
         onCleanup(() => {
             clearTimeout(timer);

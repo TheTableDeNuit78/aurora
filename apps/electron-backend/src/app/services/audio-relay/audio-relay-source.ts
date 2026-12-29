@@ -17,7 +17,7 @@
  * opens the next before it closes the last.
  *
  * Where the film's address leads is kept too, and asked first: see
- * {@link FilmElsewhere}.
+ * `FilmElsewhere`.
  *
  * A film's address may lead to an HLS list, whose own addresses start from
  * where it was read: ffmpeg is then sent to the film's address, as without
@@ -32,12 +32,11 @@ import type { Readable } from 'node:stream';
 import { describeXtreamConnectionFailure } from '@iptvnator/shared/interfaces';
 import { createPlaylistAgentFactory } from '../../util/secure-https';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
-import type { AudioRelaySource } from './audio-relay-args';
-import { FilmElsewhere, RELAY_ELSEWHERE_MS } from './audio-relay-elsewhere';
+import { type AudioRelaySource, isRawTs } from './audio-relay-args';
+import { RELAY_ELSEWHERE_MS } from './audio-relay-elsewhere';
+import { KeptEnds, type RelayFilmEnds } from './audio-relay-ends';
 import { askedFrom, rangedTotal } from './audio-relay-range';
 
-/** Kept of each end of a film, at most: an MP4's table takes a few MB. */
-export const RELAY_SOURCE_END_BYTES = 8 * 1024 * 1024;
 /** Films whose ends are kept at once. */
 export const RELAY_SOURCE_FILMS = 2;
 /**
@@ -98,9 +97,9 @@ const openSource: OpenRelaySource = async (url, headers, signal) => {
 };
 
 /**
- * A film in one file, which ffmpeg enters by its table. Neither an HLS list
- * (its addresses are relative to its own) nor a `.ts` (no table); nor through
- * a proxy, which ffmpeg would ask for the loopback too.
+ * A film in one file, which ffmpeg enters by its table, or by its last seconds
+ * (a raw `.ts`). Not an HLS list (its addresses are relative to its own); nor
+ * through a proxy, which ffmpeg would ask for the loopback too.
  */
 export function keepsSourceEnds(
     url: string,
@@ -108,89 +107,10 @@ export function keepsSourceEnds(
 ): boolean {
     return (
         !proxy &&
-        /^https?:[^?#]*\.(?:mkv|webm|mp4|m4v|mov|avi)(?:[?#]|$)/i.test(url)
+        /^https?:/i.test(url) &&
+        (isRawTs(url) ||
+            /^[^?#]*\.(?:mkv|webm|mp4|m4v|mov|avi)(?:[?#]|$)/i.test(url))
     );
-}
-
-/** One run of bytes of the film, without a hole. */
-class KeptSpan {
-    private chunks: Buffer[] = [];
-    private from = 0;
-    private end = 0;
-
-    /** `anchored`: from the film's first byte, or not at all. */
-    constructor(private readonly anchored: boolean) {}
-
-    add(at: number, chunk: Buffer): void {
-        const follows = at <= this.end && at + chunk.length > this.end;
-        if (this.end === this.from || (!follows && !this.anchored)) {
-            if (this.anchored && at !== 0) return;
-            // Already inside what is kept: nothing new.
-            if (at >= this.from && at + chunk.length <= this.end) return;
-            this.chunks = [];
-            this.from = this.end = at;
-        } else if (!follows) return;
-        const room = RELAY_SOURCE_END_BYTES - (this.end - this.from);
-        const fresh = chunk.subarray(this.end - at).subarray(0, room);
-        if (fresh.length === 0) return;
-        this.chunks.push(fresh);
-        this.end += fresh.length;
-    }
-
-    /** It goes to the film's last byte. */
-    reaches(total: number): boolean {
-        return this.end === total && this.end > this.from;
-    }
-
-    /** What is kept from `at` on; nothing when `at` is not in it. */
-    read(at: number): Buffer[] {
-        if (at < this.from || at >= this.end) return [];
-        const found: Buffer[] = [];
-        let place = this.from;
-        for (const chunk of this.chunks) {
-            const next = place + chunk.length;
-            if (next > at) found.push(chunk.subarray(Math.max(0, at - place)));
-            place = next;
-        }
-        return found;
-    }
-}
-
-/** The two ends of one film. */
-class KeptEnds {
-    /** The film's length, once a provider that serves ranges said it. */
-    total: number | null = null;
-    type = 'application/octet-stream';
-    /** ffmpeg reads it at its address: a list, or a certificate not taken. */
-    direct = false;
-    readonly elsewhere = new FilmElsewhere();
-    private head = new KeptSpan(true);
-    private tail = new KeptSpan(false);
-
-    add(at: number, chunk: Buffer): void {
-        if (this.total === null) return;
-        this.head.add(at, chunk);
-        if (at < this.total - RELAY_SOURCE_END_BYTES) return;
-        // The table goes to the last byte: a resume in the film's last seconds
-        // does not take its place.
-        if (!this.tail.reaches(this.total)) this.tail.add(at, chunk);
-    }
-
-    read(at: number): Buffer[] {
-        if (this.total === null) return [];
-        const head = this.head.read(at);
-        return head.length > 0 ? head : this.tail.read(at);
-    }
-
-    /** Another length: another file behind the same address. */
-    is(total: number): boolean {
-        if (this.total === total) return true;
-        const first = this.total === null;
-        this.total = total;
-        this.head = new KeptSpan(true);
-        this.tail = new KeptSpan(false);
-        return first;
-    }
 }
 
 /** One ffmpeg's way to its film. */
@@ -204,19 +124,28 @@ interface Road {
     asking: AbortController | null;
     /** ffmpeg was given a part of the film: it holds it for open. */
     opened: boolean;
+    /** {@link RelayRead.refused}. */
+    refused: boolean;
     /** `RelaySources.road`'s. */
     readonly lost: () => void;
 }
 
-/** One ffmpeg's source as it reads it here, closed when that ffmpeg ends. */
-export interface RelayWay {
+/** One ffmpeg's source as it reads it. */
+export interface RelayRead {
     readonly source: AudioRelaySource;
+    /** Whether a place of the film it holds for open was refused to it. */
+    readonly refused?: () => boolean;
+}
+
+/** The same, read here: closed when that ffmpeg ends. */
+export interface RelayWay extends RelayRead {
     readonly close: () => void;
 }
 
 export interface RelaySourceRoad {
     /** What follows the server's own address. */
     readonly path: string;
+    readonly refused: () => boolean;
     /** The run is over: its connection closes, its address dies. */
     readonly close: () => void;
 }
@@ -272,17 +201,31 @@ export class RelaySources {
             url,
             asking: null,
             opened: false,
+            refused: false,
             lost,
         };
         this.roads.set(key, road);
-        const name = /\.\w+(?=[?#]|$)/.exec(url)?.[0] ?? '';
+        const name = isRawTs(url)
+            ? '.ts'
+            : (/\.\w+(?=[?#]|$)/.exec(url)?.[0] ?? '');
         return {
             path: `${RELAY_SOURCE_PREFIX}${key}/film${name}`,
+            refused: () => road.refused,
             close: () => {
                 this.roads.delete(key);
                 road.asking?.abort();
             },
         };
+    }
+
+    /** What is kept of a film, for the disk. */
+    kept(url: string): RelayFilmEnds | null {
+        return this.films.get(url)?.toKeep() ?? null;
+    }
+
+    /** What the disk kept of a film, unless it is being read already. */
+    restore(url: string, ends: RelayFilmEnds): void {
+        if (!this.films.has(url)) this.films.set(url, KeptEnds.from(ends));
     }
 
     /** The film is closed: its ends are let go. */
@@ -319,7 +262,10 @@ export class RelaySources {
                 response.destroy();
                 return;
             }
-            if (road.opened) road.lost();
+            if (road.opened) {
+                road.refused = true;
+                road.lost();
+            }
             response.writeHead(502).end();
         });
     }
@@ -356,10 +302,15 @@ export class RelaySources {
                 answer.body.destroy();
                 throw new Error('Audio relay: a place of the film refused');
             }
+            const held = road.opened;
             road.opened ||= answer.status < 400;
             const total = from === null ? null : rangedTotal(answer, from);
             if (total !== null) {
-                ends.is(total);
+                if (!ends.is(total) && held) {
+                    // ffmpeg holds another film's head and table.
+                    answer.body.destroy();
+                    throw new Error('Audio relay: the source changed');
+                }
                 ends.type = String(answer.headers['content-type'] ?? ends.type);
             }
             const headers: Record<string, string> = {};
@@ -513,7 +464,7 @@ async function pour(
     let at = from;
     // A cut at the provider throws here: ffmpeg's connection is cut in turn.
     for await (const chunk of body as AsyncIterable<Buffer>) {
-        ends?.add(at, chunk);
+        ends?.add(at, chunk, from);
         at += chunk.length;
         await written(response, chunk);
     }

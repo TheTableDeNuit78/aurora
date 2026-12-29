@@ -21,6 +21,11 @@ const { changesOf, cutsBetween, say } = require(
     process.env.INTERNET_COUPE || './internet-coupe.cjs'
 );
 
+// PAGE_CACHEE_SOURCE: another tool to test in its place (its mutants).
+const { brancher, dire } = require(
+    process.env.PAGE_CACHEE_SOURCE || './page-cachee.cjs'
+);
+
 const SPEED = __dirname;
 // PASS_SH_SOURCE: another pass.sh to test in its place (its mutants: a test that passes on them proves nothing).
 const PASS_SH = process.env.PASS_SH_SOURCE || path.join(SPEED, 'pass.sh');
@@ -72,15 +77,23 @@ const TASKLIST = `#!/usr/bin/env bash
 [ -n "\${STANDIN_AURORA:-}" ] && echo "Aurora.exe  4242 Console  1  100 K"
 exit 0
 `;
-// What the card says of the screens, one answer per read (STANDIN_ECRAN=Enabled,Disabled…); none given, no answer, as without a card.
-// One line per read in its own file: how many times the game had been read by then.
-const NVIDIA = `#!/usr/bin/env bash
-[ -n "\${STANDIN_ECRAN:-}" ] || exit 9
-compte=\${STANDIN_COMPTE//\\\\//}
-n=$(cat "$compte.ecran" 2>/dev/null | wc -l)
-wc -c < "$compte" >> "$compte.ecran"
-IFS=, read -ra dits <<< "$STANDIN_ECRAN"
-echo "\${dits[n]:-}"
+// What page-cachee.cjs writes at each play (STANDIN_CACHEE, one word per play; « rien »: no file). One x per play it was loaded in: the probe
+// alone must load it, not the other tools of the pass.
+const CACHEE = `'use strict';
+const fs = require('node:fs');
+const DITS = {
+    cachee: 'cachée de 01:58:03 à 01:58:41',
+    jamais: 'jamais vue',
+    vue: 'vue de bout en bout',
+    illisible: 'illisible : Target closed',
+};
+if (process.env.STANDIN_CACHEE) {
+    const f = process.env.STANDIN_COMPTE + '.cachee';
+    const n = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').length : 0;
+    fs.appendFileSync(f, 'x');
+    const dit = DITS[process.env.STANDIN_CACHEE.split(',')[n]];
+    if (dit) fs.writeFileSync(process.env.PAGE_CACHEE, dit + '\\n');
+}
 `;
 // BUREAU_TRACE: where the stand-in writes the folder, the line it was given (the relative exe dir, below) and its own priority.
 const BUREAU = `param($Bureau, $Dossier, $Ligne)
@@ -161,7 +174,8 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
     write(t, 'standin/mode-jeu.cjs', STANDIN);
     write(t, 'exe/Aurora.exe', '');
     write(t, 'standin/bin/tasklist', TASKLIST);
-    write(t, 'standin/bin/nvidia-smi', NVIDIA);
+    write(speed, 'page-cachee.cjs', CACHEE);
+    write(speed, 'measure-cachee.cjs', MEASURE);
     // Never the real journal: a cut of this PC while the tests run would change what they count.
     write(t, 'standin/journal.xml', ncsi('2026-12-26T00:30:00Z', 0, 2));
     return {
@@ -617,8 +631,149 @@ test('the Internet cut, as the journal of Windows dates it: two in the pass of 0
     );
 });
 
+// 5-MESURE-ECRAN-QUI-CHANGE-PAS-VU-F6: page-cachee.cjs without an app, a stand-in browser whose page answers a history.
+const h = (etat, a) => ({ etat, a });
+const origine = new Date(2026, 11, 26, 1, 58, 0).getTime();
+
+test('only what is hidden after the first visible one counts, up to the next visible one or to the end', () => {
+    const cas = [
+        // the window is made hidden, then shown: a pass like any other
+        [[h('hidden', 0), h('visible', 300)], 'vue de bout en bout'],
+        [[h('visible', 0)], 'vue de bout en bout'],
+        [
+            [
+                h('hidden', 0),
+                h('visible', 300),
+                h('hidden', 3000),
+                h('visible', 41000),
+            ],
+            'cachée de 01:58:03 à 01:58:41',
+        ],
+        [[h('visible', 0), h('hidden', 5000)], 'cachée de 01:58:05 à la fin'],
+        // the screens off before the exe opened: never seen, not « seen from end to end »
+        [[h('hidden', 0)], 'jamais vue'],
+        // told twice, one hidden time
+        [
+            [
+                h('visible', 0),
+                h('hidden', 5000),
+                h('hidden', 6000),
+                h('visible', 7000),
+            ],
+            'cachée de 01:58:05 à 01:58:07',
+        ],
+        [
+            [
+                h('visible', 0),
+                h('hidden', 1000),
+                h('visible', 2000),
+                h('hidden', 9000),
+            ],
+            'cachée de 01:58:01 à 01:58:02\ncachée de 01:58:09 à la fin',
+        ],
+    ];
+    for (const [etats, attendu] of cas)
+        assert.equal(dire({ origine, etats }), attendu);
+});
+
+/** A stand-in chromium: what the page answers (or throws), and every order the browser receives, in its order. */
+function faux(reponse, url = 'file:///app/index.html') {
+    const ordres = [];
+    const page = {
+        url: () => url,
+        evaluate: async () => {
+            // Later than the call, as a real page: a close that does not wait for the answer goes first.
+            await new Promise((r) => setImmediate(r));
+            ordres.push('lu');
+            if (reponse instanceof Error) throw reponse;
+            return reponse;
+        },
+    };
+    const chromium = {
+        connectOverCDP: async () => ({
+            contexts: () => [{ pages: () => [page] }],
+            newBrowserCDPSession: async () => ({
+                send: async (m) => {
+                    ordres.push(m);
+                    return m;
+                },
+            }),
+        }),
+    };
+    return { chromium, ordres };
+}
+
+test('read once, just before the app is asked to close, and the order still goes through', async (t) => {
+    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'page-cachee-'));
+    const cas = [
+        [
+            { origine, etats: [h('visible', 0), h('hidden', 5000)] },
+            /^cachée de 01:58:05 à la fin\n$/,
+        ],
+        [{ origine, etats: [h('visible', 0)] }, /^vue de bout en bout\n$/],
+        // never a verdict on what could not be read
+        [{ origine, etats: [] }, /^illisible : /],
+        [new Error('Target closed\nmore'), /^illisible : Target closed\n$/],
+    ];
+    try {
+        for (const [i, [reponse, attendu]] of cas.entries()) {
+            const sortie = path.join(dossier, `ecran-${i}.txt`);
+            const { chromium, ordres } = faux(reponse);
+            brancher(chromium, sortie);
+            const nav = await chromium.connectOverCDP('http://127.0.0.1:1');
+            const cdp = await nav.newBrowserCDPSession();
+            assert.equal(
+                await cdp.send('Browser.getVersion'),
+                'Browser.getVersion'
+            );
+            assert.ok(!fs.existsSync(sortie), 'read before the end');
+            const minuteries = () =>
+                process.getActiveResourcesInfo().filter((r) => r === 'Timeout')
+                    .length;
+            const avant = minuteries();
+            assert.equal(await cdp.send('Browser.close'), 'Browser.close');
+            assert.equal(minuteries(), avant, 'the probe held open 3 s more');
+            assert.deepEqual(ordres, [
+                'Browser.getVersion',
+                'lu',
+                'Browser.close',
+            ]);
+            assert.match(fs.readFileSync(sortie, 'utf8'), attendu);
+        }
+        const autre = faux(
+            { origine, etats: [h('visible', 0)] },
+            'about:blank'
+        );
+        const sortie = path.join(dossier, 'autre.txt');
+        brancher(autre.chromium, sortie);
+        const nav = await autre.chromium.connectOverCDP('http://127.0.0.1:1');
+        await (await nav.newBrowserCDPSession()).send('Browser.close');
+        assert.match(
+            fs.readFileSync(sortie, 'utf8'),
+            /^illisible : aucune page/
+        );
+        assert.deepEqual(autre.ordres, ['Browser.close']);
+        // a page that never answers: 3 s, then the app is closed all the same
+        const muette = faux(new Promise(() => undefined));
+        const muet = path.join(dossier, 'muet.txt');
+        brancher(muette.chromium, muet);
+        const nav2 = await muette.chromium.connectOverCDP('http://127.0.0.1:1');
+        const cdp2 = await nav2.newBrowserCDPSession();
+        t.mock.timers.enable({ apis: ['setTimeout'] });
+        const ferme = cdp2.send('Browser.close');
+        t.mock.timers.tick(3000);
+        assert.equal(await ferme, 'Browser.close');
+        assert.match(
+            fs.readFileSync(muet, 'utf8'),
+            /^illisible : pas de réponse en 3 s/
+        );
+    } finally {
+        fs.rmSync(dossier, { recursive: true, force: true });
+    }
+});
+
 test(
-    'a game seen after a pass throws it away (6), and so do four reads that say nothing, without a word against Hugo; screens that change meanwhile, or the Internet cut: played again once',
+    'a game seen after a pass throws it away (6), and so do four reads that say nothing, without a word against Hugo; the app hidden meanwhile, or the Internet cut: played again once',
     { skip },
     () => {
         const s = setup();
@@ -641,45 +796,50 @@ test(
                 /lecture 4 : \(aucune réponse\) — code 0, place : encore prise/
             );
             assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-1.json')));
-            // 5-MESURE-ECRAN-QUI-CHANGE-PAS-VU-F6 (window 6, 26 Dec 2026): what the screens say, [code, reads, is it kept]
-            const ecrans = [
-                ['Enabled,Disabled,Disabled,Disabled', [0, 4, true]],
-                ['Enabled,Disabled,Disabled,Enabled', [6, 4, false]],
-                ['Enabled,', [0, 2, true]],
-                ['Enabled,NVIDIA-SMI has failed', [0, 2, true]],
-                ['Disabled,Enabled', [6, 2, false], { GARDER_PROFIL: '1' }],
+            // One word a pass for run-speed-locks.sh, however many times it was played.
+            const told = path.join(s.t, 'lancements.txt');
+            const suite = { SPEED_SUITE: slash(told) };
+            // 5-MESURE-ECRAN-QUI-CHANGE-PAS-VU-F6 (window 6, 26 Dec 2026): what the page says of itself, [code, plays, is it kept]
+            const pages = [
+                ['vue', [0, 1, true]],
+                ['cachee,vue', [0, 2, true]],
+                ['cachee,jamais,vue', [6, 2, false]],
+                ['illisible', [0, 1, true]],
+                ['rien', [0, 1, true]],
+                ['jamais', [6, 1, false], { GARDER_PROFIL: '1' }],
+                // it hides the app itself: the tool is not even loaded
+                ['cachee', [0, 0, true], { SPEED_PROBE: 'measure-cachee.cjs' }],
             ];
-            for (const [dits, attendu, env = {}] of ecrans) {
-                fs.rmSync(`${s.compte}.ecran`, { force: true });
-                const e = s.pass(1, { STANDIN_ECRAN: dits, ...env });
-                const lus = fs
-                    .readFileSync(`${s.compte}.ecran`, 'utf8')
-                    .trim()
-                    .split(/\s+/);
+            for (const [dits, attendu, env = {}] of pages) {
+                fs.rmSync(`${s.compte}.cachee`, { force: true });
+                fs.rmSync(told, { force: true });
+                const e = s.pass(1, { ...suite, STANDIN_CACHEE: dits, ...env });
+                const joues = fs.existsSync(`${s.compte}.cachee`)
+                    ? fs.readFileSync(`${s.compte}.cachee`, 'utf8').length
+                    : 0;
                 assert.deepEqual(
                     [
                         e.code,
-                        lus.length,
+                        joues,
                         fs.existsSync(path.join(s.t, 'out/passage-1.json')),
                     ],
                     attendu,
                     `${dits} : ${e.out}`
                 );
-                // Right after the probe: no read of the game, nor the pause it may open, between the two reads of a pass.
-                assert.ok(
-                    lus.every((x, i) => i % 2 === 0 || x === lus[i - 1]),
-                    `${dits} : ${lus}`
+                assert.equal(
+                    fs.readFileSync(told, 'utf8').trim(),
+                    attendu[0] === 6 ? 'ecran out' : 'mesure out'
                 );
                 assert.equal(
-                    /écrans changés, jeté pour de bon/.test(e.out),
+                    /écran éteint, jeté pour de bon/.test(e.out),
                     attendu[0] === 6,
                     e.out
                 );
                 assert.equal(
-                    /les écrans ont changé en route \((En|Dis)abled, puis (En|Dis)abled\) : jeté/.test(
+                    /l'app n'a pas été à l'écran jusqu'au bout \((cachée de|jamais vue)/.test(
                         e.out
                     ),
-                    attendu[1] === 4 || !attendu[2],
+                    attendu[1] === 2 || !attendu[2],
                     e.out
                 );
             }
@@ -704,7 +864,8 @@ test(
             ];
             for (const [env, attendu] of coupes) {
                 fs.writeFileSync(journal, calme);
-                const e = s.pass(1, env);
+                fs.rmSync(told, { force: true });
+                const e = s.pass(1, { ...suite, ...env });
                 const jetes =
                     e.out.match(
                         /^passage 1 : internet coupé de [\d:]{8} à [\d:]{8} : jeté$/gm
@@ -717,6 +878,10 @@ test(
                     ],
                     attendu,
                     `${JSON.stringify(env)} : ${e.out}`
+                );
+                assert.equal(
+                    fs.readFileSync(told, 'utf8').trim(),
+                    attendu[0] === 6 ? 'internet out' : 'mesure out'
                 );
                 assert.equal(
                     /internet coupé, jeté pour de bon/.test(e.out),

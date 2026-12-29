@@ -494,6 +494,19 @@ async function gesteDansLaPage({
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
+                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
+                if (
+                    m.target === document.body &&
+                    !m.addedNodes.length &&
+                    m.removedNodes.length &&
+                    [...m.removedNodes].every(
+                        (n) =>
+                            n.hasAttribute?.('inert') ||
+                            (n.getAttribute?.('aria-hidden') === 'true' &&
+                                n.style.left === '-9999px')
+                    )
+                )
+                    continue;
                 if (m.type !== 'childList') noter(m.target);
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
@@ -519,8 +532,13 @@ async function gesteDansLaPage({
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
             }
+            // Une fiche encore grise attend le fournisseur : 800 ms sans rien de neuf n'y veulent pas dire « tout affiché ».
             const calme =
-                r.contenu !== null && t - Math.max(dernier, r.contenu) > 800;
+                r.contenu !== null &&
+                t - Math.max(dernier, r.contenu) > 800 &&
+                !tous(
+                    '[data-test-id="hero-skeleton"], [data-test-id^="hero-pending-"]'
+                ).some((e) => vis(e, taille));
             if (
                 (calme && r.apresImage !== null) ||
                 t > (r.contenu === null ? 8000 : 6000 + r.contenu)

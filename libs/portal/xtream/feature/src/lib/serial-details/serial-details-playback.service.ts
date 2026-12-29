@@ -39,6 +39,7 @@ import {
 import {
     getSeriesEpisodeMetadata,
     getSeriesPlaybackNavigation,
+    injectFilmAhead,
     inlineSeriesEpisodeState,
     type SeriesPlaybackEpisodeState,
 } from '@iptvnator/ui/playback';
@@ -47,6 +48,7 @@ import {
     injectXtreamRecentHistory,
     xtreamPlayedDetail,
 } from '../xtream-recent-history';
+import { SerialDetailsEpisodeStart } from './serial-details-episode-start';
 import { SerialDetailsLocalEpisodes } from './serial-details-local-episodes';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
 import { injectKnownSeriesRows } from './serial-details-known-rows';
@@ -83,7 +85,8 @@ export class SerialDetailsPlaybackService {
         visit: () => this.pageToken(),
         readsDisk: () => !!this.inlinePlayback()?.localFile,
         positionOf: (id) => this.episodePlaybackPositions().get(id) ?? null,
-        showStarting: (episode) => void this.showStarting(episode, {}),
+        showStarting: (episode) =>
+            void this.episodeStart.show(Number(episode.id), {}),
         start: (episode, fromStart, copy) =>
             this.startEpisode(episode, fromStart, null, copy),
     });
@@ -106,6 +109,7 @@ export class SerialDetailsPlaybackService {
      */
     readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly recordRecentItem = injectXtreamRecentHistory();
+    private readonly filmAhead = injectFilmAhead();
     private readonly resumeTarget = inject(XTREAM_SERIES_RESUME_TARGET);
     /**
      * « ▶ Lire » on an actor's sheet (A2b), read once on arrival — from the
@@ -117,7 +121,6 @@ export class SerialDetailsPlaybackService {
         inject(Router, { optional: true })?.currentNavigation?.()?.extras
             .state ?? window.history.state
     );
-    private seriesOpened = 0;
     private readonly seasonWatch = inject(SerialDetailsSeasonWatchService);
     private readonly savePosition = (
         playlistId: string,
@@ -161,19 +164,12 @@ export class SerialDetailsPlaybackService {
     });
     readonly inlinePlaybackSessionEpisodeState =
         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
-    /**
-     * 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the episode whose start waits —
-     * on « Compte plein »'s answer, then on its first picture, or on the end
-     * of its file while it downloads (idea 131) — spinning on
-     * its row, as a channel does in Direct (3R-CASE-ROND-SONDE). A start that
-     * asks nothing (this app already reads from the account) shows none, as
-     * a zap in Direct: its player takes it in the same tick.
-     */
-    readonly startingEpisodeId = signal<number | null>(null);
-    /** The start that owns the mark: a newer one, « Annuler » or leaving drop it. */
-    private startingFor: object | null = null;
-    /** Its playback, once « Compte plein » let it through: its first picture ends the mark. */
-    private startingPlayback: ResolvedPortalPlayback | null = null;
+    /** The episode on its way: its row's spinner, and what waits for its picture. */
+    private readonly episodeStart = new SerialDetailsEpisodeStart(() =>
+        this.askedOnArrival()
+    );
+    readonly startingEpisodeId = this.episodeStart.episodeId.asReadonly();
+    readonly pictureAwaited = this.episodeStart.pictureAwaited;
     readonly episodePlaybackPositions = this.playbackPositionState.positions;
     readonly episodePositionsRead = this.playbackPositionState.answered;
     readonly seasonWatchBatchRunning = this.seasonWatch.batchRunning;
@@ -270,9 +266,7 @@ export class SerialDetailsPlaybackService {
                 })
             ) ?? null;
 
-        inject(DestroyRef).onDestroy(() => {
-            unsubscribePositionUpdates?.();
-        });
+        inject(DestroyRef).onDestroy(() => unsubscribePositionUpdates?.());
     }
 
     /** Connects the service to the owning component's reactive state. */
@@ -283,8 +277,7 @@ export class SerialDetailsPlaybackService {
     /** Clears all playback state when switching to another series. */
     resetForNewSeries(): void {
         // The request was for the series the page opened on.
-        if (this.seriesOpened++ > 0) this.playOnArrival = false;
-        this.pageGeneration += 1;
+        if (this.pageGeneration++ > 0) this.playOnArrival = false;
         this.closeInlinePlayer();
         this.playbackPositionState.reset();
     }
@@ -344,15 +337,14 @@ export class SerialDetailsPlaybackService {
             // « Annuler », a newer start or another visit: nothing started,
             // so its mark goes — a newer start's own stays.
             return asking.then(
-                this.showStarting(episode, mark),
+                this.episodeStart.show(Number(episode.id), mark),
                 (error: unknown) => {
-                    if (this.startingFor === mark) this.dropStarting();
+                    this.episodeStart.dropOwn(mark);
                     throw error;
                 }
             );
         }
-        const keepsMark = answered !== null && answered === this.startingFor;
-        if (!keepsMark) this.dropStarting();
+        const keepsMark = this.episodeStart.keeps(answered);
         this.recordView(streamUrl, selectedItem);
         const position = this.episodePlaybackPositions().get(
             Number(episode.id)
@@ -366,36 +358,16 @@ export class SerialDetailsPlaybackService {
             knownDurationSeconds: position?.durationSeconds,
         });
         const playback = copy ? { ...built, ...copy } : built;
-        this.startPlayback(playback, episodeState);
-        if (keepsMark) this.startingPlayback = playback;
+        return this.startPlayback(playback, episodeState, keepsMark);
     }
 
     /** Its first picture: the start shown on its row ends (3R-EPISODE-ROND-DEMARRAGE-F4). */
     handleInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
-        if (playback === this.startingPlayback) this.dropStarting();
+        this.episodeStart.pictureCame(playback);
     }
 
-    /** A failure before the first picture: nothing more starts, the mark goes. */
     handleInlinePlaybackFailed(): void {
-        if (this.startingPlayback === this.inlinePlayback())
-            this.dropStarting();
-    }
-
-    /** Its row spins until what this returns — its own mark, not a newer one's. */
-    private showStarting(episode: XtreamSerieEpisode, mark: object) {
-        this.dropStarting();
-        this.startingFor = mark;
-        this.startingEpisodeId.set(Number(episode.id));
-        return () => {
-            if (this.startingFor === mark && !this.startingPlayback)
-                this.dropStarting();
-        };
-    }
-
-    private dropStarting(): void {
-        this.startingFor = null;
-        this.startingPlayback = null;
-        this.startingEpisodeId.set(null);
+        this.episodeStart.failed(this.inlinePlayback());
     }
 
     /**
@@ -444,16 +416,16 @@ export class SerialDetailsPlaybackService {
         // until the player closes, up to 15 s (the throttle) behind.
         this.positionWriter.flush();
         const navigation = this.inlineSeriesNavigation();
-        if (!navigation?.autoplayEnabled || !navigation.canNext) {
-            return;
-        }
-        this.playNextEpisode();
+        const goesOn = navigation?.autoplayEnabled && navigation.canNext;
+        // A provider's refusal in its place ended, not the episode.
+        if (goesOn && !this.positionWriter.playsRefusalClip())
+            this.playNextEpisode();
     }
 
     closeInlinePlayer(): void {
         // Where the viewer left off, even within the throttle's 15s.
         this.positionWriter.flush();
-        this.dropStarting();
+        this.episodeStart.end();
         this.inlinePlayback.set(null);
         this.inlinePlaybackSessionEpisodeState.set(null);
         this.positionWriter.reset();
@@ -492,6 +464,20 @@ export class SerialDetailsPlaybackService {
         return this.bindings()?.selectedItem() ?? null;
     }
 
+    /**
+     * The page was opened to play an episode (« Reprendre », « ▶ Lire »),
+     * whose start waits for the rows read. Once they are, it goes in the same
+     * pass; the read failed, it never does.
+     */
+    private askedOnArrival(): boolean {
+        return (
+            !this.episodePositionsRead() &&
+            (this.playOnArrival ||
+                this.resumeTarget()?.seriesXtreamId ===
+                    Number(this.selectedItem()?.series_id))
+        );
+    }
+
     /** Distinguishes this page instance from one that replaced it. */
     private readonly pageInstance = ++pageInstances;
     /** Bumped for every series the page shows: a return to the same series is a new visit. */
@@ -514,12 +500,23 @@ export class SerialDetailsPlaybackService {
 
     private startPlayback(
         playback: ResolvedPortalPlayback,
-        episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null
-    ): void {
+        episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null,
+        keepsMark: boolean
+    ): Promise<void> | void {
         // The episode being replaced keeps where it was left.
         this.positionWriter.flush();
         this.positionWriter.reset();
-        this.inlinePlaybackSessionEpisodeState.set(episodeState);
-        this.inlinePlayback.set(playback);
+        // From the click on, the rows under the window wait for its picture.
+        this.episodeStart.plays(playback, keepsMark);
+        // Asked before the player is drawn, which takes it on its way; no
+        // player once the page is gone, or for a start that is not the newest.
+        return this.filmAhead.start(
+            playback,
+            () => !!this.selectedItem() && this.episodeStart.awaits(playback),
+            () => {
+                this.inlinePlaybackSessionEpisodeState.set(episodeState);
+                this.inlinePlayback.set(playback);
+            }
+        );
     }
 }

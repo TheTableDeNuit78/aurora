@@ -19,11 +19,32 @@ const T = (id) => `[data-test-id="${id}"]`;
 // par « molette » : de vrais crans de souris, les images comptées par la sonde des listes ; son chiffre est « perdu1000 », jamais un temps.
 // par « saut » : une liste défilée loin d'un coup, jusqu'à ce que les lignes que ce PC connaît (connuesDuPC) aient toutes ce qui les remplit (« plein »).
 // par « arret » : de vrais crans de souris, puis du dernier pas de la liste jusqu'à ce que plus aucune ligne à l'écran n'attende (« plein », ou « dit » qu'elle n'a rien).
+//   Aucune n'attendait, ou aucune n'a d'émission : plus loin, « places » fois au plus.
+// duPC : en plus, « duPC », le dernier bloc d'émission arrivé ou parti dans une ligne que ce PC connaît ; « complet » attend aussi le fournisseur (37 à 58 ms contre 178 à 790,
+//   26 déc. 2026) : aucune limite du Guide TV ne se pose sur lui, sauf la recherche d'une émission, faite dans la base de ce PC.
+// retardDuPC : « duPC » moins « contenu » ; 0, ces lignes sont pleines dès la 1re image de la page, rien n'y saute.
+// cle : la ligne se nomme elle-même par cet attribut, son id dans la base de ce PC (une tuile) ; sinon, le numéro de chaîne d'un bouton qu'elle porte.
 // attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
+// auTour : le geste ne se joue qu'à ce tour-là ; à l'autre, son « va » y va, pas mesuré.
+const LIGNES_DU_PC = {
+    duPC: true,
+    lignes: 'app-epg-guide-row',
+    plein: '.epg-guide-row__block',
+};
 const SUITE = [
+    // Direct, its very first opening: with his guide nothing moves once it is there (5-DIRECT-1RE-OUVERTURE-BOUGE-ENCORE-A-2S-F4).
     {
+        geste: 'direct-ouvrir-1re',
+        ligne: 67,
+        auTour: 1,
+        sur: '[data-test-id="bar-tab-live"]',
+        vu: '[data-test-id="live-view-toggle"]',
         va: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
         jusqua: '[data-test-id="live-view-toggle"]',
+        duPC: true,
+        lignes: 'app-grid-list mat-card',
+        plein: '.channel-tile-now-title',
+        cle: 'data-catalog-focus-key',
     },
     {
         va: '[data-test-id="context-show-all"]',
@@ -149,6 +170,7 @@ const SUITE = [
         ligne: 84,
         sur: '[data-test-id="xtream-epg-guide"]',
         vu: 'app-epg-guide .epg-guide-row__block',
+        ...LIGNES_DU_PC,
     },
     {
         geste: 'guide-jour-suivant',
@@ -184,6 +206,7 @@ const SUITE = [
         par: 'ecrire',
         texte: 'z',
         montre: '.epg-guide-row__name',
+        ...LIGNES_DU_PC,
     },
     {
         va: '.guide-toolbar__input--search button',
@@ -203,6 +226,7 @@ const SUITE = [
         ligne: 87,
         sur: '.guide-toolbar__input--search button',
         parti: '.epg-guide__search-results',
+        ...LIGNES_DU_PC,
     },
     {
         geste: 'guide-chercher-autre',
@@ -269,6 +293,7 @@ const SUITE = [
         ligne: 84,
         sur: '[data-test-id="xtream-epg-guide"]',
         vu: 'app-epg-guide .epg-guide-row__block',
+        ...LIGNES_DU_PC,
     },
     {
         geste: 'guide-refermer',
@@ -319,6 +344,7 @@ const SUITE = [
         ligne: 88,
         sur: '.guide-toolbar__scope-menu [role="menuitemradio"][aria-checked="false"]',
         montre: '.epg-guide__corner',
+        ...LIGNES_DU_PC,
         neuf: true,
     },
     // Every channel is listed only here: each opening goes back to the category of Direct.
@@ -338,6 +364,7 @@ const SUITE = [
         sur: 'app-epg-guide .epg-guide__viewport',
         par: 'arret',
         crans: 50,
+        places: 6,
         lignes: 'app-epg-guide-row',
         plein: '.epg-guide-row__block',
         dit: '.epg-guide-row__empty',
@@ -354,6 +381,7 @@ const SUITE = [
         ligne: 87,
         sur: '.epg-guide__search-result',
         vu: '.now-playing__close-sheet, mat-dialog-container',
+        ...LIGNES_DU_PC,
         neuf: true,
     },
     {
@@ -414,6 +442,8 @@ function gesteDansLaPage({
     lignes,
     plein,
     connues,
+    duPC,
+    cle,
     rang,
 }) {
     const place = (e) => {
@@ -468,9 +498,11 @@ function gesteDansLaPage({
             .join('|');
     const avantListe = montre && luListe();
     const chaine = (l) =>
-        l
-            .querySelector('[data-live-channel]')
-            ?.getAttribute('data-live-channel');
+        cle
+            ? l.getAttribute(cle)
+            : l
+                  .querySelector('[data-live-channel]')
+                  ?.getAttribute('data-live-channel');
     /** Les lignes entières à l'écran, une fois qu'il en est plein. */
     const ecranPlein = () => {
         const cadre = element.getBoundingClientRect();
@@ -561,6 +593,31 @@ function gesteDansLaPage({
                     fois > 1 ? `${ligne} (${fois} fois)` : ligne
                 );
         };
+        /**
+         * Le dernier bloc d'émission arrivé ou parti dans une ligne que ce PC connaît ; aucun après « contenu », c'est lui ; aucune de ces lignes pleine à l'écran, rien.
+         * Un bloc qui part compte aussi : à la 2e ouverture, c'est lui qui finit l'écran (26 déc. 2026). Cherché une fois le geste fini.
+         */
+        const dernierDuPC = () => {
+            const sue = (l) => l && connues.includes(chaine(l));
+            const bloc = (n) =>
+                n.nodeType === 1 &&
+                (n.matches(plein) || n.querySelector(plein));
+            const quand = vus
+                .filter(([, , noeuds, ou]) =>
+                    [...noeuds].some(
+                        (n) =>
+                            bloc(n) &&
+                            sue(n.closest(lignes) ?? ou.closest(lignes))
+                    )
+                )
+                .map(([arrivee]) => arrivee);
+            if (quand.length) return Math.round(Math.max(...quand));
+            return [...document.querySelectorAll(lignes)].some(
+                (l) => vis(l) && sue(l) && l.querySelector(plein)
+            )
+                ? r.contenu
+                : null;
+        };
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n, ...quoi) => {
@@ -578,6 +635,19 @@ function gesteDansLaPage({
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
+                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
+                if (
+                    m.target === document.body &&
+                    !m.addedNodes.length &&
+                    m.removedNodes.length &&
+                    [...m.removedNodes].every(
+                        (n) =>
+                            n.hasAttribute?.('inert') ||
+                            (n.getAttribute?.('aria-hidden') === 'true' &&
+                                n.style.left === '-9999px')
+                    )
+                )
+                    continue;
                 if (m.type !== 'childList')
                     noter(m.target, m.attributeName ?? 'texte', [], m.target);
                 for (const n of m.addedNodes)
@@ -631,6 +701,10 @@ function gesteDansLaPage({
                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
                 if (r.contenu === null)
                     r.erreur = 'l’effet attendu n’est jamais venu';
+                else if (duPC) {
+                    r.duPC = dernierDuPC();
+                    r.retardDuPC = r.duPC === null ? null : r.duPC - r.contenu;
+                }
                 r.derniers = derniers();
                 fin(r);
             } else requestAnimationFrame(tour);
@@ -718,7 +792,7 @@ function gesteDansLaPage({
  * Les chaînes du Direct qui ont une émission en ce moment dans la base de ce passage. Un numéro que deux comptes se partagent : chez les deux, le
  * guide n'en montre qu'un et la mesure ne sait pas lequel.
  */
-function connuesDuPC(profil) {
+function connuesDuPC(profil, nom = 'xtream_id') {
     const { DatabaseSync } = require('node:sqlite');
     const db = new DatabaseSync(
         path.join(profil, 'databases', 'iptvnator.db'),
@@ -727,7 +801,7 @@ function connuesDuPC(profil) {
     try {
         return db
             .prepare(
-                `SELECT c.xtream_id AS x FROM content c WHERE c.type = 'live' GROUP BY c.xtream_id
+                `SELECT c.${nom} AS x FROM content c WHERE c.type = 'live' GROUP BY c.${nom}
          HAVING min(EXISTS (SELECT 1 FROM epg_programs p WHERE p.channel_id = trim(c.epg_channel_id)
              AND datetime(p.start) <= datetime('now') AND datetime(p.stop) > datetime('now', '+1 minute'))) = 1`
             )
@@ -770,7 +844,7 @@ function arretDansLaPage({ geste, sur, lignes, plein, dit, depart, delai }) {
     };
     boite.addEventListener('scroll', noter, { passive: true });
     return new Promise((fin) => {
-        const finir = (erreur) => {
+        const finir = (erreur, ailleurs) => {
             boite.removeEventListener('scroll', noter);
             const parcouru = Math.round(Math.abs(boite.scrollTop - depart));
             // Ce qui se remplit encore après est caché : jamais une limite « tout affiché ».
@@ -781,7 +855,7 @@ function arretDansLaPage({ geste, sur, lignes, plein, dit, depart, delai }) {
                 complet: null,
                 parcouru,
                 // Raté, il n'a aucun temps : un plafond le lirait.
-                ...(erreur && { contenu: null, erreur }),
+                ...(erreur && { contenu: null, erreur, ailleurs }),
             });
         };
         const tour = () => {
@@ -809,7 +883,8 @@ function arretDansLaPage({ geste, sur, lignes, plein, dit, depart, delai }) {
                 return finir(
                     !r.attendues
                         ? 'aucune ligne n’attendait à l’arrêt'
-                        : !r.pleines && 'aucune ligne n’a eu d’émissions'
+                        : !r.pleines && 'aucune ligne n’a eu d’émissions',
+                    true
                 );
             if (depuis > (delai ?? 15000))
                 return finir('des lignes à l’écran attendent toujours');
@@ -819,8 +894,19 @@ function arretDansLaPage({ geste, sur, lignes, plein, dit, depart, delai }) {
     });
 }
 
-/** Les crans, tous au même rythme, puis l'arrêt. */
+/** Jusqu'à une place où des lignes attendaient et ont eu des émissions : au 1er tour, les six passages tombaient au même endroit vide (26 déc. 2026). */
 async function arreter(page, e) {
+    let r;
+    for (let fois = 0; fois < e.places && (!r || r.ailleurs); fois++) {
+        if (r) await pause(700);
+        r = await unArret(page, e);
+    }
+    delete r.ailleurs;
+    return r;
+}
+
+/** Les crans, tous au même rythme, puis l'arrêt. */
+async function unArret(page, e) {
     const ou = await page.evaluate(({ sur }) => {
         const boite = document.querySelector(sur);
         const { left, top, width, height } = boite.getBoundingClientRect();
@@ -855,7 +941,15 @@ async function jouer(page, e, profil) {
     if (e.par === 'arret') return arreter(page, e);
     return e.par === 'molette'
         ? require('./measure-listes.cjs').glisser(page, e)
-        : page.evaluate(gesteDansLaPage, e);
+        : page.evaluate(
+              gesteDansLaPage,
+              e.duPC
+                  ? {
+                        ...e,
+                        connues: connuesDuPC(profil, e.cle ? 'id' : undefined),
+                    }
+                  : e
+          );
 }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -999,7 +1093,11 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     } = require('./direct-guide-flux.cjs');
     const flux = await arreterLesFlux(page);
     const voulu = process.env.GUIDE_IMPORTE === '1';
-    if (voulu) await require('./guide-importe.cjs').allumerGuideImporte(page);
+    if (voulu) {
+        await require('./guide-importe.cjs').allumerGuideImporte(page);
+        // Ce réglage enregistré vide les programmes gardés, que l'app relit au repos : cliquer aussitôt jugerait cette course-là, jamais la sienne.
+        await pause(4000);
+    }
     const guideImporte = await page
         .evaluate(
             () =>
@@ -1064,7 +1162,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     };
     for (const tour of [1, 2])
         for (const e of SUITE) {
-            if (e.va) {
+            if (e.va && e.auTour !== tour) {
                 const rate = await aller(page, e).catch((x) =>
                     String(x.message).split('\n')[0].slice(0, 200)
                 );

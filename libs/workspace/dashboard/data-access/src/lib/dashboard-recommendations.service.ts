@@ -13,13 +13,17 @@ import { hiddenTitleLookup } from './dashboard-hidden-titles.util';
 import { libraryRevision } from './dashboard-library-revision';
 import {
     DashboardKeptSeed,
-    mostRecentSeeds,
+    isSeed,
+    mostRecent,
+    mostRecentKept,
     readKeptSeeds,
     toKeptSeed,
     writeKeptSeeds,
 } from './dashboard-kept-seeds.util';
 import {
     DashboardTmdbLookupItem,
+    askDashboardTmdb,
+    automaticDashboardTmdbAttempts,
     buildDashboardTmdbAttempts,
 } from './dashboard-tmdb-lookup.util';
 import {
@@ -127,7 +131,7 @@ export class DashboardRecommendationsService {
     private loadedKey: string | null = null;
     private rerunQueued = false;
     /** Titles taken out of « Reprendre », still seeds; most recent first. */
-    private keptSeeds: DashboardKeptSeed[] = mostRecentSeeds(readKeptSeeds());
+    private keptSeeds: DashboardKeptSeed[] = mostRecentKept(readKeptSeeds());
 
     /**
      * « Retirer » or « Tout retirer » of « Reprendre » takes titles out of
@@ -148,10 +152,10 @@ export class DashboardRecommendationsService {
     keepAsSeeds(items: readonly DashboardKeptSeed[]): () => void {
         const before = this.keptSeeds;
         const added = new Set(items.map(toKeptSeed));
-        this.saveKeptSeeds(mostRecentSeeds([...added, ...before]));
+        this.saveKeptSeeds(mostRecentKept([...added, ...before]));
         return () =>
             this.saveKeptSeeds(
-                mostRecentSeeds([
+                mostRecentKept([
                     ...this.keptSeeds.filter((seed) => !added.has(seed)),
                     ...before,
                 ])
@@ -380,26 +384,17 @@ export class DashboardRecommendationsService {
      * not yet on the disk when Aurora ended.
      */
     private selectSeeds(): DashboardTmdbLookupItem[] {
-        return mostRecentSeeds<DashboardKeptSeed>([
-            ...this.data.watchedVodItems(),
-            ...this.visibleKeptSeeds(),
-        ]);
+        return mostRecent(
+            [...this.data.watchedVodItems(), ...this.visibleKeptSeeds()],
+            isSeed
+        );
     }
 
     private async recommendationsForSeed(
         seed: DashboardTmdbLookupItem
     ): Promise<SeedRecommendations> {
         for (const attempt of buildDashboardTmdbAttempts(seed)) {
-            const query = {
-                title: attempt.title,
-                originalTitle: attempt.originalTitle,
-                tmdbId: attempt.tmdbId,
-                year: attempt.year,
-            };
-            const details =
-                attempt.mediaType === 'tv'
-                    ? await this.enrichment.enrichTv(query)
-                    : await this.enrichment.enrichMovie(query);
+            const details = await askDashboardTmdb(this.enrichment, attempt);
             if (details) {
                 return {
                     resolved: true,
@@ -511,7 +506,9 @@ export class DashboardRecommendationsService {
             // the name, still excludes itself. `null` keeps the
             // conservative behaviour for rows that state no year.
             const year = trustedReleaseYear(item);
-            const [primary] = buildDashboardTmdbAttempts(item);
+            // The row's own facts, never his choice on the sheet: it corrects
+            // the lookup, not which film he watched.
+            const [primary] = automaticDashboardTmdbAttempts(item);
             // The resolved media type REPLACES the routing one rather
             // than joining it: a Stalker embedded-VOD series routes as
             // 'movie' on positive series evidence, and keeping that key

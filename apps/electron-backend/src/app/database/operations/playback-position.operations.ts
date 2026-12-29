@@ -4,6 +4,7 @@ import type { AppDatabase } from '../database.types';
 import {
     readDownloadPlaces,
     saveDownloadPlace,
+    takePlacesOfReturnedAccount,
 } from './download-place.operations';
 
 type PlaylistType = 'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
@@ -19,6 +20,11 @@ type PlaybackPositionPayload = {
     /** 5-FILM-SON-RETENU: absent, the row keeps the one it has. */
     audioCodec?: string | null;
     playlistType?: PlaylistType;
+};
+
+/** A backup file's position says when it was watched; an old one may not. */
+type BackupPositionPayload = PlaybackPositionPayload & {
+    updatedAt?: string | null;
 };
 
 /**
@@ -267,13 +273,27 @@ export async function getAllPlaybackPositions(
 export async function replaceAllPlaybackPositions(
     db: AppDatabase,
     playlistId: string,
-    items: PlaybackPositionPayload[]
+    items: BackupPositionPayload[]
 ): Promise<{ success: boolean }> {
+    const target = [
+        schema.playbackPositions.contentXtreamId,
+        schema.playbackPositions.playlistId,
+        schema.playbackPositions.contentType,
+    ];
+    const titleOf = (
+        item: Pick<BackupPositionPayload, 'contentType' | 'contentXtreamId'>
+    ) => `${item.contentType}:${item.contentXtreamId}`;
+    const datesInFile = new Map<string, string | null>();
     db.transaction((tx) => {
+        const returned = takePlacesOfReturnedAccount(db, playlistId);
         tx.delete(schema.playbackPositions)
             .where(eq(schema.playbackPositions.playlistId, playlistId))
             .run();
         for (const item of items) {
+            // The file is the user's own JSON: only a text can be a date.
+            const watchedAt =
+                typeof item.updatedAt === 'string' ? item.updatedAt : null;
+            datesInFile.set(titleOf(item), watchedAt);
             const values = {
                 playlistId,
                 contentXtreamId: item.contentXtreamId,
@@ -284,19 +304,33 @@ export async function replaceAllPlaybackPositions(
                 positionSeconds: item.positionSeconds,
                 durationSeconds: item.durationSeconds,
                 audioCodec: item.audioCodec ?? undefined,
-                updatedAt: sql`CURRENT_TIMESTAMP`,
+                // Its real date, never later than now: a place kept below has
+                // its own too, and the last watched comes first.
+                updatedAt: sql`min(coalesce(datetime(${watchedAt}), CURRENT_TIMESTAMP), CURRENT_TIMESTAMP)`,
             };
             // Match the former save loop: later duplicate values win, while
             // omitted optional fields retain the earlier snapshot's metadata.
             tx.insert(schema.playbackPositions)
                 .values(values)
+                .onConflictDoUpdate({ target, set: values })
+                .run();
+        }
+        // DEFAUT-PLACE-TELECHARGEE-COMPTE-REMIS-F3: the newest stays. Without
+        // a date, the file's is the older: written before the account left.
+        for (const place of returned) {
+            const { audioCodec, durationSeconds, positionSeconds, updatedAt } =
+                place;
+            tx.insert(schema.playbackPositions)
+                .values({ ...place, id: undefined })
                 .onConflictDoUpdate({
-                    target: [
-                        schema.playbackPositions.contentXtreamId,
-                        schema.playbackPositions.playlistId,
-                        schema.playbackPositions.contentType,
-                    ],
-                    set: values,
+                    target,
+                    set: {
+                        audioCodec: audioCodec ?? undefined,
+                        durationSeconds: durationSeconds ?? undefined,
+                        positionSeconds,
+                        updatedAt,
+                    },
+                    setWhere: sql`julianday(${updatedAt}) > coalesce(julianday(${datesInFile.get(titleOf(place)) ?? null}), 0)`,
                 })
                 .run();
         }

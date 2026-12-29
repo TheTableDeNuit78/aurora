@@ -183,6 +183,32 @@ must close that response before the app shuts down and play the new channel
 without an unhandled renderer error. Run it with
 `pnpm nx run electron-backend-e2e:e2e-ci--src/mpegts-stalled-stream.e2e.ts`.
 
+## mpegts.js worker patch
+
+The same patch lets the app give mpegts.js a worker of its own. `Transmuxer`
+takes `config.worker` in place of the one it would make, and the package also
+exports `TransmuxingWorker`, which `apps/web/src/assets/ts.worker.js` runs. With
+`enableWorker` alone, mpegts.js starts a cold worker for each channel, and that
+worker asks for the stream itself, beside the request `TsAhead` made as the
+button went down: two connections, on accounts that may allow one.
+
+`TsWorker` (`libs/ui/playback/src/lib/web-video-support/ts-worker.ts`) keeps one
+worker from a stream to the next and leaves the requests to the page.
+`apps/web/project.json` copies the patched `dist/mpegts.js` beside the worker.
+`ts-ahead.spec.ts` runs the same cases on the page and in the worker, with the
+installed bundle: an update that drops the patch fails there.
+
+## mpegts.js first segments patch
+
+The same patch changes what `MSEController` appends when its `MediaSource`
+opens. A stream asked for ahead (`TsAhead`) can be read before that moment: the
+picture's initialization was then appended alone, and Chromium takes no other
+`SourceBuffer` once it has read one, so the programme played without its sound.
+The patch waits for a media segment, which only comes once every track is told.
+It changes `dist/mpegts.js` and, for readers, `src/core/mse-controller.js`.
+`ts-ahead.spec.ts` checks it with the shipped bundle and a real stream cut
+between its picture and its sound.
+
 ## mpegts.js live clock patch
 
 The same patch file carries a second change. A live MPEG-TS stream may restart

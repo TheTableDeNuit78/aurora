@@ -33,7 +33,7 @@
                 (rotationEnded)="onRotationTick()"
                 (favoriteToggled)="presenter.toggleFavorite($event)"
                 (imageFailed)="presenter.markImageFailed($event)"
-                (prefetched)="prefetchLink($event.link, $event.urgent)"
+                (prefetched)="prefetchLink($event, $event.urgent, $event.plays)"
             />
         } @else {
             <!-- Every slide's backdrop stays mounted so switching crossfades
@@ -324,7 +324,7 @@
                                 [state]="detail.state ?? {}"
                                 appSheetPrefetch
                                 (sheetPrefetch)="
-                                    prefetchLink(detail.link, $event.urgent)
+                                    prefetchLink(detail, $event.urgent)
                                 "
                                 >{{ slide.title }}</a
                             >
@@ -382,7 +382,11 @@
                             [state]="primary.state ?? {}"
                             appSheetPrefetch
                             (sheetPrefetch)="
-                                prefetchLink(primary.link, $event.urgent)
+                                prefetchLink(
+                                    primary,
+                                    $event.urgent,
+                                    playsTitle(primary) && !$event.still
+                                )
                             "
                         >
                             <mat-icon
@@ -410,7 +414,7 @@
                                 [state]="secondary.state ?? {}"
                                 appSheetPrefetch
                                 (sheetPrefetch)="
-                                    prefetchLink(secondary.link, $event.urgent)
+                                    prefetchLink(secondary, $event.urgent)
                                 "
                                 [attr.aria-label]="
                                     secondary.labelKey | translate
