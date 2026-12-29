@@ -246,7 +246,7 @@ test.describe('@telephone l’Accueil a les nouveautés du PC @self-hosted', () 
             await page.addInitScript(() =>
                 localStorage.setItem('iptvnator:preferred-language', 'fr')
             );
-            await page.route(/^https:\/\//, (route) => route.abort());
+            await page.route('https://**', (route) => route.abort());
             await page.route(`${IMAGES}/**`, (route) =>
                 route.fulfill({ contentType: 'image/png', body: PIXEL })
             );

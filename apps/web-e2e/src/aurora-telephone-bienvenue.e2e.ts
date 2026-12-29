@@ -41,7 +41,7 @@ async function posee(page: Page) {
 }
 
 async function bienvenue(page: Page, adresse = '/workspace/dashboard') {
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.goto(adresse);
     const bloc = page.getByTestId('welcome-account');
     await expect(bloc).toBeVisible({ timeout: 30_000 });

@@ -15,7 +15,7 @@ import { openActiveAccountPage } from './workspace-bar.helpers';
 test.use({ serviceWorkers: 'block' });
 
 test.beforeEach(async ({ page }) => {
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await configureMockProviderBackend(page);
     await interceptXtreamRequests(page);
     await page.goto('/');

@@ -41,7 +41,7 @@ const POSTERS = '**/assets/marketing/poster/**';
 
 async function openFilms(page: Page): Promise<Locator> {
     // TMDB and the like come from the internet: cut, as in the captures.
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.setViewportSize({ width: 1600, height: 900 });
     await addXtreamPortal(page, ACCOUNT);
     await waitForXtreamWorkspaceReady(page);

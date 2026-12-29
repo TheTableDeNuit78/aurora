@@ -152,7 +152,7 @@ async function newPage(browser: Browser, phone: boolean): Promise<Page> {
             body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(AURORA_STORAGE_BACKEND_URL)} };\n`,
         })
     );
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.route(
         (url) =>
             url.origin === new URL(AURORA_STORAGE_BACKEND_URL).origin &&

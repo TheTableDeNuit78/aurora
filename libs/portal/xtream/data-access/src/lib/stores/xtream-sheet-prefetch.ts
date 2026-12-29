@@ -14,6 +14,7 @@ import {
 import { pickCreators } from '@iptvnator/shared/tmdb';
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
+import { QUIET_DETAIL_REQUEST as QUIET } from './xtream-detail-ask';
 import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
 import { XtreamCategoryRowsAhead } from './xtream-category-rows-ahead';
 import { xtreamDetailsAnswerKey } from './xtream-details-request-guard';
@@ -26,8 +27,6 @@ import { createSheetAheadStores } from './xtream-sheet-ahead-stores';
 import { createSheetPrefetchQueue } from './xtream-sheet-prefetch-queue';
 import { vodInfoForEnrichment } from './xtream-tmdb-kept-merges';
 import { XtreamStore } from './xtream.store';
-
-export { createSheetPrefetchQueue } from './xtream-sheet-prefetch-queue';
 
 type Kind = 'vod' | 'series';
 type Item = { [key: string]: unknown };
@@ -90,6 +89,7 @@ type TmdbPass = (() => Promise<void>) | null;
 @Injectable({ providedIn: 'root' })
 export class XtreamSheetPrefetch {
     private readonly store = inject(XtreamStore);
+    /** Asked with `QUIET`: nobody opened the sheet, no toast if it fails. */
     private readonly api = inject(XtreamApiService);
     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
     private readonly tmdb = inject(TmdbEnrichmentService);
@@ -265,7 +265,7 @@ export class XtreamSheetPrefetch {
         await this.ask<XtreamVodDetails>(
             key,
             source,
-            () => this.api.getVodInfo(source.credentials, id),
+            () => this.api.getVodInfo(source.credentials, id, QUIET),
             (answer) => this.filmPass(key, helpers, source, id, answer)
         );
     }
@@ -377,7 +377,7 @@ export class XtreamSheetPrefetch {
         await this.ask<XtreamSerieDetails>(
             key,
             source,
-            () => this.api.getSeriesInfo(source.credentials, id),
+            () => this.api.getSeriesInfo(source.credentials, id, QUIET),
             (answer) => this.seriesPass(key, source, id, answer, rows, askLine)
         );
         if (!lineAsked) this.askAiring(key, source, id);

@@ -677,7 +677,7 @@ test.beforeEach(async ({ page }) => {
         content: `window.__sonde = { geste: ${gesteDansLaPage}, quandPose: ${DANS_LA_PAGE.quandPose}, armer: ${DANS_LA_PAGE.armerDefilement} };
 (${DANS_LA_PAGE.guetApresRechargement})(${JSON.stringify({ cle: DEPART, vu: T('server-phone') })});`,
     });
-    await page.route(/^https:\/\//, (route) =>
+    await page.route('https://**', (route) =>
         /picsum\.photos/.test(route.request().url())
             ? route.fulfill({ contentType: 'image/svg+xml', body: IMAGE })
             : route.abort()

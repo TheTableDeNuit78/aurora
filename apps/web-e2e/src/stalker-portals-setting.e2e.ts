@@ -33,7 +33,7 @@ async function shoot(page: Page, testInfo: TestInfo, name: string) {
 }
 
 async function welcome(page: Page): Promise<void> {
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.goto('/workspace/dashboard');
     await expect(page.getByTestId('welcome-account')).toBeVisible({
         timeout: 30_000,

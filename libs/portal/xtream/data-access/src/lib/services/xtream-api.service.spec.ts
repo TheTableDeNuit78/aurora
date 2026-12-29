@@ -7,6 +7,7 @@ describe('XtreamApiService', () => {
     let service: XtreamApiService;
     let dataService: {
         sendIpcEvent: jest.Mock<Promise<unknown>, [string, unknown]>;
+        sayXtreamFailure: jest.Mock;
     };
 
     const credentials: XtreamCredentials = {
@@ -18,6 +19,7 @@ describe('XtreamApiService', () => {
     beforeEach(() => {
         dataService = {
             sendIpcEvent: jest.fn(),
+            sayXtreamFailure: jest.fn(),
         };
 
         TestBed.configureTestingModule({
@@ -103,6 +105,15 @@ describe('XtreamApiService', () => {
             code,
             message: 'Request failed',
         });
+    });
+
+    // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3 (29 Dec 2026): a sheet asked
+    // ahead fails quietly; opened meanwhile, its failure goes to the toast.
+    it('says a quiet request’s failure once asked to', () => {
+        const failure = new Error('timeout of 30000ms exceeded');
+        service.sayFailure(failure);
+        expect(dataService.sayXtreamFailure).toHaveBeenCalledTimes(1);
+        expect(dataService.sayXtreamFailure.mock.calls[0][0]).toBe(failure);
     });
 
     it('skips every EPG endpoint while disabled but keeps catalog requests working', async () => {

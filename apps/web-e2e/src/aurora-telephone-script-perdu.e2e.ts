@@ -66,7 +66,7 @@ async function reessayer(page: Page): Promise<void> {
 test.use({ serviceWorkers: 'block' });
 
 test.beforeEach(async ({ page }) => {
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
 });
 
 test.describe('@telephone le script principal n’arrive jamais', () => {

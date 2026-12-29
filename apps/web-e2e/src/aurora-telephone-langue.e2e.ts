@@ -250,7 +250,7 @@ test.beforeEach(async ({ page, request }) => {
             `${MOCK_SERVER}/reset?username=${compte.username}&password=${compte.password}`
         );
     }
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);

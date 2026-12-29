@@ -40,7 +40,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.route('https://picsum.photos/**', (route) =>
         route.fulfill({ contentType: 'image/svg+xml', body: AFFICHE })
     );

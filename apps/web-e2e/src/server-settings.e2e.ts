@@ -18,7 +18,7 @@ test.describe.configure({ timeout: 180_000 });
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page }) => {
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.goto('/workspace/settings/server');
     // The first page of every test: with eight workers starting together on a
     // cold dev server, « Preparing your library » left 7.1 to 7.3 s after the
