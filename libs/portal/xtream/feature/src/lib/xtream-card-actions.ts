@@ -12,6 +12,7 @@ import {
 import {
     XtreamApiService,
     type XtreamCredentials,
+    type XtreamRequestOptions,
     XtreamKeptSheets,
     XtreamStore,
     XtreamUrlService,
@@ -144,18 +145,23 @@ export function createXtreamCardActions(
     };
     /**
      * The film's sheet: the answer its hovered card brought
-     * (5-FILMS-COPIER-LIEN-DEJA-SU-F4), else asked of the provider.
+     * (5-FILMS-COPIER-LIEN-DEJA-SU-F4), else asked of the provider — quietly
+     * as the menu opens: nobody asked for the link yet, and its click says
+     * itself that the copy failed (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3).
      */
     const detailsOf = async (
         id: number,
-        account: XtreamCredentials
+        account: XtreamCredentials,
+        options?: XtreamRequestOptions
     ): Promise<XtreamVodDetails> => {
         const playlistId = store.currentPlaylist()?.id;
         const known =
             playlistId && (await kept.answerJustAhead('vod', playlistId, id));
         return known
             ? (JSON.parse(known) as XtreamVodDetails)
-            : api.getVodInfo(account, id);
+            : options
+              ? api.getVodInfo(account, id, options)
+              : api.getVodInfo(account, id);
     };
     /** The open menu's film: its link is ready by the click. */
     let prepared: PreparedSheet | null = null;
@@ -215,7 +221,11 @@ export function createXtreamCardActions(
             const playlistId = store.currentPlaylist()?.id;
             if (!supported() || id === null || !account || !playlistId) return;
             if (ownLinkOf(item, account)) return;
-            const now = { id, playlistId, details: detailsOf(id, account) };
+            const now = {
+                id,
+                playlistId,
+                details: detailsOf(id, account, { suppressErrorLog: true }),
+            };
             prepared = now;
             // Failed before the click: forgotten, the click asks again.
             void now.details.catch(() => {

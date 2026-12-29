@@ -1,178 +1,80 @@
 {
- "source": "74206a9ae123b326140c7dd7c1679330d1f76580",
+ "source": "5011a3b6d63258c5ea5a18ada5bd25a053e4b173",
  "lots": [
   "commit",
-  "recherche-reglages.cjs",
-  "recherche-reglages-e2e.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "1c1688c19ae871bc9e320de35a4e58f1d60a1ebd",
+ "base": "96f5f1594bc093e17051e2118090cc02efa9d8d8",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/stalker-portals-setting.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/theme-presets.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 3
+   "machine": 1,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/keyboard-focus-ring.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 3
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": [
+    "sonde-mesures.png",
+    "premier-planche.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts",
-   "apps/web/src/app/settings/settings-search-registry.spec.ts",
-   "apps/web/src/app/settings/settings-search.facade.spec.ts",
-   "apps/web/src/app/settings/settings.component.search.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-enter.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-status.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.touch.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "recherche-reglages-1",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "au téléphone, « serveur » et « pc » ne trouvent plus rien (l’ancien code)"
-   },
-   {
-    "id": "recherche-reglages-2",
-    "specs": [
-     "apps/web/src/app/settings/settings-search-registry.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un réglage sans mots français"
-   },
-   {
-    "id": "recherche-reglages-3",
-    "specs": [
-     "apps/web/src/app/settings/settings-search-registry.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "au PC, la carte Firebase n’a plus son repère"
-   },
-   {
-    "id": "recherche-reglages-4",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un pluriel ne trouve plus le singulier"
-   },
-   {
-    "id": "recherche-reglages-5",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les petits mots comptent"
-   },
-   {
-    "id": "recherche-reglages-6",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "« son » trouve « personne » dans une description"
-   },
-   {
-    "id": "recherche-reglages-7",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une faute de frappe est pardonnée même sans le demander"
-   },
-   {
-    "id": "recherche-reglages-8",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le second tour ne pardonne rien"
-   },
-   {
-    "id": "recherche-reglages-9",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la page ne donne pas sa recherche à l’enveloppe"
-   },
-   {
-    "id": "recherche-reglages-10",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la touche Entrée n’ouvre plus le réglage trouvé"
-   }
-  ],
-  "formes": [
-   "apps/web/src/app/settings/settings-firebase-backup.component.html",
-   "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts",
-   "apps/web/src/app/settings/settings-search-registry.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-enter.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-status.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.touch.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-reveal.service.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/index.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-phone.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

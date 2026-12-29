@@ -3,7 +3,6 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { SettingsRevealService } from '../settings-reveal.service';
 import { FINGER_PHONE_MEDIA, TOUCH_PHONE_MEDIA } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SETTINGS_SECTION_DEFINITIONS } from './settings-search-sections';
@@ -742,16 +741,6 @@ describe('SettingsSearchService', () => {
         );
     });
 
-    it('opens its best match for the shell, which does not load this list', () => {
-        const { router } = setup();
-        const shell = TestBed.inject(SettingsRevealService);
-
-        expect(shell.revealBest('zzzz')).toBe(false);
-        expect(router.navigate).not.toHaveBeenCalled();
-        expect(shell.revealBest('cover size')).toBe(true);
-        expect(shell.pending()?.id).toBe('cover-size');
-    });
-
     it('notifies reveal listeners before navigating, until unsubscribed', () => {
         const { service, router } = setup();
         const calls: string[] = [];
@@ -759,9 +748,7 @@ describe('SettingsSearchService', () => {
             calls.push('navigate');
             return Promise.resolve(true);
         });
-        const stop = TestBed.inject(SettingsRevealService).onReveal(() =>
-            calls.push('listener')
-        );
+        const stop = service.onReveal(() => calls.push('listener'));
 
         service.reveal(SETTINGS_SEARCH_ENTRIES[0]);
         stop();
