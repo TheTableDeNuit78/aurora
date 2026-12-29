@@ -1,7 +1,7 @@
 import { PlaybackHistoryGate } from './playback-history-gate.service';
 let instance = 'synthetic-nas';
 jest.mock('@iptvnator/services/source-sync/connection', () => ({
-    sourceProfileId: () => instance,
+    sourceConnection: () => ({ instanceId: instance }),
 }));
 describe('history confirmation source ownership', () => {
     beforeEach(() => {

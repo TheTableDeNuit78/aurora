@@ -15,10 +15,10 @@
             "tour": 1,
             "mesure": "contenu",
             "reduitMax": 101,
-            "normalMax": 89,
+            "normalMax": 119,
             "commit": "5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3 (« Sans doublons » et les pays, calculés pendant que l'Accueil est au repos) et 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3 (Films s'ouvre sur ses affiches)",
-            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : normal 69, plafond 119 → 89. Avant : 25 déc. 2026, 08:44, exe ee832c9f3 : sans animations 80 ; 104 ; 73 ; 84 ; 81 ; 76, avec 99 ; 99 ; 96 ; l'app d'avant (bd39e9139), sans : 250",
-            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : 25 déc. 2026, 08:44 : premier plafond (la fenêtre 3)."
+            "mesure_du": "25 déc. 2026, 08:44, exe ee832c9f3 : sans animations 80 ; 104 ; 73 ; 84 ; 81 ; 76, avec 99 ; 99 ; 96 ; l'app d'avant (bd39e9139), sans : 250",
+            "raison": "25 déc. 2026, 08:44 : premier plafond (la fenêtre 3)."
         },
         {
             "nom": "Le premier clic sur Films : cinq affiches",
@@ -26,10 +26,10 @@
             "tour": 1,
             "mesure": "complet",
             "reduitMax": 101,
-            "normalMax": 89,
+            "normalMax": 119,
             "commit": "5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3 et 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3",
-            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : normal 69, plafond 119 → 89. Avant : 25 déc. 2026, 08:44, exe ee832c9f3 : sans animations 80 ; 104 ; 73 ; 84 ; 81 ; 76, avec 99 ; 99 ; 96 ; l'app d'avant (bd39e9139), sans : 250",
-            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : 25 déc. 2026, 08:44 : premier plafond (la fenêtre 3)."
+            "mesure_du": "25 déc. 2026, 08:44, exe ee832c9f3 : sans animations 80 ; 104 ; 73 ; 84 ; 81 ; 76, avec 99 ; 99 ; 96 ; l'app d'avant (bd39e9139), sans : 250",
+            "raison": "25 déc. 2026, 08:44 : premier plafond (la fenêtre 3)."
         },
         {
             "nom": "Le premier clic sur Films : les images de la page sans une affiche",

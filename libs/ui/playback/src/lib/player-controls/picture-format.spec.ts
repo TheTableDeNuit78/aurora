@@ -1,4 +1,3 @@
-import { PLAYED_BY_ANDROID } from '../phone-player/phone-video.model';
 import { measurePictureBars, type PictureStill } from './picture-bars';
 import { lightThrough, shadeStops } from './picture-drawn-over';
 import { readPictureBars } from './picture-enlarged';
@@ -576,29 +575,16 @@ describe('the bars of the picture that shows (idea 3)', () => {
         expect(await asked).toBe('keep');
     });
 
-    it('waits 400 ms for a photo, 5 s for one of a film Android plays, no longer', async () => {
+    it('waits 400 ms for a photo, no longer', async () => {
         jest.useFakeTimers();
         photograph.mockReturnValue(new Promise(() => undefined));
-        const page = globalThis as { AuroraPhone?: unknown };
-        page.AuroraPhone = { tell: jest.fn(), photograph };
-        const byAndroid = shownFilm();
-        PLAYED_BY_ANDROID.add(byAndroid);
-        try {
-            for (const [video, patience] of [
-                [shownFilm(), 400],
-                [byAndroid, 5000],
-            ] as const) {
-                const heard = jest.fn();
-                const asked = readPictureBars(video).then(heard);
-                await jest.advanceTimersByTimeAsync(patience - 1);
-                expect(heard).not.toHaveBeenCalled();
-                await jest.advanceTimersByTimeAsync(1);
-                await asked;
-                expect(heard).toHaveBeenCalledWith(null);
-            }
-        } finally {
-            delete page.AuroraPhone;
-        }
+        const heard = jest.fn();
+        const asked = readPictureBars(shownFilm()).then(heard);
+        await jest.advanceTimersByTimeAsync(399);
+        expect(heard).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(1);
+        await asked;
+        expect(heard).toHaveBeenCalledWith(null);
     });
 
     it('believes no bars that leave the shape of no film', async () => {
@@ -631,30 +617,6 @@ describe('the bars of the picture that shows (idea 3)', () => {
         delete (window as { electron?: unknown }).electron;
         expect(await readPictureBars(shownFilm())).toBeNull();
         expect(photograph).not.toHaveBeenCalled();
-    });
-
-    it('in the phone app: a photo of its place too; of a film Android plays, of all of it', async () => {
-        const page = globalThis as { AuroraPhone?: unknown };
-        const video = shownFilm();
-        delete (window as { electron?: unknown }).electron;
-        page.AuroraPhone = { tell: jest.fn(), photograph };
-        try {
-            expectBars(await readPictureBars(video), WHOLE_239);
-            // The element under it is empty, and even enlarged all of it is there.
-            own = stillOf({}, () => 0);
-            PLAYED_BY_ANDROID.add(video);
-            video.dataset['pictureFormat'] = 'zoom';
-            expectBars(await readPictureBars(video), WHOLE_239);
-            expect(photograph.mock.calls).toEqual([
-                [{ left: 0, top: 0.125, right: 1, bottom: 0.875 }],
-                [],
-            ]);
-            // An app older than the page takes none.
-            page.AuroraPhone = { tell: jest.fn() };
-            expect(await readPictureBars(video)).toBeNull();
-        } finally {
-            delete page.AuroraPhone;
-        }
     });
 
     it('reads past the lines the film’s own subtitles show', async () => {

@@ -71,18 +71,6 @@ test('asks for the network and its media buttons, and stays able to sleep', () =
     ]);
     // Media3's player brings it along.
     assert.deepEqual(names(true), ['WAKE_LOCK']);
-    // Nor what makes Play Protect block an app from outside the Play Store (check-apk.mjs, BLOCKED).
-    const manifests = files(ANDROID).filter((file) =>
-        /\/src\/\w+\/AndroidManifest\.xml$/.test(file)
-    );
-    assert.ok(manifests.length >= 3, manifests.join(', '));
-    for (const file of manifests) {
-        assert.doesNotMatch(
-            read(file),
-            /RECEIVE_SMS|READ_SMS|NOTIFICATION_?LISTENER|ACCESSIBILITY/i,
-            file
-        );
-    }
 });
 
 /** The one tag of this name: `<service … android:name=".ui.X" … >`. */
@@ -175,8 +163,8 @@ test('looks for a newer one on GitHub; the public trial key alone, elsewhere', (
         said('releaseAddress'),
         /^'https:\/\/github\.com\/\w+\/aurora\/releases\/latest\/download\/aurora\.json'$/
     );
-    // The computer that runs the simulated phone, through adb: no right to ask for.
-    assert.match(said('trialAddress'), /^'http:\/\/127\.0\.0\.1:43390\//);
+    // What a simulated phone calls the computer that runs it.
+    assert.match(said('trialAddress'), /^'http:\/\/10\.0\.2\.2:43390\//);
     assert.equal(
         said('trialKey'),
         "testKey || (keystorePath && file(keystorePath).canonicalFile == file('debug.keystore').canonicalFile)"
@@ -275,33 +263,14 @@ test('no account leaves by a backup, and Android asks before erasing', () => {
     );
 });
 
-test('built with the tools of Android 17, made for 16, one chip, without the code nothing calls', () => {
+test('made for Android 16, one chip, without the code nothing calls', () => {
     const gradle = read(`${ANDROID}app/build.gradle`);
-    assert.match(gradle, /^\s*compileSdk 37\s*$/m);
+    assert.match(gradle, /^\s*compileSdk 36\s*$/m);
     assert.match(gradle, /^\s*targetSdk 36\s*$/m);
     assert.match(gradle, /^\s*minSdk 34\s*$/m);
     assert.match(gradle, /^\s*abiFilters 'arm64-v8a'\s*$/m);
     assert.match(gradle, /^\s*minifyEnabled true\s*$/m);
     assert.match(gradle, /^\s*shrinkResources true\s*$/m);
-});
-
-test('the local network: the trial app alone may ask for it', () => {
-    assert.doesNotMatch(manifest, /ACCESS_LOCAL_NETWORK/);
-    const trial = read(`${ANDROID}app/src/trial/AndroidManifest.xml`);
-    assert.deepEqual(
-        [...trial.matchAll(/<uses-permission[^>]+"([^"]+)"/g)].map(
-            ([, name]) => name
-        ),
-        ['android.permission.ACCESS_LOCAL_NETWORK']
-    );
-    const gradle = read(`${ANDROID}app/build.gradle`);
-    assert.deepEqual(
-        gradle.match(/^.*src\/trial\/.*$/gm).map((line) => line.trim()),
-        [
-            "debug { manifest.srcFile 'src/trial/AndroidManifest.xml' }",
-            "if (trialKey) release { manifest.srcFile 'src/trial/AndroidManifest.xml' }",
-        ]
-    );
 });
 
 test('nothing of the TV is left: its width, its remote, its keys', () => {

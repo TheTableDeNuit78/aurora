@@ -139,15 +139,6 @@ describe('PortalInlinePlayerComponent up next rail', () => {
             showCountdown: true,
         });
 
-        // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: with what is known of the
-        // playing one’s length, to tell a refusal clip from it.
-        fixture.componentRef.setInput('playback', {
-            ...seriesPlayback,
-            startTime: 2400,
-        });
-        fixture.detectChanges();
-        expect(component.playerUpNext()?.playingTitleSeconds).toBe(2400);
-
         // The last episode of the list has nothing after it.
         fixture.componentRef.setInput('upNextEpisodes', [
             { ...upNextItems[1], isPlaying: true },

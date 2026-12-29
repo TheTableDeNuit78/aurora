@@ -67,9 +67,7 @@ export class VodSourceRowComponent {
     );
 
     readonly tags = computed(() => buildVodSourceTags(this.source()));
-    readonly showCheckChip = computed(
-        () => this.ahead?.canCheck !== false && sourceNeedsCheck(this.source())
-    );
+    readonly showCheckChip = computed(() => sourceNeedsCheck(this.source()));
     readonly pinLabelKey = computed(() =>
         this.source().isPinned
             ? 'PORTALS.MULTI_SOURCE.UNPIN_SOURCE'

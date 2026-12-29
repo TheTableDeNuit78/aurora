@@ -142,21 +142,6 @@ describe('SettingsFirebaseBackupComponent — « Annuler » during a send', () =
         expect(find('cancel-send')).toBeNull();
         expect(find('done')?.textContent).toContain(`${KEY}SEND_CANCELLED`);
         expect(find('state')?.textContent).toContain(`${KEY}STATE_READY`);
-
-        // DEFAUT-FIREBASE-A-JOUR-APRES-REFUS-F1: the send before had failed:
-        // still said, beside « Envoi annulé ».
-        const failed = { ...SIGNED_IN, lastError: 'quota' };
-        held.firebaseBackupCancelSend.mockImplementationOnce(() =>
-            answer(true, null, failed)
-        );
-        held.push({ ...failed, state: 'sending' });
-        await settle();
-        await click('cancel-send');
-        expect(find('done')?.textContent).toContain(`${KEY}SEND_CANCELLED`);
-        expect(find('state')?.textContent).toContain(`${KEY}STATE_FAILED`);
-        expect(find('failed-reason')?.textContent).toContain(
-            `${KEY}ERROR_QUOTA`
-        );
     });
 
     it('nothing under way any more (`not-sending`): « Annuler » says nothing, the send’s own answer does', async () => {

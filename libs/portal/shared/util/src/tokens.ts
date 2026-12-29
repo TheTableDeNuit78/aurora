@@ -4,7 +4,6 @@
 export * from './lib/account-search-initial.token';
 export * from './lib/catalog-showcase';
 export * from './lib/collection/collection-writes';
-export * from './lib/kept-titles';
 export * from './lib/portal-external-playback';
 export * from './lib/portal-playback-positions';
 export * from './lib/portal-sheet-prefetch';

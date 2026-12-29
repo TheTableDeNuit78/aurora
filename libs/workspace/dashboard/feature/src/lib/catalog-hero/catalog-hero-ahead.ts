@@ -23,13 +23,6 @@ import {
 /** Titles looked at to find five with a wide image: past them, the click's. */
 const LOOKED_AT = 12;
 
-/** A film or a channel is there; the player drawn ahead (`player-rehearsal.ts`) is none. */
-export function playerOnThePage(page: Document): boolean {
-    return Array.from(page.querySelectorAll('video')).some(
-        (video) => !video.closest('[data-rehearsal]')
-    );
-}
-
 /**
  * Films' and Series' showcase made ready before their tab is clicked
  * (5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8). Asked for by the click, its five
@@ -85,7 +78,7 @@ export class CatalogHeroAhead {
             if (!url) continue;
             places += 1;
             // What plays needs the line more than a page not opened yet.
-            if (resting() && !playerOnThePage(this.document)) {
+            if (resting() && !this.document.querySelector('video')) {
                 await this.load(contentType, url);
             }
         }

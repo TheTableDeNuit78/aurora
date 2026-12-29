@@ -21,7 +21,6 @@ import java.util.concurrent.ConcurrentHashMap;
  *   GET  /parse?targetId&userAgent           -> Playlist record (M3U)
  *   GET  /xtream?targetId&...                -> { action, payload } | error body
  *   GET  /stalker?targetId&macAddress&token&serialNumber&... -> { action, payload } | error body
- *   POST /v1/aurora/stream-probe    { url, method, ... } -> { status, latencyMs, emptyBody, unreachable }
  *   GET  /parse-xml                          -> 501 (EPG is not part of the PWA)
  * </pre>
  * Mirrors apps/web-backend/src/app/web-backend-app.ts: same JSON shapes,
@@ -92,10 +91,6 @@ public class WebBackend {
 
     // ---------------------------------------------------------------- entry
     public Response handle(String method, String path, Map<String, List<String>> rawQuery, String body) {
-        return handle(method, path, rawQuery, body, Caller.STAYS);
-    }
-
-    public Response handle(String method, String path, Map<String, List<String>> rawQuery, String body, Caller caller) {
         Map<String, String> query = firstValues(rawQuery);
         if (path == null || path.isEmpty()) path = "/";
         if ("GET".equals(method) && (path.equals("/") || path.equals("/health"))) {
@@ -115,12 +110,8 @@ public class WebBackend {
         if ("GET".equals(method) && path.equals("/parse-xml")) {
             return json(501, error("EPG (XMLTV) is not available in the phone app", 501));
         }
-        if ("GET".equals(method) && path.equals("/xtream")) return xtream(query, caller);
+        if ("GET".equals(method) && path.equals("/xtream")) return xtream(query);
         if ("GET".equals(method) && path.equals("/stalker")) return stalker(query);
-        if ("POST".equals(method) && path.equals("/v1/aurora/stream-probe")) {
-            Map<String, Object> facts = new StreamProbe().answer(body);
-            return json(facts == null ? 400 : 200, facts);
-        }
         return json(404, error("Not found", 404));
     }
 
@@ -246,7 +237,7 @@ public class WebBackend {
         return new Response(200, JSON_TYPE, record);
     }
 
-    private Response xtream(Map<String, String> query, Caller caller) {
+    private Response xtream(Map<String, String> query) {
         Object target = registeredTarget(query);
         if (target instanceof Response) return (Response) target;
         String registeredUrl = (String) target;
@@ -262,12 +253,8 @@ public class WebBackend {
             String address = PortalUrls.origin(PortalUrls.parse(base));
             HttpFetcher.Result result = guarded(address, true, onConnect -> connectionTest
                 ? fetcher.testConnection(requestUrl, headers, TIMEOUT_XTREAM_MS, onConnect)
-                : fetcher.getJson(requestUrl, headers, TIMEOUT_XTREAM_MS, onConnect, caller));
+                : fetcher.get(requestUrl, headers, TIMEOUT_XTREAM_MS, onConnect));
             if (result == null) return notAsked(address);
-            if (result.json != null) {
-                Utf8Sink answer = new Utf8Sink().append("{\"action\":").append(Json.write(action)).append(",\"payload\":");
-                return new Response(200, JSON_TYPE, answer.append(result.json).append('}'));
-            }
             Map<String, Object> out = Json.object();
             out.put("action", action);
             out.put("payload", payloadOf(result.body));
@@ -348,8 +335,8 @@ public class WebBackend {
 
     /**
      * axios parses JSON answers; anything else stays a string. A JSON answer is validated and
-     * passed through verbatim ({@link Json.Raw}): nothing here inspects it. A catalogue is not
-     * even a String: {@link HttpFetcher#readJson}.
+     * passed through verbatim ({@link Json.Raw}): nothing here inspects it, and rebuilding a
+     * 20 MB catalogue as maps and lists would need several times that in heap on a 1 GB device.
      */
     static Object payloadOf(String body) {
         if (body == null) return "";

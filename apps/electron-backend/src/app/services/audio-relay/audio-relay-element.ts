@@ -8,7 +8,6 @@ import {
     keyframeSeek,
 } from './audio-relay-args';
 import { KeptRelayRun, RELAY_KEPT_LIMITS } from './audio-relay-kept';
-import { processOver } from './audio-relay-live';
 import type { RelayReach } from './audio-relay-reach';
 import type { RelayWay } from './audio-relay-source';
 import type { AudioRelaySessionSubtitles } from './audio-relay-subtitles';
@@ -44,10 +43,6 @@ export interface RelayElementSession {
     /** Null without `filmSubtitles`: then nothing changes. */
     readonly subtitles: AudioRelaySessionSubtitles | null;
     process: RelayProcess | null;
-    /** That ffmpeg's way to the film; null: straight to it. */
-    way: RelayWay | null;
-    /** {@link processOver} of its last ffmpeg. */
-    over: Promise<void>;
     /** What its ffmpeg converted, with `keepConverted`; else null. */
     kept: KeptRelayRun | null;
 }
@@ -82,12 +77,6 @@ export function serveRelayElement(
         fail();
     };
     const way = runner.through?.(source, lost) ?? null;
-    session.way = way;
-    // Its connection first, as in the server's `endRun`.
-    const stop = () => {
-        way?.close();
-        child.kill();
-    };
     const args = buildAudioRelayArgs(
         way?.source ?? source,
         start,
@@ -102,7 +91,6 @@ export function serveRelayElement(
             ? runner.spawnProcess(binary, args, tracks.length)
             : runner.spawnProcess(binary, args);
     session.process = child;
-    session.over = processOver(child);
     session.subtitles?.readPipes(child, readFrom);
     const kept = runner.keepConverted
         ? new KeptRelayRun(
@@ -110,7 +98,7 @@ export function serveRelayElement(
               readFrom,
               sounds,
               MP4_HEADERS,
-              stop,
+              () => child.kill(),
               RELAY_KEPT_LIMITS,
               fromKeyframe ? start : null
           )
@@ -151,7 +139,7 @@ export function serveRelayElement(
         response.once('close', () => {
             // The element let go (a jump, a new film, the player closed).
             if (session.process === child) session.process = null;
-            stop();
+            child.kill();
         });
     // 3R-SAUT-BLOQUE-RELAIS-F4: a server that lets no connection in is
     // known in milliseconds; the element hears it at once, not 5.5 s on.
