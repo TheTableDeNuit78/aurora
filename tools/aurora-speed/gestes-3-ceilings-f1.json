@@ -544,8 +544,8 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 57,
-            "mesure_du": "l'exe e5d5e6ea6d du 28 déc. 2026, la série de 09:14 (20261228-0914-g4-a, deux passages de chaque façon, la souris posée avant le clic) : normal 19 (15–22), sans animations 37 (22–51)",
+            "reduitMax": 41,
+            "mesure_du": "l'exe d31c0e8e3e du 29 déc. 2026, dix lancements sans animations (mesure-1229-1233), en alternance avec celui du 28 déc. : 21 (16–24), la souris posée avant le clic",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
@@ -566,8 +566,8 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 81,
-            "mesure_du": "l'exe e5d5e6ea6d du 28 déc. 2026, la série de 09:14 (20261228-0914-g4-a, deux passages de chaque façon, la souris posée avant le clic) : normal 45 (38–51), sans animations 61 (58–64)",
+            "reduitMax": 57,
+            "mesure_du": "l'exe d31c0e8e3e du 29 déc. 2026, dix lancements sans animations (mesure-1229-1233), en alternance avec celui du 28 déc. : 37 (32–42), la souris posée avant le clic",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]
