@@ -138,7 +138,7 @@ async function newPhone(browser: Browser): Promise<Page> {
         })
     );
     // Rien vers Internet : ni TMDB ni affiches.
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     // Ce téléphone ne voit que le compte de l'essai (`GET /v1/sources`, sa
     // liste des comptes) : la base du serveur est commune aux e2e qui tournent
     // en même temps, et la bascule vaut pour chaque compte (celui

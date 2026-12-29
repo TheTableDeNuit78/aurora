@@ -9,13 +9,6 @@ export interface PlaybackPositionData {
     episodeNumber?: number;
     positionSeconds: number;
     durationSeconds?: number;
-    /**
-     * 5-FILM-SON-RETENU-APRES-FERMETURE: the sound the PC's relay read in the
-     * file (`ac3`…), for a film whose provider announces none: resumed
-     * another day, it goes to the relay before it loads. A position without
-     * one keeps the row's.
-     */
-    audioCodec?: string | null;
     playlistId?: string;
     updatedAt?: string;
     sessionId?: string;

@@ -60,17 +60,6 @@ export function readProviderRating(value: unknown): string | undefined {
         : text;
 }
 
-/**
- * The addresses of a `backdrop_path`: panels send a list, or one address alone
- * (whose first character would then be read as an address). Blanks and
- * stand-ins left out.
- */
-export function readProviderPictures(value: unknown): string[] {
-    return (Array.isArray(value) ? value : [value])
-        .map(readProviderText)
-        .filter((address) => address !== undefined);
-}
-
 const MPAA_VALUES = new Set(['G', 'PG', 'PG-13', 'R', 'NC-17']);
 
 export function providerCertifications(

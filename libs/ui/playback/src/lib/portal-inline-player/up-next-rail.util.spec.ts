@@ -4,7 +4,6 @@ import { buildUpNextRailItems } from './up-next-rail.util';
 import {
     resolveSeriesPlaybackEpisodeState,
     getSeriesEpisodeMetadata,
-    getSeriesPlaybackNavigation,
 } from './series-playback-navigation';
 
 interface TestEpisode {
@@ -70,60 +69,6 @@ describe('buildUpNextRailItems', () => {
                 episodeNumber: 189,
             })
         );
-    });
-    // Idea 27: « Quand une saison finit, la suivante s'enchaîne ».
-    it('goes on from a season to the next one that has episodes, and back, extras apart', () => {
-        const episodesBySeason = {
-            Bonus: [episode(91, 0, 1)],
-            '10': [episode(101, 10, 1)],
-            '3': [],
-            ...EPISODES_BY_SEASON,
-            '0': [episode(1, 0, 1), episode(2, 0, 2)],
-        };
-        const stateOf = (currentEpisodeId: number) =>
-            resolveSeriesPlaybackEpisodeState({
-                episodesBySeason,
-                currentEpisodeId,
-            });
-        const around = (currentEpisodeId: number) => {
-            const state = stateOf(currentEpisodeId);
-            return [state?.previous, state?.next].map((near) =>
-                near ? Number(near.id) : null
-            );
-        };
-
-        expect(around(12)).toEqual([11, 13]);
-        expect(around(13)).toEqual([12, 21]);
-        expect(around(21)).toEqual([13, 22]);
-        expect(around(22)).toEqual([21, 101]);
-        expect(around(101)).toEqual([22, null]);
-        expect(around(11)).toEqual([null, 12]);
-        expect(around(2)).toEqual([1, null]);
-        expect(around(91)).toEqual([null, null]);
-
-        // Season 2 ends and the next one there is the 10th: Next goes to it,
-        // the end of the episode does not.
-        const goesOn = (currentEpisodeId: number) => {
-            const navigation = getSeriesPlaybackNavigation(
-                stateOf(currentEpisodeId)
-            );
-            return [navigation?.canNext, navigation?.autoplayEnabled];
-        };
-        expect(goesOn(12)).toEqual([true, true]);
-        expect(goesOn(13)).toEqual([true, true]);
-        expect(goesOn(22)).toEqual([true, false]);
-        // Two seasons with names follow each other, as the provider lists them.
-        expect(
-            getSeriesPlaybackNavigation(
-                resolveSeriesPlaybackEpisodeState({
-                    episodesBySeason: {
-                        'Livre 1': [episode(31, 1, 1)],
-                        'Livre 2': [episode(32, 2, 1)],
-                    },
-                    currentEpisodeId: 31,
-                })
-            )
-        ).toEqual({ canPrevious: false, canNext: true, autoplayEnabled: true });
     });
     // S2-8 (Hugo, 28 Nov 2026 at 20:38: « quand je clique sur l'épisode 3,
     // l'épisode 1 et 2 est masqué […] J'aimerais bien qu'on garde l'épisode 1

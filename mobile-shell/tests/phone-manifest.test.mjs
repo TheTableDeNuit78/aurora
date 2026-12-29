@@ -71,18 +71,6 @@ test('asks for the network and its media buttons, and stays able to sleep', () =
     ]);
     // Media3's player brings it along.
     assert.deepEqual(names(true), ['WAKE_LOCK']);
-    // Nor what makes Play Protect block an app from outside the Play Store (check-apk.mjs, BLOCKED).
-    const manifests = files(ANDROID).filter((file) =>
-        /\/src\/\w+\/AndroidManifest\.xml$/.test(file)
-    );
-    assert.ok(manifests.length >= 3, manifests.join(', '));
-    for (const file of manifests) {
-        assert.doesNotMatch(
-            read(file),
-            /RECEIVE_SMS|READ_SMS|NOTIFICATION_?LISTENER|ACCESSIBILITY/i,
-            file
-        );
-    }
 });
 
 /** The one tag of this name: `<service … android:name=".ui.X" … >`. */
@@ -105,12 +93,7 @@ test('opens to other apps by its icon alone', () => {
     assert.match(service, /android:foregroundServiceType="mediaPlayback"/);
     const space = declared('activity-alias', '.ui.ManageSpace');
     assert.match(space, /android:targetActivity="\.ui\.MainActivity"/);
-    // In full: the build leaves this one as it is, and Android reads « .ui » under APP_ID.
-    assert.ok(
-        manifest.includes(
-            `android:manageSpaceActivity="${CODE}.ui.ManageSpace"`
-        )
-    );
+    assert.match(manifest, /android:manageSpaceActivity="\.ui\.ManageSpace"/);
 });
 
 test('stands upright, floats, and no change of the phone makes the page again', () => {
@@ -175,8 +158,8 @@ test('looks for a newer one on GitHub; the public trial key alone, elsewhere', (
         said('releaseAddress'),
         /^'https:\/\/github\.com\/\w+\/aurora\/releases\/latest\/download\/aurora\.json'$/
     );
-    // The computer that runs the simulated phone, through adb: no right to ask for.
-    assert.match(said('trialAddress'), /^'http:\/\/127\.0\.0\.1:43390\//);
+    // What a simulated phone calls the computer that runs it.
+    assert.match(said('trialAddress'), /^'http:\/\/10\.0\.2\.2:43390\//);
     assert.equal(
         said('trialKey'),
         "testKey || (keystorePath && file(keystorePath).canonicalFile == file('debug.keystore').canonicalFile)"
@@ -187,26 +170,6 @@ test('looks for a newer one on GitHub; the public trial key alone, elsewhere', (
     );
 });
 
-test('the trial app alone closes when its screen waits, from its first moment', () => {
-    const gradle = read(`${ANDROID}app/build.gradle`);
-    assert.match(gradle, /^ {8}buildConfig true$/m);
-    assert.deepEqual(
-        [...gradle.matchAll(/^ {12}buildConfigField (.+)$/gm)].map(
-            ([, field]) => field
-        ),
-        ["'boolean', 'TRIAL', 'true'", `'boolean', 'TRIAL', "\${trialKey}"`]
-    );
-    const created =
-        /void onCreate\(\) \{([\s\S]*?)\n {4}\}/.exec(
-            read(`${MAIN}java/fr/aurora/telephone/ShellApp.java`)
-        )?.[1] ?? '';
-    // Once a crash is written down, and before anything else is started.
-    assert.match(
-        created,
-        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+beside\./
-    );
-});
-
 test('one identifier, the same everywhere, and nothing says what the app is', () => {
     const gradle = read(`${ANDROID}app/build.gradle`);
     assert.ok(gradle.includes(`namespace '${CODE}'`));
@@ -214,10 +177,7 @@ test('one identifier, the same everywhere, and nothing says what the app is', ()
     assert.doesNotMatch(APP_ID, /iptv/i);
 
     const folder = `/java/${CODE.replaceAll('.', '/')}`;
-    // What the build writes by itself (BuildConfig) is not ours.
-    const sources = files(ANDROID).filter(
-        (file) => file.endsWith('.java') && !file.includes('/build/')
-    );
+    const sources = files(ANDROID).filter((file) => file.endsWith('.java'));
     assert.ok(sources.length > 30, `${sources.length} Java files`);
     for (const file of sources) {
         const source = readFileSync(file, 'utf8');
@@ -275,33 +235,14 @@ test('no account leaves by a backup, and Android asks before erasing', () => {
     );
 });
 
-test('built with the tools of Android 17, made for 16, one chip, without the code nothing calls', () => {
+test('made for Android 16, one chip, without the code nothing calls', () => {
     const gradle = read(`${ANDROID}app/build.gradle`);
-    assert.match(gradle, /^\s*compileSdk 37\s*$/m);
+    assert.match(gradle, /^\s*compileSdk 36\s*$/m);
     assert.match(gradle, /^\s*targetSdk 36\s*$/m);
     assert.match(gradle, /^\s*minSdk 34\s*$/m);
     assert.match(gradle, /^\s*abiFilters 'arm64-v8a'\s*$/m);
     assert.match(gradle, /^\s*minifyEnabled true\s*$/m);
     assert.match(gradle, /^\s*shrinkResources true\s*$/m);
-});
-
-test('the local network: the trial app alone may ask for it', () => {
-    assert.doesNotMatch(manifest, /ACCESS_LOCAL_NETWORK/);
-    const trial = read(`${ANDROID}app/src/trial/AndroidManifest.xml`);
-    assert.deepEqual(
-        [...trial.matchAll(/<uses-permission[^>]+"([^"]+)"/g)].map(
-            ([, name]) => name
-        ),
-        ['android.permission.ACCESS_LOCAL_NETWORK']
-    );
-    const gradle = read(`${ANDROID}app/build.gradle`);
-    assert.deepEqual(
-        gradle.match(/^.*src\/trial\/.*$/gm).map((line) => line.trim()),
-        [
-            "debug { manifest.srcFile 'src/trial/AndroidManifest.xml' }",
-            "if (trialKey) release { manifest.srcFile 'src/trial/AndroidManifest.xml' }",
-        ]
-    );
 });
 
 test('nothing of the TV is left: its width, its remote, its keys', () => {
@@ -324,24 +265,6 @@ test('nothing of the TV is left: its width, its remote, its keys', () => {
     }
 });
 
-test('a silent provider is said in the words the page knows', () => {
-    const page = read(
-        fileURLToPath(
-            new URL(
-                '../../libs/shared/interfaces/src/lib/host-connectivity.util.ts',
-                import.meta.url
-            )
-        )
-    );
-    const [, before, after] = /return `([^`$]+)\$\{endpoint\}([^`$]+)`/.exec(
-        page
-    );
-    const server = read(
-        `${ANDROID}backend/src/main/java/${CODE.replaceAll('.', '/')}/backend/WebBackend.java`
-    );
-    assert.ok(server.includes(`"${before}" + address + "${after}"`), after);
-});
-
 test('a page read again: no part still hears the film of the one before', () => {
     const main = read(`${MAIN}java/fr/aurora/telephone/ui/MainActivity.java`);
     const ready = main.match(/void onWebAppReady\(\) \{[\s\S]*?\n {4}\}/)[0];
@@ -358,17 +281,14 @@ test('MainActivity calls every part', () => {
     const activity = sources.find((source) =>
         source.includes('class MainActivity ')
     );
-    // What a part is given is not one of the parts called.
-    const list = /List<PhonePart> parts = ([\s\S]*?);/
-        .exec(activity)[1]
-        .replace(/\(this[^()]*\)/g, '()');
+    const list = /List<PhonePart> parts = ([\s\S]*?);/.exec(activity)[1];
     for (const part of parts) {
-        const field = new RegExp(`(\\w+) = new ${part}\\(this[,)]`).exec(
+        const field = new RegExp(`(\\w+) = new ${part}\\(this\\);`).exec(
             activity
         )?.[1];
         assert.match(
             list,
-            new RegExp(`new ${part}\\(\\)|\\b${field}\\b`),
+            new RegExp(`new ${part}\\(this\\)|\\b${field}\\b`),
             part
         );
     }

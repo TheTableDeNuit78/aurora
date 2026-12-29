@@ -20,26 +20,6 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsPortalConnectivityGuard).toBe(false);
     });
 
-    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
-    it('offers to wait during games on Windows only, with both bridge methods', () => {
-        const service = new RuntimeCapabilitiesService();
-        const bridge = {
-            platform: 'win32',
-            updateSettings: jest.fn(),
-            whenGameOver: jest.fn(),
-        };
-        testWindow.electron = bridge;
-        expect(service.supportsWaitDuringGames).toBe(true);
-        for (const without of [
-            { platform: 'linux' },
-            { updateSettings: undefined },
-            { whenGameOver: undefined },
-        ]) {
-            testWindow.electron = { ...bridge, ...without };
-            expect(service.supportsWaitDuringGames).toBe(false);
-        }
-    });
-
     // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19).
     it('has no parental lock worker filter capability any more', () => {
         const service = new RuntimeCapabilitiesService();
@@ -492,20 +472,11 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsProviderEpg).toBe(false);
     });
 
-    it('offers provider catch-up playback in the desktop app, and in the phone app that has a player of its own', () => {
+    it('offers provider catch-up playback only in the desktop app', () => {
         const service = new RuntimeCapabilitiesService();
-        const app = globalThis as { AuroraPhone?: unknown };
 
         testWindow.electron = undefined;
         expect(service.supportsProviderCatchUp).toBe(false);
-        try {
-            app.AuroraPhone = { tell: jest.fn() };
-            expect(service.supportsProviderCatchUp).toBe(false);
-            app.AuroraPhone = { tell: jest.fn(), player: true };
-            expect(service.supportsProviderCatchUp).toBe(true);
-        } finally {
-            delete app.AuroraPhone;
-        }
 
         testWindow.electron = {};
         expect(service.supportsProviderCatchUp).toBe(true);

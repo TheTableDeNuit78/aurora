@@ -2,7 +2,6 @@ import { effect, inject, Injectable, Injector, signal } from '@angular/core';
 import type { DownloadItem } from '@iptvnator/services';
 import type { DownloadOfflineDetail } from './download-offline-detail.viewmodel';
 import type { OfflineDetailItem } from './download-offline-detail.presentation';
-import type { DownloadFileActionType } from '../download-actions';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
 import { DownloadOfflineRouteNavigationService } from './download-offline-route-navigation.service';
 
@@ -96,7 +95,7 @@ export class DownloadOfflineFileCoordinatorService {
     }
 
     async runFileAction(
-        type: DownloadFileActionType,
+        type: 'play' | 'reveal',
         item: OfflineDetailItem,
         currentRoute: () => OfflineDetailRouteContext
     ): Promise<void> {

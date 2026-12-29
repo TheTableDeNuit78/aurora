@@ -29,7 +29,7 @@ const APP = 'aurora.app';
 const MAIN = `${APP}/fr.aurora.telephone.ui.MainActivity`;
 /** Where the trial app looks (build.gradle), and the same place seen from here. */
 const PORT = 43390;
-const ADDRESS = `http://127.0.0.1:${PORT}/`;
+const ADDRESS = `http://10.0.2.2:${PORT}/`;
 const KEPT = `/data/data/${APP}/files/page`;
 const PREFS = `/data/data/${APP}/shared_prefs/tvshell.xml`;
 const SCREEN = '/data/local/tmp/page-update.xml';
@@ -165,8 +165,6 @@ try {
     adb('root');
     await wait(1500);
     adb('wait-for-device');
-    // After « root », which forgets it.
-    adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
     adb('shell', 'am', 'force-stop', APP);
     adb('shell', 'rm', '-rf', KEPT);
     // Never offered yet. Written in place: the file stays the app's.
@@ -289,7 +287,7 @@ try {
         ...[`${(left + right) / 2}`, `${(top + bottom) / 2}`]
     );
     await until('The browser was not asked', () =>
-        /START u0 \{act=android\.intent\.action\.VIEW dat=http:\/\/127\.0\.0\.1/.test(
+        /START u0 \{act=android\.intent\.action\.VIEW dat=http:\/\/10\.0\.2\.2/.test(
             adb('logcat', '-d', '-s', 'ActivityTaskManager')
         )
     );
@@ -301,40 +299,9 @@ try {
     assert.ok(!shown(OFFER), 'Offered twice the same day.');
     assert.equal(await until('No page', open), 'newer');
     console.log('PASS it is offered once a day');
-
-    await until('« L’app » does not offer the version before', () =>
-        withPage((page) =>
-            page.evaluate(() => {
-                const settings = '/workspace/settings/phone-app';
-                if (location.pathname !== settings) {
-                    history.pushState(null, '', settings);
-                    dispatchEvent(new PopStateEvent('popstate'));
-                }
-                const button = document.querySelector(
-                    '[data-test-id="phone-page-before"]'
-                );
-                button?.click();
-                return !!button;
-            })
-        )
-    );
-    await until('It did not go back', () =>
-        log().includes(`back to page ${own}, the user asked`)
-    );
-    await until(
-        'The app’s own page did not open',
-        async () => (await open()) === 'app'
-    );
-    start('newer');
-    assert.equal(await until('No page', open), 'app');
-    await until('It did not look', () => asked.includes('/aurora.json'));
-    await wait(2000);
-    assert.deepEqual(asked, ['/aurora.json'], 'The one left came back.');
-    console.log('PASS the user goes back to the version before, for good');
 } finally {
     github.closeAllConnections();
     github.close();
-    adb('reverse', '--remove-all');
     adb('shell', 'am', 'force-stop', APP);
     // The next test finds the app's own page.
     adb('shell', 'rm', '-rf', KEPT);

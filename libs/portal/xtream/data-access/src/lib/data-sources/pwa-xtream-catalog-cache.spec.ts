@@ -1,37 +1,38 @@
+import { provideHttpClient } from '@angular/common/http';
 import {
     HttpTestingController,
+    provideHttpClientTesting,
     type TestRequest,
 } from '@angular/common/http/testing';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
+import {
+    PlaylistsService,
+    SettingsStore,
+    XTREAM_OPEN_CATALOGS,
+    type XtreamOpenCatalog,
+} from '@iptvnator/services';
 import {
     CONNECTION_KEY,
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
+import type { AuroraCatalog } from '@iptvnator/shared/interfaces';
+import { of } from 'rxjs';
 import {
-    type AuroraCatalog,
-    type Playlist,
-} from '@iptvnator/shared/interfaces';
+    XtreamApiService,
+    type XtreamCredentials,
+} from '../services/xtream-api.service';
 import {
     IndexedDbPwaCatalogStore,
     toPwaCatalogLists,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
-import {
-    ACCOUNT,
-    credentials,
-    fakeIndexedDb,
-    loadCatalogPage,
-    openCatalog,
-    settle,
-    throwingIndexedDb,
-    titles,
-    type CatalogApiMock,
-    type FakeIndexedDb,
-} from './pwa-catalog.spec-helpers';
 import { isPcCatalogRow } from './pc-catalog-rows';
-import { type PwaXtreamDataSource } from './pwa-xtream-data-source';
+import {
+    PWA_CATALOG_RELOAD_GATE,
+    PWA_CATALOG_STORE,
+    PwaXtreamDataSource,
+} from './pwa-xtream-data-source';
 
 /**
  * 3R-TEL-CATALOGUE, the phone's side: the catalog the PC sent is kept in
@@ -40,7 +41,13 @@ import { type PwaXtreamDataSource } from './pwa-xtream-data-source';
  */
 
 const API_URL = 'http://pc.test:4334/api';
+const ACCOUNT = 'server-account-1';
 const KEY = `${ACCOUNT}:movie`;
+const credentials: XtreamCredentials = {
+    serverUrl: 'http://provider.test',
+    username: 'synthetic-user',
+    password: 'synthetic-password',
+};
 const catalogUrl = (type: string, account = ACCOUNT) =>
     `${API_URL}/v1/aurora/catalog/${account}/${type}`;
 
@@ -81,6 +88,127 @@ function pcCatalog(
     };
 }
 
+interface FakeRequest {
+    result: unknown;
+    onsuccess: (() => void) | null;
+    onerror: (() => void) | null;
+}
+
+interface FakeOpenRequest extends FakeRequest {
+    onupgradeneeded: (() => void) | null;
+    onblocked: (() => void) | null;
+}
+
+interface FakeTransaction {
+    oncomplete: (() => void) | null;
+    onerror: (() => void) | null;
+    onabort: (() => void) | null;
+    objectStore(): FakeObjectStore;
+}
+
+interface FakeObjectStore {
+    get(key: string): FakeRequest;
+    put(value: unknown, key: string): void;
+    delete(key: string): void;
+}
+
+interface FakeIndexedDb {
+    readonly factory: IDBFactory;
+    readonly open: jest.Mock;
+    readonly records: Map<string, unknown>;
+}
+
+const later = (run: () => void) => setTimeout(run, 0);
+const copy = (value: unknown): unknown =>
+    value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+
+/**
+ * The little of IndexedDB the store uses, kept across « page loads » (each
+ * new data source): a write is staged and lands only when its transaction
+ * completes, as in a browser; `failWrites` aborts every write (no room).
+ */
+function fakeIndexedDb(
+    options: { readonly failWrites?: boolean } = {}
+): FakeIndexedDb {
+    const records = new Map<string, unknown>();
+    const stores = new Set<string>();
+    const database = {
+        objectStoreNames: { contains: (name: string) => stores.has(name) },
+        createObjectStore: (name: string) => stores.add(name),
+        close: () => undefined,
+        transaction: (name: string, mode: string): FakeTransaction => {
+            if (!stores.has(name)) throw new Error('NotFoundError');
+            const staged: (() => void)[] = [];
+            const objectStore: FakeObjectStore = {
+                get: (key) => {
+                    const request: FakeRequest = {
+                        result: undefined,
+                        onsuccess: null,
+                        onerror: null,
+                    };
+                    later(() => {
+                        request.result = copy(records.get(key));
+                        request.onsuccess?.();
+                    });
+                    return request;
+                },
+                put: (value, key) => {
+                    const kept = copy(value);
+                    staged.push(() => records.set(key, kept));
+                },
+                delete: (key) => {
+                    staged.push(() => records.delete(key));
+                },
+            };
+            const transaction: FakeTransaction = {
+                oncomplete: null,
+                onerror: null,
+                onabort: null,
+                objectStore: () => objectStore,
+            };
+            if (mode === 'readwrite') {
+                later(() => {
+                    if (options.failWrites) {
+                        transaction.onabort?.();
+                        return;
+                    }
+                    for (const apply of staged) apply();
+                    transaction.oncomplete?.();
+                });
+            }
+            return transaction;
+        },
+    };
+    const open = jest.fn((): FakeOpenRequest => {
+        const request: FakeOpenRequest = {
+            result: database,
+            onsuccess: null,
+            onerror: null,
+            onupgradeneeded: null,
+            onblocked: null,
+        };
+        later(() => {
+            if (!stores.has('catalogs')) request.onupgradeneeded?.();
+            request.onsuccess?.();
+        });
+        return request;
+    });
+    return { factory: { open } as unknown as IDBFactory, open, records };
+}
+
+/** An IndexedDB that refuses everything, as a locked-down browser does. */
+const throwingIndexedDb = {
+    open: () => {
+        throw new Error('SecurityError');
+    },
+} as unknown as IDBFactory;
+
+async function settle(): Promise<void> {
+    for (let turn = 0; turn < 25; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+}
+
 /** The one request to `url`, once the source made it. */
 async function nextRequest(
     http: HttpTestingController,
@@ -97,26 +225,65 @@ async function nextRequest(
     throw new Error(`No request to ${url}`);
 }
 
+interface OpenCatalogMock extends XtreamOpenCatalog {
+    readonly reloadCategories: jest.Mock;
+    readonly reloadCachedContent: jest.Mock;
+}
+
+function openCatalog(playlistId: string): OpenCatalogMock {
+    return {
+        playlistId: jest.fn(() => playlistId),
+        updatePlaylist: jest.fn(),
+        reloadCategories: jest.fn(() => Promise.resolve()),
+        reloadCachedContent: jest.fn(() => Promise.resolve()),
+    };
+}
+
 describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
-    let apiService: CatalogApiMock;
+    let apiService: { getStreams: jest.Mock; getCategories: jest.Mock };
     let dataSource: PwaXtreamDataSource;
     let http: HttpTestingController;
     let fake: FakeIndexedDb;
-    let account: Partial<Playlist> | undefined;
 
     function load(
         store: PwaCatalogStore,
         gate?: () => Promise<void>,
         frenchOnly?: WritableSignal<boolean>
     ): void {
-        ({ dataSource, http } = loadCatalogPage({
-            apiService,
-            account: () => account,
-            store,
-            gate,
-            frenchOnly,
-        }));
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                { provide: XtreamApiService, useValue: apiService },
+                {
+                    provide: PlaylistsService,
+                    useValue: {
+                        getPlaylistById: jest.fn(() => of(undefined)),
+                        transformPlaylistMeta: jest.fn(() => of(null)),
+                    },
+                },
+                { provide: PWA_CATALOG_STORE, useValue: store },
+                ...(gate
+                    ? [{ provide: PWA_CATALOG_RELOAD_GATE, useValue: gate }]
+                    : []),
+                ...(frenchOnly
+                    ? [
+                          {
+                              provide: SettingsStore,
+                              useValue: { showFrenchContentOnly: frenchOnly },
+                          },
+                      ]
+                    : []),
+            ],
+        });
+        dataSource = TestBed.inject(PwaXtreamDataSource);
+        http = TestBed.inject(HttpTestingController);
     }
+
+    // Any catalogue row: a live channel has no title (it reads undefined).
+    const titles = (items: readonly object[]) =>
+        items.map((item) => ('title' in item ? item.title : undefined));
 
     beforeEach(async () => {
         localStorage.clear();
@@ -129,7 +296,6 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
         );
         await prepareSourceConnection();
         apiService = { getStreams: jest.fn(), getCategories: jest.fn() };
-        account = undefined;
         fake = fakeIndexedDb();
         load(new IndexedDbPwaCatalogStore(() => fake.factory));
     });
@@ -695,16 +861,6 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
         expect(
             await dataSource.getContentByXtreamId(51, ACCOUNT, 'movie')
         ).toMatchObject({ title: 'NL - Heat', category_id: '2000000001' });
-        // 3.38: a favorite kept by the PC's server reads its poster here.
-        const everyLanguage = await dataSource.getContent(
-            ACCOUNT,
-            credentials,
-            'movie',
-            undefined,
-            undefined,
-            { everyLanguage: true }
-        );
-        expect(titles(everyLanguage)).toEqual(['FR - Heat', 'NL - Heat']);
         await dataSource.addFavorite({ id: 51, type: 'movie' }, ACCOUNT);
         expect(titles(await dataSource.getFavorites(ACCOUNT))).toEqual([
             'NL - Heat',

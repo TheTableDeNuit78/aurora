@@ -13,7 +13,6 @@ import {
     onFrenchContentOnlySettingChange,
 } from './french-content-only-setting';
 import { FrenchAudioListening } from './french-audio-listening.service';
-import { whenGameOver } from './game/game-mode';
 import { tmdbOriginalLanguage } from './tmdb-original-language';
 
 /** The app's French-sound listening (C142 a): its timers, worker, network and window. */
@@ -105,16 +104,12 @@ export function startFrenchAudioListening(): void {
                 window.webContents.send(HEARD_FRENCH_CHANGED_EVENT);
         },
         now: () => Date.now(),
-        sleep: async (ms) => {
-            await new Promise((resolve) => setTimeout(resolve, ms));
-            // Idea 148: between two titles, the end of his game.
-            await whenGameOver();
-        },
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     });
     listening = current;
     const run = () =>
-        void whenGameOver()
-            .then(() => current.run())
+        void current
+            .run()
             .catch((error) =>
                 console.error('[French audio] Listening pass failed:', error)
             );

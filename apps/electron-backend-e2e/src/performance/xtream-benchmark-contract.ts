@@ -341,8 +341,7 @@ const WORKER_REQUEST_INVENTORY: Readonly<
     // « Catégories (N) » total), still running at the terminal.
     [XTREAM_SCENARIO_ID.BACKGROUND_UI]: inventory(
         request('DB_GET_APP_STATE', 6),
-        request('DB_BEGIN_CATALOG_SYNC_APART', 3),
-        request('DB_END_CATALOG_SYNC_APART', 3),
+        request('DB_SYNC_XTREAM_CATALOG', 3),
         request('DB_UPDATE_PLAYLIST', 1),
         request('DB_GET_ALL_CATEGORIES', 5),
         request('DB_GET_ALL_GLOBAL_FAVORITES', 2),
@@ -388,17 +387,14 @@ function auroraImportReads(): readonly XtreamWorkerRequestInventoryEntry[] {
  * R5 (C216 a, Hugo, 29 Nov 2026): « Préparer » updates a fully imported
  * account in place — nothing deleted, nothing re-imported. Seen on the real
  * smoke of 30 Nov 2026 (s24): the main process syncs the three catalogue
- * types and stamps the playlist, the renderer reads its state six times, and
- * the account poster counts the catalogue again once the update lets it go
- * (workspace-sources.component.ts, countContent). Each type is now written in
- * a worker of its own, which the bench leaves out: the measured one only gets
- * the marks around it (5-ACTUALISER-CATALOGUE-A-PART-F3).
+ * types (DB_SYNC_XTREAM_CATALOG) and stamps the playlist, the renderer reads
+ * its state six times, and the account poster counts the catalogue again
+ * once the update lets it go (workspace-sources.component.ts, countContent).
  */
 function refreshRequests(): readonly XtreamWorkerRequestInventoryEntry[] {
     return inventory(
         request('DB_GET_APP_STATE', 6),
-        request('DB_BEGIN_CATALOG_SYNC_APART', 3),
-        request('DB_END_CATALOG_SYNC_APART', 3),
+        request('DB_SYNC_XTREAM_CATALOG', 3),
         request('DB_UPDATE_PLAYLIST', 1),
         request('DB_COUNT_CONTENT_BY_TYPE', 1)
     );

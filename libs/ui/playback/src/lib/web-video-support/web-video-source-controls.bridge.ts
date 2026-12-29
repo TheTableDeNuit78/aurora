@@ -2,8 +2,10 @@ import type {
     PlayerFilmSubtitlesState,
     PlayerTrack,
 } from '../player-controls/player-controls.model';
-import type { WebVideoControlsAdapter } from '../player-controls/web-video-controls.adapter';
-import type { WebVideoTimeline } from '../player-controls/web-video-timeline';
+import type {
+    WebVideoControlsAdapter,
+    WebVideoTimeline,
+} from '../player-controls/web-video-controls.adapter';
 import { pickExternalSubtitleFile } from './web-video-external-subtitles';
 import { WebVideoSubtitleStyle } from './web-video-subtitle-style';
 import {
@@ -50,8 +52,6 @@ export class WebVideoSourceControlsBridge {
     private attached = false;
     private destroyed = false;
 
-    private source: WebVideoControlsSource | null = null;
-
     constructor(config: WebVideoSourceControlsBridgeConfig) {
         this.config = config;
         this.tracks = new WebVideoSourceTracks({
@@ -77,7 +77,6 @@ export class WebVideoSourceControlsBridge {
         }
 
         this.subtitleStyle.attach(this.config.video);
-        this.passDialogueOnly();
         this.config.adapter.attach(this.config.video, {
             isLive: this.config.isLive,
             getDuration: () => this.readDuration(),
@@ -90,23 +89,12 @@ export class WebVideoSourceControlsBridge {
             setSubtitleDelay: (seconds) =>
                 this.tracks.setSubtitleDelay(seconds),
             canAdjustSubtitleDelay: () => this.tracks.canAdjustSubtitleDelay(),
-            getSubtitleFrameRate: () => this.tracks.getSubtitleFrameRate(),
-            setSubtitleFrameRate: (rate) =>
-                this.tracks.setSubtitleFrameRate(rate),
             getSubtitleStyle: () => this.subtitleStyle.current(),
-            setSubtitleStyle: (style) => {
-                this.subtitleStyle.set(style);
-                this.passDialogueOnly();
-            },
+            setSubtitleStyle: (style) => this.subtitleStyle.set(style),
             getQualityLevels: () => this.tracks.getQualityLevels(),
             setQualityLevel: (id) => this.tracks.setQualityLevel(id),
             isAutoQualityEnabled: () => this.tracks.isAutoQualityEnabled(),
-            getDecoding: () => this.tracks.getDecoding(),
             timeline: () => this.config.timeline?.() ?? null,
-            toPresent: () =>
-                this.source?.kind === 'phone'
-                    ? (this.source.session.toPresent?.() ?? null)
-                    : null,
             getFilmSubtitles: () => this.config.filmSubtitles?.state() ?? null,
             loadFilmSubtitles: () => this.config.filmSubtitles?.load(),
             getFilmSubtitleLines: () =>
@@ -126,7 +114,6 @@ export class WebVideoSourceControlsBridge {
             return;
         }
 
-        this.source = source;
         this.tracks.setSource(source);
         this.config.adapter.refresh();
     }
@@ -145,7 +132,6 @@ export class WebVideoSourceControlsBridge {
             return;
         }
 
-        this.source = null;
         this.tracks.clearSource();
         this.config.adapter.refresh();
     }
@@ -163,13 +149,6 @@ export class WebVideoSourceControlsBridge {
             this.attached = false;
         }
         this.destroyed = true;
-    }
-
-    /** Idea 18: the one part of the style that is not a `::cue` rule. */
-    private passDialogueOnly(): void {
-        this.tracks.setDialogueOnly(
-            this.subtitleStyle.current().dialogueOnly === true
-        );
     }
 
     private pickExternalSubtitle(): void {

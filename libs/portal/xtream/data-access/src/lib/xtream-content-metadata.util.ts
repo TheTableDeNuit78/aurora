@@ -69,25 +69,6 @@ export function xtreamDetailContentMetadata(
     );
 }
 
-/**
- * What a sheet says of its title: the facts above, and its name in the
- * provider's list. The catalogue drops a row's facts once that name changes
- * (`xtreamProviderPatch`), so a row under the same name is the same title,
- * whatever year or TMDB id its sheet gives since (DEFAUT-ETOILE-ANNEE).
- */
-export interface XtreamSheetIdentity extends ContentMetadataPatch {
-    listTitle?: string;
-}
-
-export function xtreamSheetIdentity(
-    info: XtreamDetailMetadataSource | null | undefined,
-    listTitle: string | null | undefined
-): XtreamSheetIdentity | undefined {
-    const facts = xtreamDetailContentMetadata(info);
-    if (!facts) return undefined;
-    return listTitle ? { ...facts, listTitle } : facts;
-}
-
 /** Manual metadata is presentation, never evidence that a provider reused an ID. */
 export function preserveXtreamProviderIdentity<
     T extends XtreamDetailMetadataSource,

@@ -19,33 +19,11 @@ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 const TELEPHONE = { width: 390, height: 844 };
 
-/**
- * La Bienvenue monte pendant 380 ms à chaque ouverture
- * (empty-state.component.scss) : une boîte lue avant la fin tombe à côté
- * (43,99998 px pour 44).
- */
-async function posee(page: Page) {
-    await page
-        .locator('app-empty-state')
-        .first()
-        .evaluate(async (racine) => {
-            const finies = racine
-                .getAnimations({ subtree: true })
-                .filter((a) =>
-                    Number.isFinite(
-                        Number(a.effect?.getComputedTiming().endTime)
-                    )
-                );
-            await Promise.all(finies.map((a) => a.finished.catch(() => null)));
-        });
-}
-
 async function bienvenue(page: Page, adresse = '/workspace/dashboard') {
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.goto(adresse);
     const bloc = page.getByTestId('welcome-account');
     await expect(bloc).toBeVisible({ timeout: 30_000 });
-    await posee(page);
     return bloc;
 }
 
@@ -160,9 +138,7 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
             const c = await boite(cadenas);
             expect(c.y + c.height).toBeLessThanOrEqual(barreDuBas.y + 1);
 
-            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone
-            // dans un navigateur ; l'app, elle, l'offre
-            // (aurora-telephone-reglages-section.e2e.ts).
+            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone.
             await expect(
                 page.getByTestId('welcome-restore-backup')
             ).toBeHidden();
@@ -193,8 +169,6 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
 
             const lien = page.getByTestId('welcome-stalker');
             await expect(lien).toBeVisible();
-            // Revenue des Réglages, elle s'est rouverte : elle remonte.
-            await posee(page);
             const xtream = await boite(page.getByTestId('welcome-kind-xtream'));
             const stalker = await boite(lien);
             expect(stalker.y).toBeGreaterThan(xtream.y + xtream.height - 1);

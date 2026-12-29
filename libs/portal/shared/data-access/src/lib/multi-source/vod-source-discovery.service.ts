@@ -1,7 +1,5 @@
-import { inject, Injectable, Injector } from '@angular/core';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { Injectable } from '@angular/core';
 import {
-    phoneApp,
     unambiguousCategoryLanguage,
     type VodSourceCandidate,
     type VodSourceCandidateRow,
@@ -13,9 +11,8 @@ import { parseTitleMetadata } from './vod-source-metadata.util';
 /**
  * Finds the same movie in the user's other playlists.
  *
- * On the PC by its database, in the phone app by the lists it keeps (4.34),
- * nowhere else; deliberately lazy: it runs when a detail page opens, not as a
- * background index. Discovery returns rows the `content` table can prove
+ * Electron-only, and deliberately lazy: it runs when a detail page opens, not
+ * as a background index. Discovery returns rows the `content` table can prove
  * — title, ids, poster — and NOTHING about container, codec or audio, because
  * those columns do not exist. Everything a row shows at this stage is either a
  * hard id or a guess parsed off the title and marked as one.
@@ -51,14 +48,8 @@ export interface VodSourceDiscoveryResult {
 @Injectable({ providedIn: 'root' })
 export class VodSourceDiscoveryService {
     private readonly logger = createLogger('VodSourceDiscovery');
-    /** Lazily, as `VodSourceResolverService` does and for its reason. */
-    private readonly injector = inject(Injector);
 
     get isAvailable(): boolean {
-        return this.hasDatabase || phoneApp() !== null;
-    }
-
-    private get hasDatabase(): boolean {
         return (
             typeof window !== 'undefined' &&
             typeof window.electron?.dbFindTitleSources === 'function'
@@ -78,17 +69,13 @@ export class VodSourceDiscoveryService {
         }
 
         try {
-            const rows = this.hasDatabase
-                ? await window.electron.dbFindTitleSources({
-                      title: request.title,
-                      year: request.year ?? null,
-                      excludePlaylistId: request.currentPlaylistId,
-                      keepContentId: request.keepContentId ?? null,
-                      currentContentId: request.currentContentId ?? null,
-                  })
-                : await this.injector
-                      .get(XTREAM_DATA_SOURCE, null, { optional: true })
-                      ?.findFilmSources?.(request);
+            const rows = await window.electron.dbFindTitleSources({
+                title: request.title,
+                year: request.year ?? null,
+                excludePlaylistId: request.currentPlaylistId,
+                keepContentId: request.keepContentId ?? null,
+                currentContentId: request.currentContentId ?? null,
+            });
 
             return {
                 sources: (rows ?? []).map(toCandidate),

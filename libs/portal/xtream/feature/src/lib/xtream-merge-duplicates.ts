@@ -1,9 +1,9 @@
 import { computed, Signal } from '@angular/core';
 import type { PortalCatalogMergeDuplicates } from '@iptvnator/portal/shared/util';
-import {
-    MERGE_DUPLICATES_STORAGE_PREFIX,
-    mergeDuplicatesSaved,
-} from '@iptvnator/portal/xtream/data-access';
+
+/** One key per screen: `…vod`, `…series` (the old `xh:merge:movies`). */
+export const MERGE_DUPLICATES_STORAGE_PREFIX =
+    'aurora-catalog-merge-duplicates-';
 
 type MergeScreen = 'vod' | 'series';
 
@@ -16,6 +16,17 @@ export interface XtreamMergeDuplicatesStore {
 
 const screenOf = (type: string): MergeScreen | null =>
     type === 'vod' || type === 'series' ? type : null;
+
+function readSaved(screen: MergeScreen): boolean {
+    try {
+        return (
+            localStorage.getItem(MERGE_DUPLICATES_STORAGE_PREFIX + screen) ===
+            '1'
+        );
+    } catch {
+        return false;
+    }
+}
 
 /**
  * The old toolbar's « Sans doublons » on Xtream's Films and Series (C61 2 B,
@@ -48,8 +59,8 @@ export function createXtreamMergeDuplicates(
             }
         },
         restore(): void {
-            store.setMergeDuplicates('vod', mergeDuplicatesSaved('vod'));
-            store.setMergeDuplicates('series', mergeDuplicatesSaved('series'));
+            store.setMergeDuplicates('vod', readSaved('vod'));
+            store.setMergeDuplicates('series', readSaved('series'));
         },
     };
 }

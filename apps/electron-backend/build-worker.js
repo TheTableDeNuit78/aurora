@@ -154,20 +154,9 @@ async function buildWorker() {
                             __dirname,
                             '../../libs/shared/interfaces/src/lib/xtream-category-language-exceptions.ts'
                         ),
-                    // How a typed term finds a title (content-search.util.ts).
-                    '@iptvnator/shared/interfaces/title-search': path.join(
-                        __dirname,
-                        '../../libs/shared/interfaces/src/lib/title-search.util.ts'
-                    ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'
-                    ),
-                    // The backup's places, read in the titles heard worker
-                    // (backup-restore-children.ts).
-                    '@iptvnator/shared/firebase-backup': path.join(
-                        __dirname,
-                        '../../libs/shared/firebase-backup/src/index.ts'
                     ),
                     '@iptvnator/shared/m3u-utils': path.join(
                         __dirname,

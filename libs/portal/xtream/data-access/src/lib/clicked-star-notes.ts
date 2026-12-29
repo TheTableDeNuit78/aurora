@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { USER_DATA_STORAGE } from '@iptvnator/services';
-import type { XtreamSheetIdentity } from './xtream-content-metadata.util';
+import type { ContentMetadataPatch } from '@iptvnator/shared/interfaces';
 
 const KEY = 'xtream-clicked-stars';
 /** Not written after a week of starts: its title or its account is gone. */
@@ -13,7 +13,7 @@ export interface ClickedStar {
     readonly xtreamId: number;
     readonly starred: boolean;
     readonly backdropUrl?: string;
-    readonly identity?: XtreamSheetIdentity;
+    readonly identity?: ContentMetadataPatch;
 }
 
 export type ClickedStarNote = ClickedStar & { readonly at: number };

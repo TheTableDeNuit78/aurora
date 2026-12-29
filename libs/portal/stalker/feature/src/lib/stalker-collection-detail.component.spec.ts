@@ -76,9 +76,7 @@ class StubStalkerInlineDetailComponent {
         item: VodDetailsItem;
         watched: boolean;
     }>();
-    readonly hearInlineTime = input<
-        ((event: { currentTime: number; duration: number }) => void) | null
-    >(null);
+    readonly inlineTimeUpdated = output<unknown>();
     readonly inlinePlaybackClosed = output<void>();
     readonly streamUrlCopied = output<void>();
     readonly inlineExternalFallbackRequested = output<unknown>();
@@ -560,9 +558,6 @@ describe('StalkerCollectionDetailComponent', () => {
                 sourceId: 'stalker-1',
                 contentId: '1701',
             })
-        );
-        expect(detail.hearInlineTime()).toBe(
-            fixture.componentInstance.handleInlineTimeUpdate
         );
     });
 

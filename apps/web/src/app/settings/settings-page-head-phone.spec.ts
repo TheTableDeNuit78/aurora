@@ -207,8 +207,7 @@ describe('SettingsPageHeadComponent on a phone held upright', () => {
     // without scrolling the page to it (jsdom never scrolls: the option is
     // read off the call); a phone's waits for a touch, its keyboard closed
     // (reglages.html:67-70).
-    // Its hint was cut there, and more in the phone's larger letters (3.36).
-    it('leaves the summary’s field to a touch on a phone, its hint shorter, and focuses it on the PC', () => {
+    it('leaves the summary’s field to a touch on a phone, and focuses it on the PC', () => {
         const focus = jest.spyOn(HTMLInputElement.prototype, 'focus');
         isOverview.set(true);
         let host = render();
@@ -220,9 +219,6 @@ describe('SettingsPageHeadComponent on a phone held upright', () => {
         expect(field()).not.toBeNull();
         expect(document.activeElement).not.toBe(field());
         expect(focus).not.toHaveBeenCalled();
-        expect(field()?.placeholder).toBe(
-            'SETTINGS.OVERVIEW_SEARCH_PLACEHOLDER_PHONE'
-        );
 
         fixture.nativeElement.remove();
         TestBed.resetTestingModule();
@@ -233,9 +229,6 @@ describe('SettingsPageHeadComponent on a phone held upright', () => {
         expect(document.activeElement).toBe(field());
         expect(focus).toHaveBeenCalledTimes(1);
         expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-        expect(field()?.placeholder).toBe(
-            'SETTINGS.OVERVIEW_SEARCH_PLACEHOLDER'
-        );
     });
 
     it('follows the phone when it turns', () => {

@@ -2,14 +2,11 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    inject,
     input,
     output,
+    signal,
 } from '@angular/core';
-import { FailedUntilBack } from '@iptvnator/services';
 import { titleDisplay } from '@iptvnator/shared/interfaces';
-import { TranslatePipe } from '@ngx-translate/core';
-import { PosterTwins } from '../content-hero/poster-twins.service';
 import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
 import { DetailRailComponent } from './detail-rail.component';
 
@@ -21,11 +18,6 @@ export interface SimilarRailItem {
     readonly year: number | null;
     /** Tooltip detail such as the playlist a cross-portal match lives in. */
     readonly tooltip?: string | null;
-    /**
-     * A film he has no file of (« Mes fichiers »): one of his accounts has
-     * it, none does, or nobody knows yet. Only an offered one opens.
-     */
-    readonly elsewhere?: 'absent' | 'offered' | 'unknown';
 }
 
 /**
@@ -37,16 +29,14 @@ export interface SimilarRailItem {
  * « 1990 » and a framed « FR » (seen in the exe on 23 Nov 2026: the whole
  * name, then « 1990 » again).
  */
-interface SimilarRailCard<T> {
-    readonly item: T;
+interface SimilarRailCard {
+    readonly item: SimilarRailItem;
     /** Without its language tag, quality tags, closing year or country. */
     readonly name: string;
     /** The year the catalog's name closes on (the film it opens), else TMDB's. */
     readonly year: number | null;
     /** The language framed on the poster (« FR », « Québec »), or null. */
     readonly language: string | null;
-    /** Nothing to open. */
-    readonly out: boolean;
 }
 
 /**
@@ -56,33 +46,31 @@ interface SimilarRailCard<T> {
  */
 @Component({
     selector: 'app-similar-rail',
-    imports: [DetailRailComponent, SheetPrefetchDirective, TranslatePipe],
+    imports: [DetailRailComponent, SheetPrefetchDirective],
     templateUrl: './similar-rail.component.html',
     styleUrl: './similar-rail.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SimilarRailComponent<T extends SimilarRailItem = SimilarRailItem> {
-    private readonly twins = inject(PosterTwins);
-
+export class SimilarRailComponent {
     readonly title = input.required<string>();
-    readonly items = input.required<readonly T[]>();
+    readonly items = input.required<readonly SimilarRailItem[]>();
     /** The row's end-to-end hook: « Similaires » keeps its own, a saga has its. */
     readonly testId = input('tmdb-similar');
 
-    readonly selected = output<T>();
+    readonly selected = output<SimilarRailItem>();
     /**
      * C145 d2: the poster the pointer or the keyboard frame rests on for
      * 0.15 s (`urgent` once its main button is down): the host can fetch its
      * sheet before the click.
      */
     readonly itemPrefetch = output<{
-        item: T;
+        item: SimilarRailItem;
         urgent: boolean;
     }>();
 
-    private readonly failedPosters = new FailedUntilBack();
+    readonly failedPosters = signal<Record<string, true>>({});
 
-    readonly cards = computed<readonly SimilarRailCard<T>[]>(() =>
+    readonly cards = computed<readonly SimilarRailCard[]>(() =>
         this.items().map((item) => {
             const shown = titleDisplay(item.title);
             return {
@@ -90,25 +78,16 @@ export class SimilarRailComponent<T extends SimilarRailItem = SimilarRailItem> {
                 name: shown.name || item.title,
                 year: shown.year ?? item.year,
                 language: shown.language,
-                out: !!item.elsewhere && item.elsewhere !== 'offered',
             };
         })
     );
 
-    /**
-     * Asked as the grids' cards and the sheet it opens ask theirs
-     * (5-AFFICHES-TAILLE-RANGEES-FICHE-F8): lighter, and loaded once for all.
-     */
     posterFor(item: SimilarRailItem): string | null {
-        const failed = this.failedPosters.now();
-        return (
-            this.twins
-                .cardAddresses(item.posterUrl)
-                .find((url) => !failed.has(url)) ?? null
-        );
+        const url = item.posterUrl;
+        return url && !this.failedPosters()[url] ? url : null;
     }
 
     markFailed(url: string): void {
-        this.failedPosters.add(url);
+        this.failedPosters.update((failed) => ({ ...failed, [url]: true }));
     }
 }

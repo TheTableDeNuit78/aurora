@@ -26,8 +26,6 @@ function fixture() {
             'utf8'
         )
     );
-    // What the app adds when it opens such a base (connection.ts).
-    sqlite.exec('ALTER TABLE playback_positions ADD COLUMN audio_codec TEXT');
     sqlite.exec(`INSERT INTO playlists (id, name, type) VALUES ('synthetic-source', 'Synthetic source', 'stalker');
         INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds) VALUES ('synthetic-source', 42, 'vod', 45);
         INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, series_xtream_id, season_number, episode_number, position_seconds, duration_seconds)
@@ -165,9 +163,6 @@ describe('nullable positions from historical SQLite', () => {
                 .playlists[0] as StalkerPlaylistBackupEntry;
             expect(
                 exported.userState.playbackPositions?.[0].durationSeconds
-            ).toBeUndefined();
-            expect(
-                exported.userState.playbackPositions?.[0].audioCodec
             ).toBeUndefined();
             expect(
                 exported.userState.playbackPositions?.[2].durationSeconds

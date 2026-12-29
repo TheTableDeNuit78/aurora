@@ -53,12 +53,4 @@ module.exports = {
     corePlugins: {
         preflight: false,
     },
-    // 5-TAILWIND-VARIABLES-SUR-CHAQUE-ELEMENT-F6: without it, `@tailwind base`
-    // sets its 51 variables on `*, ::before, ::after`: every element of the app
-    // had three styles worked out instead of one, for a handful of utilities.
-    // They now go to the classes that read them. Guarded by
-    // live-twin-channels.tailwind.spec.ts.
-    experimental: {
-        optimizeUniversalDefaults: true,
-    },
 };

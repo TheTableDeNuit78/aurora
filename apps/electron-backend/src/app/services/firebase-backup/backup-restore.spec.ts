@@ -170,7 +170,7 @@ async function send(): Promise<void> {
         deviceId: 'pc-1',
         readMarks: outbox.readMarks,
         readItem: outbox.readItem,
-        clearMarks: (marks) => marks.forEach(outbox.clearMark),
+        clearMark: outbox.clearMark,
     });
     expect(result.error).toBeNull();
     expect(outbox.marks.size).toBe(0);

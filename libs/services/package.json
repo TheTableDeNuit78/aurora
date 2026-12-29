@@ -1,8 +1,0 @@
-{
-    "name": "@iptvnator/services",
-    "version": "0.0.1",
-    "private": true,
-    "sideEffects": [
-        "./src/lib/content-language-changes.ts"
-    ]
-}

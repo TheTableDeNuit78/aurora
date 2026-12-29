@@ -136,19 +136,12 @@ describe('WebVideoSourceTracks external subtitle integration', () => {
         video.dispatchEvent(new Event('loadstart'));
         expect(times()).toEqual([[0.5, 2.5]]);
 
-        // Its metadata said a keyframe before that second: the lines follow.
-        start = 0.25;
-        video.dispatchEvent(new Event('loadeddata'));
-        expect(times()).toEqual([[0.75, 2.75]]);
-
         relayed.destroy();
-        for (const event of ['loadstart', 'loadeddata']) {
-            const listener = listening.mock.calls.find(
-                ([type]) => type === event
-            )?.[1];
-            expect(listener).toBeDefined();
-            expect(leaving).toHaveBeenCalledWith(event, listener);
-        }
+        const listener = listening.mock.calls.find(
+            ([type]) => type === 'loadstart'
+        )?.[1];
+        expect(listener).toBeDefined();
+        expect(leaving).toHaveBeenCalledWith('loadstart', listener);
     });
 
     it('listens to no loadstart when no relay can move the clock', () => {

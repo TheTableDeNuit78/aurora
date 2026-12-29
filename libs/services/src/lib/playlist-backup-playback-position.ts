@@ -56,6 +56,5 @@ export function normalizeBackupPosition(
         seasonNumber: position.seasonNumber ?? undefined,
         episodeNumber: position.episodeNumber ?? undefined,
         durationSeconds: position.durationSeconds ?? undefined,
-        audioCodec: position.audioCodec ?? undefined,
     };
 }

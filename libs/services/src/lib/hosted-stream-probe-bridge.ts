@@ -1,6 +1,5 @@
 import {
     HOSTED_STREAM_PROBE_PATH,
-    phoneApp,
     type HostedStreamProbeResponse,
     type StreamProbeHeaders,
     type StreamProbeOptions,
@@ -12,7 +11,7 @@ import {
 } from './source-sync/source-authorization';
 import { sourceConnection } from './source-sync/source-connection';
 
-/** The PC's `window.electron.probeStreamUrl`, as the phone asks for it: never cut. */
+/** The PC's `window.electron.probeStreamUrl`, asked from the phone: never cut. */
 export interface HostedStreamProbeBridge {
     probeStreamUrl(
         url: string,
@@ -43,11 +42,6 @@ const NOTHING_HEARD: HostedStreamProbeResponse = { status: 0 };
  * The stream's address carries the provider's credentials: it goes only to
  * the server this device verified (`assertSourceRequestAllowed`), as the
  * sound relay's (`hostedAudioRelayBridge`).
- *
- * 4.29 (Hugo, 23 Dec 2026 at 03:22: « Je ne veux plus du tout que
- * l'application mobile passe par le PC »): the phone app asks the provider
- * itself (`StreamProbe.java`), linked to a PC or not. Its little server
- * answers its own page alone: no code to give.
  */
 export function hostedStreamProbeBridge(): HostedStreamProbeBridge | null {
     if (
@@ -55,14 +49,6 @@ export function hostedStreamProbeBridge(): HostedStreamProbeBridge | null {
         (window as { electron?: unknown }).electron
     )
         return null;
-    if (phoneApp()) {
-        const { BACKEND_URL } =
-            (window as { __IPTVNATOR_CONFIG__?: { BACKEND_URL?: string } })
-                .__IPTVNATOR_CONFIG__ ?? {};
-        return BACKEND_URL
-            ? bridgeTo(`${BACKEND_URL}${HOSTED_STREAM_PROBE_PATH}`, () => ({}))
-            : null;
-    }
     const connection = sourceConnection();
     if (
         !connection ||
@@ -71,30 +57,19 @@ export function hostedStreamProbeBridge(): HostedStreamProbeBridge | null {
     )
         return null;
     const endpoint = `${connection.apiUrl}${HOSTED_STREAM_PROBE_PATH}`;
-    return bridgeTo(endpoint, () => {
-        assertSourceRequestAllowed(endpoint);
-        return {
-            ...sourceAuthorization(endpoint),
-            'X-IPTVnator-Instance-Id': connection.instanceId,
-        };
-    });
-}
 
-/** Asks `endpoint`, with the `headers` it wants: read at each probe. */
-function bridgeTo(
-    endpoint: string,
-    headersNow: () => Record<string, string>
-): HostedStreamProbeBridge {
     return {
         async probeStreamUrl(url, method, headers, options) {
             try {
+                assertSourceRequestAllowed(endpoint);
                 const response = await fetch(endpoint, {
                     method: 'POST',
                     redirect: 'error',
                     signal: AbortSignal.timeout(HOSTED_STREAM_PROBE_TIMEOUT_MS),
                     headers: {
-                        ...headersNow(),
+                        ...sourceAuthorization(endpoint),
                         'Content-Type': 'application/json',
+                        'X-IPTVnator-Instance-Id': connection.instanceId,
                     },
                     body: probeBody(url, method, headers, options),
                 });

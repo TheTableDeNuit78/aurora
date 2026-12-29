@@ -5,7 +5,6 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
-    LaunchedElectronApp,
     openSettings,
     openSettingsSection,
     saveSettings,
@@ -64,66 +63,6 @@ async function requestFailure(page: Page, origin: string, stalker = false) {
     );
 }
 
-/**
- * « Copier le rapport » (IDEE-199), after this test's own failures: the PC's,
- * the page's and a thread's are told, nothing personal is. The machine's
- * clipboard is never touched: the main process writes in a stand-in.
- */
-async function expectErrorReport(
-    { electronApp, mainWindow }: LaunchedElectronApp,
-    origin: string
-): Promise<void> {
-    await electronApp.evaluate(({ clipboard }) => {
-        let kept = '';
-        clipboard.writeText = (text: string) => {
-            kept = text;
-        };
-        clipboard.readText = () => kept;
-        const { Worker } = process.getBuiltinModule('worker_threads');
-        new Worker("console.error('Guide thread failed')", { eval: true });
-    });
-    await mainWindow.evaluate((address) => {
-        console.error(
-            `Page failed ${address}/movie/lui77/sesame/1.mkv`,
-            { status: 502, title: 'Les Évadés' },
-            new TypeError('e.sub is not a function')
-        );
-    }, origin);
-
-    const row = mainWindow.locator('[data-setting-id="error-report"]');
-    let report = '';
-    await expect(async () => {
-        await row.getByTestId('error-report-copy').click();
-        await expect(row.getByTestId('error-report-said')).toHaveText(
-            'Report copied: paste it in the conversation (Ctrl+V).'
-        );
-        report = await electronApp.evaluate(({ clipboard }) =>
-            clipboard.readText()
-        );
-        // Each comes from its own process, in its own time.
-        for (const said of [
-            '[XTREAM_REQUEST] Failed',
-            'Page failed [adresse .mkv] {status: 502, title: [texte]} TypeError: e.sub is not a function',
-            'tâche de fond, erreur : Guide thread failed',
-        ])
-            expect(report).toContain(said);
-    }).toPass({ timeout: 20_000 });
-
-    expect(report).toMatch(/^Rapport d’erreurs d’Aurora, .+\nAurora \d/);
-    // The restart of this test was a close, not a stop in full run.
-    expect(report).toContain('Aurora se ferme');
-    expect(report).not.toContain('La fois d’avant');
-    for (const personal of [
-        new URL(origin).host,
-        'lui77',
-        'sesame',
-        'Les Évadés',
-        '00:1A:79',
-    ])
-        expect(report).not.toContain(personal);
-    await row.screenshot({ path: test.info().outputPath('error-report.png') });
-}
-
 test('@settings @electron saves the portal cooldown preference and applies it without restart', async ({
     dataDir,
 }) => {
@@ -138,28 +77,6 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
             .getByTestId('portal-connectivity-toggle')
             .getByRole('switch');
         await expect(checkbox).toBeChecked();
-        // Idea 148: only Windows says that he plays; on unless he says no.
-        const games = () => app.mainWindow.getByTestId('games-setting');
-        const onWindows = process.platform === 'win32';
-        await expect(games()).toHaveCount(onWindows ? 1 : 0);
-        if (onWindows) {
-            await expect(games().getByRole('switch')).toBeChecked();
-            await games().scrollIntoViewIfNeeded();
-            await app.mainWindow.screenshot({
-                path: test.info().outputPath('pendant-un-jeu-apres.png'),
-            });
-            // The page as it was: the same one, without its card.
-            await games().evaluate((card) => {
-                card.style.display = 'none';
-            });
-            await app.mainWindow.screenshot({
-                path: test.info().outputPath('pendant-un-jeu-avant.png'),
-            });
-            await games().evaluate((card) => {
-                card.style.removeProperty('display');
-            });
-            await setSwitch(games().getByRole('switch'), false);
-        }
         await requestFailure(app.mainWindow, origin);
         await requestFailure(app.mainWindow, origin);
         expect(await requestFailure(app.mainWindow, origin, true)).toContain(
@@ -206,8 +123,6 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
             .getByTestId('portal-connectivity-toggle')
             .getByRole('switch');
         await expect(checkbox).not.toBeChecked();
-        if (onWindows)
-            await expect(games().getByRole('switch')).not.toBeChecked();
         await setSwitch(checkbox, true);
         await saveSettings(app.mainWindow);
         expect(await requestFailure(app.mainWindow, origin)).toContain(
@@ -237,7 +152,6 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
         expect(await requestFailure(app.mainWindow, origin)).toContain(
             pausedMessage
         );
-        await expectErrorReport(app, origin);
     } finally {
         await closeElectronApp(app);
     }

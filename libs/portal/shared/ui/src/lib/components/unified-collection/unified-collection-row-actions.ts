@@ -27,7 +27,7 @@ export function createCollectionNotSaved(): (key?: string) => void {
 /**
  * What one row of a unified collection does: leave it, toggle its heart,
  * move. A write the database refuses is said, and the screen keeps what is
- * stored: the row and the order come back. Must run in an injection
+ * stored: the row stays, the order comes back. Must run in an injection
  * context.
  */
 export function createCollectionRowActions(options: {

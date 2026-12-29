@@ -16,8 +16,6 @@ import {
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import { ClickedStarNotes } from './clicked-star-notes';
 import { XTREAM_DATA_SOURCE } from './data-sources/xtream-data-source.interface';
-import { XtreamSeenFavorites } from './seen-favorites';
-import type { XtreamSheetIdentity } from './xtream-content-metadata.util';
 
 const favoriteTargetKey = (
     playlistId: string,
@@ -60,8 +58,7 @@ export const withFavorites = function () {
                 // would put Material's snack-bar and button on the initial path.
                 snackBar = inject(LazySnackBar),
                 translate = inject(TranslateService),
-                notes = inject(ClickedStarNotes),
-                seen = inject(XtreamSeenFavorites)
+                notes = inject(ClickedStarNotes)
             ) => {
                 const sqlite = () => runtime.supportsXtreamSqliteDataSource;
                 let request = 0;
@@ -112,23 +109,14 @@ export const withFavorites = function () {
                     id: number,
                     playlist: string,
                     type: 'live' | 'movie' | 'series',
-                    identity?: XtreamSheetIdentity
+                    identity?: ContentMetadataPatch
                 ) => {
-                    const { listTitle, ...facts } = identity ?? {};
-                    const row = [id, playlist, type] as const;
-                    const exact = sqlite() && identity ? [facts] : [];
-                    let content = await dataSource.getContentByXtreamId(
-                        ...row,
-                        ...exact
+                    const content = await dataSource.getContentByXtreamId(
+                        id,
+                        playlist,
+                        type,
+                        ...(sqlite() && identity ? [identity] : [])
                     );
-                    if (!content && exact.length > 0 && listTitle) {
-                        // Another year or TMDB id than the row kept, under the
-                        // same name in the list: the same title.
-                        const kept = await dataSource.getContentByXtreamId(
-                            ...row
-                        );
-                        if (kept?.title === listTitle) content = kept;
-                    }
                     const contentId = content?.id ?? (sqlite() ? null : id);
                     return contentId == null
                         ? null
@@ -192,7 +180,7 @@ export const withFavorites = function () {
                         playlistId: string,
                         contentType: 'live' | 'movie' | 'series',
                         backdropUrl?: string,
-                        identity?: XtreamSheetIdentity,
+                        identity?: ContentMetadataPatch,
                         starred?: boolean
                     ) {
                         refresh = () =>
@@ -252,13 +240,6 @@ export const withFavorites = function () {
                                       backdropUrl,
                                       identity,
                                   });
-                        // The grid under a sheet has it at its first image.
-                        const turned = seen.turn(
-                            playlistId,
-                            contentType,
-                            String(normalizedXtreamId),
-                            shown
-                        );
                         /** What the base holds after this click; null: unread. */
                         let saved: boolean | null = null;
 
@@ -342,7 +323,6 @@ export const withFavorites = function () {
                             throw error;
                         } finally {
                             over?.();
-                            turned(saved);
                             if (saved !== null) click.saved = saved;
                             // The last click on a title shows what the base
                             // holds; an earlier one would undo its star.
@@ -375,7 +355,7 @@ export const withFavorites = function () {
                         xtreamId: number | string,
                         playlistId: string,
                         contentType: 'live' | 'movie' | 'series',
-                        identity?: XtreamSheetIdentity
+                        identity?: ContentMetadataPatch
                     ) {
                         refresh = () =>
                             methods.checkFavoriteStatus(
@@ -414,22 +394,6 @@ export const withFavorites = function () {
                             known = targetKey;
                             patchState(store, { isFavorite: shown });
                             return;
-                        }
-                        // Another title than the star's: never the star of
-                        // the sheet before until the base answers, but the
-                        // one the pages have read, or none. A click under
-                        // way keeps its own.
-                        if (
-                            !clicks.has(item) &&
-                            !isSameTitle(known, targetKey)
-                        ) {
-                            const kept = seen.of(playlistId, contentType)?.ids;
-                            known = kept ? targetKey : '';
-                            patchState(store, {
-                                isFavorite:
-                                    kept?.has(String(normalizedXtreamId)) ??
-                                    false,
-                            });
                         }
 
                         const target = await resolveTarget(

@@ -16,13 +16,10 @@ export type FirebaseCardBridge = Required<
         | 'firebaseBackupSendNow'
     >
 > &
-    // Optional: an older main has no « Changer le mot de passe » nor « Mot
-    // de passe oublié ? ».
+    // Optional: an older main has no « Changer le mot de passe ».
     Pick<
         ElectronBridgeApi,
-        | 'onFirebaseBackupStatus'
-        | 'firebaseBackupChangePassword'
-        | 'firebaseBackupForgotPassword'
+        'onFirebaseBackupStatus' | 'firebaseBackupChangePassword'
     > & {
         // 3R-FIREBASE-ANNULER-ENVOI-F5: « Annuler » during the send; an
         // older main has none (the button then never shows).

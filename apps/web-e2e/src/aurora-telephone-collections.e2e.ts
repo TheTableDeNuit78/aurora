@@ -94,7 +94,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -193,9 +193,6 @@ test.describe('@telephone Historique et Favoris, téléphone tenu debout', () =>
                 )
             ).toBe(6);
             expect(Math.round(etoile.y - affiche.y)).toBe(6);
-            await page.screenshot({
-                path: test.info().outputPath('tel-favoris-etoile.png'),
-            });
         });
     });
 });

@@ -57,34 +57,6 @@ describe('owned web-player activity', () => {
             expect.objectContaining({ positionSeconds: 2 })
         );
     });
-    // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: neither the place nor « seen ».
-    it('shares nothing of a refusal clip sent in the title’s place, its end included', () => {
-        jest.spyOn(Date, 'now').mockReturnValue(10000);
-        const { events, activity } = harness();
-        const media = { ...playback('refused'), knownDurationSeconds: 2601 };
-        activity.begin(media);
-        activity.record(media, { currentTime: 2400, duration: 2601 });
-        activity.record(media, { currentTime: 2404, duration: 2601 });
-
-        // Started again after a cut: the player still hears the clip.
-        expect(activity.record(media, { currentTime: 1, duration: 20 })).toBe(
-            true
-        );
-        activity.record(media, {
-            currentTime: 20,
-            duration: 20,
-            playing: false,
-        });
-        activity.finish();
-
-        expect(events.checkpoint).toHaveBeenCalledTimes(2);
-        expect(events.checkpoint).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                positionSeconds: 2404,
-                durationSeconds: 2601,
-            })
-        );
-    });
     it('flushes the last short-video position even between periodic checkpoints', () => {
         jest.spyOn(Date, 'now').mockReturnValue(10000);
         const { events, activity } = harness();
@@ -95,7 +67,6 @@ describe('owned web-player activity', () => {
             currentTime: 5.8,
             duration: 6,
             playing: true,
-            audioCodec: 'ac3',
         });
         expect(events.checkpoint).toHaveBeenCalledTimes(1);
         activity.flush();
@@ -104,7 +75,6 @@ describe('owned web-player activity', () => {
                 activitySessionId: 'a',
                 positionSeconds: 5.8,
                 durationSeconds: 6,
-                audioCodec: 'ac3',
             })
         );
         activity.flush();

@@ -89,12 +89,16 @@ function programSelect(rows: unknown[], whereCalls: unknown[]) {
     }));
 }
 
-/** `db.all(query)` answering `rows`. */
-function coverageRead(rows: unknown[], queries: unknown[]) {
-    return jest.fn((query: unknown) => {
-        queries.push(query);
-        return rows;
-    });
+/** `db.selectDistinct(cols).from().where()` resolving to `rows`. */
+function coverageSelect(rows: unknown[], whereCalls: unknown[]) {
+    return jest.fn(() => ({
+        from: jest.fn(() => ({
+            where: jest.fn((condition: unknown) => {
+                whereCalls.push(condition);
+                return Promise.resolve(rows);
+            }),
+        })),
+    }));
 }
 
 const FROM = Date.UTC(2026, 8, 6, 0, 0, 0);
@@ -627,7 +631,10 @@ describe('EpgGuideQueryService', () => {
         });
         const whereCalls: unknown[] = [];
         getDatabase.mockResolvedValue({
-            all: coverageRead([{ channelId: 'zdf.de' }], whereCalls),
+            selectDistinct: coverageSelect(
+                [{ channelId: 'zdf.de' }],
+                whereCalls
+            ),
         });
 
         const covered = await service.getProgramCoverage({

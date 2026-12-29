@@ -67,25 +67,8 @@ export function sourceRequestRoute(request: SourceServerRequest): {
             };
         case 'home-hidden-apply':
             return { path: '/v1/aurora/home-hidden', method: 'POST' };
-        // Idea 122: his lists of titles, shared with the PC.
-        case 'title-lists-read':
-            return {
-                path: `/v1/aurora/title-lists?since=${encodeURIComponent(request.cursor ?? '0')}`,
-                method: 'GET',
-            };
-        case 'title-lists-apply':
-            return { path: '/v1/aurora/title-lists', method: 'POST' };
         case 'playing-report':
             return { path: '/v1/aurora/playing', method: 'PUT' };
-        case 'playing-read':
-            return { path: '/v1/aurora/playing', method: 'GET' };
-        case 'film-wait':
-            return {
-                path: `/v1/aurora/playing/take?device=${id}`,
-                method: 'GET',
-            };
-        case 'film-give':
-            return { path: '/v1/aurora/playing/take', method: 'PUT' };
         case 'cut-report':
             return { path: '/v1/aurora/cuts', method: 'POST' };
         case 'tv-request':
@@ -117,9 +100,7 @@ export async function requestSourceServer(
     const payload =
         request.history ??
         request.homeHidden ??
-        request.titleLists ??
         request.playing ??
-        request.film ??
         request.cut ??
         request.tv ??
         request.favorite ??
@@ -196,11 +177,7 @@ export async function requestSourceServer(
         if (refusal && sourceConnection() === connection)
             return { status: refusal };
         // Covers direct import callers as well as SourceSyncService mutations.
-        // Not the request a phone keeps open while its film does (idea 174):
-        // it fails each time the phone sleeps, and would undo the check the
-        // page makes as it wakes — « offline » for 15 s. The next request
-        // says whether the server is there, as before.
-        if (request.operation !== 'film-wait') invalidateSourceVerification();
+        invalidateSourceVerification();
         throw new Error('SOURCE_SYNC.OFFLINE');
     }
 }

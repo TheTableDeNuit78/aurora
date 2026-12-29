@@ -1,12 +1,4 @@
-import {
-    parseAuroraPcDownloadAsk,
-    parsePcLibraryPlace,
-    type AuroraPcDownload,
-    type AuroraPcDownloadAsk,
-    type AuroraPcDownloadResult,
-} from '@iptvnator/shared/interfaces';
 import type {
-    AuroraPcFilm,
     AudioRelayFilmTracks,
     AudioRelayOpenPayload,
     AudioRelayOpenResult,
@@ -15,8 +7,6 @@ import type {
     HostedServerParentMessage,
     HostedStreamProbeAsk,
     HostedStreamProbeResponse,
-    PcLibraryContents,
-    PcLibraryPlaceSaid,
 } from '@iptvnator/shared/interfaces';
 import type { AudioRelayServer } from './audio-relay.server';
 
@@ -25,25 +15,6 @@ import type { AudioRelayServer } from './audio-relay.server';
  * id, always above 0, so the phone can neither read nor close the PC's.
  */
 export const HOSTED_AUDIO_RELAY_OWNER = -1;
-
-/** Ideas 137 and 143: the PC's downloads, for its phone. */
-export interface PcFilms {
-    list(): Promise<readonly AuroraPcFilm[]>;
-    /** The film's address on this PC alone; null when it is gone. */
-    open(id: number): Promise<string | null>;
-    /** What is on its way, or failed. */
-    downloads(): Promise<readonly AuroraPcDownload[]>;
-    /** Does it as this PC's own button; never throws. */
-    download(asked: AuroraPcDownloadAsk): Promise<AuroraPcDownloadResult>;
-}
-
-/** « Mes fichiers »: the films of the PC's disks, for its phone. */
-export interface PcFiles {
-    contents(): Promise<PcLibraryContents>;
-    /** The file's address on this PC alone; null when it is gone. */
-    open(id: string): Promise<string | null>;
-    savePlace(id: string, place: PcLibraryPlaceSaid): Promise<void>;
-}
 
 export interface HostedAudioRelayDeps {
     /** The PC player's relay, on the loopback (the server reads it there). */
@@ -180,33 +151,6 @@ export function parseHostedAudioRelayRequest(
             const probe = parseProbe(request['probe']);
             return probe ? { id, kind: 'probe', probe } : null;
         }
-        case 'films':
-            return { id, kind: 'films' };
-        case 'film': {
-            const film = request['film'];
-            return typeof film === 'number' && Number.isSafeInteger(film)
-                ? { id, kind: 'film', film }
-                : null;
-        }
-        case 'downloads':
-            return { id, kind: 'downloads' };
-        case 'download': {
-            const asked = parseAuroraPcDownloadAsk(request['asked']);
-            return asked ? { id, kind: 'download', asked } : null;
-        }
-        case 'library':
-            return { id, kind: 'library' };
-        case 'library-file': {
-            const file = request['file'];
-            return isText(file) ? { id, kind: 'library-file', file } : null;
-        }
-        case 'library-place': {
-            const file = request['file'];
-            const place = parsePcLibraryPlace(request['place']);
-            return isText(file) && place
-                ? { id, kind: 'library-place', file, place }
-                : null;
-        }
         default:
             return null;
     }
@@ -223,11 +167,7 @@ export function parseHostedAudioRelayRequest(
 export class HostedAudioRelay {
     constructor(private readonly deps: HostedAudioRelayDeps) {}
 
-    async answer(
-        value: unknown,
-        pcFilms?: PcFilms,
-        pcFiles?: PcFiles
-    ): Promise<HostedAudioRelayAnswer | null> {
+    async answer(value: unknown): Promise<HostedAudioRelayAnswer | null> {
         const request = parseHostedAudioRelayRequest(value);
         if (!request) return null;
         const { relay } = this.deps;
@@ -284,60 +224,6 @@ export class HostedAudioRelay {
                 }
                 return { id: request.id, kind: 'probe', response };
             }
-            case 'films': {
-                // Unread: the phone shows no row, its films play as before.
-                const films = await pcFilms?.list().catch(() => []);
-                return { id: request.id, kind: 'films', films: films ?? [] };
-            }
-            case 'film': {
-                const url = await pcFilms?.open(request.film).catch(() => null);
-                return { id: request.id, kind: 'film', url: url ?? null };
-            }
-            case 'downloads': {
-                const downloads = await pcFilms?.downloads().catch(() => null);
-                return {
-                    id: request.id,
-                    kind: 'downloads',
-                    downloads: downloads ?? null,
-                };
-            }
-            case 'download': {
-                const result = await pcFilms
-                    ?.download(request.asked)
-                    .catch(() => null);
-                return {
-                    id: request.id,
-                    kind: 'download',
-                    result: result ?? { success: false },
-                };
-            }
-            case 'library': {
-                const contents = await pcFiles?.contents().catch(() => null);
-                return {
-                    id: request.id,
-                    kind: 'library',
-                    contents: contents ?? null,
-                };
-            }
-            case 'library-file': {
-                const url = await pcFiles?.open(request.file).catch(() => null);
-                return {
-                    id: request.id,
-                    kind: 'library-file',
-                    url: url ?? null,
-                };
-            }
-            case 'library-place': {
-                const saved = await pcFiles
-                    ?.savePlace(request.file, request.place)
-                    .then(() => true)
-                    .catch(() => false);
-                return {
-                    id: request.id,
-                    kind: 'library-place',
-                    saved: saved ?? false,
-                };
-            }
         }
     }
 
@@ -350,11 +236,7 @@ export class HostedAudioRelay {
      * Answers the server's requests while it runs; when it exits, every relay
      * of the phone closes, and one opened too late closes as it arrives.
      */
-    attach(
-        worker: HostedAudioRelayWorker,
-        pcFilms?: PcFilms,
-        pcFiles?: PcFiles
-    ): void {
+    attach(worker: HostedAudioRelayWorker): void {
         let alive = true;
         worker.on('message', (message: unknown) => {
             if (
@@ -363,12 +245,7 @@ export class HostedAudioRelay {
                 !('audioRelayRequest' in message)
             )
                 return;
-            const answering = this.answer(
-                message.audioRelayRequest,
-                pcFilms,
-                pcFiles
-            );
-            void answering.then((answer) => {
+            void this.answer(message.audioRelayRequest).then((answer) => {
                 if (!answer) return;
                 if (!alive) {
                     if (answer.kind === 'open' && answer.result.ok)

@@ -37,17 +37,6 @@ const adb = (...args) =>
         { encoding: 'utf8', timeout: 60000, maxBuffer: 64 * 1024 * 1024 }
     );
 const key = (code) => adb('shell', 'input', 'keyevent', String(code));
-/** From Android 17, this computer is on the phone's local network, which only the trial app may ask for
- * (android/app/src/trial). Ours never does: no other test gives it. */
-const localNetwork = (verb) =>
-    Number(adb('shell', 'getprop', 'ro.build.version.sdk')) >= 37 &&
-    adb(
-        'shell',
-        'pm',
-        verb,
-        'aurora.app',
-        'android.permission.ACCESS_LOCAL_NETWORK'
-    );
 const SLEEP = 223;
 const WAKE = 224;
 
@@ -152,7 +141,6 @@ try {
     key(WAKE);
     adb('shell', 'wm', 'dismiss-keyguard');
     adb('shell', 'am', 'force-stop', 'aurora.app');
-    localNetwork('grant');
     // Plugged in, Android counts nothing.
     adb('shell', 'dumpsys', 'battery', 'unplug');
     adb('shell', 'dumpsys', 'batterystats', '--reset');
@@ -271,5 +259,4 @@ try {
     key(WAKE);
     adb('shell', 'dumpsys', 'battery', 'reset');
     await device?.close();
-    localNetwork('revoke');
 }

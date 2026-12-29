@@ -6,14 +6,8 @@ import type { Request, Response } from 'express';
 export const LOOPING_LIVE_PERIOD_MS = 6_000;
 
 let fixture: Buffer | null = null;
-/** A live being read: by whom, on which socket, since when. */
-export interface LiveReader {
-    agent: string;
-    port: number | undefined;
-    openedMsAgo: number;
-}
 /** The lives still being sent, for `cutLoopingLives`. */
-const sending = new Map<Response, { request: Request; openedAt: number }>();
+const sending = new Set<Response>();
 
 /**
  * Drops every live still being sent, mid-stream, as a network cut does to
@@ -21,26 +15,14 @@ const sending = new Map<Response, { request: Request; openedAt: number }>();
  */
 export function cutLoopingLives(): number {
     const count = sending.size;
-    for (const response of sending.keys()) response.socket?.destroy();
+    for (const response of sending) response.socket?.destroy();
     sending.clear();
     return count;
 }
 
-/**
- * `POST /cut-live`: the lives a player reads, broken off as by a cut. It names
- * each reader: two at once says nothing of whether the page, ffmpeg or the
- * main process opened the second.
- */
+/** `POST /cut-live`: the lives a player reads, broken off as by a cut. */
 export function answerCutLive(_request: Request, response: Response): void {
-    const now = Date.now();
-    const readers = [...sending.values()].map(
-        ({ request, openedAt }): LiveReader => ({
-            agent: request.headers['user-agent'] ?? '',
-            port: request.socket.remotePort,
-            openedMsAgo: now - openedAt,
-        })
-    );
-    response.json({ cut: cutLoopingLives(), readers });
+    response.json({ cut: cutLoopingLives() });
 }
 
 /**
@@ -79,7 +61,7 @@ export function streamLoopingLive(
     };
     request.once('close', stop);
     response.once('close', stop);
-    sending.set(response, { request, openedAt: Date.now() });
+    sending.add(response);
     response
         .status(200)
         .type('video/mp2t')

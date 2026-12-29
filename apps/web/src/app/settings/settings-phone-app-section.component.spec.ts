@@ -25,7 +25,6 @@ const STATE = {
     mobileBytes: 0,
     smallWindow: true,
     otherPlayer: true,
-    wifiOnly: true,
     webDebug: false,
     player: '',
     players: [{ id: 'org.videolan.vlc', label: 'VLC' }],
@@ -100,17 +99,15 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
     it('has no line for what Android did not tell', () => {
         const { version, openedAt, memory, diagnostics } = STATE;
-        const { smallWindow, otherPlayer, wifiOnly, webDebug } = STATE;
+        const { smallWindow, otherPlayer, webDebug } = STATE;
         say('appState', {
             ...{ version, openedAt, memory, diagnostics },
-            ...{ smallWindow, otherPlayer, wifiOnly, webDebug },
-            ...{ player: '', players: [] },
+            ...{ smallWindow, otherPlayer, webDebug, player: '', players: [] },
         });
 
         expect(lines('phone-space')).toEqual([]);
         expect(find('phone-clear-images')).not.toBeNull();
         expect(lines('phone-log')).toHaveLength(3);
-        expect(find('phone-page-before')).toBeNull();
         expect(find('phone-players')).toBeNull();
         expect(words(host)).toContain('Aucun autre lecteur installé.');
     });
@@ -121,7 +118,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
         flip('phone-small-window');
         flip('phone-other-player');
-        flip('phone-wifi-only');
         flip('phone-web-debug');
         const [ask, vlc] = [
             ...(find('phone-players')?.querySelectorAll('button') ?? []),
@@ -133,7 +129,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
         expect(told).toEqual([
             ['smallWindowAuto', false],
             ['setApp', 'otherPlayer', false],
-            ['wifiOnly', false],
             ['setApp', 'webDebug', true],
             ['setApp', 'player', 'org.videolan.vlc'],
         ]);
@@ -145,14 +140,9 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
     it('hands the report and the erasing over, and counts again once the images are gone', () => {
         jest.useFakeTimers();
-        say('appState', { ...STATE, pageBefore: true });
+        say('appState', STATE);
         told.length = 0;
 
-        expect(words(find('phone-page-before'))).toMatch(
-            /^Revenir à la version d’avant .*la prochaine mise à jour/
-        );
-        find('phone-page-before')?.click();
-        expect(told.splice(0)).toEqual([['pageBefore']]);
         find('phone-share-report')?.click();
         find('phone-clear-data')?.click();
         find('phone-clear-images')?.click();

@@ -1,4 +1,3 @@
-import { choosePictureFormat } from './picture-enlarged';
 import type { PlayerControlsCommands } from './player-controls.model';
 
 export interface MenuSelectionDeps {
@@ -48,7 +47,7 @@ export class ControlsMenuSelection {
     }
 
     aspect(value: string): void {
-        this.apply((c) => choosePictureFormat(c, value));
+        this.apply((c) => c.setAspectRatio(value));
     }
 
     private apply(run: (c: PlayerControlsCommands) => void): void {

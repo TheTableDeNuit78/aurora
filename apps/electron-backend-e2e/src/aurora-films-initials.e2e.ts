@@ -41,7 +41,7 @@ const POSTERS = '**/assets/marketing/poster/**';
 
 async function openFilms(page: Page): Promise<Locator> {
     // TMDB and the like come from the internet: cut, as in the captures.
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.setViewportSize({ width: 1600, height: 900 });
     await addXtreamPortal(page, ACCOUNT);
     await waitForXtreamWorkspaceReady(page);
@@ -61,7 +61,6 @@ const drawn = (initials: Locator) =>
         return {
             content: letters.content,
             opacity: letters.opacity,
-            lettersVisibility: letters.visibility,
             animationName: letters.animationName,
             animationDelay: letters.animationDelay,
             fontSize: box.fontSize,
@@ -268,8 +267,9 @@ test('@electron @aurora a Films card with no poster shows its initials at once, 
             // The letters wait 300 ms, then show while the poster still loads.
             expect((await drawn(initials)).animationDelay).toBe('0.3s');
             await expect
-                .poll(async () => (await drawn(initials)).lettersVisibility)
-                .toBe('visible');
+                .poll(async () => (await drawn(initials)).opacity)
+                .toBe('1');
+            expect((await drawn(initials)).visibility).toBe('visible');
             await expect(image).not.toHaveClass(/is-loaded/);
             expect(
                 await image.evaluate(
@@ -296,12 +296,8 @@ test('@electron @aurora a Films card with no poster shows its initials at once, 
                 )
                 .toBe('1');
             await expect
-                .poll(async () => {
-                    const { visibility, lettersVisibility } =
-                        await drawn(initials);
-                    return [visibility, lettersVisibility];
-                })
-                .toEqual(['hidden', 'hidden']);
+                .poll(async () => (await drawn(initials)).visibility)
+                .toBe('hidden');
         });
 
         // The posters are painted: for each step, a film never opened yet.

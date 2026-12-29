@@ -19,8 +19,6 @@ interface PhoneAppState {
     readonly memory: number;
     /** A line each: the engine, the phone, why the app last closed. */
     readonly diagnostics: string;
-    /** These screens came after the app's own: the ones before can come back. */
-    readonly pageBefore?: boolean;
     readonly appBytes?: number;
     readonly dataBytes?: number;
     readonly imageBytes?: number;
@@ -28,7 +26,6 @@ interface PhoneAppState {
     readonly mobileBytes?: number;
     readonly smallWindow: boolean;
     readonly otherPlayer: boolean;
-    readonly wifiOnly: boolean;
     readonly webDebug: boolean;
     /** One of `players`, or empty: asked each time. */
     readonly player: string;
@@ -113,14 +110,12 @@ export class SettingsPhoneAppSectionComponent {
     }
 
     set(
-        name:
-            'smallWindow' | 'otherPlayer' | 'wifiOnly' | 'webDebug' | 'player',
+        name: 'smallWindow' | 'otherPlayer' | 'webDebug' | 'player',
         value: boolean | string
     ): void {
         this.state.update((app) => app && { ...app, [name]: value });
-        // Two have their own order (SmallWindow.java, PhoneNetwork.java).
+        // The small window has its own order (SmallWindow.java).
         if (name === 'smallWindow') this.tell('smallWindowAuto', value);
-        else if (name === 'wifiOnly') this.tell('wifiOnly', value);
         else this.tell('setApp', name, value);
     }
 
@@ -130,10 +125,7 @@ export class SettingsPhoneAppSectionComponent {
         this.asking = setTimeout(() => this.tell('askApp'), IMAGES_GONE_MS);
     }
 
-    /**
-     * `shareReport`; `pageBefore`, which opens this page again as it was; and
-     * `clearData`, which Android's own window confirms.
-     */
+    /** `shareReport`, and `clearData`, which Android's own window confirms. */
     tell(order: string, ...args: unknown[]): void {
         phoneApp()?.tell(order, ...args);
     }

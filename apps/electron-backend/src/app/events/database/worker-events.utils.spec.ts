@@ -1,7 +1,6 @@
 /**
- * 3R-POSITION-ARRET: a write of `HELD_AT_QUIT` keeps the quit waiting while it
- * travels to the database worker; any other request never does (which ones:
- * `worker-ipc-contract.spec.ts`).
+ * 3R-POSITION-ARRET: a write marked « held at quit » keeps the quit waiting
+ * while it travels to the database worker; any other request never does.
  */
 const mockHandlers = new Map<
     string,
@@ -55,7 +54,8 @@ describe('handleWorkerRequest — held at quit (3R-POSITION-ARRET)', () => {
             'DB_SAVE_PLAYBACK_POSITION',
             (playlistId: string, data: unknown) => ({ playlistId, data }),
             undefined,
-            after
+            after,
+            true
         );
         const worker = answerLater();
         const page = mockHandlers.get('DB_SAVE_PLAYBACK_POSITION')?.(
@@ -90,7 +90,10 @@ describe('handleWorkerRequest — held at quit (3R-POSITION-ARRET)', () => {
         });
         handleWorkerRequest(
             'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
-            (playlistId: string, items: unknown[]) => ({ playlistId, items })
+            (playlistId: string, items: unknown[]) => ({ playlistId, items }),
+            undefined,
+            undefined,
+            true
         );
         const worker = answerLater();
         const page = mockHandlers.get('DB_SAVE_PLAYBACK_POSITIONS_BATCH')?.(
@@ -109,7 +112,7 @@ describe('handleWorkerRequest — held at quit (3R-POSITION-ARRET)', () => {
         errors.mockRestore();
     });
 
-    it('a read never holds the quit', async () => {
+    it('a request not marked (a read) never holds the quit', async () => {
         handleWorkerRequest(
             'DB_GET_PLAYBACK_POSITION',
             (playlistId: string) => ({ playlistId })
