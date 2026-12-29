@@ -73,6 +73,7 @@ describe('askPlaceAhead (5-LECTEUR-F5)', () => {
     };
 
     beforeEach(() => askAhead.mockReset());
+    afterEach(() => jest.useRealTimers());
 
     it('asks once, when the fiche has something to start', () => {
         // The real one reads what this app downloads: never followed.
@@ -148,6 +149,36 @@ describe('askPlaceAhead (5-LECTEUR-F5)', () => {
         reach('app-channel-list-item b');
         expect(askChannelAhead).toHaveBeenCalledTimes(4);
         expect(askAhead).not.toHaveBeenCalled();
+
+        // 4.77: a finger that scrolls asks nothing; one that lifts, or
+        // stays, asks once; the mouse as it arrives, not as it clicks.
+        jest.useFakeTimers();
+        const touch = (type: string) =>
+            (fixture.nativeElement as HTMLElement)
+                .querySelector('mat-card')
+                ?.dispatchEvent(
+                    Object.assign(new Event(type, { bubbles: true }), {
+                        pointerType: 'touch',
+                    })
+                );
+        touch('pointerover');
+        touch('pointercancel');
+        jest.advanceTimersByTime(1000);
+        expect(askChannelAhead).toHaveBeenCalledTimes(4);
+        touch('pointerover');
+        touch('pointerup');
+        expect(askChannelAhead).toHaveBeenCalledTimes(5);
+        touch('pointerover');
+        jest.advanceTimersByTime(50);
+        touch('pointerup');
+        expect(askChannelAhead).toHaveBeenCalledTimes(6);
+        reach('mat-card');
+        reach('mat-card', 'pointerup');
+        expect(askChannelAhead).toHaveBeenCalledTimes(7);
+        touch('pointerover');
+        fixture.destroy();
+        jest.advanceTimersByTime(1000);
+        expect(askChannelAhead).toHaveBeenCalledTimes(7);
     });
 
     // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: « Lire » on a showcase

@@ -113,6 +113,8 @@
             "UNTITLED_PLAYLIST": "Untitled playlist",
             "PLAYLIST_ACTIONS": "Playlist actions",
             "ADD_YOUR_FIRST": "Add Your First Playlist",
+            "PHONE_WELCOME_RESTORE_QUESTION": "Already using Aurora on your PC?",
+            "PHONE_WELCOME_RESTORE_HINT": "— through Firebase: your accounts, your favorites, your history and your TMDB key come here, without your PC.",
             "SOURCES_WELCOME_RESTORE_QUESTION": "Reinstalling Aurora?",
             "SOURCES_WELCOME_RESTORE_LINK": "Restore your backup",
             "SOURCES_WELCOME_RESTORE_HINT": "— or drop the file here: it brings back your sources, your logins, your favorites and your history, then opens your account.",
@@ -446,16 +448,37 @@
         "GENERAL": "General",
         "GENERAL_SUBTITLE": "Language, startup and channel preferences.",
         "SERVER_PHONE_SUBTITLE": "This phone goes through Aurora’s server on your PC.",
+        "PHONE_FIREBASE": {
+            "DESCRIPTION": "Your phone reads your backup itself, without the PC: your accounts, your settings and your TMDB key, your favorites, your history and your resume points. It writes nothing there. Your password is never kept: only the connection stays, in the phone's vault and, if you export one, in your backup file.",
+            "PASTE_HELP": "In the Firebase console, copy the “firebaseConfig” block of your project and paste it whole in the first field: the key and the address fill themselves in.",
+            "READING": "Reading your backup",
+            "CONNECTED": "Connected to your backup",
+            "LAST_READ": "Last read: {{date}}",
+            "READ_AGAIN": "Read my backup again",
+            "TAKEN": "Done: your backup is in the app.",
+            "SAME": "Nothing new: the app already has it all.",
+            "PARTLY": "Your backup was read, but a part of it could not come back.",
+            "ERROR_NO_BACKUP": "This Firebase account has no backup yet.",
+            "ERROR_OFFLINE": "No connection: try again once you are online.",
+            "ERROR_TIMEOUT": "Firebase does not answer: try again in a moment.",
+            "ERROR_VAULT_LOST": "Connect your backup again: your phone lost the key of its vault. Nothing is erased in the app; only your password is to be typed again."
+        },
         "PHONE_APP": {
             "SUBTITLE": "The space it takes, its spare player, its log.",
             "WATCHING": "While you watch",
             "SMALL_WINDOW": "Keep playing in a small window",
             "SMALL_WINDOW_HINT": "You leave Aurora during a video: it stays over your other apps.",
+            "WHOLE_LOCK": "A lock that holds the whole phone",
+            "WHOLE_LOCK_ON": "On: with the lock closed, no finger leaves the film. Touch here to switch it off.",
+            "WHOLE_LOCK_OFF": "Off: Android asks you its question every time. Touch here to switch it on, once and for all.",
             "OTHER_PLAYER": "Offer another player",
             "OTHER_PLAYER_HINT": "When a video does not play in Aurora.",
             "PLAYER": "The player to open",
             "PLAYER_ASK": "Ask every time",
             "PLAYER_NONE": "No other player installed. VLC, for example, is free.",
+            "DATA_PLAN": "Your data plan",
+            "WIFI_ONLY": "Update on Wi-Fi only",
+            "WIFI_ONLY_HINT": "Your catalog and what is new in Aurora wait for Wi-Fi. Abroad, they always do. Your videos play anywhere.",
             "SPACE": "Space taken",
             "SPACE_APP": "The app itself",
             "SPACE_DATA": "Your catalogue, accounts and settings",
@@ -681,6 +704,7 @@
         "XTREAM_UPDATE_PERIOD_24H": "Every 24 hours",
         "IMPORT_EXPORT_DATA": "Import/export playlist backups",
         "IMPORT_EXPORT_DATA_DESCRIPTION": "Export or restore playlist backups including M3U snapshots, account connection metadata, user state, and EPG source URLs.",
+        "IMPORT_DATA_DESCRIPTION": "An Aurora backup file: it brings back your accounts, your favorites and your history.",
         "IMPORT_DATA": "Import",
         "EXPORT_DATA": "Export",
         "IMPORTING_DATA": "Importing…",
@@ -881,6 +905,9 @@
             "RESTART_FROM_START": "Start from the beginning",
             "RESUME_REFUSED": "This film can't resume at {{time}}: its server doesn't let you skip ahead. It starts from the beginning.",
             "JUMPS_REFUSED": "This film's server doesn't let you skip ahead.",
+            "SOUND_UNREAD": "Your phone can't read this film's sound ({{sound}}): it plays without it.",
+            "OPEN_ELSEWHERE": "Open in another player",
+            "PICTURE_ON_PROCESSOR": "Your phone's processor decodes this picture, not its video chip: more battery.",
             "PAUSE_WATCHING": "You're watching",
             "PAUSE_EPISODE": "Season {{season}}, episode {{episode}}",
             "ENDS_AT": "ends at {{time}}"
@@ -947,6 +974,32 @@
             "DESCRIPTION": "It answers without sending any picture or sound: another player would get nothing more. You can try again later.",
             "RETRY_HINT": "Try again later: it sends nothing for now"
         },
+        "REFUSAL": {
+            "EXPIRED": {
+                "TITLE": "Subscription over",
+                "HEADLINE": "Your subscription has come to its end",
+                "DESCRIPTION": "Your provider answers, but this account is past its date: it will send nothing more until your subscription is renewed.",
+                "RETRY_HINT": "Try again once your subscription is renewed"
+            },
+            "CLOSED": {
+                "TITLE": "Account refused",
+                "HEADLINE": "Your provider no longer accepts this account",
+                "DESCRIPTION": "It answers, but says this account is closed, or its password has changed. Check this account in the app, or ask your provider.",
+                "RETRY_HINT": "Try again once your account is accepted again"
+            },
+            "FULL": {
+                "TITLE": "Account full",
+                "HEADLINE": "No free place on your account for now",
+                "DESCRIPTION": "Your provider refuses this playback: somebody is already watching elsewhere with this account. Wait for the other playback to stop, then try again.",
+                "RETRY_HINT": "Try again once the other playback has stopped"
+            },
+            "NETWORK": {
+                "TITLE": "Your provider refuses this network",
+                "HEADLINE": "It worked on Wi-Fi, not on this network",
+                "DESCRIPTION": "Your subscription is in order and a place is free: it is this network your provider refuses, not you. Go back to your usual Wi-Fi to watch.",
+                "RETRY_HINT": "Try again on your usual Wi-Fi"
+            }
+        },
         "PC_SILENT": {
             "TITLE": "Your PC stopped answering",
             "HEADLINE": "Your PC no longer sends what you are watching",
@@ -987,6 +1040,40 @@
         "UNKNOWN_PLAYBACK_ERROR": {
             "TITLE": "The browser player reported a playback error",
             "DESCRIPTION": "The stream failed in the built-in player, but the error did not identify a specific codec, container, or network cause."
+        },
+        "APP": {
+            "UNSUPPORTED_CONTAINER": {
+                "DESCRIPTION": "Your phone could not open it: its format may not be read here, or your provider did not send it (a server that refuses the connection gives the same error). Try again in a moment; if it happens again, try another version of this title, or open it in another player."
+            },
+            "UNSUPPORTED_CODEC": {
+                "TITLE": "Your phone may not be able to play this video",
+                "DESCRIPTION": "Its picture or its sound is in a format few phones play. Try another version of this title, or open it in another player."
+            },
+            "MEDIA_DECODE_ERROR": {
+                "TITLE": "Your phone can no longer play this video",
+                "DESCRIPTION": "It started, then a part of the picture or the sound could not be played. Try again; if it stops at the same place, try another version of this title, or open it in another player."
+            },
+            "NETWORK_ERROR": {
+                "DESCRIPTION": "Your provider did not send this video, or the connection was cut. Try again in a moment."
+            },
+            "BROWSER_ACCESS_ERROR": {
+                "TITLE": "Aurora was not given access to this video",
+                "PWA_DESCRIPTION": "Your provider’s server did not let it through. Try again in a moment; if it happens again, try another version of this title, or open it in another player."
+            },
+            "UNTRANSFERABLE_DESCRIPTION": "This video is protected: it cannot be opened in another player.",
+            "DRM_OR_ENCRYPTION": {
+                "DESCRIPTION": "This video is protected, and its key did not work here. Another player may fail too."
+            },
+            "DRM_CONFIGURATION_UNAVAILABLE": "This video is protected in a way your phone does not support.",
+            "UNKNOWN_PLAYBACK_ERROR": {
+                "TITLE": "Playback stopped",
+                "DESCRIPTION": "Nothing says why. Try again; if it happens again, try another version of this title, or open it in another player."
+            },
+            "INLINE_FAILURE_TITLE": "Try again, or open it in another player",
+            "REASON_RETRY_UNKNOWN_FAILURE": "It sometimes lasts only a moment",
+            "CODEC_HINT": "{{codecs}}: few phones can play it.",
+            "ORIGIN_NATIVE": "Aurora’s player",
+            "ACTION_OTHER_PLAYER": "Open in another player"
         },
         "INLINE_FAILURE_TITLE": "Copy the URL or try again",
         "UNTRANSFERABLE_FAILURE_TITLE": "Protected playback could not continue",
@@ -1676,6 +1763,7 @@
                 "SEASON_UNAVAILABLE_REASON": "the app could not read the download, try again"
             },
             "TRAILER": "Trailer",
+            "TRAILER_SEARCH": "Look for the trailer on YouTube",
             "BAR_FAVORITES": "Favorites",
             "BAR_WATCHED": "Watched",
             "BAR_SEASON_WATCHED": "Season watched",

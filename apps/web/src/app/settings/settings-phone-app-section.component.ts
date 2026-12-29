@@ -27,7 +27,10 @@ interface PhoneAppState {
     readonly wifiBytes?: number;
     readonly mobileBytes?: number;
     readonly smallWindow: boolean;
+    /** The lock holds the phone without Android's question; an older app has no such lock. */
+    readonly wholeLock?: boolean;
     readonly otherPlayer: boolean;
+    readonly wifiOnly: boolean;
     readonly webDebug: boolean;
     /** One of `players`, or empty: asked each time. */
     readonly player: string;
@@ -112,12 +115,14 @@ export class SettingsPhoneAppSectionComponent {
     }
 
     set(
-        name: 'smallWindow' | 'otherPlayer' | 'webDebug' | 'player',
+        name:
+            'smallWindow' | 'otherPlayer' | 'wifiOnly' | 'webDebug' | 'player',
         value: boolean | string
     ): void {
         this.state.update((app) => app && { ...app, [name]: value });
-        // The small window has its own order (SmallWindow.java).
+        // Two have their own order (SmallWindow.java, PhoneNetwork.java).
         if (name === 'smallWindow') this.tell('smallWindowAuto', value);
+        else if (name === 'wifiOnly') this.tell('wifiOnly', value);
         else this.tell('setApp', name, value);
     }
 
@@ -128,8 +133,9 @@ export class SettingsPhoneAppSectionComponent {
     }
 
     /**
-     * `shareReport`; `pageBefore`, which opens this page again as it was; and
-     * `clearData`, which Android's own window confirms.
+     * `shareReport`; `pageBefore`, which opens this page again as it was;
+     * `lockSettings`, the way to Android's settings; and `clearData`, which
+     * Android's own window confirms.
      */
     tell(order: string, ...args: unknown[]): void {
         phoneApp()?.tell(order, ...args);

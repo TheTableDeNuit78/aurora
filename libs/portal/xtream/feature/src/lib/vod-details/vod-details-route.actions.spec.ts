@@ -550,8 +550,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     // The old sheet's row (fiche-film.md « La rangée des boutons »): Lire ·
     // Télécharger · ☆ · ⋯ — IPTVnator's « watched » toggle kept before ⋯.
     // « Télécharger » is a text button; the favourite is the old star, his
-    // lists right after it (idea 122).
-    it('orders the row as the old sheet: Play, Download, star, lists, watched, more', () => {
+    // lists right after it (idea 122). 3.57: « Bande-annonce » after Play,
+    // whether the film has one or not.
+    it('orders the row as the old sheet: Play, trailer, Download, star, lists, watched, more', () => {
         selectedItem.set(sparseItem());
         downloadsAvailable.set(true);
         fixture.detectChanges();
@@ -561,6 +562,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         ).map((element) => element.dataset['testid']);
         expect(order).toEqual([
             'vod-primary-action',
+            'vod-trailer',
             'vod-download-start',
             'vod-favorite-toggle',
             'vod-lists',

@@ -13,13 +13,13 @@ const serial = process.argv[2];
 assert.ok(serial?.startsWith('emulator-') && process.env.ANDROID_HOME, 'Set ANDROID_HOME and pass an emulator serial.');
 const adb = (...args) => execFileSync(join(process.env.ANDROID_HOME, 'platform-tools/adb'), ['-s', serial, ...args], { encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 });
 const activities = () => adb('shell', 'dumpsys', 'activity', 'activities');
-const inFront = () => activities().split('\n').find((line) => line.includes('topResumedActivity')) ?? '';
+const inFront = (state = activities()) => state.split('\n').find((line) => line.includes('topResumedActivity')) ?? '';
 const start = () => adb('shell', 'am', 'start', '-W', '-n', 'aurora.app/fr.aurora.telephone.ui.MainActivity');
 
-async function until(what, read) {
-    for (let attempt = 0; attempt < 60; attempt++) {
+async function until(what, read, attempts = 60, every = 250) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
         if (read()) return;
-        await delay(250);
+        await delay(every);
     }
     assert.fail(`${what}. In front: ${inFront().trim()}`);
 }
@@ -51,6 +51,23 @@ function askYoutube(page, video) {
         return heard;
     }, video);
 }
+
+/** The addresses Android was given until another app is in front. YouTube's first screen, the only one that
+ * carries it, gives way to the next within half a second: read at every look, never once it may be gone. */
+async function openedElsewhere() {
+    const addresses = new Set();
+    await until('Another app must open the address', () => {
+        const state = activities();
+        for (const [, address] of state.matchAll(/dat=(https?:\/\/[^\s}]+)/g)) addresses.add(address);
+        const front = inFront(state);
+        return front && !front.includes('aurora.app/');
+    }, 300, 50);
+    return [...addresses];
+}
+
+/** What YouTube said to the app of each trailer it was asked, in order; « no answer » past the app's four seconds. */
+const youtubeSaid = () =>
+    [...adb('logcat', '-d', '-s', 'TvShell').matchAll(/YouTube (?:says of the trailer: (\S*)|does not say if it plays the trailer: )/g)].map(([, said]) => said ?? 'no answer');
 
 /** Back in the app, and still there a second later: YouTube puts its own next screen in front once it is up,
  * and an app opened for the first time asks for its permissions, closed with Back, as anyone would. */
@@ -101,15 +118,23 @@ try {
     console.log('PASS an address that is not of the web goes nowhere');
 
     // Kept to YouTube, then one YouTube does not have: blocked in a country, it says the same, but not in every country.
-    for (const [name, video, opens] of [
-        ['the trailer', 't9af3uvPnGo', /dat=https:\/\/www\.youtube\.com\/watch/],
-        ['the others of a lost one', 'aaaaaaaaaaa', /dat=https:\/\/www\.youtube\.com\/results/],
+    // YouTube may be slow, or take a test machine for a robot: nothing is known then, and the trailer opens.
+    const unknown = ['no answer', 'LOGIN_REQUIRED'];
+    for (const [name, video, answers] of [
+        ['the trailer', 't9af3uvPnGo', ['OK', ...unknown]],
+        ['the others of a lost one', 'aaaaaaaaaaa', ['ERROR', 'UNPLAYABLE', ...unknown]],
     ]) {
+        const before = youtubeSaid().length;
         await page.evaluate((id) => {
             window.AuroraPhone.tell('openTrailer', `https://www.youtube.com/watch?v=${id}`, 'https://www.youtube.com/results?search_query=Big%20Buck%20Bunny');
         }, video);
-        await until('Another app must open the address', () => inFront() && !inFront().includes('aurora.app/'));
-        assert.match(activities(), opens, `${name}: another address opened`);
+        const addresses = await openedElsewhere();
+        const said = youtubeSaid().slice(before);
+        console.log(`SEEN YouTube says to the app of ${name}: ${said.join(', ') || 'its page does not say'}`);
+        assert.equal(said.length, 1, `${name}: the app must ask YouTube once.`);
+        assert.ok(answers.includes(said[0]), `${name}: YouTube's page is not read any more: « ${said[0]} ».`);
+        const opens = ['ERROR', 'UNPLAYABLE'].includes(said[0]) ? /^https:\/\/www\.youtube\.com\/results/ : /^https:\/\/www\.youtube\.com\/watch/;
+        assert.ok(addresses.some((address) => opens.test(address)), `${name}: another address opened: ${addresses.join(', ') || 'none was seen'}`);
         console.log(`PASS ${name} opens outside the app: ${/ (\S+\/\S+) /.exec(inFront())?.[1]}`);
         await comeBack();
     }

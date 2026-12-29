@@ -7,13 +7,8 @@ import {
     type Signal,
     type WritableSignal,
 } from '@angular/core';
-import {
-    isSourceBackendRequest,
-    sourceConnection,
-} from '@iptvnator/services/source-sync/connection';
 import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import {
-    AURORA_CATALOG_PATH,
     parseAuroraCatalogCounts,
     phoneApp,
     type AuroraCatalogCounts,
@@ -21,6 +16,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, timeout } from 'rxjs';
 import type { AccountCatalogue } from './account-poster.component';
+import { pcCatalogueUrl } from './pc-catalogue-url';
 
 /**
  * T-TEL-COMPTES-CATALOGUE (Hugo, 8 Dec 2026; C400 2 A): on the phone served by
@@ -47,26 +43,6 @@ export interface PcCataloguePage {
     readonly canPrepareOpen: Signal<boolean>;
     /** « Préparer » of the phone app is at work on the account (4.15). */
     readonly phonePreparing: Signal<boolean>;
-}
-
-/**
- * Where this page asks the PC for the account's counts; `null`: not an Xtream
- * account (the PC puts catalogs of those only), or no PC's server to ask (the
- * PC itself, a plain web page) — found as `PwaXtreamDataSource` finds its
- * catalogs, so the same interceptor signs it.
- */
-export function pcCatalogueUrl(
-    account: Pick<PlaylistMeta, '_id' | 'serverUrl'>
-): string | null {
-    if (!account.serverUrl) return null;
-    try {
-        const connection = sourceConnection();
-        if (!connection) return null;
-        const url = `${connection.apiUrl}${AURORA_CATALOG_PATH}/${encodeURIComponent(account._id)}`;
-        return isSourceBackendRequest(url) ? url : null;
-    } catch {
-        return null;
-    }
 }
 
 /** Counted without a database: by the PC's server, or by the phone app. */

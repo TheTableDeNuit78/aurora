@@ -10,6 +10,17 @@
     },
     "verrous": [
         {
+            "nom": "Direct, sa toute 1re ouverture, les programmes que ton PC connaît : leur retard sur la page",
+            "ligne": 67,
+            "ecran": "direct-ouvrir-1re",
+            "tour": 1,
+            "mesure": "retardDuPC",
+            "seulAvecAnimations": true,
+            "normalMax": 48,
+            "mesure_du": "913a82213a, 29 déc. 2026 à 08:47, guide importé : normal 28 (9–33), 5 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026), sur le pire de trois milieux du jour (11, 12 et 28) ; du clic à la page, sa limite est dans direct-abord-ceilings-f4.json (5-DIRECT-1RE-OUVERTURE-BOUGE-ENCORE-A-2S-F4)"
+        },
+        {
             "nom": "Direct, changer le tri de toutes les chaînes",
             "ligne": 75,
             "ecran": "direct-trier",

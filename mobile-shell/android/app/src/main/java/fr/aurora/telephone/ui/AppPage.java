@@ -134,7 +134,9 @@ final class AppPage extends PhonePart {
         putNetwork(state, "wifiBytes", ConnectivityManager.TYPE_WIFI);
         putNetwork(state, "mobileBytes", ConnectivityManager.TYPE_MOBILE);
         state.put("smallWindow", prefs.smallWindowAuto());
+        state.put("wholeLock", TouchHold.switchedOn(app));
         state.put("otherPlayer", prefs.promptExternalOnError());
+        state.put("wifiOnly", prefs.wifiOnly());
         state.put("webDebug", prefs.webDebug());
         List<Object> players = new ArrayList<>();
         String chosen = ""; // one that is gone: asked each time

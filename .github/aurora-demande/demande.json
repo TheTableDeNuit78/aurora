@@ -1,71 +1,71 @@
 {
- "source": "ec76ba7fd4d8a426c8ad4908c9f8342b5481020d",
+ "source": "b54a5a3bacf9ab54d8d36175744a785fa164a14f",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "8b0ca59d07e38ef562c5b306a160f6d472e58789",
+ "base": "19db1e2a373c86ae2b14ff1a93b66cec4a3ea13b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "gestes-fiche-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "gestes-fiche-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "gestes-fiche-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "gestes-fiche-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "gestes-fiche-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "gestes-fiche-planche.png"
+    "defile-planche.png"
    ]
   }
  ],
