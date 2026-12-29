@@ -6,7 +6,6 @@ import {
     liveEpgProgramKey,
     calcEpgProgress,
     formatEpgTimeRange,
-    isLiveEpgProgramOnAir,
     sameLiveEpgAnswers,
 } from './dashboard-live-epg.utils';
 
@@ -163,23 +162,6 @@ describe('dashboard-live-epg.utils', () => {
             const row = program({ title: '   ', start: '', stop: '' });
 
             expect(buildDashboardLiveEpgDetails(row, MIDPOINT_MS)).toBeNull();
-        });
-    });
-
-    describe('isLiveEpgProgramOnAir', () => {
-        it.each([
-            ['before it starts', START.getTime() - 1, false],
-            ['as it starts', START.getTime(), true],
-            ['just before it ends', STOP.getTime() - 1, true],
-            ['as it ends', STOP.getTime(), false],
-        ])('%s', (_, clockMs, onAir) => {
-            expect(isLiveEpgProgramOnAir(program(), clockMs)).toBe(onAir);
-        });
-
-        it.each(['start', 'stop'])('never without its %s', (side) => {
-            expect(
-                isLiveEpgProgramOnAir(program({ [side]: '' }), MIDPOINT_MS)
-            ).toBe(false);
         });
     });
 

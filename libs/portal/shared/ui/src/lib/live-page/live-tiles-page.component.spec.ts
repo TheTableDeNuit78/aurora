@@ -52,7 +52,6 @@ const rows = (count: number, from = 0): Row[] =>
         (favoriteToggled)="favorited.push($event)"
         (drawnRowsChange)="drawn.push($event)"
         (visibleRowsChange)="visible.push($event)"
-        [rowsPassing]="passing"
     >
         <p liveTilesNotice>120/400</p>
     </app-live-tiles-page>`,
@@ -74,8 +73,6 @@ class HostComponent {
     readonly played: Row[] = [];
     readonly favorited: Row[] = [];
     readonly visible: (readonly Row[])[] = [];
-    readonly passed: (readonly Row[])[] = [];
-    readonly passing = (rows: readonly Row[]) => this.passed.push(rows);
     readonly drawn: (readonly Row[])[] = [];
 }
 
@@ -309,8 +306,6 @@ describe('LiveTilesPageComponent', () => {
 
         grid().visibleItemsChange.emit(page().items().slice(0, 2));
         expect(host.visible).toEqual([host.rows().slice(0, 2)]);
-        grid().tilesPassing()?.(page().items().slice(2, 4));
-        expect(host.passed).toEqual([host.rows().slice(2, 4)]);
         // A tile the page no longer draws plays nothing.
         grid().itemClicked.emit({ xtream_id: 'gone' });
         expect(host.played).toHaveLength(1);

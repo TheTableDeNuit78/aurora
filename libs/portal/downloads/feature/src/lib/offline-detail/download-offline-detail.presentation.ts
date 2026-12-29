@@ -1,7 +1,3 @@
-import {
-    durationChipLabel,
-    ratingChipLabel,
-} from '@iptvnator/portal/shared/util';
 import type { DownloadItem } from '@iptvnator/services';
 import {
     playsInApp,
@@ -146,16 +142,12 @@ export function offlineFileByteCount(
     );
 }
 
-/** The duration as the title's own sheet writes it: « 1 h 59 ». */
-export function offlineDurationLabel(minutes: number | undefined) {
-    return durationChipLabel((minutes ?? 0) * 60);
-}
-
-/** Its rating, to one decimal as well: « 5.5 », never « 5.538 ». */
-export function offlineRatingLabel(rating: number | undefined): string | null {
-    return rating !== undefined && offlinePositiveFinite(rating)
-        ? ratingChipLabel(rating)
-        : null;
+export function offlineDurationLabel(
+    duration: number | undefined
+): string | undefined {
+    return duration !== undefined && Number.isFinite(duration) && duration > 0
+        ? `${duration} min`
+        : undefined;
 }
 
 export function offlinePositiveFinite(value: number): boolean {

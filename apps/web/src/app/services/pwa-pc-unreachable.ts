@@ -2,7 +2,6 @@ import { DestroyRef, type Injector } from '@angular/core';
 import { NavigationError, Router } from '@angular/router';
 import type { TranslateService } from '@ngx-translate/core';
 import type { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { requestFailureToasts } from './request-failure-toast';
 
 /**
@@ -39,7 +38,6 @@ export function isModuleLoadFailure(error: unknown): boolean {
  * `pwa-xtream-request.ts` gets them: importing `LazySnackBar` here split its
  * module off the startup chunk, one more file to fetch at every start (the
  * initial-bytes ratchet, 10 Dec 2026: 49 → 50 files).
- * The phone app holds its own code (4.37): there, it is opened again.
  */
 export function watchPcUnreachable(
     injector: Injector,
@@ -53,11 +51,7 @@ export function watchPcUnreachable(
         )
             return;
         void requestFailureToasts(snackBar).open(
-            translate.instant(
-                phoneApp()
-                    ? 'STARTUP.LOST_PC'
-                    : 'PORTALS.REQUEST_ERRORS.PC_UNREACHABLE'
-            ),
+            translate.instant('PORTALS.REQUEST_ERRORS.PC_UNREACHABLE'),
             translate.instant('CLOSE'),
             { duration: 5000 }
         );

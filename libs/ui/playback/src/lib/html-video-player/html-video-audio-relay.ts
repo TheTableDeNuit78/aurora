@@ -3,28 +3,22 @@ import type { PlayerFilmSubtitlesState } from '../player-controls/player-control
 import { WebVideoFilmSubtitles } from '../web-video-support/web-video-film-subtitles';
 import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
 import {
+    type AudioRelayBridge,
     readAudioRelayBridge,
-    readsFilmSubtitles,
 } from './html-video-audio-relay-bridge';
 import {
     decodedPictureWithoutSound,
     rememberSoundlessFilm,
+    soundToKeep,
 } from './html-video-audio-relay-sound';
 import { RelayCutStream } from './html-video-audio-relay-cut';
 import * as relayElement from './html-video-audio-relay-element';
 import { AudioRelayStream } from './html-video-audio-relay-jumps';
 import {
-    openedRelay,
     relayBeforeLoad,
-    relayPayload,
     relaySoundTrack,
-    startReadAnew,
 } from './html-video-audio-relay-start';
-import {
-    filmPayload,
-    ownSoundTracks,
-    RelayFilmAudio,
-} from './html-video-audio-relay-tracks';
+import { filmPayload, RelayFilmAudio } from './html-video-audio-relay-tracks';
 import * as noPicture from './html-video-no-picture';
 import type {
     ActiveRelay,
@@ -198,7 +192,6 @@ export class HtmlVideoAudioRelay {
             bridge,
             start: Math.max(0, this.config.getStartTime() || 0),
             durationSeconds: 0,
-            near: true,
             ...why,
         });
         return true;
@@ -271,7 +264,7 @@ export class HtmlVideoAudioRelay {
             return listed === null && this.subtitlesAsked ? 'loading' : null;
         }
         if (this.subtitlesAskOpening) return 'loading';
-        if (!readsFilmSubtitles(this.config.bridge)) return null;
+        if (!this.subtitleBridge()) return null;
         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC read none — nothing to ask.
         const known = this.filmAudio.filmSubtitles();
         if (known?.length === 0) return this.filmAudio.noSubtitleState();
@@ -301,7 +294,7 @@ export class HtmlVideoAudioRelay {
         // Any relay opening (a language chosen, a sound or a picture the
         // phone lacks): it lists the subtitles too; a second would double.
         if (!this.source || this.active || this.opening) return;
-        if (!readsFilmSubtitles(this.config.bridge)) return;
+        if (!this.subtitleBridge()) return;
         this.filmSubtitles.want(index);
         this.filmAudio.wantSubtitle(index);
         this.subtitlesAsked = true;
@@ -309,6 +302,13 @@ export class HtmlVideoAudioRelay {
         this.subtitlesAskFailed = false;
         this.config.onChange();
         void this.takeOver(undefined, 'subtitles');
+    }
+
+    private subtitleBridge(): AudioRelayBridge | null {
+        const bridge = (this.config.bridge ?? readAudioRelayBridge)();
+        return typeof bridge?.readAudioRelaySubtitles === 'function'
+            ? bridge
+            : null;
     }
 
     /**
@@ -320,14 +320,8 @@ export class HtmlVideoAudioRelay {
      * kept, C2; the next ones find the element let go, paused:
      * AudioRelayStream.jump); true at a cut stream's restart, the element
      * then paused at its end (3R-TEL-REPRISE-1MIN-F4, {@link RelayCutStream}).
-     * `pointed`: a place chosen on the bar; far enough, it may start on the
-     * keyframe before it (C658 B). Every other restart is exact.
      */
-    seek(
-        seconds: number,
-        resume = !this.config.video.paused,
-        pointed = false
-    ): boolean {
+    seek(seconds: number, resume = !this.config.video.paused): boolean {
         const active = this.active;
         if (!active) return false;
         if (!Number.isFinite(seconds)) return true;
@@ -335,42 +329,23 @@ export class HtmlVideoAudioRelay {
             seconds,
             active.durationSeconds
         );
-        active.near =
-            pointed &&
-            relayElement.jumpsNear(this.config.video, active, target);
-        this.startsAt(active, target);
+        active.offsetSeconds = target;
+        this.filmSubtitles.setOffset(target);
         this.stream.jump(active, resume);
         this.config.onChange();
         return true;
     }
 
-    /** The film's second at the element's 0: its clock, its subtitles. */
-    private startsAt(active: ActiveRelay, second: number): void {
-        active.offsetSeconds = second;
-        this.filmSubtitles.setOffset(second);
-    }
-
-    /**
-     * C658 B: a stream asked near a second says where it starts, with its
-     * metadata — before its first picture, and any time told of it. It did
-     * start: broken later, what the PC kept of the film is not why.
-     */
-    private readStart(active: ActiveRelay): void {
-        active.fromKept = false;
-        const said = relayElement.relayStartSaid(this.config.video, active);
-        if (said === null) return;
-        if (!active.jumped) active.resumedSeconds = said;
-        this.startsAt(active, said);
-        this.config.onChange();
-    }
-
     private handleLoadedMetadata(): void {
-        if (this.active) this.readStart(this.active);
         if (!this.source || this.active || this.attempted) return;
-        const sounds = ownSoundTracks(this.config.video);
-        if (sounds === 0) this.takeOverSoundless();
-        if (sounds === null)
-            this.silenceCheckFrom = this.config.video.currentTime;
+        const tracks = (
+            this.config.video as { audioTracks?: { length?: number } }
+        ).audioTracks;
+        if (tracks && typeof tracks.length === 'number') {
+            if (tracks.length === 0) this.takeOverSoundless();
+            return;
+        }
+        this.silenceCheckFrom = this.config.video.currentTime;
     }
 
     /**
@@ -386,14 +361,13 @@ export class HtmlVideoAudioRelay {
     private takeOverSoundless(): void {
         const source = this.source;
         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        if (!source || this.config.playElsewhere?.('sound') || !bridge) return;
+        if (!source || !bridge) return;
         rememberSoundlessFilm(source.url);
         const place = relayElement.elementPlace(this.config.video);
         this.emptyAndTakeOver({
             bridge,
             start: Math.max(place.start, this.config.getStartTime() || 0),
             durationSeconds: place.durationSeconds,
-            near: true,
         });
     }
 
@@ -420,8 +394,7 @@ export class HtmlVideoAudioRelay {
     private convertPicture(): void {
         const source = this.source;
         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        if (!source || this.pictureAttempted) return;
-        if (this.config.playElsewhere?.('picture') || !bridge) return;
+        if (!source || !bridge || this.pictureAttempted) return;
         this.pictureAttempted = true;
         noPicture.rememberNoPictureFilm(source.url);
         const place = noPicture.noPictureRestart(
@@ -434,14 +407,23 @@ export class HtmlVideoAudioRelay {
     }
 
     private handleTimeUpdate(): void {
-        const from = this.silenceCheckFrom;
-        if (from === null || !this.source || this.active || this.attempted)
+        if (
+            this.silenceCheckFrom === null ||
+            !this.source ||
+            this.active ||
+            this.attempted
+        ) {
             return;
+        }
         const video = this.config.video;
-        if (video.currentTime - from < AUDIO_RELAY_SILENCE_SECONDS) return;
+        if (
+            video.currentTime - this.silenceCheckFrom <
+            AUDIO_RELAY_SILENCE_SECONDS
+        ) {
+            return;
+        }
         this.silenceCheckFrom = null;
         if (decodedPictureWithoutSound(video)) {
-            if (this.config.playElsewhere?.('sound')) return;
             // Its next start goes to the relay first, as at the metadata.
             if ((this.config.bridge ?? readAudioRelayBridge)())
                 rememberSoundlessFilm(this.source.url);
@@ -455,18 +437,14 @@ export class HtmlVideoAudioRelay {
      * while playing — an error on the element: the film goes back as it was,
      * mute but playing, at the second it had reached — unless its server
      * lets no connection in (3R-SAUT-BLOQUE-RELAIS-F4: the player says so).
-     * Started from what the PC kept of the film, it is listed again first:
-     * its file may have changed, and its provider says what it has to say.
      */
     private handleError(): void {
         const active = this.active;
         const source = this.source;
         if (!active || !source) return;
         const position = active.offsetSeconds + this.config.video.currentTime;
-        this.closeActive();
-        if (active.fromKept)
-            return this.emptyAndTakeOver(startReadAnew(active));
         this.config.warn?.('Audio relay failed; playing the source as is');
+        this.closeActive();
         this.config.onChange();
         this.restoreSource(source, position, active);
     }
@@ -518,9 +496,11 @@ export class HtmlVideoAudioRelay {
 
         let result: AudioRelayOpenResult;
         try {
-            result = await bridge.openAudioRelay(
-                relayPayload(source, emptied, rewrapVideo)
-            );
+            result = await bridge.openAudioRelay({
+                ...filmPayload(source),
+                ...(emptied?.convertVideo ? { convertVideo: true } : {}),
+                ...(rewrapVideo ? { rewrapVideo: true } : {}),
+            });
         } catch (error) {
             this.config.warn?.('Audio relay could not open', error);
             return giveBack();
@@ -548,12 +528,25 @@ export class HtmlVideoAudioRelay {
         }
 
         const video = this.config.video;
-        const active = openedRelay(source, video, bridge, result, {
-            emptied,
-            rewrapVideo,
-            track,
-        });
-        const start = active.offsetSeconds;
+        const place = emptied ?? relayElement.elementPlace(this.config.video);
+        const start = place.start;
+        const active: ActiveRelay = {
+            token: result.token,
+            url: result.url,
+            bridge,
+            durationSeconds: relayElement.relayLength(
+                place.durationSeconds,
+                result.durationSeconds,
+                source.knownDurationSeconds
+            ),
+            offsetSeconds: start,
+            convertVideo: emptied?.convertVideo,
+            ...(rewrapVideo ? { rewrapVideo: true } : {}),
+            // C416 A: the sound chosen on the phone, alone; C423 B: else the
+            // one wanted for the film, from its first frame.
+            ...(track > 0 ? { audioTrack: track } : {}),
+            ...soundToKeep(source, video, result.audioCodecs),
+        };
         // Read before load(), which pauses the element.
         const play = !ask || !video.paused;
         // Whatever opened it, the relay lists the film's subtitles below.

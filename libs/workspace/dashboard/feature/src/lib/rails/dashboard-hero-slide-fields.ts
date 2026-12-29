@@ -1,7 +1,6 @@
 import { splitSeasonSuffix } from '@iptvnator/portal/shared/util';
 import {
     playlistDisplayLabel,
-    resolvePortalActivityWatchKind,
     type PortalActivityItem,
 } from '@iptvnator/shared/interfaces';
 import type { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
@@ -10,11 +9,7 @@ import {
     dashboardHeroItemKey,
     type DashboardHeroSource,
 } from './dashboard-hero-slides.utils';
-import { buildDashboardEpisodeBadge } from './dashboard-playback.utils';
-import {
-    dashboardTitleDisplay,
-    dashboardTitleQualities,
-} from './dashboard-title-display.util';
+import { dashboardTitleQualities } from './dashboard-title-display.util';
 
 /*
  * A hero slide's fields read from its source alone, with no state: its id,
@@ -62,28 +57,6 @@ export function dashboardHeroSlideTitle(
     return watchKind === 'series' && episodeBadge
         ? splitSeasonSuffix(name).title
         : name;
-}
-
-/** What a title is called on the showcase: its slide and its thumbnail. */
-export function dashboardHeroNaming(
-    item: PortalActivityItem,
-    position: Parameters<typeof buildDashboardEpisodeBadge>[1],
-    countries: Parameters<typeof dashboardTitleDisplay>[1],
-    translate: DashboardHeroTranslate
-) {
-    // Watch kind: a Stalker embedded-VOD show routes as a movie
-    const watchKind = resolvePortalActivityWatchKind(item) ?? item.type;
-    const episodeBadge = buildDashboardEpisodeBadge(item, position, translate);
-    // A film or a series is written as the old Aurora wrote it ("FR -
-    // Trance" → "Trance" under a framed "FR"), its closing country kept
-    // only where it tells two of its account's titles apart (D798).
-    const display = dashboardTitleDisplay(item.title, countries);
-    return {
-        watchKind,
-        episodeBadge,
-        display,
-        title: dashboardHeroSlideTitle(display.name, watchKind, episodeBadge),
-    };
 }
 
 /** Whether the catalog added this title 7 days ago at most. */

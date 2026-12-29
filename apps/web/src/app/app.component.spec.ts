@@ -251,9 +251,9 @@ describe('AppComponent', () => {
         expect(storeDispatchSpy).toHaveBeenCalledWith(
             PlaylistActions.loadPlaylists()
         );
-        // 5-LANCEMENT-ANGLAIS-LU-POUR-RIEN-F8: a second language set here is
-        // a second 188 KB file read at each launch, for no text shown.
-        expect(translateService.setDefaultLang).not.toHaveBeenCalled();
+        expect(translateService.setDefaultLang).toHaveBeenCalledWith(
+            Language.ENGLISH
+        );
         expect(component.initSettings).toHaveBeenCalledTimes(1);
     });
 
@@ -397,6 +397,9 @@ describe('AppComponent', () => {
 
         component.ngOnInit();
 
+        expect(translateService.setDefaultLang).toHaveBeenCalledWith(
+            Language.ENGLISH
+        );
         expect(dateLocales.use).toHaveBeenCalledWith(Language.FRENCH);
     });
 

@@ -131,35 +131,6 @@ function stageLayout(stage: Locator): Promise<StageLayout> {
     });
 }
 
-/**
- * Notes whether « À suivre » is beside the player on the stage's very first
- * image: a ResizeObserver speaks after that image is laid out, before it is
- * painted. Asked before the page loads; the answer, once the player is there.
- */
-async function railOnTheFirstImage(
-    page: Page
-): Promise<() => Promise<boolean | undefined>> {
-    await page.addInitScript(() => {
-        const image = new ResizeObserver(([{ target }]) => {
-            image.disconnect();
-            Object.assign(window, {
-                railFirst: !!target.querySelector('.player-shell__rail'),
-            });
-        });
-        new MutationObserver((_, births) => {
-            const stage = document.querySelector('.player-shell__viewport');
-            if (stage) {
-                births.disconnect();
-                image.observe(stage);
-            }
-        }).observe(document, { childList: true, subtree: true });
-    });
-    return () =>
-        page.evaluate(
-            () => (window as unknown as { railFirst?: boolean }).railFirst
-        );
-}
-
 async function fullscreen(page: Page, player: Locator): Promise<void> {
     await player.hover();
     await player.getByRole('button', { name: 'Enter fullscreen' }).click();
@@ -217,10 +188,30 @@ async function lightAt(
     );
 }
 
+/** The PC has an RTX card, as Chromium names it (idea 1). */
+async function withRtxCard(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        const card = {
+            getExtension: (name: string) =>
+                name === 'WEBGL_debug_renderer_info'
+                    ? { UNMASKED_RENDERER_WEBGL: 0x9246 }
+                    : null,
+            getParameter: () =>
+                'ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Ti (0x00002803) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+        };
+        const real = HTMLCanvasElement.prototype.getContext;
+        Object.assign(HTMLCanvasElement.prototype, {
+            getContext(this: HTMLCanvasElement, ...asked: [string]) {
+                return asked[0] === 'webgl' ? card : real.apply(this, asked);
+            },
+        });
+    });
+}
+
 /**
- * What keeps Chromium from handing the picture to the graphics card as it
- * is: an effect on the video or around it, or a blur of what lies behind laid
- * over it. The film then costs more to draw, and nothing says so (Chromium's
+ * Idea 1: the graphics card sharpens a film only when Chromium hands it the
+ * picture as it is. An effect on the video or around it, or a blur of what
+ * lies behind laid over it, takes that away without a word (Chromium's
  * `dc_layer_overlay.cc`; Electron's issue 40054).
  */
 function effectsOnThePicture(video: Locator): Promise<string[]> {
@@ -270,6 +261,7 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         test.setTimeout(90_000);
         const identity = createPwaMockIdentity(testInfo.parallelIndex);
         await resetPwaMockServers(request, identity);
+        await withRtxCard(page);
         await page.goto('/');
         await interceptXtreamRequests(page);
         await rewriteSeriesEpisodesToMp4(page);
@@ -277,7 +269,6 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await routeEpisodeImage(page, () => clip);
         await selectWebPlayer(page, 'HTML5 video player');
         await page.setViewportSize({ width: 1920, height: 760 });
-        const railFirst = await railOnTheFirstImage(page);
         const { playerView, video } = await playFirstSeriesEpisode(
             page,
             request,
@@ -298,11 +289,8 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
 
         // 1. Wide and short, « À suivre » docked: the rail keeps its width
         // (what a 16:9 player leaves, up to 440 px) at the right edge, and
-        // the picture fills the room on its left, centred in it. From the
-        // first image: the player never shows large and alone before it
-        // (5-EPISODE-COLONNE-SUIVANTS-1RE-IMAGE-F7).
+        // the picture fills the room on its left, centred in it.
         await expect(stage.locator('.player-shell__rail')).toBeVisible();
-        expect(await railFirst()).toBe(true);
         await expect(async () => {
             const layout = await stageLayout(stage);
             expect(layout.natural).toEqual({ width: 86, height: 36 });
@@ -341,7 +329,7 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await stage.screenshot({
             path: testInfo.outputPath('wide-with-rail.png'),
         });
-        // read once: an effect there for a moment is already one too many.
+        // read once: an effect there for a moment already stops the card.
         expect(await effectsOnThePicture(video)).toEqual([]);
 
         // 2. Wide, but too narrow for the rail: the picture fills the
@@ -421,7 +409,18 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
                 return box ? box.width / box.height : 0;
             })
             .toBeCloseTo(4 / 3, 2);
-        // The wheel open changes nothing to that; read once, as above.
+        // Idea 1: the wheel says how the RTX card sharpens the film, and
+        // nothing here, the wheel open, keeps the card from doing it.
+        const card = page
+            .getByTestId('player-settings-rtx')
+            .getByRole('button', { name: 'Picture improved by your card' });
+        await expect(card).toHaveAttribute('aria-expanded', 'false');
+        await card.click();
+        await expect(
+            page.getByText('In the NVIDIA app, open System')
+        ).toBeInViewport({ ratio: 1 });
+        await page.screenshot({ path: testInfo.outputPath('rtx-card.png') });
+        // read once: an effect there for a moment already stops the card.
         expect(await effectsOnThePicture(video)).toEqual([]);
         await page.getByTestId('player-settings-close').click();
         await format.click();
@@ -457,7 +456,7 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         const bar = page.locator('.player-controls__timeline-bar');
         const label = page.getByTestId('player-controls-timeline-label');
         await pointAt(bar, 0.09);
-        await expect(label).toHaveText('0:03');
+        await expect(label).toHaveText('0:02');
         await pictureForCase(page, 'IDEE-36-image-au-dessus-de-la-barre');
         const picture = page.getByTestId('player-controls-timeline-picture');
         await expect(picture).toBeVisible();
@@ -476,66 +475,5 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await pointAt(bar, 0.915);
         await expect(label).toHaveText('0:27');
         await expect(picture).toHaveCount(0);
-
-        // A click leaves for the second the label says, near both ends too:
-        // 2.55 s and 27.45 s, which the slider's thumb made 2 and 28.
-        const position = page.locator('.player-controls__time--current');
-        for (const [share, second] of [
-            [0.085, '0:03'],
-            [0.915, '0:27'],
-        ] as const) {
-            await pointAt(bar, share);
-            await expect(label).toHaveText(second);
-            const before = (await position.textContent()) ?? '';
-            await page.mouse.down();
-            await page.mouse.up();
-            await expect(position).not.toHaveText(before);
-            await page.screenshot({
-                path: testInfo.outputPath(`clicked-${second.slice(2)}.png`),
-            });
-            await expect(position).toHaveText(second);
-            await expect
-                .poll(() =>
-                    video.evaluate((element: HTMLVideoElement) =>
-                        Math.floor(element.currentTime)
-                    )
-                )
-                .toBe(Number(second.slice(2)));
-        }
-
-        // 6. DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC: a film of two hours, dragged to
-        // its end. Its times gain and lose digits, « ends at » has nothing
-        // left to say; the bar stays where it was pressed.
-        await video.evaluate((element: HTMLVideoElement) => {
-            Object.defineProperty(element, 'duration', { value: 7200 });
-            element.dispatchEvent(new Event('durationchange'));
-        });
-        const left = page.getByTestId('player-controls-remaining-time');
-        await pointAt(bar, 0.05);
-        const pressed = await placeOf(bar);
-        const moves: number[] = [];
-        await page.mouse.down();
-        for (const [step, share, now, rest] of [
-            [1, 0.05, /^\d:\d\d$/, /^−1:\d\d:\d\d$/],
-            [2, 0.6, /^1:\d\d:\d\d$/, /^−\d\d:\d\d$/],
-            [3, 1.01, /^2:00:00$/, /^−0:00$/],
-        ] as const) {
-            await page.mouse.move(
-                pressed.x + pressed.width * share,
-                pressed.y + pressed.height / 2
-            );
-            await expect(position).toHaveText(now);
-            await expect(left).toHaveText(rest);
-            await pictureForCase(
-                page.locator('.player-controls__bar'),
-                `DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-${step}`
-            );
-            const place = await placeOf(bar);
-            moves.push(
-                Math.abs(place.x - pressed.x),
-                Math.abs(place.width - pressed.width)
-            );
-        }
-        expect(Math.max(...moves)).toBeLessThan(1);
     });
 });

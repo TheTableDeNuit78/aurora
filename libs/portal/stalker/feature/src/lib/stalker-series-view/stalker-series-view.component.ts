@@ -39,7 +39,6 @@ import {
     SeasonContainerPlaybackToggleRequest,
     SeasonContainerSeasonPlaybackToggleRequest,
     SeasonContainerSeriesPlaybackToggleRequest,
-    SheetPrefetchDirective,
     SimilarRailComponent,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
@@ -148,7 +147,6 @@ interface StalkerSeriesPlaybackRequestContext {
         MetaChipComponent,
         NextEpisodeLineComponent,
         PortalDetailShellComponent,
-        SheetPrefetchDirective,
         SimilarRailComponent,
         VodMoreMenuComponent,
         PortalInlinePlayerComponent,
@@ -1062,13 +1060,12 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         this.startingEpisodeId.set(null);
     }
 
-    /** A function of its own: the player's `hearTime` is handed it. */
-    readonly handleInlineTimeUpdate = (event: {
+    handleInlineTimeUpdate(event: {
         currentTime: number;
         duration: number;
-    }): void => {
+    }): void {
         this.positionWriter.handleTimeUpdate(event);
-    };
+    }
 
     showCopyNotification(): void {
         if (phoneSaysCopied()) return;
@@ -1102,8 +1099,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     }
 
     handleInlinePlaybackEnded(): void {
-        // The provider refused this episode: it is not over.
-        if (this.positionWriter.playsRefusalClip()) return;
         const navigation = this.inlineSeriesNavigation();
         if (!navigation?.autoplayEnabled || !navigation.canNext) {
             return;

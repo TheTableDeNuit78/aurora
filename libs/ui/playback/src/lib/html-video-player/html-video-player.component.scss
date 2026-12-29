@@ -42,13 +42,9 @@
     object-fit: cover;
 }
 
-// Without the bars drawn inside the file: their shares, set on the element by
-// `applyPictureFormat`, nothing cut until then.
+// Without the bars drawn inside the file.
 #video-player[data-picture-format='zoom'] {
-    --picture-cut: 0%;
-    --picture-sides: 0%;
-
-    object-view-box: inset(var(--picture-cut) var(--picture-sides));
+    object-view-box: inset(var(--picture-cut, 0%) 0);
 }
 
 #video-player[data-picture-format='fill'],

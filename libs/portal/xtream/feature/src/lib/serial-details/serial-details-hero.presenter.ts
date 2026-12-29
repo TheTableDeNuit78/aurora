@@ -13,7 +13,6 @@ import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import { youtubeEmbedUrl } from '@iptvnator/shared/interfaces';
 import {
     createSeriesHeroState,
-    type SheetTrailer,
     TrailerDialogService,
     type SeriesHeroQuickStart,
     type SimilarRailItem,
@@ -236,25 +235,11 @@ export class SerialDetailsHeroPresenter {
             : null
     );
 
-    /**
-     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
-     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
-     */
-    prepareTrailer(): void {
-        this.trailerDialog.prepare(this.trailer());
-    }
-
-    /** The trailer, or YouTube's search for it. */
     openTrailer(): void {
-        this.trailerDialog.show(this.trailer());
-    }
-
-    private trailer(): SheetTrailer {
-        return {
-            embedUrl: this.trailerEmbedUrl(),
-            title: this.hero.title(),
-            year: this.hero.year(),
-        };
+        const embedUrl = this.trailerEmbedUrl();
+        if (embedUrl) {
+            this.trailerDialog.open({ embedUrl, title: this.hero.title() });
+        }
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

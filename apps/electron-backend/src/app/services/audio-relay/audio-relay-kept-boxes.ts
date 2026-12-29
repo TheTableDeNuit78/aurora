@@ -10,15 +10,7 @@
  * earlier holds the same fragments, their clocks further on: from the
  * keyframe before N, each clock is brought back to 0 and each edit list
  * rewritten to skip to N. The element cannot tell the two apart.
- *
- * 5-REPRISE-RELAYEE-IMAGE-CLE-F3: a run asked from the keyframe before N has
- * the same edit lists, its sound there from that keyframe. Its header is
- * rewritten the same way to start on it, and says which second that is.
  */
-import {
-    RELAY_START_UNKNOWN,
-    relayStartName,
-} from '@iptvnator/shared/interfaces';
 import {
     afterTimes,
     type BoxSpan,
@@ -231,17 +223,6 @@ export function restartedMoov(
         at = top.end;
     }
     return box('moov', ...parts);
-}
-
-/**
- * Writes in `moov` the film's second its 0 is, as its picture track's name.
- * False: its ffmpeg was not asked for that name, or it has no picture.
- */
-export function sayStart(moov: Buffer, seconds: number): boolean {
-    const at = moov.indexOf(RELAY_START_UNKNOWN, 0, 'latin1');
-    if (at < 0) return false;
-    moov.write(relayStartName(seconds), at, 'latin1');
-    return true;
 }
 
 /** A copy of `moof`, each track's clock brought back by its base. */

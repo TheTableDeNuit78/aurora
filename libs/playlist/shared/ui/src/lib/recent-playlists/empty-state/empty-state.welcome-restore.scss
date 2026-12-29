@@ -94,21 +94,10 @@
         overflow-y: auto;
     }
 
-    // No « Tu as une sauvegarde ? » in a browser: its link leads to Settings
-    // → Backup, which only the phone app has there (elsewhere its address
-    // falls back to « Général »).
-    .welcome-restore:not(.welcome-restore--phone-app) {
+    // No « Tu as une sauvegarde ? »: its link leads to Settings → Backup,
+    // which the phone does not have (that section is hidden there and its
+    // address falls back to « Général »).
+    .welcome-restore {
         display: none;
-    }
-
-    // One thing per line, the link as tall as a finger needs.
-    .welcome-restore--phone-app {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-
-        .welcome-restore__link {
-            min-height: 48px;
-        }
     }
 }

@@ -25,8 +25,7 @@ import {
 const SHOWN = 6;
 const deadFile = (index: number) =>
     `${String(index).padStart(6, '0')}${'x'.repeat(20)}.jpg`;
-/** At the size the cards draw (5-AFFICHES-TAILLE-CARTE-PC-F8). */
-const TMDB = 'https://image.tmdb.org/t/p/w342/';
+const TMDB = 'https://image.tmdb.org/t/p/w500/';
 
 const POSTER_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450">' +

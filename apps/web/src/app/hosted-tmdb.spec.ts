@@ -4,11 +4,9 @@ import { Store } from '@ngrx/store';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { of } from 'rxjs';
-import { AccountTitleCountriesService } from '@iptvnator/portal/shared/util';
 import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import {
     CatalogTitleMatchService,
-    SettingsStore,
     TmdbPcRelayService,
     TmdbRuntimeService,
 } from '@iptvnator/services';
@@ -41,8 +39,6 @@ describe('provideHostedTmdb (3R-TEL-ACTEUR-TMDB-F5)', () => {
     let sent: (string | null)[];
     let start: jest.Mock;
     let matchKeptTitles: jest.Mock;
-    let keptTitleCountries: jest.Mock;
-    const frenchOnly = signal(true);
     const playlists = [
         { _id: 'xt-1', title: 'Mon compte', serverUrl: 'http://a' },
         { _id: 'm3u-1', title: 'Une liste' },
@@ -70,11 +66,7 @@ describe('provideHostedTmdb (3R-TEL-ACTEUR-TMDB-F5)', () => {
                 { provide: Store, useValue: { select: () => of(playlists) } },
                 {
                     provide: PwaXtreamDataSource,
-                    useValue: { matchKeptTitles, keptTitleCountries },
-                },
-                {
-                    provide: SettingsStore,
-                    useValue: { showFrenchContentOnly: frenchOnly },
+                    useValue: { matchKeptTitles },
                 },
             ],
         });
@@ -90,11 +82,6 @@ describe('provideHostedTmdb (3R-TEL-ACTEUR-TMDB-F5)', () => {
         matchKeptTitles = jest.fn(async (titles: readonly string[]) =>
             titles.map((queryTitle) => ({ queryTitle }))
         );
-        frenchOnly.set(true);
-        keptTitleCountries = jest.fn(async () => ({
-            movie: ['|yaga (2026)'],
-            series: [],
-        }));
         window.electron = {
             hostedServerTmdbKey: async (value: string | null) => {
                 sent.push(value);
@@ -194,32 +181,6 @@ describe('provideHostedTmdb (3R-TEL-ACTEUR-TMDB-F5)', () => {
         expect(TestBed.inject(CatalogTitleMatchService).isAvailable).toBe(
             false
         );
-    });
-
-    // 4.35: « YAGA (2026) (CA) » on the phone's Home.
-    it('on a phone its PC serves, its kept lists tell the countries apart, again under the other box', async () => {
-        Reflect.deleteProperty(window, 'electron');
-        boot();
-        const films = () =>
-            TestBed.inject(AccountTitleCountriesService).apart(
-                'xt-1',
-                'a',
-                'movie'
-            );
-        expect(films()).toBeNull();
-
-        await servedByPc(true);
-        expect(films()?.size).toBe(0);
-        await new Promise((resolve) => setTimeout(resolve));
-        expect([...(films() ?? [])]).toEqual(['|yaga (2026)']);
-        expect(keptTitleCountries.mock.calls).toEqual([['xt-1']]);
-        frenchOnly.set(false);
-        films();
-        expect(keptTitleCountries).toHaveBeenCalledTimes(2);
-
-        // The app torn down: the lists go with it.
-        TestBed.resetTestingModule();
-        expect(films()).toBeNull();
     });
 
     it('on the PC, its worker matches: no phone matcher', async () => {

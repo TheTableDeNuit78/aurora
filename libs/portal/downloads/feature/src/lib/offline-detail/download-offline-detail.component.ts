@@ -4,6 +4,7 @@ import {
     computed,
     effect,
     inject,
+    signal,
     untracked,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -18,12 +19,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     DownloadsService,
-    FailedUntilBack,
     injectByteSizeText,
     keptImage,
     SettingsStore,
 } from '@iptvnator/services';
-import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
     CastCrewRowComponent,
     DetailActionButtonComponent,
@@ -34,15 +33,12 @@ import {
     MetaChipComponent,
     PortalDetailShellComponent,
     scrollToCastCrewRow,
-    SheetPrefetchDirective,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import type { DownloadFileActionType } from '../download-actions';
 import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
-import { PcLibraryBetterButtonComponent } from '../pc-library/pc-library-better-button.component';
-import { PcLibrarySagaRowComponent } from '../pc-library/pc-library-saga-row.component';
 import {
     buildDownloadOfflineDetail,
     type DownloadOfflineEpisode,
@@ -61,7 +57,6 @@ import {
     offlineMovieMenu,
     offlinePeopleAsCast,
     offlinePositiveFinite,
-    offlineRatingLabel,
     offlineSeasonTestId,
     offlineStillNumber,
     type OfflineDetailItem,
@@ -77,7 +72,6 @@ import { DownloadOfflineProviderCoordinatorService } from './download-offline-pr
 import { createDownloadOfflineRouteContext } from './download-offline-route-context';
 import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
 import { injectOfflineHeading } from './offline-heading';
-import { injectOfflineQuality } from './offline-quality';
 
 @Component({
     selector: 'app-download-offline-detail',
@@ -92,11 +86,8 @@ import { injectOfflineQuality } from './offline-quality';
         MatIconModule,
         MatMenuModule,
         MatTooltipModule,
-        PcLibraryBetterButtonComponent,
-        PcLibrarySagaRowComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
-        SheetPrefetchDirective,
         TranslatePipe,
         VodMoreMenuComponent,
     ],
@@ -115,7 +106,6 @@ import { injectOfflineQuality } from './offline-quality';
         DownloadOfflineProviderCoordinatorService,
         DownloadOfflineRouteNavigationService,
         DownloadOfflineSeasonSelectionService,
-        provideWorkspaceSheetPrefetch(),
     ],
 })
 export class DownloadOfflineDetailComponent {
@@ -177,14 +167,13 @@ export class DownloadOfflineDetailComponent {
             .downloads()
             .find(({ id }) => id === this.downloadId())
     );
-    /** What its account and TMDB say of it, once both have answered. */
-    private readonly resolvedMetadata = computed(() => {
-        const { key, snapshot } = this.metadataResolution.resolution();
-        return key === this.metadataResolutionKey() ? snapshot : undefined;
-    });
     readonly metadata = computed(() => {
         const detail = this.detail();
-        return detail && (this.resolvedMetadata() ?? detail.snapshot);
+        if (!detail) return undefined;
+        const resolved = this.metadataResolution.resolution();
+        return resolved.key === this.metadataResolutionKey()
+            ? (resolved.snapshot ?? detail.snapshot)
+            : detail.snapshot;
     });
     /** The title and its language, written as on the title's own sheet. */
     readonly heading = injectOfflineHeading(
@@ -265,14 +254,13 @@ export class DownloadOfflineDetailComponent {
         const detail = this.detail();
         return detail?.kind === 'series' ? detail.seasons : [];
     });
-    readonly selectedSeason = computed(() =>
-        this.seasonSelection.selected(this.routeContext(), this.seasons())
-    );
+    readonly selectedSeason = computed(() => {
+        return this.seasonSelection.selected(
+            this.routeContext(),
+            this.seasons()
+        );
+    });
     readonly count = computed(() => offlineEpisodeCount(this.selectedSeason()));
-    readonly filmQuality = injectOfflineQuality(
-        this.detail,
-        this.resolvedMetadata
-    );
     readonly movieFileSize = computed(() => {
         const detail = this.detail();
         return detail?.kind === 'movie'
@@ -288,9 +276,6 @@ export class DownloadOfflineDetailComponent {
     readonly durationLabel = computed(() =>
         offlineDurationLabel(this.metadata()?.durationMinutes)
     );
-    readonly ratingLabel = computed(() =>
-        offlineRatingLabel(this.metadata()?.rating)
-    );
     readonly playsInApp = playsInApp;
     readonly seasonTestId = offlineSeasonTestId;
     readonly episodeCoordinate = offlineEpisodeCoordinate;
@@ -300,7 +285,7 @@ export class DownloadOfflineDetailComponent {
     readonly positiveFinite = offlinePositiveFinite;
     readonly scrollToCast = scrollToCastCrewRow;
     /** Images that failed to load (no Internet): the next one is tried. */
-    private readonly failedStills = new FailedUntilBack();
+    private readonly failedStills = signal<ReadonlySet<string>>(new Set());
 
     constructor() {
         void this.downloadsService.loadDownloads();
@@ -366,7 +351,7 @@ export class DownloadOfflineDetailComponent {
 
     /** The episode's image, else the series' poster, else none: its number. */
     episodeStill(episode: DownloadOfflineEpisode): string | null {
-        const failed = this.failedStills.now();
+        const failed = this.failedStills();
         const still = episode.episodeMetadata?.stillUrl?.trim();
         return (
             [this.keptOr(still), still, this.posterUrl()].find(
@@ -381,7 +366,7 @@ export class DownloadOfflineDetailComponent {
     }
 
     onStillError(url: string): void {
-        this.failedStills.add(url);
+        this.failedStills.update((failed) => new Set(failed).add(url));
     }
 
     isPending(item: OfflineDetailItem): boolean {
@@ -403,10 +388,6 @@ export class DownloadOfflineDetailComponent {
 
     async playEpisode(item: OfflineDetailItem | null): Promise<void> {
         if (item) await this.runFileAction('play', item);
-    }
-
-    askPortalAhead(urgent: boolean): void {
-        this.providerCoordinator.askAhead(this.providerItem(), urgent);
     }
 
     async viewInPortal(): Promise<void> {

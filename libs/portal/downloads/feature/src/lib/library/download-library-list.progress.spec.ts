@@ -133,13 +133,6 @@ function text(element: Element | null | undefined): string {
     return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** A row's « Où vous en êtes » cell, by its row key. */
-function cellOf(root: HTMLElement, key: string): Element | null {
-    return root.querySelector(
-        `[data-test-id="library-list-row-${key}"] [data-test-id="library-list-progress"]`
-    );
-}
-
 // The list as the tab shows it: the tab reads what was watched.
 describe('DownloadDiskTabComponent « Où vous en êtes » (C66 2 B)', () => {
     let reads: jest.Mock;
@@ -177,7 +170,12 @@ describe('DownloadDiskTabComponent « Où vous en êtes » (C66 2 B)', () => {
         await new Promise((resolve) => setTimeout(resolve));
         await fixture.whenStable();
         const root = fixture.nativeElement as HTMLElement;
-        return { fixture, root, cell: (key: string) => cellOf(root, key) };
+        /** Each row's « Où vous en êtes » cell, by its row key. */
+        const cell = (key: string) =>
+            root.querySelector(
+                `[data-test-id="library-list-row-${key}"] [data-test-id="library-list-progress"]`
+            );
+        return { fixture, root, cell };
     }
 
     it('heads the column « Où tu en es », after the size', async () => {
@@ -367,110 +365,6 @@ describe('DownloadDiskTabComponent « Où vous en êtes » (C66 2 B)', () => {
         await fixture.whenStable();
         expect(reads).toHaveBeenCalledTimes(1);
         expect(reads).toHaveBeenCalledWith('source-a');
-    });
-
-    // 5-TELECHARGEMENTS-DISQUE-PROGRESSION-DES-LA-1RE-IMAGE-F4: read again
-    // from nothing at each visit, every cell and « Choisir ce qui est fini »
-    // came after the page's first image.
-    describe('from one visit to the next', () => {
-        const STARTED = vod(101, 4435, 6720);
-        const WATCHED = vod(101, 6700, 6720);
-        const FILM = movie(1, 101, 3);
-
-        /** From now on the database answers when the test says so. */
-        function answersByHand() {
-            const answers: {
-                resolve: (rows: PlaybackPositionData[]) => void;
-                reject: (error: Error) => void;
-            }[] = [];
-            reads.mockImplementation(
-                () =>
-                    new Promise((resolve, reject) =>
-                        answers.push({ resolve, reject })
-                    )
-            );
-            return answers;
-        }
-
-        /** The page opened again, stopped at its first image. */
-        function visit(entities: readonly DownloadLibraryEntity[]) {
-            const fixture = TestBed.createComponent(DownloadDiskTabComponent);
-            fixture.componentRef.setInput('entities', entities);
-            fixture.detectChanges();
-            const root = fixture.nativeElement as HTMLElement;
-            const settle = async () => {
-                await new Promise((resolve) => setTimeout(resolve));
-                await fixture.whenStable();
-            };
-            return {
-                root,
-                settle,
-                leave: () => fixture.destroy(),
-                film: (id = 1) => text(cellOf(root, `movie:${id}`)),
-            };
-        }
-
-        it('shows at once what the last visit read, then what the database says', async () => {
-            const seen = movie(2, 102, 2);
-            const { fixture } = await render([FILM, seen], {
-                'source-a': [
-                    STARTED,
-                    vod(102, 6100, 6720),
-                    // Watched in streaming, not downloaded yet.
-                    vod(103, 4435, 6720),
-                ],
-            });
-            fixture.destroy();
-            const answers = answersByHand();
-
-            const page = visit([FILM, seen, movie(3, 103, 1)]);
-            expect(page.film(1)).toBe('reste 38 min');
-            expect(page.film(2)).toBe('Vu en entier');
-            // Downloaded since: known, never « pas encore vu » on a guess.
-            expect(page.film(3)).toBe('reste 38 min');
-            expect(
-                page.root.querySelector(
-                    '[data-test-id="downloads-disk-finished"]'
-                )
-            ).not.toBeNull();
-
-            // The database keeps the last word, asked once at each visit.
-            answers[0].resolve([WATCHED]);
-            await page.settle();
-            expect(page.film(1)).toBe('Vu en entier');
-            expect(page.film(2)).toBe('pas encore vu');
-            expect(reads).toHaveBeenCalledTimes(2);
-        });
-
-        it('keeps an answer that lands once the page is left, never an older one, and what it shows when a read fails', async () => {
-            const { fixture } = await render([FILM], {
-                'source-a': [STARTED],
-            });
-            fixture.destroy();
-            const answers = answersByHand();
-
-            // Two visits, the second answered first.
-            visit([FILM]).leave();
-            const second = visit([FILM]);
-            answers[1].resolve([WATCHED]);
-            await second.settle();
-            answers[0].resolve([STARTED]);
-            await second.settle();
-            expect(second.film()).toBe('Vu en entier');
-            second.leave();
-
-            // Left before its answer: the next visit opens on it.
-            const third = visit([FILM]);
-            third.leave();
-            answers[2].resolve([STARTED]);
-            await new Promise((resolve) => setTimeout(resolve));
-            const last = visit([FILM]);
-            expect(last.film()).toBe('reste 38 min');
-
-            answers[3].reject(new Error('read failed'));
-            await last.settle();
-            expect(last.film()).toBe('reste 38 min');
-        });
     });
 
     // Idea 140 (Hugo's pick): « un bouton « Choisir ce qui est fini » coche

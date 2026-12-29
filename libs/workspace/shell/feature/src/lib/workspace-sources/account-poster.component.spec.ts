@@ -67,14 +67,7 @@ const FACTS: Record<string, AccountFacts> = {
     },
     bureau: ok(NOW / 1000 + 224.5 * DAY, 0, 3, 90),
     down: { ...CHECKING_FACTS, reach: 'unreachable' },
-    // Asked, not answered yet: the date is the one read last time.
-    asked: {
-        ...CHECKING_FACTS,
-        expiresAtSeconds: Date.UTC(2027, 1, 1, 12) / 1000,
-    },
     garage: { ...ok(NOW / 1000 + 30 * DAY, 0, 1, 80), disabled: true },
-    // Past its date, and its provider still accepts it.
-    late: ok(Date.UTC(2026, 10, 2, 12) / 1000, 1, 1, 300),
 };
 
 /** Text as read: spaces folded (`\s` takes French « 104 280 » spaces too). */
@@ -163,55 +156,6 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
         expect(q('.cards')).toBeNull();
         expect(read(q('.add-row__add'))).toBe('Ajouter un second compte');
         expect(q('.add-row__hint')).toBeNull();
-    });
-
-    it('shows the date read last time while the provider is asked: « Vérification… », no connections or server yet', () => {
-        const asked = account('asked', 'Mon abonnement');
-        const { element } = render({ account: asked, others: [SALON, asked] });
-        const q = (selector: string) => element.querySelector(selector);
-
-        expect(read(q('.poster__big'))).toBe('2 mois.');
-        expect(read(q('.poster__sentence b'))).toBe('1er février 2027');
-        expect(read(q('.state'))).toBe('Vérification…');
-        expect(q('.state')?.classList).toContain('state--neutral');
-        expect(read(element)).toContain('mesure en cours…');
-
-        // Its card too: its days, and its place, are there from the start.
-        const cards = [...element.querySelectorAll('.card')].map(read);
-        expect(cards).toHaveLength(2);
-        expect(cards[0]).toContain('Salon');
-        expect(cards[1]).toContain('74 jours');
-        expect(cards[1]).toContain('Vérification…');
-    });
-
-    it('says the date gone by of an account its provider still accepts, on the poster and on its card', () => {
-        const late = account('late', 'Chambre');
-        const { element } = render({ account: late, others: [SALON, late] });
-        const q = (selector: string) => element.querySelector(selector);
-
-        expect(read(q('.poster__big'))).toBe('Date passée.');
-        expect(read(q('.state'))).toBe('Actif');
-        expect(q('.state')?.classList).toContain('state--ok');
-        expect(read(q('.poster__sentence'))).toBe(
-            'Ton abonnement devait se terminer le 2 novembre 2026, mais ton fournisseur l’accepte encore.'
-        );
-        expect(read(q('.poster__sentence b'))).toBe('2 novembre 2026');
-        expect(q('.timeline__mark')).toBeNull();
-        expect(read(q('.box'))).toContain('1 / 1');
-
-        const [card] = element.querySelectorAll('.card');
-        expect(
-            [...card.querySelectorAll('.card__bottom > span')]
-                .map(read)
-                .filter(Boolean)
-        ).toEqual([
-            'Date passée',
-            'depuis le 2 novembre',
-            '1 / 1',
-            'connexions',
-        ]);
-        expect(card.querySelector('.card__big--urgent')).not.toBeNull();
-        expect(card.querySelector('.card__name--ended')).toBeNull();
     });
 
     it('sets the other accounts as cards, the most urgent first, a click opening one', () => {
@@ -514,17 +458,16 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
         const inputs = {
             account: OPEN,
             others: [SALON, CHALET, stalker],
-            canTakeOver: true,
+            canPrepare: true,
         };
         const takeover = (element: HTMLElement) =>
             element.querySelector<HTMLButtonElement>(
                 '[data-test-id="account-takeover"]'
             );
-        // No other Xtream account, an open one that is not, or a phone's app,
-        // which prepares its catalogue too but has no base to write in: nothing.
+        // No other Xtream account, or an open one that is not: nothing.
         for (const none of [
             { ...inputs, others: [stalker] },
-            { ...inputs, canTakeOver: false, canPrepare: true },
+            { ...inputs, canPrepare: false },
         ])
             expect(takeover(render(none).element)).toBeNull();
 

@@ -25,7 +25,6 @@ import {
     spaceNeeded,
     type ElectronDownloadMovePlacement,
 } from '@iptvnator/shared/interfaces';
-import { SheetPrefetchDirective } from '@iptvnator/ui/components';
 import type {
     DownloadItemAction,
     DownloadItemActionType,
@@ -85,7 +84,6 @@ const STATUS_ICONS: Readonly<Record<DownloadItem['status'], string>> = {
         MatMenuModule,
         MatTooltip,
         NgTemplateOutlet,
-        SheetPrefetchDirective,
         TranslatePipe,
         DownloadProgressRingComponent,
         DownloadRateLineComponent,
@@ -126,8 +124,6 @@ export class DownloadQueueComponent {
     readonly itemAction = output<DownloadItemAction>();
     readonly retryAllRequested = output<readonly DownloadItem[]>();
     readonly openRequested = output<DownloadItem>();
-    /** C145 d2: a title rested on, or pressed, before it asks to open. */
-    readonly openAhead = output<{ item: DownloadItem; urgent: boolean }>();
     /**
      * A finished file still on the disk: its offline page, like its card in
      * the Library tab.
@@ -299,23 +295,14 @@ export class DownloadQueueComponent {
     requestOpen(item: DownloadItem): void {
         if (item.contentType === 'catchup') return;
         if (this.isPending(item.id)) return;
-        if (this.onDisk(item)) {
+        if (
+            item.status === 'completed' &&
+            item.fileAvailability !== 'missing'
+        ) {
             this.offlineRequested.emit(item);
             return;
         }
         this.openRequested.emit(item);
-    }
-
-    /** Only for a title that opens its account's sheet. */
-    askAhead(item: DownloadItem, urgent: boolean): void {
-        if (item.contentType === 'catchup' || this.onDisk(item)) return;
-        if (!this.isPending(item.id)) this.openAhead.emit({ item, urgent });
-    }
-
-    private onDisk(item: DownloadItem): boolean {
-        return (
-            item.status === 'completed' && item.fileAvailability !== 'missing'
-        );
     }
 
     isPending(id: number): boolean {
@@ -412,9 +399,7 @@ export class DownloadQueueComponent {
 
     /**
      * « 1,2 Go sur 3,1 Go » (mock-up Telechargements-B) in the language, in
-     * place of IPTVnator's « 1.2 GB / 3.1 GB »; the same 1024 steps. Not
-     * started, its size is unknown (`null` in the database): what it holds
-     * alone, never « 0 o sur 0 o ».
+     * place of IPTVnator's « 1.2 GB / 3.1 GB »; the same 1024 steps.
      */
     sizesText(item: DownloadItem): string {
         const language = this.language();
@@ -424,7 +409,7 @@ export class DownloadQueueComponent {
             );
             return `${value}${NO_BREAK_SPACE}${name}`;
         };
-        if (!this.hasKnownTotal(item)) {
+        if (item.totalBytes === undefined) {
             return write(formatByteAmount(item.bytesDownloaded, language));
         }
         const total = formatByteAmount(item.totalBytes, language);

@@ -71,7 +71,6 @@ const serialItem = {
         director: '',
         genre: '',
         releaseDate: '2017-12-01',
-        tmdb: '70523',
         rating: '0',
         rating_5based: 0,
         cover: '',
@@ -568,7 +567,6 @@ describe('enrichSerialSelectionWithTmdb', () => {
         expect(enrichment.enrichTv).toHaveBeenCalledWith({
             title: 'Synthetic Series Alpha',
             year: 2017,
-            providerShowId: '70523',
         });
         const updated = store.setSelectedItem.mock.calls[0][0] as {
             series_id: string;
@@ -576,14 +574,6 @@ describe('enrichSerialSelectionWithTmdb', () => {
         };
         expect(updated.series_id).toBe('7');
         expect(updated.info.plot).toBe('TMDB tv overview');
-
-        // Another panel's name for the show's number.
-        const info = { ...serialItem.info, tmdb: '', tmdb_id: 70524 };
-        store.replaceItem({ ...serialItem, info });
-        await enrichSerialSelectionWithTmdb(store, enrichment, '7');
-        expect(enrichment.enrichTv).toHaveBeenLastCalledWith(
-            expect.objectContaining({ providerShowId: 70524 })
-        );
     });
 
     // 5-FICHES-F4: two answers waited for at once, not one after the other.

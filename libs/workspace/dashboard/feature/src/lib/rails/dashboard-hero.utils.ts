@@ -81,8 +81,6 @@ export interface DashboardHeroSlide extends DashboardHeroArtwork {
      * the app can download (Electron); null on the home page.
      */
     readonly download: DashboardHeroAction | null;
-    /** Its wide image as the last visit drew it (`DashboardHeroStills`). */
-    readonly still?: HTMLCanvasElement;
 }
 
 export type DashboardHeroBackdropSource = 'backdrop' | 'poster' | 'fallback';

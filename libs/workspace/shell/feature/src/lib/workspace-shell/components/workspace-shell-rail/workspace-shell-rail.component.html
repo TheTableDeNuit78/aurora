@@ -94,14 +94,10 @@
                  keyboard list (18 Dec 2026 at 23:19) left it for good. -->
             @for (tab of panelTabs(); track tab.key) {
                 @let isActive = activeTab() === tab.key && !tab.disabled;
-                @let isLit = litTab() === tab.key && !tab.disabled;
                 <a
                     class="rail-more-link"
-                    [appRailTabAhead]="
-                        tab.disabled || isActive ? null : tab.key
-                    "
                     [attr.data-test-id]="'rail-more-tab-' + tab.key"
-                    [class.is-active]="isLit"
+                    [class.is-active]="isActive"
                     [class.is-disabled]="tab.disabled"
                     [attr.aria-current]="isActive ? 'page' : null"
                     [attr.aria-disabled]="tab.disabled ? 'true' : null"
@@ -143,7 +139,7 @@
             class="bar-round rail-star"
             [attr.href]="hrefOf(tab)"
             (click)="onTabClick(tab, $event)"
-            [class.is-active]="starLit()"
+            [class.is-active]="starActive()"
             [attr.aria-current]="starActive() ? 'page' : null"
             [matTooltip]="
                 'WORKSPACE.SHELL.BAR.FAVORITES_AND_HISTORY' | translate
@@ -169,7 +165,7 @@
                     ? '/workspace/settings/backup'
                     : '/workspace/settings'
             "
-            [class.is-active]="isSettingsRoute() && openingTab() === null"
+            [class.is-active]="isSettingsRoute()"
             [matTooltip]="
                 (backupStopped()
                     ? 'WORKSPACE.SHELL.BAR.SETTINGS_BACKUP_STOPPED'
@@ -204,14 +200,12 @@
      nothing. -->
 <ng-template #barTab let-tab let-id="id">
     @let isActive = activeTab() === tab.key && !tab.disabled;
-    @let isLit = litTab() === tab.key && !tab.disabled;
     <a
         class="bar-tab"
-        [appRailTabAhead]="tab.disabled || isActive ? null : tab.key"
         [attr.id]="id ?? null"
         [attr.data-rail-key]="tab.key"
         [attr.data-test-id]="'bar-tab-' + tab.key"
-        [class.is-active]="isLit"
+        [class.is-active]="isActive"
         [class.is-disabled]="tab.disabled"
         [class.is-overflowing]="overflowKeys().has(tab.key)"
         [attr.aria-current]="isActive ? 'page' : null"
@@ -219,7 +213,7 @@
         [attr.href]="hrefOf(tab)"
         (click)="onTabClick(tab, $event)"
     >
-        @if (isLit) {
+        @if (isActive) {
             <span class="bar-pastille" aria-hidden="true"></span>
         }
         {{ tab.label }}

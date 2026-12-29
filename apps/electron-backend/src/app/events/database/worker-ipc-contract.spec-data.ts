@@ -5,8 +5,6 @@ type WorkerIpcContractCase = {
     args: unknown[];
     payload: unknown;
     forwardsEvents?: boolean;
-    /** Answered by a worker of its own, never by the app's. */
-    ownWorker?: boolean;
 };
 
 export const playlistId = 'playlist-1';
@@ -114,11 +112,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_GET_APP_PLAYLIST',
         args: [playlistId],
         payload: { playlistId },
-    },
-    {
-        operation: 'DB_GET_APP_PLAYLIST',
-        args: [playlistId, true],
-        payload: { playlistId, asStored: true },
     },
     {
         operation: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
@@ -252,11 +245,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
-        operation: 'DB_GET_CATALOG_REVISION',
-        args: [],
-        payload: {},
-    },
-    {
         operation: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
         args: [playlistId],
         payload: { playlistId },
@@ -316,11 +304,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
             contentType: 'movie',
             identity: { tmdbId: 100, releaseYear: 1995 },
         },
-    },
-    {
-        operation: 'DB_GET_CONTENT_BY_XTREAM_IDS',
-        args: [[42, 7], playlistId, 'movie'],
-        payload: { xtreamIds: [42, 7], playlistId, contentType: 'movie' },
     },
     {
         operation: 'DB_SET_CONTENT_METADATA_IF_MISSING',
@@ -548,7 +531,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
         args: ['fr-FR', 200],
         payload: { language: 'fr-FR', limit: 200 },
-        ownWorker: true,
     },
     {
         operation: 'DB_SET_TMDB_CARD_TITLES',

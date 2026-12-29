@@ -1,9 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
-import {
-    GLOBAL_FAVORITES_LIMIT,
-    XTREAM_FAVORITE_IDENTITY_CONFLICT,
-} from '@iptvnator/shared/interfaces';
+import { XTREAM_FAVORITE_IDENTITY_CONFLICT } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import {
     chunkValues,
@@ -114,7 +111,7 @@ export async function getFavoritesForBackup(
 }
 
 export async function getAllGlobalFavorites(db: AppDatabase) {
-    return selectFavoriteRows(db).limit(GLOBAL_FAVORITES_LIMIT);
+    return selectFavoriteRows(db).limit(500);
 }
 
 export async function reorderGlobalFavorites(

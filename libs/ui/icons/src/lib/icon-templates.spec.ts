@@ -367,20 +367,6 @@ describe('templates drawing <mat-icon svgIcon> (C82 C)', () => {
         expect(byHand).toEqual([]);
     });
 
-    // An icon bound through [innerHTML] is read again as text for every
-    // card: a sixth of the wait when Films opened (25 Dec 2026).
-    it('draws no icon through [innerHTML]: a list clones them (libAuroraIcon)', () => {
-        const readAgain: string[] = [];
-        for (const { file, text } of files) {
-            for (const [tag] of text.matchAll(
-                /\[innerHTML\]="[^"]*[iI]con[^"]*"/g
-            )) {
-                readAgain.push(`${file}: ${tag.replace(/\s+/g, ' ')}`);
-            }
-        }
-        expect(readAgain).toEqual([]);
-    });
-
     it('holds every icon name the converted folders compute', () => {
         expect(COMPUTED.filter((name) => !KNOWN.has(name))).toEqual([]);
     });

@@ -22,7 +22,6 @@ import {
     createSeriesHeroState,
     DETAIL_SIMILAR_SOURCE,
     mergeSimilarRailItems,
-    type SheetTrailer,
     TrailerDialogService,
     type SeriesHeroQuickStart,
     type SimilarRailItem,
@@ -104,11 +103,6 @@ export class StalkerSeriesHeroPresenter {
         ratingChipLabel(this.info()?.rating_imdb)
     );
 
-    /** Kinopoisk's own, written as the « ★ » is: never « 7.455 ». */
-    readonly kinopoiskRating = computed(() =>
-        ratingChipLabel(this.info()?.rating_kinopoisk)
-    );
-
     /**
      * The old sheet's « 3 saison(s) »: the seasons that have episodes, a lazy
      * series' seasons still to load included. Null while the list is on its
@@ -178,25 +172,11 @@ export class StalkerSeriesHeroPresenter {
             : null
     );
 
-    /**
-     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
-     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
-     */
-    prepareTrailer(): void {
-        this.trailerDialog.prepare(this.trailer());
-    }
-
-    /** The trailer, or YouTube's search for it. */
     openTrailer(): void {
-        this.trailerDialog.show(this.trailer());
-    }
-
-    private trailer(): SheetTrailer {
-        return {
-            embedUrl: this.trailerEmbedUrl(),
-            title: this.hero.title(),
-            year: this.hero.year(),
-        };
+        const embedUrl = this.trailerEmbedUrl();
+        if (embedUrl) {
+            this.trailerDialog.open({ embedUrl, title: this.hero.title() });
+        }
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

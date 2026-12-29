@@ -33,8 +33,7 @@ Related:
   asynchronously and patches the selected item once TMDB responds. A
   staleness guard drops responses that arrive after the user navigated away.
 - All TMDB lookups are cached: SQLite (`tmdb_metadata` table) in Electron,
-  session-scoped in-memory map in the PWA, over an IndexedDB database of its
-  own in the phone app.
+  session-scoped in-memory map in the PWA.
 - Attribution (TMDB logo + "This product uses the TMDB API but is not
   endorsed or certified by TMDB.") is shown in the settings TMDB section and
   in Settings > About, as required by TMDB's terms.
@@ -43,9 +42,8 @@ Related:
 
 There is no key transfer any more (Hugo, 19 Dec 2026 at 01:06,
 3R-ENLEVER-TRANSFERT-CLE-TMDB-F5): the key comes back with the other settings
-in the Firebase backup (`backup-settings.ts`). The phone app reads that backup
-itself and holds the key (`phone-backup-settings.ts`); a phone's browser never
-does: its PC asks TMDB for it (`tmdb-proxy-router.ts`, `hosted-tmdb-key.ts`).
+in the Firebase backup (`backup-settings.ts`), and a phone never holds it: its
+PC asks TMDB for it (`tmdb-proxy-router.ts`, `hosted-tmdb-key.ts`).
 
 Ordinary settings saves preserve the key already in IndexedDB unless the user
 edits that field. Other tabs reread the key after a save notification. The
@@ -344,9 +342,8 @@ range 0–21 without inventing a country. Bare provider zero is ambiguous and
 omitted; explicit `0+` is retained. Official TMDB `0` remains valid. Blank,
 N/A, NR and Unrated do not mean unrestricted. Missing or failed metadata shows
 “Age: no data”; Play remains available. Tooltip and accessible text explain
-the foreign-country fallback, and never name the metadata source (Hugo,
-28 Dec 2026, #3070). This is descriptive metadata, not an age gate or a
-promise that content is suitable for children.
+the source and foreign-country fallback. This is descriptive metadata, not
+an age gate or a promise that content is suitable for children.
 
 Fresh legacy details cached under `id:<id>|v2` may lack the appended property.
 On the next lookup of that title only, the shared client refreshes that same
@@ -459,17 +456,11 @@ An Xtream show's sheet asks its pages side by side, not one after the other.
 While the search runs, `TmdbMetadataClient` already asks the page of the number
 the title's card has (`cardTitle:` row, `askCardMatchAhead`), a film's too; the
 search alone decides what the sheet shows, and two askers of one page share one
-answer. As soon as a show's number is known (that card's, its provider's, the
-search's or the user's choice), `onShowMatched` has the season its
+answer. As soon as a show's number is known (that card's, the search's or the
+user's choice, never the provider's own), `onShowMatched` has the season its
 sheet opens on asked too (`TmdbSeasonClient.askAhead`); the next `getSeason`
 takes that answer once, and asks again if it had failed. A season's missing text
 is still filled by `getSeason`, once the show's original language is known.
-
-The number an Xtream show's own sheet gives (`info.tmdb`, `providerShowId`) has
-its page asked beside the search too. That page is shown without waiting for the
-search when it bears the very name and the very year asked (`isShowAsked`), and
-it then always wins, whichever answered first; any doubt (another name, a year
-apart, no year, a dead number) leaves the search alone to decide.
 
 That season is the season container's own choice, not the provider's first: both
 read `season-auto-select.util.ts` (`@iptvnator/portal/shared/util`), the sheet
@@ -600,7 +591,7 @@ Filmography has two scopes:
   rest open the portal search prefilled with the title (`?q=`). Stalker
   has no local catalog, so every title goes through the portal search.
 - **All portals** (Electron only, toggle hidden in the PWA): one batched
-  match (`DB_MATCH_TITLES` worker requests of ten titles, see "Sending a
+  match (`DB_MATCH_TITLES` worker requests of five titles, see "Sending a
   batched match") runs a trigram-FTS lookup per title
   over ALL imported Xtream playlists
   (`operations/title-match.operations.ts`), confirming candidates with
@@ -615,17 +606,13 @@ Filmography has two scopes:
 
 `CatalogTitleMatchService.matchTitles` deduplicates the titles, keeps the
 first `TITLE_MATCH_TITLE_LIMIT` (200, the worker's own cap) and sends them
-in `DB_MATCH_TITLES` requests of `TITLE_MATCH_REQUEST_SIZE` (10), one after
+in `DB_MATCH_TITLES` requests of `TITLE_MATCH_REQUEST_SIZE` (5), one after
 another, concatenating the answers in order. The DB worker answers one
 request at a time, so a whole rail's batch in one request held every other
 read behind it: on a 3.9M-title library one recommendations batch took
 95 s cold and kept the dashboard's playback positions (and with them the
-Continue Watching rail) waiting; now other reads wait for ten titles at
-most. Each request prepares one statement for all its titles, asks the index
-for each word in pieces of three letters (« matrix » as « mat » and « rix »:
-fewer of its lists to read), and takes the shortest catalog titles first
-rather than SQLite's `rank`; the normalized-title comparison still decides
-what matches. The answer stays all-or-nothing: a failed request returns no
+Continue Watching rail) waiting; now other reads wait for five titles at
+most. The answer stays all-or-nothing: a failed request returns no
 matches, as one failed request did before. (The batch no longer restarts
 on a lock change: Aurora has no parental lock since 17 Nov 2026.)
 
@@ -862,15 +849,6 @@ so the test does not depend on a TMDB API key or external API access.
 The PWA uses a session-scoped in-memory map (acceptable for phase 1; TMDB
 supports CORS so the PWA calls the API directly).
 
-The phone app (`mobile-shell/`) has no PC to ask: with the key of its settings
-the page calls TMDB itself, and the same map stands over what the phone keeps
-from one opening to the next (`phone-tmdb-sheets.ts`, database `aurora-tmdb`).
-The sheets weigh 50 MB together at most, the oldest leaving first: the 758 a PC
-asked for in 30 days, as long as one is served, weigh 47 MB, and one alone up to
-2.5 MB (measured on 23 Dec 2026). A second store holds each sheet's day and
-weight, read once, so that neither the limit nor the settings panel reads the
-sheets. The copy the app keeps of its page (`phone-copy.ts`) leaves them out.
-
 ## Settings and API Key
 
 `Settings.tmdb?: { enabled: boolean; apiKey?: string }`
@@ -933,7 +911,7 @@ since shipped.)
   toggle): `DashboardTrendingService`
   (`libs/workspace/dashboard/data-access`) pulls the weekly TMDB trending
   lists (cached one day per language) and runs ONE batched
-  `CatalogTitleMatchService.matchTitles` call (worker requests of ten
+  `CatalogTitleMatchService.matchTitles` call (worker requests of five
   titles, see "Sending a batched match") against the imported
   Xtream playlists — matched cards navigate straight to their detail view
   and show the playlist name; unmatched cards open the open account's
@@ -967,7 +945,7 @@ since shipped.)
   interleaved round-robin, deduplicated by TMDB id, stripped of anything
   already watched or favorited, and matched against
   the imported libraries with ONE batched
-  `CatalogTitleMatchService.matchTitles` call (worker requests of ten
+  `CatalogTitleMatchService.matchTitles` call (worker requests of five
   titles). The watched/favorited
   exclusion index is built through the same lookup-attempt builder the
   seeds use, so an activity row is indexed under more than its display

@@ -6,11 +6,8 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type {
-    AuroraPcDownload,
     AuroraPcFilm,
     HostedAudioRelayAnswer,
-    PcLibraryContents,
-    PcLibraryFile,
 } from '@iptvnator/shared/interfaces';
 import express from 'express';
 import type { AudioRelayAsk } from '../audio-relay/parent-audio-relay-link';
@@ -27,25 +24,6 @@ const FILM: AuroraPcFilm = {
     categoryId: 101,
     title: 'Synthetic Film',
 };
-const COMING: AuroraPcDownload = {
-    id: 18,
-    playlistId: 'remote-1',
-    contentType: 'vod',
-    xtreamId: 12,
-    status: 'downloading',
-    percent: 43,
-};
-
-/** « Mes fichiers »: a film of the PC's disk, its picture beside it. */
-const DUNE: PcLibraryFile = {
-    id: 'dune-1984',
-    kind: 'film',
-    title: 'Dune',
-    sizeBytes: 10,
-    modifiedAt: 1,
-    playsHere: true,
-};
-const PLACE = { durationSeconds: 100, positionSeconds: 42 };
 
 let servers: Server[] = [];
 
@@ -107,7 +85,7 @@ async function fakeDisk() {
         letGo,
         server,
         now: (next: typeof answer) => (answer = next),
-        url: (id: number | string) => `${origin}/film/token-${id}/film.mkv`,
+        url: (id: number) => `${origin}/film/token-${id}/film.mkv`,
     };
 }
 
@@ -116,44 +94,13 @@ type Answer = (
     disk: Awaited<ReturnType<typeof fakeDisk>>
 ) => HostedAudioRelayAnswer | null;
 
-/** The PC as it is most days: a film there to be opened, one coming down. */
-const pcAnswers: Answer = (ask, disk) => {
-    switch (ask.kind) {
-        case 'films':
-            return { id: 1, kind: 'films', films: [FILM] };
-        case 'film':
-            return { id: 1, kind: 'film', url: disk.url(ask.film) };
-        case 'downloads':
-            return { id: 1, kind: 'downloads', downloads: [COMING] };
-        case 'download':
-            return {
-                id: 1,
-                kind: 'download',
-                result: { success: false, reason: 'already-in-progress' },
-            };
-        case 'library':
-            return {
-                id: 1,
-                kind: 'library',
-                contents: {
-                    folders: [],
-                    reading: true,
-                    files: [
-                        { ...DUNE, posterUrl: disk.url('poster') },
-                        { ...DUNE, id: 'bare' },
-                        // Never an address the phone would read elsewhere.
-                        { ...DUNE, id: 'odd', posterUrl: 'http://x.example/' },
-                    ],
-                },
-            };
-        case 'library-file':
-            return { id: 1, kind: 'library-file', url: disk.url(ask.file) };
-        case 'library-place':
-            return { id: 1, kind: 'library-place', saved: true };
-        default:
-            return null;
-    }
-};
+/** The PC as it is most days: one film downloaded, there to be opened. */
+const pcAnswers: Answer = (ask, disk) =>
+    ask.kind === 'films'
+        ? { id: 1, kind: 'films', films: [FILM] }
+        : ask.kind === 'film'
+          ? { id: 1, kind: 'film', url: disk.url(ask.film) }
+          : null;
 
 async function setUp(answer: Answer = pcAnswers) {
     const disk = await fakeDisk();
@@ -169,43 +116,10 @@ async function setUp(answer: Answer = pcAnswers) {
         fetch(`${api}/v1/aurora/pc-films`, { headers });
     const open = (id = FILM.id, headers: Record<string, string> = AUTH) =>
         fetch(`${api}/v1/aurora/pc-films/${id}`, { headers, method: 'POST' });
-    const downloads = (headers: Record<string, string> = AUTH) =>
-        fetch(`${api}/v1/aurora/pc-downloads`, { headers });
-    const press = (asked: unknown, headers: Record<string, string> = AUTH) =>
-        fetch(`${api}/v1/aurora/pc-downloads`, {
-            body: JSON.stringify(asked),
-            headers: { ...headers, 'Content-Type': 'application/json' },
-            method: 'POST',
-        });
-    /** « Mes fichiers », and what is asked of one of them. */
-    const library = (headers: Record<string, string> = AUTH) =>
-        fetch(`${api}/v1/aurora/pc-library`, { headers });
-    const file = (
-        what: 'open' | 'place',
-        body?: unknown,
-        headers: Record<string, string> = AUTH
-    ) =>
-        fetch(`${api}/v1/aurora/pc-library/${DUNE.id}/${what}`, {
-            body: JSON.stringify(body),
-            headers: { ...headers, 'Content-Type': 'application/json' },
-            method: 'POST',
-        });
     /** Where the phone's player reads the film it just opened. */
     const opened = async (id = FILM.id) =>
         `${api}${((await (await open(id)).json()) as { path: string }).path}`;
-    return {
-        api,
-        ask,
-        disk,
-        downloads,
-        file,
-        library,
-        link: films.link,
-        list,
-        open,
-        opened,
-        press,
-    };
+    return { ask, disk, link: films.link, list, open, opened };
 }
 
 /** From another machine of the network (here 127.0.0.2). */
@@ -270,117 +184,11 @@ describe("the PC's downloads for its phone (idea 137)", () => {
         ]);
     });
 
-    it("says what comes down on the PC, and hands it its phone's press as asked, without a place on its disk (idea 143)", async () => {
-        const { ask, downloads, press } = await setUp();
-        const order = {
-            playlistId: 'remote-1',
-            xtreamId: 12,
-            contentType: 'vod',
-            title: 'Synthetic Film',
-            url: 'http://synthetic.invalid/movie/u/p/12.mkv',
-            subtitles: [],
-            headers: { userAgent: 'VLC/3.0' },
-        };
-
-        expect((await downloads({})).status).toBe(401);
-        expect((await press({ action: 'pause', id: 18 }, {})).status).toBe(401);
-        for (const broken of [
-            [],
-            { action: 'cancel', id: 18 },
-            { action: 'pause' },
-            { action: 'start' },
-            { action: 'start', order: { ...order, url: '' } },
-            { action: 'start', order: { ...order, contentType: 'catchup' } },
-            // An episode of no series would show on no sheet.
-            { action: 'start', order: { ...order, contentType: 'episode' } },
-        ])
-            expect((await press(broken)).status).toBe(400);
-        expect(ask).not.toHaveBeenCalled();
-
-        const answer = await downloads();
-        expect(answer.headers.get('cache-control')).toBe('no-store');
-        expect(await answer.json()).toEqual([COMING]);
-        const pressed = await press({
-            action: 'start',
-            order: { ...order, downloadFolder: 'C:/elsewhere' },
-        });
-        expect(await pressed.json()).toEqual({
-            success: false,
-            reason: 'already-in-progress',
-        });
-        expect(ask.mock.calls).toEqual([
-            [{ kind: 'downloads' }],
-            [{ kind: 'download', asked: { action: 'start', order } }],
-        ]);
-    });
-
-    it('gives the films of its disks, read, jumped in and left as its downloads; their pictures to who has the list (« Mes fichiers »)', async () => {
-        const { api, ask, disk, file, library, link } = await setUp();
-        expect((await library({})).status).toBe(401);
-        expect((await file('open', null, {})).status).toBe(401);
-        expect((await file('place', PLACE, {})).status).toBe(401);
-        expect((await file('place', { positionSeconds: 4 })).status).toBe(400);
-        expect(ask).not.toHaveBeenCalled();
-
-        const answer = await library();
-        expect(answer.headers.get('cache-control')).toBe('no-store');
-        const said = (await answer.json()) as PcLibraryContents;
-        expect(said).toMatchObject({ folders: [], reading: true });
-        const [{ posterUrl, ...dune }, bare, odd] = said.files;
-        expect(dune).toEqual(DUNE);
-        expect(bare).toEqual({ ...DUNE, id: 'bare' });
-        expect(odd).toEqual({ ...DUNE, id: 'odd' });
-
-        // An <img> sends no code; a key that was guessed gives nothing.
-        const picture = await fetch(`${api}${posterUrl}`);
-        expect(picture.status).toBe(200);
-        expect(picture.headers.get('cache-control')).toMatch(/max-age/);
-        expect(await picture.text()).toBe(BYTES);
-        const guessed = `${posterUrl}`.replace(/[\w-]{24}/, 'A'.repeat(24));
-        expect((await fetch(`${api}${guessed}`)).status).toBe(404);
-        expect(
-            (await fetch(`${api}${posterUrl}`.replace(DUNE.id, 'bare'))).status
-        ).toBe(404);
-        expect(disk.asked).toEqual(['GET /film/token-poster/film.mkv']);
-
-        const { path } = (await (await file('open')).json()) as {
-            path: string;
-        };
-        const jump = await fetch(`${api}${path}`, {
-            headers: { Range: 'bytes=2-4' },
-        });
-        expect(await jump.text()).toBe('234');
-        expect((await file('place', { ...PLACE, path: 'C:/' })).status).toBe(
-            200
-        );
-        // The phone's sound relay reads it on the disk, as a download.
-        await link.ask({ kind: 'tracks', payload: { url: `${api}${path}` } });
-        expect(ask.mock.calls.map(([asked]) => asked)).toEqual([
-            { kind: 'library' },
-            { kind: 'library-file', file: DUNE.id },
-            { kind: 'library-place', file: DUNE.id, place: PLACE },
-            { kind: 'tracks', payload: { url: disk.url(DUNE.id) } },
-        ]);
-    });
-
     it('says the PC does not answer: the phone plays its film as before', async () => {
-        const { downloads, file, library, list, open, press } = await setUp(
-            (ask) =>
-                // Its database is busy: the phone keeps the list it had.
-                ask.kind === 'downloads'
-                    ? { id: 1, kind: 'downloads', downloads: null }
-                    : ask.kind === 'library'
-                      ? { id: 1, kind: 'library', contents: null }
-                      : null
-        );
-        expect((await library()).status).toBe(503);
-        expect((await file('open')).status).toBe(503);
-        expect((await file('place', PLACE)).status).toBe(503);
+        const { list, open } = await setUp(() => null);
 
         expect((await list()).status).toBe(503);
         expect((await open()).status).toBe(503);
-        expect((await downloads()).status).toBe(503);
-        expect((await press({ action: 'resume', id: 18 })).status).toBe(503);
     });
 
     it.each([

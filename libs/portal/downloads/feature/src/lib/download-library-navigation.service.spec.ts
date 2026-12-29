@@ -7,7 +7,6 @@ import {
     PlaylistsService,
 } from '@iptvnator/services';
 import type { Playlist, StalkerPortalItem } from '@iptvnator/shared/interfaces';
-import { PORTAL_SHEET_PREFETCH } from '@iptvnator/portal/shared/util';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
 
 const PLAYLIST_ID = 'playlist-a';
@@ -56,10 +55,8 @@ describe('DownloadLibraryNavigationService', () => {
     let router: RouterFake;
     let db: DatabaseFake;
     let playlists: PlaylistsFake;
-    let prefetch: jest.Mock;
 
     beforeEach(() => {
-        prefetch = jest.fn();
         router = {
             navigate: jest.fn().mockResolvedValue(true),
         };
@@ -77,7 +74,6 @@ describe('DownloadLibraryNavigationService', () => {
                 { provide: Router, useValue: router },
                 { provide: DatabaseService, useValue: db },
                 { provide: PlaylistsService, useValue: playlists },
-                { provide: PORTAL_SHEET_PREFETCH, useValue: { prefetch } },
             ],
         });
 
@@ -251,13 +247,6 @@ describe('DownloadLibraryNavigationService', () => {
         expect(router.navigate).toHaveBeenCalledWith(
             ['/workspace', 'xtreams', PLAYLIST_ID, 'series', '12', '93'],
             PROVIDER_ONLY_STATE
-        );
-        expect(prefetch).not.toHaveBeenCalled();
-        // Rested on, its title asks the same series; the category, if known.
-        navigation.askAhead(item, false);
-        expect(prefetch).toHaveBeenLastCalledWith(
-            { kind: 'series', id: 93, playlistId: PLAYLIST_ID },
-            false
         );
     });
 

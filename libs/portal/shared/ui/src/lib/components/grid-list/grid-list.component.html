@@ -34,18 +34,6 @@
                 [style.height.px]="height"
             ></div>
         }
-        <!-- Those between the focused card and the screen, on the row they
-             are told: the cards, placed in turn, go around. -->
-        @if (gridWindow.middleSpacer(); as middle) {
-            <div
-                class="grid-list__spacer"
-                aria-hidden="true"
-                [style.grid-row]="middle.row"
-                [style.height.px]="middle.px"
-            ></div>
-        }
-        @let versionHint =
-            channelVersion() ? ('CHANNELS.CHOOSE_VERSION' | translate) : '';
         @for (
             cell of gridWindow.rendered();
             track gridWindow.trackKey($index, cell);
@@ -157,7 +145,7 @@
                             } @else {
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
-                                    [libAuroraIcon]="getPlaceholderIcon()"
+                                    [innerHTML]="placeholderIcon()"
                                 ></span>
                             }
                             @if (starting) {
@@ -194,28 +182,6 @@
                                     data-test-id="channel-row-4k"
                                     aria-hidden="true"
                                     >4K</span
-                                >
-                            }
-                            <!-- Idea 44: its version, and the menu of the others.
-                                 A click target never focusable, as the star. -->
-                            @if (tile.version !== null) {
-                                &ngsp;<span
-                                    role="button"
-                                    class="channel-version"
-                                    data-test-id="channel-version"
-                                    aria-haspopup="menu"
-                                    [attr.aria-label]="
-                                        versionHint +
-                                        (tile.version
-                                            ? ' · ' + tile.version
-                                            : '')
-                                    "
-                                    [attr.title]="versionHint"
-                                    (click)="onVersionClick($event, item)"
-                                    (dblclick)="$event.stopPropagation()"
-                                    (keydown.enter)="$event.stopPropagation()"
-                                    (keydown.space)="$event.stopPropagation()"
-                                    >{{ tile.version }}</span
                                 >
                             }
                             @if (seen) {
@@ -285,10 +251,10 @@
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
                                     aria-hidden="true"
-                                    [libAuroraIcon]="
+                                    [innerHTML]="
                                         channelIsFavorite
-                                            ? 'star'
-                                            : 'star_border'
+                                            ? starIcon
+                                            : starBorderIcon
                                     "
                                 ></span>
                             </span>
@@ -403,28 +369,6 @@
                                     >4K</span
                                 >
                             }
-                            <!-- Idea 44: its version, and the menu of the others.
-                                 A click target never focusable, as the star. -->
-                            @if (tile.version !== null) {
-                                &ngsp;<span
-                                    role="button"
-                                    class="channel-version"
-                                    data-test-id="channel-version"
-                                    aria-haspopup="menu"
-                                    [attr.aria-label]="
-                                        versionHint +
-                                        (tile.version
-                                            ? ' · ' + tile.version
-                                            : '')
-                                    "
-                                    [attr.title]="versionHint"
-                                    (click)="onVersionClick($event, item)"
-                                    (dblclick)="$event.stopPropagation()"
-                                    (keydown.enter)="$event.stopPropagation()"
-                                    (keydown.space)="$event.stopPropagation()"
-                                    >{{ tile.version }}</span
-                                >
-                            }
                             @if (unavailable) {
                                 <!-- The « ⚠ » of a favourite channel gone
                                      from the catalogue: not in the logo, so it
@@ -530,8 +474,8 @@
                             <span
                                 class="mat-icon notranslate mat-icon-no-color"
                                 aria-hidden="true"
-                                [libAuroraIcon]="
-                                    tileIsFavorite ? 'star' : 'star_border'
+                                [innerHTML]="
+                                    tileIsFavorite ? starIcon : starBorderIcon
                                 "
                             ></span>
                         </span>
@@ -563,7 +507,7 @@
                             } @else {
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
-                                    [libAuroraIcon]="getPlaceholderIcon()"
+                                    [innerHTML]="placeholderIcon()"
                                 ></span>
                             }
                         </span>
@@ -623,8 +567,10 @@
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
                                     aria-hidden="true"
-                                    [libAuroraIcon]="
-                                        rowIsFavorite ? 'star' : 'star_border'
+                                    [innerHTML]="
+                                        rowIsFavorite
+                                            ? starIcon
+                                            : starBorderIcon
                                     "
                                 ></span>
                             </span>
@@ -791,14 +737,13 @@
                          it (axe « label-content-name-mismatch », 20 Nov
                          2026): a card is read title first, as its name
                          says it. All of them sit absolutely on the card,
-                         above the title, so neither their place nor their
-                         stacking moves. -->
+                         and the title is not positioned, so neither their
+                         place nor their stacking moves. -->
                     @if (labels) {
                         <!-- On the card, as the old ones (they stay put while
-                         the poster lifts, but for the veil): the round "open"
-                         button on its hover veil, « VU » or « NOUVEAU » top
-                         left, the quality tags top right, under IPTVnator's
-                         rating. -->
+                         the poster lifts): the hover veil and its round
+                         "open" button, « VU » or « NOUVEAU » top left, the
+                         quality tags top right, under IPTVnator's rating. -->
                         <!-- The chevron is the icon font alone, with
                          MatIcon's own classes: one component per card
                          cost 260 DOM mutations before Films' first page
@@ -808,7 +753,7 @@
                                 ><span
                                     class="mat-icon notranslate mat-icon-no-color"
                                     aria-hidden="true"
-                                    libAuroraIcon="chevron_right"
+                                    [innerHTML]="chevronIcon"
                                 ></span></span
                         ></span>
                         <!-- The star, bottom left of the poster (C68 A): on the
@@ -845,52 +790,13 @@
                                     <span
                                         class="mat-icon notranslate mat-icon-no-color"
                                         aria-hidden="true"
-                                        [libAuroraIcon]="
+                                        [innerHTML]="
                                             cardIsFavorite
-                                                ? 'star'
-                                                : 'star_border'
+                                                ? starIcon
+                                                : starBorderIcon
                                         "
-                                    ></span>
-                                </span>
-                                @if (listedIds(); as listed) {
-                                    <!-- Idea 122: its bookmark, beside the
-                                         star and drawn as it is. -->
-                                    @let cardIsListed =
-                                        listed.has(cardFavoriteId);
-                                    @let listHint =
-                                        (cardIsListed
-                                            ? 'TITLE_LISTS.LISTED'
-                                            : 'TITLE_LISTS.ADD'
-                                        ) | translate;
-                                    <span
-                                        role="button"
-                                        class="grid-card-fav grid-card-list"
-                                        [class.is-on]="cardIsListed"
-                                        data-test-id="grid-card-list"
-                                        [attr.aria-pressed]="cardIsListed"
-                                        [attr.aria-label]="listHint"
-                                        [attr.title]="listHint"
-                                        (click)="onListClick($event, item)"
-                                        (dblclick)="$event.stopPropagation()"
-                                        (keydown.enter)="
-                                            $event.stopPropagation()
-                                        "
-                                        (keydown.space)="
-                                            $event.stopPropagation()
-                                        "
-                                    >
-                                        <span
-                                            class="mat-icon notranslate mat-icon-no-color"
-                                            aria-hidden="true"
-                                            [libAuroraIcon]="
-                                                cardIsListed
-                                                    ? 'bookmark'
-                                                    : 'bookmark_border'
-                                            "
-                                        ></span>
-                                    </span>
-                                }
-                            </span>
+                                    ></span> </span
+                            ></span>
                         }
                         @if (i.watchState === 'watched') {
                             <!-- The old `.cardSeen`'s hint (films.md:477); a
@@ -954,12 +860,12 @@
                          page (#5, 20 Nov 2026). -->
                         <div
                             class="rating"
-                            [matTooltip]="'XTREAM.RATING' | translate"
+                            [matTooltip]="ratingLabelKey(i) | translate"
                         >
                             <span
                                 class="mat-icon notranslate mat-icon-no-color"
                                 aria-hidden="true"
-                                libAuroraIcon="star"
+                                [innerHTML]="starIcon"
                             ></span
                             >{{ rating }}
                         </div>

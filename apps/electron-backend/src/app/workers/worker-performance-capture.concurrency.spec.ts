@@ -7,22 +7,12 @@ import {
     startWorkerPerformanceCapture,
     type WorkerPerformanceCapture,
 } from './worker-performance-capture';
-import type { WorkerPerformanceCaptureRuntime } from './worker-performance-capture.model';
-import { DEFAULT_WORKER_PERFORMANCE_RUNTIME } from './worker-performance-capture.runtime';
 import { createFakeRuntime } from './worker-performance-capture.test-harness';
 
 const PROFILING_ENV = 'IPTVNATOR_PERF_WORKER_PROFILING';
 
 const BLOCK_DURATION_MS = 20;
-const HELD_UP_MS = 60;
 const REAL_TIMER_TEST_TIMEOUT_MS = 30_000;
-
-function holdUpTheProcess(durationMs: number): void {
-    const startedAt = performance.now();
-    while (performance.now() - startedAt < durationMs) {
-        // Nothing else runs meanwhile, as on a machine that is too busy.
-    }
-}
 
 describe('worker performance capture concurrency and real timers', () => {
     const originalProfilingValue = process.env[PROFILING_ENV];
@@ -83,38 +73,28 @@ describe('worker performance capture concurrency and real timers', () => {
         expect(activeCaptures.size).toBe(0);
     });
 
-    it.each<[string, WorkerPerformanceCaptureRuntime | undefined]>([
-        ['', undefined],
-        [
-            ', the process held up past the deadline at each poll',
-            {
-                ...DEFAULT_WORKER_PERFORMANCE_RUNTIME,
-                scheduleTimeout: (callback, delayMs) => {
-                    DEFAULT_WORKER_PERFORMANCE_RUNTIME.scheduleTimeout(
-                        callback,
-                        delayMs
-                    );
-                    holdUpTheProcess(HELD_UP_MS);
-                },
-            },
-        ],
-    ])(
-        'measures a real 20ms event-loop block through condition-based arming%s',
-        async (_when, runtime) => {
+    it(
+        'measures a real 20ms event-loop block through condition-based arming',
+        async () => {
             process.env[PROFILING_ENV] = '1';
-            // Another timer already waiting: Node's come before the histogram's.
-            setTimeout(() => undefined, 1);
 
             // No `enabled` override: the env variable is the opt-in under test.
-            const capture = startWorkerPerformanceCapture({ runtime });
+            const capture = startWorkerPerformanceCapture();
 
             expect(capture).not.toBeNull();
 
             await armWorkerPerformanceCapture(capture);
             const execution = await executeWithWorkerPerformanceCapture(
                 capture,
-                // This deliberate block is the behavior under measurement.
-                async () => holdUpTheProcess(BLOCK_DURATION_MS)
+                async () => {
+                    const blockStartedAt = performance.now();
+                    while (
+                        performance.now() - blockStartedAt <
+                        BLOCK_DURATION_MS
+                    ) {
+                        // This deliberate block is the behavior under measurement.
+                    }
+                }
             );
 
             expect(execution.success).toBe(true);

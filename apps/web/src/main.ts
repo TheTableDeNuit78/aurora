@@ -4,9 +4,8 @@ import { registerAppDateLocale } from './app/app-date-locales';
 import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
 import { applyEarlyTheme } from './app/early-theme';
-import { dropSplash, shouldPlayStartupIntro } from './app/intro/intro-gate';
+import { shouldPlayStartupIntro } from './app/intro/intro-gate';
 import {
-    leftSourceConnection,
     prepareSourceConnection,
     sourceConnection,
 } from '@iptvnator/services/source-sync/connection';
@@ -26,11 +25,8 @@ import {
 pinBaseHref(document);
 // The first frame in Aurora's colours and typeface (`early-theme.ts`).
 applyEarlyTheme(window);
-// The mobile app asks its PC for nothing (4.51), nor joins one: a page served
-// by the PC does.
-const pcPage = !window.electron && !('AuroraPhone' in window);
 // The PC's copied address pasted into this open tab joins too (T3).
-if (pcPage) reloadOnQrCode(window);
+if (!window.electron) reloadOnQrCode(window);
 
 const restoredHref = resolveRestoredRendererRoute(
     window.location.href,
@@ -87,10 +83,7 @@ Promise.all([
     rendererRecovery,
     registerAppDateLocale(getInitialLanguage()),
     // A phone that scanned the PC's QR joins it first (T3, C237 a).
-    (pcPage
-        ? pairFromQr(window, window.__IPTVNATOR_CONFIG__?.BACKEND_URL)
-        : Promise.resolve(false)
-    ).then(() =>
+    pairFromQr(window, window.__IPTVNATOR_CONFIG__?.BACKEND_URL).then(() =>
         prepareSourceConnection(window.__IPTVNATOR_CONFIG__?.BACKEND_URL)
     ),
 ])
@@ -114,13 +107,8 @@ Promise.all([
     )
     .then((appRef) => {
         // Favourites, history and Continue watching with the PC (C238 a).
-        if (pcPage && localStorage.getItem(QR_SYNC_PENDING_KEY))
+        if (localStorage.getItem(QR_SYNC_PENDING_KEY))
             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
-        // The mobile app linked before 4.52: what it shared stays with it.
-        if (leftSourceConnection())
-            void import('./app/leave-pc').then(({ leavePc }) =>
-                leavePc(syncLoaders(appRef.injector))
-            );
         // What an Aurora of before kept of the titles that did not answer.
         void import('./app/forget-muted-titles').then(({ forgetMutedTitles }) =>
             forgetMutedTitles(localStorage)
@@ -131,23 +119,23 @@ Promise.all([
             void import('./app/services/page-errors-in-words').then(
                 ({ putErrorsInWords }) => putErrorsInWords(console)
             );
-        // C277 b1, idea 122: « Retirer de ton accueil » and his lists of
-        // titles, shared with the PC's server.
-        if (pcPage)
+        // C277 b1: « Retirer de ton accueil », shared with the PC's server.
+        if (!window.electron)
             void Promise.all([
-                import('./app/services/aurora-lists-sync'),
+                import('./app/services/aurora-home-hidden-sync'),
                 import('./app/services/source-sync.lazy'),
-            ]).then(([{ startAuroraListsSync }, { requestSourceServer }]) =>
-                startAuroraListsSync(window, {
-                    storage: localStorage,
-                    request: requestSourceServer,
-                    instanceId: () => sourceConnection()?.instanceId,
-                })
+            ]).then(
+                ([{ startAuroraHomeHiddenSync }, { requestSourceServer }]) =>
+                    startAuroraHomeHiddenSync(window, {
+                        storage: localStorage,
+                        request: requestSourceServer,
+                        instanceId: () => sourceConnection()?.instanceId,
+                    })
             );
         // What the phone reads, told to the PC's server, so the PC's
         // downloads wait while it reads (T3, step 5); and the films cut
         // while the PC was out of reach (C647 B).
-        if (pcPage)
+        if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-playing-report'),
                 import('./app/services/playback-cut-report'),
@@ -171,8 +159,6 @@ Promise.all([
                         ...pc,
                         playingNow: streams.playingNow,
                         withoutPlaceNow: streams.withoutPlaceNow,
-                        seenHere: streams.othersSeen.seenHere,
-                        filmNow: streams.filmNow,
                         injector: appRef.injector,
                     });
                 }
@@ -183,7 +169,9 @@ Promise.all([
         // splash. requestAnimationFrame ensures the swap happens after the
         // first AppComponent paint, avoiding a flash of empty background
         // between splash removal and Angular's first frame.
-        void dropSplash(window, startupIntro);
+        requestAnimationFrame(() => {
+            document.getElementById('initial-splash')?.remove();
+        });
     })
     .catch((err) => {
         // A startup error must be readable: the intro goes at once.

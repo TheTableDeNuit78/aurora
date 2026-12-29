@@ -56,15 +56,12 @@ describe('the film above the bar (idea 36)', () => {
     let drawn: { from: FakeVideo; at: number }[];
     /** The videos made off the page. */
     let made: FakeVideo[];
-    /** Whom each of them tells that its first frame is there. */
-    let firstFrames: Map<HTMLVideoElement, () => void>;
     let load: jest.SpyInstance;
 
     beforeEach(() => {
         jest.useFakeTimers();
         drawn = [];
         made = [];
-        firstFrames = new Map();
         load = jest
             .spyOn(HTMLMediaElement.prototype, 'load')
             .mockImplementation(() => undefined);
@@ -77,10 +74,7 @@ describe('the film above the bar (idea 36)', () => {
             (name: string) => {
                 const element = create(name);
                 if (name === 'video') {
-                    const video = asFake(element as HTMLVideoElement, 0);
-                    video.requestVideoFrameCallback = (listen) =>
-                        firstFrames.set(video, listen as () => void).size;
-                    made.push(video);
+                    made.push(asFake(element as HTMLVideoElement, 0));
                 }
                 return element;
             }
@@ -150,11 +144,6 @@ describe('the film above the bar (idea 36)', () => {
             rest,
             timeline,
             video,
-            /** Its first data is there: it is about to show. */
-            open: () => {
-                TestBed.tick();
-                video.dispatchEvent(new Event('loadeddata'));
-            },
             /** The film plays there. */
             playAt: (seconds: number, change = {}) => {
                 video.currentTime = seconds;
@@ -178,18 +167,6 @@ describe('the film above the bar (idea 36)', () => {
     describe('of a film that streams', () => {
         it('shows what was already seen, one picture every ten seconds, and nothing elsewhere', () => {
             const film = bar();
-            // Resumed, it is still on its way there. One point of it, never
-            // shown nor emptied: the first picture froze the film that plays.
-            film.video.seeking = true;
-            film.open();
-            expect(drawn).toEqual([{ from: film.video, at: 0 }]);
-            const [point] = jest.mocked(HTMLCanvasElement.prototype.getContext)
-                .mock.contexts;
-            expect(point).toMatchObject({ width: 16, height: 9 });
-            expect(film.picture()).toBeNull();
-            film.video.seeking = false;
-            drawn = [];
-
             film.playAt(4);
             film.playAt(8);
             film.playAt(12);
@@ -226,7 +203,6 @@ describe('the film above the bar (idea 36)', () => {
             film.playAt(5);
             film.video.readyState = HTMLMediaElement.HAVE_CURRENT_DATA;
             film.playAt(6, { isLive: true });
-            film.open();
             film.canSeek.set(false);
             film.playAt(7, { isLive: false });
             expect(drawn).toEqual([]);
@@ -245,7 +221,6 @@ describe('the film above the bar (idea 36)', () => {
             window.matchMedia = (() => ({ matches: true })) as never;
             try {
                 const film = bar();
-                film.open();
                 film.playAt(4);
                 expect(film.pointAt(4)).toBeNull();
                 expect(drawn).toEqual([]);
@@ -313,12 +288,10 @@ describe('the film above the bar (idea 36)', () => {
     });
 
     describe('of a film on the disk', () => {
-        const firstFrame = (video: FakeVideo) => firstFrames.get(video)?.();
         /** The second video's file opens, or it reaches where it was sent. */
-        const opened = (video: FakeVideo, framed = true) => {
+        const opened = (video: FakeVideo) => {
             video.readyState = HTMLMediaElement.HAVE_METADATA;
             video.dispatchEvent(new Event('loadedmetadata'));
-            if (framed) firstFrame(video);
         };
         const arrived = (video: FakeVideo) => {
             video.readyState = HTMLMediaElement.HAVE_CURRENT_DATA;
@@ -337,17 +310,14 @@ describe('the film above the bar (idea 36)', () => {
             expect(second.muted).toBe(true);
             expect(second.isConnected).toBe(false);
             expect(second.querySelector('source')?.src).toBe(ON_DISK);
-            opened(second, false);
+            opened(second);
             expect(second.currentTime).toBe(3000);
 
             // The pointer goes on: the first one still comes, then the last.
             film.pointAt(3100);
             film.pointAt(3200);
             expect(second.currentTime).toBe(3000);
-            // It is there before its first frame: drawn then, it was black.
             arrived(second);
-            expect(drawn).toEqual([]);
-            firstFrame(second);
             const first = film.picture();
             expect(first).toMatchObject({ width: 192, height: 80 });
             expect(second.currentTime).toBe(3200);
@@ -402,20 +372,6 @@ describe('the film above the bar (idea 36)', () => {
             expect(film.picture()).toBeNull();
             arrived(made[0]);
             expect(film.picture()).not.toBeNull();
-
-            // A video whose first frame never says it is there.
-            const silent = bar({ src: ON_DISK });
-            silent.pointAt(100);
-            opened(made[1], false);
-            arrived(made[1]);
-            jest.advanceTimersByTime(LOCAL_FRAME_LATE_MS - 1);
-            expect(silent.picture()).toBeNull();
-            jest.advanceTimersByTime(1);
-            expect(silent.picture()).not.toBeNull();
-            silent.pointAt(200);
-            const before = silent.picture();
-            arrived(made[1]);
-            expect(silent.picture()).not.toBe(before);
         });
 
         it('closes the file ten seconds after the pointer left, or with the player', () => {

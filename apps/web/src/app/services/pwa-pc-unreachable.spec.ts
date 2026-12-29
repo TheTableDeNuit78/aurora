@@ -85,20 +85,6 @@ describe('watchPcUnreachable', () => {
         );
     });
 
-    // APK-MOBILE.md, 4.37: its code came with it, no PC serves it.
-    it('in the phone app, says to open it again, never a PC', async () => {
-        Object.assign(globalThis, { AuroraPhone: { tell: jest.fn() } });
-        try {
-            events.next(failed(CHROMIUM));
-            await settle();
-            expect(open.mock.calls.map(([words]) => words)).toEqual([
-                '«STARTUP.LOST_PC»',
-            ]);
-        } finally {
-            Reflect.deleteProperty(globalThis, 'AuroraPhone');
-        }
-    });
-
     it.each([
         ['Firefox', FIREFOX],
         ['Safari', SAFARI],

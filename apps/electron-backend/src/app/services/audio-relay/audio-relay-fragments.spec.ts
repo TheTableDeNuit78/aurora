@@ -15,7 +15,6 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
-    copyFileSync,
     createReadStream,
     existsSync,
     mkdtempSync,
@@ -155,10 +154,7 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
             const start = range ? Number(range[1]) : 0;
             const end = range && range[2] ? Number(range[2]) : size - 1;
             res.writeHead(range ? 206 : 200, {
-                // Said of another film, ffmpeg would take it for a Matroska.
-                ...(film.endsWith('.mkv')
-                    ? { 'Content-Type': 'video/x-matroska' }
-                    : {}),
+                'Content-Type': 'video/x-matroska',
                 'Accept-Ranges': 'bytes',
                 'Content-Length': end - start + 1,
                 ...(range
@@ -325,121 +321,6 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
             expect(started).toBe(2);
         } finally {
             player.shutdown();
-        }
-    }, 60000);
-
-    // 5-REPRISE-RELAYEE-IMAGE-CLE-F3 (C658 B): exact, a resume waited for all
-    // that lies between the keyframe and its second.
-    it('asked near a second, starts on the keyframe before it, its sound with it, and says which', async () => {
-        makeFilm('film-b.mkv', 10, ['-bf', '3']);
-        const url = filmUrl.replace('film-ac3', 'film-b');
-        const made = spawnSync(
-            FFMPEG as string,
-            [
-                ...['-y', '-i', join(folder, 'film-b.mkv'), '-map', '0:a'],
-                ...['-c', 'copy', join(folder, 'sound.mka')],
-            ],
-            { windowsHide: true }
-        );
-        expect(made.status).toBe(0);
-        let started = 0;
-        const opened = async (url: string) => {
-            const player = new AudioRelayServer({
-                binary: () => FFMPEG,
-                keepConverted: true,
-                spawnProcess: (binary, args) => {
-                    started += 1;
-                    return spawn(binary, args, {
-                        windowsHide: true,
-                        stdio: ['ignore', 'pipe', 'pipe'],
-                    });
-                },
-            });
-            const film = await player.open({ url }, 1);
-            const ask = (query: string) =>
-                new Promise<Buffer>((done, fail) => {
-                    get(`${film?.url}?start=${query}`, (response) => {
-                        const chunks: Buffer[] = [];
-                        response.on('data', (chunk: Buffer) =>
-                            chunks.push(chunk)
-                        );
-                        response.on('end', () => done(Buffer.concat(chunks)));
-                    }).on('error', fail);
-                });
-            return { player, ask };
-        };
-        const saidBy = (mp4: Buffer) =>
-            /aurora-start:([\d.]{10})/.exec(mp4.toString('latin1'))?.[1];
-        const exact = shown(await relay(4, url));
-        // 4 itself, where the last visit started, never the keyframe before.
-        for (const second of ['6.7', '4']) {
-            const { player, ask } = await opened(url);
-            started = 0;
-            try {
-                const mp4 = await ask(`${second}&near=1`);
-                expect(saidBy(mp4)).toBe('000004.000');
-                const near = shown(mp4);
-                expect(near.pictures).toEqual(exact.pictures);
-                // Kept from the keyframe: thrown away up to 6.7, it began at 2700.
-                expect(near.soundFrom).toBeLessThanOrEqual(40);
-                expect(
-                    Math.abs(near.soundTo - exact.soundTo)
-                ).toBeLessThanOrEqual(22);
-                // Converted already: exact, and its own second said.
-                expect(saidBy(await ask('5'))).toBe('000005.000');
-                expect(started).toBe(1);
-            } finally {
-                player.shutdown();
-            }
-        }
-
-        // No picture to start on: its second, as asked, and none said.
-        const { player, ask } = await opened(
-            url.replace('film-b.mkv', 'sound.mka')
-        );
-        try {
-            const mp4 = await ask('6.7&near=1');
-            expect(saidBy(mp4)).toBeUndefined();
-            const heard = decoded(mp4, '0:a:0').map(({ ms }) => ms);
-            expect(heard[0]).toBeLessThanOrEqual(40);
-            expect(heard[heard.length - 1]).toBeGreaterThan(3000);
-        } finally {
-            player.shutdown();
-        }
-
-        // MPEG-TS is entered between two keyframes: its first picture is at
-        // 8, past the second asked. Nothing is skipped to reach it, whether
-        // its address says what it is (exact) or not.
-        const ts = join(folder, 'film-b.ts');
-        const wrapped = spawnSync(
-            FFMPEG as string,
-            ['-y', '-i', join(folder, 'film-b.mkv'), '-c', 'copy', ts],
-            { windowsHide: true }
-        );
-        expect(wrapped.status).toBe(0);
-        copyFileSync(ts, join(folder, 'film-b.bin'));
-        for (const [name, said] of [
-            ['film-b.bin', '000006.700'],
-            ['film-b.ts', undefined],
-        ] as const) {
-            const address = url.replace('film-b.mkv', name);
-            const today = shown(await relay(6.7, address));
-            expect(today.pictures[0].ms).toBeGreaterThan(1000);
-            const { player, ask } = await opened(address);
-            try {
-                const mp4 = await ask('6.7&near=1');
-                expect(saidBy(mp4)).toBe(said);
-                const near = shown(mp4);
-                expect(near.pictures.map(({ md5 }) => md5)).toEqual(
-                    today.pictures.map(({ md5 }) => md5)
-                );
-                expect(
-                    Math.abs(near.pictures[0].ms - today.pictures[0].ms)
-                ).toBeLessThanOrEqual(10);
-                expect(near.soundFrom).toBeLessThanOrEqual(150);
-            } finally {
-                player.shutdown();
-            }
         }
     }, 60000);
 });

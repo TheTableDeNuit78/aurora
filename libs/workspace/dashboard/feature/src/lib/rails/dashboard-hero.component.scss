@@ -626,10 +626,7 @@
         }
     }
 
-    // Picked before its wide image is ready: the same ring at once. Its rail
-    // stays empty, the title on screen keeps its own.
-    &--active,
-    &--wanted {
+    &--active {
         color: var(--hero-heading);
 
         .hero__vignette {

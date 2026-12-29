@@ -12,7 +12,7 @@ import { GridListComponent } from './grid-list.component';
 const HOST = 'http://dino.proxytx.cloud/images/movies//';
 const FILE = '4eovOD3B1W4EpPGFdLezjYesVfz.jpg';
 const DEAD = HOST + FILE;
-const TWIN = 'https://image.tmdb.org/t/p/w342/' + FILE;
+const TWIN = 'https://image.tmdb.org/t/p/w500/' + FILE;
 const file = (n: number) => `${'a'.repeat(24)}${n}${n}.jpg`;
 
 describe('GridListComponent — a broken poster tries its TMDB twin (C160 b)', () => {
@@ -115,7 +115,7 @@ describe('GridListComponent — a broken poster tries its TMDB twin (C160 b)', (
 
         cards.slice(0, 3).forEach(breakImage);
         expect(srcOf(cards[3])).toBe(
-            'https://image.tmdb.org/t/p/w342/' + file(4)
+            'https://image.tmdb.org/t/p/w500/' + file(4)
         );
         // Its own address stays behind the twin: one try of each.
         breakImage(cards[3]);

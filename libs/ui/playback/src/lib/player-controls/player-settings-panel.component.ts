@@ -9,6 +9,8 @@ import {
     inject,
     input,
     output,
+    signal,
+    viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,6 +23,7 @@ import type { ControlsSubtitleSettings } from './controls-subtitle-settings';
 import { HoldRepeatDirective } from './hold-repeat.directive';
 import { pictureFormatLabelKey } from './picture-format';
 import type { PlayerController, PlayerTrack } from './player-controls.model';
+import { RtxVideoCardService } from './rtx-video-card.service';
 import {
     SettingsRadioDirective,
     SettingsRadioGroupDirective,
@@ -100,6 +103,12 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly subtitleDelayLabel = subtitleDelayLabel;
     readonly aspectLabelKey = pictureFormatLabelKey;
 
+    /** Idea 1: this PC's card can sharpen the film; how, once unfolded. */
+    private readonly videoCard = inject(RtxVideoCardService);
+    readonly rtxCard = this.videoCard.present;
+    readonly rtxNoteOpen = signal(false);
+    private readonly rtxNote = viewChild<ElementRef<HTMLElement>>('rtxNote');
+
     /** The control that opened the panel, and whether the keyboard did. */
     private readonly opener = document.activeElement;
     private readonly openedByKeyboard =
@@ -130,6 +139,11 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
             }
             queueMicrotask(() => this.scrollGroupIntoView(group));
         });
+        this.videoCard.look();
+        // The last line of the panel: what it unfolds would stay below.
+        effect(() =>
+            this.rtxNote()?.nativeElement.scrollIntoView?.({ block: 'nearest' })
+        );
     }
 
     onFocusOut(event: FocusEvent): void {

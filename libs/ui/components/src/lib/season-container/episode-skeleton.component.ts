@@ -53,9 +53,6 @@ const DEFAULT_SKELETON_ROWS = 6;
                 }
             </div>
         }
-        @if (room(); as height) {
-            <div class="episodes-room" [style.height.px]="height"></div>
-        }
     `,
     styleUrl: './episode-skeleton.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,10 +64,8 @@ const DEFAULT_SKELETON_ROWS = 6;
 })
 export class EpisodeSkeletonComponent {
     readonly layout = input<EpisodeItemLayout>('list');
-    /** The rows to build once the episodes are known, else a default screenful. */
+    /** Episode count when known (TMDB pending), else a default screenful. */
     readonly count = input<number | null>(null);
-    /** The place of the rows not built (`season-first-rows.ts`), in px. */
-    readonly room = input<number | null>(null);
 
     readonly rows = computed(() =>
         Array.from(

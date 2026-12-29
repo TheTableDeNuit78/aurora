@@ -31,7 +31,6 @@ import {
     type EpisodeDownloadPresentation,
 } from './episode-download-presentation';
 import { SeasonDiskActions } from './season-disk-actions';
-import { SeasonPcDownloads } from './season-pc-downloads';
 import { SeriesDownload, type SeriesDownloadSources } from './series-download';
 
 export { EPISODE_DOWNLOAD_ACTIONS };
@@ -137,13 +136,6 @@ export class SeasonDownloadPresenter {
                     (row) => [row.episode, row] as const
                 )
             )
-    );
-
-    /** Idea 143: on the phone, these episodes on its PC. */
-    readonly pc = new SeasonPcDownloads((episode) =>
-        this.sources()?.downloadsEnabled()
-            ? (this.rowByEpisode().get(episode)?.candidate ?? null)
-            : null
     );
 
     private buildRow(
@@ -297,8 +289,9 @@ export class SeasonDownloadPresenter {
             void this.resume(row);
         } else if (row.presentation.action === EPISODE_DOWNLOAD_ACTIONS.Play) {
             void this.play(row);
-        } else {
-            // Asks for it, or again for one that failed.
+        } else if (
+            row.presentation.action === EPISODE_DOWNLOAD_ACTIONS.Download
+        ) {
             void this.enqueueOne(episode);
         }
     }
@@ -417,8 +410,6 @@ export class SeasonDownloadPresenter {
                 ? EPISODE_DOWNLOAD_STATES.download
                 : EPISODE_DOWNLOAD_STATES.blocked;
         }
-        return download?.status === 'failed'
-            ? EPISODE_DOWNLOAD_STATES.retry
-            : EPISODE_DOWNLOAD_STATES.download;
+        return EPISODE_DOWNLOAD_STATES.download;
     }
 }

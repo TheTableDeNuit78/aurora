@@ -9,22 +9,43 @@ import {
 import {
     ClickedStars,
     CollectionContentType,
+    CollectionScope,
     noteCollectionWrite,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { ClickedStarNotes } from '@iptvnator/portal/xtream/data-access';
 import { CollectionLastVisitService } from './collection-last-visit.service';
-import { LeavingRows } from './collection-leaving-rows';
 import { createCollectionReloadIndicator } from './collection-reload-indicator';
-import {
-    type CollectionLoadRequest,
-    type CollectionMode,
-    type CollectionPageRequest,
-    isSameList,
-} from './collection-request';
-import { injectCollectionRows } from './collection-rows';
 import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
 import { UnifiedRecentDataService } from './unified-recent-data.service';
+
+export type CollectionMode = 'favorites' | 'recent';
+
+export interface CollectionLoadRequest {
+    scope: CollectionScope;
+    playlistId?: string;
+    portalType?: string;
+}
+
+export interface CollectionPageRequest extends CollectionLoadRequest {
+    mode: CollectionMode;
+    /**
+     * What the sources hold now; without it nothing is kept for the next
+     * visit, nor shown from the last one.
+     */
+    sources?: string | null;
+}
+
+function isSameList(
+    a: CollectionLoadRequest,
+    b: CollectionLoadRequest
+): boolean {
+    return (
+        a.scope === b.scope &&
+        a.playlistId === b.playlistId &&
+        a.portalType === b.portalType
+    );
+}
 
 /**
  * Reads and writes the rows of one unified collection (a favorites or a
@@ -37,7 +58,6 @@ import { UnifiedRecentDataService } from './unified-recent-data.service';
 export class UnifiedCollectionDataService {
     private readonly favoritesData = inject(UnifiedFavoritesDataService);
     private readonly recentData = inject(UnifiedRecentDataService);
-    private readonly readRows = injectCollectionRows();
     private readonly lastVisit = inject(CollectionLastVisitService);
     private readonly reloadIndicator = createCollectionReloadIndicator(
         inject(DestroyRef)
@@ -96,7 +116,6 @@ export class UnifiedCollectionDataService {
     private showsLastVisit = false;
     /** Changes the page made itself: its rows hold them. */
     private ownChanges = 0;
-    private readonly leaving = new LeavingRows();
     /**
      * The history's hearts, read once its rows are on screen: reading every
      * favorite, then each row's own, held the whole page back
@@ -131,27 +150,6 @@ export class UnifiedCollectionDataService {
     }
 
     /**
-     * Read the rows of a page about to open, and keep them as its last visit
-     * would: it opens on them (5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3).
-     * Nothing to do when they are kept already, or on their way.
-     */
-    async readAhead(params: CollectionPageRequest): Promise<void> {
-        const stamp = this.stampOf(params);
-        if (
-            stamp === null ||
-            this.lastVisit.read(params, stamp) ||
-            this.lastVisit.rowsAhead(params, stamp)
-        )
-            return;
-        const rows = this.readRows(params);
-        const ended = this.lastVisit.startAhead(params, { stamp, rows });
-        // Neither rejects: what could not be read is not kept.
-        await this.load(params);
-        await this.heartsRead();
-        ended();
-    }
-
-    /**
      * Replace the collection with the rows the request resolves to. Returns
      * the loaded rows, or `null` when the load was superseded by a newer one
      * or failed — in both cases the caller must not post-process it.
@@ -167,7 +165,6 @@ export class UnifiedCollectionDataService {
         // no dimming. The next one is an ordinary reload again.
         const behind = this.showsLastVisit;
         this.showsLastVisit = false;
-        this.leaving.readingStarts();
         if (shown.length === 0) {
             this.isLoading.set(true);
         } else if (!behind) {
@@ -175,13 +172,18 @@ export class UnifiedCollectionDataService {
         }
 
         try {
-            // The page opens while its rows are read ahead: a second reading
-            // would only queue behind the first.
-            const ahead =
-                stamp !== null && this.isFirstLoad()
-                    ? this.lastVisit.rowsAhead(params, stamp)
-                    : null;
-            const read = await (ahead ?? this.readRows(params));
+            const items =
+                params.mode === 'favorites'
+                    ? await this.favoritesData.getFavorites(
+                          params.scope,
+                          params.playlistId,
+                          params.portalType
+                      )
+                    : await this.recentData.getRecentItems(
+                          params.scope,
+                          params.playlistId,
+                          params.portalType
+                      );
             if (requestId !== this.requestId) {
                 return null;
             }
@@ -190,7 +192,6 @@ export class UnifiedCollectionDataService {
             if (behind && ownChanges !== this.ownChanges) {
                 return null;
             }
-            const items = this.leaving.outOf(read);
             // The same rows keep their place, an open sheet included.
             if (!behind || JSON.stringify(shown) !== JSON.stringify(items)) {
                 this.allItems.set(items);
@@ -221,7 +222,7 @@ export class UnifiedCollectionDataService {
             if (requestId !== this.requestId) {
                 return null;
             }
-            if (!behind) this.allItems.set(this.leaving.outOf([]));
+            if (!behind) this.allItems.set([]);
             return null;
         } finally {
             if (requestId === this.requestId) {
@@ -241,47 +242,26 @@ export class UnifiedCollectionDataService {
         } while (read !== this.hearts);
     }
 
-    /**
-     * Take a row off, at the click: the base follows
-     * (5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1). A refused write rejects, and
-     * the row is back where it was.
-     */
     async removeItem(
         mode: CollectionMode,
         item: UnifiedCollectionItem
     ): Promise<void> {
-        this.allItems.update((items) => this.leaving.takeOff(item.uid, items));
-        // Now as well as once written: the page opened again meanwhile would
-        // show the last visit's rows, this one among them.
-        noteCollectionWrite(mode);
-        const noted =
-            mode === 'favorites' ? this.noteStar(item, false) : undefined;
-        try {
-            await this.saved(
-                mode,
-                mode === 'favorites'
-                    ? this.favoritesData.removeFavorite(item)
-                    : this.recentData.removeRecentItem(item)
-            ).finally(noted);
-        } catch (error) {
-            const back = this.leaving.refused(item.uid);
-            if (back) this.allItems.update(back);
-            // The list read again meanwhile was drawn without it.
-            if (back && mode === 'favorites') {
-                this.favoriteUidSet.update(
-                    (favoriteUids) => new Set([...favoriteUids, item.uid])
-                );
-            }
-            throw error;
-        }
-        this.leaving.saved(item.uid);
         if (mode === 'favorites') {
+            await this.saved(
+                'favorites',
+                this.favoritesData.removeFavorite(item)
+            );
             this.favoriteUidSet.update((favoriteUids) => {
                 const nextFavoriteUids = new Set(favoriteUids);
                 nextFavoriteUids.delete(item.uid);
                 return nextFavoriteUids;
             });
+        } else {
+            await this.saved('recent', this.recentData.removeRecentItem(item));
         }
+        this.allItems.update((items) =>
+            items.filter((i) => i.uid !== item.uid)
+        );
     }
 
     /**
@@ -295,7 +275,17 @@ export class UnifiedCollectionDataService {
             this.favoriteUidSet().has(item.uid)
         );
         const over = this.clickedStars.click(item.uid, starred);
-        const noted = this.noteStar(item, starred);
+        const noted =
+            item.sourceType === 'xtream' && item.xtreamId
+                ? this.starNotes.note({
+                      playlistId: item.playlistId,
+                      type: item.contentType,
+                      xtreamId: item.xtreamId,
+                      starred,
+                      backdropUrl: item.posterUrl ?? item.logo ?? undefined,
+                      identity: item.xtreamIdentity,
+                  })
+                : undefined;
         const previous = this.heartWrites.get(item.uid) ?? Promise.resolve();
         const write = previous
             .catch(() => undefined)
@@ -306,22 +296,6 @@ export class UnifiedCollectionDataService {
             });
         this.heartWrites.set(item.uid, write);
         return write;
-    }
-
-    /** Kept for the next start if Aurora closes before the write. */
-    private noteStar(
-        item: UnifiedCollectionItem,
-        starred: boolean
-    ): (() => void) | undefined {
-        if (item.sourceType !== 'xtream' || !item.xtreamId) return undefined;
-        return this.starNotes.note({
-            playlistId: item.playlistId,
-            type: item.contentType,
-            xtreamId: item.xtreamId,
-            starred,
-            backdropUrl: item.posterUrl ?? item.logo ?? undefined,
-            identity: item.xtreamIdentity,
-        });
     }
 
     private async writeFavorite(

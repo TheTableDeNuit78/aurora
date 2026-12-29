@@ -32,7 +32,7 @@
             (favoriteToggled)="onFavoriteToggled($event)"
             (watchedToggled)="onWatchedToggled($event)"
             (backClicked)="onBackClicked()"
-            [hearInlineTime]="hearInlineTime()"
+            (inlineTimeUpdated)="onInlineTimeUpdated($event)"
             (inlinePlaybackClosed)="onInlinePlaybackClosed()"
             (streamUrlCopied)="onStreamUrlCopied()"
             (resetProgressRequested)="resetProgressRequested.emit($event)"

@@ -1,7 +1,6 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatIconRegistry } from '@angular/material/icon';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -68,10 +67,8 @@ const TEST_TRANSLATIONS = {
             REFUSED: 'Your provider refuses it',
             NOT_FOUND: 'Your provider did not find it',
             NOT_A_FILM: 'Your provider sent a page',
-            ANOTHER_FILE: 'Your provider sent another file',
             UNREACHABLE: 'Your provider does not answer',
             ACCOUNT_IN_USE: 'Your account is in use',
-            GAME_RUNNING: 'You are playing',
             ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
@@ -534,22 +531,14 @@ describe('DownloadQueueComponent', () => {
         const opened = jest.fn();
         fixture.componentInstance.itemAction.subscribe(emitted);
         fixture.componentInstance.openRequested.subscribe(opened);
-        // Built at the click: the list built one menu per line.
-        const icons = jest.spyOn(
-            TestBed.inject(MatIconRegistry),
-            'getNamedSvgIcon'
-        );
         render([viewModel]);
 
         expect(
             row(11).querySelector('[data-test-action="copy-url"]')
         ).toBeNull();
-        expect(icons).toHaveBeenCalledWith('more_vert', '');
-        expect(icons).not.toHaveBeenCalledWith('content_copy', '');
         actionButton(row(11), 'more').click();
         fixture.detectChanges();
         await fixture.whenStable();
-        expect(icons).toHaveBeenCalledWith('content_copy', '');
 
         const copyButton = actionButton(
             overlayContainer.getContainerElement(),
@@ -603,10 +592,6 @@ describe('DownloadQueueComponent', () => {
         const failed = createRow(8, 'failed');
         const opened: DownloadItem[] = [];
         const offline: DownloadItem[] = [];
-        const ahead: { item: DownloadItem; urgent: boolean }[] = [];
-        fixture.componentInstance.openAhead.subscribe((asked) =>
-            ahead.push(asked)
-        );
         fixture.componentInstance.openRequested.subscribe((item) =>
             opened.push(item)
         );
@@ -616,26 +601,13 @@ describe('DownloadQueueComponent', () => {
         render([], [done, missing, failed]);
 
         for (const id of [6, 7, 8]) {
-            const title = row(id).querySelector<HTMLButtonElement>(
-                '[data-test-control="title"]'
-            );
-            // The button goes down: the sheet is asked before the click.
-            title?.dispatchEvent(
-                Object.assign(new Event('pointerdown'), {
-                    button: 0,
-                    isPrimary: true,
-                    pointerType: 'mouse',
-                })
-            );
-            title?.click();
+            row(id)
+                .querySelector<HTMLButtonElement>('[data-test-control="title"]')
+                ?.click();
         }
 
         expect(offline).toEqual([done.item]);
         expect(opened).toEqual([missing.item, failed.item]);
-        expect(ahead).toEqual([
-            { item: missing.item, urgent: true },
-            { item: failed.item, urgent: true },
-        ]);
     });
 
     it('disables navigation, primary actions, overflow, and an open menu command while pending', async () => {
@@ -802,21 +774,7 @@ describe('DownloadQueueComponent', () => {
             }),
             sourceName: '   ',
         });
-        // Not started: the database says `null`, whatever the type says.
-        const notStarted = createRow(23, 'queued', {
-            item: createItem(23, 'queued', {
-                bytesDownloaded: 0,
-                totalBytes: null as unknown as undefined,
-            }),
-        });
-        render([notStarted], [detailed, noSource]);
-
-        expect(
-            row(23)
-                .querySelector('.download-queue__bytes')
-                ?.textContent?.replace(/\s+/g, ' ')
-                .trim()
-        ).toBe('0 B');
+        render([], [detailed, noSource]);
 
         expect(
             row(21)
@@ -871,10 +829,6 @@ describe('DownloadQueueComponent', () => {
         [
             'DOWNLOAD_NOT_A_FILM: The provider answered with a page',
             'Your provider sent a page',
-        ],
-        [
-            'DOWNLOAD_ANOTHER_FILE: The provider answered with another file',
-            'Your provider sent another file',
         ],
         // Refused before its first byte: axios's own message.
         ['Request failed with status code 503', 'Your provider refuses it'],
@@ -984,10 +938,6 @@ describe('DownloadQueueComponent', () => {
         expect(
             shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
         ).toEqual({ text: 'Your account is in use', waiting: true });
-        // Idea 148.
-        expect(
-            shown('queued', 'DOWNLOAD_WAITS_FOR_GAME: A game is running')
-        ).toEqual({ text: 'You are playing', waiting: true });
         expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
             text: 'Your provider refuses it',
             waiting: false,

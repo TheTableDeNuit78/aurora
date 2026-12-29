@@ -1,4 +1,3 @@
-import type { ReplayTry } from '@iptvnator/portal/shared/util';
 import {
     XtreamPlaylistData,
     XtreamUrlService,
@@ -57,48 +56,6 @@ export function canStartOverXtreamProgramme(
     );
 }
 
-/** The button goes down on what replays `program`, of the channel `item`. */
-export type XtreamReplayAhead = (
-    event: PointerEvent,
-    program: EpgProgram,
-    item: XtreamLiveChannelItem
-) => void;
-
-/**
- * What replays `program`: its click plays it, its press asks for its address
- * before (`askListAhead`). Null for a programme without its times.
- */
-export function xtreamReplayStart(
-    urls: XtreamUrlService,
-    playlist: XtreamPlaylistData,
-    program: EpgProgram,
-    item: XtreamLiveChannelItem
-): Promise<ReplayTry> | null {
-    const start = getProgramTimestampSeconds(
-        program.start,
-        program.startTimestamp
-    );
-    const stop = getProgramTimestampSeconds(
-        program.stop,
-        program.stopTimestamp
-    );
-    if (!start || !stop) return null;
-    return urls.startCatchup(
-        playlist.id,
-        {
-            allowedOutputFormats: playlist.allowedOutputFormats,
-            serverUrl: playlist.serverUrl,
-            username: playlist.username,
-            password: playlist.password,
-            userAgent: playlist.userAgent?.trim() || undefined,
-        },
-        item.xtream_id,
-        start,
-        stop,
-        playlist.serverTimezone
-    );
-}
-
 /** The guide's catch-up, with the start-over of a programme on air (idea 17). */
 export interface XtreamGuideCatchUp extends EpgGuideCatchUp {
     canStartOver(channel: EpgGuideChannel, program: EpgProgram): boolean;
@@ -116,8 +73,7 @@ export function createXtreamGuideCatchUp(
         program: EpgProgram,
         item: XtreamLiveChannelItem,
         displayed: readonly EpgGuideChannel[]
-    ) => void,
-    ahead?: XtreamReplayAhead
+    ) => void
 ): XtreamGuideCatchUp {
     const available = (channel: EpgGuideChannel, program: EpgProgram) => {
         const item = resolve(channel);
@@ -156,11 +112,6 @@ export function createXtreamGuideCatchUp(
         startOver: (channel, program, displayed) => {
             const item = airing(channel, program);
             if (item) play(program, item, displayed);
-        },
-        ahead: (event, channel, program) => {
-            const item =
-                available(channel, program) ?? airing(channel, program);
-            if (item) ahead?.(event, program, item);
         },
     };
 }

@@ -183,9 +183,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     provide: EpgService,
                     useValue: {
                         currentEpgPrograms$: epgPrograms$.asObservable(),
-                        currentEpgProgramsAwaited$: of(false),
                         getChannelMetadataForChannels: () => of(new Map()),
-                        lastChannelLogos: () => new Map(),
                     },
                 },
                 {

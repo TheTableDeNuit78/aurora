@@ -16,20 +16,20 @@
         {
             "nom": "H26-5-10 b la liste latérale de Direct, au clic sur une tuile : de la 1re ligne visible au 1er programme visible",
             "mesure": "attente",
-            "reduitMax": 20,
-            "ecartMax": 20,
+            "reduitMax": 50,
+            "ecartMax": 50,
             "commit": "H26-5-10 b (showCachedProgramsBeforeFirstRender)",
             "mesure_du": "27 nov. 2026, 06:58, 3 lancements par mode : sans animations 0, 0, 0 ms ; avec 0, 0, 0 ms (lignes à 38-44 ms du clic, programme dans la même image)",
-            "raison": "resserré le 23 déc. 2026 à 12:16, 50 → 20 : 0 ms à chacun des rejeux gardés, du 27 nov. au 23 déc. 2026, plus les 20 ms du moins (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 07:00 : 0 ms, plus 50 de marge (3 images) ; l'écart avec et sans animations, 0, plus 50"
+            "raison": "posé le 27 nov. 2026 à 07:00 : 0 ms, plus 50 de marge (3 images) ; l'écart avec et sans animations, 0, plus 50"
         },
         {
             "nom": "H26-5-11 les tuiles de Direct, au clic sur une catégorie : de la tuile visible à son programme visible",
             "mesure": "attenteTuile",
-            "reduitMax": 20,
-            "ecartMax": 20,
+            "reduitMax": 50,
+            "ecartMax": 50,
             "commit": "H26-5-11 (grid-visible-items.ts : une liste neuve relevée dans le rendu qui la pose)",
             "mesure_du": "27 nov. 2026, 07:47-07:50, f5, 3 lancements par mode : avant 5-11, sans animations 313, 317, 316 ms (54-55 images) et avec 313, 318, 317 ; après, 0, 0, 0 ms et 0 image dans les deux modes (du clic au programme : 314-321 → 1-4 ms)",
-            "raison": "resserré le 23 déc. 2026 à 12:16, 50 → 20 : 0 ms à chacun des rejeux gardés, du 27 nov. au 23 déc. 2026, plus les 20 ms du moins (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 07:52 : 0 ms, plus 50 de marge (3 images) ; l'écart avec et sans animations, 0, plus 50. Avant, les 300 ms fixes de GRID_VISIBLE_SETTLE_MS le font tomber"
+            "raison": "posé le 27 nov. 2026 à 07:52 : 0 ms, plus 50 de marge (3 images) ; l'écart avec et sans animations, 0, plus 50. Avant, les 300 ms fixes de GRID_VISIBLE_SETTLE_MS le font tomber"
         }
     ]
 }

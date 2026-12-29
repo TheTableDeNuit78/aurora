@@ -34,17 +34,19 @@ import {
 } from './app/startup/deferred-bootstrap';
 import type { DeferredEventsModule } from './app/startup/deferred-events';
 import { installErrorJournal } from './app/services/error-journal-install';
-import {
-    acquireSingleInstanceLock,
-    noteQuit,
-    waitForQuittingInstance,
-} from './app/services/single-instance';
+import { acquireSingleInstanceLock } from './app/services/single-instance';
 import { holdQuitUntilSettled } from './app/services/quit-hold';
 import {
     createPlaylistOpenRequest,
     extractPlaylistOpenRequestsFromArgv,
     playlistOpenRequests,
 } from './app/services/playlist-open-request';
+import { HOSTED_SERVER_ENABLED, store } from './app/services/store.service';
+import {
+    registerHostedServerEvents,
+    restoreHostedServer,
+    stopHostedServerOnQuit,
+} from './app/services/hosted-server.service';
 
 app.setName('iptvnator');
 // Before the first window: Windows drops a notification from an app id it
@@ -114,6 +116,9 @@ export default class Main {
         redirectMovedPictures(keptMovedSites());
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
+        registerHostedServerEvents(() => App.mainWindow);
+        if (store.get(HOSTED_SERVER_ENABLED, false))
+            await restoreHostedServer();
 
         const deferred = createDeferredBootstrap<DeferredEventsModule, void>({
             load: () =>
@@ -207,9 +212,6 @@ function startApp(): void {
         return;
     }
 
-    // The Aurora that has just quit may still hold the profile.
-    waitForQuittingInstance(app.getPath('userData'));
-
     // IDEE-199: what fails from here on is kept on this PC, by the instance
     // that owns the profile alone.
     installErrorJournal(app);
@@ -238,8 +240,8 @@ function startApp(): void {
         beforeQuit: () =>
             deferredEvents?.module?.beforeQuitDeferredServices() ?? null,
         tearDown: () => {
-            noteQuit(app.getPath('userData'));
             // Nothing to tear down when the deferred group never loaded.
+            stopHostedServerOnQuit();
             deferredEvents?.module?.shutdownDeferredServices();
         },
         onWindowCreated: (listener) =>

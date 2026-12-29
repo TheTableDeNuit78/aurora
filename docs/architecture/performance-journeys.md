@@ -1527,13 +1527,7 @@ Since the title index (ab1b2a81b3, 23 Dec 2026) it goes from 9 to 13: three
 short statements per search (is the index whole, the titles it gives, those
 titles) where two read every title of the account, 51.2 ms before, 3.4 after.
 Since 23 Dec 2026 two letters search too (« M6 »: `short-search-term.util.ts`),
-so `sy` adds a fifth search. Once the typing pauses
-(`ON_TV_PAUSE_MS`, 300 ms) and the titles have answered, the guide on the PC is
-asked once for the programmes of that name (« À la télé », `dbSearchProgrammes`,
-idea 57). Each search also runs three more statements, six in all: a film the
-provider lists twice is shown once (idea 118, `search-one-per-film.ts`), which
-takes the state of the title index, the categories of the titles found and what
-was played or kept of them. In all 7 calls and 32 statements (run 51327649308).
+so `sy` adds a fifth search.
 
 ## `renderer.initialBytes`
 
@@ -1659,39 +1653,6 @@ baseline increase.
 that the ratchet checker consumes. `--dist <dir>` points the script at another
 build output, for example the `electron-performance` configuration.
 
-### `renderer.homeBytes`
-
-The same bytes plus every chunk the home page needs before it can draw: the
-shell's lazy chunk, the home page's, and what the two import statically. The
-start itself ends before those routes load, so `renderer.initialBytes` never
-saw what they carry: on 23 Dec 2026 the home page waited for 2,801,195 bytes
-more than the start, hls.js (617,377) and one chunk with the TV guide, the
-sheets and the channel lists (1,025,385) among them, while the first counter
-stood still.
-
-The script finds the two chunks by the components only they draw
-(`HOME_SELECTORS`), among the `import()` targets of the start's own scripts. A
-selector drawn by no such chunk, or by two, is an error, never a smaller home
-page.
-
-Two things keep another screen's code there, and both hide in an `index.ts`:
-
-- **A named re-export** (`export { a } from './a'`) in the `index.ts` of a
-  library without `"sideEffects"`: the bundler then keeps every file the index
-  names wherever one of them is used. The libraries the home page reads have
-  only `export * from` lines and a `package.json` with `"sideEffects": false`
-  (one without the other gains nothing). A file that does act when it loads
-  goes in that list by its path instead of `false`.
-- **A route that opens a whole index** (`import('…/feature')`): every export of
-  it is alive, with all it imports: hls.js came with the accounts' page
-  (`playing-streams`, then `@iptvnator/playback/util`). A page of its own gets a
-  path of its own (`@iptvnator/workspace/shell/feature/sources`), and joins the
-  bar's other pages, loaded one per idle moment once the first page has
-  rendered (`load-bar-pages.ts`), so its first opening does not wait for it.
-
-Its slack is wider than the start's (32 KiB against 4): the home page itself
-grows with its rows, while a screen that comes back alive weighs over 100 KB.
-
 The measurement script is `tools/performance/measure-initial-bytes.mjs`; its
 Node tests run with `pnpm nx test performance-tools` and lint with
 `pnpm nx lint performance-tools`.
@@ -1747,7 +1708,7 @@ and checks only its counter, so it neither overwrites another measurement's
 summary nor fails the other baselines as unmeasured.
 
 ```bash
-pnpm run perf:initial-bytes:check   # measure dist/apps/web into dist/performance/initial-bytes.summary.json, check only its two counters
+pnpm run perf:initial-bytes:check   # measure dist/apps/web into dist/performance/initial-bytes.summary.json, check only that counter
 pnpm run perf:ratchet:check         # check every baseline against dist/performance/journey-summary.json
 ```
 
@@ -1935,25 +1896,6 @@ to 7, `launch/renderer.domMutationsToFirstCard` down to 809,
 ring, drawn in some iterations only: 1,191 + 37 = 1,228), and
 `playback/renderer.layoutShiftScore` up to 0.321 (the guide ribbon under the
 player).
-
-Six entries moved again the same day (run 51357260141, commit 7b4791f1b0),
-each with its reason in its note.
-`launch/renderer.domMutationsToFirstCard` went up to 830 (the Home's rows can
-be ordered, 21 empty markers more),
-`open-source/renderer.domMutationsToFirstPage` up to 3,382, its slack down to
-10, and `playback/renderer.domMutationsToPlaying` up to 1,247 (a row's letters
-until its logo comes, the two « ±10 s » buttons).
-`open-source/renderer.cdTicksToFirstPage` went down to 5,
-`playback/renderer.httpRequestsToPlaying` to 2 and
-`playback/renderer.layoutShiftScore` to 0.319.
-
-J2 came down on 25 Dec 2026 (runs 51694655107 and 51697949190):
-`open-source/renderer.ipcCallsToFirstPage` 14 to 10,
-`open-source/renderer.cdTicksToFirstPage` 5 to 4,
-`open-source/renderer.domMutationsToFirstPage` 3,382 to 1,432.
-Since 24 Dec 2026 Films and Series are read before the click, and the grid draws
-the rows near the screen first: 16 cards where there were 50. The mutation
-counter has `"autoTighten": false`: the checker had not said it was far below.
 
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it

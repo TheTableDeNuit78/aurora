@@ -69,12 +69,6 @@ const component = (tag, name) =>
     `          E: ${tag} (line=60)\n            A: http://schemas.android.com/apk/res/android:name(0x01010003)="${name}" (Raw: "${name}")\n`;
 const asking = (name) =>
     MANIFEST.replace('      E: queries', permission(name) + '      E: queries');
-/** The same, looking for a newer one where the simulated phone does. */
-const trial = (manifest) =>
-    manifest.replaceAll(
-        /https:\/\/github\.com\/[^"]+/g,
-        'http://127.0.0.1:43390/aurora.json'
-    );
 
 const picture = await sharp({
     create: { width: 60, height: 60, channels: 4, background: '#101418' },
@@ -106,35 +100,29 @@ const FILES = {
         'h["X-IPTVnator-Instance-Id"]=i;localStorage.getItem("iptvnator:theme")',
 };
 
-/** A zip, one file in two compressed; a library never, and where a page of 16 KB starts. */
-function zip(files, { astray = 0 } = {}) {
+/** A zip, one file in two compressed. */
+function zip(files) {
     const parts = [];
     const list = [];
     let offset = 0;
     for (const [index, [path, content]] of Object.entries(files).entries()) {
         const name = Buffer.from(path);
         const data = Buffer.from(content);
-        const library = path.endsWith('.so');
-        const compressed = index % 2 && !library;
-        const packed = compressed ? deflateRawSync(data) : data;
-        const start = offset + 34 + name.length;
-        const extra = Buffer.alloc(
-            library ? 4 + astray + ((16384 - (start % 16384)) % 16384) : 4
-        );
+        const packed = index % 2 ? deflateRawSync(data) : data;
         const local = Buffer.alloc(30);
         local.writeUInt32LE(0x04034b50, 0);
         local.writeUInt16LE(name.length, 26);
-        local.writeUInt16LE(extra.length, 28);
+        local.writeUInt16LE(4, 28);
         const entry = Buffer.alloc(46);
         entry.writeUInt32LE(0x02014b50, 0);
-        entry.writeUInt16LE(compressed ? 8 : 0, 10);
+        entry.writeUInt16LE(index % 2 ? 8 : 0, 10);
         entry.writeUInt32LE(packed.length, 20);
         entry.writeUInt32LE(data.length, 24);
         entry.writeUInt16LE(name.length, 28);
         entry.writeUInt32LE(offset, 42);
         list.push(entry, name);
-        parts.push(local, name, extra, packed);
-        offset += 30 + name.length + extra.length + packed.length;
+        parts.push(local, name, Buffer.alloc(4), packed);
+        offset += 34 + name.length + packed.length;
     }
     const end = Buffer.alloc(22);
     end.writeUInt32LE(0x06054b50, 0);
@@ -143,7 +131,7 @@ function zip(files, { astray = 0 } = {}) {
     return Buffer.concat([...parts, ...list, end]);
 }
 
-const judge = ({ files = {}, manifest = MANIFEST, astray, ...others } = {}) =>
+const judge = ({ files = {}, manifest = MANIFEST, ...others } = {}) =>
     check({
         ...references,
         ...others,
@@ -153,8 +141,7 @@ const judge = ({ files = {}, manifest = MANIFEST, astray, ...others } = {}) =>
                 Object.entries({ ...FILES, ...files }).filter(
                     ([, content]) => content !== null
                 )
-            ),
-            { astray }
+            )
         ),
     });
 const refusedFor = async (change, ...reasons) => {
@@ -170,19 +157,6 @@ test('takes our app as it is, and says what it read', async () => {
     assert.match(facts[1], /INTERNET, android\.permission\.ACCESS_NETWORK/);
     assert.match(facts.join('\n'), /logo d’IPTVnator : 1 /);
     assert.match(facts.join('\n'), /plus neuve : https:\/\/github\.com\//);
-
-    // What each part weighs, compressed; here, one file in two is (`zip`).
-    const page =
-        FILES['assets/www/3rdpartylicenses.txt'].length +
-        deflateRawSync(FILES['assets/www/main.js']).length;
-    const code = deflateRawSync(FILES['classes.dex']).length;
-    const [total] = /\d+(?= octets\))/.exec(facts.join('\n'));
-    assert.ok(
-        facts.includes(
-            `dedans, compressé, en octets : la page ${page}, les morceaux natifs 0, le code ${code}, le reste ${total - page - code}`
-        ),
-        facts.join('\n')
-    );
 });
 
 test('refuses an app that looks for a newer one anywhere else', async () => {
@@ -195,13 +169,12 @@ test('refuses an app that looks for a newer one anywhere else', async () => {
         /ailleurs : nulle part/
     );
     // The simulated phone's own (tests/android-page-update.mjs).
-    await refusedFor({ manifest: trial(MANIFEST) });
-});
-
-test('lets the simulated phone’s app alone ask for the local network', async () => {
-    const manifest = asking('android.permission.ACCESS_LOCAL_NETWORK');
-    await refusedFor({ manifest: trial(manifest) });
-    await refusedFor({ manifest }, /ACCESS_LOCAL_NETWORK : pas dans/);
+    await refusedFor({
+        manifest: MANIFEST.replaceAll(
+            /https:\/\/github\.com\/[^"]+/g,
+            'http://10.0.2.2:43390/aurora.json'
+        ),
+    });
 });
 
 test('refuses a right nobody chose, and some whatever the list says', async () => {
@@ -258,8 +231,7 @@ test('refuses a second door, said or implied', async () => {
 });
 
 test('takes the receiver of Google’s tools while Android alone may call it', async () => {
-    const name = 'androidx.profileinstaller.ProfileInstallReceiver';
-    const guard = references.rights.guards[name];
+    const [name, guard] = Object.entries(references.rights.guards)[0];
     const receiver = (permission) =>
         `${MANIFEST}${component('receiver', name)}            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="${permission}" (Raw: "${permission}")
             A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
@@ -343,69 +315,6 @@ test('refuses an app without a licence it owes', async () => {
             /« (4\.5 \(com\.example:lib\)|\? \(libs\.example\)) »/
         );
     }
-});
-
-test('refuses a page whose font is missing, not its copy for older engines', async () => {
-    const font = 'assets/www/media/a.woff2';
-    const files = {
-        'assets/www/styles.css':
-            '@font-face{src:url("./media/a.woff2") format("woff2"),url("./media/a.woff") format("woff")}',
-        [font]: 'wOF2',
-    };
-    await refusedFor({ files });
-    await refusedFor(
-        { files: { ...files, [font]: null } },
-        /la police assets\/www\/media\/a\.woff2 manque/
-    );
-});
-
-test('refuses a library a phone with pages of 16 KB could not open', async () => {
-    // Our sound decoder, as the build puts it in the app.
-    const kept = new URL('../android/decoders/', import.meta.url);
-    const [aar] = readdirSync(kept, { recursive: true }).filter((path) =>
-        path.endsWith('.aar')
-    );
-    const inside = readZip(
-        readFileSync(new URL(aar.replaceAll('\\', '/'), kept))
-    );
-    const files = Object.fromEntries(
-        [...inside]
-            .filter(([path]) => path.startsWith('jni/arm64-v8a/'))
-            .map(([path, data]) => [path.replace('jni', 'lib'), data])
-    );
-    const { facts, refusals } = await judge({ files });
-    assert.deepEqual(refusals, []);
-    assert.match(facts.join('\n'), /pages de 16 Ko : 4$/m);
-    const native = Object.values(files).reduce((sum, a) => sum + a.length, 0);
-    assert.match(
-        facts.join('\n'),
-        new RegExp(`, les morceaux natifs ${native}, le code `)
-    );
-
-    const path = 'lib/arm64-v8a/libavutil.so';
-    const changed = (type, at, value) => {
-        const library = Buffer.from(files[path]);
-        let header = Number(library.readBigUInt64LE(32));
-        while (library.readUInt32LE(header) !== type) header += 56;
-        library.writeBigUInt64LE(value, header + at);
-        return { files: { [path]: library } };
-    };
-    await refusedFor(
-        changed(1, 48, 4096n),
-        /libavutil\.so est fait pour .* 4 Ko/
-    );
-    await refusedFor(
-        changed(0x6474e552, 40, 4096n),
-        /libavutil\.so écrit dans une page/
-    );
-    await refusedFor(
-        { files: { [path]: files[path] }, astray: 4096 },
-        /libavutil\.so est rangé de travers/
-    );
-    await refusedFor(
-        { files: { 'lib/armeabi-v7a/old.so': '\x7fELF\x01' } },
-        /old\.so n’est pas fait pour 64 bits/
-    );
 });
 
 test('knows IPTVnator’s logo again, resized or recompressed', async () => {

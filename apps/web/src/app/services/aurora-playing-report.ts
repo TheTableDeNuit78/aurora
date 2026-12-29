@@ -7,13 +7,9 @@ import {
     AURORA_PLAYING_RENEW_MS,
     createRandomId,
     parseAuroraPlayingUrls,
-    sayOthersSeen,
-    type AuroraOthersSeen,
     type SourceServerRequest,
     type SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
-import type { AuroraPlayingFilm } from '@iptvnator/shared/interfaces/aurora-playing-film';
-import { listenForPc } from './aurora-phone-film';
 
 /**
  * T3, step 5 (« le téléphone lit »), the phone's side: what its players read
@@ -22,9 +18,7 @@ import { listenForPc } from './aurora-phone-film';
  * as the phone reads; « nothing » when it stops. A phone that dies or leaves
  * the house says nothing more: the server forgets it after 45 s. Its name
  * lives in the interfaces (C407 D): the phone's read of its PC's stops
- * leaves its own out by it. Idea 174: and the film its player holds open,
- * which its PC may go on with (`listenForPc`). And who this phone saw on an
- * account this evening, reading or not (`aurora-others-seen.ts`).
+ * leaves its own out by it.
  */
 export { AURORA_PLAYING_DEVICE_KEY };
 
@@ -37,10 +31,6 @@ export interface AuroraPlayingReportDeps {
     playingNow: Signal<readonly string[]>;
     /** Of those, what holds no place (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1). */
     withoutPlaceNow: Signal<readonly string[]>;
-    /** Who this phone saw itself (`SeenThisEveningService.seenHere`). */
-    seenHere: Signal<readonly AuroraOthersSeen[]>;
-    /** The film its player holds open, read or not (idea 174). */
-    filmNow: Signal<AuroraPlayingFilm | null>;
     injector: Injector;
 }
 
@@ -71,30 +61,22 @@ export function auroraPlayingDevice(
     return made;
 }
 
-interface Told {
-    readonly urls: string[];
-    readonly lost: string[];
-    readonly film: AuroraPlayingFilm | null;
-    readonly seen: readonly AuroraOthersSeen[];
-}
+const same = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((url, index) => url === b[index]);
 
 /** Starts telling; answers the stop. A server without the route stops it. */
 export function startAuroraPlayingReport(
-    win: Pick<
-        Window,
-        'setInterval' | 'clearInterval' | 'setTimeout' | 'clearTimeout'
-    >,
+    win: Pick<Window, 'setInterval' | 'clearInterval'>,
     deps: AuroraPlayingReportDeps
 ): () => void {
     const device = auroraPlayingDevice(deps.storage);
-    let told: Told | null = null;
+    let told: { urls: string[]; lost: string[] } | null = null;
     let stopped = false;
     // One request at a time, in order: a stop never overtakes its start.
     let queue = Promise.resolve();
-    const tell = ({ urls, lost, film, seen }: Told) => {
+    const tell = ({ urls, lost }: { urls: string[]; lost: string[] }) => {
         queue = queue.then(async () => {
             if (stopped || !deps.instanceId()) return;
-            const others = sayOthersSeen(seen, Date.now());
             try {
                 const response = await deps.request({
                     operation: 'playing-report',
@@ -102,8 +84,6 @@ export function startAuroraPlayingReport(
                         device,
                         urls,
                         ...(lost.length > 0 ? { lost } : {}),
-                        ...(others.length > 0 ? { seen: others } : {}),
-                        ...(film ? { film } : {}),
                     },
                 });
                 if (response.status === 404) stop();
@@ -120,34 +100,23 @@ export function startAuroraPlayingReport(
             );
             const without = deps.withoutPlaceNow();
             const lost = urls.filter((url) => without.includes(url));
-            const now: Told = {
-                urls,
-                lost,
-                film: deps.filmNow(),
-                seen: deps.seenHere(),
-            };
             untracked(() => {
-                if (JSON.stringify(told) === JSON.stringify(now)) return;
-                told = now;
-                tell(now);
+                if (told && same(told.urls, urls) && same(told.lost, lost))
+                    return;
+                told = { urls, lost };
+                tell(told);
             });
         },
         { injector: deps.injector, manualCleanup: true }
     );
     const timer = win.setInterval(() => {
-        if (told?.urls.length || told?.film) tell(told);
+        if (told?.urls.length) tell(told);
     }, AURORA_PLAYING_RENEW_MS);
-    const stopListening = listenForPc(win, {
-        ...deps,
-        device,
-        told: () => queue,
-    });
     function stop(): void {
         if (stopped) return;
         stopped = true;
         watcher.destroy();
         win.clearInterval(timer);
-        stopListening();
     }
     return stop;
 }

@@ -127,48 +127,6 @@ describe('DatabaseService browser guards', () => {
         );
     });
 
-    // 5-NOUVEAUTES-LUES-UNE-PAR-UNE-F5: « Nouveautés » asked 215 times for the
-    // titles of one day (18 Dec 2026).
-    it('reads several titles in one request; refused, each on its own, one unreadable leaving out itself only', async () => {
-        const lookup = jest.fn(async (xtreamId: number) => {
-            if (xtreamId === 2) throw new Error('unreadable');
-            return { id: xtreamId * 10 };
-        });
-        const together = jest
-            .fn()
-            .mockResolvedValueOnce([{ id: 30 }, null, { id: 10 }])
-            .mockRejectedValueOnce(new Error('refused'));
-        Object.defineProperty(window, 'electron', {
-            configurable: true,
-            value: {
-                dbGetContentByXtreamId: lookup,
-                dbGetContentByXtreamIds: together,
-            },
-        });
-        const read = (ids: number[]) =>
-            service.getContentByXtreamIds(ids, 'synthetic-source', 'movie');
-
-        await expect(read([3, 2, 1])).resolves.toEqual([
-            { id: 30 },
-            null,
-            { id: 10 },
-        ]);
-        expect(together.mock.calls).toEqual([
-            [[3, 2, 1], 'synthetic-source', 'movie'],
-        ]);
-        expect(lookup).not.toHaveBeenCalled();
-
-        await expect(read([3, 2, 1])).resolves.toEqual([
-            { id: 30 },
-            null,
-            { id: 10 },
-        ]);
-        expect(lookup).toHaveBeenCalledTimes(3);
-
-        await expect(read([])).resolves.toEqual([]);
-        expect(together).toHaveBeenCalledTimes(2);
-    });
-
     // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19): no lock
     // filter travels to the worker any more.
     it('forwards no lock filter through the renderer bridge', async () => {

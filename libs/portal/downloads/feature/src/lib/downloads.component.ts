@@ -38,7 +38,6 @@ import {
     queryParamSignal,
     withPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
-import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
     playsOnItsSheet,
     type XtreamCategory,
@@ -61,7 +60,6 @@ import {
     normalizeDownloadFilter,
 } from './download-manager.viewmodel';
 import { DownloadDiskTabComponent } from './library/download-disk-tab.component';
-import { PcLibraryTabComponent } from './pc-library/pc-library-tab.component';
 import { DownloadRelocationBarComponent } from './library/download-relocation-bar.component';
 import {
     type LibraryRescanState,
@@ -91,7 +89,6 @@ const FILTER_KEYS = {
         DownloadLibraryNavigationService,
         DownloadManagerActionsService,
         DownloadRelocationActionsService,
-        provideWorkspaceSheetPrefetch(),
     ],
     imports: [
         DownloadDiskTabComponent,
@@ -104,7 +101,6 @@ const FILTER_KEYS = {
         MatDialogModule,
         MatIcon,
         MatTooltip,
-        PcLibraryTabComponent,
         TranslatePipe,
     ],
 })
@@ -114,7 +110,7 @@ export class DownloadsComponent {
     private readonly store = inject(Store);
     private readonly collectionCtx = inject(PortalCollectionContextService);
     private readonly dialog = inject(MatDialog);
-    protected readonly navigation = inject(DownloadLibraryNavigationService);
+    private readonly navigation = inject(DownloadLibraryNavigationService);
     private readonly actions = inject(DownloadManagerActionsService);
     /** « Déplacer vers… » and « Retrouver… » (idea 145). */
     readonly relocation = inject(DownloadRelocationActionsService);
@@ -176,15 +172,16 @@ export class DownloadsComponent {
     readonly routeFilter = queryParamSignal(this.route, 'filter', (value) =>
         normalizeDownloadFilter(value)
     );
-    /** Its tabs (C205 b): `downloads-tabs.ts`. */
-    protected readonly tabs = new DownloadsTabs(
+    /** « En cours » and « Sur le disque » (C205 b): `downloads-tabs.ts`. */
+    private readonly tabs = new DownloadsTabs(
         this.route,
         this.router,
         () => this.model().tabCounts,
-        () => this.libraryLoaded(),
-        () => this.isAvailable()
+        () => this.libraryLoaded()
     );
     readonly tab = this.tabs.tab;
+    readonly diskTab = this.tabs.diskTab;
+    readonly activeTabCount = this.tabs.activeCount;
     readonly hasScopedActive = this.tabs.hasActive;
     /** The disk tab waits for the downloads and the sources. */
     readonly libraryLoaded = computed(
@@ -218,7 +215,7 @@ export class DownloadsComponent {
     readonly selectedCategoryId = this.collectionCtx.selectedCategoryId;
     readonly model = computed(() =>
         buildDownloadManagerViewModel({
-            downloads: this.actions.staying(this.downloadsService.downloads()),
+            downloads: this.downloadsService.downloads(),
             playlists: this.playlistItems(),
             scopePlaylistId: this.playlistId() || undefined,
             filter: this.selectedCategoryId(),

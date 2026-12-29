@@ -43,10 +43,6 @@ export interface AudioRelayStreamTarget {
      * relay's own choice. Read when a stream leaves, as the second.
      */
     readonly audioTrack?: number;
-    /** C658 B: from the keyframe before that second, not from it exactly. */
-    readonly near?: boolean;
-    /** Set by its first jump: its next streams are no longer the resume. */
-    jumped?: boolean;
 }
 
 /** The relay's stream address from `start`, with the sound chosen. */
@@ -56,8 +52,7 @@ export function relayStreamUrl(
 ): string {
     const audio =
         relay.audioTrack === undefined ? '' : `&audio=${relay.audioTrack}`;
-    const near = relay.near === true && start > 0 ? '&near=1' : '';
-    return `${relay.url}?start=${encodeURIComponent(String(start))}${audio}${near}`;
+    return `${relay.url}?start=${encodeURIComponent(String(start))}${audio}`;
 }
 
 /**
@@ -141,7 +136,6 @@ export class AudioRelayStream {
      * pressed in between counts (C2).
      */
     jump(relay: AudioRelayStreamTarget, resume: boolean): void {
-        relay.jumped = true;
         this.clearRetry();
         if (this.settleTimer === null) {
             this.burstResume = resume;

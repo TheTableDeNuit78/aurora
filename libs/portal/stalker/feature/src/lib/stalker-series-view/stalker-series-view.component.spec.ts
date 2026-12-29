@@ -785,9 +785,6 @@ describe('StalkerSeriesViewComponent', () => {
             canNext: true,
             autoplayEnabled: true,
         });
-        expect(inlinePlayer.hearTime()).toBe(
-            fixture.componentInstance.handleInlineTimeUpdate
-        );
         const firstEpisodeKey = inlinePlayer.playbackSessionKey();
         expect(firstEpisodeKey).not.toBe('');
 
@@ -804,20 +801,8 @@ describe('StalkerSeriesViewComponent', () => {
             autoplayEnabled: false,
         });
 
-        // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: the end of a clip sent in
-        // place of an episode left at 40 min starts nothing.
         seriesAutoplay.set(true);
-        fixture.componentInstance.inlinePlayback.update(
-            (playback) => playback && { ...playback, startTime: 2400 }
-        );
         fixture.detectChanges();
-        inlinePlayer.hearTime()?.({ currentTime: 20, duration: 20 });
-        inlinePlayer.playbackEnded.emit();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        expect(inlinePlayer.playbackSessionKey()).toBe(firstEpisodeKey);
-
-        inlinePlayer.hearTime()?.({ currentTime: 2400, duration: 2601 });
         inlinePlayer.playbackEnded.emit();
         await fixture.whenStable();
         fixture.detectChanges();
