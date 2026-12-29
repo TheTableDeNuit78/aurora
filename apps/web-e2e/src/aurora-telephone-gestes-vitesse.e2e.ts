@@ -42,8 +42,8 @@ type Etape =
     | { pret: string }
     | { defile: string; ligne: number; vers: 'bas' | 'haut' };
 
-const SONDE = join(process.cwd(), '../../tools/aurora-speed');
-const SORTIE = join(process.cwd(), '../../dist/gestes');
+const SONDE = process.env['SONDE_DOSSIER'] ?? '';
+const SORTIE = process.env['SONDE_SORTIE'] ?? '';
 const PASSAGES =
     SONDE && SORTIE ? Number(process.env['SONDE_PASSAGES'] ?? 1) : 0;
 /** Le processeur ralenti autant de fois ; 1 : tel quel. */
@@ -724,7 +724,7 @@ for (let n = 1; n <= PASSAGES; n++) {
             expect(c.rates).toEqual([]);
         });
 
-        test.skip(`${n} ${mode} : le tiroir d’un portail`, async ({ page }) => {
+        test(`${n} ${mode} : le tiroir d’un portail`, async ({ page }) => {
             test.setTimeout(180_000);
             const c = carnet(n, mode);
             await media(page);
@@ -748,7 +748,7 @@ for (let n = 1; n <= PASSAGES; n++) {
             expect(c.rates).toEqual([]);
         });
 
-        test.skip(`${n} ${mode} : se relier au PC`, async ({ page }) => {
+        test(`${n} ${mode} : se relier au PC`, async ({ page }) => {
             test.setTimeout(180_000);
             const c = carnet(n, mode);
             await media(page);
@@ -831,7 +831,7 @@ for (let n = 1; n <= PASSAGES; n++) {
         });
 
         // Un PC sans aucune source : chaque source de plus ajouterait sa demande au réseau, pas mesurée ici.
-        test.skip(`${n} ${mode} : copier entre appareils`, async ({ page }) => {
+        test(`${n} ${mode} : copier entre appareils`, async ({ page }) => {
             test.setTimeout(300_000);
             const c = carnet(n, mode);
             await media(page);

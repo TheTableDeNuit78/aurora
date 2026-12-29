@@ -52,7 +52,7 @@ const ONE_ROUND = [
 /** What each kind of gesture must have measured, besides `contenu`. */
 const ALSO = [
     [/-(defiler|remonter)$/, ['pireImage']],
-    [/-categories-(ouvrir|fermer)$|^tiroir-|-categorie-/, ['pose']],
+    [/-categories-(ouvrir|fermer)$|^tiroir-/, ['pose']],
     [/^pc-relie$/, ['demande']],
 ];
 const alsoOf = (gesture) =>
