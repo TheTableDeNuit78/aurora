@@ -23,7 +23,9 @@ class StubWebPlayerViewComponent {
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
     readonly providerSilent = input(false);
-    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+    readonly hearTime = input<
+        ((event: { currentTime: number; duration: number }) => void) | null
+    >(null);
     readonly alternativeSourceRequested = output<string>();
     readonly playbackFailed = output<unknown>();
     readonly playbackEnded = output<void>();
@@ -167,8 +169,19 @@ describe('PortalInlinePlayerComponent fullscreen episode panel host', () => {
         expect(host.panelKind).toBe('episodes');
     });
 
-    it('builds the seasons for the panel with the playing row, positions and load states', async () => {
+    it('builds the seasons for the panel with the playing row, positions and load states, once it asks for them', async () => {
         await setup();
+        // A row reads its episode's title: every row of a long series, built in
+        // the click that starts an episode, held the video back.
+        let rowsBuilt = 0;
+        const [three] = seriesEpisodes['2'];
+        const counted = {
+            ...three,
+            get title() {
+                rowsBuilt++;
+                return three.title;
+            },
+        };
         const positions = new Map<number, PlaybackPositionData>([
             [
                 11,
@@ -181,12 +194,18 @@ describe('PortalInlinePlayerComponent fullscreen episode panel host', () => {
             ],
         ]);
         fixture.componentRef.setInput('playback', episodePlayback);
-        fixture.componentRef.setInput('seriesEpisodes', seriesEpisodes);
+        fixture.componentRef.setInput('seriesEpisodes', {
+            ...seriesEpisodes,
+            '2': [counted],
+        });
         fixture.componentRef.setInput('episodePlaybackPositions', positions);
         fixture.componentRef.setInput('seasonLoadStates', { '2': 'loading' });
         fixture.detectChanges();
+        expect(component.episodePanel.panelTemplate()).not.toBeNull();
+        expect(rowsBuilt).toBe(0);
 
         const seasons = component.episodePanel.seasons();
+        expect(rowsBuilt).toBeGreaterThan(0);
         expect(seasons.map((season) => season.key)).toEqual(['1', '2']);
         expect(seasons[0].episodes.map((e) => e.isPlaying)).toEqual([
             false,

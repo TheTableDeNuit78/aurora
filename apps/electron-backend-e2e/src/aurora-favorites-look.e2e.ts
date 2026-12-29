@@ -11,6 +11,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import { liftedCard } from './card-hover.helpers';
 
 // ---------------------------------------------------------------------------
 // T14 (Hugo, 18 Nov 2026 at 02:43; the gaps of `notes/ecrans-1322/SUIVI.md`,
@@ -145,6 +146,13 @@ test.describe('The empty Favourites of the old Aurora (T14)', () => {
                 'rgb(36, 36, 46)'
             );
             expect(await style(image, 'border-top-left-radius')).toBe('14px');
+            // Under the mouse, a thumbnail stays whole.
+            await expect
+                .poll(() => liftedCard(items.nth(0)))
+                .toEqual({ rose: 4, cut: 0 });
+            await page.screenshot({
+                path: test.info().outputPath('favoris-vide-sous-la-souris.png'),
+            });
             await page.mouse.move(1, 1);
             await page.screenshot({
                 path: test.info().outputPath('favoris-vide-un-compte.png'),

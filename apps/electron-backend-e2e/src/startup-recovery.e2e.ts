@@ -143,6 +143,42 @@ test('Ctrl/Cmd+R neither opens the history nor reloads; recovers settings from a
         await page.screenshot({
             path: test.info().outputPath('recovery-small.png'),
         });
+
+        // Idea 200: the page falls, and the window comes back by itself where
+        // it was. Last, and read from the main process: Playwright loses a
+        // page that fell.
+        await page.getByTestId('startup-open-settings').click();
+        await expect(page.getByTestId('settings-container')).toBeVisible();
+        const fallen = await desktop.electronApp.evaluate(
+            ({ BrowserWindow }) => {
+                const { webContents } = BrowserWindow.getAllWindows()[0];
+                const pid = webContents.getOSProcessId();
+                webContents.forcefullyCrashRenderer();
+                return pid;
+            }
+        );
+        const shown = () =>
+            desktop.electronApp.evaluate(async ({ BrowserWindow }, pid) => {
+                const { webContents } = BrowserWindow.getAllWindows()[0];
+                // For a moment after the order, the old process still stands.
+                if (
+                    webContents.isCrashed() ||
+                    webContents.getOSProcessId() === pid
+                ) {
+                    return 'fallen';
+                }
+                // Electron waits for ever for the answer of a page that falls
+                // or is replaced meanwhile: each question has its own end.
+                return Promise.race<string>([
+                    webContents.executeJavaScript(
+                        `document.querySelector('[data-test-id="settings-container"]') ? 'settings' : location.href`
+                    ),
+                    new Promise((resolve) =>
+                        setTimeout(() => resolve('no answer'), 1000)
+                    ),
+                ]);
+            }, fallen);
+        await expect.poll(shown, { timeout: 30_000 }).toBe('settings');
     } finally {
         await closeElectronApp(desktop);
     }

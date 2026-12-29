@@ -84,6 +84,7 @@ export class StalkerSeriesMenuService {
             // C262: the season's files on the disk (`?.`: fakes carry none).
             diskCount: download?.disk?.count() ?? 0,
             diskBusy: download?.disk?.running() ?? false,
+            ...download?.menuExtras?.(),
         });
     });
 
@@ -101,6 +102,9 @@ export class StalkerSeriesMenuService {
                 return;
             case SERIES_MENU_ACTION.DownloadSeason:
                 await container?.downloadPresenter.enqueueSeason();
+                return;
+            case SERIES_MENU_ACTION.DownloadSeries:
+                await container?.downloadPresenter.series.start();
                 return;
             case SERIES_MENU_ACTION.SeasonRedownload:
             case SERIES_MENU_ACTION.SeasonRemoveFromDisk:

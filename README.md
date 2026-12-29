@@ -27,7 +27,8 @@ l'ouvrent dans leur navigateur. Ce que le navigateur ne sait pas faire y est dit
 
 Il y a aussi un client pour la télé ([apps/tv](apps/tv/README.md)) et une app
 Android qui embarque la version du navigateur
-([tv-shell](tv-shell/README.md)), encore à l'essai.
+([tv-shell](tv-shell/README.md)), encore à l'essai. L'app de téléphone commence
+dans [mobile-shell](mobile-shell/README.md).
 
 ## Développer
 
@@ -41,3 +42,6 @@ Android qui embarque la version du navigateur
 Aurora est construite sur le code d'[IPTVnator](https://github.com/4gray/iptvnator),
 de 4gray, sous [licence MIT](LICENSE.md). Le nom et le logo d'IPTVnator ne sont pas
 compris dans cette licence : Aurora a les siens ([TRADEMARK.md](TRADEMARK.md)).
+
+Les fiches des films et des séries viennent de [TMDB](https://www.themoviedb.org), et
+leurs plateformes (Netflix, Disney+…) de [JustWatch](https://www.justwatch.com), par TMDB.

@@ -22,8 +22,8 @@ export async function blockJourneyExternalArtwork(
             }
             const state = { cancelled: 0 };
             target[input.key] = state;
-            // The app registers no onBeforeRequest listener of its own
-            // (only onBeforeSendHeaders), so this replaces nothing.
+            // Replaces the app's only listener (before-request.ts): a
+            // journey cuts no film and moves no site of pictures.
             session.defaultSession.webRequest.onBeforeRequest(
                 { urls: input.urls },
                 (_details, callback) => {

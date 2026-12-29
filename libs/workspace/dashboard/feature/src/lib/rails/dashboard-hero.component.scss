@@ -626,7 +626,10 @@
         }
     }
 
-    &--active {
+    // Picked before its wide image is ready: the same ring at once. Its rail
+    // stays empty, the title on screen keeps its own.
+    &--active,
+    &--wanted {
         color: var(--hero-heading);
 
         .hero__vignette {
@@ -655,7 +658,7 @@
     background: rgba(238, 238, 242, 0.08);
     opacity: 0.62;
     outline: 1px solid rgba(238, 238, 242, 0.15);
-    transition: opacity 0.3s var(--hero-ease);
+    transition: opacity 0.3s var(--hero-ease) -16ms;
 
     img {
         display: block;

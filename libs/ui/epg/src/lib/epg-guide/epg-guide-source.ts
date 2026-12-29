@@ -55,6 +55,15 @@ export interface EpgGuideCatchUp {
         program: EpgProgram,
         displayed: readonly EpgGuideChannel[]
     ): void;
+    /**
+     * The button goes down on one of the two: the click is told once it is
+     * released, and what it plays can be asked for before.
+     */
+    ahead?(
+        event: PointerEvent,
+        channel: EpgGuideChannel,
+        program: EpgProgram
+    ): void;
 }
 
 /**
@@ -94,6 +103,28 @@ export interface EpgGuideSource {
     setScope(id: string): void;
     /** Programmes overlapping the window, keyed by `EpgGuideChannel.id`. */
     loadPrograms(range: EpgGuideWindow): Promise<Map<string, EpgProgram[]>>;
+    /**
+     * The order the rows asked for and not read yet are wanted in, the list
+     * having moved since. A source that reads one channel at a time follows
+     * it: it asks for no other, and leaves none out.
+     */
+    orderPrograms?(channelIds: readonly string[]): void;
+    /**
+     * What the host already read of a row, there without waiting: drawn with
+     * the row itself, and read again behind once `programsExpireAt` is past.
+     */
+    knownPrograms?(
+        channelId: string,
+        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+    ): readonly EpgProgram[] | undefined;
+    /**
+     * Reads in one go, no provider asked, what the host has of these rows:
+     * `knownPrograms` gives it from then on.
+     */
+    readKnownPrograms?(
+        channels: readonly EpgGuideChannel[],
+        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+    ): Promise<void>;
     /** An already fetched schedule for the active row when its own read failed. */
     recoveredPrograms?(
         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
@@ -114,6 +145,11 @@ export interface EpgGuideSource {
     readonly deferredCoverage?: boolean;
     /** Source changes that don't change the channel catalogue. */
     readonly revision?: Signal<unknown>;
+    /**
+     * Moves each time the host set `channels` and `activeChannelId` for a
+     * closed guide to wait with: it draws them then, while nobody waits.
+     */
+    readonly held?: Signal<unknown>;
     /** Whether a copy is still available anywhere in the catalogue. */
     isChannelVisible?(epgKey: string): boolean;
     readonly activeChannelId: Signal<string | null>;
@@ -136,11 +172,16 @@ export interface EpgGuideSource {
     ): void;
     /** Results identify catalogue entries independently of the selected scope. */
     readonly searchAcrossScopes?: boolean;
-    /** Optional programme search; the toolbar hides its field when absent. */
+    /**
+     * Optional programme search; the toolbar hides its field when absent.
+     * Asked at each letter: `typed` resolves once the typing pauses, and is
+     * waited for before anything long or asked of a provider.
+     */
     searchPrograms?(
         query: string,
         signal?: AbortSignal,
-        report?: (update: EpgGuideSearchUpdate) => void
+        report?: (update: EpgGuideSearchUpdate) => void,
+        typed?: Promise<void>
     ): Promise<EpgGuideSearchHit[]>;
     readonly catchUp?: EpgGuideCatchUp;
 }

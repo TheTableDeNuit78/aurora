@@ -25,7 +25,7 @@ const EPSILON = 0.001;
 /** Far above a fragment of a few seconds; a wrong size stops the run. */
 const MAX_BOX_BYTES = 512 * 1024 * 1024;
 /** ISO 14496-12 sample flags: `sample_is_non_sync_sample`. */
-const NON_SYNC_SAMPLE = 0x10000;
+export const NON_SYNC_SAMPLE = 0x10000;
 /** Fragments kept to rebuild a segment's head: 64 × 5 s at most. */
 const MAX_HEAD_FRAGMENTS = 64;
 
@@ -137,7 +137,7 @@ export interface Mp4FragmentTime {
     readonly sync: boolean;
 }
 
-function readUint64(buffer: Buffer, at: number): number {
+export function readUint64(buffer: Buffer, at: number): number {
     return buffer.readUInt32BE(at) * 2 ** 32 + buffer.readUInt32BE(at + 4);
 }
 
@@ -183,16 +183,21 @@ export class Mp4BoxSplitter {
         this.needed = size ?? 8;
         return boxes;
     }
+
+    /** What came and is no whole box yet, or no box at all. */
+    rest(): Buffer {
+        return Buffer.concat(this.chunks, this.length);
+    }
 }
 
-interface BoxSpan {
+export interface BoxSpan {
     readonly type: string;
     /** The first byte after the box's header. */
     readonly start: number;
     readonly end: number;
 }
 
-function span(buffer: Buffer, at: number, size: number): BoxSpan {
+export function span(buffer: Buffer, at: number, size: number): BoxSpan {
     return {
         type: buffer.toString('latin1', at + 4, at + 8),
         start: at + (buffer.readUInt32BE(at) === 1 ? 16 : 8),
@@ -201,7 +206,7 @@ function span(buffer: Buffer, at: number, size: number): BoxSpan {
 }
 
 /** A box cut short throws: the caller reads it as no answer. */
-function children(buffer: Buffer, parent: BoxSpan): BoxSpan[] {
+export function children(buffer: Buffer, parent: BoxSpan): BoxSpan[] {
     const inside = buffer.subarray(0, parent.end);
     const spans: BoxSpan[] = [];
     for (let at = parent.start; at < parent.end;) {
@@ -215,11 +220,14 @@ function children(buffer: Buffer, parent: BoxSpan): BoxSpan[] {
     return spans;
 }
 
-const child = (buffer: Buffer, parent: BoxSpan | undefined, type: string) =>
-    parent && children(buffer, parent).find((box) => box.type === type);
+export const child = (
+    buffer: Buffer,
+    parent: BoxSpan | undefined,
+    type: string
+) => parent && children(buffer, parent).find((box) => box.type === type);
 
 /** Version 1 boxes carry 64-bit creation and modification times. */
-function afterTimes(buffer: Buffer, box: BoxSpan): number {
+export function afterTimes(buffer: Buffer, box: BoxSpan): number {
     return box.start + (buffer[box.start] === 1 ? 20 : 12);
 }
 
@@ -282,14 +290,22 @@ function readTrun(moof: Buffer, trun: BoxSpan) {
         count > 0 && flags & 0x400
             ? moof.readUInt32BE(at + fields.indexOf(0x400) * 4)
             : null;
+    const offset = at + fields.indexOf(0x800) * 4;
+    const shown = count > 0 && flags & 0x800;
     return {
         count,
         total: flags & 0x100 ? total : null,
         firstFlags: first ?? perSample,
+        /** Ticks between its first sample's decoding and its showing. */
+        firstOffset: !shown
+            ? 0
+            : moof[trun.start] === 0
+              ? moof.readUInt32BE(offset)
+              : moof.readInt32BE(offset),
     };
 }
 
-function readTraf(moof: Buffer, traf: BoxSpan) {
+export function readTraf(moof: Buffer, traf: BoxSpan) {
     const tfhd = child(moof, traf, 'tfhd');
     const tfdt = child(moof, traf, 'tfdt');
     if (!tfhd) return null;

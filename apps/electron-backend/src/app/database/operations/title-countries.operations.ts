@@ -1,7 +1,12 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import { titlesToldApartByCountry } from '@iptvnator/shared/interfaces';
-import { frenchContentCondition } from '../content-language-filter';
+import {
+    frenchCategoryCondition,
+    frenchContentCondition,
+    heardFrenchXtreamIds,
+    sqlIdList,
+} from '../content-language-filter';
 import type { AppDatabase } from '../database.types';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 
@@ -44,6 +49,13 @@ const pauseForTheOthers = () =>
  * it (the launch +234 ms of 6d47f195a3). The keys are a set: the pages'
  * order changes none of them. The conditions are built once, so every page
  * reads under the same French-only filter.
+ *
+ * 5-ACCUEIL-PAYS-DES-TITRES-TOUT-LE-CATALOGUE-F6: with « Show French content
+ * only » on, only the categories shown are read, then the titles heard in
+ * French, by their number — what that filter may keep, as `catalogRowsToRead`
+ * reads the grids. Every category was read before, the filter dropping their
+ * titles one by one: 412 ms of reads for the 9,484 films shown out of
+ * 107,285 (23 Dec 2026).
  */
 export async function titlesToldApartByCountryInPlaylist(
     db: AppDatabase,
@@ -51,8 +63,9 @@ export async function titlesToldApartByCountryInPlaylist(
     page = PAGE,
     pause: () => Promise<void> = pauseForTheOthers
 ): Promise<TitlesToldApartByCountry> {
-    // Each category of the account with how many titles it holds: the
-    // index on `content.category_id` alone, no title read.
+    const account = eq(schema.categories.playlistId, playlistId);
+    // Each category shown with how many titles it holds: the index on
+    // `content.category_id` alone, no title read.
     const sizes = await db
         .select({
             id: schema.content.categoryId,
@@ -63,7 +76,7 @@ export async function titlesToldApartByCountryInPlaylist(
             schema.categories,
             eq(schema.content.categoryId, schema.categories.id)
         )
-        .where(eq(schema.categories.playlistId, playlistId))
+        .where(and(account, frenchCategoryCondition()))
         .groupBy(schema.content.categoryId)
         .orderBy(asc(schema.content.categoryId));
     const pages: number[][] = [];
@@ -81,12 +94,27 @@ export async function titlesToldApartByCountryInPlaylist(
     }
     if (current.length > 0) pages.push(current);
 
-    const account = eq(schema.categories.playlistId, playlistId);
     const filmsAndSeries = inArray(schema.content.type, ['movie', 'series']);
+    const reads: (SQL | undefined)[] = pages.map((categoryIds) =>
+        and(
+            inArray(schema.content.categoryId, categoryIds),
+            account,
+            filmsAndSeries
+        )
+    );
+    // None while the filter is off. « + »: by their number, not among every
+    // title of the type nor of the account.
+    for (const type of ['movie', 'series'] as const) {
+        const heard = sqlIdList(heardFrenchXtreamIds(playlistId, type));
+        if (heard)
+            reads.push(
+                sql`${schema.content.xtreamId} IN (${sql.raw(heard)}) AND +${schema.content.type} = ${type} AND +${schema.categories.playlistId} = ${playlistId}`
+            );
+    }
     const imported = enabledXtreamCatalogCondition();
     const french = frenchContentCondition();
     const titles = { movie: [] as string[], series: [] as string[] };
-    for (const [index, categoryIds] of pages.entries()) {
+    for (const [index, read] of reads.entries()) {
         if (index > 0) await pause();
         const rows = await db
             .select({ type: schema.content.type, title: schema.content.title })
@@ -95,15 +123,7 @@ export async function titlesToldApartByCountryInPlaylist(
                 schema.categories,
                 eq(schema.content.categoryId, schema.categories.id)
             )
-            .where(
-                and(
-                    inArray(schema.content.categoryId, categoryIds),
-                    account,
-                    filmsAndSeries,
-                    imported,
-                    french
-                )
-            );
+            .where(and(read, imported, french));
         for (const row of rows) {
             if (row.type === 'movie' || row.type === 'series') {
                 titles[row.type].push(row.title);

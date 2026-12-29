@@ -1,0 +1,58 @@
+import { Signal, computed, linkedSignal } from '@angular/core';
+import type {
+    PlayerChannelZapDirection,
+    PlayerChannelZapHost,
+} from './player-channel-zap';
+import type {
+    PlayerControlsState,
+    PlayerMediaTitle,
+} from './player-controls.model';
+import { isTouchPhone } from './touch-phone';
+
+/** What the buttons read of the player controls, each time they need it. */
+export interface ChannelButtonsControls {
+    readonly channelZap: PlayerChannelZapHost | null;
+    readonly state: Signal<PlayerControlsState>;
+    readonly mediaTitle: Signal<PlayerMediaTitle | null>;
+    readonly controlsAreVisible: Signal<boolean>;
+    reveal(): void;
+}
+
+/**
+ * The channel before and the one after, each side of Play, in Direct on a
+ * phone (the mobile app, 3.35). A phone has no media key: changing channel
+ * meant making the picture small, then finding the list again. The list and
+ * its order are the media keys' own (`PLAYER_CHANNEL_ZAP`), so a replay, a film
+ * and the PC show nothing new.
+ */
+export class ControlsChannelButtons {
+    private readonly phone = isTouchPhone();
+
+    readonly shown = computed(
+        () =>
+            this.phone &&
+            this.controls.channelZap !== null &&
+            this.controls.state().isLive
+    );
+
+    /**
+     * The list holds no other channel: greyed until another one plays, or the
+     * controls come back (a list still loading had nothing to give).
+     */
+    readonly alone = linkedSignal({
+        source: () =>
+            this.controls.controlsAreVisible()
+                ? this.controls.mediaTitle()?.primary
+                : null,
+        computation: () => false,
+    });
+
+    constructor(private readonly controls: ChannelButtonsControls) {}
+
+    zap(direction: PlayerChannelZapDirection): void {
+        this.controls.reveal();
+        if (!this.controls.channelZap?.zapChannel(direction)) {
+            this.alone.set(true);
+        }
+    }
+}

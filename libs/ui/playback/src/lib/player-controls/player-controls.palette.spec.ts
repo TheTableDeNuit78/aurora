@@ -302,6 +302,15 @@ describe('player controls overlay palette', () => {
             3
         );
         expect(contrastRatio(separator.rgb, violet)).toBeGreaterThanOrEqual(3);
+        // Idea 131: and in the stretch already downloaded, under the fill.
+        const arrived = paletteColor('--pc-timeline-arrived');
+        expect(arrived.alpha).toBe(1);
+        expect(
+            contrastRatio(separator.rgb, arrived.rgb)
+        ).toBeGreaterThanOrEqual(3);
+        expect(
+            ruleBody(TIMELINE_STYLES, '.player-controls__timeline-arrived')
+        ).toMatch(/background:\s*var\(--pc-timeline-arrived\);/);
         // And the played fill still reads against the track, the violet as
         // both ends of the prism.
         expect(prism).toHaveLength(2);

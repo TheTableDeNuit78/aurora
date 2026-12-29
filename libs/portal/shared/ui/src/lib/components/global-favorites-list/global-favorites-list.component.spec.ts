@@ -188,14 +188,32 @@ describe('GlobalFavoritesListComponent', () => {
         ).toHaveLength(1);
     });
 
-    it('renders favorite state from the supplied favorite ids in recent mode', () => {
+    it('renders favorite state from the supplied favorite ids in recent mode, and only its place until they are read', () => {
         fixture.componentRef.setInput('mode', 'recent');
-        fixture.componentRef.setInput('favoriteUids', new Set<string>(['b']));
+        fixture.componentRef.setInput('favoriteUids', null);
         fixture.componentRef.setInput('channels', [
             buildChannel('a', 'Alpha'),
             buildChannel('b', 'Beta'),
         ]);
         fixture.detectChanges();
+        const places: HTMLButtonElement[] = Array.from(
+            fixture.nativeElement.querySelectorAll('.favorite-button')
+        );
+        expect(
+            places.map((star) => [
+                star.disabled,
+                star.classList.contains('slot-empty'),
+            ])
+        ).toEqual([
+            [true, true],
+            [true, true],
+        ]);
+
+        fixture.componentRef.setInput('favoriteUids', new Set<string>(['b']));
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('.favorite-button.slot-empty')
+        ).toBeNull();
 
         const icons = Array.from(
             fixture.nativeElement.querySelectorAll('.favorite-button mat-icon'),

@@ -127,6 +127,87 @@ export function makeTestFilm(
     }
 }
 
+const u16 = (value: number) => [value >> 8, value & 255];
+
+function pgsSegment(type: number, seconds: number, body: number[]): Buffer {
+    const head = Buffer.alloc(13);
+    head.write('PG', 0, 'latin1');
+    head.writeUInt32BE(seconds * 90000, 2);
+    head.writeUInt8(type, 10);
+    head.writeUInt16BE(body.length, 11);
+    return Buffer.concat([head, Buffer.from(body)]);
+}
+
+/** A picture's width tells its second: {@link pictureSecond}. */
+const PICTURE_WIDTH = 300;
+export const pictureSecond = (width: number) => (width - PICTURE_WIDTH) / 10;
+
+/**
+ * A Blu-ray's subtitles: from second N to N + 1.5, as the text ones, a white
+ * bar edged in black at the foot of a 1920 × 1080 plane.
+ */
+function pgs(): Buffer {
+    const parts: Buffer[] = [];
+    const plane = [...u16(1920), ...u16(1080), 0x10];
+    for (let n = 1; n < FILM_SECONDS - 1; n += 2) {
+        const width = PICTURE_WIDTH + 10 * n;
+        const at = [...u16((1920 - width) / 2), ...u16(960)];
+        const size = [...u16(width), ...u16(60)];
+        const window = [1, 0, ...at, ...size];
+        const data: number[] = [];
+        for (let line = 0; line < 60; line++) {
+            const colour = line < 6 || line >= 54 ? 2 : 1;
+            data.push(0, 0xc0 | (width >> 8), width & 255, colour, 0, 0);
+        }
+        parts.push(
+            pgsSegment(0x16, n, [
+                ...[...plane, ...u16(n - 1), 0x80, 0, 0, 1],
+                ...[0, 0, 0, 0, ...at],
+            ]),
+            pgsSegment(0x17, n, window),
+            pgsSegment(0x14, n, [
+                ...[0, 0],
+                ...[1, 235, 128, 128, 255],
+                ...[2, 16, 128, 128, 255],
+            ]),
+            pgsSegment(0x15, n, [
+                ...[0, 0, 0, 0xc0, 0, ...u16(data.length + 4), ...size],
+                ...data,
+            ]),
+            pgsSegment(0x80, n, []),
+            pgsSegment(0x16, n + 1.5, [...plane, ...u16(n), 0, 0, 0, 0]),
+            pgsSegment(0x17, n + 1.5, window),
+            pgsSegment(0x80, n + 1.5, [])
+        );
+    }
+    return Buffer.concat(parts);
+}
+
+/** `film` with a German track more, its lines pictures (idea 17). */
+export function withPictureSubtitles(film: TestFilm): TestFilm {
+    const ffmpeg = require('ffmpeg-static') as string;
+    const dir = mkdtempSync(join(tmpdir(), 'aurora-subs-picture-'));
+    try {
+        const input = join(dir, 'in.mkv');
+        const output = join(dir, 'out.mkv');
+        writeFileSync(input, film.bytes);
+        writeFileSync(join(dir, 'de.sup'), pgs());
+        execFileSync(
+            ffmpeg,
+            [
+                ...['-hide_banner', '-loglevel', 'error'],
+                ...['-i', input, '-i', join(dir, 'de.sup')],
+                ...['-map', '0', '-map', '1', '-c', 'copy'],
+                ...['-metadata:s:s:2', 'language=ger', output],
+            ],
+            { windowsHide: true, stdio: 'ignore' }
+        );
+        return { ...film, bytes: readFileSync(output) };
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+
 /**
  * The mock portal, whose films are all `film`. The Xtream mock server draws
  * each film's extension from its number; with `sameExtension` its lists and

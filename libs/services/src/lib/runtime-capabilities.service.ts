@@ -86,6 +86,15 @@ export class RuntimeCapabilitiesService {
         );
     }
 
+    /** Idea 148: only Windows says which program is in front of him. */
+    get supportsWaitDuringGames(): boolean {
+        return (
+            this.isWindows &&
+            this.hasElectronMethod('updateSettings') &&
+            this.hasElectronMethod('whenGameOver')
+        );
+    }
+
     /**
      * Desktop window mode at launch (normal / maximized / fullscreen) plus
      * the F11 toggle. The mode reaches the main process through

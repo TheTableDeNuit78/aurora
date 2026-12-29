@@ -5,6 +5,7 @@ import {
     Signal,
     signal,
     Type,
+    untracked,
 } from '@angular/core';
 import { SHEET_BAR_BAND, SHEET_UNDER_BAR_MEDIA } from './sheet-under-bar';
 
@@ -121,19 +122,22 @@ export class CatalogShowcaseLayoutService {
     readonly active = signal(false);
     /** Height, in px, of what runs above the categories (showcase + title). */
     readonly leadHeight = signal(0);
-    /** The shell's element, where the column's start is read (`attachShell`). */
-    private shell: HTMLElement | null = null;
+    /** The categories column, which reads its own start (`attachColumn`). */
+    private column: HTMLElement | null = null;
 
     /**
-     * The shell lends the element that carries `--catalog-lead-height`, so a
-     * page's measure moves the column in the very frame it is taken
-     * (`measureLead`). Returns the hand-back, for the shell's teardown.
+     * The shell lends its categories column, which carries
+     * `--catalog-lead-height`, so a page's measure moves it in the very frame
+     * it is taken (`measureLead`). The column itself, not the shell's root:
+     * inherited from there, each measure restyled the whole app, a second
+     * time in the frame that opens Direct (5-DIRECT-F5). Returns the
+     * hand-back, for the column's teardown.
      */
-    attachShell(element: HTMLElement): () => void {
-        this.shell = element;
+    attachColumn(element: HTMLElement): () => void {
+        this.column = element;
         return () => {
-            if (this.shell === element) {
-                this.shell = null;
+            if (this.column === element) {
+                this.column = null;
             }
         };
     }
@@ -146,7 +150,7 @@ export class CatalogShowcaseLayoutService {
      * kept the main thread busy: the column stood at the top, over the
      * showcase fading in (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4),
      * and 386px too low when a showcase's skeleton left
-     * (3R-COLONNE-CATEGORIES-UNE-IMAGE-EN-RETARD-F5). Written on the shell
+     * (3R-COLONNE-CATEGORIES-UNE-IMAGE-EN-RETARD-F5). Written on the column
      * here as well: a style set in a ResizeObserver's callback is laid out
      * and painted in that same frame. The variable is read only under the
      * shell's `catalog-showcase` class, and the shell's own binding keeps it
@@ -154,7 +158,7 @@ export class CatalogShowcaseLayoutService {
      */
     measureLead(height: number): void {
         this.leadHeight.set(height);
-        this.shell?.style.setProperty('--catalog-lead-height', `${height}px`);
+        this.column?.style.setProperty('--catalog-lead-height', `${height}px`);
     }
     /**
      * True when the page itself never scrolls, only its grid — the old
@@ -166,12 +170,21 @@ export class CatalogShowcaseLayoutService {
     /** The notices showing right now (`showNotice`). */
     private readonly notices = signal<ReadonlySet<object>>(new Set());
     /**
-     * True while a notice heads the catalogue, the Xtream account's "showing
-     * your saved catalog" strip: run under the bar, it would hide behind it,
-     * so the page keeps IPTVnator's layout below the bar meanwhile — as the
-     * shell does under the offline banner (4-29).
+     * True while a notice heads the catalogue: the Xtream account's "showing
+     * your saved catalog" strip, or the shell's offline banner (4-29). Run
+     * under the bar, it would hide behind it: the shell starts the whole page
+     * below the bar, its column `noticeHeight` lower
+     * (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
      */
     readonly noticeAbove = computed(() => this.notices().size > 0);
+    /** The pages that read their place before they move (`beforeNotice`). */
+    private readonly noticeReaders = new Set<() => void>();
+    /** The height, in px, of each notice's band (`watchNotice`). */
+    private readonly bands = signal<ReadonlyMap<object, number>>(new Map());
+    /** Height, in px, of all the notices above the page. */
+    readonly noticeHeight = computed(() =>
+        [...this.bands().values()].reduce((sum, height) => sum + height, 0)
+    );
     /** The pages whose top is still clear of the bar (`watchTop`). */
     private readonly clearTops = signal<ReadonlySet<object>>(new Set());
     /**
@@ -255,7 +268,56 @@ export class CatalogShowcaseLayoutService {
         } else {
             next.delete(owner);
         }
+        if (Boolean(next.size) !== Boolean(notices.size)) {
+            for (const read of this.noticeReaders) read();
+        }
         this.notices.set(next);
+    }
+
+    /**
+     * Calls `read` just before the first notice comes and the last one leaves,
+     * the page still where it was. An effect on `noticeAbove` ran too late for
+     * the shell's own banner: the page was moved already, its list slid by the
+     * bar's 90px (the browser's scroll anchoring), and that place was the one
+     * kept. Returns the function that stops calling it.
+     */
+    beforeNotice(read: () => void): () => void {
+        this.noticeReaders.add(read);
+        return () => this.noticeReaders.delete(read);
+    }
+
+    /**
+     * Measures a notice's band while it shows: the column, laid over the
+     * page, goes under it in the frame that draws it (see `measureLead`).
+     * Returns the function that stops measuring and takes its height back.
+     */
+    watchNotice(owner: object, band: HTMLElement): () => void {
+        if (typeof ResizeObserver === 'undefined') {
+            return () => undefined;
+        }
+        const keep = (change: (bands: Map<object, number>) => void) => {
+            this.bands.update((bands) => {
+                const next = new Map(bands);
+                change(next);
+                return next;
+            });
+            this.column?.style.setProperty(
+                '--catalog-notice-height',
+                `${untracked(this.noticeHeight)}px`
+            );
+        };
+        // Its laid-out size, to the tenth. `offsetHeight` rounds: the column
+        // would miss the band's foot. Its rect shrinks with the app while the
+        // intro plays, and nothing says it again once the app is whole: with
+        // no network from the start, the column stayed over the platforms.
+        const observer = new ResizeObserver(([entry]) =>
+            keep((bands) => bands.set(owner, entry.borderBoxSize[0].blockSize))
+        );
+        observer.observe(band, { box: 'border-box' });
+        return () => {
+            observer.disconnect();
+            keep((bands) => bands.delete(owner));
+        };
     }
 
     /**

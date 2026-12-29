@@ -174,7 +174,7 @@ describe('a PC left on the old backup key (3R-FIREBASE-ANCIENNE-CLE-ECRIT)', () 
             createClient: () => new FirebaseRestClient(fake.config),
             readMarks: base.readMarks,
             readItem: base.readItem,
-            clearMark: base.clearMark,
+            clearMarks: (marks) => marks.forEach(base.clearMark),
             localAccountIds: () => [ACCOUNT_ID],
             apply: base.apply,
             intervalMs: 10,
@@ -396,7 +396,7 @@ describe('a PC left on the old backup key (3R-FIREBASE-ANCIENNE-CLE-ECRIT)', () 
             deviceId: 'pc-b',
             readMarks: base.readMarks,
             readItem: base.readItem,
-            clearMark: base.clearMark,
+            clearMarks: (marks) => marks.forEach(base.clearMark),
             checkKey: (current, sealed) => {
                 asked.push(sealed);
                 return Promise.resolve({ right: false, session: current });

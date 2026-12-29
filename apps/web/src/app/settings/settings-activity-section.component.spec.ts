@@ -28,6 +28,22 @@ describe('activity consent checkbox', () => {
         await component.setActivityEnabled(change);
         expect(change.source.checked).toBe(true);
     });
+    it('closes the import preview when the copy is switched off, so switching it back on never shows an old one', async () => {
+        const component = new SettingsActivitySectionComponent();
+        const enabled = signal(true);
+        component.runtime.set({
+            enabled,
+            setEnabled: async (value) => {
+                enabled.set(value);
+            },
+        } as ActivitySyncRuntime);
+        component.preview.set([{ sourceId: 'synthetic-source', items: [] }]);
+        await component.setActivityEnabled({
+            checked: false,
+            source: { checked: false },
+        });
+        expect(component.preview()).toBeNull();
+    });
     it('keeps the checkbox truthful when storage rejects the toggle', async () => {
         const component = new SettingsActivitySectionComponent();
         component.runtime.set({

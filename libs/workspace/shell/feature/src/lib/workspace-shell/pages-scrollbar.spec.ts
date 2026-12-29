@@ -142,11 +142,12 @@ describe('C114 — every other page has the old page’s scrollbar', () => {
         );
         expect(at('::-webkit-scrollbar-thumb')).toBe(
             'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
-                'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
-                'background-clip: content-box;'
+                'border-radius: 8px; background: none; ' +
+                'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
         );
         expect(at('::-webkit-scrollbar-thumb:hover')).toBe(
-            'border-width: 2px; background-color: var(--app-muted-color, #9494a4);'
+            'border-width: 2px; background: none; ' +
+                'box-shadow: inset 0 0 0 8px var(--app-muted-color, #9494a4);'
         );
     });
 

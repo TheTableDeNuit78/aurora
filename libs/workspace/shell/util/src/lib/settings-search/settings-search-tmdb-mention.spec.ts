@@ -50,6 +50,7 @@ function searchSettings(query: string): SettingsSearchEntry[] {
                     supportsProviderEpg: true,
                     supportsStartupWindowMode: true,
                     supportsPortalConnectivityGuard: true,
+                    supportsWaitDuringGames: true,
                 } satisfies Pick<
                     RuntimeCapabilitiesService,
                     | 'isElectron'
@@ -59,6 +60,7 @@ function searchSettings(query: string): SettingsSearchEntry[] {
                     | 'supportsProviderEpg'
                     | 'supportsStartupWindowMode'
                     | 'supportsPortalConnectivityGuard'
+                    | 'supportsWaitDuringGames'
                 >,
             },
             {

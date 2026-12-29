@@ -7,6 +7,7 @@ import {
 } from './player-controls-defaults';
 import { PlayerControlsComponent } from './player-controls.component';
 import type {
+    PlayerControlsCapabilities,
     PlayerControlsCommands,
     PlayerControlsState,
     PlayerController,
@@ -14,7 +15,7 @@ import type {
 
 // Idea 10 (CHOISIES.md:43-47): the old player's « ⏱ −1:23 · Revenir au
 // direct » in place of « ● DIRECT » (`PlayerHost.tsx:3402-3414`).
-function createFakeController(withGoToLive: boolean) {
+function createFakeController(withGoToLive: boolean, liveBack: boolean) {
     const state: WritableSignal<PlayerControlsState> = signal({
         ...createEmptyControlsState(),
         status: 'loading',
@@ -38,11 +39,14 @@ function createFakeController(withGoToLive: boolean) {
         ...(withGoToLive ? { goToLive } : {}),
     } as jest.Mocked<PlayerControlsCommands>;
     const controller: PlayerController = {
-        capabilities: signal(DEFAULT_PLAYER_CAPABILITIES),
+        capabilities: signal<PlayerControlsCapabilities>({
+            ...DEFAULT_PLAYER_CAPABILITIES,
+            liveBack,
+        }),
         state,
         commands,
     };
-    return { controller, state, goToLive };
+    return { controller, state, goToLive, seekBy: commands.seekBy };
 }
 
 describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => {
@@ -59,7 +63,15 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
             '.player-controls__live-badge:not(.player-controls__live-badge--behind)'
         );
 
-    async function render(withGoToLive = true): Promise<void> {
+    const jump = (way: 'BACK' | 'FORWARD') =>
+        fixture.nativeElement.querySelector(
+            `button[aria-label$="${way}_10_SECONDS"]`
+        ) as HTMLButtonElement;
+
+    async function render(
+        withGoToLive = true,
+        liveBack = false
+    ): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
         }).compileComponents();
@@ -78,7 +90,7 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
 
         surface = document.createElement('div');
         document.body.appendChild(surface);
-        fake = createFakeController(withGoToLive);
+        fake = createFakeController(withGoToLive, liveBack);
         fixture = TestBed.createComponent(PlayerControlsComponent);
         fixture.componentRef.setInput('controller', fake.controller);
         fixture.componentRef.setInput('playerSurface', surface);
@@ -153,5 +165,77 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
         wait(30);
         expect(backToLive()).toBeNull();
         expect(liveBadge()?.textContent).toContain('DIRECT');
+        // Nor does it go back (idea 43): no ±10 s at all.
+        expect(jump('BACK')).toBeNull();
+        expect(jump('FORWARD')).toBeNull();
+    });
+
+    // Idea 43: a channel goes back in the minutes the player still holds.
+    it('goes back 10 s in what is held, says how late it is, and comes back no nearer than it was', async () => {
+        await render(true, true);
+        // The place and what is held around it, as the adapter reads them.
+        fake.seekBy.mockImplementation((step) =>
+            fake.state.update((current) => ({
+                ...current,
+                positionSeconds: current.positionSeconds + step,
+                liveHeld: current.liveHeld && {
+                    behindSeconds: current.liveHeld.behindSeconds + step,
+                    aheadSeconds: current.liveHeld.aheadSeconds - step,
+                },
+            }))
+        );
+        const click = (way: 'BACK' | 'FORWARD') => {
+            jump(way).click();
+            fixture.detectChanges();
+        };
+
+        // Nothing held yet: the buttons keep their place, greyed.
+        update({ status: 'playing', positionSeconds: 30 });
+        expect([jump('BACK').disabled, jump('FORWARD').disabled]).toEqual([
+            true,
+            true,
+        ]);
+
+        // The seconds an engine keeps ahead are no place to go to.
+        update({ liveHeld: { behindSeconds: 13, aheadSeconds: 4 } });
+        expect([jump('BACK').disabled, jump('FORWARD').disabled]).toEqual([
+            false,
+            true,
+        ]);
+
+        click('BACK');
+        expect(backToLive()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+            '−0:10 · Revenir au direct'
+        );
+        click('BACK');
+        expect(backToLive()?.textContent).toContain('−0:13');
+        expect(jump('BACK').disabled).toBe(true);
+
+        click('FORWARD');
+        click('FORWARD');
+        expect(fake.seekBy.mock.calls).toEqual([[-10], [-3], [10], [3]]);
+        expect(jump('FORWARD').disabled).toBe(true);
+        expect(liveBadge()?.textContent).toContain('DIRECT');
+    });
+
+    it('keeps ← for itself on such a channel, even with nothing to go back to', async () => {
+        await render(true, true);
+        const left = () => {
+            const event = new KeyboardEvent('keydown', {
+                key: 'ArrowLeft',
+                bubbles: true,
+                cancelable: true,
+            });
+            document.body.dispatchEvent(event);
+            fixture.detectChanges();
+            return event.defaultPrevented;
+        };
+        update({ status: 'playing', positionSeconds: 30 });
+        expect(left()).toBe(true);
+        expect(fake.seekBy).not.toHaveBeenCalled();
+
+        update({ liveHeld: { behindSeconds: 40, aheadSeconds: 1 } });
+        expect(left()).toBe(true);
+        expect(fake.seekBy).toHaveBeenCalledWith(-5);
     });
 });

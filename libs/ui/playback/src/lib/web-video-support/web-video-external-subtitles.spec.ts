@@ -135,6 +135,93 @@ describe('WebVideoExternalSubtitles', () => {
         ]);
     });
 
+    it('stretches the file shown when it was made for another frame rate, under the delay, each file keeping its own (idea 19)', () => {
+        // Nothing loaded, or nothing shown: nothing to choose.
+        expect(session.getFrameRate()).toBeUndefined();
+        session.setFrameRate('25');
+        const oneHour = {
+            ...SRT_FILE,
+            content: '1\n01:00:00,000 --> 01:00:02,000\nUne heure\n',
+        };
+        session.addFromFile(oneHour);
+        const first = lastTrack();
+        expect(session.getFrameRate()).toBe('film');
+
+        // Written on the frame 90 000 of a film at 25 (3600 s): that frame
+        // passes at 90 000 × 1001 / 24 000 = 3753.75 s on a film at 23.976.
+        session.setFrameRate('25');
+        expect(session.getFrameRate()).toBe('25');
+        expect(first.added[0].startTime).toBeCloseTo(3753.75, 9);
+        expect(first.added[0].endTime).toBeCloseTo(3755.835416667, 9);
+
+        // The delay comes on top, not stretched.
+        session.setDelay(-1.5);
+        expect(first.added[0].startTime).toBeCloseTo(3752.25, 9);
+
+        // Another file starts as the film; the first one keeps its choice.
+        session.addFromFile({ ...oneHour, name: 'other.srt' });
+        const second = lastTrack();
+        expect(session.getFrameRate()).toBe('film');
+        expect(second.added[0].startTime).toBe(3598.5);
+        // The other way round: 86 313.69 frames at 23.976, read at 25.
+        session.setFrameRate('23.976');
+        expect(second.added[0].startTime).toBeCloseTo(3451.047452547, 6);
+        expect(first.added[0].startTime).toBeCloseTo(3752.25, 9);
+        session.select(EXTERNAL_SUBTITLE_TRACK_ID_BASE);
+        expect(session.getFrameRate()).toBe('25');
+
+        // Back to the film's: every second is the very one of the file.
+        session.setDelay(0);
+        session.setFrameRate('film');
+        expect(first.added.map((cue) => [cue.startTime, cue.endTime])).toEqual([
+            [3600, 3602],
+        ]);
+
+        session.deselectAll();
+        expect(session.getFrameRate()).toBeUndefined();
+    });
+
+    it('shows the words only while asked, each line at its own second, a later file too; then the file as it was (idea 18)', () => {
+        const withSounds: ExternalSubtitleFile = {
+            name: 'sounds.srt',
+            format: 'srt',
+            content: [
+                '1',
+                '00:00:01,000 --> 00:00:03,000',
+                '[musique douce]',
+                '',
+                '2',
+                '00:00:10,000 --> 00:00:12,000',
+                'JEAN : Bonjour.',
+                '',
+            ].join('\n'),
+        };
+        const drawn = (track: FakeTextTrack) =>
+            track.added.map((cue) => [cue.startTime, cue.endTime, cue.text]);
+        session.addFromFile(withSounds);
+        const track = lastTrack();
+        const asInTheFile = [
+            [1, 3, '[musique douce]'],
+            [10, 12, 'JEAN : Bonjour.'],
+        ];
+        expect(drawn(track)).toEqual(asInTheFile);
+
+        session.setDialogueOnly(true);
+        expect(drawn(track)).toEqual([[10, 12, 'Bonjour.']]);
+        expect(track.mode).toBe('showing');
+        // The first line is gone: the delay still moves the right one.
+        session.setDelay(1);
+        expect(drawn(track)).toEqual([[11, 13, 'Bonjour.']]);
+        session.setDelay(0);
+
+        session.addFromFile({ ...withSounds, name: 'later.srt' });
+        expect(drawn(lastTrack())).toEqual([[10, 12, 'Bonjour.']]);
+
+        session.setDialogueOnly(false);
+        expect(drawn(track)).toEqual(asInTheFile);
+        expect(drawn(lastTrack())).toEqual(asInTheFile);
+    });
+
     it('keeps exactly one external track showing and deselects on demand', () => {
         session.addFromFile(SRT_FILE);
         const first = lastTrack();

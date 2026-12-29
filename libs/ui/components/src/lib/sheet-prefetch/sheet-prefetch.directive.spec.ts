@@ -15,7 +15,10 @@ import {
                 tabindex="0"
                 appSheetPrefetch
                 [sheetPrefetchOff]="off()"
-                (sheetPrefetch)="asked.push({ card, urgent: $event.urgent })"
+                (sheetPrefetch)="
+                    asked.push({ card, urgent: $event.urgent });
+                    still.push($event.still)
+                "
                 (keydown.enter)="opened.push(wait.lastPress())"
             ></div>
         }
@@ -34,6 +37,7 @@ class HostComponent {
     readonly cards = signal(['a', 'b']);
     readonly off = signal(false);
     readonly asked: { card: string; urgent: boolean }[] = [];
+    readonly still: (true | undefined)[] = [];
     readonly wait = inject(SheetPrefetchWait);
     /** `lastPress()` as the card's own Enter handler sees it. */
     readonly opened: number[] = [];
@@ -56,6 +60,7 @@ class HostComponent {
             (pointerenter)="$event.preventDefault()"
             (pointerleave)="$event.preventDefault()"
             (pointerdown)="$event.preventDefault()"
+            (pointerup)="$event.preventDefault()"
             (focus)="$event.preventDefault()"
             (blur)="$event.preventDefault()"
             (keydown)="$event.preventDefault()"
@@ -73,9 +78,12 @@ function key(
 
 function pointer(
     type: string,
-    init: { button?: number; isPrimary?: boolean } = {}
+    init: { button?: number; isPrimary?: boolean; pointerType?: string } = {}
 ): Event {
     const event = new Event(type);
+    Object.defineProperty(event, 'pointerType', {
+        value: init.pointerType ?? 'mouse',
+    });
     Object.defineProperty(event, 'button', { value: init.button ?? 0 });
     Object.defineProperty(event, 'isPrimary', {
         value: init.isPrimary ?? true,
@@ -139,6 +147,24 @@ describe('SheetPrefetchDirective (C145 d2)', () => {
         cards[0].dispatchEvent(pointer('pointerenter'));
         jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
         expect(host.asked).toHaveLength(2);
+        cards[0].dispatchEvent(pointer('pointerleave'));
+
+        // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: a showcase that turns
+        // brings its next button under a pointer that did not move.
+        host.still.length = 0;
+        for (const [card, screenX, screenY] of [
+            [1, 7, 5],
+            [0, 7, 5],
+            [1, 8, 5],
+            [0, 8, 6],
+        ]) {
+            cards[card].dispatchEvent(
+                Object.assign(pointer('pointerenter'), { screenX, screenY })
+            );
+            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
+            cards[card].dispatchEvent(pointer('pointerleave'));
+        }
+        expect(host.still).toEqual([undefined, true, undefined, undefined]);
     });
 
     it('asks at once, urgent, when the main button goes down', () => {
@@ -173,6 +199,64 @@ describe('SheetPrefetchDirective (C145 d2)', () => {
         cards[0].dispatchEvent(pointer('pointerdown', { button: 2 }));
         cards[0].dispatchEvent(pointer('pointerdown', { isPrimary: false }));
         expect(host.asked).toEqual([]);
+    });
+
+    // The mobile app: every scroll that started on a card asked for its sheet.
+    describe('under a finger', () => {
+        const finger = (type: string, isPrimary = true) =>
+            cards[0].dispatchEvent(
+                pointer(type, { pointerType: 'touch', isPrimary })
+            );
+        const land = () => {
+            finger('pointerenter');
+            finger('pointerdown');
+        };
+
+        it('asks when it lifts, just before the click, and once', () => {
+            const wait = TestBed.inject(SheetPrefetchWait);
+            const before = performance.now();
+            land();
+            jest.advanceTimersByTime(80);
+            expect(host.asked).toEqual([]);
+            // Noted as it lands: a sheet asked by this tap is not a hovered one.
+            const landed = wait.lastPress();
+            expect(landed).toBeGreaterThanOrEqual(before);
+
+            finger('pointerup');
+            expect(host.asked).toEqual([{ card: 'a', urgent: true }]);
+            expect(wait.lastPress()).toBe(landed);
+            finger('pointerleave');
+            jest.advanceTimersByTime(1_000);
+            expect(host.asked).toHaveLength(1);
+        });
+
+        it('asks nothing when it scrolls', () => {
+            land();
+            jest.advanceTimersByTime(80);
+            finger('pointercancel');
+            finger('pointerleave');
+            jest.advanceTimersByTime(1_000);
+            expect(host.asked).toEqual([]);
+        });
+
+        it('asks as the pointer does once it has rested 0.15 s', () => {
+            land();
+            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
+            expect(host.asked).toEqual([{ card: 'a', urgent: false }]);
+        });
+
+        it('asks nothing for a second finger, or a card without a sheet', () => {
+            finger('pointerup', false);
+            host.off.set(true);
+            fixture.detectChanges();
+            land();
+            finger('pointerup');
+            jest.advanceTimersByTime(1_000);
+            expect(host.asked).toEqual([]);
+            expect(TestBed.inject(SheetPrefetchWait).lastPress()).toBe(
+                -Infinity
+            );
+        });
     });
 
     it('counts the keyboard frame as the pointer, not the focus a click gives', () => {
@@ -268,6 +352,7 @@ describe("SheetPrefetchDirective beside the card's own handlers", () => {
         'pointerenter',
         'pointerleave',
         'pointerdown',
+        'pointerup',
         'focus',
         'blur',
         'keydown',

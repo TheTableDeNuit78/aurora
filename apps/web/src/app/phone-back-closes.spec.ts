@@ -64,7 +64,10 @@ async function back(): Promise<'closes' | 'leaves the page'> {
 }
 
 describe('Android’s back on a phone (3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8)', () => {
-    const scope = globalThis as { CloseWatcher?: unknown };
+    const scope = globalThis as {
+        CloseWatcher?: unknown;
+        AuroraPhone?: unknown;
+    };
     let page: ComponentFixture<PageComponent>;
 
     const start = async (): Promise<void> => {
@@ -107,6 +110,7 @@ describe('Android’s back on a phone (3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8)'
     afterEach(() => {
         TestBed.inject(MatDialog).closeAll();
         delete scope.CloseWatcher;
+        delete scope.AuroraPhone;
     });
 
     it('closes the sheet, then is the page’s again', async () => {
@@ -191,6 +195,39 @@ describe('Android’s back on a phone (3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8)'
         TestBed.tick();
         await wait();
         expect(await back()).toBe('leaves the page');
+    });
+
+    it('in the phone app, is asked of the app alone, until nothing is open', async () => {
+        const tell = jest.fn();
+        scope.AuroraPhone = { tell };
+        /** The app's own back (`phone.js`); true: the page took it. */
+        const appBack = async () => {
+            const free = window.dispatchEvent(
+                new CustomEvent('aurora:app', {
+                    cancelable: true,
+                    detail: { order: 'takeBack', args: [] },
+                })
+            );
+            await wait(LEAVES);
+            return !free;
+        };
+        await start();
+        expect(tell).not.toHaveBeenCalled();
+
+        const under = await openSheet();
+        await openSheet();
+        expect(waiting()).toBe(0);
+        expect(tell.mock.calls).toEqual([['takesBack', true]]);
+
+        // One closes, one stays: Android is not told « nothing » in between.
+        expect(await appBack()).toBe(true);
+        expect(TestBed.inject(MatDialog).openDialogs).toEqual([under]);
+        expect(tell).toHaveBeenCalledTimes(1);
+
+        expect(await appBack()).toBe(true);
+        expect(TestBed.inject(MatDialog).openDialogs).toEqual([]);
+        expect(tell.mock.calls.slice(1)).toEqual([['takesBack', false]]);
+        expect(await appBack()).toBe(false);
     });
 
     it('does as before in a browser without CloseWatcher', async () => {

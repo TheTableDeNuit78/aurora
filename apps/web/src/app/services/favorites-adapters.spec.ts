@@ -296,6 +296,35 @@ describe('favorite provider references and projections', () => {
             adapter.invoke(raw, 'removeFavorite', [replacement, 'source'])
         ).rejects.toThrow('XTREAM_FAVORITE_IDENTITY_CONFLICT');
         expect(set).not.toHaveBeenCalled();
+        // DEFAUT-ETOILE-ANNEE: under the name its list still gives it, the same
+        // film, whatever year and TMDB id its sheet says since.
+        const named = (listTitle: string) => ({
+            ...replacement,
+            identity: { ...replacement.identity, listTitle },
+        });
+        for (const [listTitle, starred] of [
+            ['Synthetic other item', false],
+            [saved.title, true],
+        ] as const)
+            expect(
+                await adapter.invoke(raw, 'isFavorite', [
+                    named(listTitle),
+                    'source',
+                ])
+            ).toBe(starred);
+        await adapter.invoke(raw, 'removeFavorite', [
+            named(saved.title),
+            'source',
+        ]);
+        expect(set.mock.calls).toEqual([
+            [
+                'source',
+                { provider: 'xtream', kind: 'movie', id: '42' },
+                false,
+                expect.objectContaining({ title: saved.title }),
+            ],
+        ]);
+        set.mockClear();
         const original = {
             ...replacement,
             identity: { tmdbId: 100, releaseYear: 1995 },

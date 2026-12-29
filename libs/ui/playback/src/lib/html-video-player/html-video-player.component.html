@@ -7,12 +7,13 @@
          binding would fail where the DOM lacks it (jsdom, old engines). -->
     <div class="html-video-player-picture">
         <video
-            #videoPlayer
+            #ownVideo
             id="video-player"
             autoplay
             [controls]="!sharedControls"
             [attr.disableremoteplayback]="sharedControls ? '' : null"
         ></video>
+        <app-subtitle-picture [video]="videoPlayer.nativeElement" />
     </div>
 
     @if (sharedControls) {
@@ -33,6 +34,13 @@
             [navigation]="seriesNavigation"
             (previousEpisodeRequested)="previousEpisodeRequested.emit()"
             (nextEpisodeRequested)="nextEpisodeRequested.emit()"
+        />
+    }
+    @if (channel) {
+        <app-slow-playback-notice
+            [video]="videoPlayer.nativeElement"
+            [address]="channel.url"
+            [quiet]="reconnecting() || !interactionEnabled()"
         />
     }
 </div>

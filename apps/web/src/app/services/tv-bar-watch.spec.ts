@@ -10,7 +10,7 @@ import {
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
 import type { CastPlaybackStatus } from '@iptvnator/shared/interfaces';
-import { startTvBarWatch, TV_ALREADY_PLAYING_ASK_MS } from './tv-bar-watch';
+import { startTvBarWatch } from './tv-bar-watch';
 
 /** This page joined to a PC, as a phone that scanned its code, or to none. */
 async function joinedToPc(joined: boolean): Promise<void> {
@@ -72,22 +72,21 @@ describe("startTvBarWatch: the TV's bar comes only when the TV plays", () => {
         await joinedToPc(false);
     });
 
-    it('an app just started asks nothing in its launch, then once, and never brings the bar', async () => {
+    it('an app just started never asks the PC anything, and never brings the bar', async () => {
         start();
 
-        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS - 1);
-        expect(castState).not.toHaveBeenCalled();
-
         await jest.advanceTimersByTimeAsync(60_000);
-        expect(castState).toHaveBeenCalledTimes(1);
+
+        expect(castState).not.toHaveBeenCalled();
         expect(gate.asked()).toBe(false);
     });
 
-    it('a page opened again while the TV plays gets its bar back', async () => {
-        castState.mockResolvedValue(tv('paused'));
+    // The PC says it again every second, even paused: cast-session.spec.ts
+    // and dlna-session.spec.ts hold that.
+    it('a page opened again while the TV is paused gets its bar back at the next word of the PC', () => {
         start();
 
-        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS);
+        tell(tv('paused'));
 
         expect(gate.asked()).toBe(true);
     });
@@ -102,22 +101,10 @@ describe("startTvBarWatch: the TV's bar comes only when the TV plays", () => {
         expect(gate.asked()).toBe(true);
     });
 
-    it('a PC that cannot answer brings nothing and throws nothing', async () => {
-        castState.mockRejectedValue(new Error('gone'));
-        start();
-
-        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS);
-
-        expect(gate.asked()).toBe(false);
-    });
-
-    it('the app closed: nothing is asked any more, nothing listens', async () => {
+    it('the app closed: nothing listens any more', () => {
         start();
         page.destroy();
 
-        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS);
-
-        expect(castState).not.toHaveBeenCalled();
         expect(unsubscribe).toHaveBeenCalledTimes(1);
     });
 

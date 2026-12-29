@@ -29,9 +29,18 @@ export interface ResumeHarnessOptions {
     partialTail?: Buffer;
     /** 'enoent' makes stat() report a missing target file. */
     finalSize: number | 'enoent';
+    /**
+     * Free bytes of a 1 TB disk, asked at each reading (idea 132); without it
+     * the disk cannot tell.
+     */
+    freeBytes?: () => number;
+    /** FAT32: Windows calls a file over 4 GB a full disk. */
+    refusesLargeFiles?: boolean;
 }
 
-export function createTask(overrides: Partial<DownloadTask> = {}): DownloadTask {
+export function createTask(
+    overrides: Partial<DownloadTask> = {}
+): DownloadTask {
     return {
         directory: '/downloads',
         fileName: 'movie.mp4',
@@ -45,7 +54,10 @@ export function createTask(overrides: Partial<DownloadTask> = {}): DownloadTask 
 // 5 s test timeout flakes there.
 jest.setTimeout(20_000);
 
-export async function waitForStatus(set: jest.Mock, status: string): Promise<void> {
+export async function waitForStatus(
+    set: jest.Mock,
+    status: string
+): Promise<void> {
     // Reconnect attempts interleave zero-delay timers between transfers, so
     // poll on a timer (not setImmediate) with headroom for several attempts.
     for (let attempt = 0; attempt < 1000; attempt++) {
@@ -85,7 +97,13 @@ export async function setupResumeHarness(
         return sink;
     });
     const removePartialDownloadFile = jest.fn();
-    const truncate = jest.fn(async () => undefined);
+    const truncate = jest.fn(async (_path: string, size: number) => {
+        if (options.refusesLargeFiles && size >= 2 ** 32) {
+            throw Object.assign(new Error('ENOSPC: ftruncate'), {
+                code: 'ENOSPC',
+            });
+        }
+    });
 
     jest.doMock('../../database/connection', () => ({
         getDatabase: jest.fn().mockResolvedValue(db),
@@ -132,6 +150,10 @@ export async function setupResumeHarness(
                 throw error;
             }
             return { size: options.finalSize };
+        }),
+        statfs: jest.fn(async () => {
+            if (!options.freeBytes) throw new Error('ENOSYS: statfs');
+            return { bavail: options.freeBytes(), blocks: 1e12, bsize: 1 };
         }),
         truncate,
         unlink: jest.fn(async () => undefined),

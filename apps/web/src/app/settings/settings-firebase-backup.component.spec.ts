@@ -11,6 +11,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { ConfirmDialogData, DialogService } from '@iptvnator/ui/components';
 import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.component';
+import { SettingsLastStatus } from './settings-last-status.service';
 import {
     SIGNED_IN,
     answer,
@@ -119,7 +120,11 @@ describe('SettingsFirebaseBackupComponent', () => {
         ) as I18nFile;
     }
 
-    async function mount(electron: unknown): Promise<void> {
+    /** `settingsOpen`: the Settings page, open before its card is. */
+    async function mount(
+        electron: unknown,
+        settingsOpen: () => void = () => undefined
+    ): Promise<void> {
         host.electron = electron;
         await TestBed.configureTestingModule({
             imports: [
@@ -138,6 +143,8 @@ describe('SettingsFirebaseBackupComponent', () => {
                 },
             ],
         }).compileComponents();
+        settingsOpen();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         fixture = TestBed.createComponent(SettingsFirebaseBackupComponent);
         fixture.detectChanges();
         await settle();
@@ -395,8 +402,13 @@ describe('SettingsFirebaseBackupComponent', () => {
             'SETTINGS.FIREBASE_BACKUP.STATE_RESTORING',
         ],
         [
-            { state: 'ready', configured: true, lastError: 'local' },
+            { state: 'ready', configured: true, lastError: null },
             'SETTINGS.FIREBASE_BACKUP.STATE_READY',
+        ],
+        // DEFAUT-FIREBASE-A-JOUR-APRES-REFUS-F1: it read « À jour » here.
+        [
+            { state: 'ready', configured: true, lastError: 'local' },
+            'SETTINGS.FIREBASE_BACKUP.STATE_FAILED',
         ],
         [
             { state: 'needs-sign-in', configured: true, lastError: 'local' },
@@ -1002,6 +1014,242 @@ describe('SettingsFirebaseBackupComponent', () => {
         expect(find('state')?.textContent).toContain(`${KEY}STATE_SENDING`);
         fixture.destroy();
         expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    // DEFAUT-FIREBASE-A-JOUR-APRES-REFUS-F1 (Hugo #3070, 28 Dec 2026 at
+    // 15:28: « voir sil marche vraiment sur pc sans qu'il me dit oui mais
+    // enfaite non »): « À jour » stood over a send Firebase had refused, and
+    // the error of a click over a send gone through since.
+    describe('a send that failed, tried again by the app', () => {
+        const failed = (
+            lastError: string,
+            over: Partial<FirebaseBackupStatus> = {}
+        ): FirebaseBackupStatus => ({ ...SIGNED_IN, lastError, ...over });
+        const wentThrough = (): FirebaseBackupStatus => ({
+            ...SIGNED_IN,
+            lastSuccessAt: new Date(2026, 11, 28, 17, 0).getTime(),
+        });
+        const said = (test: string): string | undefined =>
+            find(test)?.textContent?.trim();
+
+        it.each([
+            ['quota', 'ERROR_QUOTA'],
+            ['server', 'FAILED_SERVER'],
+            ['too-many-attempts', 'FAILED_SERVER'],
+            ['bad-response', 'FAILED_SERVER'],
+            ['local', 'FAILED_LOCAL'],
+        ])(
+            '%s: says it failed and why, quietly, then « À jour » once it went through',
+            async (error, reason) => {
+                const { bridge, push } = makeBridge(SIGNED_IN);
+                await mount(bridge);
+                expect(find('failed-reason')).toBeNull();
+                push(failed(error));
+                await settle();
+                expect(said('state')).toBe(`${KEY}STATE_FAILED`);
+                expect(said('failed-reason')).toBe(`${KEY}${reason}`);
+                expect(card().contains(find('failed-reason'))).toBe(true);
+                expect(find('failed-reason')?.hasAttribute('role')).toBe(false);
+                expect(find('error')).toBeNull();
+                push(wentThrough());
+                await settle();
+                expect(said('state')).toBe(`${KEY}STATE_READY`);
+                expect(find('failed-reason')).toBeNull();
+            }
+        );
+
+        it.each([
+            ['restoring', 'server', 'STATE_RESTORING', `${KEY}FAILED_SERVER`],
+            ['sending', 'server', 'STATE_SENDING', undefined],
+            ['ready', 'offline', 'STATE_OFFLINE', undefined],
+            ['ready', 'timeout', 'STATE_OFFLINE', undefined],
+            ['needs-sign-in', 'denied', 'STATE_NEEDS_SIGN_IN', undefined],
+        ] as const)(
+            '%s + %s reads %s, its reason: %s',
+            async (state, error, key, reason) => {
+                const { bridge } = makeBridge(failed(error, { state }));
+                await mount(bridge);
+                expect(said('state')).toBe(`${KEY}${key}`);
+                expect(said('failed-reason')).toBe(reason);
+            }
+        );
+
+        it('« Envoyer maintenant » refused: its error alone, until a send goes through', async () => {
+            const { bridge, push } = makeBridge(SIGNED_IN);
+            bridge.firebaseBackupSendNow.mockImplementationOnce(() =>
+                answer(false, 'server', failed('server'))
+            );
+            await mount(bridge);
+            await click('send-now');
+            for (const next of [
+                failed('server', { state: 'sending' }),
+                failed('server'),
+            ]) {
+                push(next);
+                await settle();
+                expect(said('error')).toBe(`${KEY}ERROR_SERVER`);
+                expect(find('failed-reason')).toBeNull();
+            }
+            expect(said('state')).toBe(`${KEY}STATE_FAILED`);
+            push(wentThrough());
+            await settle();
+            expect(said('state')).toBe(`${KEY}STATE_READY`);
+            expect(find('error')).toBeNull();
+        });
+
+        it('the error of another command stays when a send goes through', async () => {
+            const { bridge, push } = makeBridge(SIGNED_IN);
+            bridge.firebaseBackupSendNow.mockImplementationOnce(() =>
+                answer(false, 'server', failed('server'))
+            );
+            bridge.firebaseBackupDisconnect.mockImplementationOnce(() =>
+                answer(false, 'busy', failed('server'))
+            );
+            await mount(bridge);
+            await click('send-now');
+            await click('sign-out');
+            await confirmSignOut();
+            push(wentThrough());
+            await settle();
+            expect(said('error')).toBe(`${KEY}ERROR_BUSY`);
+        });
+
+        it('its words are there, in French and English', () => {
+            for (const lang of ['fr', 'en'] as const) {
+                const texts = i18nText(lang).SETTINGS.FIREBASE_BACKUP;
+                for (const key of [
+                    'STATE_FAILED',
+                    'FAILED_SERVER',
+                    'FAILED_LOCAL',
+                ])
+                    expect({ lang, key, text: texts[key] }).toEqual({
+                        lang,
+                        key,
+                        text: expect.stringMatching(/\S/),
+                    });
+            }
+        });
+    });
+
+    // 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3: at every visit,
+    // the card opened on its sign-in fields, signed in or not, until the main
+    // process had answered.
+    describe('before the main process has answered', () => {
+        type Bridge = ReturnType<typeof makeBridge>['bridge'];
+
+        /** Its next answer, held until told. */
+        function holdStatus(bridge: Bridge) {
+            let say!: (next: FirebaseBackupStatus) => void;
+            let fail!: (error: Error) => void;
+            bridge.firebaseBackupStatus.mockImplementationOnce(
+                () =>
+                    new Promise<FirebaseBackupStatus>((resolve, reject) => {
+                        say = resolve;
+                        fail = reject;
+                    })
+            );
+            return {
+                say: async (next: FirebaseBackupStatus) => {
+                    say(next);
+                    await settle();
+                },
+                fail: async () => {
+                    fail(new Error('ipc closed'));
+                    await settle();
+                },
+            };
+        }
+
+        /** Left, then opened again: its first image. */
+        function reopen(): void {
+            fixture.destroy();
+            fixture = TestBed.createComponent(SettingsFirebaseBackupComponent);
+            fixture.detectChanges();
+        }
+
+        it('opens again on what it said last, then leaves it the last word', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            await mount(bridge);
+            const answers = holdStatus(bridge);
+            reopen();
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_READY`);
+            expect(find('email')).not.toBeNull();
+            expect(find('send-now')).not.toBeNull();
+            expect(find('password')).toBeNull();
+            await answers.say({ ...SIGNED_IN, state: 'needs-sign-in' });
+            expect(find('state')?.textContent).toContain(
+                `${KEY}STATE_NEEDS_SIGN_IN`
+            );
+            expect(find('password')).not.toBeNull();
+        });
+
+        it('opens again on what was said since it was left: signed in, then up to date', async () => {
+            const { bridge, push } = makeBridge(status());
+            await mount(bridge, () => {
+                const last = TestBed.inject(SettingsLastStatus);
+                last.askAhead();
+                last.askAhead();
+                expect(bridge.onFirebaseBackupStatus).toHaveBeenCalledTimes(1);
+            });
+            expect(find('password')).not.toBeNull();
+            push({ ...SIGNED_IN, state: 'restoring' });
+            await settle();
+            holdStatus(bridge);
+            reopen();
+            expect(find('state')?.textContent).toContain(
+                `${KEY}STATE_RESTORING`
+            );
+            expect(find('password')).toBeNull();
+            fixture.destroy();
+            push(SIGNED_IN);
+            holdStatus(bridge);
+            reopen();
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_READY`);
+            expect(find('password')).toBeNull();
+        });
+
+        it('shows no field while nothing is known, then what it says', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            const answers = holdStatus(bridge);
+            await mount(bridge);
+            expect(find('state')).toBeNull();
+            expect(find('password')).toBeNull();
+            await answers.say(status());
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_OFF`);
+            expect(find('password')).not.toBeNull();
+        });
+
+        it('shows the error and the fields when it cannot be read', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            const answers = holdStatus(bridge);
+            await mount(bridge);
+            await answers.fail();
+            expect(find('error')?.textContent).toContain(`${KEY}ERROR_UNKNOWN`);
+            expect(find('password')).not.toBeNull();
+        });
+
+        it('is on what the Settings page heard as it opened, at the first visit too', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            await mount(bridge, () => {
+                TestBed.inject(SettingsLastStatus).askAhead();
+                holdStatus(bridge);
+            });
+            expect(bridge.firebaseBackupStatus).toHaveBeenCalledTimes(2);
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_READY`);
+            expect(find('password')).toBeNull();
+        });
+
+        it('a late answer to the Settings page never undoes what the card heard since', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            const early = holdStatus(bridge);
+            await mount(bridge, () =>
+                TestBed.inject(SettingsLastStatus).askAhead()
+            );
+            await early.say(status());
+            holdStatus(bridge);
+            reopen();
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_READY`);
+        });
     });
 
     it('a sign-in that fails once the card is gone: nothing thrown, nothing scrolled', async () => {

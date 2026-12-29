@@ -30,6 +30,13 @@ export class TmdbCacheService {
      */
     private readonly pendingWrites = new Set<Promise<unknown>>();
 
+    /**
+     * The rows on their way to SQLite. A client shows TMDB's answer without
+     * waiting for its row (`keepTmdbRow`), and whoever reads that row right
+     * after — a season its show's original language — finds it here.
+     */
+    private readonly landing = new Map<string, TmdbCacheEntry>();
+
     /** Set for the duration of {@link clear}; writes queue behind it */
     private clearInFlight: Promise<unknown> | null = null;
 
@@ -55,7 +62,10 @@ export class TmdbCacheService {
         language: string
     ): Promise<TmdbCacheEntry | null> {
         const bridge = this.bridge;
+        const key = this.memoryKey(mediaType, lookupKey, language);
         if (bridge) {
+            const landing = this.landing.get(key);
+            if (landing) return landing;
             try {
                 return await bridge.dbGetTmdbMetadata(
                     mediaType,
@@ -68,7 +78,6 @@ export class TmdbCacheService {
             }
         }
 
-        const key = this.memoryKey(mediaType, lookupKey, language);
         const entry = this.memoryCache.get(key);
         if (entry) {
             // LRU touch: Map preserves insertion order, so re-inserting
@@ -81,7 +90,14 @@ export class TmdbCacheService {
 
     async set(entry: TmdbCacheEntry): Promise<void> {
         const bridge = this.bridge;
+        const key = this.memoryKey(
+            entry.mediaType,
+            entry.lookupKey,
+            entry.language
+        );
         if (bridge) {
+            const landing = this.stamp(entry);
+            this.landing.set(key, landing);
             // A clear owns the table until it finishes. Dispatching now
             // would race the delete and lose a row the user never asked to
             // lose, so this write waits it out and lands after it.
@@ -103,15 +119,12 @@ export class TmdbCacheService {
                 await write;
             } finally {
                 this.pendingWrites.delete(write);
+                // A newer row of the same key may be on its way behind it.
+                if (this.landing.get(key) === landing) this.landing.delete(key);
             }
             return;
         }
 
-        const key = this.memoryKey(
-            entry.mediaType,
-            entry.lookupKey,
-            entry.language
-        );
         this.memoryCache.delete(key);
         this.memoryCache.set(key, this.stamp(entry));
         // delete-then-reinsert above means at most one entry over the cap

@@ -5,6 +5,15 @@ export interface EpgProgramActivationEvent {
     type: 'live' | 'timeshift' | 'copy-catchup-url' | 'download-catchup';
 }
 
+/**
+ * The button goes down on a programme that its click replays: told once it is
+ * released, what it plays can be asked for before.
+ */
+export interface EpgProgramPress {
+    readonly event: PointerEvent;
+    readonly program: EpgProgram;
+}
+
 /** Keep archive actions independent from selection and playback actions. */
 export function isAllowedArchiveAction(
     action: EpgProgramActivationEvent['type'] | undefined,

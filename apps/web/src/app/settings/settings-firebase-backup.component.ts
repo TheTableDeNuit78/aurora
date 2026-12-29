@@ -37,9 +37,12 @@ import {
 } from './settings-firebase-backup.bridge';
 import {
     CANCELLED_KEY,
+    failedReasonKeyOf,
     importNoteKeyOf,
     KNOWN_ERRORS,
+    stateKeyOf,
 } from './settings-firebase-backup.words';
+import { SettingsLastStatus } from './settings-last-status.service';
 
 /**
  * Settings → Backup: Hugo's Firebase backup (3R-FIREBASE), on the PC only.
@@ -132,6 +135,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     private readonly dialogs = inject(DialogService);
     private readonly translate = inject(TranslateService);
     private readonly bridge = firebaseCardBridge();
+    private readonly last = inject(SettingsLastStatus);
 
     readonly available = this.bridge !== null;
     readonly status = signal<FirebaseBackupStatus | null>(null);
@@ -155,6 +159,12 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     readonly sendingNow = signal(false);
     /** « Annuler » asked, its answer not back: a 2nd click is dropped. */
     readonly cancelling = signal(false);
+    /**
+     * The error shown is « Envoyer maintenant »'s: the next send that goes
+     * through takes it away. « Pas de connexion » stayed in red under
+     * « À jour » once the app had sent everything by itself.
+     */
+    private sendRefused = false;
 
     /**
      * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1: the file import of the section above
@@ -217,11 +227,14 @@ export class SettingsFirebaseBackupComponent implements OnInit {
             (this.sendingNow() || this.status()?.state === 'sending')
     );
 
-    /** The fields: not signed in, or the sign-in to do again. */
+    /**
+     * The fields: not signed in, or the sign-in to do again; not known yet,
+     * none, unless it could not be read.
+     */
     readonly showFields = computed(() => {
         const status = this.status();
+        if (status === null) return this.error() !== null;
         return (
-            status === null ||
             !status.configured ||
             status.state === 'needs-sign-in' ||
             status.state === 'needs-backup-key'
@@ -244,28 +257,10 @@ export class SettingsFirebaseBackupComponent implements OnInit {
             this.status()?.configured === true
     );
 
-    readonly stateKey = computed(() => {
-        const status = this.status();
-        if (status === null) return null;
-        const base = 'SETTINGS.FIREBASE_BACKUP.';
-        if (status.state === 'needs-sign-in')
-            return `${base}STATE_NEEDS_SIGN_IN`;
-        if (status.state === 'needs-backup-key')
-            return `${base}STATE_NEEDS_KEY`;
-        if (status.lastError === 'offline' || status.lastError === 'timeout')
-            return `${base}STATE_OFFLINE`;
-        if (status.state === 'sending') return `${base}STATE_SENDING`;
-        if (status.state === 'restoring') return `${base}STATE_RESTORING`;
-        if (status.state === 'ready') return `${base}STATE_READY`;
-        // The app's base did not open: the backup is set, not signed out.
-        if (
-            status.state === 'off' &&
-            status.configured === true &&
-            status.lastError === 'local'
-        )
-            return `${base}STATE_LOCAL`;
-        return `${base}STATE_OFF`;
-    });
+    readonly stateKey = computed(() => stateKeyOf(this.status()));
+
+    /** Why the last automatic send failed, under the state that says so. */
+    readonly failedReasonKey = computed(() => failedReasonKeyOf(this.status()));
 
     readonly errorKey = computed(() => {
         const code = this.error();
@@ -279,10 +274,15 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     ngOnInit(): void {
         const bridge = this.bridge;
         if (bridge === null) return;
-        const stop = bridge.onFirebaseBackupStatus?.((status) =>
-            this.show(status)
-        );
+        const stop = bridge.onFirebaseBackupStatus?.((status) => {
+            const lastSuccessAt = this.status()?.lastSuccessAt;
+            this.show(status);
+            // The app tried again by itself and it went through.
+            if (this.sendRefused && status.lastSuccessAt !== lastSuccessAt)
+                this.forgetAnswer();
+        });
         if (stop) this.destroyRef.onDestroy(stop);
+        if (this.last.backup) this.show(this.last.backup);
         void bridge.firebaseBackupStatus().then(
             (status) => this.show(status),
             () => this.error.set('unknown')
@@ -351,6 +351,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
                 (bridge) => bridge.firebaseBackupSendNow(),
                 'SETTINGS.FIREBASE_BACKUP.SENT'
             );
+            this.sendRefused = this.error() !== null;
         } finally {
             this.sendingNow.set(false);
         }
@@ -392,8 +393,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
      */
     askChangePassword(): void {
         if (this.busy() || this.askingSignOut()) return;
-        this.done.set(null);
-        this.error.set(null);
+        this.forgetAnswer();
         this.changingPassword.set(true);
     }
 
@@ -446,8 +446,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
         const bridge = this.bridge;
         if (bridge === null || this.busy()) return;
         this.busy.set(true);
-        this.done.set(null);
-        this.error.set(null);
+        this.forgetAnswer();
         try {
             const answer = await command(bridge);
             this.show(answer.status);
@@ -466,6 +465,13 @@ export class SettingsFirebaseBackupComponent implements OnInit {
             this.busy.set(false);
             if (this.error() !== null) this.revealError();
         }
+    }
+
+    /** The last command's answer, good or bad, is over. */
+    private forgetAnswer(): void {
+        this.done.set(null);
+        this.error.set(null);
+        this.sendRefused = false;
     }
 
     /**
@@ -524,6 +530,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     /** The status; the empty fields filled from it (never the password). */
     private show(status: FirebaseBackupStatus): void {
         this.status.set(status);
+        this.last.backup = status;
         if (status.configured) {
             // Connected: the last restore's note is over for good.
             this.importNoteGone.set(this.importSummary());

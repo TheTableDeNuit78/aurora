@@ -2,6 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { DataService } from '@iptvnator/services';
 import { XtreamApiService, XtreamCredentials } from './xtream-api.service';
 
+const mockReaderLoaded = jest.fn();
+jest.mock('../xtream-epg-normalizer', () => {
+    mockReaderLoaded();
+    return jest.requireActual('../xtream-epg-normalizer');
+});
+
 /**
  * A panel that keeps serving a short EPG cut hours ago (Direct, 20 Dec 2026 at
  * 20:13: France 2 still on its 14:05 programme): its full schedule is right.
@@ -105,6 +111,32 @@ describe('XtreamApiService — a short EPG whose programmes are all over', () =>
         answers['get_simple_date_table'] = answers['get_simple_data_table'];
         expect(await service.getShortEpg(credentials, 2, 3)).toHaveLength(2);
     });
+
+    it.each(['getShortEpg', 'getFullEpg'] as const)(
+        'loads the code that reads the first guide while %s waits for its answer',
+        async (ask) => {
+            // A new session: that code is not there yet.
+            jest.resetModules();
+            mockReaderLoaded.mockClear();
+            let answer: (value: unknown) => void = () => undefined;
+            sendIpcEvent.mockReturnValueOnce(
+                new Promise((resolve) => (answer = resolve))
+            );
+
+            const guide = service[ask](credentials, 2);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(sendIpcEvent).toHaveBeenCalledTimes(1);
+            expect(mockReaderLoaded).toHaveBeenCalledTimes(1);
+
+            answer({ payload: { epg_listings: schedule.slice(2) } });
+            expect(titles(await guide)).toEqual([
+                'Journal de 20h',
+                '20h30 le dimanche',
+                'Météo',
+                'Film',
+            ]);
+        }
+    );
 
     it('stops with the request it was asked to abort', async () => {
         const controller = new AbortController();

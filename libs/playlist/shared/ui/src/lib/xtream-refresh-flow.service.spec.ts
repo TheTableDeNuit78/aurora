@@ -416,8 +416,13 @@ describe('XtreamRefreshFlowService', () => {
         const item = createPlaylistMeta();
         let heldDuringDelete = false;
         let runningDuringDelete = false;
+        let workingDuringDelete = false;
+        // Read before the deletion, which sends the statuses back to 'idle'.
+        let hadCatalogAtDelete = false;
         databaseService.deleteXtreamPlaylistContent.mockImplementationOnce(
             () => {
+                workingDuringDelete = service.isWorking();
+                hadCatalogAtDelete = activity.hadCatalog(item._id);
                 heldDuringDelete = activity.isBusy(item._id);
                 runningDuringDelete = service.isRunning(item._id);
                 return Promise.resolve({
@@ -432,8 +437,11 @@ describe('XtreamRefreshFlowService', () => {
         await confirmPromise;
         expect(heldDuringDelete).toBe(true);
         expect(runningDuringDelete).toBe(true);
+        expect(workingDuringDelete).toBe(true);
+        expect(hadCatalogAtDelete).toBe(true);
         expect(activity.isBusy(item._id)).toBe(false);
         expect(service.isRunning(item._id)).toBe(false);
+        expect(service.isWorking()).toBe(false);
 
         // A delete or another refresh already holds it: nothing runs.
         const release = activity.begin([item._id]);
@@ -813,23 +821,30 @@ describe('XtreamRefreshFlowService', () => {
         });
 
         it('updates in place, asks nothing and leaves alone a type unticked since its import that still holds its catalog (C597 B)', async () => {
+            const working: boolean[] = [];
             const { reporter, runs } = createReporter();
             const item = createPlaylistMeta({ xtreamContentTypes: ['movie'] });
             // Films ticked; Direct unticked, its channels still stored.
             databaseService.countContent.mockResolvedValue(
                 titles({ live: 40, movie: 12 })
             );
-            dailyRefresh.updateAccount.mockResolvedValue({
-                status: 'done',
-                outcome: { types: [] },
-                updateDate: 1,
-                shrunk: [],
-                changed: false,
+            dailyRefresh.updateAccount.mockImplementation(async () => {
+                working.push(service.isWorking());
+                return {
+                    status: 'done',
+                    outcome: { types: [] },
+                    updateDate: 1,
+                    shrunk: [],
+                    changed: false,
+                };
             });
 
             // The next one too: it used to ask again every time.
             await service.refresh(item, reporter);
             await service.refresh(item, reporter);
+            // The bar's ring lasts as long as the update (idea 111).
+            expect(working).toEqual([true, true]);
+            expect(service.isWorking()).toBe(false);
 
             expect(dailyRefresh.updateAccount.mock.calls).toEqual([
                 [item],
@@ -959,7 +974,8 @@ describe('XtreamRefreshFlowService', () => {
                         Promise.resolve(type === 'live' ? status : 'completed')
                 );
 
-            it.each(['failed', 'cancelled', 'idle'] as const)(
+            // « importing »: left by an app closed in the middle of it.
+            it.each(['failed', 'cancelled', 'idle', 'importing'] as const)(
                 'imports a type left « %s » on its own: no confirmation, the finished catalog updated in place and never emptied',
                 async (status) => {
                     const { reporter, calls, runs } = createReporter();
@@ -1099,30 +1115,33 @@ describe('XtreamRefreshFlowService', () => {
                 ]);
             });
 
-            it('starts nothing again for a type still importing: the update stays in place', async () => {
+            it('starts nothing again for a type importing now, whose import holds the account, and never says « à jour » over it', async () => {
                 const { reporter } = createReporter();
                 const item = createPlaylistMeta({
                     xtreamContentTypes: ['live', 'movie'],
                 });
                 directLeft('importing');
-                dailyRefresh.updateAccount.mockResolvedValueOnce(
-                    updatedInPlace()
-                );
+                const activity = TestBed.inject(SourceActivityService);
+                // Its page opened while the finished catalogs were updated.
+                dailyRefresh.updateAccount.mockImplementationOnce(async () => {
+                    activity.begin([item._id]);
+                    return updatedInPlace();
+                });
 
+                await service.refresh(item, reporter);
+                // Held from the click on: nothing at all.
                 await service.refresh(item, reporter);
 
                 expect(dailyRefresh.updateAccount).toHaveBeenCalledTimes(1);
                 expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
-                expect(
-                    databaseService.deleteXtreamPlaylistContent
-                ).not.toHaveBeenCalled();
+                expect(emptiedTypes()).toEqual([]);
                 expect(
                     databaseService.updateXtreamPlaylistDetails
                 ).not.toHaveBeenCalled();
                 expect(router.navigate).not.toHaveBeenCalled();
                 expect(
                     snackBar.open.mock.calls.map(([message]) => message)
-                ).toEqual([dialogKey('UPDATING'), dialogKey('UPDATED')]);
+                ).toEqual([dialogKey('UPDATING')]);
             });
 
             it.each<{

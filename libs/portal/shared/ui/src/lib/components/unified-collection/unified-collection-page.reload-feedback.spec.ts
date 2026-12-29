@@ -3,8 +3,10 @@ import { MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { By } from '@angular/platform-browser';
 import {
     CollectionScope,
+    noteCollectionWrite,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
+import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { COLLECTION_RELOAD_INDICATOR_DELAY_MS } from '@iptvnator/portal/shared/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import { patchState } from '@ngrx/signals';
@@ -22,7 +24,9 @@ describe('UnifiedCollectionPageComponent', () => {
     const bed = unifiedCollectionPageBed();
     const {
         playlistsLoaded,
+        playlists,
         favoritesData,
+        recentData,
         dialogService,
         setRouteParams,
         setRouteQueryParams,
@@ -31,6 +35,187 @@ describe('UnifiedCollectionPageComponent', () => {
 
     beforeEach(async () => {
         fixture = await bed.setUp();
+    });
+
+    // 5-AUTRES-ECRANS-F1: the page is built again at each visit.
+    describe('the rows of the last visit', () => {
+        const film = (xtreamId: number) =>
+            ({
+                uid: `xtream::source::movie:${xtreamId}`,
+                name: `Film ${xtreamId}`,
+                contentType: 'movie',
+                sourceType: 'xtream',
+                playlistId: 'source',
+                playlistName: 'Source',
+                xtreamId,
+            }) satisfies UnifiedCollectionItem;
+
+        async function settle(): Promise<void> {
+            for (let i = 0; i < 4; i++) {
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                fixture.detectChanges();
+            }
+        }
+
+        /** The visit before, then the page left. */
+        async function visited(
+            mode: 'favorites' | 'recent',
+            rows: UnifiedCollectionItem[]
+        ): Promise<void> {
+            // The bed's own page would hear the events, and read for ours.
+            fixture.destroy();
+            playlistsLoaded.set(true);
+            favoritesData.getFavorites.mockResolvedValue(rows);
+            recentData.getRecentItems.mockResolvedValue(rows);
+            open(mode);
+            await settle();
+            expect(fixture.componentInstance.allItems()).toEqual(rows);
+            fixture.destroy();
+        }
+
+        /** A new visit, whose reading `answer` ends. */
+        function open(mode: 'favorites' | 'recent') {
+            let answer!: (rows: UnifiedCollectionItem[]) => void;
+            let fail!: (error: Error) => void;
+            const reading = new Promise<UnifiedCollectionItem[]>(
+                (resolve, reject) => {
+                    answer = resolve;
+                    fail = reject;
+                }
+            );
+            // A new entry: the tab comes from the rows, not from the last one.
+            window.history.replaceState({}, document.title);
+            fixture = TestBed.createComponent(UnifiedCollectionPageComponent);
+            fixture.componentRef.setInput('mode', mode);
+            fixture.componentRef.setInput('defaultScope', 'all');
+            return {
+                answer,
+                fail,
+                /** Hold the reading: what shows meanwhile is what was kept. */
+                held() {
+                    (mode === 'favorites'
+                        ? favoritesData.getFavorites
+                        : recentData.getRecentItems
+                    ).mockReturnValue(reading);
+                    fixture.detectChanges();
+                },
+            };
+        }
+
+        const page = () => fixture.componentInstance;
+        const opensOnSkeleton = () =>
+            fixture.nativeElement.querySelector('.collection-content') === null;
+
+        afterEach(() => {
+            fixture.destroy();
+            favoritesData.getFavorites.mockReset().mockResolvedValue([]);
+            recentData.getRecentItems.mockReset().mockResolvedValue([]);
+        });
+
+        it('opens Favourites on them, reads them again without a bar, and takes what is new', async () => {
+            await visited('favorites', [film(1)]);
+            // Watching a film changes nothing in Favourites.
+            noteCollectionWrite('recent');
+
+            const visit = open('favorites');
+            visit.held();
+            expect(opensOnSkeleton()).toBe(false);
+            expect(page().visibleItems()).toEqual([film(1)]);
+            expect(page().selectedContentType()).toBe('movie');
+            expect(page().isReloading()).toBe(false);
+
+            visit.answer([film(1), film(2)]);
+            await settle();
+            expect(page().allItems()).toEqual([film(1), film(2)]);
+            // The next reload is one the user sees again.
+            favoritesData.getFavorites.mockReturnValue(
+                new Promise(() => undefined)
+            );
+            page().onFavoritesChanged();
+            expect(page().isReloading()).toBe(true);
+        });
+
+        it('leaves the rows alone when the reading finds the same, or fails', async () => {
+            await visited('favorites', [film(1)]);
+            const same = open('favorites');
+            same.held();
+            const rows = page().allItems();
+            same.answer([film(1)]);
+            await settle();
+            expect(page().allItems()).toBe(rows);
+            fixture.destroy();
+
+            const failed = open('favorites');
+            failed.held();
+            failed.fail(new Error('Synthetic unreadable base'));
+            await settle();
+            expect(page().allItems()).toEqual([film(1)]);
+        });
+
+        it('keeps a row taken off while they are read again', async () => {
+            await visited('favorites', [film(1), film(2)]);
+            const visit = open('favorites');
+            visit.held();
+            await page().onRemoveItem(film(1));
+            // Read before the row was taken off, one more row in it: the
+            // very same rows would not have been drawn again anyway.
+            visit.answer([film(1), film(2), film(3)]);
+            await settle();
+            expect(page().allItems()).toEqual([film(2)]);
+            fixture.destroy();
+
+            open('favorites').held();
+            expect(opensOnSkeleton()).toBe(true);
+        });
+
+        it.each([
+            ['a favorite saved', () => noteCollectionWrite('favorites')],
+            [
+                'a change of another device',
+                () =>
+                    window.dispatchEvent(
+                        new Event('iptvnator-favorites-changed')
+                    ),
+            ],
+            [
+                'a source changed',
+                () => playlists.set([{ _id: 'new' } as PlaylistMeta]),
+            ],
+            ['sources not read yet', () => playlistsLoaded.set(false)],
+        ])('reads first, as before, after %s', async (_name, change) => {
+            await visited('favorites', [film(1)]);
+            change();
+            open('favorites').held();
+            expect(opensOnSkeleton()).toBe(true);
+        });
+
+        it('opens the history on them, hearts included, until something is watched', async () => {
+            await visited('recent', [film(1)]);
+            open('recent').held();
+            expect(page().visibleItems()).toEqual([film(1)]);
+            expect(page().shownHearts()?.has(film(1).uid)).toBe(true);
+            fixture.destroy();
+
+            noteCollectionWrite('recent');
+            open('recent').held();
+            expect(opensOnSkeleton()).toBe(true);
+        });
+
+        it('never keeps hearts that could not be read', async () => {
+            await visited('recent', [film(1)]);
+            noteCollectionWrite('recent');
+            favoritesData.getFavorites.mockRejectedValue(
+                new Error('Synthetic unreadable base')
+            );
+            recentData.getRecentItems.mockResolvedValue([film(1)]);
+            open('recent');
+            await settle();
+            expect(page().shownHearts()?.size).toBe(0);
+            fixture.destroy();
+
+            open('recent').held();
+            expect(opensOnSkeleton()).toBe(true);
+        });
     });
 
     describe('reload feedback while items stay on screen', () => {

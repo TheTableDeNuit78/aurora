@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo for the top of the screen: one colour, and none of the room the home screen icons keep. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70.14 196A58 58 0 0 1 185.86 196V204H70.14Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M70 32H186A54 54 0 0 1 240 86V166A54 54 0 0 1 186 220H70A54 54 0 0 1 16 166V86A54 54 0 0 1 70 32ZM70 56A30 30 0 0 0 40 86V166A30 30 0 0 0 70 196H186A30 30 0 0 0 216 166V86A30 30 0 0 0 186 56Z" />
+</vector>

@@ -205,7 +205,7 @@
                             </span>
                         </button>
                     }
-                    <div #list class="g-list" (scroll)="onListScroll()">
+                    <div #list class="g-list">
                         @for (row of rows(); track row.key) {
                             <app-epg-list-view-row
                                 [row]="row"

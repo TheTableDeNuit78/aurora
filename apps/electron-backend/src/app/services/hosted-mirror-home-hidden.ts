@@ -62,13 +62,28 @@ export function homeHiddenWriteScript(
     expected: string | null,
     next: string
 ): string {
+    return pageListWriteScript(
+        AURORA_HOME_HIDDEN_STORAGE_KEY,
+        AURORA_HOME_HIDDEN_EVENT,
+        expected,
+        next
+    );
+}
+
+/** The same for any list of the page: its key, and what tells it moved. */
+export function pageListWriteScript(
+    key: string,
+    event: string,
+    expected: string | null,
+    next: string
+): string {
     return `(() => {
-    const key = ${JSON.stringify(AURORA_HOME_HIDDEN_STORAGE_KEY)};
+    const key = ${JSON.stringify(key)};
     const raw = localStorage.getItem(key);
     if (raw !== ${JSON.stringify(expected)}) return { raw };
     localStorage.setItem(key, ${JSON.stringify(next)});
     if (typeof window !== 'undefined')
-        window.dispatchEvent(new window.Event(${JSON.stringify(AURORA_HOME_HIDDEN_EVENT)}));
+        window.dispatchEvent(new window.Event(${JSON.stringify(event)}));
     return { written: true };
 })()`;
 }

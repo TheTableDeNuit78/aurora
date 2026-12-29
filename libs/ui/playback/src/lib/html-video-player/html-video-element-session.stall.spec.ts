@@ -1,9 +1,29 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslateModule } from '@ngx-translate/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import {
     HtmlVideoElementSession,
     STALL_NOTICE_SECONDS,
 } from './html-video-element-session';
+import {
+    forgetNoPictureFilms,
+    rememberNoPictureFilm,
+} from './html-video-no-picture';
 import { forgetReadSources } from './html-video-read-sources';
+import {
+    SPEED_ANSWER_MS,
+    SPEED_PICTURES,
+    SPEED_READ_MS,
+} from './internet-speed';
+import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
+import {
+    forgetMeasuredSpeed,
+    LONG_WAIT_MS,
+    MEASURE_KEPT_MS,
+    SETTLED_MS,
+    SHORT_WAITS_MS,
+    SHOWN_MS,
+} from './slow-playback-watch';
 
 /**
  * 3R-SAUT-BLOQUE-SANS-MESSAGE-F4 (seen measuring Hugo's jump of 10 Dec 2026
@@ -30,7 +50,7 @@ interface Player {
     said(): PlaybackDiagnostic[];
 }
 
-function player(): Player {
+function player(url = URL): Player {
     const video = document.createElement('video');
     const issues: Array<PlaybackDiagnostic | null> = [];
     const state: Player = {
@@ -40,11 +60,11 @@ function player(): Player {
         paused: false,
         ended: false,
         error: null,
-        currentSrc: URL,
+        currentSrc: url,
         timeline: null,
         session: new HtmlVideoElementSession({
             video,
-            getChannelUrl: () => URL,
+            getChannelUrl: () => url,
             getStartTime: () => 1601,
             emitPlaybackIssue: (issue) => issues.push(issue),
             emitTimeUpdate: jest.fn(),
@@ -290,6 +310,15 @@ describe('a film stuck without a byte (3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
         expect(engine.said()).toEqual([]);
     });
 
+    it('never says it of a film on this PC, which only waits for its own download (idea 131)', () => {
+        const p = player(
+            'http://127.0.0.1:50000/film/AAAAAAAAAAAAAAAAAAAAAAAA/film.mkv'
+        );
+        playThenJump(p);
+        jest.advanceTimersByTime(6 * SAY_MS);
+        expect(p.said()).toEqual([]);
+    });
+
     it('drops the count with a new film, a new source, or the player closed', () => {
         const next = player();
         playThenJump(next);
@@ -323,5 +352,515 @@ describe('a film stuck without a byte (3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
         expect(p.issues).toEqual([
             expect.objectContaining({ stalledSeconds: 10 }),
         ]);
+    });
+});
+
+/**
+ * Idea 198 (Hugo, 22 Dec 2026): a film that stutters says whether his
+ * internet or his provider is slow. Slow, not stuck: its bytes still come.
+ */
+describe('a film that stutters says whose fault it is (idea 198)', () => {
+    /** 10 Mbit/s: 25 MB for the 20 s it played. */
+    const NEED = { bytes: 20_000_000, sound: 5_000_000, seconds: 20 };
+    const PROVIDER = 'PLAYBACK_DIAGNOSTICS.SLOW.PROVIDER';
+    const INTERNET = 'PLAYBACK_DIAGNOSTICS.SLOW.INTERNET';
+    const MOBILE = 'PLAYBACK_DIAGNOSTICS.SLOW.MOBILE';
+
+    /** Each picture asked: its speed in Mbit/s, or why there is none. */
+    let line: Array<
+        number | 'refused' | 'missing' | 'silent' | 'small' | 'whole'
+    >;
+    let asked: string[];
+    let requests: Array<RequestInit | undefined>;
+    /** What the site takes before its first byte, and what the engine counts. */
+    let farMs: number;
+    let counted: number | undefined;
+    const realFetch = globalThis.fetch;
+
+    function picture(url: string, init?: RequestInit): Promise<unknown> {
+        asked.push(url);
+        requests.push(init);
+        let wait = farMs;
+        const speed = line[Math.min(asked.length, line.length) - 1];
+        const cut = () => new DOMException('cut', 'AbortError');
+        if (speed === 'refused') return Promise.reject(new TypeError('no'));
+        if (speed === 'silent') {
+            return new Promise((_, reject) =>
+                init?.signal?.addEventListener('abort', () => reject(cut()))
+            );
+        }
+        // « whole »: all of it there at the first read.
+        const chunk = speed === 'whole' ? 1_700_000 : 50_000;
+        let left = speed === 'whole' ? 1 : speed === 'small' ? 4 : 34;
+        const ms =
+            (chunk * 8) / 1_000 / (typeof speed === 'number' ? speed : 100);
+        const read = () =>
+            new Promise((resolve, reject) => {
+                if (init?.signal?.aborted) return reject(cut());
+                const timer = setTimeout(() => {
+                    left -= 1;
+                    resolve(
+                        left < 0
+                            ? { done: true }
+                            : { done: false, value: new Uint8Array(chunk) }
+                    );
+                }, ms + wait);
+                wait = 0;
+                init?.signal?.addEventListener('abort', () => {
+                    clearTimeout(timer);
+                    reject(cut());
+                });
+            });
+        return Promise.resolve({
+            ok: speed !== 'missing',
+            body: { getReader: () => ({ read }) },
+        });
+    }
+
+    interface Film {
+        readonly fixture: ComponentFixture<SlowPlaybackNoticeComponent>;
+        readonly state: {
+            readyState: number;
+            paused: boolean;
+            ended: boolean;
+            seconds: number;
+            at: number;
+        };
+        fire(event: string): void;
+        /** The picture stops for `ms`, then moves on again. */
+        waitFor(ms: number): Promise<void>;
+        /** Plays well for `ms`. */
+        play(ms: number): Promise<void>;
+        word(): string | null;
+    }
+
+    function film(address = URL): Film {
+        const video = document.createElement('video');
+        const state = {
+            readyState: 4,
+            paused: false,
+            ended: false,
+            seconds: NEED.seconds,
+            at: 100,
+        };
+        const define = (name: string, get: () => unknown) =>
+            Object.defineProperty(video, name, { configurable: true, get });
+        define('readyState', () => state.readyState);
+        define('paused', () => state.paused);
+        define('ended', () => state.ended);
+        define('currentTime', () => state.at);
+        // Played in two parts, as after a jump.
+        define('played', () => ({
+            length: 2,
+            start: (part: number) => part * 600,
+            end: (part: number) => part * 600 + state.seconds / 2,
+        }));
+        define('webkitVideoDecodedByteCount', () => counted);
+        define('webkitAudioDecodedByteCount', () => NEED.sound);
+        const fixture = TestBed.createComponent(SlowPlaybackNoticeComponent);
+        fixture.componentRef.setInput('video', video);
+        fixture.componentRef.setInput('address', address);
+        fixture.detectChanges();
+        const fire = (event: string) => video.dispatchEvent(new Event(event));
+        return {
+            fixture,
+            state,
+            fire,
+            async waitFor(ms) {
+                state.readyState = 2;
+                fire('waiting');
+                await jest.advanceTimersByTimeAsync(ms);
+                state.readyState = 4;
+                fire('playing');
+            },
+            async play(ms) {
+                await jest.advanceTimersByTimeAsync(ms);
+            },
+            word() {
+                fixture.detectChanges();
+                const host = fixture.nativeElement as HTMLElement;
+                return host.querySelector('p')?.textContent?.trim() ?? null;
+            },
+        };
+    }
+
+    /** A film that has been playing for a while. */
+    async function settled(address?: string): Promise<Film> {
+        const f = film(address);
+        f.fire('playing');
+        await f.play(SETTLED_MS);
+        return f;
+    }
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        forgetMeasuredSpeed();
+        forgetNoPictureFilms();
+        line = [100];
+        asked = [];
+        requests = [];
+        farMs = 0;
+        counted = NEED.bytes;
+        globalThis.fetch = picture as typeof fetch;
+        TestBed.configureTestingModule({
+            imports: [SlowPlaybackNoticeComponent, TranslateModule.forRoot()],
+        });
+    });
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        // Nothing left running behind a closed player.
+        expect(jest.getTimerCount()).toBe(0);
+        jest.useRealTimers();
+        globalThis.fetch = realFetch;
+        delete (navigator as { connection?: unknown }).connection;
+    });
+
+    it('a fast line: his provider sends too slowly — one picture asked, nothing at the provider', async () => {
+        const f = await settled();
+        f.state.readyState = 2;
+        f.fire('waiting');
+        await f.play(LONG_WAIT_MS - 1);
+        expect(asked).toEqual([]);
+        await f.play(1_000);
+
+        expect(f.word()).toBe(PROVIDER);
+        expect(asked).toEqual([SPEED_PICTURES[0]]);
+    });
+
+    it('a slow line: his internet — two pictures, 3 s each at most; on 4G or 5G, never on Wi-Fi, it says so', async () => {
+        line = [2];
+        const f = await settled();
+        f.state.readyState = 2;
+        f.fire('waiting');
+        await f.play(LONG_WAIT_MS + 2 * SPEED_READ_MS + 1_000);
+        expect(f.word()).toBe(INTERNET);
+        expect(asked).toEqual([...SPEED_PICTURES]);
+
+        for (const [type, word] of [
+            ['wifi', INTERNET],
+            ['cellular', MOBILE],
+        ]) {
+            Object.defineProperty(navigator, 'connection', {
+                configurable: true,
+                value: { type },
+            });
+            const phone = await settled();
+            phone.state.readyState = 2;
+            phone.fire('waiting');
+            await phone.play(LONG_WAIT_MS);
+            expect(phone.word()).toBe(word);
+        }
+    });
+
+    it.each([
+        ['the line carries the film nearly three times', [28.5]],
+        ['the film needs nearly three times the line', [4]],
+        ['no answer', ['silent']],
+        ['refused', ['refused']],
+        ['no such picture any more', ['missing']],
+        ['a picture too small to tell', ['small']],
+        ['a slow one, then nothing', [2, 'silent']],
+        ['only one of the two is slow', [12, 2]],
+    ] as Array<[string, typeof line]>)(
+        'says nothing when it is not sure: %s',
+        async (_, speeds) => {
+            line = speeds;
+            const f = await settled();
+            f.state.readyState = 2;
+            f.fire('waiting');
+            await f.play(20_000);
+            expect(asked.length).toBeGreaterThan(0);
+            expect(f.word()).toBeNull();
+        }
+    );
+
+    it('one slower picture is not a slower line: the second one decides', async () => {
+        line = [12, 100];
+        const f = await settled();
+        f.state.readyState = 2;
+        f.fire('waiting');
+        await f.play(LONG_WAIT_MS + SPEED_READ_MS + 1_000);
+        expect(f.word()).toBe(PROVIDER);
+    });
+
+    it('three short stops within a minute are a stutter, a pause between them or not; two or older ones are not', async () => {
+        const f = await settled();
+        await f.waitFor(800);
+        await f.play(SHORT_WAITS_MS);
+        await f.waitFor(800);
+        await f.play(2_000);
+        await f.waitFor(800);
+        await f.play(5_000);
+        expect(asked).toEqual([]);
+
+        f.fire('pause');
+        f.fire('playing');
+        await f.waitFor(800);
+        expect(f.word()).toBe(PROVIDER);
+    });
+
+    it('stays long enough to be read once the film moves on, then leaves', async () => {
+        const f = await settled();
+        await f.waitFor(LONG_WAIT_MS + 1_000);
+        expect(f.word()).toBe(PROVIDER);
+        await f.play(SHOWN_MS - 1_000);
+        expect(f.word()).toBe(PROVIDER);
+        await f.play(1_000);
+        expect(f.word()).toBeNull();
+    });
+
+    it('an answer that comes once the film plays again is said too, and leaves too', async () => {
+        line = [40];
+        const f = await settled();
+        await f.waitFor(LONG_WAIT_MS + 10);
+        expect(f.word()).toBeNull();
+        await f.play(1_000);
+        expect(f.word()).toBe(PROVIDER);
+        await f.play(SHOWN_MS);
+        expect(f.word()).toBeNull();
+    });
+
+    it('goes at once with a jump, a pause, another film, and while another word is up', async () => {
+        for (const event of ['seeking', 'pause', 'emptied', 'ended', 'error']) {
+            const f = await settled();
+            await f.waitFor(LONG_WAIT_MS + 1_000);
+            expect(f.word()).toBe(PROVIDER);
+            f.state.at += 600;
+            f.fire(event);
+            expect(f.word()).toBeNull();
+        }
+        const f = await settled();
+        await f.waitFor(LONG_WAIT_MS + 1_000);
+        f.fixture.componentRef.setInput('quiet', true);
+        expect(f.word()).toBeNull();
+    });
+
+    it('drops an answer that comes after a jump', async () => {
+        line = [40];
+        const f = await settled();
+        f.state.readyState = 2;
+        f.fire('waiting');
+        await f.play(LONG_WAIT_MS + 10);
+        f.state.at += 600;
+        f.fire('seeking');
+        await f.play(10_000);
+        expect(asked).toHaveLength(1);
+        expect(f.word()).toBeNull();
+    });
+
+    it('a start or a jump only loads: no stutter before it settled', async () => {
+        const f = film();
+        f.state.readyState = 2;
+        f.fire('waiting');
+        await f.play(10_000);
+        f.fire('playing');
+        await f.play(SETTLED_MS - 1);
+        f.state.readyState = 2;
+        f.fire('waiting');
+        await f.play(10_000);
+        expect(asked).toEqual([]);
+
+        const jumped = await settled();
+        jumped.state.at += 600;
+        jumped.fire('seeking');
+        jumped.state.readyState = 2;
+        jumped.fire('waiting');
+        await jumped.play(10_000);
+        expect(asked).toEqual([]);
+
+        // Two stops before the jump, one after it: not three.
+        const twice = await settled();
+        await twice.waitFor(800);
+        await twice.waitFor(800);
+        twice.state.at += 600;
+        twice.fire('seeking');
+        twice.fire('playing');
+        await twice.play(SETTLED_MS);
+        await twice.waitFor(800);
+        await twice.play(1_000);
+        expect(asked).toEqual([]);
+    });
+
+    it('the engine nudging a stopped picture is no jump; once it plays, a short one is his', async () => {
+        const f = await settled();
+        f.state.readyState = 2;
+        f.fire('waiting');
+        await f.play(1_000);
+        f.state.at += 0.1;
+        f.fire('seeking');
+        await f.play(LONG_WAIT_MS);
+        expect(f.word()).toBe(PROVIDER);
+
+        f.state.readyState = 4;
+        f.fire('playing');
+        f.state.at += 0.5;
+        f.fire('seeking');
+        expect(f.word()).toBeNull();
+    });
+
+    it('asks nothing for a pause, a film just begun, a file or a device of his, a picture the PC draws again', async () => {
+        const paused = await settled();
+        paused.state.paused = true;
+        await paused.waitFor(10_000);
+        const pausedMeanwhile = await settled();
+        pausedMeanwhile.state.readyState = 2;
+        pausedMeanwhile.fire('waiting');
+        await pausedMeanwhile.play(1_000);
+        pausedMeanwhile.fire('pause');
+        await pausedMeanwhile.play(10_000);
+
+        const begun = await settled();
+        begun.state.seconds = 9;
+        await begun.waitFor(10_000);
+
+        rememberNoPictureFilm('http://provider.test/movie/u/p/7.mkv');
+        for (const address of [
+            'file:///D:/film.mkv',
+            'http://192.168.1.20/film.mkv',
+            'http://10.0.0.4/film.mkv',
+            'http://172.20.0.4/film.mkv',
+            'http://pc-salon.local/film.mkv',
+            'http://provider.test/movie/u/p/7.mkv',
+            '',
+        ]) {
+            await (await settled(address)).waitFor(10_000);
+        }
+        expect(asked).toEqual([]);
+    });
+
+    it('measures once for five minutes, whatever plays, then again', async () => {
+        const f = await settled();
+        await f.waitFor(LONG_WAIT_MS + 1_000);
+        await f.play(30_000);
+        await f.waitFor(LONG_WAIT_MS + 1_000);
+        expect(f.word()).toBe(PROVIDER);
+        const next = await settled();
+        await next.waitFor(LONG_WAIT_MS + 1_000);
+        expect(next.word()).toBe(PROVIDER);
+        expect(asked).toHaveLength(1);
+
+        await next.play(MEASURE_KEPT_MS);
+        await next.waitFor(LONG_WAIT_MS + 1_000);
+        expect(asked).toHaveLength(2);
+    });
+
+    it('a measure stopped early for a light film never says a heavier one is his internet: it is made again', async () => {
+        const light = 1;
+        const heavy = 57_500_000; // 25 Mbit/s, with its sound
+        const stutter = async (bytes: number): Promise<string | null> => {
+            counted = bytes;
+            const f = await settled();
+            await f.waitFor(LONG_WAIT_MS + 2 * SPEED_READ_MS + 1_000);
+            return f.word();
+        };
+        // A slow moment of the site, enough for the light film.
+        line = [7, 100];
+        expect(await stutter(light)).toBe(PROVIDER);
+        expect(asked).toHaveLength(1);
+        expect(await stutter(heavy)).toBe(PROVIDER);
+        expect(asked).toHaveLength(2);
+        expect(await stutter(light)).toBe(PROVIDER);
+        expect(asked).toHaveLength(2);
+
+        // Both pictures read and still short of it: that is the line's speed.
+        forgetMeasuredSpeed();
+        line = [2];
+        asked = [];
+        expect(await stutter(light)).toBeNull();
+        expect(asked).toHaveLength(2);
+        expect(await stutter(heavy)).toBe(INTERNET);
+        expect(asked).toHaveLength(2);
+    });
+
+    it('a far site is not a slow line: the clock starts at its first byte', async () => {
+        farMs = 900;
+        const f = await settled();
+        await f.waitFor(LONG_WAIT_MS + 2_000);
+        expect(f.word()).toBe(PROVIDER);
+        expect(asked).toHaveLength(1);
+    });
+
+    it('all of the picture at the first read proves a fast line by the time since it was asked, never a slow one', async () => {
+        line = ['whole'];
+        farMs = 100;
+        const near = await settled();
+        await near.waitFor(LONG_WAIT_MS + 1_000);
+        expect(near.word()).toBe(PROVIDER);
+
+        forgetMeasuredSpeed();
+        farMs = SPEED_ANSWER_MS - 500;
+        const far = await settled();
+        await far.waitFor(LONG_WAIT_MS + 2 * SPEED_ANSWER_MS);
+        expect(far.word()).toBeNull();
+        expect(asked).toHaveLength(2);
+    });
+
+    it('asks nothing for an engine that does not count its bytes', async () => {
+        for (const bytes of [undefined, 0]) {
+            counted = bytes;
+            await (await settled()).waitFor(10_000);
+        }
+        expect(asked).toEqual([]);
+    });
+
+    it('stays while the picture still waits, stopped again too; once said, two more short stops do not say it again', async () => {
+        const f = await settled();
+        await f.waitFor(LONG_WAIT_MS + 1_000);
+        await f.play(2_000);
+        f.state.readyState = 2;
+        f.fire('waiting');
+        await f.play(LONG_WAIT_MS + 30_000);
+        expect(f.word()).toBe(PROVIDER);
+        f.state.readyState = 4;
+        f.fire('playing');
+        await f.play(1);
+        expect(f.word()).toBeNull();
+
+        // Two of the three stops a word needs: the first one was said.
+        await f.waitFor(800);
+        await f.waitFor(800);
+        await f.play(1_000);
+        expect(f.word()).toBeNull();
+    });
+
+    it('one measure at a time, however many stops come during it', async () => {
+        line = [2];
+        const f = await settled();
+        f.state.readyState = 2;
+        f.fire('waiting');
+        await f.play(LONG_WAIT_MS + 10);
+        expect(asked).toHaveLength(1);
+        for (let i = 0; i < 3; i += 1) {
+            f.fire('playing');
+            f.fire('waiting');
+        }
+        await f.play(100);
+        expect(asked).toHaveLength(1);
+        await f.play(10_000);
+        expect(f.word()).toBe(INTERNET);
+    });
+
+    it('asks the picture anew, without a cookie nor his address, and lets a silent one go', async () => {
+        line = ['silent'];
+        const f = await settled();
+        await f.waitFor(LONG_WAIT_MS + 1_000);
+        expect(requests[0]).toMatchObject({
+            cache: 'no-store',
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+        });
+        expect(requests[0]?.signal?.aborted).toBe(false);
+        await f.play(SPEED_ANSWER_MS);
+        expect(requests[0]?.signal?.aborted).toBe(true);
+    });
+
+    it('a closed player hears nothing more', async () => {
+        const f = await settled();
+        f.fixture.destroy();
+        f.fire('playing');
+        await f.play(SETTLED_MS);
+        await f.waitFor(10_000);
+        expect(asked).toEqual([]);
     });
 });

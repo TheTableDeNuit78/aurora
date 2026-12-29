@@ -108,7 +108,10 @@ export class GlobalFavoritesListComponent {
                 this.runtime.supportsProviderEpg,
         };
     }
-    readonly favoriteUids = input<ReadonlySet<string>>(new Set<string>());
+    /** `null`: not read yet, each row keeps its star's place empty. */
+    readonly favoriteUids = input<ReadonlySet<string> | null>(
+        new Set<string>()
+    );
     readonly epgMap = input<Map<string, EpgProgram | null>>(new Map());
     readonly progressTick = input<number>(0);
     readonly activeUid = input<string | null>(null);
@@ -328,9 +331,10 @@ export class GlobalFavoritesListComponent {
         this.removeRequested.emit(channel);
     }
 
-    isChannelFavorite(channel: UnifiedFavoriteChannel): boolean {
+    isChannelFavorite(channel: UnifiedFavoriteChannel): boolean | null {
         return (
-            this.mode() === 'favorites' || this.favoriteUids().has(channel.uid)
+            this.mode() === 'favorites' ||
+            (this.favoriteUids()?.has(channel.uid) ?? null)
         );
     }
 

@@ -1,10 +1,15 @@
-import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
+import { onWallClock } from '@iptvnator/shared/epg';
+import {
+    isCatalogUnavailable,
+    type ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
 import {
     ChangeDetectionStrategy,
     Component,
     computed,
     DestroyRef,
     effect,
+    ElementRef,
     forwardRef,
     inject,
     input,
@@ -41,6 +46,8 @@ import {
     type FullscreenChannelPanelHost,
     LivePlayerPhoneChromeComponent,
     LivePlayerPhoneDirective,
+    PLAYER_CHANNEL_ZAP,
+    type PlayerChannelZapHost,
     playerPhoneMedia,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
@@ -55,6 +62,7 @@ import {
     UnifiedLiveTimeshift,
 } from './unified-live-catchup';
 import { createUnifiedLiveChannelRows } from './unified-live-channel-rows';
+import { createUnifiedLiveChannelZap } from './unified-live-channel-zap';
 import {
     createUnifiedLiveEpgMap,
     createUnifiedLiveEpgVisibility,
@@ -93,14 +101,25 @@ import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => UnifiedLiveTabComponent),
         },
+        // The phone player's two channel buttons and the media keys walk
+        // this collection's list.
+        {
+            provide: PLAYER_CHANNEL_ZAP,
+            useExisting: forwardRef(() => UnifiedLiveTabComponent),
+        },
     ],
 })
-export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
+export class UnifiedLiveTabComponent
+    implements FullscreenChannelPanelHost, PlayerChannelZapHost
+{
     readonly items = input.required<UnifiedCollectionItem[]>();
     readonly mode = input<'favorites' | 'recent'>('favorites');
     readonly searchTerm = input('');
     readonly autoOpenItem = input<OpenLiveCollectionItemState | null>(null);
-    readonly favoriteUids = input<ReadonlySet<string>>(new Set<string>());
+    /** `null`: not read yet. */
+    readonly favoriteUids = input<ReadonlySet<string> | null>(
+        new Set<string>()
+    );
     readonly sortMode = input<FavoritesChannelSortMode>(
         DEFAULT_FAVORITES_CHANNEL_SORT_MODE
     );
@@ -183,12 +202,19 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
             : this.epgVisibility.provider
     );
 
+    private readonly player = viewChild(WebPlayerViewComponent);
+    private readonly playerElement = viewChild(WebPlayerViewComponent, {
+        read: ElementRef<HTMLElement>,
+    });
     private readonly catchup = createUnifiedLiveCatchup({
         activeTimeshift: this.activeTimeshift,
         activeItem: this.activeItem,
         isM3uSelection: this.view.isM3uSelection,
         currentM3uChannel: this.view.currentM3uChannel,
         generation: this.generation,
+        player: () => this.playerElement()?.nativeElement,
+        playerWaits: () =>
+            !!this.player()?.pausedByAurora() || !!this.player()?.accountFull(),
     });
     readonly activeTimeshiftProgram = this.catchup.activeProgram;
 
@@ -244,6 +270,15 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     });
     readonly channelsForList = this.channelRows.all;
     readonly fullscreenPanelChannels = this.channelRows.fullscreenPanel;
+    /** PLAYER_CHANNEL_ZAP: the channel after or before, in the list on screen. */
+    readonly zapChannel = createUnifiedLiveChannelZap({
+        rows: this.channelRows.visible,
+        activeUid: this.activeUid,
+        mode: this.mode,
+        isReplay: () => this.activeTimeshift() !== null,
+        generation: this.generation,
+        play: (row) => void this.onChannelSelected(row),
+    });
 
     constructor() {
         effect(() => {
@@ -298,12 +333,12 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
             void this.selection.activate(matchedItem, true);
         });
 
-        const tickInterval = setInterval(
-            () => this.progressTick.update((tick) => tick + 1),
-            30_000
-        );
+        const stopTicks = onWallClock(30_000, () => {
+            this.progressTick.update((tick) => tick + 1);
+            this.epgPrograms.refreshEnded();
+        });
         this.destroyRef.onDestroy(() => {
-            clearInterval(tickInterval);
+            stopTicks();
             this.selection.dispose();
         });
     }
@@ -373,6 +408,14 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
 
     onTimelineProgramActivated(event: EpgProgramActivationEvent): void {
         this.catchup.handleProgramActivation(event);
+    }
+
+    onPlaybackStarted(playback: ResolvedPortalPlayback): void {
+        this.catchup.playbackStarted(playback.streamUrl);
+    }
+
+    onPlaybackFailed(code: string): void {
+        this.catchup.playbackFailed(code);
     }
 
     returnToLivePlayback(): void {

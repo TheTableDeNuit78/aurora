@@ -88,6 +88,11 @@
     font-size: 13px;
     line-height: 1.5;
     cursor: pointer;
+    // Off screen, a row is neither laid out nor drawn: each notch of the
+    // wheel went through all of them. Its one line stands in for it, the
+    // paddings come on top: the height `CHECK_LIST_SIZES` says.
+    content-visibility: auto;
+    contain-intrinsic-size: auto 19.5px;
 
     &:hover {
         background: var(--app-card-hover-bg, #24242e);
@@ -138,6 +143,12 @@
             }
         }
     }
+}
+
+// The room of the rows to come (`checkListFirstRows`). Scrolled down to it,
+// the list stays there while they take its place.
+@mixin rows-to-come {
+    overflow-anchor: none;
 }
 
 // IPTVnator's count of titles, after the name: quieter than it.

@@ -58,6 +58,21 @@ describe('createInlinePlaybackPositionWriter', () => {
         expect(onSaved).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the sound the relay read with the position (5-FILM-SON-RETENU)', () => {
+        const { writer, save } = setup();
+
+        writer.handleTimeUpdate({
+            currentTime: 12.7,
+            duration: 100.2,
+            audioCodec: 'ac3',
+        });
+
+        expect(save).toHaveBeenCalledWith(
+            'playlist-1',
+            expect.objectContaining({ positionSeconds: 12, audioCodec: 'ac3' })
+        );
+    });
+
     it('throttles subsequent updates to one per 15s', () => {
         jest.useFakeTimers();
         const { writer, save } = setup();
@@ -74,6 +89,30 @@ describe('createInlinePlaybackPositionWriter', () => {
 
         jest.advanceTimersByTime(6000);
         writer.handleTimeUpdate({ currentTime: 17, duration: 100 });
+        expect(save).toHaveBeenCalledTimes(2);
+    });
+
+    it('writes the second of a pause at once: Aurora may be killed during it', () => {
+        jest.useFakeTimers();
+        const { writer, save } = setup();
+        const report = (currentTime: number, playing: boolean) =>
+            writer.handleTimeUpdate({ currentTime, duration: 100, playing });
+
+        report(1, true);
+        jest.advanceTimersByTime(6000);
+        report(7, true);
+        expect(save).toHaveBeenCalledTimes(1);
+
+        report(7.2, false);
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(save).toHaveBeenLastCalledWith(
+            'playlist-1',
+            expect.objectContaining({ positionSeconds: 7 })
+        );
+
+        // Moved about in pause: once a second at most, like a held arrow key.
+        jest.advanceTimersByTime(250);
+        report(8, false);
         expect(save).toHaveBeenCalledTimes(2);
     });
 
@@ -169,6 +208,66 @@ describe('createInlinePlaybackPositionWriter', () => {
             expect(save).toHaveBeenCalled();
         });
 
+        // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: a provider that refuses can
+        // send a clip of a few seconds in the title's place.
+        it.each([
+            ['left at 40 min', { startTime: 2400 }],
+            ['stated 43 min long', { knownDurationSeconds: 2601 }],
+        ])('writes nothing of a refusal clip: a title %s', (_, known) => {
+            const { writer, save } = setup({ ...playbackWithInfo(), ...known });
+
+            expect(
+                writer.handleTimeUpdate({ currentTime: 1, duration: 20 })
+            ).toBe(false);
+            expect(writer.playsRefusalClip()).toBe(true);
+            writer.handleTimeUpdate({
+                currentTime: 20,
+                duration: 20,
+                playing: false,
+            });
+            writer.flush();
+            expect(save).not.toHaveBeenCalled();
+
+            // The title itself, at last: written as ever.
+            writer.reset();
+            expect(writer.playsRefusalClip()).toBe(false);
+            writer.handleTimeUpdate({ currentTime: 2402, duration: 2601 });
+            expect(writer.playsRefusalClip()).toBe(false);
+            expect(save).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the place held back when a restart brings a refusal clip', () => {
+            const { writer, save } = setup(resuming(2400));
+            writer.handleTimeUpdate({ currentTime: 2400, duration: 2601 });
+            writer.handleTimeUpdate({ currentTime: 2404, duration: 2601 });
+
+            writer.handleTimeUpdate({ currentTime: 3, duration: 20 });
+            writer.flush();
+
+            expect(save).toHaveBeenCalledTimes(2);
+            expect(save).toHaveBeenLastCalledWith(
+                'playlist-1',
+                expect.objectContaining({
+                    positionSeconds: 2404,
+                    durationSeconds: 2601,
+                })
+            );
+        });
+
+        it('writes a short title, or one whose length nobody knows', () => {
+            const short = setup({
+                ...playbackWithInfo(),
+                knownDurationSeconds: 75,
+            });
+            short.writer.handleTimeUpdate({ currentTime: 5, duration: 50 });
+            const unknown = setup();
+            unknown.writer.handleTimeUpdate({ currentTime: 5, duration: 20 });
+
+            expect(short.save).toHaveBeenCalledTimes(1);
+            expect(unknown.save).toHaveBeenCalledTimes(1);
+            expect(unknown.writer.playsRefusalClip()).toBe(false);
+        });
+
         it('keeps the latch closed across an update with no contentInfo', () => {
             const { writer, playback } = setup(resuming(2538));
 
@@ -197,6 +296,41 @@ describe('createInlinePlaybackPositionWriter', () => {
 
     // Hugo, 18 nov. 2026 : skipping to a time then closing the player at once
     // left Home on the old position — the throttle had not written it yet.
+    it('tells the phone app each second it can believe, and forgets the film with its player', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const tell = jest.fn();
+        page.AuroraPhone = { tell };
+        const second = () => {
+            const [order, film] = tell.mock.calls[tell.mock.calls.length - 1];
+            expect(order).toBe('film');
+            return film && JSON.parse(film).position.positionSeconds;
+        };
+        try {
+            const { writer, save } = setup({
+                ...playbackWithInfo(),
+                startTime: 600,
+            });
+            // Still on its way to where the film was left.
+            writer.handleTimeUpdate({ currentTime: 0, duration: 5400 });
+            expect(tell).not.toHaveBeenCalled();
+            writer.handleTimeUpdate({ currentTime: 600, duration: 5400 });
+            expect(second()).toBe(600);
+            // The throttle still holds it back from storage.
+            writer.handleTimeUpdate({ currentTime: 604, duration: 5400 });
+            expect(second()).toBe(604);
+            expect(save).toHaveBeenCalledTimes(1);
+            // Hidden, or closed: that very second.
+            writer.handleTimeUpdate({ currentTime: 606, duration: 5400 });
+            expect(second()).toBe(604);
+            writer.flush();
+            expect(second()).toBe(606);
+            writer.reset();
+            expect(second()).toBeNull();
+        } finally {
+            delete page.AuroraPhone;
+        }
+    });
+
     describe('flush', () => {
         it('writes the position a throttled update left unsaved', () => {
             jest.useFakeTimers();

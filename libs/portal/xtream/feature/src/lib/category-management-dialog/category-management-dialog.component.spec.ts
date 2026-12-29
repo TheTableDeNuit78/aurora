@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -14,6 +16,7 @@ import {
     XCategoryFromDb,
 } from '@iptvnator/services';
 import { XtreamDeferredCatalogRestoreService } from '@iptvnator/services/xtream-catalog-restore';
+import { CHECK_LIST_SIZES } from '@iptvnator/ui/components';
 import {
     CategoryManagementDialogComponent,
     CategoryManagementDialogData,
@@ -96,6 +99,7 @@ describe('CategoryManagementDialogComponent', () => {
         db.setAppState.mockResolvedValue(true);
         settings.showFrenchContentOnly.set(false);
         data.contentType = 'live';
+        data.known = null;
         await createDialog(true);
     });
 
@@ -196,6 +200,74 @@ describe('CategoryManagementDialogComponent', () => {
             expect(db.getAppState).not.toHaveBeenCalled();
             expect(db.setAppState).not.toHaveBeenCalled();
             expect(contentLanguageRevision()).toBe(before);
+        });
+
+        // 5-CATEGORIES-OUVRE-SUR-LA-LISTE-DEJA-LUE-F3: the page under the
+        // dialog had read the list to count it; the dialog opened on a
+        // spinner and read it again.
+        describe('on the list its page has read', () => {
+            let answer: (read: XCategoryFromDb[]) => void;
+            const checked = () =>
+                component.categories().map((c) => [c.id, c.selected]);
+            const rows = () =>
+                fixture.nativeElement.querySelectorAll('.category-item').length;
+
+            async function openKnown(sqlite: boolean): Promise<void> {
+                TestBed.resetTestingModule();
+                dataSource.getAllCategories.mockReturnValue(
+                    new Promise((resolve) => (answer = resolve))
+                );
+                data.known = { categories: mixed, shown: new Set([21, 23]) };
+                await createDialog(sqlite);
+            }
+
+            it('opens on it, then the base has the last word, but for the boxes changed meanwhile', async () => {
+                await openKnown(true);
+                expect(rows()).toBe(4);
+                expect(
+                    fixture.nativeElement.querySelector('mat-spinner')
+                ).toBeNull();
+                expect(checked()).toEqual([
+                    [21, true],
+                    [22, false],
+                    [23, true],
+                    [24, false],
+                ]);
+
+                component.toggleCategory(component.categories()[1]); // DE: shown
+                const saved = component.save();
+                await new Promise((resolve) => setTimeout(resolve));
+                expect(db.setAppState).not.toHaveBeenCalled();
+                expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+
+                // Hidden from another PC, and one more at the provider.
+                answer([
+                    { ...mixed[0], hidden: true },
+                    ...mixed.slice(1),
+                    { ...mixed[0], id: 25, xtream_id: 205, name: 'FR | Kids' },
+                ]);
+                await saved;
+                expect(checked()).toEqual([
+                    [21, false],
+                    [22, true],
+                    [23, true],
+                    [24, false],
+                    [25, true],
+                ]);
+                expect(db.updateCategoryVisibility.mock.calls).toEqual([
+                    [[21, 24], true, true],
+                    [[22, 23, 25], false, true],
+                ]);
+            });
+
+            it("reads first where the PC's base is not at hand", async () => {
+                await openKnown(false);
+                expect(rows()).toBe(0);
+                answer(mixed);
+                await new Promise((resolve) => setTimeout(resolve));
+                fixture.detectChanges();
+                expect(rows()).toBe(4);
+            });
         });
 
         // The worker applies a category shown by hand at once; the rows the
@@ -881,4 +953,172 @@ describe('CategoryManagementDialogComponent', () => {
             expect(selectedIds()).toEqual([11, 13]);
         }
     );
+
+    // 5-CATEGORIES-F7 — the lock of the cause: the window built every row, 369
+    // on Hugo's Live TV, before its first image.
+    describe('the rows it builds first (5-CATEGORIES-F7)', () => {
+        /** A window 750 px high: its list shows 420 px of rows. */
+        const SHOWN = 15;
+        const height = window.innerHeight;
+        let frames: FrameRequestCallback[];
+
+        beforeEach(() => {
+            TestBed.resetTestingModule();
+            frames = [];
+            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+                (callback) => frames.push(callback)
+            );
+            setHeight(750);
+            // 40 « FR », then 20 « EN ».
+            dataSource.getAllCategories.mockResolvedValue(
+                Array.from({ length: 60 }, (_, index) => ({
+                    id: index + 1,
+                    xtream_id: index + 1001,
+                    name: `${index < 40 ? 'FR' : 'EN'} | Titre ${index + 1}`,
+                    hidden: false,
+                    playlist_id: 'mock-playlist',
+                    type: 'live',
+                }))
+            );
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+            setHeight(height);
+            document.documentElement.classList.remove('tv-shell');
+        });
+
+        function setHeight(value: number): void {
+            Object.defineProperty(window, 'innerHeight', {
+                configurable: true,
+                writable: true,
+                value,
+            });
+        }
+
+        /** The rows of each group, always its first ones; and the room kept. */
+        function built(): [string, number][] {
+            fixture.detectChanges();
+            const groups: HTMLElement[] = Array.from(
+                fixture.nativeElement.querySelectorAll('.category-tag-group')
+            );
+            return groups.map((group) => {
+                const names = Array.from(
+                    group.querySelectorAll('.category-name'),
+                    (name) => name.textContent
+                );
+                const tag = group.querySelector('strong')?.textContent ?? '';
+                expect(names).toEqual(
+                    component
+                        .filteredCategories()
+                        .map((category) => category.name)
+                        .filter((name) => name.startsWith(tag))
+                        .slice(0, names.length)
+                );
+                return [tag, names.length];
+            });
+        }
+        const room = () =>
+            fixture.nativeElement.querySelector('.rows-to-come')?.style.height;
+
+        /** The frame's callbacks, which run before the image is drawn. */
+        function runFrame(): void {
+            frames.splice(0).forEach((frame) => frame(0));
+        }
+        async function drawImage(): Promise<void> {
+            runFrame();
+            await new Promise((done) => setTimeout(done, 0));
+            fixture.detectChanges();
+        }
+
+        it('those its list shows, then the others a few at a time, each lot after an image, under heads that tell the whole group', async () => {
+            await createDialog(true);
+            expect(built()).toEqual([['FR', SHOWN]]);
+            expect(
+                fixture.nativeElement.querySelector('.category-tag-count')
+                    .textContent
+            ).toBe('40/40');
+            // The scroll bar is already that of the whole list.
+            expect(room()).toBe(`${(60 - SHOWN) * 29.5}px`);
+
+            runFrame();
+            expect(built()).toEqual([['FR', SHOWN]]);
+            await drawImage();
+            expect(built()).toEqual([['FR', SHOWN + 24]]);
+            // A box checked meanwhile does not start them again.
+            component.toggleCategory(component.categories()[0]);
+            expect(built()).toEqual([['FR', SHOWN + 24]]);
+            await drawImage();
+            expect(built()).toEqual([
+                ['FR', 40],
+                ['EN', 20],
+            ]);
+            expect(room()).toBeUndefined();
+            await drawImage();
+            expect(frames).toEqual([]);
+        });
+
+        it('« None » and the save take the ones not built yet too', async () => {
+            await createDialog(true);
+            component.deselectAll();
+            await component.save();
+            expect(db.updateCategoryVisibility.mock.calls).toEqual([
+                [
+                    Array.from({ length: 60 }, (_, index) => index + 1),
+                    true,
+                    true,
+                ],
+            ]);
+        });
+
+        it('a search finds one not built yet; the whole list back starts with as many rows as the search showed', async () => {
+            await createDialog(true);
+            component.search('Titre 60');
+            expect(built()).toEqual([['', 1]]);
+            expect(room()).toBeUndefined();
+            component.clearSearch();
+            expect(built()).toEqual([['FR', SHOWN]]);
+            await drawImage();
+            await drawImage();
+            // Shorter, it keeps the rows it has; longer again, those stay: a
+            // list scrolled down to them shows no hole.
+            component.search('FR');
+            expect(built()).toEqual([['FR', 40]]);
+            component.clearSearch();
+            expect(built()).toEqual([['FR', 40]]);
+            expect(room()).toBe(`${20 * 29.5}px`);
+        });
+
+        it('all of them at once on the TV', async () => {
+            document.documentElement.classList.add('tv-shell');
+            await createDialog(true);
+            expect(built()).toEqual([
+                ['FR', 40],
+                ['EN', 20],
+            ]);
+        });
+
+        it('knows the sizes the sheet gives a row and the list', () => {
+            const sheet = readFileSync(
+                resolve(
+                    __dirname,
+                    '../../../../../../ui/styles/_check-list.scss'
+                ),
+                'utf8'
+            ).replace(/\s+/g, ' ');
+            const { row, list } = CHECK_LIST_SIZES;
+            expect(sheet).toContain(`max-height: ${Math.round(list * 100)}vh;`);
+            expect(sheet).toContain(
+                'padding: 5px 7px; border-radius: 9px; color: var(--app-muted-color, #9494a4); font-size: 13px; line-height: 1.5;'
+            );
+            expect(row).toBe(29.5);
+            // Off screen it is neither laid out nor drawn: 8,700 elements were
+            // gone through at each notch of the wheel (window 3, 24 Dec 2026).
+            // It counts for that same height, its two paddings of 5px added by
+            // the browser: `${row}px` made 300 rows 2,520px too tall.
+            expect(sheet).toContain(
+                `content-visibility: auto; contain-intrinsic-size: auto ${row - 10}px;`
+            );
+        });
+    });
 });

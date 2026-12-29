@@ -54,13 +54,14 @@ export class ControlsVolumeInteractions {
      * A real mouse moving over the anchor opens the popover when its enter
      * landed inside a touch press's window and was ignored, the same recovery
      * the chrome bar has; once open, moves change nothing.
+     * A function of its own: `appQuietMove` is handed it.
      */
-    pointerMove(event?: Event): void {
+    readonly pointerMove = (event?: Event): void => {
         if (this.deps.menus.volumeOpen() || this.deps.isEmulatedHover(event)) {
             return;
         }
         this.deps.volume.hoverEnter();
-    }
+    };
 
     hoverLeave(event?: Event): void {
         if (

@@ -248,7 +248,8 @@ describe('title-sources.operations — confirmation and scoping', () => {
                 excludePlaylistId: 'playlist-1',
             });
 
-            const ftsQuery = compiledQuery(fts.all);
+            // After the read that says another account exists.
+            const ftsQuery = compiledQuery(fts.all, 1);
             expect(ftsQuery.sql).toContain('cat.playlist_id <> ?');
             expect(ftsQuery.params).toContain('playlist-1');
             expect(ftsQuery.sql.indexOf('cat.playlist_id <> ?')).toBeLessThan(
@@ -262,7 +263,7 @@ describe('title-sources.operations — confirmation and scoping', () => {
                 excludePlaylistId: 'playlist-1',
             });
 
-            const scanQuery = compiledQuery(scan.all);
+            const scanQuery = compiledQuery(scan.all, 1);
             expect(scanQuery.sql).toContain('cat.playlist_id <> ?');
             expect(scanQuery.params).toContain('playlist-1');
             // The scan takes no window, so the cost it saves here is the rows

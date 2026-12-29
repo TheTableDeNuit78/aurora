@@ -1,7 +1,10 @@
 import type { Signal } from '@angular/core';
-import type {
-    PlaybackPositionData,
-    ResolvedPortalPlayback,
+import {
+    createPhoneAppFilmTeller,
+    isRefusalClip,
+    leastTitleSeconds,
+    type PlaybackPositionData,
+    type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -21,6 +24,13 @@ import type {
  * bien enregistrer la dernière position ») — closing the window or quitting
  * the app tears the page down without the player ever being closed, so no
  * caller gets the chance to `flush()`: up to 15s were lost.
+ *
+ * And a pause is written at once: it may last, and nothing runs in an Aurora
+ * killed meanwhile (a power cut) — the same 15s were lost
+ * (DEFAUT-PLACE-PAUSE-PAS-ECRITE-F7).
+ *
+ * In the phone app, each believed second is the app's to know too: closed in
+ * front of the user, the page writes nothing more (`phone-app-film.ts`).
  */
 
 /** The player fires ~4x/second; persisting that often would hammer SQLite. */
@@ -37,7 +47,7 @@ const RESUME_TOLERANCE_SECONDS = 5;
  */
 const SEEK_JUMP_SECONDS = 5;
 
-/** Floor between two seek-driven writes, so holding an arrow key cannot hammer SQLite either. */
+/** Floor between two seek- or pause-driven writes, so holding an arrow key cannot hammer SQLite either. */
 const SEEK_MIN_GAP_MS = 1000;
 
 /**
@@ -76,6 +86,16 @@ export interface InlinePlaybackPositionWriterConfig {
     throttleMs?: number;
 }
 
+/** What the player reports of the film: `PlayerTimeUpdate`'s, as kept. */
+export interface InlinePlaybackTime {
+    readonly currentTime: number;
+    readonly duration: number;
+    /** False in pause and while seeking; undefined: the engine cannot tell. */
+    readonly playing?: boolean;
+    /** 5-FILM-SON-RETENU: the sound the relay read, kept with the position. */
+    readonly audioCodec?: string;
+}
+
 export interface InlinePlaybackPositionWriter {
     /**
      * @returns whether `currentTime` can be believed yet — false while the
@@ -83,7 +103,12 @@ export interface InlinePlaybackPositionWriter {
      * the same answer to carry a timecode across, and one latch has to serve
      * both or the two disagree about where playback is.
      */
-    handleTimeUpdate(event: { currentTime: number; duration: number }): boolean;
+    handleTimeUpdate(event: InlinePlaybackTime): boolean;
+    /**
+     * Whether what plays is a provider's refusal clip, not the title
+     * (DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6): its end starts nothing.
+     */
+    playsRefusalClip(): boolean;
     /**
      * Writes the last believed position the throttle held back, under the key
      * it was seen with (the playback may already be cleared). Call it before
@@ -117,6 +142,9 @@ export function createInlinePlaybackPositionWriter(
     const page = typeof window === 'undefined' ? null : window;
     /** Whether the page-exit listener is on `page` right now. */
     let hooked = false;
+    /** The last file whose length was read is a refusal clip. */
+    let refused = false;
+    const phoneFilm = createPhoneAppFilmTeller();
 
     /**
      * Every change of `pending` goes through here, so the page-exit listener
@@ -157,6 +185,7 @@ export function createInlinePlaybackPositionWriter(
     const write = (playlistId: string, position: PlaybackPositionData) => {
         lastSaveTime = Date.now();
         hold(null);
+        phoneFilm.tell(playlistId, position, true);
         config.save(playlistId, position);
         config.onSaved?.(position);
     };
@@ -182,6 +211,19 @@ export function createInlinePlaybackPositionWriter(
             // not a fresh "no".
             if (!playback?.contentInfo) {
                 return resumeSettled;
+            }
+
+            // Before the latch, which a file shorter than `startTime` opens.
+            // What is held back stays: a restart after a cut can bring the
+            // clip while the place before it is not written yet.
+            if (event.duration > 0) {
+                refused = isRefusalClip(
+                    event.duration,
+                    leastTitleSeconds(playback)
+                );
+            }
+            if (refused) {
+                return false;
             }
 
             // A resuming engine can emit timeupdates at ~0 before it finishes
@@ -222,13 +264,16 @@ export function createInlinePlaybackPositionWriter(
                 ...playback.contentInfo,
                 positionSeconds: Math.floor(event.currentTime),
                 durationSeconds: Math.floor(event.duration),
+                ...(event.audioCodec ? { audioCodec: event.audioCodec } : {}),
             };
             const playlistId = playback.contentInfo.playlistId;
 
             const due =
                 now - lastSaveTime > throttleMs ||
-                (seeked && now - lastSaveTime >= SEEK_MIN_GAP_MS);
+                ((seeked || event.playing === false) &&
+                    now - lastSaveTime >= SEEK_MIN_GAP_MS);
             if (!due) {
+                phoneFilm.tell(playlistId, position);
                 hold({ playlistId, position });
                 return true;
             }
@@ -237,6 +282,8 @@ export function createInlinePlaybackPositionWriter(
             return true;
         },
 
+        playsRefusalClip: () => refused,
+
         flush() {
             writeHeld();
         },
@@ -244,8 +291,10 @@ export function createInlinePlaybackPositionWriter(
         reset() {
             lastSaveTime = 0;
             resumeSettled = false;
+            refused = false;
             hold(null);
             lastSeen = null;
+            phoneFilm.forget();
         },
     };
 }

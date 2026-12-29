@@ -65,7 +65,7 @@
             </mat-form-field>
 
             <div class="match-results" [attr.aria-busy]="loading()">
-                @if (loading()) {
+                @if (waits()) {
                     <p class="match-status" role="status">
                         {{ 'TMDB_MATCH.LOADING' | translate }}
                     </p>

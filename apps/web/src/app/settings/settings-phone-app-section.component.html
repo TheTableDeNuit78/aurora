@@ -1,0 +1,219 @@
+@if (state(); as app) {
+    <section>
+        <h3 class="sync-block__title">
+            {{ 'SETTINGS.PHONE_APP.WATCHING' | translate }}
+        </h3>
+        <div class="sync-block__box">
+            <div class="sync-block__line" data-setting-id="phone-small-window">
+                <div class="sync-block__body">
+                    <h4 class="sync-block__name" id="phone-small-window-name">
+                        {{ 'SETTINGS.PHONE_APP.SMALL_WINDOW' | translate }}
+                    </h4>
+                    <span class="sync-block__sub">{{
+                        'SETTINGS.PHONE_APP.SMALL_WINDOW_HINT' | translate
+                    }}</span>
+                </div>
+                <mat-slide-toggle
+                    class="setting-item__toggle"
+                    [checked]="app.smallWindow"
+                    (change)="set('smallWindow', $event.checked)"
+                    aria-labelledby="phone-small-window-name"
+                    data-test-id="phone-small-window"
+                />
+            </div>
+            <div class="sync-block__line" data-setting-id="phone-other-player">
+                <div class="sync-block__body">
+                    <h4 class="sync-block__name" id="phone-other-player-name">
+                        {{ 'SETTINGS.PHONE_APP.OTHER_PLAYER' | translate }}
+                    </h4>
+                    <span class="sync-block__sub">{{
+                        'SETTINGS.PHONE_APP.OTHER_PLAYER_HINT' | translate
+                    }}</span>
+                </div>
+                <mat-slide-toggle
+                    class="setting-item__toggle"
+                    [checked]="app.otherPlayer"
+                    (change)="set('otherPlayer', $event.checked)"
+                    aria-labelledby="phone-other-player-name"
+                    data-test-id="phone-other-player"
+                />
+            </div>
+        </div>
+    </section>
+
+    <section data-setting-id="phone-player">
+        <h3 class="sync-block__title" id="phone-player-name">
+            {{ 'SETTINGS.PHONE_APP.PLAYER' | translate }}
+        </h3>
+        @if (app.players.length) {
+            <div
+                class="sync-block__box"
+                role="radiogroup"
+                aria-labelledby="phone-player-name"
+                data-test-id="phone-players"
+            >
+                <button
+                    type="button"
+                    role="radio"
+                    class="sync-block__line sync-block__action"
+                    [attr.aria-checked]="!app.player"
+                    (click)="set('player', '')"
+                >
+                    <span class="sync-block__body">{{
+                        'SETTINGS.PHONE_APP.PLAYER_ASK' | translate
+                    }}</span>
+                    @if (!app.player) {
+                        <mat-icon aria-hidden="true" svgIcon="check" />
+                    }
+                </button>
+                @for (player of app.players; track player.id) {
+                    <button
+                        type="button"
+                        role="radio"
+                        class="sync-block__line sync-block__action"
+                        [attr.aria-checked]="app.player === player.id"
+                        (click)="set('player', player.id)"
+                    >
+                        <span class="sync-block__body">{{ player.label }}</span>
+                        @if (app.player === player.id) {
+                            <mat-icon aria-hidden="true" svgIcon="check" />
+                        }
+                    </button>
+                }
+            </div>
+        } @else {
+            <div class="sync-block__box">
+                <p class="sync-block__line sync-block__line--note">
+                    {{ 'SETTINGS.PHONE_APP.PLAYER_NONE' | translate }}
+                </p>
+            </div>
+        }
+    </section>
+
+    <section data-setting-id="phone-space">
+        <h3 class="sync-block__title">
+            {{ 'SETTINGS.PHONE_APP.SPACE' | translate }}
+        </h3>
+        <div class="sync-block__box" data-test-id="phone-space">
+            @for (line of space(); track line.key) {
+                <div class="sync-block__line">
+                    <span class="sync-block__body">{{
+                        line.key | translate
+                    }}</span>
+                    <span class="sync-block__sub">{{ line.text }}</span>
+                </div>
+            }
+            <button
+                type="button"
+                class="sync-block__line sync-block__action"
+                (click)="clearImages()"
+                data-test-id="phone-clear-images"
+            >
+                <span class="sync-block__body">
+                    {{ 'SETTINGS.PHONE_APP.CLEAR_IMAGES' | translate }}
+                    <span class="sync-block__sub">{{
+                        'SETTINGS.PHONE_APP.CLEAR_IMAGES_HINT' | translate
+                    }}</span>
+                </span>
+            </button>
+        </div>
+    </section>
+
+    <section data-setting-id="phone-log">
+        <h3 class="sync-block__title">
+            {{ 'SETTINGS.PHONE_APP.LOG' | translate }}
+        </h3>
+        <div class="sync-block__box" data-test-id="phone-log">
+            @for (line of log(); track line.key) {
+                <div class="sync-block__line">
+                    <span class="sync-block__body">{{
+                        line.key | translate
+                    }}</span>
+                    <span class="sync-block__sub">{{ line.text }}</span>
+                </div>
+            }
+        </div>
+        <p class="sync-block__note">
+            {{ 'SETTINGS.PHONE_APP.LOG_HINT' | translate }}
+        </p>
+    </section>
+
+    <section data-setting-id="phone-trouble">
+        <h3 class="sync-block__title">
+            {{ 'SETTINGS.PHONE_APP.TROUBLE' | translate }}
+        </h3>
+        <div class="sync-block__box">
+            <div class="sync-block__line">
+                <div
+                    class="sync-block__body sync-block__sub"
+                    data-test-id="phone-diagnostics"
+                >
+                    @for (line of app.diagnostics.split('\n'); track $index) {
+                        <span>{{ line }}</span>
+                    }
+                </div>
+            </div>
+            @if (app.pageBefore) {
+                <button
+                    type="button"
+                    class="sync-block__line sync-block__action"
+                    (click)="tell('pageBefore')"
+                    data-test-id="phone-page-before"
+                >
+                    <span class="sync-block__body">
+                        {{ 'SETTINGS.PHONE_APP.PAGE_BEFORE' | translate }}
+                        <span class="sync-block__sub">{{
+                            'SETTINGS.PHONE_APP.PAGE_BEFORE_HINT' | translate
+                        }}</span>
+                    </span>
+                </button>
+            }
+            <button
+                type="button"
+                class="sync-block__line sync-block__action"
+                (click)="tell('shareReport')"
+                data-test-id="phone-share-report"
+            >
+                <span class="sync-block__body">
+                    {{ 'SETTINGS.PHONE_APP.SHARE_REPORT' | translate }}
+                    <span class="sync-block__sub">{{
+                        'SETTINGS.PHONE_APP.SHARE_REPORT_HINT' | translate
+                    }}</span>
+                </span>
+            </button>
+            <div class="sync-block__line">
+                <div class="sync-block__body">
+                    <span id="phone-web-debug-name">{{
+                        'SETTINGS.PHONE_APP.WEB_DEBUG' | translate
+                    }}</span>
+                    <span class="sync-block__sub">{{
+                        'SETTINGS.PHONE_APP.WEB_DEBUG_HINT' | translate
+                    }}</span>
+                </div>
+                <mat-slide-toggle
+                    class="setting-item__toggle"
+                    [checked]="app.webDebug"
+                    (change)="set('webDebug', $event.checked)"
+                    aria-labelledby="phone-web-debug-name"
+                    data-test-id="phone-web-debug"
+                />
+            </div>
+        </div>
+    </section>
+
+    <div class="sync-block__box" data-setting-id="phone-clear-data">
+        <button
+            type="button"
+            class="sync-block__line sync-block__action"
+            (click)="tell('clearData')"
+            data-test-id="phone-clear-data"
+        >
+            <span class="sync-block__body">
+                {{ 'SETTINGS.PHONE_APP.CLEAR_DATA' | translate }}
+                <span class="sync-block__sub">{{
+                    'SETTINGS.PHONE_APP.CLEAR_DATA_HINT' | translate
+                }}</span>
+            </span>
+        </button>
+    </div>
+}

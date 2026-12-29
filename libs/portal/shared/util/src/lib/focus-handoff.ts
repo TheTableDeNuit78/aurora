@@ -1,4 +1,5 @@
-import { effect, Signal, untracked } from '@angular/core';
+import { FocusMonitor } from '@angular/cdk/a11y';
+import { effect, inject, Signal, untracked } from '@angular/core';
 import { LiveSidebarState } from './live-sidebar-state';
 
 /**
@@ -10,18 +11,26 @@ import { LiveSidebarState } from './live-sidebar-state';
  * Used by the live-TV panel toggles: hiding a rail removes the button that
  * was just activated, and the replacement affordance lives in another
  * component, so the receiving side picks focus up after its next render.
+ *
+ * The app moves focus here, not the user: `focusMonitor` is told so. Left to
+ * guess, it saw the shortcut that folded the panels (Ctrl+B) and called it
+ * keyboard focus, on which Material opens the control's tooltip — where the
+ * control stood before the panels slid, so over the picture, until a click.
  */
 export function focusIfFocusLost(
-    element: HTMLElement | null | undefined
+    element: HTMLElement | null | undefined,
+    focusMonitor: FocusMonitor
 ): void {
     if (!element || !element.isConnected) {
         return;
     }
     const active = document.activeElement;
     const focusLost =
-        !active || active === document.body || active.closest('[inert]') !== null;
+        !active ||
+        active === document.body ||
+        active.closest('[inert]') !== null;
     if (focusLost) {
-        element.focus();
+        focusMonitor.focusVia(element, 'program');
     }
 }
 
@@ -38,6 +47,7 @@ export function handoffFocusOnLiveSidebarChange(
     state: Signal<LiveSidebarState>,
     targetFor: (next: LiveSidebarState) => HTMLElement | null | undefined
 ): void {
+    const focusMonitor = inject(FocusMonitor);
     let previous = untracked(state);
     effect(() => {
         const next = state();
@@ -45,6 +55,11 @@ export function handoffFocusOnLiveSidebarChange(
             return;
         }
         previous = next;
-        queueMicrotask(() => focusIfFocusLost(untracked(() => targetFor(next))));
+        queueMicrotask(() =>
+            focusIfFocusLost(
+                untracked(() => targetFor(next)),
+                focusMonitor
+            )
+        );
     });
 }
