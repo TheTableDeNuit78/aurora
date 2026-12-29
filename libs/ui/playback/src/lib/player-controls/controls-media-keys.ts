@@ -1,13 +1,10 @@
 import { Signal, computed, effect, untracked } from '@angular/core';
-import { phoneApp } from '@iptvnator/shared/interfaces';
-import type { ControlsJumps } from './controls-jumps';
 import type {
     PlayerChannelZapDirection,
     PlayerChannelZapHost,
 } from './player-channel-zap';
 import type {
     PlayerControlsState,
-    PlayerController,
     PlayerMediaTitle,
 } from './player-controls.model';
 
@@ -43,9 +40,6 @@ export interface ControlsMediaKeysDeps {
     readonly zapChannel?: (direction: PlayerChannelZapDirection) => boolean;
     readonly canSeek: () => boolean;
     readonly seekBy: (seconds: number) => void;
-    /** Where the film is; null on what has no timeline (a live channel). */
-    readonly position?: Signal<MediaPositionState | null>;
-    readonly seekTo?: (seconds: number) => void;
     /** The page's media session; tests pass a fake. */
     readonly session?: () => MediaSession | null;
 }
@@ -58,8 +52,6 @@ export interface MediaKeysControls {
     readonly isPaused: Signal<boolean>;
     readonly state: Signal<PlayerControlsState>;
     readonly canSeek: Signal<boolean>;
-    readonly jumps: Pick<ControlsJumps, 'refuse'>;
-    readonly controller: Signal<PlayerController>;
     readonly previousChannel: Signal<string | null>;
     readonly topChrome: { goBackToPreviousChannel(): void };
     /** The live host's list, when it gives one (`PLAYER_CHANNEL_ZAP`). */
@@ -92,21 +84,6 @@ export function mediaKeysOf(
             controls.channelZap?.zapChannel(direction) ?? false,
         canSeek: () => controls.canSeek(),
         seekBy: (seconds) => controls.seekBy(seconds),
-        position: computed(() => {
-            const state = controls.state();
-            return controls.canSeek() && state.durationSeconds
-                ? {
-                      position: state.positionSeconds,
-                      duration: state.durationSeconds,
-                      playbackRate: state.playbackSpeed,
-                  }
-                : null;
-        }),
-        seekTo: (seconds) => {
-            if (!controls.jumps.refuse() && controls.canSeek()) {
-                controls.controller().commands.seekTo(seconds);
-            }
-        },
     };
 }
 
@@ -127,10 +104,6 @@ export function mediaKeysOf(
  *
  * One session per page: the last controls enabled hold it; when they go, the
  * ones before take it back.
- *
- * In the phone app the session is `phone.js`'s, which Android shows outside
- * the app (`MediaButtons.java`): it is also told where the film is, and moves
- * it. Not on the PC, whose keys have no use for it.
  */
 export class ControlsMediaKeys {
     private static readonly holders: ControlsMediaKeys[] = [];
@@ -157,18 +130,6 @@ export class ControlsMediaKeys {
                 untracked(() => describe(session, title));
             }
         });
-        if (phoneApp()) {
-            effect(() => {
-                deps.position?.();
-                if (!deps.enabled()) {
-                    return;
-                }
-                const session = (deps.session ?? pageMediaSession)();
-                if (session && this.isHolder()) {
-                    this.place(session);
-                }
-            });
-        }
     }
 
     private hold(session: MediaSession): void {
@@ -201,10 +162,6 @@ export class ControlsMediaKeys {
             setHandler(session, action, null);
         }
         describe(session, null);
-        if (phoneApp()) {
-            setHandler(session, 'seekto', null);
-            session.setPositionState();
-        }
     }
 
     private isHolder(): boolean {
@@ -221,22 +178,6 @@ export class ControlsMediaKeys {
             session,
             untracked(() => this.deps.mediaTitle())
         );
-        if (phoneApp()) {
-            this.place(session);
-        }
-    }
-
-    /** The phone app's card: the film's bar, or none on a live channel. */
-    private place(session: MediaSession): void {
-        const position = untracked(() => this.deps.position?.() ?? null);
-        setHandler(
-            session,
-            'seekto',
-            position
-                ? ({ seekTime }) => this.deps.seekTo?.(seekTime ?? 0)
-                : null
-        );
-        session.setPositionState(position ?? undefined);
     }
 
     play(): void {

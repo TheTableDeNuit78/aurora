@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { createPwaMockIdentity, resetPwaMockServers } from './pwa-mock-state';
 import {
@@ -131,35 +130,6 @@ function stageLayout(stage: Locator): Promise<StageLayout> {
     });
 }
 
-/**
- * Notes whether « À suivre » is beside the player on the stage's very first
- * image: a ResizeObserver speaks after that image is laid out, before it is
- * painted. Asked before the page loads; the answer, once the player is there.
- */
-async function railOnTheFirstImage(
-    page: Page
-): Promise<() => Promise<boolean | undefined>> {
-    await page.addInitScript(() => {
-        const image = new ResizeObserver(([{ target }]) => {
-            image.disconnect();
-            Object.assign(window, {
-                railFirst: !!target.querySelector('.player-shell__rail'),
-            });
-        });
-        new MutationObserver((_, births) => {
-            const stage = document.querySelector('.player-shell__viewport');
-            if (stage) {
-                births.disconnect();
-                image.observe(stage);
-            }
-        }).observe(document, { childList: true, subtree: true });
-    });
-    return () =>
-        page.evaluate(
-            () => (window as unknown as { railFirst?: boolean }).railFirst
-        );
-}
-
 async function fullscreen(page: Page, player: Locator): Promise<void> {
     await player.hover();
     await player.getByRole('button', { name: 'Enter fullscreen' }).click();
@@ -172,35 +142,15 @@ async function fullscreen(page: Page, player: Locator): Promise<void> {
  * The brightest channel (0 to 255) drawn near the top of the screen, in the
  * middle, the controls left out: a black bar, or the film.
  */
-function lightAtTheTop(page: Page): Promise<number> {
-    return lightAt(
-        page,
-        { x: SCREEN.width / 2, y: SCREEN.height * 0.05 },
-        'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }'
-    );
-}
-
-/** Where it is on the screen, which has to show it. */
-async function placeOf(shown: Locator) {
-    const place = await shown.boundingBox();
-    if (!place) throw new Error('not on the screen');
-    return place;
-}
-
-/** The pointer over the bar, at that share of the film. */
-async function pointAt(bar: Locator, share: number): Promise<void> {
-    const { width, height } = await placeOf(bar);
-    await bar.hover({ position: { x: width * share, y: height / 2 } });
-}
-
-async function lightAt(
-    page: Page,
-    point: { x: number; y: number },
-    style?: string
-): Promise<number> {
+async function lightAtTheTop(page: Page): Promise<number> {
     const shot = await page.screenshot({
-        clip: { ...point, width: 1, height: 1 },
-        style,
+        clip: {
+            x: SCREEN.width / 2,
+            y: SCREEN.height * 0.05,
+            width: 1,
+            height: 1,
+        },
+        style: 'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }',
     });
     return page.evaluate(
         async (bytes) => {
@@ -217,53 +167,8 @@ async function lightAt(
     );
 }
 
-/**
- * What keeps Chromium from handing the picture to the graphics card as it
- * is: an effect on the video or around it, or a blur of what lies behind laid
- * over it. The film then costs more to draw, and nothing says so (Chromium's
- * `dc_layer_overlay.cc`; Electron's issue 40054).
- */
-function effectsOnThePicture(video: Locator): Promise<string[]> {
-    return video.evaluate((element) => {
-        const found: string[] = [];
-        const name = (node: Element) =>
-            `${node.localName}.${node.getAttribute('class') ?? ''}`;
-        for (
-            let node: Element | null = element;
-            node;
-            node = node.parentElement
-        ) {
-            const style = getComputedStyle(node);
-            if (
-                style.filter !== 'none' ||
-                style.opacity !== '1' ||
-                style.mixBlendMode !== 'normal' ||
-                style.maskImage !== 'none'
-            ) {
-                found.push(`on ${name(node)}`);
-            }
-        }
-        const picture = element.getBoundingClientRect();
-        const screen = document.fullscreenElement ?? document.body;
-        for (const node of screen.querySelectorAll('*')) {
-            if (getComputedStyle(node).backdropFilter === 'none') continue;
-            const box = node.getBoundingClientRect();
-            if (
-                node.checkVisibility({ visibilityProperty: true }) &&
-                Math.min(box.right, picture.right) >
-                    Math.max(box.left, picture.left) &&
-                Math.min(box.bottom, picture.bottom) >
-                    Math.max(box.top, picture.top)
-            ) {
-                found.push(`over it, ${name(node)}`);
-            }
-        }
-        return found;
-    });
-}
-
 test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)', () => {
-    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away and the bar shows what was seen', async ({
+    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away', async ({
         page,
         request,
     }, testInfo) => {
@@ -277,7 +182,6 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await routeEpisodeImage(page, () => clip);
         await selectWebPlayer(page, 'HTML5 video player');
         await page.setViewportSize({ width: 1920, height: 760 });
-        const railFirst = await railOnTheFirstImage(page);
         const { playerView, video } = await playFirstSeriesEpisode(
             page,
             request,
@@ -298,11 +202,8 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
 
         // 1. Wide and short, « À suivre » docked: the rail keeps its width
         // (what a 16:9 player leaves, up to 440 px) at the right edge, and
-        // the picture fills the room on its left, centred in it. From the
-        // first image: the player never shows large and alone before it
-        // (5-EPISODE-COLONNE-SUIVANTS-1RE-IMAGE-F7).
+        // the picture fills the room on its left, centred in it.
         await expect(stage.locator('.player-shell__rail')).toBeVisible();
-        expect(await railFirst()).toBe(true);
         await expect(async () => {
             const layout = await stageLayout(stage);
             expect(layout.natural).toEqual({ width: 86, height: 36 });
@@ -341,8 +242,6 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await stage.screenshot({
             path: testInfo.outputPath('wide-with-rail.png'),
         });
-        // read once: an effect there for a moment is already one too many.
-        expect(await effectsOnThePicture(video)).toEqual([]);
 
         // 2. Wide, but too narrow for the rail: the picture fills the
         // stage's height or width, centred.
@@ -421,8 +320,6 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
                 return box ? box.width / box.height : 0;
             })
             .toBeCloseTo(4 / 3, 2);
-        // The wheel open changes nothing to that; read once, as above.
-        expect(await effectsOnThePicture(video)).toEqual([]);
         await page.getByTestId('player-settings-close').click();
         await format.click();
         await expect(format).toHaveAccessibleName('Picture format: Whole');
@@ -451,91 +348,5 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await format.click();
         await expect(format).toHaveAccessibleName('Picture format: Whole');
         await expect.poll(() => lightAtTheTop(page)).toBeLessThan(40);
-
-        // 5. Idea 36: over the bar, the film at the moment under the pointer
-        // where it was already seen — its first seconds; elsewhere, the time.
-        const bar = page.locator('.player-controls__timeline-bar');
-        const label = page.getByTestId('player-controls-timeline-label');
-        await pointAt(bar, 0.09);
-        await expect(label).toHaveText('0:03');
-        await pictureForCase(page, 'IDEE-36-image-au-dessus-de-la-barre');
-        const picture = page.getByTestId('player-controls-timeline-picture');
-        await expect(picture).toBeVisible();
-        const seen = await placeOf(picture);
-        expect(seen).toMatchObject({ width: 192, height: 108 });
-        const middle = seen.x + seen.width / 2;
-        // Red between the bars drawn in the file: the film, whole.
-        await expect
-            .poll(() =>
-                lightAt(page, { x: middle, y: seen.y + seen.height / 2 })
-            )
-            .toBeGreaterThan(100);
-        await expect
-            .poll(() => lightAt(page, { x: middle, y: seen.y + 4 }))
-            .toBeLessThan(40);
-        await pointAt(bar, 0.915);
-        await expect(label).toHaveText('0:27');
-        await expect(picture).toHaveCount(0);
-
-        // A click leaves for the second the label says, near both ends too:
-        // 2.55 s and 27.45 s, which the slider's thumb made 2 and 28.
-        const position = page.locator('.player-controls__time--current');
-        for (const [share, second] of [
-            [0.085, '0:03'],
-            [0.915, '0:27'],
-        ] as const) {
-            await pointAt(bar, share);
-            await expect(label).toHaveText(second);
-            const before = (await position.textContent()) ?? '';
-            await page.mouse.down();
-            await page.mouse.up();
-            await expect(position).not.toHaveText(before);
-            await page.screenshot({
-                path: testInfo.outputPath(`clicked-${second.slice(2)}.png`),
-            });
-            await expect(position).toHaveText(second);
-            await expect
-                .poll(() =>
-                    video.evaluate((element: HTMLVideoElement) =>
-                        Math.floor(element.currentTime)
-                    )
-                )
-                .toBe(Number(second.slice(2)));
-        }
-
-        // 6. DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC: a film of two hours, dragged to
-        // its end. Its times gain and lose digits, « ends at » has nothing
-        // left to say; the bar stays where it was pressed.
-        await video.evaluate((element: HTMLVideoElement) => {
-            Object.defineProperty(element, 'duration', { value: 7200 });
-            element.dispatchEvent(new Event('durationchange'));
-        });
-        const left = page.getByTestId('player-controls-remaining-time');
-        await pointAt(bar, 0.05);
-        const pressed = await placeOf(bar);
-        const moves: number[] = [];
-        await page.mouse.down();
-        for (const [step, share, now, rest] of [
-            [1, 0.05, /^\d:\d\d$/, /^−1:\d\d:\d\d$/],
-            [2, 0.6, /^1:\d\d:\d\d$/, /^−\d\d:\d\d$/],
-            [3, 1.01, /^2:00:00$/, /^−0:00$/],
-        ] as const) {
-            await page.mouse.move(
-                pressed.x + pressed.width * share,
-                pressed.y + pressed.height / 2
-            );
-            await expect(position).toHaveText(now);
-            await expect(left).toHaveText(rest);
-            await pictureForCase(
-                page.locator('.player-controls__bar'),
-                `DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-${step}`
-            );
-            const place = await placeOf(bar);
-            moves.push(
-                Math.abs(place.x - pressed.x),
-                Math.abs(place.width - pressed.width)
-            );
-        }
-        expect(Math.max(...moves)).toBeLessThan(1);
     });
 });

@@ -1,4 +1,4 @@
-import { inject, Injector, type Type } from '@angular/core';
+import { inject, type Type } from '@angular/core';
 import { CanActivateFn, Router, Routes, UrlTree } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { filter, firstValueFrom, of, timeout } from 'rxjs';
@@ -13,8 +13,6 @@ import {
     type CatalogShowcaseLoader,
 } from '@iptvnator/portal/shared/util/tokens';
 import {
-    BAR_PAGE_AHEAD,
-    type BarPageAhead,
     TOUCH_PHONE_MEDIA,
     WORKSPACE_KEEP_SCROLL_ON_BACK,
     WorkspaceStartupPreferencesService,
@@ -127,32 +125,6 @@ export function resolveCatalogShowcase(
     return Object.assign(load, { loaded: () => loaded });
 }
 
-/**
- * Favoris and Historique, read as the pointer reaches their tab
- * (`GlobalCollectionAhead`): that code and the page's own load then, not as the
- * app starts. The desktop app only: elsewhere no base of this PC answers.
- */
-export function resolveBarPageAhead(
-    runtime: Pick<RuntimeCapabilitiesService, 'supportsPortalActivityStorage'>,
-    injector: Injector
-): (page: BarPageAhead) => void {
-    // What fails here is asked again by the click.
-    const unheard = () => undefined;
-    if (!runtime.supportsPortalActivityStorage) return unheard;
-    return (page) => {
-        if (page === 'catalog') {
-            import('./catalog-tab-ahead')
-                .then((c) => injector.get(c.CatalogTabAhead).ask())
-                .catch(unheard);
-            return;
-        }
-        import('./global-collection-route.component').catch(unheard);
-        import('./global-collection-ahead')
-            .then((c) => injector.get(c.GlobalCollectionAhead).ask(page))
-            .catch(unheard);
-    };
-}
-
 export const routes: Routes = [
     {
         path: '',
@@ -170,14 +142,6 @@ export const routes: Routes = [
                         inject(RuntimeCapabilitiesService),
                         typeof globalThis.matchMedia === 'function' &&
                             globalThis.matchMedia(TOUCH_PHONE_MEDIA).matches
-                    ),
-            },
-            {
-                provide: BAR_PAGE_AHEAD,
-                useFactory: () =>
-                    resolveBarPageAhead(
-                        inject(RuntimeCapabilitiesService),
-                        inject(Injector)
                     ),
             },
         ],
@@ -208,7 +172,7 @@ export const routes: Routes = [
             {
                 path: 'sources',
                 loadComponent: () =>
-                    import('@iptvnator/workspace/shell/feature/sources').then(
+                    import('@iptvnator/workspace/shell/feature').then(
                         (c) => c.WorkspaceSourcesComponent
                     ),
             },
@@ -265,20 +229,6 @@ export const routes: Routes = [
                 redirectTo: 'downloads',
             },
             { path: 'downloads/recording', redirectTo: 'downloads' },
-            // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the sheet of a
-            // film or a series of the PC's disks, and its list, a tab of
-            // Downloads; ahead of `downloads/:downloadId` as well.
-            {
-                path: 'downloads/files/:key',
-                loadComponent: () =>
-                    import('@iptvnator/portal/downloads/feature').then(
-                        (c) => c.PcLibrarySheetComponent
-                    ),
-            },
-            {
-                path: 'downloads/files',
-                redirectTo: '/workspace/downloads?view=files',
-            },
             {
                 path: 'downloads/:downloadId',
                 loadComponent: () =>
@@ -288,19 +238,25 @@ export const routes: Routes = [
             },
             {
                 path: 'downloads',
-                // Back from a sheet: the list where it was left, « En cours »
-                // or « Sur le disque ».
-                data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                 loadComponent: () =>
                     import('@iptvnator/portal/downloads/feature').then(
                         (c) => c.DownloadsComponent
                     ),
             },
-            // Ahead of the two portals: the router tries the routes in their
-            // order, and loads the children of an empty path before it can
-            // tell they do not match. After them, the first opening of the
-            // Settings read Xtream's code, then Stalker's (676 kB), before its
-            // own (5-REGLAGES-SANS-DETOUR-F3, 22 Dec 2026).
+            {
+                path: '',
+                loadChildren: () =>
+                    import('@iptvnator/portal/xtream/feature').then((m) =>
+                        m.createXtreamRoutes()
+                    ),
+            },
+            {
+                path: '',
+                loadChildren: () =>
+                    import('@iptvnator/portal/stalker/feature').then((m) =>
+                        m.createStalkerRoutes()
+                    ),
+            },
             {
                 path: 'settings',
                 children: [
@@ -327,21 +283,6 @@ export const routes: Routes = [
                             ),
                     },
                 ],
-            },
-            // The two portals last: every address above is known without them.
-            {
-                path: '',
-                loadChildren: () =>
-                    import('@iptvnator/portal/xtream/feature').then((m) =>
-                        m.createXtreamRoutes()
-                    ),
-            },
-            {
-                path: '',
-                loadChildren: () =>
-                    import('@iptvnator/portal/stalker/feature').then((m) =>
-                        m.createStalkerRoutes()
-                    ),
             },
         ],
     },

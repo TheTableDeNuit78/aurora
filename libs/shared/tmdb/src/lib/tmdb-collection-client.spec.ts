@@ -128,63 +128,6 @@ it('keeps a stale saga when TMDB cannot be reached, and keeps no failure', async
     expect(fetch).toHaveBeenCalledTimes(4);
 });
 
-describe('a saga asked before the click (5-FICHES-SAGA-AVANT-LE-CLIC-F4)', () => {
-    it('gives the sheet the answer on its way: TMDB and the cache asked once', async () => {
-        let land: (answer: Response) => void = () => undefined;
-        const fetch = jest
-            .spyOn(globalThis, 'fetch')
-            .mockReturnValue(new Promise((resolve) => (land = resolve)));
-        const cache = new TmdbMemoryCache();
-        const read = jest.spyOn(cache, 'get');
-        const client = new TmdbCollectionClient(
-            runtime,
-            new TmdbApiClient(),
-            cache
-        );
-        client.askAhead({ id: 10 });
-        client.askAhead({ id: 10 });
-        const opened = client.getCollection({ id: 10 });
-        await new Promise((resolve) => setTimeout(resolve));
-        land(Response.json(saga));
-
-        expect(await opened).toEqual(expected);
-        expect(fetch).toHaveBeenCalledTimes(1);
-        expect(read).toHaveBeenCalledTimes(1);
-        // Taken once: the next opening reads the cache, whose rows expire.
-        await client.getCollection({ id: 10 });
-        expect(read).toHaveBeenCalledTimes(2);
-    });
-
-    it('lets the sheet ask by itself when the one on its way fails', async () => {
-        const fetch = jest
-            .spyOn(globalThis, 'fetch')
-            .mockResolvedValueOnce(new Response('', { status: 500 }))
-            .mockImplementation(async () => Response.json(saga));
-        const client = new TmdbCollectionClient(
-            runtime,
-            new TmdbApiClient(),
-            new TmdbMemoryCache()
-        );
-        client.askAhead({ id: 10 });
-        expect(await client.getCollection({ id: 10 })).toEqual(expected);
-        expect(fetch).toHaveBeenCalledTimes(2);
-    });
-
-    it('asks nothing for a film in no saga, nor with TMDB off', async () => {
-        const fetch = jest.spyOn(globalThis, 'fetch');
-        const clientOf = (enabled: boolean) =>
-            new TmdbCollectionClient(
-                { ...runtime, isEnabled: () => enabled },
-                new TmdbApiClient(),
-                new TmdbMemoryCache()
-            );
-        clientOf(true).askAhead(undefined);
-        clientOf(false).askAhead({ id: 10 });
-        await new Promise((resolve) => setTimeout(resolve));
-        expect(fetch).not.toHaveBeenCalled();
-    });
-});
-
 it('names the saga from the film when its answer has no name', async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async () =>
         Response.json({ id: 11, parts: [] })

@@ -8,7 +8,6 @@ import {
 } from '@iptvnator/services';
 import {
     buildStalkerDetailNavigationTarget,
-    PORTAL_SHEET_PREFETCH,
     PROVIDER_ONLY_DETAIL_PRESENTATION,
     PROVIDER_ONLY_DETAIL_PRESENTATION_STATE_KEY,
     type WorkspaceNavigationTarget,
@@ -27,7 +26,6 @@ export class DownloadLibraryNavigationService {
     private readonly router = inject(Router);
     private readonly db = inject(DatabaseService);
     private readonly playlists = inject(PlaylistsService);
-    private readonly sheets = inject(PORTAL_SHEET_PREFETCH);
 
     canOpen(
         item: DownloadItem,
@@ -45,26 +43,6 @@ export class DownloadLibraryNavigationService {
         return target
             ? this.navigateResolvedTarget(target)
             : Promise.resolve(false);
-    }
-
-    /**
-     * C145 d2: the sheet `open` leads to, asked while the pointer rests on
-     * its title (`urgent` once pressed). A Stalker account asks nothing.
-     */
-    askAhead(item: DownloadItem, urgent: boolean): void {
-        const id = this.targetId(item);
-        if (item.contentType === 'catchup' || id === null) return;
-        this.sheets.prefetch(
-            {
-                kind: item.contentType === 'episode' ? 'series' : 'vod',
-                id,
-                categoryId:
-                    item.metadataSnapshot?.providerCategoryId?.trim() ||
-                    undefined,
-                playlistId: item.playlistId,
-            },
-            urgent
-        );
     }
 
     async resolveProviderTarget(

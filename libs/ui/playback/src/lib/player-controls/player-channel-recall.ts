@@ -17,11 +17,6 @@ export interface PlayerChannelRecallHost {
      */
     readonly previousName: Signal<string | null>;
     /**
-     * Its number, written on the button for a host that asks its list as the
-     * button goes down (5-CHAINE-PRECEDENTE-DES-L-APPUI-F5).
-     */
-    readonly previousId?: Signal<number | null>;
-    /**
      * Tunes it. The channel left becomes the previous one, so a second press
      * comes back.
      */

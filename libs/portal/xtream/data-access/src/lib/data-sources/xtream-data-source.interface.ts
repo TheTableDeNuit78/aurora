@@ -21,7 +21,6 @@ import {
     StreamType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
-import type { XtreamSheetIdentity } from '../xtream-content-metadata.util';
 
 // Re-export for backward compatibility
 export type { PlaybackPositionData };
@@ -50,7 +49,7 @@ export interface TypedXtreamCollectionRef {
      * metadata patch: a cold PWA Favorite save applies it as its backfill
      * would (3R-E2E-XTREAM-FAVORITES-RESTORE-INSTABLE-F4).
      */
-    readonly identity?: Readonly<XtreamSheetIdentity>;
+    readonly identity?: Readonly<ContentMetadataPatch>;
 }
 export type XtreamCollectionRef = number | TypedXtreamCollectionRef;
 
@@ -103,8 +102,6 @@ export interface XtreamContentItem {
     added_at?: string;
     viewed_at?: string;
     position?: number | null;
-    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
-    nearMatch?: boolean;
     /** Last confirmed availability of a persisted collection snapshot. */
     catalog_status?: XtreamFavoriteCatalogStatus;
     /** PWA evidence: absence may recover sparsely; a known conflict needs confirmation. */
@@ -224,16 +221,6 @@ export interface XtreamOperationOptions {
     sessionId?: string;
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
-    /**
-     * `getContent` of an account's first import: the list asked for next,
-     * downloaded while this one is written. The desktop's source only.
-     */
-    nextType?: StreamType;
-    /**
-     * `getContent` off the desktop database: the titles « Show French content
-     * only » leaves out as well — for a favorite of one (3.38), never a list.
-     */
-    everyLanguage?: boolean;
 }
 
 /**
@@ -345,13 +332,6 @@ export interface IXtreamDataSource {
     ): Promise<boolean>;
 
     /**
-     * « Réessayer »: the lists of a type this session looked for and did not
-     * find — on the PC, or on this phone — are looked for again. Those it has
-     * stay. Only the phone's data source remembers that it found none.
-     */
-    forgetMissingLists?(playlistId: string): void;
-
-    /**
      * Get content/streams for a playlist and type
      * @param onProgress - Optional callback for import progress (count)
      * @param onTotal - Optional callback for total items to import
@@ -380,45 +360,19 @@ export interface IXtreamDataSource {
         type: StreamType
     ): Promise<XtreamContentItem[]>;
 
-    /**
-     * 5-FILMS-F3: reads a type's saved lists now, for the next
-     * `getCachedCategories` and `getCachedContent` to give without a wait.
-     * Only where a read costs one (the PC's database).
-     */
-    readAhead?(playlistId: string, type: StreamType): Promise<void>;
-
-    /**
-     * The pointer reaches a page's tab: whether the lists read ahead are
-     * still true is asked now, its click then waits for no answer.
-     */
-    askAhead?(): Promise<void>;
-
-    /** Whether the lists given on that answer are true now. */
-    aheadStillTrue?(): Promise<boolean>;
-
     // =========================================================================
     // Search Operations
     // =========================================================================
 
     /**
-     * Search content within a playlist. `nearly`: when nothing holds the
-     * term as typed, the titles nearest to it, each marked `nearMatch` (idea
-     * 115). Only the search page asks for it: a title « Me prévenir » waits
-     * for has not arrived because another one looks like it.
+     * Search content within a playlist
      */
     searchContent(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean,
-        nearly?: boolean
+        excludeHidden?: boolean
     ): Promise<XtreamContentItem[]>;
-
-    /**
-     * The search page is open on lists already read: the phone folds their
-     * titles ahead. Absent on the PC, whose database has its own index.
-     */
-    prepareSearch?(playlistId: string): void;
 
     // =========================================================================
     // Favorites Operations
@@ -463,9 +417,8 @@ export interface IXtreamDataSource {
 
     /**
      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the phone's only — the newest films and
-     * series its PC's Home reads, or, in the phone app without a PC, those of
-     * the provider's lists (3.42), « French only » ticked (`french`) or not;
-     * `null`: a plain web page, or nothing put. Never throws.
+     * series its PC's Home reads, « French only » ticked (`french`) or not;
+     * `null` without a PC to ask, or none put. Never throws.
      */
     getPcRecentlyAdded?(french: boolean): Promise<AuroraRecentLists | null>;
 

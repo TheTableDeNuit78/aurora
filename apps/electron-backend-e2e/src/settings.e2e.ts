@@ -637,7 +637,7 @@ test.describe('Electron Settings', () => {
         }
     });
 
-    test('@settings @dashboard @electron hides an individually disabled dashboard rail while dashboard remains enabled, and puts the rails in the order he chose', async ({
+    test('@settings @dashboard @electron hides an individually disabled dashboard rail while dashboard remains enabled', async ({
         dataDir,
         request,
     }) => {
@@ -677,57 +677,6 @@ test.describe('Electron Settings', () => {
                     'dashboard-recent-sources-rail-skeleton'
                 )
             ).toHaveCount(0);
-
-            // Idea 195: « dans les Réglages, tu montes ou descends chaque
-            // rangée ». A favourite film gives the page a second row; tall
-            // enough, the window shows them all.
-            const page = app.mainWindow;
-            await page.setViewportSize({ width: 1600, height: 1500 });
-            const newRows = [
-                'dashboard-xtream-recently-added-rail',
-                'dashboard-xtream-recent-series-rail',
-            ];
-            const rows = () =>
-                page
-                    .locator('lib-dashboard-rail [data-test-id$="-rail"]')
-                    .evaluateAll((found) =>
-                        found.map((row) => row.getAttribute('data-test-id'))
-                    );
-            const picture = (name: string) =>
-                page.screenshot({
-                    animations: 'disabled',
-                    path: test.info().outputPath(name),
-                });
-            await newMovies.getByTestId('rail-card-fav').first().click();
-            await expect
-                .poll(rows)
-                .toEqual(['dashboard-favorite-vod-rail', ...newRows]);
-            await picture('accueil-rangees-origine.png');
-
-            await openSettings(page);
-            await openSettingsSection(page, 'dashboard');
-            const lines = page.getByTestId('dashboard-rail-order-item');
-            await expect(lines).toHaveCount(8);
-            for (let place = 4; place >= 0; place--) {
-                await page
-                    .getByTestId('dashboard-rail-order-up-xtreamRecentlyAdded')
-                    .click();
-                await expect(lines.nth(place)).toHaveAttribute(
-                    'data-order-key',
-                    'xtreamRecentlyAdded'
-                );
-            }
-            await page
-                .getByTestId('dashboard-rail-order-reset')
-                .scrollIntoViewIfNeeded();
-            await picture('reglages-ordre-des-rangees.png');
-            await saveSettings(page);
-
-            await goToDashboard(page);
-            await expect
-                .poll(rows)
-                .toEqual([...newRows, 'dashboard-favorite-vod-rail']);
-            await picture('accueil-rangees-choisies.png');
 
             await openSettings(app.mainWindow);
             await app.mainWindow
@@ -1027,22 +976,16 @@ function isMainWindowFullScreen(app: LaunchedElectronApp): Promise<boolean> {
  * `isFullScreen()` turns true before the window's last resize, so a test that
  * stopped there closed on a page still at its old size, or halfway: what it
  * left on screen depended on timing (C530, 12 Dec 2026). Fullscreen is
- * reached once the page itself covers the screen, but for the one pixel of
- * height Chromium takes off while another app is in front
- * (`OnBackgroundFullscreen`), as when two tests run at once.
+ * reached once the page itself covers the screen.
  */
 async function expectPageToFillScreen(page: Page): Promise<void> {
     await expect
         .poll(
             () =>
-                page.evaluate(() => {
-                    const { innerWidth, innerHeight, screen } = window;
-                    const short = screen.height - innerHeight;
-                    return {
-                        width: screen.width - innerWidth,
-                        height: short === 1 ? 0 : short,
-                    };
-                }),
+                page.evaluate(() => ({
+                    width: window.innerWidth - window.screen.width,
+                    height: window.innerHeight - window.screen.height,
+                })),
             { timeout: 10_000 }
         )
         .toEqual({ width: 0, height: 0 });

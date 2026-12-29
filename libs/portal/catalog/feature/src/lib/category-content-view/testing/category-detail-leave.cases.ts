@@ -2,10 +2,7 @@ import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { CategoryContentViewComponent } from '../category-content-view.component';
-import {
-    MockGridListComponent,
-    titlePutBackTwice,
-} from './mock-grid-list.test-stubs';
+import { MockGridListComponent } from './mock-grid-list.test-stubs';
 
 /**
  * The page leaving for a detail (3R-RETOUR-FICHE-TITRE-DU-HAUT-DECALE-F2),
@@ -119,7 +116,9 @@ export function registerDetailLeaveCases({
             const { saves, mock, scrollTo } = leaveForASheet('anchoring');
 
             expect(saves).toEqual([8250]);
-            expect(mock.restoredTopTitles).toEqual(titlePutBackTwice(8250));
+            expect(mock.restoredTopTitles).toEqual([
+                { key: '42', layout: '4x190', fromLine: -42, scrollTop: 8250 },
+            ]);
             expect(scrollTo).not.toHaveBeenCalled();
         });
 
@@ -127,7 +126,9 @@ export function registerDetailLeaveCases({
             const { saves, mock, scrollTo } = leaveForASheet('scroll ended');
 
             expect(saves).toEqual([8250, 8354]);
-            expect(mock.restoredTopTitles).toEqual(titlePutBackTwice(8354));
+            expect(mock.restoredTopTitles).toEqual([
+                { key: '42', layout: '4x190', fromLine: -42, scrollTop: 8354 },
+            ]);
             expect(scrollTo).not.toHaveBeenCalled();
         });
 

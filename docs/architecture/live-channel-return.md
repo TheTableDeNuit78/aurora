@@ -49,18 +49,6 @@ it lies beyond loaded provider pages. This row is deduplicated once it arrives
 in provider results and discarded on browsing or playback changes; returning
 never crawls the catalog. Raw provider rows alone extend the playback queue.
 
-## What a channel really sends
-
-Xtream's Direct says « 1080p · 50 i/s » on the tile, the row and the list entry
-of a channel watched on this device, whatever its name claims (idea 50).
-`observeSeenPicture` (`@iptvnator/ui/playback`) reads the size on the `<video>`
-and the images per second on two agreeing series of 24 frames
-(`requestVideoFrameCallback`), then stops; `live-seen-quality.ts` gives it to the
-stream that really plays, a version or a twin included, never to a replay; and
-`XtreamSeenQualityService` keeps it in `localStorage`, by account and channel, the
-last 2,000 watched. No stream is ever opened for it, and an interlaced channel
-reads « 1080p »: the browser does not tell.
-
 ## Shared helpers
 
 - File: `libs/portal/shared/util/src/lib/remote-channel-navigation.ts`

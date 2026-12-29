@@ -14,8 +14,6 @@
 // still, the progress under it. The row still plays on a touch anywhere;
 // « Marquer comme vu » is in « ⋯ » (C393 b). A season without stills keeps
 // its bare rows (`--bare`), as in a narrow pane.
-@use '../../../../styles/touch-zone';
-
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     :host(.episode-list-item:not(.episode-item--bare)),
     :host(.episode-list-item:not(.episode-item--bare):hover),
@@ -165,11 +163,7 @@
             margin-left: 8px;
         }
 
-        // 48 px under the finger; « ⬇ » and « ⋯ » side by side share the 4 px
-        // between them, and reach out for the rest.
         .episode-item__action {
-            @include touch-zone.sides(-5px);
-            position: relative;
             width: 40px;
             height: 40px;
             padding: 0;
@@ -183,16 +177,6 @@
                 font-size: 18px;
                 line-height: 18px;
             }
-        }
-
-        .download-btn:not(:last-child)::after {
-            right: -3px;
-            left: -7px;
-        }
-
-        .download-btn + .episode-item__action::after {
-            right: -7px;
-            left: -3px;
         }
     }
 }

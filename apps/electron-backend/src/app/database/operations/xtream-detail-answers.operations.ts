@@ -6,7 +6,6 @@ import type {
     XtreamDetailAnswerWrite,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
-import { renumberEpisodePositions } from './series-episode-renumber';
 
 /**
  * The Xtream sheets kept on disk (C145 d1, Hugo, 25 Nov 2026 at 21:00:
@@ -89,19 +88,6 @@ export async function keepXtreamDetailAnswer(
             })
             .where(where);
         return { success: true };
-    }
-    // Ideas 126 and 159: never a reason to lose the sheet.
-    if (entry.kind === 'series') {
-        try {
-            renumberEpisodePositions(
-                db,
-                entry.playlistId,
-                Number(entry.itemId),
-                entry.answer
-            );
-        } catch (error) {
-            console.warn('Episode positions not renumbered:', error);
-        }
     }
     if (entry.answer.length > XTREAM_DETAIL_ANSWER_MAX_CHARS) {
         await db.delete(table).where(where);

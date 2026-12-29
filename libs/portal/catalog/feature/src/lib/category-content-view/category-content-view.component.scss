@@ -129,12 +129,6 @@
     }
 }
 
-// Idea 65, with no showcase: the platforms stand clear of the header's line.
-// Without a single one (no TMDB), its tag is there but takes no room.
-.category-content-layout > app-catalog-platforms:not(:empty) {
-    margin-top: 12px;
-}
-
 // ─── Grid scroll area ─────────────────────────────────────────────────────────
 app-grid-list {
     flex: 1;

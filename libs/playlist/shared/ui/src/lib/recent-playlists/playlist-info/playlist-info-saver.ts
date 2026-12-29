@@ -219,20 +219,16 @@ export class PlaylistInfoSaver {
                               normalizedPlaylist
                           )
                 );
-            } else if (!sharedSource && !resolvedStalkerConnection) {
-                // Awaited, so that « updated » is said of an account that is
-                // written, its backup addresses too, and a refusal says so.
-                await firstValueFrom(
-                    this.playlistsService.updatePlaylistMeta(normalizedPlaylist)
-                );
             }
 
-            // Every owner above wrote it: published without another write.
+            // Awaited owners publish accepted state without another write.
             // The metadata effect still reconciles saved EPG source changes.
             this.store.dispatch(
                 PlaylistActions.updatePlaylistMeta({
                     playlist: normalizedPlaylist,
-                    persist: false,
+                    ...(resolvedStalkerConnection || sharedSource
+                        ? { persist: false }
+                        : {}),
                 })
             );
 

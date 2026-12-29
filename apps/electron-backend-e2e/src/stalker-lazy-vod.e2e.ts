@@ -77,14 +77,8 @@ test('@stalker @electron regression #1844: complete season and episode pages via
                     .locator('.season-tabs__menu-item')
                     .filter({ hasText: 'Season 20' })
                     .click();
-                // Both seasons have 58 episodes: these are the chosen one's
-                // once the menu says its name. Then by its rank: the rows come
-                // a few an image, the last one there would be any of them.
-                await expect(
-                    page.locator('.season-tabs__dropdown')
-                ).toContainText('Season 20');
                 await expect(episodes).toHaveCount(58);
-                await episodes.nth(57).click();
+                await episodes.last().click();
                 await expectEpisodeLoaded(
                     page,
                     `${stalkerMockServer}/stream/issue1844/30-320/58.mp4`

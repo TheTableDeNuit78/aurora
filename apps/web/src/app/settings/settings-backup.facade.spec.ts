@@ -36,7 +36,6 @@ describe('SettingsBackupFacade', () => {
     let facade: SettingsBackupFacade;
     let playlistBackupService: PlaylistBackupService;
     const originalElectron = window.electron;
-    const scope = globalThis as { AuroraPhone?: unknown };
 
     /** The component normally supplies a paint frame; tests skip the wait */
     const noWait = () => Promise.resolve();
@@ -90,14 +89,8 @@ describe('SettingsBackupFacade', () => {
         window.electron = originalElectron;
     });
 
-    it.each<[string, () => void]>([
-        [
-            'the TV app',
-            () => document.documentElement.classList.add('tv-shell'),
-        ],
-        ['the phone app', () => (scope.AuroraPhone = { tell: jest.fn() })],
-    ])('in %s, neither writes a backup nor says it did', async (_, enter) => {
-        enter();
+    it('does not generate a backup or report success for unsupported TV export', async () => {
+        document.documentElement.classList.add('tv-shell');
         try {
             configure();
             expect(facade.supportsExport).toBe(false);
@@ -112,7 +105,6 @@ describe('SettingsBackupFacade', () => {
             expect(facade.isExportingData()).toBe(false);
         } finally {
             document.documentElement.classList.remove('tv-shell');
-            delete scope.AuroraPhone;
         }
     });
 

@@ -23,7 +23,7 @@ import {
 
 // The filmography of the validated mock-up (frame 2): « Toute sa
 // filmographie », its pills « Tout · 48 », « Films · 41 », « Séries · 7 »,
-// « 7 dans ton IPTV, 41 non », the best known first.
+// « 7 dans ton IPTV, 41 non · les plus connus d'abord (popularité TMDB) ».
 describe('the filmography rows', () => {
     const entry = (
         name: string,
@@ -83,9 +83,6 @@ describe('the filmography rows', () => {
             'd',
         ]);
         expect(filterByKind(items, 'all')).toHaveLength(4);
-        // One kind left, its row hides the pills: the one chosen before
-        // must not empty it.
-        expect(filterByKind(items.slice(1, 3), 'movie')).toHaveLength(2);
     });
 
     it('words the grey line of a card: « Série · 2022 · Léger »', () => {

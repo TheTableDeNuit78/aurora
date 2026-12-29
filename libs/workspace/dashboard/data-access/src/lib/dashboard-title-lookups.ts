@@ -40,10 +40,22 @@ interface DashboardAccount {
  * the French-only option (`contentLanguageRevision`, never when the setting
  * flips: read earlier, the keys would come under the old value and stay).
  * A channel, a Stalker or a playlist title: null, as written.
+ *
+ * `askWhen` (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1): the worker is asked only
+ * once it says yes — the home page's own rows first (`dashboardReady`), since
+ * the database runs one query at a time and the account's first slice of
+ * countries (25-52 ms) went ahead of the favorites and the newest titles the
+ * showcase waits for. Until then, what is already read stays, and an unread
+ * account's countries leave, as before its answer. Read as a signal: the
+ * caller's `computed` asks as soon as it turns true. Without it (the Search's
+ * « À reprendre », Films' showcase), asked at once, as before.
  */
-export function injectDashboardTitleCountries(source: {
-    readonly playlists: Signal<readonly DashboardAccount[]>;
-}): (
+export function injectDashboardTitleCountries(
+    source: {
+        readonly playlists: Signal<readonly DashboardAccount[]>;
+    },
+    askWhen?: () => boolean
+): (
     account: string | undefined,
     type: string | undefined
 ) => TitleCountries | null {
@@ -66,7 +78,12 @@ export function injectDashboardTitleCountries(source: {
         if (!account || (type !== 'movie' && type !== 'series')) return null;
         const listing = listings().get(account);
         if (listing === undefined) return null;
-        const apart = countries.apart(account, listing, type);
+        const apart = countries.apart(
+            account,
+            listing,
+            type,
+            askWhen?.() ?? true
+        );
         return apart ? { apart, language: language() } : null;
     };
 }

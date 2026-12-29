@@ -4,7 +4,7 @@ import { registerAppDateLocale } from './app/app-date-locales';
 import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
 import { applyEarlyTheme } from './app/early-theme';
-import { dropSplash, shouldPlayStartupIntro } from './app/intro/intro-gate';
+import { shouldPlayStartupIntro } from './app/intro/intro-gate';
 import {
     prepareSourceConnection,
     sourceConnection,
@@ -46,39 +46,12 @@ const rendererRecovery =
         : import('./renderer-reload').then(({ prepareRendererReload }) =>
               prepareRendererReload(window, restoredHref)
           );
-// Where the page was when the phone app was closed, its steps back included
-// (`Reopen.java`), then the film that played over them; a failure here must
-// never keep the page from opening.
-const phoneSteps =
-    'AuroraPhone' in window
-        ? import('./app/phone-steps')
-              .then(({ keepPhoneSteps }) => keepPhoneSteps(window))
-              .catch(() => undefined)
-        : undefined;
-const phoneFilm =
-    'AuroraReopenFilm' in window
-        ? Promise.all([import('./app/phone-reopen'), phoneSteps])
-              .then(([{ reopenPhoneFilm }]) => reopenPhoneFilm(window))
-              .catch(() => [])
-        : undefined;
-
-// The phone app's copy of what the page keeps (`SettingsCopy.java`): put back
-// before anything opens a database, when Android emptied the page.
-const phoneCopy =
-    'AuroraPhone' in window
-        ? import('./app/phone-copy')
-              .then(({ openPhoneCopy }) => openPhoneCopy(window))
-              .catch(() => undefined)
-        : undefined;
 
 // Angular ships only English locale data; the preferred language's data is a
 // lazy chunk. It is awaited before bootstrapping because the first route
 // renders dates with that locale, and a locale without data throws. English
 // (the default) resolves immediately.
 Promise.all([
-    phoneFilm,
-    phoneSteps,
-    phoneCopy,
     preparePlayerLoading(),
     rendererRecovery,
     registerAppDateLocale(getInitialLanguage()),
@@ -87,7 +60,7 @@ Promise.all([
         prepareSourceConnection(window.__IPTVNATOR_CONFIG__?.BACKEND_URL)
     ),
 ])
-    .then(([reopened]) =>
+    .then(() =>
         bootstrapApplication(AppComponent, {
             ...appConfig,
             providers: [
@@ -101,7 +74,6 @@ Promise.all([
                           ),
                       ]
                     : []),
-                ...(reopened ?? []),
             ],
         })
     )
@@ -113,57 +85,40 @@ Promise.all([
         void import('./app/forget-muted-titles').then(({ forgetMutedTitles }) =>
             forgetMutedTitles(localStorage)
         );
-        // IDEE-199: the journal of errors reads what this console says; the
-        // built app alone (`file:`), a developer's console keeps its objects.
-        if (window.electron && window.location.protocol === 'file:')
-            void import('./app/services/page-errors-in-words').then(
-                ({ putErrorsInWords }) => putErrorsInWords(console)
-            );
-        // C277 b1, idea 122: « Retirer de ton accueil » and his lists of
-        // titles, shared with the PC's server.
+        // C277 b1: « Retirer de ton accueil », shared with the PC's server.
         if (!window.electron)
             void Promise.all([
-                import('./app/services/aurora-lists-sync'),
+                import('./app/services/aurora-home-hidden-sync'),
                 import('./app/services/source-sync.lazy'),
-            ]).then(([{ startAuroraListsSync }, { requestSourceServer }]) =>
-                startAuroraListsSync(window, {
-                    storage: localStorage,
-                    request: requestSourceServer,
-                    instanceId: () => sourceConnection()?.instanceId,
-                })
+            ]).then(
+                ([{ startAuroraHomeHiddenSync }, { requestSourceServer }]) =>
+                    startAuroraHomeHiddenSync(window, {
+                        storage: localStorage,
+                        request: requestSourceServer,
+                        instanceId: () => sourceConnection()?.instanceId,
+                    })
             );
         // What the phone reads, told to the PC's server, so the PC's
-        // downloads wait while it reads (T3, step 5); and the films cut
-        // while the PC was out of reach (C647 B).
+        // downloads wait while it reads (T3, step 5).
         if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-playing-report'),
-                import('./app/services/playback-cut-report'),
                 import('./app/services/source-sync.lazy'),
                 import('@iptvnator/ui/playback/playing-streams'),
             ]).then(
                 ([
                     { startAuroraPlayingReport },
-                    { sendWaitingCuts },
                     { requestSourceServer },
                     { PlayingStreamsService },
-                ]) => {
-                    const pc = {
+                ]) =>
+                    startAuroraPlayingReport(window, {
                         storage: localStorage,
                         request: requestSourceServer,
                         instanceId: () => sourceConnection()?.instanceId,
-                    };
-                    void sendWaitingCuts(pc);
-                    const streams = appRef.injector.get(PlayingStreamsService);
-                    startAuroraPlayingReport(window, {
-                        ...pc,
-                        playingNow: streams.playingNow,
-                        withoutPlaceNow: streams.withoutPlaceNow,
-                        seenHere: streams.othersSeen.seenHere,
-                        filmNow: streams.filmNow,
+                        playingNow: appRef.injector.get(PlayingStreamsService)
+                            .playingNow,
                         injector: appRef.injector,
-                    });
-                }
+                    })
             );
         // Splash is rendered eagerly by index.html so the user sees something
         // immediately instead of a blank Material-grey background. Once Angular
@@ -171,7 +126,9 @@ Promise.all([
         // splash. requestAnimationFrame ensures the swap happens after the
         // first AppComponent paint, avoiding a flash of empty background
         // between splash removal and Angular's first frame.
-        void dropSplash(window, startupIntro);
+        requestAnimationFrame(() => {
+            document.getElementById('initial-splash')?.remove();
+        });
     })
     .catch((err) => {
         // A startup error must be readable: the intro goes at once.

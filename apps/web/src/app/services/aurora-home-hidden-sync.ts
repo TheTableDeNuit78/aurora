@@ -16,12 +16,6 @@ import {
     type AuroraHomeHiddenMemory,
     type AuroraHomeHiddenState,
 } from '@iptvnator/shared/interfaces/aurora-sync';
-import {
-    AURORA_PAGE_SYNC_MS,
-    AuroraSyncRouteMissing,
-    startAuroraPageSync,
-    type AuroraPageSyncWindow,
-} from './aurora-page-sync';
 
 /**
  * C277 b1 (Hugo, 1 Dec 2026 18:31), the phone's side: « Retirer de ton
@@ -30,7 +24,7 @@ import {
  * which are the very ids of the phone's history rows. Revised titles come
  * back on their own: a mark only hides the view it was made on.
  */
-export const AURORA_HOME_HIDDEN_SYNC_MS = AURORA_PAGE_SYNC_MS;
+export const AURORA_HOME_HIDDEN_SYNC_MS = 5_000;
 
 export const auroraHomeHiddenMemoryKey = (instanceId: string) =>
     `aurora-home-hidden-sync:${instanceId}`;
@@ -43,7 +37,7 @@ export interface AuroraHomeHiddenSyncDeps {
 }
 
 /** The server has no such route: an IPTVnator server, not a PC's. */
-export class AuroraHomeHiddenRouteMissing extends AuroraSyncRouteMissing {}
+export class AuroraHomeHiddenRouteMissing extends Error {}
 
 /** The last agreement kept on the phone; anything unreadable starts over. */
 export function readAuroraHomeHiddenMemory(
@@ -134,19 +128,75 @@ export async function syncAuroraHomeHiddenOnce(
     return result.written;
 }
 
-export type AuroraHomeHiddenSyncWindow = AuroraPageSyncWindow;
+export interface AuroraHomeHiddenSyncWindow extends Pick<
+    Window,
+    | 'setInterval'
+    | 'clearInterval'
+    | 'addEventListener'
+    | 'removeEventListener'
+    | 'dispatchEvent'
+> {
+    document: Pick<
+        Document,
+        'visibilityState' | 'addEventListener' | 'removeEventListener'
+    >;
+}
 
 /**
- * « Retirer de ton accueil », at the pace of the page's syncs: at once when
- * the Home takes titles off (its event), which a pass that wrote marks tells
- * the Home too. Answers the stop.
+ * Runs a pass every 5 s while the page is shown, when it comes back, and at
+ * once when the Home takes titles off (its event), so the PC has them within
+ * seconds. Tells the Home when a pass wrote marks. Stops for good on a server
+ * without the route. Answers the stop.
  */
 export function startAuroraHomeHiddenSync(
     win: AuroraHomeHiddenSyncWindow,
     deps: AuroraHomeHiddenSyncDeps
 ): () => void {
-    return startAuroraPageSync(win, AURORA_HOME_HIDDEN_EVENT, async () => {
-        const written = await syncAuroraHomeHiddenOnce(deps);
-        return typeof written === 'number' && written > 0;
-    });
+    let running = false;
+    let again = false;
+    let stopped = false;
+    let own = false;
+    const run = async () => {
+        if (stopped || win.document.visibilityState !== 'visible') return;
+        if (running) {
+            again = true;
+            return;
+        }
+        running = true;
+        try {
+            do {
+                again = false;
+                const written = await syncAuroraHomeHiddenOnce(deps);
+                if (stopped) return;
+                if (typeof written === 'number' && written > 0) {
+                    own = true;
+                    try {
+                        win.dispatchEvent(new Event(AURORA_HOME_HIDDEN_EVENT));
+                    } finally {
+                        own = false;
+                    }
+                }
+            } while (again);
+        } catch (error) {
+            // Server away: the next tick tries again; no route: never again.
+            if (error instanceof AuroraHomeHiddenRouteMissing) stop();
+        } finally {
+            running = false;
+        }
+    };
+    const onVisibility = () => void run();
+    const onChanged = () => {
+        if (!own) void run();
+    };
+    const timer = win.setInterval(() => void run(), AURORA_HOME_HIDDEN_SYNC_MS);
+    win.document.addEventListener('visibilitychange', onVisibility);
+    win.addEventListener(AURORA_HOME_HIDDEN_EVENT, onChanged);
+    void run();
+    function stop(): void {
+        stopped = true;
+        win.clearInterval(timer);
+        win.document.removeEventListener('visibilitychange', onVisibility);
+        win.removeEventListener(AURORA_HOME_HIDDEN_EVENT, onChanged);
+    }
+    return stop;
 }

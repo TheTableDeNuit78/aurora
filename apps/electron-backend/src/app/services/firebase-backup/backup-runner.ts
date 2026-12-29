@@ -277,7 +277,7 @@ export class FirebaseBackupRunner {
         if (this.stopped) return;
         if (error === null) {
             this.retry.succeeded();
-            this.verify(read.places, skipped.concat(read.checked ?? []));
+            this.verify(read.places, skipped);
             this.rereads.tookAll(read.accounts);
             // One status only: « ready » (startSchedule), never a 2nd « restoring ».
             this.lastSuccessAt = this.lastReadBackAt = this.now();
@@ -324,7 +324,6 @@ export class FirebaseBackupRunner {
      * (3R-FIREBASE-ECOUTE-SANS-DOUBLE).
      */
     private readBack(skipped: readonly string[]): Promise<BackupReadBack> {
-        const readBackHeard = this.deps.readBackHeard;
         return this.listening.readBack({
             client: this.client,
             key: this.key,
@@ -336,14 +335,6 @@ export class FirebaseBackupRunner {
             // 3R-FIREBASE-HORLOGE: a measure under way ends first.
             beforeApply: () => this.clock.settled(),
             apply: (items) => this.deps.apply(items, this.clock.offsetMs),
-            heardApart:
-                readBackHeard &&
-                (async (json, ties) => {
-                    const offsetMs = this.clock.offsetMs;
-                    const reply = await readBackHeard(json, ties, offsetMs);
-                    this.logMarked(reply.marked);
-                    return reply.result;
-                }),
             stopped: () => this.stopped,
             log: (message, error) => this.log(message, error),
         });
@@ -360,15 +351,12 @@ export class FirebaseBackupRunner {
         const verify = this.deps.verify;
         if (places === null || verify === undefined) return;
         try {
-            this.logMarked(verify(places, skipped));
+            const added = verify(places, skipped);
+            if (added > 0)
+                this.log(`${added} item(s) missing or different in Firebase`);
         } catch (error) {
             this.log('the check against Firebase failed on this PC', error);
         }
-    }
-
-    private logMarked(added: number): void {
-        if (added > 0)
-            this.log(`${added} item(s) missing or different in Firebase`);
     }
 
     private startSchedule(): void {
@@ -414,7 +402,7 @@ export class FirebaseBackupRunner {
                 clockOffsetMs: this.clock.offsetMs,
                 readMarks: this.deps.readMarks,
                 readItem: this.deps.readItem,
-                clearMarks: this.deps.clearMarks,
+                clearMark: this.deps.clearMark,
                 // 3R-FIREBASE-ENVOI-SANS-ECRASER: never over a newer change.
                 heard: this.listening,
                 onLocalError: (failure) =>

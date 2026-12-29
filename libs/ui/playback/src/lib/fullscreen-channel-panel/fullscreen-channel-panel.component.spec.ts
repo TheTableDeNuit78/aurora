@@ -301,11 +301,6 @@ describe('FullscreenChannelPanelComponent', () => {
         expect(panel()?.getAttribute('aria-hidden')).toBe('true');
         expect(panel()?.hasAttribute('inert')).toBe(true);
         expect(query('host-list')).toBeNull();
-
-        // At rest too: a live list is built when it opens.
-        jest.advanceTimersByTime(1000);
-        fixture.detectChanges();
-        expect(query('host-list')).toBeNull();
     });
 
     it('reveals the edge hint while the mouse moves over the stage and hides it once idle', () => {
@@ -671,31 +666,6 @@ describe('FullscreenChannelPanelComponent', () => {
         expect(isOpen()).toBe(true);
     });
 
-    it('in the phone app, closes on Android’s Back, the full screen kept', () => {
-        const page = globalThis as { AuroraPhone?: unknown };
-        page.AuroraPhone = { tell: jest.fn() };
-        /** True: the page took it; `phone.js` leaves the full screen otherwise. */
-        const back = () => {
-            const free = window.dispatchEvent(
-                new CustomEvent('aurora:app', {
-                    cancelable: true,
-                    detail: { order: 'takeBack', args: [] },
-                })
-            );
-            fixture.detectChanges();
-            return !free;
-        };
-        setFullscreen(stage);
-        expect(back()).toBe(false);
-
-        openByHover();
-        expect(isOpen()).toBe(true);
-        expect(back()).toBe(true);
-        expect(isOpen()).toBe(false);
-        expect(back()).toBe(false);
-        delete page.AuroraPhone;
-    });
-
     it('stays closed after Escape until the resting mouse actually moves', () => {
         setFullscreen(stage);
         openByHover();
@@ -884,23 +854,6 @@ describe('FullscreenChannelPanelComponent', () => {
             jest.advanceTimersByTime(0);
 
             expect(document.activeElement).toBe(q('fullscreen-channel-panel'));
-        });
-
-        it('5-EPISODES-PLEIN-ECRAN-BATIS-AU-REPOS-F4: builds the list at rest, out of sight, before its first opening', () => {
-            expect(q('host-body')).toBeNull();
-            jest.advanceTimersByTime(100);
-            noSearch.detectChanges();
-            expect(q('host-body')?.textContent?.trim()).toBe('closed');
-            const panel = q('fullscreen-channel-panel');
-            expect(panel?.getAttribute('aria-hidden')).toBe('true');
-            expect(panel?.hasAttribute('inert')).toBe(true);
-
-            fullscreenElement = null;
-            document.dispatchEvent(new Event('fullscreenchange'));
-            noSearch.detectChanges();
-            jest.advanceTimersByTime(100);
-            noSearch.detectChanges();
-            expect(q('host-body')).toBeNull();
         });
 
         it('tells the host template whether the panel is open', () => {

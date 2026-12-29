@@ -182,7 +182,6 @@ export class ActivityLocalOnlyPositions {
             episodeNumber: position.episodeNumber,
             positionSeconds: position.positionSeconds,
             durationSeconds: position.durationSeconds,
-            audioCodec: position.audioCodec,
             watched: position.watched,
             activityIdentity: position.activityIdentity,
             playlistId: sourceId,

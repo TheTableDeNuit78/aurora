@@ -148,7 +148,7 @@ describe('detail action row shapes', () => {
 
         it('turns the star’s hover on at once: the old `.favBtn` fades its opacity only', () => {
             expect(block(icon, '.icon-btn {')).toMatch(
-                /transition:\s*opacity 130ms ease -16ms;/
+                /transition:\s*opacity 130ms ease;/
             );
         });
     });

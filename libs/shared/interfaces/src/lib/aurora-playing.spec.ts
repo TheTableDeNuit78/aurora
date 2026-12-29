@@ -1,15 +1,5 @@
 import {
-    AURORA_OTHERS_SEEN_MAX,
-    AURORA_OTHERS_SEEN_MS,
-    hearOthersSeen,
-    latestOthersSeen,
-    parseAuroraOthersSeen,
-    sayOthersSeen,
-} from './aurora-others-seen';
-import {
-    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-    AURORA_ELSEWHERE_SEEN_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     AURORA_PLAYING_DEVICE_KEY,
     AURORA_PLAYING_DEVICE_PATTERN,
@@ -39,15 +29,12 @@ describe('how long and how many said stops are kept (C407 D)', () => {
         );
     });
 
-    it('the page’s four globals: named, and never the same one', () => {
-        const names = [
-            AURORA_ELSEWHERE_STOPPED_GLOBAL,
-            AURORA_ELSEWHERE_PLAYING_GLOBAL,
-            AURORA_ELSEWHERE_LOST_GLOBAL,
-            AURORA_ELSEWHERE_SEEN_GLOBAL,
-        ];
-        for (const name of names) expect(name).toMatch(/^__aurora\w+$/);
-        expect(new Set(names).size).toBe(4);
+    it('the page’s two globals: named, and never the same one', () => {
+        expect(AURORA_ELSEWHERE_STOPPED_GLOBAL).toMatch(/^__aurora\w+$/);
+        expect(AURORA_ELSEWHERE_PLAYING_GLOBAL).toMatch(/^__aurora\w+$/);
+        expect(AURORA_ELSEWHERE_STOPPED_GLOBAL).not.toBe(
+            AURORA_ELSEWHERE_PLAYING_GLOBAL
+        );
     });
 });
 
@@ -173,71 +160,5 @@ describe('the said stops, read safely (C407 D)', () => {
         const read = parseAuroraPlayingStopped(many);
         expect(read).toHaveLength(AURORA_PLAYING_MAX_STOPPED);
         expect(read[0].agoMs).toBe(0);
-    });
-});
-
-describe('who was seen on an account this evening (C655 = 3)', () => {
-    const T = AURORA_OTHERS_SEEN_MS + 1_000_000;
-
-    it('one per account, its latest; another evening’s gone, at its three hours', () => {
-        expect(
-            latestOthersSeen(
-                [
-                    { username: 'u', at: T - 7 },
-                    { username: 'u', at: T - 5 },
-                    { username: 'gone', at: T - AURORA_OTHERS_SEEN_MS },
-                    { username: 'v', at: T - AURORA_OTHERS_SEEN_MS + 1 },
-                    { username: 'u', at: T - 9 },
-                ],
-                T
-            )
-        ).toEqual([
-            { username: 'v', at: T - AURORA_OTHERS_SEEN_MS + 1 },
-            { username: 'u', at: T - 5 },
-        ]);
-        // The clock went back since: just now, at the latest.
-        expect(
-            latestOthersSeen([{ username: 'u', at: T + 60_000 }], T)
-        ).toEqual([{ username: 'u', at: T }]);
-        const many = Array.from(
-            { length: AURORA_OTHERS_SEEN_MAX + 1 },
-            (_, n) => ({ username: `u${n}`, at: T - 100 + n })
-        );
-        expect(latestOthersSeen(many, T)).toEqual(many.slice(1));
-    });
-
-    it('two devices, each its own clock: how long ago is what they say', () => {
-        const said = sayOthersSeen([{ username: 'u', at: T - 5_000 }], T);
-        expect(said).toEqual([{ username: 'u', agoMs: 5_000 }]);
-        expect(hearOthersSeen(said, 90_000_000)).toEqual([
-            { username: 'u', at: 89_995_000 },
-        ]);
-    });
-
-    it('leaves out what is not one: its name, its time, the other key', () => {
-        const wrong = [
-            { username: '', at: 5, agoMs: 5 },
-            { username: 'x'.repeat(257), at: 5, agoMs: 5 },
-            { username: 7, at: 5, agoMs: 5 },
-            { username: 'u', at: -1, agoMs: -1 },
-            { username: 'u', at: '5', agoMs: Number.NaN },
-            null,
-            'u',
-        ];
-        expect(parseAuroraOthersSeen(wrong)).toEqual([]);
-        expect(hearOthersSeen(wrong, T)).toEqual([]);
-        expect(parseAuroraOthersSeen([{ username: 'u', agoMs: 5 }])).toEqual(
-            []
-        );
-        expect(hearOthersSeen([{ username: 'u', at: 5 }], T)).toEqual([]);
-        for (const value of [undefined, null, 'u', {}, 7])
-            expect(parseAuroraOthersSeen(value)).toEqual([]);
-        const many = Array(AURORA_OTHERS_SEEN_MAX + 5).fill({
-            username: 'u',
-            at: 5,
-        });
-        expect(parseAuroraOthersSeen(many)).toHaveLength(
-            AURORA_OTHERS_SEEN_MAX
-        );
     });
 });

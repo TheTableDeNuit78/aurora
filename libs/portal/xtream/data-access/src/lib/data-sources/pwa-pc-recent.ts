@@ -1,8 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import type { HttpClient } from '@angular/common/http';
 import {
     AURORA_RECENT_PATH,
     parseAuroraRecent,
-    phoneApp,
     type AuroraRecentLists,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -10,8 +9,6 @@ import {
     sourceConnection,
 } from '@iptvnator/services/source-sync/connection';
 import { firstValueFrom, timeout } from 'rxjs';
-import type { ProviderRecentOwner } from './provider-recent-home';
-import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 
 /**
  * 3R-TEL-ACCUEIL-NOUVEAUTES-F5, the phone's side: the newest films and series
@@ -59,30 +56,4 @@ export async function fetchPcRecentlyAdded(
     } catch {
         return null;
     }
-}
-
-/** What the data source lends. */
-export type PhoneRecentOwner = ProviderRecentOwner &
-    Pick<PwaXtreamDataSource, 'auroraCatalogKit'>;
-
-/**
- * The newest films and series of the phone's Home: its PC's, when this page
- * has one; else, in the phone app, those drawn from the provider's own lists
- * (3.42, `provider-recent-home`). `null`: a plain web page.
- */
-export async function phoneRecentlyAdded(
-    owner: PhoneRecentOwner,
-    french: boolean
-): Promise<AuroraRecentLists | null> {
-    const url = pcRecentUrl();
-    if (url) {
-        const http = owner.injector.get(HttpClient, null);
-        return http ? fetchPcRecentlyAdded(http, french, url) : null;
-    }
-    if (!phoneApp()) return null;
-    const [home, { store }] = await Promise.all([
-        import('./provider-recent-home'),
-        owner.auroraCatalogKit(),
-    ]);
-    return home.providerRecentlyAdded(owner, store, french);
 }

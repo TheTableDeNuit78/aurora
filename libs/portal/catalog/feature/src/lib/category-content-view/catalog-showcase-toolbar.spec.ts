@@ -89,16 +89,6 @@ describe('createCatalogShowcaseToolbar', () => {
             key: 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS',
             params: { count: '1' },
         });
-
-        // A platform's list still growing (idea 65).
-        subtitle.set({
-            key: 'WORKSPACE.CONTEXT.ITEM_COUNT_MORE',
-            params: { count: 1200 },
-        });
-        expect(toolbar.count()).toEqual({
-            key: 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS_MORE',
-            params: { count: '1,200' },
-        });
     });
 
     it('builds without the translations until the count is read, and counts plain where Intl refuses the language', () => {

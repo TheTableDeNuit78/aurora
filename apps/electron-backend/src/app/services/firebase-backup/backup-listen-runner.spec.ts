@@ -771,9 +771,8 @@ describe('BackupListening: the holes Stryker showed (3R-STRYKER-ECOUTE-ANCIENS)'
 
     it('guardedClient: once stopped, read and update are refused « offline » and nothing leaves', async () => {
         const read = jest.fn();
-        const readBytes = jest.fn();
         const update = jest.fn();
-        const inner: BackupClient = { read, readBytes, update };
+        const inner: BackupClient = { read, update };
         let stopped = false;
         const guarded = guardedClient(inner, () => stopped);
         stopped = true;
@@ -782,13 +781,9 @@ describe('BackupListening: the holes Stryker showed (3R-STRYKER-ECOUTE-ANCIENS)'
             code: 'offline',
         });
         await expect(
-            guarded.readBytes?.(SESSION, ['users'])
-        ).rejects.toMatchObject({ code: 'offline' });
-        await expect(
             guarded.update(SESSION, ['users', 'u1'], {})
         ).rejects.toMatchObject({ code: 'offline' });
         expect(read).not.toHaveBeenCalled();
-        expect(readBytes).not.toHaveBeenCalled();
         expect(update).not.toHaveBeenCalled();
     });
 });

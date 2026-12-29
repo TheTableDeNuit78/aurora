@@ -1,6 +1,5 @@
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
@@ -254,16 +253,6 @@ describe('AllChannelsViewComponent', () => {
         expect(
             component.filteredChannels().map((channel) => channel.name)
         ).toEqual(['Zulu Vision', 'Middle News', 'Alpha Signal']);
-
-        // 5-M3U-CHAQUE-LETTRE-F8: the list follows each letter, so a letter
-        // filters the sorted channels and never sorts them again.
-        fixture.componentRef.setInput('searchTerm', 'si');
-        const sort = jest.spyOn(Array.prototype, 'sort');
-        const found = component.filteredChannels();
-        const sorts = sort.mock.calls.length;
-        sort.mockRestore();
-        expect(found).toEqual([zuluVision, alphaSignal]);
-        expect(sorts).toBe(0);
     });
 
     it('drops the title/sort/collapse header but keeps the persisted sort without it', () => {
@@ -341,10 +330,8 @@ describe('AllChannelsViewComponent', () => {
                 `https://example.com/many-${index}.m3u8`
             )
         );
-        /** Each scroll: where to, and the list's height just then. */
+        /** Each scroll: the row asked for, and the list's height just then. */
         let scrolls: [number, string][];
-        /** The rows the list draws, each time they change. */
-        let drawn: { start: number; end: number }[];
 
         const open = async (activeChannelUrl?: string): Promise<void> => {
             fixture.destroy();
@@ -361,43 +348,28 @@ describe('AllChannelsViewComponent', () => {
                 fixture.componentRef.setInput(name, value);
             }
             fixture.autoDetectChanges();
-            const viewport: CdkVirtualScrollViewport =
-                fixture.debugElement.query(
-                    By.directive(CdkVirtualScrollViewport)
-                ).componentInstance;
-            viewport.renderedRangeStream.subscribe((rows) => drawn.push(rows));
             await fixture.whenStable();
             await new Promise((resolve) => setTimeout(resolve, 50));
         };
 
         beforeEach(() => {
             scrolls = [];
-            drawn = [];
-            // jsdom has no Element.scrollTo.
             jest.spyOn(
                 CdkVirtualScrollViewport.prototype,
-                'scrollToOffset'
-            ).mockImplementation(function (
-                this: CdkVirtualScrollViewport,
-                offset
-            ) {
-                const list = this.elementRef.nativeElement;
-                const spacer = list.querySelector(
+                'scrollToIndex'
+            ).mockImplementation((index) => {
+                const spacer = fixture.nativeElement.querySelector(
                     '.cdk-virtual-scroll-spacer'
                 ) as HTMLElement;
-                scrolls.push([offset, spacer.style.height]);
-                list.scrollTop = offset;
+                scrolls.push([index, spacer.style.height]);
             });
         });
 
         afterEach(() => jest.restoreAllMocks());
 
-        // The lock of the cause (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7): the
-        // list drew its top, went down, then drew these rows a frame later.
-        it('draws its rows around it at once, a few above', async () => {
+        it('shows it, a few rows above, once the list has its whole height', async () => {
             await open(many[40].url);
-            expect(scrolls).toEqual([[37 * 52, '3120px']]);
-            expect(drawn).toEqual([{ start: 35, end: 41 }]);
+            expect(scrolls).toEqual([[37, '3120px']]);
         });
 
         it.each([

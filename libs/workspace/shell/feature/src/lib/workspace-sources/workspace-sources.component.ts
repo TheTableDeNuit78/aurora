@@ -19,6 +19,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { map } from 'rxjs';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { dialogSize } from '@iptvnator/ui/components';
 import {
@@ -26,10 +27,7 @@ import {
     SourceStatusService,
     sourceStatusBucket,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    CATALOG_LIST_SEARCH,
-    injectListSearchTerm,
-} from '@iptvnator/portal/shared/util';
+import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
 import {
     PlaylistInfoComponent,
     playlistInfoDialogConfig,
@@ -69,11 +67,7 @@ import {
 import { AccountFactsService } from './account-facts.service';
 import { CatalogueCountsMemory } from './catalogue-counts-memory';
 import { keepPosterAccountActive } from './poster-account-activation';
-import {
-    isCatalogueAsked,
-    keepPcCatalogueCounted,
-} from './pc-catalogue-counts';
-import { PhonePrepareService, phonePrepares } from './phone-prepare.service';
+import { keepPcCatalogueCounted, pcCatalogueUrl } from './pc-catalogue-counts';
 import { isAccount, showsAccountPoster } from './account-poster';
 import {
     AccountCatalogue,
@@ -134,7 +128,10 @@ export class WorkspaceSourcesComponent {
     private readonly currentSort = toSignal(this.sortService.getSortOptions(), {
         requireSync: true,
     });
-    readonly searchQuery = injectListSearchTerm(this.route);
+    readonly searchQuery = toSignal(
+        this.route.queryParamMap.pipe(map((params) => params.get('q') ?? '')),
+        { initialValue: '' }
+    );
     /**
      * Accounts' own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
      * while the bar's magnifier looks through the active account, this one
@@ -244,23 +241,12 @@ export class WorkspaceSourcesComponent {
             !!this.openAccount()?.serverUrl &&
             !!this.runtime.supportsXtreamSqliteDataSource
     );
-    private readonly phonePrepare = inject(PhonePrepareService);
-    /** 4.15: in the phone app, without a PC, it asks the provider itself. */
-    readonly phonePrepares = computed(() => {
-        const open = this.openAccount();
-        return !!open && !this.canPrepareOpen() && phonePrepares(open);
-    });
-    readonly phonePreparing = computed(() => {
-        const open = this.openAccount();
-        return !!open && this.phonePrepare.isPreparing(open._id);
-    });
     /** Held by a refresh, an import or a delete: Préparer and the bin wait. */
     readonly openAccountBusy = computed(() => {
         const open = this.openAccount();
         if (!open) return false;
         const refresh = this.injector.get(PlaylistRefreshActionService);
         return (
-            this.phonePreparing() ||
             this.injector.get(SourceActivityService).isBusy(open._id) ||
             refresh.isSourceBusy(open._id) ||
             (this.canPrepareOpen() && !refresh.canRefresh(open))
@@ -275,15 +261,15 @@ export class WorkspaceSourcesComponent {
      * T19d: the open account's catalogue, counted in the app's database; its
      * last count while it counts again, « … » the first time. On the phone, an
      * Xtream account's comes from the PC's server (T-TEL-COMPTES-CATALOGUE,
-     * `pc-catalogue-counts.ts`), or from the lists the phone app keeps. Where
-     * nothing is stored to count (a plain web page, a Stalker portal, which
-     * IPTVnator reads on demand): `unknown`, « — ».
+     * `pc-catalogue-counts.ts`). Where nothing is stored to count (a plain web
+     * page, a Stalker portal, which IPTVnator reads on demand): `unknown`,
+     * « — ».
      */
     readonly openCatalogue = computed<AccountCatalogue | 'unknown' | null>(
         () => {
             const open = this.openAccount();
             if (!open) return null;
-            if (!this.canPrepareOpen() && !isCatalogueAsked(open))
+            if (!this.canPrepareOpen() && !pcCatalogueUrl(open))
                 return 'unknown';
             const counted = this.counted();
             return counted?.id === open._id
@@ -316,8 +302,7 @@ export class WorkspaceSourcesComponent {
             this.allPlaylists,
             this.injector
         );
-        // On the phone, the PC's server gives the catalogue's counts, or the
-        // app counts what it keeps.
+        // On the phone, the PC's server gives the catalogue's counts.
         keepPcCatalogueCounted(this, this.counted, this.injector);
         effect(() => this.lastCounts.keep(this.counted()));
 
@@ -374,29 +359,7 @@ export class WorkspaceSourcesComponent {
     }
 
     prepareAccount(account: PlaylistMeta): void {
-        if (this.phonePrepares()) {
-            void this.phonePrepare.prepare(account);
-            return;
-        }
         this.injector.get(PlaylistRefreshActionService).refresh(account);
-    }
-
-    /**
-     * Idea 159: the open account goes on with what he had on another one.
-     * The box comes with its click: « Comptes » opens without its code.
-     */
-    async takeOver(from: readonly PlaylistMeta[]): Promise<void> {
-        const to = this.openAccount();
-        if (!to || this.openAccountBusy()) return;
-        const { AccountTakeoverDialogComponent } =
-            await import('./account-takeover-dialog.component');
-        const dialogs = this.injector.get(MatDialog);
-        if (dialogs.getDialogById('account-takeover')) return;
-        dialogs.open(AccountTakeoverDialogComponent, {
-            ...dialogSize('lg'),
-            id: 'account-takeover',
-            data: { to, from },
-        });
     }
 
     /** IPTVnator's own « Infos du compte » dialog, as the list's Edit. */

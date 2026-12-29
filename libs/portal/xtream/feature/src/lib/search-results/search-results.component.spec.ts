@@ -86,7 +86,6 @@ class MockXtreamStore {
         this.searchResultsTerm.set(null);
     });
     searchContent = jest.fn();
-    prepareSearch = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
@@ -269,14 +268,7 @@ describe('SearchResultsComponent in-portal result window', () => {
         component.onResultsNearEnd();
         expect(component.visibleInPortalResults()).toHaveLength(130);
 
-        // The same question answered again (Back, the catalog refreshed)
-        // keeps the window: the list never shortens under the reader
-        // (DEFAUT-RECHERCHE-PLACE).
-        store.searchResults.set([...items]);
-        expect(component.visibleInPortalResults()).toHaveLength(130);
-
-        // Another question's answer resets it to the first chunk.
-        store.searchTerm.set('item');
+        // A replaced result set resets the window to the first chunk.
         store.searchResults.set(items.slice(0, 90));
         expect(component.visibleInPortalResults()).toHaveLength(60);
         expect(component.hasMoreSearchResults()).toBe(true);
@@ -327,7 +319,7 @@ describe('SearchResultsComponent in-portal result window', () => {
         expect(shown()).toEqual([]);
     });
 
-    it('leaves out what he hid by hand where « Sans ce que tu as caché » is ticked (C637, C704 A)', () => {
+    it('leaves out the films and series hidden by hand where « Sans ce que tu as caché » is ticked (C637)', () => {
         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
         const hidden = TestBed.inject(XtreamHiddenTitlesService);
         const component = TestBed.runInInjectionContext(
@@ -341,9 +333,6 @@ describe('SearchResultsComponent in-portal result window', () => {
                 ['movie', 'Amélie 2'],
                 ['series', 'Wild Cards'],
                 ['movie', 'Wild Cards'],
-                ['live', 'FR - TF1 HD'],
-                ['live', 'FR - TF1 HEVC'],
-                ['live', 'BE - TF1 HD'],
             ] as const
         ).map(([type, title], index) =>
             createSearchItem({
@@ -362,10 +351,7 @@ describe('SearchResultsComponent in-portal result window', () => {
 
             hidden.hide('vod', 'Amelie');
             hidden.hide('series', 'Wild Cards');
-            expect(shown()).toEqual([2, 3, 4, 6, 7, 8, 9]);
-            // A channel, with all its versions.
-            hidden.hide('live', 'FR - TF1 FHD');
-            expect(shown()).toEqual([2, 3, 4, 6, 9]);
+            expect(shown()).toEqual([2, 3, 4, 6]);
             // Found all the same: no « Me prévenir quand il arrive ».
             expect(component.foundSearchResults()).toBe(rows);
 
@@ -549,17 +535,13 @@ describe('SearchResultsComponent search trigger', () => {
         store.searchResults.set([createSearchItem({ title: 'System' })]);
         store.clearSearchResults.mockClear();
 
-        // Two letters still search (idea 117: « M6 »), one does not.
         store.setSearchTerm('sy');
         TestBed.flushEffects();
-        expect(store.clearSearchResults).not.toHaveBeenCalled();
-        store.setSearchTerm('s');
-        TestBed.flushEffects();
 
-        expect(searchedTerms()).toEqual(['system', 'sy']);
+        expect(searchedTerms()).toEqual(['system']);
         expect(store.clearSearchResults).toHaveBeenCalledTimes(1);
         expect(store.searchResults()).toEqual([]);
-        expect(store.searchTerm()).toBe('s');
+        expect(store.searchTerm()).toBe('sy');
     });
 });
 
@@ -602,8 +584,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
         );
         TestBed.flushEffects();
         expect(searchedTerms(store)).toEqual(['matrix']);
-        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: nothing to ready before the lists.
-        expect(store.prepareSearch).not.toHaveBeenCalled();
 
         // Nothing found yet, and nothing said of it: the page waits, never
         // « Aucun résultat » for a title about to come.
@@ -621,21 +601,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
 
         expect(searchedTerms(store)).toEqual(['matrix', 'matrix']);
         expect(component.isWaitShown()).toBe(true);
-        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
-
-        // Two letters keep the start of the page all along (idea 117): no
-        // spinner between it and itself.
-        store.isLoadingContent.set(true);
-        store.setSearchTerm('m6');
-        TestBed.flushEffects();
-        store.isSearching.set(false);
-        store.searchResultsTerm.set('m6');
-        expect(component.isWaitShown()).toBe(false);
-        store.isLoadingContent.set(false);
-        TestBed.flushEffects();
-
-        expect(searchedTerms(store).slice(2)).toEqual(['m6', 'm6']);
-        expect(component.isWaitShown()).toBe(false);
     });
 
     it('searches once when a new term and the loaded catalog arrive together', () => {
@@ -658,7 +623,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
         TestBed.flushEffects();
 
         expect(searchedTerms(store)).toEqual(['matrix']);
-        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
     });
 });
 

@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type { LaunchedElectronApp } from './electron-test-fixtures';
 import {
     electronMainPath,
@@ -21,13 +21,9 @@ type HoldGlobal = typeof globalThis & {
 
 // Serialized into the test bootstrap; all runtime dependencies are arguments.
 function installChannelHolds(
-    { app, ipcMain }: Pick<typeof import('electron'), 'app' | 'ipcMain'>,
-    channels: readonly string[],
-    appPath: string
+    { ipcMain }: Pick<typeof import('electron'), 'ipcMain'>,
+    channels: readonly string[]
 ): void {
-    // Launched from the test's folder, the app would look there for what is
-    // built beside it: the phone's server read « unavailable ».
-    app.getAppPath = () => appPath;
     const register = ipcMain.handle;
     const scope = globalThis as HoldGlobal;
     scope.__ipcChannelHolds = {};
@@ -63,7 +59,7 @@ export function launchElectronWithChannelHolds(
     writeFileSync(
         entryPoint,
         [
-            `(${installChannelHolds.toString()})(require('electron'), ${JSON.stringify(channels)}, ${JSON.stringify(dirname(electronMainPath))});`,
+            `(${installChannelHolds.toString()})(require('electron'), ${JSON.stringify(channels)});`,
             `require(${JSON.stringify(electronMainPath)});`,
         ].join('\n')
     );

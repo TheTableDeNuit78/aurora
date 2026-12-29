@@ -54,8 +54,8 @@ import type {
  *
  * Main-process activity (bridge calls, SQL statements) is sampled before
  * every keystroke, so the record can show what each key caused: the account's
- * search runs a query at each letter from the second on
- * (5-RECHERCHE-FILTRES-F3, idea 117). Contract: docs/architecture/performance-journeys.md.
+ * search runs a query at each letter from the third on
+ * (5-RECHERCHE-FILTRES-F3). Contract: docs/architecture/performance-journeys.md.
  */
 export const SEARCH_JOURNEY_MAIN_IPC_STATE_KEY =
     '__iptvnatorJourneySearchMainIpcCapture';

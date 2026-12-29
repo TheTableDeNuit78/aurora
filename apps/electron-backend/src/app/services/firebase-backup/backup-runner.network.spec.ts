@@ -70,9 +70,10 @@ describe('FirebaseBackupRunner and the network (3R-FIREBASE-HORS-LIGNE-ETAT)', (
                     .sort((a, b) => a.seq - b.seq)
                     .slice(0, limit),
             readItem: () => ({ seconds: 60, duration: 6000 }),
-            clearMarks: (sent) => {
-                for (const { key, seq } of sent)
-                    if (marks.get(key)?.seq === seq) marks.delete(key);
+            clearMark: (mark) => {
+                const here = marks.get(mark.key);
+                if (here === undefined || here.seq !== mark.seq) return false;
+                return marks.delete(mark.key);
             },
             localAccountIds: () => [ACCOUNT_ID],
             apply: () => NOTHING,

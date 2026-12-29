@@ -76,41 +76,6 @@ describe('StalkerSeriesMenuService', () => {
         expect(enqueueSeason).toHaveBeenCalledTimes(1);
     });
 
-    it('hands over the whole series (idea 141)', async () => {
-        const start = jest.fn().mockResolvedValue(undefined);
-        seasonContainer.set({
-            seasonWatchBatchRunning: signal(false),
-            downloadPresenter: {
-                presentationVisible: signal(true),
-                eligibleEpisodeCount: signal(4),
-                seasonDisabled: signal(false),
-                batchRunning: signal(false),
-                menuExtras: signal({
-                    // A portal says no bitrate: no size.
-                    downloadSize: null,
-                    series: {
-                        count: 62,
-                        size: null,
-                        disabled: false,
-                        busy: false,
-                    },
-                }),
-                series: { start },
-            },
-        } as unknown as SeasonContainerComponent);
-
-        expect(
-            service
-                .downloadSections()[0]
-                .items.map(({ id, hint }) => [id, hint])
-        ).toEqual([
-            [SERIES_MENU_ACTION.DownloadSeason, undefined],
-            [SERIES_MENU_ACTION.DownloadSeries, undefined],
-        ]);
-        await service.run(SERIES_MENU_ACTION.DownloadSeries);
-        expect(start).toHaveBeenCalledTimes(1);
-    });
-
     it('never offers the next episode to an external player, even with the manager available', () => {
         // 3R-LECTEURS-HTML5-SEUL-F5: HTML5 only.
         expect(externalRow()?.id).toBeUndefined();

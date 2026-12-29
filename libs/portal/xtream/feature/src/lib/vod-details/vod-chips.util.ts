@@ -1,4 +1,4 @@
-import { fileBytes, parseDurationSeconds } from '@iptvnator/portal/shared/util';
+import { parseDurationSeconds } from '@iptvnator/portal/shared/util';
 
 /** The fields of a movie's info that tell its length, as providers send them. */
 export interface VodLengthFields {
@@ -36,23 +36,6 @@ export function vodLengthSeconds(
         candidates.find((seconds) => seconds > 0) ??
         0
     );
-}
-
-/**
- * Idea 133: the film's file, from the bitrate and the length its provider
- * scanned. Never with TMDB's length (`episode_run_time`): another cut of the
- * film would say another size.
- */
-export function vodFileBytes(
-    info: (VodLengthFields & { readonly bitrate?: unknown }) | null | undefined
-): number | null {
-    const seconds = vodLengthSeconds({
-        duration_secs: info?.duration_secs,
-        duration: info?.duration,
-    });
-    return seconds >= SHORTEST_FILM_SECONDS
-        ? fileBytes(info?.bitrate, seconds)
-        : null;
 }
 
 const FILE_EXTENSION = /^\.?([a-z0-9]{1,6})$/i;

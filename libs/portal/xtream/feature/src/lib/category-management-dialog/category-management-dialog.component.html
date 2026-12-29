@@ -101,7 +101,7 @@
             }
 
             <div class="categories-list">
-                @for (group of drawn(); track group.tag) {
+                @for (group of groups(); track group.tag) {
                     <div class="category-tag-group">
                         @if (grouped()) {
                             <div
@@ -143,7 +143,7 @@
                                 }
                             </div>
                         }
-                        @for (category of group.rows; track category.id) {
+                        @for (category of group.items; track category.id) {
                             <div
                                 class="category-item"
                                 [attr.data-category-id]="category.xtream_id"
@@ -202,9 +202,6 @@
                             }}
                         }
                     </div>
-                }
-                @if (firstRows.room(); as room) {
-                    <div class="rows-to-come" [style.height]="room"></div>
                 }
             </div>
             @if (saveFailureKey(); as key) {

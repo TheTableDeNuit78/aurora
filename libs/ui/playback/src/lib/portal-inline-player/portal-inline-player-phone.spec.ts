@@ -122,54 +122,6 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(controls.phone).not.toBe('');
     });
 
-    // The phone app lets the page reach the camera's hole, on a side once the
-    // phone lies down; a browser asks for nothing there: the mock-up's room.
-    it('keeps ‹, the title, the corner and the dock out of the notch, turned', () => {
-        const clear = (side: string, own: string) =>
-            `max(${own}, env(safe-area-inset-${side}, 0px))`;
-        expect(
-            declarations(player.turned, '.player-shell__phone-top')
-        ).toContain(
-            `padding: ${clear('top', '16px')} ${clear('right', '20px')} 0 ${clear('left', '20px')};`
-        );
-        const corner = `${HOST} .player-controls__corner`;
-        expect(declarations(controls.turned, corner)).toBe(
-            `top: ${clear('top', '16px')}; right: ${clear('right', '20px')};`
-        );
-        // Wide, then compact: the room the PC's sheet gives each.
-        const rooms = ['32px', '14px'];
-        const bar = `${HOST} .player-controls__bar`;
-        expect(declarations(controls.turned, bar)).toBe(
-            rooms
-                .map(
-                    (own) =>
-                        `right: ${clear('right', own)}; left: ${clear('left', own)};`
-                )
-                .join(' ')
-        );
-        const pc = read(
-            resolve(LIB, 'player-controls/player-controls.component.scss')
-        );
-        const own = declarations(pc.outside, '.player-controls__bar');
-        for (const room of rooms) {
-            expect(own).toContain(`right: ${room}`);
-            expect(own).toContain(`left: ${room}`);
-        }
-        const lock = read(
-            resolve(
-                LIB,
-                'portal-inline-player/portal-inline-player-fullscreen-lock.scss'
-            )
-        );
-        expect(lock.turned).toContain(
-            `padding: ${clear('top', '16px')} ${clear('right', '20px')} 0 20px;`
-        );
-        // Upright, the app itself keeps the top: nothing is added twice.
-        for (const sheet of [player, controls, lock]) {
-            expect(sheet.upright).not.toContain('safe-area');
-        }
-    });
-
     // 3R-ENLEVER-INFOS-DU-FLUX-F4: the corner can be empty; the phone's top row
     // (‹, the title, the lock) keeps its scrim, the PC has none to keep.
     it('keeps the scrim of the top row on the phone alone (lecteur.html:88-89)', () => {
@@ -378,19 +330,6 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(shell).toContain('position: fixed');
         expect(shell).toContain('inset: 0');
         expect(shell).toContain('background: #000');
-        // Above Android's own bar; the mini has no such room to keep.
-        expect(shell).toContain(
-            'border-bottom: env(safe-area-inset-bottom, 0px) solid #000'
-        );
-        const mini = read(
-            resolve(LIB, 'portal-inline-player/portal-inline-player-mini.scss')
-        );
-        expect(
-            declarations(
-                mini.phone,
-                ':host(.portal-inline-player--mini) .player-shell--phone'
-            )
-        ).toContain('border-bottom: 0;');
         expect(
             declarations(
                 player.phone,
@@ -411,9 +350,6 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(back).toContain('width: 44px');
         expect(back).toContain('height: 44px');
         expect(back).toContain('border-radius: 50%');
-        // No blur: over a film, it would be made again at each image.
-        expect(back).toContain('background: rgba(20, 20, 28, 0.84)');
-        expect(back).not.toContain('backdrop-filter');
         const copy = declarations(
             player.phone,
             '.player-shell__phone-corner > .mat-mdc-icon-button'
@@ -486,12 +422,8 @@ describe('the fiches’ player on a phone: its sheets', () => {
             '.web-player-diagnostic__utility-button',
             '.web-player-diagnostic__details summary',
         ]) {
-            const own = declarations(panel.phone, target);
-            expect(own).toContain('min-height: 44px;');
+            expect(declarations(panel.phone, target)).toBe('min-height: 44px;');
         }
-        // The two small ones, 4 px apart, answer over 48.
-        const zone = '.web-player-diagnostic__details summary::after';
-        expect(declarations(panel.phone, zone)).toContain('inset: -2px 0;');
         // The phone's rule comes after the 520 px one it outweighs.
         const css = compile(
             resolve(
@@ -622,7 +554,7 @@ class StubWebPlayerViewComponent {
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();
-    readonly hearTime = input<unknown>(null);
+    readonly timeUpdate = output<unknown>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();

@@ -323,7 +323,7 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
         }
     });
 
-    it('a catalog the worker left alone is never said up to date: the day stays open (Hugo #3070)', async () => {
+    it('a catalog not imported in the worker still lets the day close', async () => {
         answer({
             types: [
                 { type: 'live', downloaded: true, ...unchanged },
@@ -340,14 +340,10 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
 
         const result = await service.updateAccount(account);
 
-        // No `updateDate`: « Rafraîchir » says a list was not read.
-        expect(result).toEqual({
-            status: 'done',
-            outcome: expect.anything(),
-            shrunk: [],
-            changed: false,
-        });
-        expect(db.updateXtreamPlaylistDetails).not.toHaveBeenCalled();
+        expect(result).toEqual(
+            expect.objectContaining({ changed: false, shrunk: [] })
+        );
+        expect(db.updateXtreamPlaylistDetails).toHaveBeenCalledTimes(1);
     });
 
     it('waits for a restore, an unreadable one too, and never runs twice for one account', async () => {
@@ -486,48 +482,23 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             expect(catalog.updatePlaylist).toHaveBeenCalledTimes(1);
         });
 
-        it('« Actualiser » meanwhile runs and reloads at once, even with nothing new, and only once (Hugo #3070); a wait that fails reloads all the same; nothing changed, nothing waits', async () => {
-            let over: () => void = () => undefined;
+        it('« Actualiser » meanwhile runs and reloads at once; a wait that fails reloads all the same; nothing changed, nothing waits', async () => {
             let fail: (error: Error) => void = () => undefined;
             const waitBeforeReload = () =>
-                new Promise<void>((resolve, reject) => {
-                    over = resolve;
+                new Promise<void>((_resolve, reject) => {
                     fail = reject;
                 });
-            const added: XtreamCatalogUpdateOutcome = {
+            answer({
                 types: [
                     { type: 'movie', downloaded: true, ...unchanged, added: 1 },
                 ],
-            };
-            const same: XtreamCatalogUpdateOutcome = {
-                types: [{ type: 'movie', downloaded: true, ...unchanged }],
-            };
-            answer(added);
+            });
             await service.updateAccount(account, { waitBeforeReload });
             await flush();
             expect(catalog.reloadCategories).not.toHaveBeenCalled();
 
-            // Hugo's « Actualiser » while the film plays: the database already
-            // holds the new titles, the screen does not. « Est à jour » is
-            // said over lists read again.
-            answer(same);
-            await expect(service.updateAccount(account)).resolves.toEqual(
-                expect.objectContaining({ status: 'done', changed: false })
-            );
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
-            expect(service.changed()?.playlistId).toBe('p');
-
-            // Told once: neither the end of the film nor a second click
-            // reads them again.
-            over();
-            await flush();
-            await service.updateAccount(account);
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
-
-            // Another film, and a click that finds titles changed: never
-            // « busy », and its lists read again at once, only once too.
-            answer(added);
-            await service.updateAccount(account, { waitBeforeReload });
+            // Hugo's « Actualiser » while the film plays: never « busy »,
+            // and its lists read again at once.
             answer({
                 types: [
                     {
@@ -541,22 +512,16 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             await expect(service.updateAccount(account)).resolves.toEqual(
                 expect.objectContaining({ status: 'done', changed: true })
             );
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
-            await flush();
-            over();
-            await flush();
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
+            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
 
-            answer(added);
-            await service.updateAccount(account, { waitBeforeReload });
-            await flush();
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
             fail(new Error('the wait failed'));
             await flush();
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(3);
+            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
 
             // Read in full, nothing changed: the day alone, told at once.
-            answer(same);
+            answer({
+                types: [{ type: 'movie', downloaded: true, ...unchanged }],
+            });
             const never = jest.fn(() => new Promise<void>(() => undefined));
             const quiet = await service.updateAccount(account, {
                 waitBeforeReload: never,
@@ -566,43 +531,6 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             expect(catalog.updatePlaylist).toHaveBeenLastCalledWith({
                 updateDate: (quiet as { updateDate: number }).updateDate,
             });
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(3);
-        });
-
-        it('an update stopped by an error, a first catalog perhaps written: the next one reads the lists again, even with nothing new, and only once (Hugo #3070)', async () => {
-            const refused = () =>
-                bridge.xtreamUpdateCatalog.mockRejectedValueOnce(
-                    new Error('disk full')
-                );
-            answer({
-                types: [{ type: 'movie', downloaded: true, ...unchanged }],
-            });
-            refused();
-            await expect(service.updateAccount(account)).rejects.toThrow(
-                'disk full'
-            );
-            expect(service.isUpdating('p')).toBe(false);
-            expect(catalog.reloadCategories).not.toHaveBeenCalled();
-
-            await service.updateAccount(account);
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
-            await service.updateAccount(account);
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
-
-            // The day's update after the error: once its film is over.
-            refused();
-            await expect(service.updateAccount(account)).rejects.toThrow();
-            let over: () => void = () => undefined;
-            await service.updateAccount(account, {
-                waitBeforeReload: () =>
-                    new Promise<void>((resolve) => {
-                        over = resolve;
-                    }),
-            });
-            await flush();
-            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
-            over();
-            await flush();
             expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
         });
 

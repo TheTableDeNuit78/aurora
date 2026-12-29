@@ -13,7 +13,6 @@ import {
     VideoPlayer,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import type { ListedSound } from '../html-video-player/html-video-list-sound';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import {
     readsOverNetwork,
@@ -25,7 +24,6 @@ import type {
 } from './playback-recovery-session';
 import type { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
 import type { WebPlayerApplicationToken } from './web-player-application-state';
-import type { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 import { createWebPlayerRecommendations } from './web-player-recovery-policy';
 
 export interface WebPlayerRecoveryControllerDeps {
@@ -40,21 +38,10 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly playbackApplicationToken: Signal<WebPlayerApplicationToken>;
     readonly resolvedIsLive: Signal<boolean>;
     readonly alternativeSourceCount: () => number;
-    /** A channel's other address, under « Auto ». */
-    readonly liveFormat: Pick<
-        WebPlayerLiveAutoFormat,
-        'tryFallback' | 'playTs'
-    >;
+    readonly tryAutoLiveFormat?: (issue: PlaybackDiagnostic) => boolean;
     /** The device says now it has no network. */
     readonly offline: () => boolean;
     readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
-    /**
-     * 3R-FILM-COUPE-REPART-SEUL-F1: true when a cut film is being brought
-     * back — the failure stays unsaid until that is given up.
-     */
-    readonly tryCutRestart?: (issue: PlaybackDiagnostic) => boolean;
-    /** The player took its failure back. */
-    readonly recovered?: () => void;
 }
 
 /**
@@ -172,55 +159,25 @@ export class WebPlayerRecoveryController {
                 this.deps.playbackApplicationToken()
             )
         ) {
-            this.leaveAddress();
+            applicationHandoff.invalidate();
+            recoverySession.clearPlaybackBinding();
+            this.clearDiagnostic();
             return;
         }
         if (!issue) {
             recoverySession.settle(binding);
             this.clearDiagnostic();
-            this.deps.recovered?.();
             return;
         }
-        if (this.deps.liveFormat.tryFallback(issue)) {
-            this.leaveAddress();
+        if (this.deps.tryAutoLiveFormat?.(issue)) {
+            applicationHandoff.invalidate();
+            recoverySession.clearPlaybackBinding();
+            this.clearDiagnostic();
             return;
         }
         if (!recoverySession.recordFailure(binding)) {
             return;
         }
-        // The last picture stays: the engine is let go at the restart only.
-        if (this.deps.tryCutRestart?.(issue)) return;
-        this.showFailure(issue);
-    }
-
-    /**
-     * DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: what the player of `binding`
-     * tells of a list whose sound does not play. Never a player replaced:
-     * the channel shown is not its own. False: the channel stays on its list.
-     */
-    soundUnheard(binding: PlaybackBinding): (sound: ListedSound) => boolean {
-        return (sound) => {
-            this.syncSession();
-            const token = this.deps.playbackApplicationToken();
-            if (!this.deps.applicationHandoff.owns(binding, token)) return true;
-            const leaves = this.deps.liveFormat.playTs(sound);
-            if (leaves) this.leaveAddress();
-            return leaves;
-        };
-    }
-
-    /** The channel goes to another address: its player's words are over. */
-    private leaveAddress(): void {
-        this.deps.applicationHandoff.invalidate();
-        this.deps.recoverySession.clearPlaybackBinding();
-        this.clearDiagnostic();
-    }
-
-    showFailure(issue: PlaybackDiagnostic): void {
-        // A film opened again that stays silent is given up without a word of
-        // its player: its start is over, or « Réessayer » would do nothing.
-        const binding = this.deps.recoverySession.activeBinding();
-        if (binding) this.deps.recoverySession.recordFailure(binding);
         this.failedOffline =
             readsOverNetwork(issue.sourceUrl) && this.deps.offline();
         this.diagnosticOwnerToken.set(this.diagnosticIntentToken());
@@ -228,13 +185,11 @@ export class WebPlayerRecoveryController {
         this.deps.emitPlaybackFailed(issue.code);
     }
 
-    /** False when nothing plays here that could start again. */
-    retryPlayback(): boolean {
+    retryPlayback(): void {
         if (!this.deps.recoverySession.beginRetry()) {
-            return false;
+            return;
         }
         this.deps.reloadToken.update((value) => value + 1);
-        return true;
     }
 
     syncSession(): void {

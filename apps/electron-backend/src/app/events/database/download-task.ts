@@ -1,7 +1,6 @@
 import type { ArchiveFileIdentity } from './download-catchup-output';
 import type { CatchupDownloadMetadata } from '@iptvnator/shared/interfaces';
 import type { getDatabase } from '../../database/connection';
-import type { FilmEnd } from '../../services/local-film/local-film.server';
 import type { SlowRelaunchState } from './download-slow-relaunch';
 
 export type DownloadsDatabase = Awaited<ReturnType<typeof getDatabase>>;
@@ -65,29 +64,6 @@ export interface DownloadTask {
      * then written as waiting and queued again, to resume where it was.
      */
     yieldRequested?: boolean;
-    /** His film has the account's place: nothing is open (`download-place.ts`). */
-    waitsForPlace?: boolean;
-    /**
-     * The account's place is this download's, since the film came and until
-     * somebody has it: lost, it is noted then (`download-place.ts`).
-     */
-    hasPlace?: boolean;
-    /** Idea 131: the player waits for the film from this byte on (`download-film-end.ts`). */
-    endAsked?: number;
-    /** Its last bytes, fetched ahead; void once `transferRestarts` moved on. */
-    filmEnd?: FilmEnd & { readonly restarts: number };
-    /** Closes the running answer, for that end to be asked. */
-    reopen?: () => void;
-}
-
-/** The database wrote no row: it is gone, or no longer in the state asked. */
-export function hasNoChanges(result: unknown): boolean {
-    return (
-        typeof result === 'object' &&
-        result !== null &&
-        'changes' in result &&
-        (result as { changes: number }).changes === 0
-    );
 }
 
 export function requestDownloadCancellation(task: DownloadTask): boolean {
@@ -109,8 +85,7 @@ export function requestDownloadPause(task: DownloadTask): boolean {
 /**
  * 4-22 (C553 A, question 2): a running download steps aside only when its
  * server can resume it — never an archive (it starts over), never one
- * already stopping or committing. One that waits for the account's place has
- * nothing open to lose.
+ * already stopping or committing.
  */
 export function canDownloadYield(task: DownloadTask): boolean {
     return (
@@ -118,7 +93,7 @@ export function canDownloadYield(task: DownloadTask): boolean {
         !task.catchupCommitStarted &&
         !task.cancelRequested &&
         !task.pauseRequested &&
-        (task.rangeResumable === true || task.waitsForPlace === true)
+        task.rangeResumable === true
     );
 }
 
