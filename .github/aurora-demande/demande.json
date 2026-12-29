@@ -1,5 +1,5 @@
 {
- "source": "d3063404e1301c17bb0b6692c088ffa517dda108",
+ "source": "a60072f14d5e3e8fb2fd25932d3b988b938d4c01",
  "lots": [
   "commit",
   "petits.json",
@@ -9,57 +9,63 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "gestes-planche.png"
    ]
   }
  ],
