@@ -286,10 +286,10 @@ test('no account leaves by a backup, and Android asks before erasing', () => {
     );
 });
 
-test('made for Android 17, one chip, without the code nothing calls', () => {
+test('built with the tools of Android 17, made for 16, one chip, without the code nothing calls', () => {
     const gradle = read(`${ANDROID}app/build.gradle`);
     assert.match(gradle, /^\s*compileSdk 37\s*$/m);
-    assert.match(gradle, /^\s*targetSdk 37\s*$/m);
+    assert.match(gradle, /^\s*targetSdk 36\s*$/m);
     assert.match(gradle, /^\s*minSdk 34\s*$/m);
     assert.match(gradle, /^\s*abiFilters 'arm64-v8a'\s*$/m);
     assert.match(gradle, /^\s*minifyEnabled true\s*$/m);

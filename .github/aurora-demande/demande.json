@@ -1,173 +1,71 @@
 {
- "source": "999c062bd899287a161678ac518643d3e4c8c83f",
+ "source": "7a0e85b2fa98c17d6bb128e52024369d11ad3b23",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "d31c0e8e3ecbbb6d9c4aba209758b97f47a99e19",
+ "base": "fff7205b647968eb4f4e639e7572e75f1aaac610",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-defile-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 7,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 8,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 9,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 10,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 11,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-cadre-normal-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 12,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 13,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 14,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 15,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 16,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 17,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 18,
-   "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   }
  ],
