@@ -1298,14 +1298,24 @@ describe('WorkspaceSourcesComponent', () => {
                     };
                     const lists = { whole: true, movies: 0, series: 0 };
                     expect(await press(lists)).toEqual(['UPDATING', 'UPDATED']);
-                    for (const missing of [
-                        { ...lists, whole: false, movies: 3 },
-                        null,
-                    ])
+                    // « Gardé tel quel » only when no list came (#3070).
+                    const none = { ...lists, whole: false };
+                    for (const [missing, words] of [
+                        [
+                            { ...none, partly: true, movies: 3 },
+                            'NOT_READ_PARTLY',
+                        ],
+                        [none, 'NOT_READ'],
+                        [null, 'NOT_READ'],
+                    ] as const)
                         expect(await press(missing)).toEqual([
                             'UPDATING',
-                            'NOT_READ',
+                            words,
                         ]);
+                    // Much shorter than his: the words of the PC.
+                    expect(
+                        await press({ ...lists, whole: false, shorter: true })
+                    ).toEqual(['UPDATING', 'SHRUNK']);
                     expect(await press({ ...lists, series: 1 })).toEqual([
                         'UPDATING',
                         'UPDATED_NEW',

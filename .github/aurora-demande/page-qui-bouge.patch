@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+index 648512e..afaf9de 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+@@ -135,7 +135,7 @@ export class PlayerTimelineComponent {
+             const row = inject(ChangeDetectorRef);
+             // Runs before the row's own turn: shown again, it is written in
+             // the same pass, never a picture late.
+-            effect(() => (this.unseen() ? row.detach() : row.reattach()));
++            void row;
+         }
+         effect((onCleanup) => {
+             const bar = this.bar()?.nativeElement;

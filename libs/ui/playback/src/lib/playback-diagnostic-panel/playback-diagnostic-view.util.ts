@@ -3,6 +3,7 @@ import {
     PlaybackDiagnosticCode,
     getLikelyBrowserUnsupportedCodecLabels,
 } from '@iptvnator/playback/util';
+import type { StreamRefusal } from '@iptvnator/services';
 import {
     getDiagnosticSummaryKey,
     isServerBusyDiagnostic,
@@ -57,6 +58,17 @@ export const PROVIDER_SILENT = 'PLAYBACK_DIAGNOSTICS.PROVIDER_SILENT';
  * cause, said, never the file's container.
  */
 export const PROVIDER_UNREACHABLE = 'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE';
+
+/**
+ * The mobile app, 4.29: the provider refused this title, and its account says
+ * why.
+ */
+export const REFUSAL: Readonly<Record<StreamRefusal, string>> = {
+    expired: 'PLAYBACK_DIAGNOSTICS.REFUSAL.EXPIRED',
+    closed: 'PLAYBACK_DIAGNOSTICS.REFUSAL.CLOSED',
+    full: 'PLAYBACK_DIAGNOSTICS.REFUSAL.FULL',
+    network: 'PLAYBACK_DIAGNOSTICS.REFUSAL.NETWORK',
+};
 
 /** Idea 137: the phone plays a download of its PC, which stopped sending it. */
 export const PC_SILENT = 'PLAYBACK_DIAGNOSTICS.PC_SILENT';

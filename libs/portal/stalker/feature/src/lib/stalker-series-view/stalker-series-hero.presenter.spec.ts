@@ -16,7 +16,7 @@ describe('StalkerSeriesHeroPresenter', () => {
     // TMDB trailer behind a Stalker series hero; the Trailer button keeps it.
     it('plays the series trailer behind the hero only while its setting is on', () => {
         const backdrop = signal<boolean | undefined>(undefined);
-        const dialog = { open: jest.fn(), prepare: jest.fn() };
+        const dialog = { show: jest.fn(), prepare: jest.fn() };
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -36,12 +36,19 @@ describe('StalkerSeriesHeroPresenter', () => {
             ],
         });
         const presenter = TestBed.inject(StalkerSeriesHeroPresenter);
+        const kaamelott = (tmdb_trailer: string) =>
+            ({
+                info: {
+                    name: 'Kaamelott',
+                    releasedate: '2005-01-03',
+                    tmdb_trailer,
+                },
+            }) as unknown as StalkerSelectedVodItem;
+        const displayItem = signal(kaamelott('dQw4w9WgXcQ'));
         presenter.bind({
-            displayItem: signal({
-                info: { name: 'Kaamelott', tmdb_trailer: 'dQw4w9WgXcQ' },
-            } as unknown as StalkerSelectedVodItem),
+            displayItem,
             quickStart: signal(null),
-            yearLabel: () => null,
+            yearLabel: () => '2005',
             episodesBySeason: signal({}),
             unloadedSeasonKeys: signal([]),
             similarInPortals: signal([]),
@@ -63,11 +70,18 @@ describe('StalkerSeriesHeroPresenter', () => {
         expect(presenter.trailerEmbedUrl()).toBe(trailer);
 
         // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the trailer made
-        // ready is the one the button opens.
+        // ready is the one the button opens. 3.57: the button works with a
+        // trailer, and without one.
         presenter.prepareTrailer();
         presenter.openTrailer();
-        const asked = [[{ embedUrl: trailer, title: 'Kaamelott' }]];
-        expect(dialog.prepare.mock.calls).toEqual(asked);
-        expect(dialog.open.mock.calls).toEqual(asked);
+        const said = { title: 'Kaamelott', year: '2005' };
+        const asked = [{ embedUrl: trailer, ...said }];
+        expect(dialog.prepare.mock.calls).toEqual([asked]);
+        displayItem.set(kaamelott(''));
+        presenter.openTrailer();
+        expect(dialog.show.mock.calls).toEqual([
+            asked,
+            [{ embedUrl: null, ...said }],
+        ]);
     });
 });

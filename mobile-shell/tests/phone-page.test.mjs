@@ -62,13 +62,14 @@ function open(body, { inApp = true, copied = [] } = {}) {
     window.eval(SCRIPT);
     // First of all: what the page before it had said to Android is void (PhoneScreen, PhoneBack).
     if (inApp) {
-        assert.deepEqual(told.splice(0, 6), [
+        assert.deepEqual(told.splice(0, 7), [
             ['player', false],
             ['lock', false],
             ['takesBack', false],
             ['keepEdges'],
             ['media', null],
             ['video', null],
+            ['engine', 'reset'],
         ]);
     }
     return {
@@ -355,11 +356,128 @@ test('the buttons outside the app are the player’s own', async () => {
         [60]
     );
 
-    // The headphones went.
+    // The headphones went, or the phone rings.
     page.app('pause');
     assert.ok(video.paused);
+    // The call over, the browser goes on by itself: the page asked for nothing.
+    const browserPlays = () =>
+        page.window.HTMLMediaElement.prototype.play.call(video);
+    browserPlays();
+    browserPlays();
+    assert.ok(video.paused, 'a call over starts nothing');
     page.app('media', 'play', 0);
     assert.deepEqual(pressed, [['play', 0]]);
+    video.play();
+    assert.ok(!video.paused, 'the page asks, it plays');
+    video.pause();
+    browserPlays();
+    assert.ok(!video.paused, 'and it is held no more');
+
+    // Another film in the same element starts by itself (`autoplay`).
+    page.app('pause');
+    video.dispatchEvent(new page.window.Event('emptied'));
+    browserPlays();
+    assert.ok(!video.paused, 'another film is not held');
+});
+
+test('an alarm, or another app that takes the sound: what the browser paused waits for « play »', () => {
+    const page = open('<video></video>');
+    const video = page.find('video');
+    const say = (type) => video.dispatchEvent(new page.window.Event(type));
+    const heard = [];
+    page.window.addEventListener('aurora:app', ({ detail }) =>
+        heard.push(detail.order)
+    );
+    /** The browser goes through neither `play` nor `pause`. */
+    const byItself = (playing) => {
+        video.playing = playing;
+        say(playing ? 'play' : 'pause');
+    };
+
+    // The page's own pause holds nothing.
+    video.play();
+    video.pause();
+    byItself(true);
+    assert.ok(!video.paused);
+    assert.deepEqual(heard, []);
+
+    // As for a call, and the page is told so: a channel gives its place back (4.24).
+    byItself(false);
+    assert.deepEqual(heard, ['pause']);
+    byItself(true);
+    assert.ok(video.paused, 'the alarm over starts nothing');
+    video.play();
+    assert.ok(!video.paused, 'his « Lecture » does');
+
+    // At its end, a film is paused by the browser too.
+    Object.defineProperty(video, 'ended', { configurable: true, value: true });
+    byItself(false);
+    delete video.ended;
+    assert.deepEqual(heard, ['pause']);
+
+    // Two pauses asked for in a row, heard of later; then the browser's own.
+    video.playing = true;
+    const late = [];
+    video.dispatchEvent = (event) => late.push(event);
+    video.pause();
+    video.playing = true;
+    video.pause();
+    delete video.dispatchEvent;
+    for (const event of late) video.dispatchEvent(event);
+    assert.deepEqual(heard, ['pause']);
+    video.playing = true;
+    byItself(false);
+    assert.deepEqual(heard, ['pause', 'pause']);
+    video.play();
+
+    // One asked for, never heard of: another film took its place.
+    video.dispatchEvent = () => true;
+    video.pause();
+    delete video.dispatchEvent;
+    say('emptied');
+    video.play();
+    byItself(false);
+    assert.equal(heard.length, 3);
+    video.play();
+
+    // A film of Android's says its own pauses: it sees to them itself.
+    video.pause = () => byItself(false);
+    video.pause();
+    assert.equal(heard.length, 3);
+});
+
+test('a film of Android’s has a `play` of its own: held like any other, then given back', () => {
+    const page = open('<video></video>');
+    const video = page.find('video');
+    const natural = page.window.HTMLMediaElement.prototype.play;
+    let asked = 0;
+    const face = () => {
+        asked++;
+        return natural.call(video);
+    };
+    const wear = (value) =>
+        Object.defineProperty(video, 'play', { configurable: true, value });
+    wear(face);
+    video.play();
+    assert.ok(!video.paused, 'its own `play` does not say it is held');
+
+    page.app('pause');
+    page.app('pause');
+    natural.call(video);
+    assert.ok(video.paused, 'a call over starts nothing');
+    video.play();
+    assert.deepEqual([video.paused, asked], [false, 2]);
+    assert.equal(video.play, face);
+
+    // The film goes, and another wears its own: what was held is forgotten.
+    page.app('pause');
+    delete video.play;
+    const next = () => natural.call(video);
+    wear(next);
+    video.dispatchEvent(new page.window.Event('emptied'));
+    assert.equal(video.play, next, 'the film before it has its place');
+    video.play();
+    assert.ok(!video.paused);
 });
 
 test('the small window grows out of the picture, without its black bars', async () => {
@@ -385,6 +503,8 @@ test('the small window grows out of the picture, without its black bars', async 
     assert.deepEqual(await page.heard('video'), [], 'it did not move');
     const moves = [
         page.resized,
+        // A film of Android's, its small player moved (phone-video-window.ts).
+        () => page.window.dispatchEvent(new page.window.Event('aurora:place')),
         () => page.window.dispatchEvent(new page.window.Event('resize')),
         () =>
             page.find('main').dispatchEvent(new page.window.Event('scrollend')),
@@ -414,6 +534,69 @@ test('the small window grows out of the picture, without its black bars', async 
     );
 });
 
+test('filled, enlarged or stretched: Android hears where the picture is seen, and where all of it goes', async () => {
+    const page = open('<main><video></video></main>');
+    const video = page.find('video');
+    hold(page);
+    video.play();
+    draw(video, [1920, 800], [10, 50, 400, 240]);
+    /** What is said once the page has drawn another format. */
+    const drawn = async (format, cut = '', sides = '') => {
+        video.style.setProperty('--picture-cut', cut);
+        video.style.setProperty('--picture-sides', sides);
+        video.setAttribute('data-picture-format', format);
+        await delay(0);
+        const [said] = await page.heard('video');
+        return [[said.x, said.y, said.w, said.h], said.whole];
+    };
+    const full = [10, 50, 400, 240];
+    assert.deepEqual(await drawn('cover'), [
+        full,
+        { x: -78, y: 50, w: 576, h: 240 },
+    ]);
+    assert.deepEqual(await drawn('zoom', '12.5%'), [
+        full,
+        { x: -174, y: 10, w: 768, h: 320 },
+    ]);
+    assert.deepEqual(await drawn('zoom', '', '20%'), [
+        full,
+        { x: -123, y: 31, w: 667, h: 278 },
+    ]);
+    assert.deepEqual(await drawn('fill'), [full, undefined]);
+    assert.deepEqual(await drawn('no'), [[10, 87, 400, 167], undefined]);
+});
+
+test('a photo of a film, or of a place of the page: each answer goes to who asked for it', async () => {
+    const page = open('<main></main>');
+    const { photograph } = page.window.AuroraPhone;
+    const place = { left: 0, top: 0.25, right: 1, bottom: 0.75 };
+    const [film, shown, none] = [photograph(), photograph(place), photograph()];
+    assert.deepEqual(
+        page.told.filter(([order]) => order === 'photo'),
+        [
+            ['photo', 1, null],
+            ['photo', 2, place],
+            ['photo', 3, null],
+        ]
+    );
+    const photo = (width, ...dots) => ({
+        width,
+        height: dots.length / width,
+        light: Buffer.from(dots).toString('base64'),
+    });
+    page.app('photo', 3, null);
+    page.app('photo', 2, photo(1, 40));
+    page.app('photo', 1, photo(3, 0, 255, 40, 7, 200, 16));
+    // Nobody waits for it any more.
+    page.app('photo', 1, null);
+    assert.equal(await none, null);
+    assert.deepEqual([...(await shown).data], [40, 40, 40, 40]);
+    const { data, width, height } = await film;
+    assert.deepEqual([width, height, data.length], [3, 2, 24]);
+    const first = [...data].filter((_, at) => at % 4 === 0);
+    assert.deepEqual(first, [0, 255, 40, 7, 200, 16]);
+});
+
 test('in the small window, the video alone, over everything', async () => {
     const page = open('<video id="a"></video><video id="b"></video>');
     const [first, second] = [page.find('#a'), page.find('#b')];
@@ -429,7 +612,11 @@ test('in the small window, the video alone, over everything', async () => {
     first.play();
     await page.heard('video');
 
+    // The page's code asks Android for a film only where this is said.
+    assert.equal(page.window.AuroraPhone.player, true);
+    assert.equal(page.window.AuroraPhone.small, false);
     page.app('smallWindow', true);
+    assert.equal(page.window.AuroraPhone.small, true);
     assert.ok(first.over);
     assert.equal(alone(first), 'contain');
     first.getBoundingClientRect = () => ({
@@ -447,7 +634,15 @@ test('in the small window, the video alone, over everything', async () => {
         { width: 800, height: 800, x: 0, y: 50, w: 160, h: 90, playing: true },
     ]);
 
+    // Android's own picture fills the window: nothing of the page over it.
+    first.setAttribute('data-phone-film-glass', '');
+    first.play();
+    assert.deepEqual([alone(first), alone(second)], [null, null]);
+    second.play();
+    assert.equal(alone(second), 'contain');
+
     page.app('smallWindow', false);
+    assert.equal(page.window.AuroraPhone.small, false);
     assert.equal(alone(second), null);
     assert.deepEqual(
         (await page.heard('video')).map(({ y, h }) => [y, h]),
@@ -536,19 +731,43 @@ test('offers another player what ours cannot read, never a lost connection', () 
             })
         );
     };
-    const film = { url: 'http://provider.example/film.mkv', title: 'Film' };
+    const film = {
+        url: 'http://provider.example/film.mkv',
+        title: 'Film',
+        startTime: 754.2,
+    };
     const unreadable = [
         'unsupported-codec',
         'unsupported-container',
         'media-decode-error',
+        'browser-access-error',
     ];
     for (const code of unreadable) issue(code, film);
     issue('network-error', film);
     issue('unsupported-codec', {});
-    assert.deepEqual(
-        page.told,
-        unreadable.map(() => ['onPlaybackError', film.url, film.title])
-    );
+    // A channel, or a page older than the app: no second to go back to.
+    issue('unsupported-codec', { url: film.url });
+    assert.deepEqual(page.told, [
+        ...unreadable.map(() => [
+            'onPlaybackError',
+            film.url,
+            film.title,
+            754.2,
+        ]),
+        ['onPlaybackError', film.url, '', 0],
+    ]);
+});
+
+test('a film in Vorbis is asked to the app, every other to its provider', () => {
+    const { film } = open('').window.AuroraPhone;
+    const url = 'http://provider.example/movie/a b/c&d/1.mkv?x=1+2';
+    const asked = new URL(film(url, 'vorbis'));
+    assert.equal(asked.origin + asked.pathname, `${HOME}film`);
+    assert.equal(asked.searchParams.get('u'), url);
+    for (const sound of ['aac', 'opus', '', null, undefined])
+        assert.equal(film(url, sound), url);
+    // Kept on the phone: nothing to ask of anyone.
+    assert.equal(film('blob:kept', 'vorbis'), 'blob:kept');
 });
 
 test('the page keeps a phone’s width, and hears the app before its own code', () => {

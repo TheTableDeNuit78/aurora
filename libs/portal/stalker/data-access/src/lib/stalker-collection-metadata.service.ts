@@ -2,7 +2,7 @@ import { inject, Injectable, Injector, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistsService } from '@iptvnator/services';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
 import { favoriteSourceRetirementKey } from '@iptvnator/services/favorites-sync';
 import type {
     PlaylistMeta,
@@ -62,9 +62,9 @@ export class StalkerCollectionMetadataService {
         if (cached && cached.retryAt > Date.now()) return item;
         this.cache.set(key, { retryAt: Infinity });
         const current = captureHistoryOwner(
-            sourceConnection()?.instanceId,
+            sourceProfileId(),
             playlist._id,
-            () => sourceConnection()?.instanceId
+            sourceProfileId
         );
         // A slow portal must not block collection reads or fan out one request per card.
         this.queue = this.queue.then(async () => {
@@ -126,7 +126,7 @@ export class StalkerCollectionMetadataService {
     }
 
     private key(playlist: PlaylistMeta, item: StalkerPortalItem): string {
-        const instanceId = sourceConnection()?.instanceId;
+        const instanceId = sourceProfileId();
         return JSON.stringify([
             instanceId,
             playlist._id,

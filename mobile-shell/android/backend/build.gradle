@@ -1,5 +1,5 @@
 // Pure-Java library: the embedded IPTVnator web-backend port and the site
-// server logic. No Android dependencies, so it is unit-tested on the JVM.
+// server logic, and its database. No Android dependencies, so it is unit-tested on the JVM.
 plugins {
     id 'java-library'
 }
@@ -13,6 +13,12 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+dependencies {
+    // SQLite as Google ships it for apps: Android's own has no FTS5. The phone gets its Android build,
+    // the tests run on this computer's.
+    implementation 'androidx.sqlite:sqlite-bundled:2.7.1'
+}
+
 // Dependency-free test runner (see src/test/java/.../TestMain.java).
 tasks.register('backendTests', JavaExec) {
     group = 'verification'
@@ -22,4 +28,8 @@ tasks.register('backendTests', JavaExec) {
 }
 tasks.named('check') {
     dependsOn 'backendTests'
+}
+// Gradle's own finds none of them (they are not JUnit's), which it takes for a mistake.
+tasks.named('test') {
+    failOnNoDiscoveredTests = false
 }

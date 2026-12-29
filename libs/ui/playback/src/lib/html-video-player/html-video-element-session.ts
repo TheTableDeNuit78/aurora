@@ -47,6 +47,8 @@ export interface HtmlVideoElementSessionConfig {
     sourceAnsweredEmpty?: () => boolean;
     /** A film or an episode: Direct is never let go of (`HtmlVideoCutWatch`). */
     isFilm?: () => boolean;
+    /** A film Android plays: its connection is not one the page hears of. */
+    closedLongAgo?: () => boolean;
 }
 
 /**
@@ -292,7 +294,10 @@ export class HtmlVideoElementSession {
 
     /** Said to the view above, which asks for the place before it moves. */
     private readonly handleWanted = (event: Event): void => {
-        if (!this.readsItself() || !this.cutWatch.closedLongAgo()) return;
+        if (!this.readsItself()) return;
+        const closed =
+            this.config.closedLongAgo?.() || this.cutWatch.closedLongAgo();
+        if (!closed) return;
         const { detail } = event as CustomEvent<FilmWanted>;
         detail.closed = { ...this.cutIssue(), moment: this.moment() };
     };
