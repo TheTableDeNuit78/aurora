@@ -1473,7 +1473,7 @@
             "SHOWN": "{{shown}}/{{total}} affichées",
             "ALL": "Tout",
             "NONE": "Rien",
-            "HINT": "Coche ce que tu veux voir dans la liste de gauche.",
+            "HINT": "Coche ce que tu veux voir.",
             "OTHERS": "AUTRES",
             "SELECT_ALL": "Tout sélectionner",
             "SELECT_ALL_KEPT": "Tout sélectionner, sauf les autres langues",

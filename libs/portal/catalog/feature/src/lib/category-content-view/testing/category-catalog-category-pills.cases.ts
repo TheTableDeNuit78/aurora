@@ -35,12 +35,16 @@ export function registerCatalogCategoryPillCases({
             chosenId: signal<string | null>(chosen),
             count: computed(() => items().length),
             choose: jest.fn(),
-            openList: jest.fn(),
         };
-        const giveBack = TestBed.inject(
-            CatalogShowcaseLayoutService
-        ).lendCategories(lent);
-        return { lent, giveBack };
+        // The box, lent with them: the PC's button runs the same command.
+        const manage = { run: jest.fn(), enabled: signal(true) };
+        const layout = TestBed.inject(CatalogShowcaseLayoutService);
+        const giveBacks = [
+            layout.lendCategories(lent),
+            layout.lend('manageCategories', manage),
+        ];
+        const giveBack = () => giveBacks.forEach((back) => back());
+        return { lent, manage, giveBack };
     }
 
     it('draws no category pill nor « · Tout » without a lender (the PC)', async () => {
@@ -59,7 +63,7 @@ export function registerCatalogCategoryPillCases({
 
     it('draws the lent categories as pills between the field and the tools', async () => {
         const get = jest.spyOn(TestBed.inject(TranslateService), 'get');
-        const { lent, giveBack } = lendCategories('2');
+        const { lent, manage, giveBack } = lendCategories('2');
         const host = getFixture().nativeElement as HTMLElement;
         const pills = () => [
             ...host.querySelectorAll<HTMLButtonElement>(
@@ -126,8 +130,16 @@ export function registerCatalogCategoryPillCases({
             expect(lent.choose).toHaveBeenCalledWith('3');
             pills()[0].click();
             expect(lent.choose).toHaveBeenLastCalledWith(null);
+            // « Catégories (N) » is the box at once, never a page before it
+            // (DEFAUT-TELEPHONE-CATEGORIES-PAGE-EN-TROP-F1; Hugo, 29 Dec 2026
+            // at 16:17); off while the box would not open.
+            expect(all?.getAttribute('aria-haspopup')).toBe('dialog');
+            expect(all?.disabled).toBe(false);
             all?.click();
-            expect(lent.openList).toHaveBeenCalledTimes(1);
+            expect(manage.run).toHaveBeenCalledTimes(1);
+            manage.enabled.set(false);
+            await render();
+            expect(all?.disabled).toBe(true);
 
             // « Tout » is the chosen one while no category is.
             lent.chosenId.set(null);

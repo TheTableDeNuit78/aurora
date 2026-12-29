@@ -89,7 +89,10 @@ export interface CatalogShowcaseCategory {
  * upright (T-CATEGORIES-PASTILLES; Hugo, 7 Dec 2026 at 21:10, #2184): its
  * mock heads the tools with one row of pills — « Catégories (N) », « Tout »,
  * then each category in the column's order. Lent there only: on the PC the
- * column stands beside the grid, and the page draws no pill.
+ * column stands beside the grid, and the page draws no pill. « Catégories
+ * (N) » is the `manageCategories` command, as the PC's button: it opened the
+ * column as a page first (Hugo, 29 Dec 2026 at 16:17: « il me donne pas direct
+ * les trucs a enleve il me met une page que je m'en fou completement »).
  */
 export interface CatalogShowcaseCategories {
     /** The column's categories, in its order, without « Tout ». */
@@ -100,8 +103,6 @@ export interface CatalogShowcaseCategories {
     readonly count: Signal<number>;
     /** Shows a category's titles, as touching it in the column; `null`: all. */
     choose(id: string | null): void;
-    /** Opens the whole column. */
-    openList(): void;
 }
 
 /**

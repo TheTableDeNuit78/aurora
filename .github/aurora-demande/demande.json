@@ -1,0 +1,26 @@
+{
+ "source": "8d77c2dca6778840772ae948ee9916d45f84ba99",
+ "lots": [
+  "commit",
+  "telephone-passages.test.cjs",
+  "e2e-gestes.json"
+ ],
+ "base": "4532d2b764bc27e39fa6764315ad5323294826ec",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "tools/aurora-speed/telephone-passages.test.cjs"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}

@@ -40,7 +40,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await page.route('https://picsum.photos/**', (route) =>
         route.fulfill({ contentType: 'image/svg+xml', body: AFFICHE })
     );
@@ -108,19 +108,19 @@ async function defiler(page: Page, top: number): Promise<void> {
 }
 
 /**
- * Une catégorie de la page « Catégories », touchée : Films filtré. `rang` :
- * sa place dans la liste, ou « la plus grande » (le plus de titres, « Tout »
- * à part) — une liste de 6 titres ne laisse pas la page descendre jusqu'aux
- * filtres (essai-1129 : la vitrine encore 110 px à l'écran, la page au bout).
+ * La pastille d'une catégorie, touchée : Films filtré. `rang` : sa place dans
+ * la colonne (hors de l'écran au téléphone, elle seule dit combien de titres a
+ * chacune), ou « la plus grande » (le plus de titres, « Tout » à part) — une
+ * liste de 6 titres ne laisse pas la page descendre jusqu'aux filtres
+ * (essai-1129 : la vitrine encore 110 px à l'écran, la page au bout).
  */
 async function choisirUneCategorie(
     page: Page,
     rang: number | 'la plus grande'
 ): Promise<void> {
-    await page.getByTestId('catalog-category-pills-all-list').tap();
     const pageCategories = page.locator('app-workspace-shell-context-sidebar');
-    await expect(pageCategories).toHaveClass(/drawer-open/);
     const lignes = pageCategories.locator('.category-item');
+    await expect.poll(() => lignes.count()).toBeGreaterThan(1);
     let place = rang;
     if (place === 'la plus grande') {
         await expect(
@@ -142,10 +142,12 @@ async function choisirUneCategorie(
             1
         );
     }
-    const ligne = lignes.nth(place);
-    const nom = (await ligne.locator('.nav-item-label').innerText()).trim();
-    await ligne.tap();
-    await expect(pageCategories).not.toHaveClass(/drawer-open/);
+    const id = await lignes.nth(place).getAttribute('data-category-id');
+    const pastille = page.locator(
+        `[data-test-id="catalog-category-pill"][data-category-id="${id}"]`
+    );
+    const nom = (await pastille.innerText()).trim();
+    await pastille.tap();
     await expect(page.getByTestId('catalog-result-scope')).toHaveText(
         `· ${nom}`
     );

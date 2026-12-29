@@ -171,7 +171,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -680,10 +680,8 @@ test.describe('au téléphone tenu debout', () => {
         await expect(francais).toBeVisible();
         expect(tmdb.cherches.size).toBeLessThan(sansElle / 2);
 
+        await expect(liste).toBeEnabled({ timeout: 20_000 });
         await liste.tap();
-        const roue = page.getByTestId('context-manage-categories');
-        await expect(roue).toBeEnabled({ timeout: 20_000 });
-        await roue.tap();
         const dialogue = page.locator('app-category-management-dialog');
         const ligne = dialogue.locator(
             `.category-item[data-category-id="${cachee}"]`
@@ -730,10 +728,7 @@ test.describe('au téléphone tenu debout', () => {
             {
                 ecran: 'series',
                 compteur: page.getByTestId('catalog-result-count'),
-                ouvrir: async () => {
-                    await liste.tap();
-                    await roue.tap();
-                },
+                ouvrir: () => liste.tap(),
             },
         ]) {
             const nombre = async () =>

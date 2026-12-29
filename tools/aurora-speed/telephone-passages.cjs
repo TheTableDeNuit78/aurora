@@ -13,10 +13,8 @@ const MODES = ['normal', 'reduit'];
 const WITNESS = 'frein-compte';
 // The essay's own gestures (its test compares the two): one that dies before its first gesture writes nothing, and nothing else would say it.
 const TWO_ROUNDS = [
-    'films-categories-ouvrir',
-    'films-categories-fermer',
-    'films-categorie-choisir',
-    'films-categorie-tout',
+    'films-boite-ouvrir',
+    'films-boite-fermer',
     'films-pastille-choisir',
     'films-pastille-tout',
     'films-defiler',
