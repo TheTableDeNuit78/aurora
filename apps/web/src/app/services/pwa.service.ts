@@ -5,11 +5,7 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { catchError, firstValueFrom, Observable, throwError } from 'rxjs';
-import {
-    DataService,
-    isGatewayOutage,
-    type XtreamRequestFailure,
-} from '@iptvnator/services';
+import { DataService, isGatewayOutage } from '@iptvnator/services';
 import {
     CONNECTIVITY_GUARD_RESET,
     isHostConnectivityFastFailMessage,
@@ -415,17 +411,6 @@ export class PwaService extends DataService {
             },
             payload,
             signal
-        );
-    }
-
-    override async sayXtreamFailure(
-        failure: XtreamRequestFailure
-    ): Promise<void> {
-        const { openXtreamFailureToast } = await import('./pwa-xtream-request');
-        openXtreamFailureToast(
-            { snackBar: this.snackBar, translate: this.translateService },
-            failure,
-            failure.message
         );
     }
 

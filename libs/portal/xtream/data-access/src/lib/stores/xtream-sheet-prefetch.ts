@@ -13,7 +13,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { pickCreators } from '@iptvnator/shared/tmdb';
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
-import { injectQuietXtreamApi } from './xtream-detail-ask';
+import { XtreamApiService } from '../services/xtream-api.service';
 import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
 import { XtreamCategoryRowsAhead } from './xtream-category-rows-ahead';
 import { xtreamDetailsAnswerKey } from './xtream-details-request-guard';
@@ -90,7 +90,7 @@ type TmdbPass = (() => Promise<void>) | null;
 @Injectable({ providedIn: 'root' })
 export class XtreamSheetPrefetch {
     private readonly store = inject(XtreamStore);
-    private readonly api = injectQuietXtreamApi();
+    private readonly api = inject(XtreamApiService);
     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
     private readonly tmdb = inject(TmdbEnrichmentService);
     private readonly airing = inject(TmdbAiringService);

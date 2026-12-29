@@ -10,7 +10,6 @@ import {
     type PlaylistUrlProbe,
     SettingsStore,
     SourceActivityService,
-    type XtreamRequestFailure,
 } from '@iptvnator/services';
 import {
     AUTO_UPDATE_PLAYLISTS,
@@ -724,7 +723,12 @@ export class ElectronService extends DataService {
 
             // Only show snackbar for user-triggered Xtream requests
             if (!isSilentAction) {
-                await this.sayXtreamFailure({ message: normalizedMessage });
+                await this.openRequestFailureToast(normalizedMessage, () =>
+                    this.translateService.instant(
+                        'PORTALS.REQUEST_ERRORS.XTREAM',
+                        { message: normalizedMessage }
+                    )
+                );
             }
 
             return {
@@ -735,16 +739,6 @@ export class ElectronService extends DataService {
                 message: normalizedMessage,
             };
         }
-    }
-
-    override sayXtreamFailure({
-        message,
-    }: XtreamRequestFailure): Promise<void> {
-        return this.openRequestFailureToast(message, () =>
-            this.translateService.instant('PORTALS.REQUEST_ERRORS.XTREAM', {
-                message,
-            })
-        );
     }
 
     /**
