@@ -9,10 +9,6 @@ type EpgGuideList = Pick<HTMLElement, 'clientHeight' | 'scrollTop'>;
 /** What the viewport asks for the rows drawn, and says of its list. */
 export interface EpgGuideRowPrograms {
     ensureLoaded(channels: readonly EpgGuideChannel[]): void;
-    /** From now on, nothing is asked for: the guide is off the page. */
-    rest(): void;
-    /** The rows a closed guide waits with: nothing is asked for them. */
-    showAtRest(channels: readonly EpgGuideChannel[]): void;
     readonly knownReading: Pick<EpgGuideKnownReading, 'moved' | 'placed'>;
 }
 

@@ -22,6 +22,7 @@ import {
     foldSearchText,
     playlistDisplayLabel,
     VodSourceDescriptor,
+    VodSourceMatchKind,
 } from '@iptvnator/shared/interfaces';
 import { VodSourceCopyRowComponent } from './vod-source-copy-row.component';
 import {
@@ -74,10 +75,11 @@ export class VodSourcesMenuComponent {
      * by the in-player variant, where the title is already on screen.
      */
     readonly title = input('');
+    readonly matchKind = input<VodSourceMatchKind>('title-year');
     readonly autoFailoverEnabled = input(false);
     /**
-     * In-player variant: "timecode will be kept · 0:42:18" in the header.
-     * Already formatted by the host.
+     * In-player variant: replaces the match kind with e.g.
+     * "timecode will be kept · 0:42:18". Already formatted by the host.
      */
     readonly resumeLabel = input<string | null>(null);
     readonly showPin = input(true);
@@ -174,6 +176,12 @@ export class VodSourcesMenuComponent {
                     source.probe.status === 'idle' ||
                     source.probe.status === 'unknown'
             ).length
+    );
+
+    readonly matchKindLabelKey = computed(() =>
+        this.matchKind() === 'tmdb'
+            ? 'PORTALS.MULTI_SOURCE.MATCHED_BY_TMDB'
+            : 'PORTALS.MULTI_SOURCE.MATCHED_BY_TITLE'
     );
 
     clearFilters(): void {

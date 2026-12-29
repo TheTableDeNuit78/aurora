@@ -342,9 +342,8 @@ range 0–21 without inventing a country. Bare provider zero is ambiguous and
 omitted; explicit `0+` is retained. Official TMDB `0` remains valid. Blank,
 N/A, NR and Unrated do not mean unrestricted. Missing or failed metadata shows
 “Age: no data”; Play remains available. Tooltip and accessible text explain
-the foreign-country fallback, and never name the metadata source (Hugo,
-28 Dec 2026, #3070). This is descriptive metadata, not an age gate or a
-promise that content is suitable for children.
+the source and foreign-country fallback. This is descriptive metadata, not
+an age gate or a promise that content is suitable for children.
 
 Fresh legacy details cached under `id:<id>|v2` may lack the appended property.
 On the next lookup of that title only, the shared client refreshes that same

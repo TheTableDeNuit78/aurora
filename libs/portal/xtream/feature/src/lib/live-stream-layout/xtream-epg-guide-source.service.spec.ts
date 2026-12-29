@@ -438,15 +438,8 @@ describe('XtreamEpgGuideSourceService', () => {
         liveStreams.set([one, hidden]);
         expect(service.channels()).toEqual(rows);
         expect(sortMode).not.toHaveBeenCalled();
-        // 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: at rest, it waits with those of now;
-        // open, it has them already.
-        const times = service.held();
-        service.holdRows();
-        expect(service.channels().map(({ id }) => id)).toEqual(['101']);
         service.open();
         expect(service.channels().map(({ id }) => id)).toEqual(['101']);
-        service.holdRows();
-        expect(service.held()).toBe(times + 1);
     });
 
     it('refreshes the dock schedule for a playing stream outside the guide scope', async () => {

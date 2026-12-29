@@ -22,17 +22,6 @@ export function hasEpgKey(channel: EpgGuideChannel): boolean {
     );
 }
 
-/** `rows` in requests of `size` at most. */
-export function guideChunks(
-    rows: readonly EpgGuideChannel[],
-    size: number
-): EpgGuideChannel[][] {
-    const chunks: EpgGuideChannel[][] = [];
-    for (let start = 0; start < rows.length; start += size)
-        chunks.push(rows.slice(start, start + size));
-    return chunks;
-}
-
 /** What the guide's rows show, and when each of them is read again. */
 export class EpgGuideRows {
     private readonly programs = signal<

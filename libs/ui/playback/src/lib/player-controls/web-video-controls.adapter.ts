@@ -24,7 +24,6 @@ import {
     DEFAULT_SUBTITLE_STYLE,
     type SubtitleFrameRate,
 } from './subtitle-style';
-import { LiveChannelPace } from './live-channel-pace';
 import { followPhoneUpright } from './touch-phone';
 import {
     injectSubtitleFallback,
@@ -420,10 +419,8 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.video = video;
         this.opts = opts;
 
-        const pace = new LiveChannelPace(video, opts);
-        const onEvent = (event?: Event) => {
+        const onEvent = () => {
             if (this.video === video && this.bindingGeneration === generation) {
-                pace.follow(event);
                 this.drawPicture(video);
                 this.refresh();
             }
