@@ -70,22 +70,18 @@ const THIRD: Side = BEFORE ? 'A' : 'L';
 /** Every order once over the six machines, each then played backwards. */
 const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
 const [, MODE = 'reduit', NUMBER = '1'] =
-    /-pages-(reduit|normal|voir|acteur)-(\d)\.e2e\./.exec(basename(__filename)) ??
+    /-pages-(reduit|normal|voir)-(\d)\.e2e\./.exec(basename(__filename)) ??
     [];
 const MACHINE = Number(NUMBER);
 /** The first look: one pass of C and one of L, nothing judged ; machine 1 without animations, machine 2 with. */
 const LOOK = MODE === 'voir';
-/** « Acteur 1 » : eight passes of the app alone, its work followed around that click. */
-const ACTOR = MODE === 'acteur';
-const REDUCED = LOOK ? MACHINE === 1 : MODE === 'reduit' || ACTOR;
+const REDUCED = LOOK ? MACHINE === 1 : MODE === 'reduit';
 const ORDER = ORDERS[(MACHINE - 1) % ORDERS.length]
     .replace('L', THIRD)
     .split('') as Side[];
 /** The times of a pair follow each other: a turn, then the sides. */
 const PASSES: { side: Side; turn: number }[] = [];
-if (ACTOR)
-    for (let turn = 1; turn <= 8; turn++) PASSES.push({ side: 'C', turn });
-for (const turn of ACTOR ? [] : LOOK ? [1] : [1, 2])
+for (const turn of LOOK ? [1] : [1, 2])
     for (const side of LOOK
         ? (['C', THIRD] as Side[])
         : turn === 1
@@ -348,208 +344,6 @@ function defects(ms: number): void {
 }
 
 /**
- * In the page, before the probe. The first click on a poster asks for the
- * profile; the first one on an actor marks its time in it (`acteurClique`, 3 ms
- * of work under a name no build gives) and asks for its end.
- */
-function watchActor(): void {
-    interface Seen {
-        clic: number;
-        images: object[];
-    }
-    const own = window as unknown as {
-        __acteur?: Seen;
-        acteurPont: (what: string) => void;
-    };
-    if (own.__acteur) return;
-    const seen: Seen = { clic: 0, images: [] };
-    own.__acteur = seen;
-    new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-            const frame = entry as PerformanceEntry & {
-                renderStart: number;
-                styleAndLayoutStart: number;
-                scripts: {
-                    duration: number;
-                    forcedStyleAndLayoutDuration: number;
-                    invoker: string;
-                    sourceCharPosition: number;
-                    sourceURL: string;
-                }[];
-            };
-            seen.images.push({
-                a: frame.startTime,
-                ms: frame.duration,
-                rendu: frame.renderStart,
-                style: frame.styleAndLayoutStart,
-                faits: frame.scripts.map((script) => [
-                    Math.round(script.duration),
-                    Math.round(script.forcedStyleAndLayoutDuration),
-                    script.invoker.slice(0, 40),
-                    `${script.sourceURL.split('/').pop()}:${script.sourceCharPosition}`,
-                ]),
-            });
-        }
-    }).observe({ type: 'long-animation-frame', buffered: false });
-    let sheet = false;
-    function acteurClique(): void {
-        const from = performance.now();
-        while (performance.now() - from < 3);
-    }
-    document.addEventListener(
-        'click',
-        (event) => {
-            const target = event.target as Element;
-            if (!sheet && target.closest('app-grid-list mat-card')) {
-                sheet = true;
-                own.acteurPont('fiche');
-            } else if (sheet && !seen.clic && target.closest('.person')) {
-                seen.clic = performance.now();
-                acteurClique();
-                own.acteurPont('acteur');
-            }
-        },
-        true
-    );
-}
-
-interface ProfileNode {
-    id: number;
-    callFrame: {
-        columnNumber: number;
-        functionName: string;
-        lineNumber: number;
-        url: string;
-    };
-    children?: number[];
-}
-interface Profile {
-    nodes: ProfileNode[];
-    samples: number[];
-    startTime: number;
-    timeDeltas: number[];
-}
-interface PageSeen {
-    clic: number;
-    images: { a: number; ms: number; rendu: number; style: number; faits: unknown[] }[];
-}
-
-/** The code read in the profiles, each place once: what a line names by its number. */
-const places = new Map<string, number>();
-const codes: string[] = [];
-function codeAt(file: string, line: number, column: number): number {
-    const key = `${file}:${line}:${column}`;
-    let number = places.get(key);
-    if (number === undefined) {
-        number = places.size + 1;
-        places.set(key, number);
-        const path = join(WEB, file);
-        const text = existsSync(path)
-            ? (readFileSync(path, 'utf8').split('\n')[line] ?? '')
-            : '';
-        codes.push(
-            `CODE ${number} ${key} ${text.slice(Math.max(0, column - 24), column + 76).replace(/\s+/g, ' ')}`
-        );
-    }
-    return number;
-}
-
-/** Each stretch of work of 30 ms or more, by its time from the actor's click; a rest of 1.5 ms ends it. */
-function stretches(profile: Profile, seen: PageSeen): string[] {
-    const byId = new Map(profile.nodes.map((node) => [node.id, node]));
-    const parents = new Map<number, number>();
-    for (const node of profile.nodes)
-        for (const child of node.children ?? []) parents.set(child, node.id);
-    const nameOf = (id: number) => byId.get(id)?.callFrame.functionName ?? '';
-    const chainOf = (id: number) => {
-        const chain: number[] = [];
-        for (let at: number | undefined = id; at; at = parents.get(at))
-            chain.unshift(at);
-        return chain;
-    };
-    let clock = 0;
-    let click: number | undefined;
-    const taken = profile.samples.map((id, at) => {
-        clock += profile.timeDeltas[at] / 1000;
-        return { at: clock, id };
-    });
-    for (const [n, { at, id }] of taken.entries())
-        if (chainOf(id).some((one) => nameOf(one) === 'acteurClique')) {
-            click = taken[n - 1]?.at ?? at;
-            break;
-        }
-    if (click === undefined) return ['pas de repère du clic dans le profil'];
-    const found: { from: number; to: number; own: Map<number, number> }[] = [];
-    for (let n = 0; n + 1 < taken.length; n++) {
-        const { at, id } = taken[n];
-        if (nameOf(id) === '(idle)') continue;
-        const until = taken[n + 1].at;
-        let work = found[found.length - 1];
-        if (!work || at - work.to > 1.5) {
-            work = { from: at, own: new Map(), to: until };
-            found.push(work);
-        }
-        work.to = until;
-        work.own.set(id, (work.own.get(id) ?? 0) + until - at);
-    }
-    const said: string[] = [];
-    /** Long before the click, the sheet itself: its time, its length and its heaviest function are enough. */
-    const before: string[] = [];
-    for (const { from, own, to } of found) {
-        if (to - from < 30) continue;
-        /** What each function took, with all it called ; a function twice in a chain counts once. */
-        const total = new Map<number, number>();
-        const kinds = new Map<string, number>();
-        for (const [id, ms] of own) {
-            for (const one of chainOf(id))
-                total.set(one, (total.get(one) ?? 0) + ms);
-            const name = nameOf(id);
-            if (name.startsWith('('))
-                kinds.set(name, (kinds.get(name) ?? 0) + ms);
-        }
-        const place = (id: number) => {
-            const { callFrame } = byId.get(id) as ProfileNode;
-            const { columnNumber, functionName, lineNumber, url } = callFrame;
-            const what = functionName || '~';
-            const file = url.startsWith('file:') ? url.split('/').pop() : '';
-            return file
-                ? `${what}#${codeAt(file, lineNumber, columnNumber)}`
-                : what;
-        };
-        // From the root, the heaviest called each time, while it holds a third of the stretch.
-        const chain: string[] = [];
-        let at = profile.nodes[0].id;
-        for (;;) {
-            const next = (byId.get(at)?.children ?? [])
-                .map((id) => ({ id, ms: total.get(id) ?? 0 }))
-                .sort((a, b) => b.ms - a.ms)[0];
-            if (!next || next.ms < (to - from) / 3) break;
-            at = next.id;
-            chain.push(`${place(at)} ${Math.round(next.ms)}`);
-        }
-        const heaviest = [...own]
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 4)
-            .map(([id, ms]) => `${place(id)} ${Math.round(ms)}`);
-        if (from - click < -3_000) {
-            before.push(
-                `${Math.round(from - click)}:${Math.round(to - from)}:${heaviest[0]}`
-            );
-            continue;
-        }
-        said.push(
-            `${Math.round(from - click)} pendant ${Math.round(to - from)} | ${[...kinds].map(([name, ms]) => `${name} ${Math.round(ms)}`).join(' ')} | ${chain.slice(-9).join(' > ')} | ${heaviest.join(' ; ')}`
-        );
-    }
-    for (const image of seen.images)
-        if (image.a - seen.clic >= -3_000)
-            said.push(
-            `IMAGE ${Math.round(image.a - seen.clic)} pendant ${Math.round(image.ms)}, rendu ${Math.round(image.rendu - seen.clic)}, style ${Math.round(image.style - seen.clic)} ${JSON.stringify(image.faits)}`
-        );
-    return [...said, `AVANT ${before.join(' ')}`];
-}
-
-/**
  * A connection of its own to the app's page, that answers for TMDB alone (only
  * its two addresses stop there: `page.route` stops every request, and turns the
  * page's cache off), and puts L's defects in the page.
@@ -557,11 +351,7 @@ function stretches(profile: Profile, seen: PageSeen): string[] {
 async function joinPage(
     port: number,
     slowed: boolean
-): Promise<{
-    answered: () => number;
-    close: () => void;
-    worked: () => string[];
-}> {
+): Promise<{ answered: () => number; close: () => void }> {
     interface Target {
         type: string;
         url: string;
@@ -597,35 +387,11 @@ async function joinPage(
                 done(answer);
             });
         });
-    let worked: string[] = ['jamais commencé'];
-    const follow = (what: string) => {
-        void (async () => {
-            if (what === 'fiche') {
-                worked = ['commencé, pas fini'];
-                await ask('Profiler.start', {});
-                return;
-            }
-            // the probe takes its picture some 1.3 s after the click
-            await pause(1_200);
-            const { profile } = (await ask('Profiler.stop', {})) as {
-                profile: Profile;
-            };
-            const told = (await ask('Runtime.evaluate', {
-                expression: 'JSON.stringify(window.__acteur)',
-                returnByValue: true,
-            })) as { result: { value: string } };
-            worked = stretches(profile, JSON.parse(told.result.value));
-        })().catch((error) => (worked = [String(error).slice(0, 300)]));
-    };
     socket.addEventListener('message', ({ data }) => {
         const message = JSON.parse(String(data));
         if (message.id) {
             waiting.get(message.id)?.(message.error ?? message.result);
             waiting.delete(message.id);
-            return;
-        }
-        if (message.method === 'Runtime.bindingCalled') {
-            follow(message.params.payload);
             return;
         }
         if (message.method !== 'Fetch.requestPaused') return;
@@ -666,26 +432,6 @@ async function joinPage(
             { urlPattern: 'https://image.tmdb.org/*' },
         ],
     });
-    if (ACTOR) {
-        const source = `(${watchActor})()`;
-        await ask('Runtime.enable', {});
-        await ask('Runtime.addBinding', { name: 'acteurPont' });
-        await ask('Profiler.enable', {});
-        await ask('Profiler.setSamplingInterval', { interval: 500 });
-        await ask('Page.enable', {});
-        await ask('Page.addScriptToEvaluateOnNewDocument', { source });
-        const put = await ask('Runtime.evaluate', {
-            expression: `${source}; typeof window.__acteur + typeof window.acteurPont`,
-            returnByValue: true,
-        });
-        if (
-            (put as { result?: { value?: unknown } }).result?.value !==
-            'objectfunction'
-        )
-            throw new Error(
-                `the watch is not in the page: ${JSON.stringify(put).slice(0, 200)}`
-            );
-    }
     if (slowed) {
         const source = `(${defects})(${SLOWER_MS})`;
         await ask('Page.enable', {});
@@ -702,11 +448,7 @@ async function joinPage(
                 `the defects are not in the page: ${JSON.stringify(put).slice(0, 200)}`
             );
     }
-    return {
-        answered: () => answered,
-        close: () => socket.close(),
-        worked: () => worked,
-    };
+    return { answered: () => answered, close: () => socket.close() };
 }
 
 /** Windows may still hold a file of the app that has just closed. */
@@ -779,9 +521,6 @@ function digest(side: Side): string {
     return hash.digest('hex');
 }
 
-/** What each opening of the app was doing, in their order. */
-const works: string[][] = [];
-
 /** The app opened on the profile, TMDB answered, L's defects in its page; `play` closes it. */
 async function withApp<T>(
     port: number,
@@ -807,7 +546,6 @@ async function withApp<T>(
         joined = await joinPage(port, slowed);
         return await play();
     } finally {
-        if (ACTOR && joined) works.push(joined.worked());
         joined?.close();
         await Promise.race([exited, pause(15_000)]);
         if (app.exitCode === null && app.pid)
@@ -929,7 +667,6 @@ test(`@electron @aurora « pages », la même app deux fois et ${BEFORE ? "celle
     ];
     const missed: string[] = [];
     const errors: string[] = [];
-    const followed: string[] = [];
     const note = (what: string) => lines.push(`${seconds()} s : ${what}`);
     /** Which pass a picture is of, by its port. */
     const passes = new Map<number, { name: string; side: Side }>();
@@ -1042,11 +779,7 @@ test(`@electron @aurora « pages », la même app deux fois et ${BEFORE ? "celle
         copy(PROFILE, kept('importe'));
         await play('C', kept('importe'), (at) => probe(SCREENS, at));
         copy(PROFILE, kept('pret'));
-        const sides: Side[] = ACTOR
-            ? ['C']
-            : LOOK
-              ? ['C', THIRD]
-              : ['C', 'D', THIRD];
+        const sides: Side[] = LOOK ? ['C', THIRD] : ['C', 'D', THIRD];
         for (const side of sides) {
             await play(side, kept('pret'), (at) => probe(SCREENS, at, true));
             copy(PROFILE, kept(side));
@@ -1084,11 +817,8 @@ test(`@electron @aurora « pages », la même app deux fois et ${BEFORE ? "celle
                     return [key(step), measures];
                 };
                 lines.push(
-                    `PASSE ${JSON.stringify({ cote: side, etapes: etapes.filter(({ ecran, tour }) => !ACTOR || (tour === 1 && /^(films|fiche|acteur)$/.test(ecran))).map(told), fin: seconds(), tour: turn })}`
+                    `PASSE ${JSON.stringify({ cote: side, etapes: etapes.map(told), fin: seconds(), tour: turn })}`
                 );
-                if (ACTOR)
-                    for (const line of works[works.length - 1])
-                        followed.push(`${name} ${line}`);
                 for (const step of etapes)
                     if (step.erreur)
                         errors.push(
@@ -1111,7 +841,6 @@ test(`@electron @aurora « pages », la même app deux fois et ${BEFORE ? "celle
         const numbers = test.info().outputPath('sonde-mesures.png');
         // Every fault said once, then as many as the picture holds.
         const once = [
-            ...codes,
             ...new Map(
                 errors.map((line) => [line.replace(/^FAUTE \S+ /, ''), line])
             ).values(),
@@ -1124,16 +853,6 @@ test(`@electron @aurora « pages », la même app deux fois et ${BEFORE ? "celle
                 if (left === 0) throw error;
             }
         }
-        for (let left = followed.length; left > 0; left--)
-            try {
-                await draw(test.info().outputPath('sonde-travail.png'), [
-                    `TRAVAIL ${left} sur ${followed.length}`,
-                    ...followed.slice(0, left),
-                ]);
-                break;
-            } catch (error) {
-                if (left === 1) throw error;
-            }
         // C's pictures first, then the third side's; what stopped, before all.
         const pictures = readdirSync(SIDES)
             .map((file) => /^passage-(\d+)-(.+)\.png$/.exec(file))
