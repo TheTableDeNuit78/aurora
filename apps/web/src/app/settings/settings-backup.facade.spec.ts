@@ -208,9 +208,12 @@ describe('SettingsBackupFacade', () => {
         });
 
         it('stays busy while the window is open, and says nothing when it is closed', async () => {
+            // Simulated time: a slow machine ended a real wait before the page
+            // listened for the window, and what it said was lost.
+            jest.useFakeTimers();
             answers = [['fileAsked', true]];
             const running = facade.exportData(noWait);
-            await new Promise((later) => setTimeout(later, 20));
+            await jest.advanceTimersByTimeAsync(20);
             expect(told.at(-1)?.[0]).toBe('saveFile');
             expect(facade.isBusy()).toBe(true);
             say('fileSaved', null);

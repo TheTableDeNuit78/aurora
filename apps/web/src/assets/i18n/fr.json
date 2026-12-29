@@ -1191,7 +1191,7 @@
             "SHOWN": "{{shown}}/{{total}} affichés",
             "ALL": "Tout",
             "NONE": "Rien",
-            "HINT": "Coche ce que tu veux voir dans la liste de gauche.",
+            "HINT": "Coche ce que tu veux voir.",
             "SELECT_ALL": "Tout sélectionner",
             "DESELECT_ALL": "Tout désélectionner",
             "SELECT_FILTERED": "Sélectionner les résultats",

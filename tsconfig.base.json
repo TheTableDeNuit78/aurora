@@ -135,6 +135,9 @@
             "@iptvnator/workspace/shell/util/settings-context": [
                 "libs/workspace/shell/util/src/lib/settings-context.service.ts"
             ],
+            "@iptvnator/workspace/shell/util/settings-reveal": [
+                "libs/workspace/shell/util/src/lib/settings-reveal.service.ts"
+            ],
             "@iptvnator/workspace/shell/util/settings-search": [
                 "libs/workspace/shell/util/src/lib/settings-search/index.ts"
             ],

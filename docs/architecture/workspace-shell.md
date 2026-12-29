@@ -614,7 +614,9 @@ Settings rows are searchable from the header search on `/workspace/settings`.
    ships only in lazy chunks (the initial-bytes ratchet enforces this).
 2. Each entry names its section, title and description translation keys,
    untranslated synonyms (`keywords`), runtime `requires`, and an optional
-   `fallbackId`. Section definitions (`SETTINGS_SECTION_DEFINITIONS`) are the
+   `fallbackId`. The French words people type are apart, one line per row
+   (`settings-search-words-fr.ts`); the registry spec refuses a row without
+   them. Section definitions (`SETTINGS_SECTION_DEFINITIONS`) are the
    single source for the settings navigation too.
 3. Every titled `.setting-item` in the section templates carries
    `data-setting-id`. `settings-search-registry.spec.ts` fails when a row, id,
@@ -623,14 +625,19 @@ Settings rows are searchable from the header search on `/workspace/settings`.
 4. `SettingsSearchService.search()` matches the translated title and
    description of the current language plus the keywords; every query token
    must match (AND), and a label prefix outranks a word start, which outranks
-   an inner match. Rows whose `requires` the runtime lacks are never returned.
+   an inner match. Small words ("le", "de", "the") are left out while another
+   is typed, a plural also finds its singular, and a query that finds nothing
+   is read again with one letter wrong forgiven (two from eight letters). Rows
+   whose `requires` the runtime lacks are never returned.
 5. Settings routes use `local-filter` search mode, so the term lives in `q`.
    While `q` is set, the settings page shows ranked results in place of the
    section page and the settings context panel shows per-section match
    counts, muting sections without matches. The search box is shown on
    settings even when no playlist exists.
 6. Choosing a result or pressing `Enter` in the header search (best match)
-   calls `reveal()`: it navigates
+   calls `SettingsRevealService.reveal()` (the shell reads that small service
+   alone, through `@iptvnator/workspace/shell/util/settings-reveal`; the index
+   gives it the best match once the settings page is loaded): it navigates
    to the section page without `q` (which clears the box) and the page
    scrolls to, focuses, and briefly highlights the row once the form is
    hydrated. A row hidden by the current form state falls back to its

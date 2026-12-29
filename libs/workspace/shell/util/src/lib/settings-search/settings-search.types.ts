@@ -74,7 +74,8 @@ export interface SettingsSearchEntry {
     /**
      * Untranslated synonyms. They are matched in addition to the translated
      * label and description, so English terms ("dark", "failover", "subtitles")
-     * keep working under every UI language.
+     * keep working under every UI language. The French ones people type are
+     * apart, one line per row (`settings-search-words-fr.ts`).
      */
     readonly keywords?: readonly string[];
     readonly requires?: readonly SettingsSearchRequirement[];
@@ -96,11 +97,4 @@ export interface SettingsSearchResult {
     readonly score: number;
 }
 
-/** Pending "scroll to and highlight this row" request for the settings page. */
-export interface SettingsRevealRequest {
-    readonly id: string;
-    readonly section: string;
-    readonly fallbackId?: string;
-    /** Distinguishes repeated requests for the same row. */
-    readonly nonce: number;
-}
+export type { SettingsRevealRequest } from '../settings-reveal.service';
