@@ -10,44 +10,73 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { ColumnDrag } from '@iptvnator/ui/components';
-import { GridColumnDrag } from './grid-column-drag';
-import { oncePainted } from './grid-first-screen';
-import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
     canKeepNearRows,
-    drawnGridRows,
     gridItemKey,
     gridOffsetIn,
+    gridRowAt,
     GridRowHeights,
+    gridRowName,
     GridRowsLayout,
-    GridRowsWindow,
     gridRowTops,
     gridSpacers,
     isTouchPage,
-    LastGridLayout,
     nearGridRows,
-    sameGridRows,
+    readGridRows,
     sameGridRowsLayout,
-    screenGridRows,
 } from './grid-near-rows';
-import {
-    DrawnRows,
-    firstCards,
-    GridCell,
-    GridRowsView,
-    itemOf,
-} from './grid-rows-view';
-import { gridCards } from './grid-window';
-import { createGridWindow } from './grid-window.controller';
+import { GridWindow, sameGridWindow } from './grid-window';
+import { createGridWindow, GridWindowView } from './grid-window.controller';
+
+/**
+ * A card drawn, and its place in the whole list. The place is its `@for`
+ * key, as `$index` is with every card drawn: a new sort or category writes
+ * its titles into the cards already there. It has to travel with the item:
+ * Angular asks the key of the cards already there again, with the new list.
+ */
+export class GridCell<T> {
+    constructor(
+        readonly at: number,
+        readonly item: T
+    ) {}
+}
+
+export interface GridRowsView<T> extends Omit<
+    GridWindowView<T>,
+    'rendered' | 'trackKey'
+> {
+    /** True while the rows near the screen are the only ones drawn. */
+    readonly near: Signal<boolean>;
+    /** The items to render, each in its {@link GridCell} when `near`. */
+    readonly rendered: Signal<readonly (T | GridCell<T>)[]>;
+    /** The spacers before and after the cards; null without one. */
+    readonly topSpacer: Signal<number | null>;
+    readonly bottomSpacer: Signal<number | null>;
+    trackKey(index: number, cell: T | GridCell<T>): unknown;
+    itemOf(cell: T | GridCell<T>): T;
+    /** Draws the rows of that offset, for the host to scroll there next. */
+    prepare(scrollTop: number): void;
+    /** Draws the row of that title, on the line the cards scroll under. */
+    showKey(key: string): void;
+    /** The cards drawn in another layout: the title at the top found again. */
+    settle(): void;
+}
 
 /** Every page's rows: Films and Series come back as tall as they were. */
 const heights = new GridRowHeights();
-/** The layout they were last drawn in, for the next page to start from. */
-const lastLayout = new LastGridLayout();
+
+const itemOf = <T>(cell: T | GridCell<T>): T =>
+    cell instanceof GridCell ? cell.item : cell;
+
+/** What the page shows now: the signals may already be a render ahead. */
+interface DrawnRows<T> {
+    readonly items: readonly T[];
+    readonly window: GridWindow;
+}
 
 /** Draws at most to settle a new layout; two do, three with a new tallest row. */
 const MAX_DRAWS = 4;
+const NOTHING: GridWindow = { start: 0, end: 0, topPx: 0, bottomPx: 0 };
 
 /**
  * The grid's rows: the TV shell's window (`grid-window.controller.ts`), the
@@ -70,7 +99,6 @@ export function createGridRows<T extends object>(
             near: computed(() => false),
             topSpacer: none,
             bottomSpacer: none,
-            middleSpacer: none,
             itemOf,
             prepare: nothing,
             showKey: nothing,
@@ -85,9 +113,6 @@ export function createGridRows<T extends object>(
     const allowed = canKeepNearRows(page);
     const touch = isTouchPage(page);
     const near = computed(() => allowed && asked());
-    const columnDrag = inject(ColumnDrag).active;
-    /** The column beside the grid is dragged. */
-    const dragged = computed(() => columnDrag() && near() && !suspended());
 
     const layout = signal<GridRowsLayout | null>(null, {
         equal: sameGridRowsLayout,
@@ -99,89 +124,55 @@ export function createGridRows<T extends object>(
     const whole = signal(false);
     /** The place of the card that has the focus. */
     const focused = signal<number | null>(null);
-    /** The rows that stay on the page; a phone keeps the near ones only. */
-    const held = touch ? null : new HeldGridRows();
-    /** Counts the rows that joined it at rest: the range is read again. */
-    const joined = signal(0);
-    const measured = new MeasuredCards();
-    /**
-     * 5-FILMS-GRILLE-L-ECRAN-D-ABORD-F3 (Hugo, 25 Dec 2026: what takes more
-     * than 80 ms, as short as it can be). Films drew 32 cards before its first
-     * picture, 6 to 18 of them on screen. True until that picture is painted:
-     * the rows on screen alone, the near ones join them right after. Once per
-     * grid, as Direct does (`grid-first-screen.ts`).
-     */
-    const screenAlone = signal(true);
-    let cancelPainted: (() => void) | null = null;
-    /** The layout is the last page's: this one's is not read yet. */
-    let guessed = false;
-    /** The grid's width as last read. */
-    let readWidth = 0;
 
     const tops = computed(() => {
         const drawn = layout();
         learnt();
         return drawn ? gridRowTops(items(), drawn, heights) : [0];
     });
-    const range = computed<GridRowsWindow>(
+    const range = computed<GridWindow>(
         () => {
             const count = items().length;
             const drawn = layout();
-            if (whole()) return firstCards(count);
+            if (whole()) return { ...NOTHING, end: count };
             // One card says the columns: the rows it is drawn for are not
             // known yet, and a list given back is drawn at its place only.
-            if (!drawn) {
-                held?.clear();
-                return firstCards(Math.min(1, count));
-            }
-            const { look, columns, gap, gridOffset, viewportHeight } = drawn;
+            if (!drawn) return { ...NOTHING, end: Math.min(1, count) };
+            const { columns, gap, gridOffset, viewportHeight } = drawn;
             const place = focused();
-            joined();
-            const y = scrollTop() - gridOffset;
-            const nearest = screenAlone()
-                ? screenGridRows(tops(), y, viewportHeight)
-                : nearGridRows(tops(), y, viewportHeight, touch);
-            const rows = drawnGridRows(
-                held?.hold(nearest, items(), look) ?? nearest,
+            const rows = nearGridRows(
+                tops(),
+                scrollTop() - gridOffset,
+                viewportHeight,
                 place === null ? null : Math.floor(place / columns),
-                tops().length - 1
+                touch
             );
-            const spacers = gridSpacers(tops(), gap, rows);
-            const [{ start, end }] = rows;
             return {
-                parts: rows.map((part) => ({
-                    start: part.start * columns,
-                    end: Math.min(count, part.end * columns),
-                })),
-                spacers,
-                middleRow:
-                    rows.length > 1
-                        ? (spacers[0] > 0 ? 2 : 1) + end - start
-                        : 0,
+                start: rows.start * columns,
+                end: Math.min(count, rows.end * columns),
+                ...gridSpacers(tops(), gap, rows),
             };
         },
-        { equal: sameGridRows }
+        { equal: sameGridWindow }
     );
     let cells: readonly GridCell<T>[] = [];
     const rendered = computed<readonly (T | GridCell<T>)[]>(() => {
         const list = items();
         if (!near()) return list;
-        const known = new Map(cells.map((cell) => [cell.at, cell]));
-        const next: GridCell<T>[] = [];
-        for (const { start, end } of range().parts) {
-            for (let at = start; at < end; at++) {
-                const cell = known.get(at);
-                const same = cell && cell.item === list[at];
-                next.push(same ? cell : new GridCell(at, list[at]));
-            }
-        }
-        cells = next;
-        return next;
+        const { start, end } = range();
+        const from = cells[0]?.at ?? 0;
+        cells = list.slice(start, end).map((item, index) => {
+            const known = cells[start + index - from];
+            return known?.item === item
+                ? known
+                : new GridCell(start + index, item);
+        });
+        return cells;
     });
 
-    let drawn: DrawnRows<T> = { items: [], cells: [], window: firstCards(0) };
+    let drawn: DrawnRows<T> = { items: [], window: NOTHING };
     const noteDrawn = () => {
-        drawn = { items: items(), cells, window: range() };
+        drawn = { items: items(), window: range() };
     };
     /** The page brought up to the signals, before the next frame. */
     const draw = () => {
@@ -190,38 +181,42 @@ export function createGridRows<T extends object>(
     };
     const gridElement = () =>
         host.querySelector<HTMLElement>(':scope > .grid-list__grid');
-    const drag = new GridColumnDrag(host, gridElement, () => drawn.cells);
 
     /** Reads the rows drawn, and keeps their heights; null without any. */
     const read = (): GridRowsLayout | null => {
         const grid = gridElement();
-        const { parts } = drawn.window;
-        if (!grid || suspended() || parts[0].end === 0) return null;
-        // Dragged, the cards skipped remember a width they went through.
-        const known = drag.on ? undefined : layout()?.look;
-        const seen = measured.read(host, grid, drawn.cells, known);
+        const { start, end, topPx, bottomPx } = drawn.window;
+        if (!grid || suspended() || end <= start) return null;
+        const seen = readGridRows(host, grid);
         if (!seen) {
             // Hidden before its first measure; hidden later, it stays as is.
-            if (guessed) layout.set(null);
-            guessed = false;
             if (!layout()) whole.set(true);
             return null;
         }
-        guessed = false;
-        readWidth = grid.getBoundingClientRect().width;
-        lastLayout.keep(host, seen.layout);
         const { look, columns } = seen.layout;
-        let news: boolean | null;
-        if (parts.length > 1 && layout()?.columns !== columns) {
-            // Drawn for other columns, two parts share a row: which height
-            // is a spacer's cannot be told. A card says how tall a row can be.
-            const tall = gridCards(grid).map((card) => card.offsetHeight);
-            news = heights.guess(look, Math.max(...tall));
-        } else news = heights.learnRows(seen.layout, seen.tracks, drawn);
-        if (news === null) {
+        const lead = topPx > 0 ? 1 : 0;
+        const rows = Math.ceil((end - start) / columns);
+        if (seen.tracks.length !== lead + rows + (bottomPx > 0 ? 1 : 0)) {
             // Rows this cannot read: every card, as without it.
             whole.set(true);
             return null;
+        }
+        const count = drawn.items.length;
+        let news = false;
+        for (let row = 0; row < rows; row++) {
+            const at = start + row * columns;
+            const height = seen.tracks[lead + row];
+            // Another number of columns: the cards there are no whole rows.
+            const isRow =
+                start % columns === 0 && Math.min(count, at + columns) <= end;
+            const told = isRow
+                ? heights.learn(
+                      look,
+                      gridRowName(drawn.items, at, columns),
+                      height
+                  )
+                : heights.guess(look, height);
+            news ||= told;
         }
         if (news) learnt.update((count) => count + 1);
         whole.set(false);
@@ -231,10 +226,9 @@ export function createGridRows<T extends object>(
     /**
      * The first title of a row, drawn with its top `above` px over the line.
      * Drawn again while its rows teach a height: the page has to stand on
-     * the very spacers the offset is counted with. `line`: another one than
-     * the line now, the one the title was noted from.
+     * the very spacers the offset is counted with.
      */
-    const bring = (place: number, above: number, line?: number): void => {
+    const bring = (place: number, above: number): void => {
         const target = () => {
             const now = layout();
             if (!now) return null;
@@ -242,13 +236,13 @@ export function createGridRows<T extends object>(
             const row = Math.floor(place / now.columns);
             const tall = all[row + 1] - all[row] - now.gap;
             const hidden = Math.min(above, Math.max(0, tall - 1));
-            return now.gridOffset + all[row] + hidden - (line ?? now.line);
+            return now.gridOffset + all[row] + hidden - now.line;
         };
         for (let pass = 0; pass < MAX_DRAWS; pass++) {
             const top = target();
             if (top === null) return;
             scrollTop.set(top);
-            if (pass > 0 && sameGridRows(drawn.window, range())) break;
+            if (pass > 0 && sameGridWindow(drawn.window, range())) break;
             draw();
             layout.set(read() ?? layout());
         }
@@ -256,41 +250,6 @@ export function createGridRows<T extends object>(
         if (top === null) return;
         host.scrollTop = top;
         scrollTop.set(host.scrollTop);
-    };
-
-    /** The rows of that offset drawn, the spacers right for it. */
-    const drawAt = (top: number): void => {
-        scrollTop.set(top);
-        draw();
-        // Their real heights read: other spacers, other rows may be due.
-        layout.set(read() ?? layout());
-        if (!sameGridRows(drawn.window, range())) draw();
-    };
-
-    /** The last page's layout, for one card drawn on a page made anew. */
-    const guess = (): GridRowsLayout | null => {
-        const oneCard =
-            drawn.items.length > 1 && drawn.window.parts[0].end === 1;
-        if (layout() || whole() || suspended() || !oneCard) return null;
-        const last = gridElement() && lastLayout.take(host);
-        guessed = !!last;
-        return last;
-    };
-
-    /**
-     * True while the column beside the grid is dragged, the title at the top
-     * held: there is nothing else to do. Taken, the rows far from the screen
-     * leave first.
-     */
-    const isDragged = (before: GridRowsLayout | null): boolean => {
-        if (!before || guessed || !dragged()) return false;
-        if (!drag.on) {
-            drag.take(before, tops(), scrollTop());
-            held?.clear();
-            joined.update((count) => count + 1);
-            if (!sameGridRows(drawn.window, range())) draw();
-        }
-        return drag.holds(before.columns);
     };
 
     /**
@@ -301,74 +260,31 @@ export function createGridRows<T extends object>(
     const measure = (): void =>
         untracked(() => {
             if (destroyRef.destroyed || !near()) return;
-            const before = layout();
-            if (isDragged(before)) return;
-            if (held) rest.ask();
-            const seen = guess() ?? read();
-            const wasDragged = drag.on;
-            drag.on &&= dragged();
+            const seen = read();
             if (!seen) return;
-            if (!before) {
-                // Asked for on a list already down the page (the account's
-                // strip gone, Films takes its showcase): with one card drawn
-                // to know the columns, the page was cut short, and the
-                // offset with it.
-                const top = scrollTop();
-                layout.set(seen);
-                if (top > host.scrollTop) {
-                    drawAt(top);
-                    host.scrollTop = top;
-                }
-                scrollTop.set(host.scrollTop);
-                return;
-            }
-            if (!wasDragged && before.look === seen.look) {
+            const before = layout();
+            if (!before || before.look === seen.look) {
                 layout.set(seen);
                 scrollTop.set(host.scrollTop);
                 return;
             }
-            const title = wasDragged
-                ? drag.title
-                : drag.note(before, tops(), scrollTop());
+            const y = scrollTop() + before.line - before.gridOffset;
+            const all = tops();
+            const row = gridRowAt(all, y);
             layout.set(seen);
-            if (title && title.place < items().length) {
-                bring(title.place, title.above, drag.line);
-            } else {
+            if (y > 0) bring(row * before.columns, y - all[row]);
+            else {
                 scrollTop.set(host.scrollTop);
                 draw();
             }
-            drag.put();
         });
 
-    const canRest = () =>
-        near() && !!layout() && !whole() && !suspended() && !dragged();
-    const show = () =>
-        measured.show(gridCards(canRest() ? gridElement() : null), drawn.cells);
-    const rest = new GridRest(host.ownerDocument.defaultView, show, () => {
-        if (!canRest()) return;
-        measured.keep();
-        const shown = range();
-        // A row the focus already keeps changes nothing: the next one.
-        while (held?.grow(tops().length - 1)) {
-            joined.update((count) => count + 1);
-            if (!sameGridRows(shown, range())) return;
-        }
-    });
-
-    /**
-     * Where the list stands: its lead may have grown above it since. Beside a
-     * column that slides, the scroll's event comes on a page already laid out
-     * at the next width, before the resize's: where the grid starts there is
-     * not where the rows known did, and the title at the top went up by the
-     * row the header had lost. `measure` reads it all, in that same frame.
-     */
+    /** Where the list stands: its lead may have grown above it since. */
     const follow = (): void => {
         const now = layout();
         const grid = gridElement();
         if (!now || !grid) return;
-        if (grid.getBoundingClientRect().width === readWidth) {
-            layout.set({ ...now, gridOffset: gridOffsetIn(host, grid) });
-        }
+        layout.set({ ...now, gridOffset: gridOffsetIn(host, grid) });
         scrollTop.set(host.scrollTop);
     };
     /** The rows as the signals want them, once they are measured. */
@@ -381,8 +297,9 @@ export function createGridRows<T extends object>(
 
     const cardPlace = (target: EventTarget | null): number | null => {
         const card = (target as HTMLElement | null)?.closest?.('mat-card');
-        const index = gridCards(gridElement()).indexOf(card as HTMLElement);
-        return drawn.cells[index]?.at ?? null;
+        const all = gridElement()?.querySelectorAll(':scope > mat-card') ?? [];
+        const index = Array.from(all).findIndex((each) => each === card);
+        return index < 0 ? null : drawn.window.start + index;
     };
     // By touch, the card come back to from its sheet or its menu has the
     // focus, and no Tab follows: every card gone past since would stay.
@@ -396,17 +313,7 @@ export function createGridRows<T extends object>(
         }
     };
     const onScroll = () => {
-        rest.moved();
-        drag.scrolled();
-        if (near() && layout()) {
-            // Moved, not put back at its place: the event of that comes too.
-            if (Math.abs(host.scrollTop - scrollTop()) >= 1) {
-                screenAlone.set(false);
-            }
-            follow();
-        }
-        // Every card drawn: kept for the day the near rows are asked for.
-        else scrollTop.set(host.scrollTop);
+        if (near()) follow();
     };
     const resizeObserver =
         !allowed || typeof ResizeObserver === 'undefined'
@@ -416,8 +323,6 @@ export function createGridRows<T extends object>(
     host.addEventListener('focusin', onFocusIn);
     host.addEventListener('focusout', onFocusOut);
     destroyRef.onDestroy(() => {
-        rest.stop();
-        cancelPainted?.();
         resizeObserver?.disconnect();
         host.removeEventListener('scroll', onScroll);
         host.removeEventListener('focusin', onFocusIn);
@@ -427,16 +332,10 @@ export function createGridRows<T extends object>(
     let watched: HTMLElement | null = null;
     afterRenderEffect({
         read: () => {
-            if (!near()) {
-                // Asked for again, they are measured anew, where the list is.
-                layout.set(null);
-                drag.on = false;
-                return;
-            }
+            if (!near()) return;
             rendered();
             range();
             suspended();
-            dragged();
             untracked(noteDrawn);
             const grid = gridElement();
             if (grid && grid !== watched) {
@@ -445,35 +344,31 @@ export function createGridRows<T extends object>(
                 resizeObserver?.observe(grid);
             }
             measure();
-            const { defaultView } = page;
-            if (!defaultView || !untracked(layout) || untracked(whole)) return;
-            cancelPainted ??= oncePainted(defaultView, () =>
-                screenAlone.set(false)
-            );
         },
     });
 
-    const spacer = (pick: (all: readonly number[]) => number) =>
-        computed(() => (near() ? pick(range().spacers) || null : null));
+    const spacer = (pick: 'topPx' | 'bottomPx') =>
+        computed(() => (near() ? range()[pick] || null : null));
     return {
         ...tv,
         near,
         rendered,
-        topSpacer: spacer((all) => all[0]),
-        bottomSpacer: spacer((all) => all[all.length - 1]),
-        middleSpacer: computed(() => {
-            if (!near() || range().parts.length < 2) return null;
-            return { px: range().spacers[1], row: range().middleRow };
-        }),
+        topSpacer: spacer('topPx'),
+        bottomSpacer: spacer('bottomPx'),
         itemOf,
         trackKey: (index, cell) => (cell instanceof GridCell ? cell.at : index),
         synchronize() {
             if (destroyRef.destroyed || !near() || !layout()) return;
             follow();
-            if (!sameGridRows(drawn.window, range())) draw();
+            if (!sameGridWindow(drawn.window, range())) draw();
         },
         prepare(top) {
-            if (ready()) drawAt(top);
+            if (!ready()) return;
+            scrollTop.set(top);
+            draw();
+            // Their real heights read: the spacers are right for that offset.
+            layout.set(read() ?? layout());
+            if (!sameGridWindow(drawn.window, range())) draw();
         },
         showKey(key) {
             if (!ready()) return;

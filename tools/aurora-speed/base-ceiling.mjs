@@ -1,4 +1,4 @@
-// The ceilings of seven requests of the database worker, judged (window 6, 23 Dec 2026): base-speed.mts times each of them round by round on a
+// The ceilings of six requests of the database worker, judged (window 6, 23 Dec 2026): base-speed.mts times each of them round by round on a
 // synthetic base the size of Hugo's, and a witness that runs none of the app's code beside them. The ceilings are on the ms: a loaded machine
 // only slows a request, so a median under its ceiling holds whatever the witness says; over it, a witness over its own ceiling says
 // « machine chargée » (run again), a calm one « tombé ». Pure.
@@ -12,7 +12,6 @@ export const DEMANDS = {
     lot: 'un lot de 25 noms de TMDB écrit',
     compte: 'le compte a-t-il des films',
     titres: '200 titres de TMDB cherchés dans tes comptes',
-    filtre: '« N’afficher que le français » sur 100 lectures',
 };
 
 const ms = (value) =>

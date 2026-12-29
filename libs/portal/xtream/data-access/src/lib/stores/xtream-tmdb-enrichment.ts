@@ -254,7 +254,6 @@ export async function enrichSerialSelectionWithTmdb<
     const details = await enrichment.enrichTv({
         title: info.name ?? '',
         year: extractYear(info.releaseDate, info.name),
-        providerShowId: info.tmdb || info.tmdb_id,
         ...(matchIdentity ? { matchIdentity } : {}),
         ...openingSeasonAhead(store, selected, info.name, (tmdbId, season) => {
             if (isCurrent()) enrichment.askSeasonAhead(tmdbId, season);

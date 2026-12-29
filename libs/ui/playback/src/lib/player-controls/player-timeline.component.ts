@@ -1,6 +1,5 @@
 import {
     ChangeDetectionStrategy,
-    ChangeDetectorRef,
     Component,
     ElementRef,
     afterRenderEffect,
@@ -14,7 +13,6 @@ import {
 } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { formatClock } from './controls-end-time';
 import { UNKNOWN_TIME_TEXT, formatTime } from './controls-format.utils';
 import { type LiveHeldView, liveBarOf } from './controls-live-held';
 import { ControlsLiveProgramme } from './controls-live-programme';
@@ -31,7 +29,6 @@ import type { FilmPicture } from './film-picture';
 import { PLAYER_COMING_FILM } from './player-coming-film.component';
 import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
 import { QuietMoveDirective } from './quiet-move.directive';
-import { isTouchPhone } from './touch-phone';
 
 /**
  * The dock's timeline row: current time, the drawn segment track with its
@@ -76,33 +73,14 @@ export class PlayerTimelineComponent {
     readonly remaining = input<string | null>(null);
     /** « fini à 21:32 » (idea 25), the clock already formatted; null hides it. */
     readonly endsAt = input<string | null>(null);
-    /**
-     * The buttons are hidden. On a phone the row then stands still: written
-     * four times a second for nobody, it had the whole page drawn again all
-     * through a film (4.49). The PC keeps it up to date: a screen reader
-     * finds it there, hidden or not.
-     */
-    readonly unseen = input(false);
     readonly scrubInput = output<Event>();
     readonly scrubCommit = output<Event>();
     readonly goToLive = output<void>();
 
     readonly formatTime = formatTime;
     readonly unknownTime = UNKNOWN_TIME_TEXT;
-    /**
-     * The total: no time of this film is wider. Rounded up, as the time left.
-     * Null while the length is unknown.
-     */
-    readonly widest = computed(() => {
-        const duration = this.timeline().duration();
-        return duration > 0 ? formatTime(Math.ceil(duration)) : null;
-    });
 
     private readonly translate = inject(TranslateService);
-    /** A time of day, never seen: the place « fini à » takes. */
-    anyClock(): string {
-        return formatClock(0, this.translate.currentLang || 'fr');
-    }
     /** The programme on air, on a live channel (C351 c). */
     readonly programme = new ControlsLiveProgramme({
         host: inject(PLAYER_LIVE_PROGRAMME, { optional: true }),
@@ -144,12 +122,6 @@ export class PlayerTimelineComponent {
         this.label().move(event as PointerEvent);
 
     constructor() {
-        if (isTouchPhone()) {
-            const row = inject(ChangeDetectorRef);
-            // Runs before the row's own turn: shown again, it is written in
-            // the same pass, never a picture late.
-            effect(() => (this.unseen() ? row.detach() : row.reattach()));
-        }
         effect((onCleanup) => {
             const bar = this.bar()?.nativeElement;
             if (!bar || typeof ResizeObserver === 'undefined') {

@@ -15,15 +15,19 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TranslatePipe } from '@ngx-translate/core';
 import { inGridTitleIds } from './grid-title-ids';
-import { AuroraIconDirective } from '@iptvnator/ui/icons';
+import { auroraIconHtml } from '@iptvnator/ui/icons';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import {
     channelNameWithoutFrames,
     EpgProgram,
+    readProviderRating,
 } from '@iptvnator/shared/interfaces';
 import {
+    PortalSeriesBadge,
+    PortalWatchState,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
 } from '@iptvnator/portal/shared/util';
@@ -31,7 +35,6 @@ import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
 import { LogoLoadedDirective } from '@iptvnator/pipes';
 import {
     keepPictures,
-    keepScrollThroughDetour,
     PosterFlight,
     PosterTwins,
     ProgressCapsuleComponent,
@@ -40,7 +43,7 @@ import {
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
-import { drawnCardPoster, GridPosterArtwork } from './grid-poster-artwork';
+import { GridPosterArtwork, tmdbPosterOf } from './grid-poster-artwork';
 import {
     createGridCardLabelReader,
     gridCardBadge,
@@ -50,20 +53,37 @@ import {
     gridCardTooltip,
 } from './grid-card-labels';
 import { createGridCardCountries } from './grid-card-countries';
-import { resolveGridRating } from './grid-card-rating';
 import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
 import { createGridTopTitleKeeper } from './grid-top-title-keeper';
 import { createGridFirstScreen } from './grid-first-screen';
-import type { GridChannelVersionOf } from './grid-channel-tiles';
-import type { GridListItem } from './grid-list-item';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridRows } from './grid-near-rows.controller';
-import { onTileAboutToOpen } from './grid-tile-about-to-open';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
-export type { GridListItem } from './grid-list-item';
+export interface GridListItem {
+    id?: number | string;
+    is_series?: number | string | boolean;
+    xtream_id?: number | string;
+    series_id?: number | string;
+    stream_id?: number | string;
+    category_id?: number | string;
+    poster_url?: string;
+    cover?: string;
+    stream_icon?: string;
+    title?: string;
+    o_name?: string;
+    name?: string;
+    rating?: string | number;
+    rating_imdb?: string | number;
+    progress?: number;
+    watchState?: PortalWatchState;
+    seriesBadge?: PortalSeriesBadge | null;
+    tv_archive?: number | string | null;
+    tv_archive_duration?: number | string | null;
+    [key: string]: unknown;
+}
 
 /**
  * A card's menu asked for (C73 B): right click, or the menu key, whose event
@@ -81,6 +101,27 @@ export interface GridCardMenuRequest {
 export interface GridTileProgram {
     readonly program: EpgProgram;
     readonly progress?: number | null;
+}
+
+/**
+ * Card rating badge text. Provider stand-ins (`"N/A"`, `"-"`) and an unrated
+ * zero read as no rating — see `readProviderRating` — so the badge is hidden
+ * and {@link resolveGridRating} can reach the generic `rating` behind them.
+ */
+export function formatGridRating(value: unknown): string | undefined {
+    const text = readProviderRating(value);
+    if (text === undefined) {
+        return undefined;
+    }
+
+    const numericRating = Number.parseFloat(text);
+    return Number.isFinite(numericRating) ? numericRating.toFixed(1) : text;
+}
+
+export function resolveGridRating(
+    item: Pick<GridListItem, 'rating' | 'rating_imdb'>
+): string | undefined {
+    return formatGridRating(item.rating_imdb) ?? formatGridRating(item.rating);
 }
 
 /**
@@ -118,7 +159,6 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
         './grid-list-channels-phone.scss',
     ],
     imports: [
-        AuroraIconDirective,
         NgTemplateOutlet,
         TranslatePipe,
         PlaylistErrorViewComponent,
@@ -163,6 +203,23 @@ export class GridListComponent {
     private readonly settingsStore = inject(SettingsStore);
     private readonly tmdbPosters = inject(TmdbCardPostersService);
     private readonly coverTitles = inject(CoverTitlesService);
+    private readonly sanitizer = inject(DomSanitizer);
+
+    /*
+     * The registry's drawings for the cards' plain `.mat-icon` spans (R1: no
+     * MatIcon per card), read once: they drew the Material Icons font's
+     * ligature until C99 A took the font out.
+     */
+    protected readonly starIcon = this.icon('star');
+    protected readonly starBorderIcon = this.icon('star_border');
+    protected readonly chevronIcon = this.icon('chevron_right');
+    protected readonly placeholderIcon = computed(() =>
+        this.icon(this.getPlaceholderIcon())
+    );
+
+    private icon(materialName: string): SafeHtml | null {
+        return auroraIconHtml(this.sanitizer, materialName);
+    }
 
     /** What an empty list shows instead of IPTVnator's own message. */
     readonly emptyTemplate = input<TemplateRef<unknown> | null>(null);
@@ -191,13 +248,6 @@ export class GridListComponent {
     readonly tilesPassing = input<
         ((visible: readonly GridListItem[]) => void) | null
     >(null);
-    /**
-     * Told of the channel about to be opened, for what is read before its
-     * click ({@link onTileAboutToOpen}). A function, as `tilesPassing`.
-     */
-    readonly tileAboutToOpen = input<((item: GridListItem) => void) | null>(
-        null
-    );
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -225,8 +275,7 @@ export class GridListComponent {
     /**
      * C145 d2: a film or series card the pointer or the keyboard frame rests
      * on for 0.15 s (`urgent` once its main button is down): its sheet can be
-     * fetched before the click. Never for channels, which have no sheet
-     * ({@link tileAboutToOpen}).
+     * fetched before the click. Never for channels.
      */
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
@@ -297,29 +346,11 @@ export class GridListComponent {
      */
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
-    /**
-     * Idea 44: the version a channel's line shows, « FHD » — the button that
-     * asks for its other ones ({@link versionMenuRequested}). Null (every
-     * other grid), or null for a channel: no button.
-     */
-    readonly channelVersion = input<GridChannelVersionOf<GridListItem> | null>(
-        null
-    );
-    readonly versionMenuRequested = output<{
-        readonly item: GridListItem;
-        readonly button: HTMLElement;
-    }>();
-    protected onVersionClick(event: Event, item: GridListItem): void {
-        event.stopPropagation();
-        const button = event.currentTarget as HTMLElement;
-        this.versionMenuRequested.emit({ item, button });
-    }
     /** Direct's tiles and rows: their name, their « 4K », and the words a voice user says. */
     protected readonly channelTiles = createGridChannelTiles(
         this.countryScope,
         this.countryLanguage,
-        () => this.categoryNames(),
-        this.channelVersion
+        () => this.categoryNames()
     );
     /** The old cards' names: the account's set and the language, or null. */
     private readonly cardCountries = createGridCardCountries(
@@ -335,13 +366,6 @@ export class GridListComponent {
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
     /** A card's star was pressed; the card itself does not open. */
     readonly favoriteToggled = output<GridListItem>();
-    /**
-     * Idea 122: the grid ids of the titles in one of his lists. Null draws no
-     * bookmark; the others come with their star, never before it.
-     */
-    readonly listedIds = input<ReadonlySet<string> | null>(null);
-    /** A card's bookmark was pressed; the card itself does not open. */
-    readonly listRequested = output<GridListItem>();
     protected favoriteIdOf(item: GridListItem): string | null {
         const id = item.xtream_id;
         return this.favoriteIds() && id != null && id !== ''
@@ -351,10 +375,6 @@ export class GridListComponent {
     protected onFavoriteClick(event: Event, item: GridListItem): void {
         event.stopPropagation();
         this.favoriteToggled.emit(item);
-    }
-    protected onListClick(event: Event, item: GridListItem): void {
-        event.stopPropagation();
-        this.listRequested.emit(item);
     }
     /**
      * The hint of a watched film's « ✓ VU » (films.md:477, S2-13): the right
@@ -418,6 +438,10 @@ export class GridListComponent {
         return gridCardName(title, labels, badge, rating, this.postersOnly());
     }
     protected readonly resolveRating = resolveGridRating;
+    protected readonly ratingLabelKey = (item: GridListItem): string =>
+        formatGridRating(item.rating_imdb)
+            ? 'XTREAM.IMDB_RATING'
+            : 'XTREAM.RATING';
     protected readonly resolvePoster = (
         item: GridListItem
     ): string | undefined =>
@@ -431,13 +455,10 @@ export class GridListComponent {
      * address.
      */
     protected readonly shownPoster = (item: GridListItem) =>
-        drawnCardPoster(
-            this.artwork,
-            this.tmdbPosters,
-            item,
-            this.type(),
+        this.artwork.shown(
             this.resolvePoster(item),
-            this.usesArtworkPlaceholder()
+            this.usesArtworkPlaceholder(),
+            () => tmdbPosterOf(this.tmdbPosters, item, this.type())
         );
     protected readonly hasActiveSearch = computed(
         () => (this.searchTerm() ?? '').trim().length > 0
@@ -475,11 +496,12 @@ export class GridListComponent {
         // A channel's name without its frames (idea 7, C104 A); a film's
         // title as it is.
         const live = this.isLiveGrid();
-        // Empty: the template shows the translated "Untitled" label.
-        return applyChannelNameStrip(
+        const stripped = applyChannelNameStrip(
             live ? channelNameWithoutFrames(raw) : raw,
             live && this.settingsStore.stripCountryPrefix?.()
         );
+        // Empty: the template shows the translated "Untitled" label.
+        return stripped;
     };
 
     // The old `Skeleton`'s 18 cards (communs.md C9, `common.tsx:652`; S2-13).
@@ -490,9 +512,6 @@ export class GridListComponent {
     constructor() {
         // Back on this screen, its posters draw in the first frame.
         keepPictures(() => this.type() || 'cards');
-        // The phone's channels, come back to beside the mini.
-        keepScrollThroughDetour(this.host);
-        onTileAboutToOpen(this.host, this.gridWindow, this.tileAboutToOpen);
     }
 
     restoreScrollPosition(top: number): void {

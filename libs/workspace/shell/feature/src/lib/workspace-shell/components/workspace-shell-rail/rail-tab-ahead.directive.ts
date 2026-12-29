@@ -12,9 +12,6 @@ import {
 import type { WorkspaceBarTabKey } from '../../services/helpers/workspace-bar-tabs';
 
 const PAGES_AHEAD: Partial<Record<WorkspaceBarTabKey, BarPageAhead>> = {
-    movies: 'catalog',
-    series: 'catalog',
-    live: 'catalog',
     favorites: 'favorites',
     history: 'recent',
 };
@@ -45,18 +42,10 @@ export class RailTabAheadDirective {
         const focused = () => {
             if (link.matches(':focus-visible')) reached();
         };
-        // What a catalog's tab asks is good for a moment: once more as the
-        // button goes down, a pointer may have rested there.
-        const pressed = () => {
-            const key = this.appRailTabAhead();
-            if (key && PAGES_AHEAD[key] === 'catalog') ask('catalog');
-        };
         link.addEventListener('pointerenter', reached);
-        link.addEventListener('pointerdown', pressed);
         link.addEventListener('focus', focused);
         inject(DestroyRef).onDestroy(() => {
             link.removeEventListener('pointerenter', reached);
-            link.removeEventListener('pointerdown', pressed);
             link.removeEventListener('focus', focused);
         });
     }

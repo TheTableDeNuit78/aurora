@@ -1,4 +1,3 @@
-import { xtreamAccountOfStream } from '@iptvnator/shared/interfaces';
 import type { XtreamAccountInfo } from './account-info.interface';
 
 /**
@@ -102,23 +101,13 @@ export function xtreamConnectionState(
  * Is this stream address one of this account's? Xtream addresses carry the
  * user name then the password, one after the other, in their path
  * (`/live/<user>/<password>/…`, `/movie/…`, `/series/…`, `/timeshift/…`, or
- * `/<user>/<password>/<stream>`), whatever server serves them. A replay by the
- * panel's script (`/streaming/timeshift.php?username=…&password=…`) has them in
- * its query: missed, this app took its own replay for someone else's stream
- * (DEFAUT-COMPTE-PAS-RECONNU-TIMESHIFT-PHP-F2).
+ * `/<user>/<password>/<stream>`), whatever server serves them.
  */
 export function isXtreamAccountStreamUrl(
     url: string,
     account: { readonly username: string; readonly password: string }
 ): boolean {
     if (!account.username || !account.password) return false;
-    const read = xtreamAccountOfStream({ streamUrl: url });
-    if (
-        read?.username === account.username &&
-        read.password === account.password
-    ) {
-        return true;
-    }
     let segments: string[];
     try {
         segments = new URL(url).pathname

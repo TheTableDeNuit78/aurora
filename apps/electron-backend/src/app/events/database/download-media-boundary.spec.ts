@@ -53,7 +53,7 @@ describe('stored download media boundaries', () => {
         'Error downloading {}:',
         'Error finalizing {}:',
         'Unhandled error for {}:',
-        '{}: something plays on its account, waits',
+        '{}: the account is in use, waits',
         'socket hang up; reconnecting {} at 1200 bytes',
         'Restarting {} from the beginning (resume request answered with HTTP 200)',
         'Subtitles of {}: out of time, the rest skipped',

@@ -1,9 +1,4 @@
-import type {
-    APIRequestContext,
-    Browser,
-    BrowserContextOptions,
-    Page,
-} from '@playwright/test';
+import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { expect, startInEnglish } from './fixtures';
 import {
     openSources,
@@ -22,19 +17,14 @@ export const STORAGE_BACKEND_URL = `http://localhost:${
 
 /**
  * A fresh browser profile (a "device") whose runtime config points at it,
- * or at `backendUrl` (Aurora's phone specs: aurora-storage-backend.helpers);
- * `screen`: a phone's, for a page that asks whether a finger touches it.
+ * or at `backendUrl` (Aurora's phone specs: aurora-storage-backend.helpers).
  */
 export async function newServerPage(
     browser: Browser,
-    backendUrl = STORAGE_BACKEND_URL,
-    screen: BrowserContextOptions = {}
+    backendUrl = STORAGE_BACKEND_URL
 ): Promise<Page> {
     // Runtime configuration and instance replacement are routed by Playwright.
-    const context = await browser.newContext({
-        serviceWorkers: 'block',
-        ...screen,
-    });
+    const context = await browser.newContext({ serviceWorkers: 'block' });
     await context.addInitScript(startInEnglish);
     const page = await context.newPage();
     await page.route('**/assets/app-config.js', (route) =>

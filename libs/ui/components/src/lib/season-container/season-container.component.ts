@@ -146,11 +146,6 @@ export class SeasonContainerComponent implements OnInit {
      * channel does in Direct. Never MPV/VLC: those are gone.
      */
     readonly startingEpisodeId = input<number | null>(null);
-    /**
-     * True while the host's player has not shown its first picture yet: the
-     * rows under the window wait for it (`season-first-rows.ts`).
-     */
-    readonly pictureAwaited = input(false);
     /** Per-season descriptions (TMDB/provider), keyed by season key. */
     readonly seasonDescriptions = input<Record<string, string> | null>(null);
     /**
@@ -322,7 +317,7 @@ export class SeasonContainerComponent implements OnInit {
         this.metaState() === 'bare' || this.phone() ? 'list' : this.viewMode()
     );
 
-    /** The rows to build now: those the window can show, then the others. */
+    /** The rows to build now: those the window can show, then all of them. */
     readonly firstRows = createSeasonFirstRows(this);
 
     /**
@@ -434,7 +429,6 @@ export class SeasonContainerComponent implements OnInit {
             return;
         }
         this.selectedSeason.set(playingSeason);
-        this.firstRows.reach(this.playingEpisodeId());
         // Wait a tick so the episode list re-renders for the new season.
         setTimeout(() =>
             showEpisodeRow(this.host, this.playingEpisodeId(), 'smooth')
@@ -443,7 +437,6 @@ export class SeasonContainerComponent implements OnInit {
 
     /** 3.35: at once — a glide over a hundred rows would only be a wait. */
     scrollToEpisode(episodeId: number): void {
-        this.firstRows.reach(episodeId);
         showEpisodeRow(this.host, episodeId);
     }
 

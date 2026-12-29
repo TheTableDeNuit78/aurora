@@ -99,8 +99,6 @@ export class StubWebPlayerViewComponent {
     readonly title = input('');
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly timelineSegments = input<unknown>(null);
-    readonly playbackStarted = output<ResolvedPortalPlayback>();
-    readonly playbackFailed = output<string>();
     // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
     // U1, with its PlaybackFallbackRequest type) — emitting it must start
     // nothing.

@@ -7,7 +7,6 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { injectTranslationTick } from '@iptvnator/services';
 import { GLOBAL_SEARCH_MIN_LENGTH } from '@iptvnator/shared/interfaces';
 import {
-    isWorkspaceActorPage,
     WorkspacePortalContext,
     WorkspaceSearchCapability,
 } from '@iptvnator/workspace/shell/util';
@@ -50,11 +49,6 @@ const ACCOUNT_SECTION_FROM: ReadonlyMap<
     ['recent', { from: 'global-recent', pageField: true }],
     ['downloads', { from: 'downloads', pageField: true }],
 ]);
-
-/** The typing pauses this long before its search is asked ahead of Enter. */
-const SEARCH_AHEAD_PAUSE_MS = 150;
-/** Two letters are a word still being typed: only the page asks for them. */
-const SEARCH_AHEAD_MIN_LENGTH = 3;
 
 @Injectable()
 export class WorkspaceShellSearchService {
@@ -104,16 +98,6 @@ export class WorkspaceShellSearchService {
         pageField: boolean;
     } | null>(() => {
         const route = this.routeState.currentRoute();
-        // An actor's page (DEFAUT-ACTEUR-LOUPE): the magnifier was off there,
-        // alone of the account's pages. No list to filter, as « Nouveautés »
-        // below; a Stalker portal's too, whose bar does the same (C217 a).
-        if (
-            route.context &&
-            route.section === null &&
-            isWorkspaceActorPage(this.routeState.currentUrl())
-        ) {
-            return { context: route.context, from: null, pageField: false };
-        }
         if (route.kind === 'portal' && route.context?.provider === 'xtreams') {
             if (
                 route.section === 'vod' ||
@@ -127,17 +111,10 @@ export class WorkspaceShellSearchService {
                 : undefined;
             return page ? { context: route.context, ...page } : null;
         }
-        // « Nouveautés » too: it has no list to filter, so no field of its
-        // own, and no group of its own to put first in the results.
-        const isNewTitles = route.kind === 'new-titles';
-        if (isNewTitles || SEARCHES_ACTIVE_ACCOUNT.has(route.kind)) {
+        if (SEARCHES_ACTIVE_ACCOUNT.has(route.kind)) {
             const account = this.routeState.railContext();
             if (account?.provider === 'xtreams') {
-                return {
-                    context: account,
-                    from: isNewTitles ? null : route.kind,
-                    pageField: !isNewTitles,
-                };
+                return { context: account, from: route.kind, pageField: true };
             }
         }
         return null;
@@ -296,29 +273,7 @@ export class WorkspaceShellSearchService {
         () => this.searchCapability().statusLabel
     );
 
-    /**
-     * 5-RECHERCHE-PREMIERE-FOIS-LENTE-F3: where Enter opens an Xtream
-     * account's search, its database is asked once the typing pauses: at
-     * Enter the answer is there, in that page's first image.
-     */
-    private askAhead(term: string): void {
-        const { behavior, context } = this.searchCapability();
-        if (behavior === 'advanced-only' && context?.provider === 'xtreams') {
-            this.xtreamStore.searchAhead(context.playlistId, term);
-        }
-    }
-
-    private aheadTimer: ReturnType<typeof setTimeout> | undefined;
-
     onSearchInput(value: string): void {
-        clearTimeout(this.aheadTimer);
-        const term = value.trim();
-        if (term.length >= SEARCH_AHEAD_MIN_LENGTH) {
-            this.aheadTimer = setTimeout(
-                () => this.askAhead(term),
-                SEARCH_AHEAD_PAUSE_MS
-            );
-        }
         if (this.searchesWholeAccount()) {
             this.accountQuery.set({ path: this.currentPath(), value });
             return;
@@ -328,18 +283,13 @@ export class WorkspaceShellSearchService {
 
     onSearchEnter(value: string): void {
         const trimmedValue = value.trim();
-        // Not asked here: the page being built, its first result came up to
-        // 23 ms later than when the page asks (measured, 28 Dec 2026).
-        clearTimeout(this.aheadTimer);
 
         // Films, Series, Direct — and Downloads, Favourites, History (C200):
         // the account's search, the page's list left as it is.
         const wholeAccount = this.wholeAccount();
         if (wholeAccount) {
             this.accountQuery.set({ path: '', value: '' });
-            if (wholeAccount.context.provider === 'xtreams') {
-                this.xtreamStore.setSearchTerm(trimmedValue);
-            }
+            this.xtreamStore.setSearchTerm(trimmedValue);
             void this.router.navigate(
                 this.accountSearchTarget(wholeAccount.context),
                 {

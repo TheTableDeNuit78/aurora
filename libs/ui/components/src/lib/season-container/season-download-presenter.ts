@@ -297,8 +297,9 @@ export class SeasonDownloadPresenter {
             void this.resume(row);
         } else if (row.presentation.action === EPISODE_DOWNLOAD_ACTIONS.Play) {
             void this.play(row);
-        } else {
-            // Asks for it, or again for one that failed.
+        } else if (
+            row.presentation.action === EPISODE_DOWNLOAD_ACTIONS.Download
+        ) {
             void this.enqueueOne(episode);
         }
     }
@@ -417,8 +418,6 @@ export class SeasonDownloadPresenter {
                 ? EPISODE_DOWNLOAD_STATES.download
                 : EPISODE_DOWNLOAD_STATES.blocked;
         }
-        return download?.status === 'failed'
-            ? EPISODE_DOWNLOAD_STATES.retry
-            : EPISODE_DOWNLOAD_STATES.download;
+        return EPISODE_DOWNLOAD_STATES.download;
     }
 }

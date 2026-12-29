@@ -77,10 +77,6 @@ abstract class PhonePart {
     void onConfigurationChanged(Configuration configuration) {
     }
 
-    /** The phone is hot or short of battery, or no longer ({@link CalmMode}). */
-    void onCalm(boolean on) {
-    }
-
     /** The app, already open, is asked for again: its icon, or « Gérer l'espace » ({@code .ui.ManageSpace}). */
     void onNewIntent(Intent intent) {
     }

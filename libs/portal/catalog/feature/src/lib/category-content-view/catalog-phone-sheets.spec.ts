@@ -182,7 +182,7 @@ describe('createCatalogPhoneSheets', () => {
         expect(setWatch).toHaveBeenCalledWith(null);
     });
 
-    // Idea 65: « Netflix » by a pill too, its sheet by the pill's own name.
+    // Idea 65: « Netflix » by a pill too, its sheet naming JustWatch.
     it('opens the platforms, « Toutes » first, and applies the one touched', () => {
         const NETFLIX = { key: 'netflix', label: 'Netflix' };
         const options = signal<(typeof NETFLIX)[]>([]);
@@ -206,7 +206,7 @@ describe('createCatalogPhoneSheets', () => {
 
         sheets.openPlatform();
         const { sheet } = opened();
-        expect(sheet?.titleKey).toBe('WORKSPACE.PLATFORMS.PILL');
+        expect(sheet?.titleKey).toBe('WORKSPACE.PLATFORMS.SHEET');
         expect(sheet?.chosen).toBeNull();
         expect(sheet?.options).toEqual([
             { value: null, labelKey: 'WORKSPACE.PLATFORMS.ALL' },

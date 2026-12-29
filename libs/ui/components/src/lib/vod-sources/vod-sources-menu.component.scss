@@ -2,7 +2,6 @@
 @use '../../../../styles/catalog-toolbar' as toolbar;
 @use '../../../../styles/focus-ring';
 @use '../../../../styles/switch';
-@use '../../../../styles/touch-zone';
 
 // The popover is height-capped by its overlay to the space beside the anchor,
 // so everything from the host down must let the list — and only the list —
@@ -241,16 +240,6 @@
     white-space: nowrap;
 }
 
-// « Available » without one yes: why these copies are listed all the same.
-.sources-menu__unconfirmed {
-    flex: none;
-    margin: 0;
-    padding: 0 10px 8px;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--app-eyebrow-color);
-}
-
 // The language filter: a `filter-chip` at the row's end that opens the
 // language menu, on while a language is picked.
 .sources-menu__lang {
@@ -312,37 +301,4 @@
     margin: 0 0 4px 14px;
     padding-left: 4px;
     border-left: 1px solid var(--app-separator);
-}
-
-// ── Under the finger ────────────────────────────────────────────────────────
-
-// 48px each, drawn as with a mouse (the mobile app, 3.31): two lines of chips
-// lie 48px apart, and the last « copies » keeps its own room below.
-@media (hover: none) and (pointer: coarse) {
-    .filter-chip,
-    .sources-menu__variants-toggle {
-        @include touch-zone.zone;
-        position: relative;
-    }
-
-    // The film's name whole, how its copies were found under it.
-    .sources-menu__header {
-        flex-wrap: wrap;
-        row-gap: 0;
-    }
-
-    .sources-menu__chips {
-        row-gap: 20px;
-        padding-block: 10px 18px;
-    }
-
-    .sources-menu__filter,
-    .sources-menu__footer {
-        min-height: 48px;
-        box-sizing: border-box;
-    }
-
-    .sources-menu__list {
-        padding-bottom: 13px;
-    }
 }

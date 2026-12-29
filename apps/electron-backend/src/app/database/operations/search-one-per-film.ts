@@ -1,18 +1,21 @@
 import { sql } from 'drizzle-orm';
 import { CONTENT_TITLE_INDEX_IS_WHOLE_SQL } from '@iptvnator/shared/database';
-import {
-    onePerFilm,
-    type OnePerFilm,
-    type SearchedCategory,
-} from '@iptvnator/shared/interfaces';
+import { filmCopyOf } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
-import { everyRow } from './xtream-content-operation-steps';
+import { everyRow, type OnePerFilm } from './xtream-content-operation-steps';
 
 /**
  * Idea 118 (Hugo, 23 Dec 2026): a film the provider lists twice is one result
- * of the search. The rule is `onePerFilm`, shared with the phone app; here,
- * what it reads of the PC's database. The other copies are in the « Sources »
- * of the film's sheet (`title-sources-own-copies.ts`).
+ * of the search. Its other copies are in the « Sources » of its sheet
+ * (`title-sources-own-copies.ts`), which reads them by the same
+ * `filmCopyOf`: nothing leaves the results that the sheet does not offer.
+ *
+ * - The first of them in the results' order stays; the one he last played,
+ *   or keeps in his favorites, goes before it: « Reprendre » is on its sheet.
+ * - One stream filed in two categories is one result, a film or a series. Two
+ *   streams of a series stay two: its sheet has no « Sources ».
+ * - A category he hid is offered by no sheet: its rows never merge.
+ * - Channels are left alone.
  */
 
 /** What the rule reads of a result. */
@@ -92,19 +95,64 @@ export async function readOnePerFilm<T extends SearchedRow>(
             SELECT id, name, hidden FROM categories
             WHERE id IN ${listOf(rows.map(({ category_id }) => category_id))}
         `)) as CategoryRow[];
-        const byId = new Map(
-            categories.map(
-                ({ id, name, hidden }): [number, SearchedCategory] => [
-                    id,
-                    { name, hidden: !!hidden },
-                ]
-            )
-        );
+        const his = await readHis(db, playlistId, rows);
         return onePerFilm(
-            ({ category_id }) => byId.get(category_id),
-            await readHis(db, playlistId, rows)
+            new Map(categories.map((category) => [category.id, category])),
+            his
         );
     } catch {
         return everyRow;
     }
+}
+
+function onePerFilm<T extends SearchedRow>(
+    categories: ReadonlyMap<number, CategoryRow>,
+    his: ReadonlyMap<T, number>
+): OnePerFilm<T> {
+    /** A row's stream, then its film: none for a row that never merges. */
+    const names = new Map<T, readonly string[]>();
+    const namesOf = (row: T): readonly string[] => {
+        let known = names.get(row);
+        if (!known) {
+            const category = categories.get(row.category_id);
+            const film =
+                row.type === 'movie' && category
+                    ? filmCopyOf(row.title, category.name)
+                    : null;
+            known =
+                row.type === 'live' || !category || category.hidden
+                    ? []
+                    : [
+                          `${row.type}:${row.xtream_id}`,
+                          ...(film ? [`film|${film.key}`] : []),
+                      ];
+            names.set(row, known);
+        }
+        return known;
+    };
+
+    return (rows, limit, beside) => {
+        const hisCopies = new Map<string, T>();
+        for (const row of rows
+            .filter((one) => his.has(one))
+            .sort((a, b) => (his.get(a) ?? 0) - (his.get(b) ?? 0))) {
+            const film = namesOf(row)[1];
+            if (film && !hisCopies.has(film)) hisCopies.set(film, row);
+        }
+
+        const seen = new Set<string>();
+        for (const row of beside) {
+            for (const name of namesOf(row)) seen.add(name);
+        }
+        const kept: T[] = [];
+        for (const row of rows) {
+            if (kept.length === limit) break;
+            const first = hisCopies.get(namesOf(row)[1]) ?? row;
+            const both = [...namesOf(row), ...namesOf(first)];
+            if (both.some((name) => seen.has(name))) continue;
+            kept.push(first);
+            for (const name of both) seen.add(name);
+        }
+        return kept;
+    };
 }

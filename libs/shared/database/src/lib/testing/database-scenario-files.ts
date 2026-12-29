@@ -7,7 +7,6 @@ import {
     databaseSetAsideAtOpen,
     initDatabase,
 } from '../connection';
-import { setDatabaseConnectionObserver } from '../connection-observer';
 import { SCHEMA_GENERATION } from '../schema-generation';
 
 /**
@@ -58,32 +57,6 @@ export function values(file: string, query: string): unknown[] {
         );
     } finally {
         sqlite.close();
-    }
-}
-
-/** One open: true when it made or changed the schema again. */
-export async function openSetsSchemaUp(): Promise<boolean> {
-    const made: string[] = [];
-    setDatabaseConnectionObserver((connection) => {
-        const note = (sql: string) => {
-            if (/^\s*(CREATE|ALTER|DROP)\b/i.test(sql)) made.push(sql);
-        };
-        const { exec, prepare } = connection;
-        connection.exec = (sql) => {
-            note(sql);
-            return exec.call(connection, sql);
-        };
-        connection.prepare = ((sql: string) => {
-            note(sql);
-            return prepare.call(connection, sql);
-        }) as typeof connection.prepare;
-    });
-    try {
-        await initDatabase();
-        return made.length > 0;
-    } finally {
-        closeDatabase();
-        setDatabaseConnectionObserver(null);
     }
 }
 

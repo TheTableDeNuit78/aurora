@@ -6,11 +6,11 @@ import {
     ElementRef,
     input,
     output,
+    signal,
     untracked,
     viewChild,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { FailedUntilBack } from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
 import { episodeRowsNearPlaying } from '../fullscreen-episode-panel/episode-rows-near-playing';
 import type { UpNextRailItem } from './up-next-rail.util';
@@ -43,7 +43,7 @@ export class UpNextRailComponent {
     );
 
     /** Stills that failed to load; their rows fall back to the number. */
-    private readonly failedStills = new FailedUntilBack();
+    readonly failedStills = signal<ReadonlySet<number>>(new Set());
 
     private readonly list = viewChild<ElementRef<HTMLElement>>('list');
     private readonly playingId = computed(
@@ -64,13 +64,11 @@ export class UpNextRailComponent {
     }
 
     hasStill(item: UpNextRailItem): boolean {
-        return (
-            item.thumbnailUrl !== null && !this.failedStills.has(`${item.id}`)
-        );
+        return item.thumbnailUrl !== null && !this.failedStills().has(item.id);
     }
 
     onStillError(item: UpNextRailItem): void {
-        this.failedStills.add(`${item.id}`);
+        this.failedStills.update((failed) => new Set(failed).add(item.id));
     }
 
     /** « 02 », as the series sheet writes an episode's number. */

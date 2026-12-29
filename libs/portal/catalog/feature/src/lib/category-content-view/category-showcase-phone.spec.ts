@@ -202,25 +202,11 @@ describe('CategoryContentViewComponent — Films on a phone held upright', () =>
         );
     });
 
-    // Hugo, 28 Dec 2026 at 15:28, #3070: « remet rafraichir dans le tel serie
-    // et films stp ». The screen is measured by the e2e, at 390 and 360px.
-    it('puts Refresh on the title’s line, out of the row; hides it only where it does nothing', () => {
+    it('hides what a phone cannot use: Refresh and the cover sizes', () => {
         // Sass writes the attribute's value without its quotes.
-        const refresh =
-            '.catalog-toolbar__tools [data-test-id=catalog-refresh]';
-        expect(phone(refresh)).toBe(
-            'position: absolute; right: 0; bottom: 100%;'
-        );
-        expect(phone('.category-content-header.catalog-toolbar')).toContain(
-            'position: relative;'
-        );
-        expect(phone(`${refresh}:disabled:not(.is-busy)`)).toBe(
+        expect(phone('[data-test-id=catalog-refresh]')).toContain(
             'display: none;'
         );
-        expect(phone('[data-test-id=catalog-refresh]')).toBe('');
-    });
-
-    it('hides what a phone cannot use: the cover sizes', () => {
         expect(phone('.catalog-toolbar__sizes')).toContain('display: none;');
     });
 

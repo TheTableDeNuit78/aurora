@@ -3,13 +3,9 @@ import {
     effect,
     ElementRef,
     inject,
-    type Injector,
     type Signal,
     untracked,
 } from '@angular/core';
-import { PHONE_CALM } from '@iptvnator/services';
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { toXtreamPlaylistData } from '../xtream-route-playlist';
 import {
     AccountFullCheckService,
     type AccountFullPlaylist,
@@ -23,13 +19,6 @@ export interface PagePlace {
     /** Direct: its channels start, where a fiche has its buttons. */
     readonly channels?: boolean;
 }
-
-/**
- * The mobile app, 4.77: a finger also reaches what it only scrolls from. It
- * asks once it stayed this long, or lifts before: a scroll takes it away from
- * the page first (pointercancel), and asks the provider nothing.
- */
-const FINGER_STAYS_MS = 50;
 
 /**
  * 5-LECTEUR-F5: a fiche asks how many places its account uses before the
@@ -69,51 +58,10 @@ export function askPlaceAhead(place: PagePlace): void {
             ask(untracked(place.playlist));
         }
     };
-    let finger: ReturnType<typeof setTimeout> | undefined;
-    const fingerGone = () => {
-        clearTimeout(finger);
-        finger = undefined;
-    };
-    const over = (event: Event) => {
-        fingerGone();
-        if ((event as PointerEvent).pointerType !== 'touch') {
-            reached(event);
-            return;
-        }
-        finger = setTimeout(() => {
-            finger = undefined;
-            reached(event);
-        }, FINGER_STAYS_MS);
-    };
-    const lifted = (event: Event) => {
-        if (finger === undefined) return;
-        fingerGone();
-        reached(event);
-    };
-    page.addEventListener('pointerover', over, { passive: true });
-    page.addEventListener('pointerup', lifted, { passive: true });
-    page.addEventListener('pointercancel', fingerGone, { passive: true });
+    page.addEventListener('pointerover', reached, { passive: true });
     page.addEventListener('focusin', reached);
     inject(DestroyRef).onDestroy(() => {
-        fingerGone();
-        page.removeEventListener('pointerover', over);
-        page.removeEventListener('pointerup', lifted);
-        page.removeEventListener('pointercancel', fingerGone);
+        page.removeEventListener('pointerover', reached);
         page.removeEventListener('focusin', reached);
     });
-}
-
-/**
- * 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: the same for a button that starts
- * a title from outside its fiche (`PORTAL_PLACE_AHEAD`). As for the fiche it
- * prepares, a phone hot or short of battery asks nothing before the click.
- */
-export function askPlaceAheadOf(
-    injector: Injector,
-    playlist: PlaylistMeta | undefined
-): void {
-    if (injector.get(PHONE_CALM)()) return;
-    injector
-        .get(AccountFullCheckService)
-        .askAhead(toXtreamPlaylistData(playlist ?? null));
 }

@@ -5,18 +5,32 @@ import {
 } from '@angular/core';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import {
-    filmSheetState,
-    keepFilmSecond,
+    PLAY_ON_ARRIVAL_STATE_KEY,
     PORTAL_PLAYBACK_POSITIONS,
+    PortalPlaybackPositions,
     withPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
 import {
     forgetUnplayedPhoneAppFilm,
+    FULL_PLAYER_STATE_KEY,
     PhoneAppFilm,
+    PLACE_STATE_KEY,
 } from '@iptvnator/shared/interfaces';
+
+/** Of the entry itself, or of what lies over its page: not what it shows. */
+const NOT_ITS_PAGE = [
+    'navigationId',
+    'ɵrouterPageId',
+    PLAY_ON_ARRIVAL_STATE_KEY,
+    FULL_PLAYER_STATE_KEY,
+    PLACE_STATE_KEY,
+];
 
 /** How far a player may start from the film's second and still be there. */
 const NEAR_SECONDS = 5;
+
+/** The page never waits longer for the film's second to be written. */
+const WRITE_LIMIT_MS = 2000;
 
 /**
  * APK-MOBILE.md, 3.14: Android closed the phone app while a film played, and
@@ -35,7 +49,12 @@ export function reopenPhoneFilm(page: Window): EnvironmentProviders[] {
     return [
         provideAppInitializer(() => {
             forgetOnceLeft(inject(Router), hold);
-            return keepFilmSecond(inject(PORTAL_PLAYBACK_POSITIONS), film);
+            return Promise.race([
+                writeItsSecond(inject(PORTAL_PLAYBACK_POSITIONS), film),
+                new Promise<void>((resolve) =>
+                    setTimeout(resolve, WRITE_LIMIT_MS)
+                ),
+            ]);
         }),
     ];
 }
@@ -65,16 +84,40 @@ function showItsSheet({ history, location }: Window, film: PhoneAppFilm): void {
     const here = location.pathname + location.search + location.hash;
     if (
         here === film.url &&
-        JSON.stringify(filmSheetState(history.state)) ===
-            JSON.stringify(filmSheetState(film.state))
+        JSON.stringify(pageState(history.state)) ===
+            JSON.stringify(pageState(film.state))
     ) {
         history.replaceState(withPlayOnArrival(history.state), '');
     } else {
         history.pushState(
-            withPlayOnArrival(filmSheetState(film.state)),
+            withPlayOnArrival(pageState(film.state)),
             '',
             film.url
         );
+    }
+}
+
+function pageState(state: unknown): Record<string, unknown> {
+    const kept: Record<string, unknown> = { ...(state as object | null) };
+    for (const key of NOT_ITS_PAGE) delete kept[key];
+    return kept;
+}
+
+/** A newer second, the PC's for instance, stays. */
+async function writeItsSecond(
+    positions: PortalPlaybackPositions,
+    { playlistId, position, at }: PhoneAppFilm
+): Promise<void> {
+    try {
+        const kept = await positions.getPlaybackPosition(
+            playlistId,
+            position.contentXtreamId,
+            position.contentType
+        );
+        if (Date.parse(kept?.updatedAt ?? '') >= at) return;
+        await positions.savePlaybackPosition(playlistId, position);
+    } catch {
+        // The film then starts where the sheet knows it was: never no page.
     }
 }
 

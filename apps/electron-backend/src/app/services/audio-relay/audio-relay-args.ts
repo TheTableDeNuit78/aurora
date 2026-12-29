@@ -52,9 +52,9 @@ export interface AudioRelaySource {
     readonly referer?: string | null;
     readonly origin?: string | null;
     /**
-     * C367 C: the PC's player saw its picture never decode — the MP4 relay,
-     * or a channel's, converts it ({@link CONVERTED_VIDEO_ARGS}). The TV's
-     * runs never read it.
+     * C367 C: the PC's player saw its picture never decode — the MP4
+     * relay converts it ({@link CONVERTED_VIDEO_ARGS}). The TV's runs never
+     * read it.
      */
     readonly convertVideo?: boolean;
     /**
@@ -96,19 +96,6 @@ export function keyframeSeek(start: number): number {
  */
 export function entersBetweenKeyframes(url: string): boolean {
     return /^[^?#]*\.ts(?:[?#]|$)/i.test(url);
-}
-
-/**
- * A raw MPEG-TS, by its name or by the panel's script that gives a programme
- * again, unless asked for a list. It has no table: where the provider serves
- * ranges, ffmpeg reads its last seconds for its length, and gropes for a place.
- */
-export function isRawTs(url: string): boolean {
-    return (
-        entersBetweenKeyframes(url) ||
-        (/^[^?#]*\/timeshift\.php\?/i.test(url) &&
-            !/[?&]extension=m3u8(?:[&#]|$)/i.test(url))
-    );
 }
 
 /**
@@ -357,12 +344,7 @@ export function buildAudioRelayArgs(
             : source.rewrapVideo === true
               ? 'rewrap'
               : 'copy';
-    // DEFAUT-REPLAY-SON-AC3-F7: a raw `.ts` read straight on, once. ffmpeg would
-    // ask for its last seconds first, which a play from 0 does without: an
-    // account of one place may be refused them, and the film with them.
-    const straightOn = endsWhenCut && start === 0 && isRawTs(source.url);
     return [
-        ...(straightOn ? ['-seekable', '0'] : []),
         ...relayInputArgs(source, start, sounds, video, endsWhenCut, near),
         ...(near
             ? ['-metadata:s:v:0', `handler_name=${RELAY_START_UNKNOWN}`]
@@ -376,36 +358,6 @@ export function buildAudioRelayArgs(
         'mp4',
         'pipe:1',
         ...subtitleOutputArgs(subtitleTracks, start),
-    ];
-}
-
-/**
- * DEFAUT-CHAINE-SON-AC3-F7: a channel from now on, as MPEG-TS for mpegts.js,
- * its picture copied, its first sound in AAC. Its tracks known after 1 s of
- * it at most, not 5: the picture waits for that. Cut, it ends
- * (`endsWhenCut`): the page asks for the place before it opens it again.
- *
- * DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: `source.convertVideo`, a channel in
- * MPEG-2, which no engine of the page reads: its picture converted as a
- * film's. Broadcasts of that age are often interlaced: those frames alone are
- * made whole again (`yadif`), or all that moves would show a comb.
- */
-export function buildAudioRelayLiveArgs(source: AudioRelaySource): string[] {
-    const converted = source.convertVideo === true;
-    return [
-        '-analyzeduration',
-        '1000000',
-        ...relayInputArgs(
-            source,
-            0,
-            false,
-            converted ? 'convert' : 'copy',
-            true
-        ),
-        ...(converted ? ['-vf', 'yadif=deint=interlaced'] : []),
-        '-f',
-        'mpegts',
-        'pipe:1',
     ];
 }
 

@@ -90,14 +90,6 @@ export interface PortalCatalogPlatforms {
     retry(): void;
 }
 
-/** What a list is narrowed to and sorted by, beside its category and search. */
-export interface PortalCatalogRefinements {
-    readonly sort: PortalCatalogSortMode;
-    readonly watch: PortalWatchStateFilter;
-    /** The platform's key. */
-    readonly platform: string | null;
-}
-
 /** A title hidden by hand: its screen and its name as the provider lists it. */
 export interface PortalCatalogHiddenTitle {
     readonly type: 'vod' | 'series';
@@ -138,19 +130,6 @@ export interface PortalCatalogSearchElsewhere {
 export interface PortalCatalogGridFavorites {
     readonly ids: Signal<ReadonlySet<string> | null>;
     toggle(item: Record<string, unknown>): void;
-}
-
-/**
- * Optional bookmark on each catalog card, beside its star (idea 122): which
- * cards are in one of his lists, by their grid id, and what its click and the
- * menu's row do.
- */
-export interface PortalCatalogTitleLists {
-    readonly ids: Signal<ReadonlySet<string> | null>;
-    /** The bookmark: puts the title in his last list, or opens the choice. */
-    mark(item: Record<string, unknown>): void;
-    /** Opens the choice of its lists. */
-    choose(item: Record<string, unknown>): void;
 }
 
 /**
@@ -248,13 +227,6 @@ export interface PortalCatalogFacade<
     readonly positionsLoad?: PortalCatalogPositionsLoad;
     readonly mergeDuplicates?: PortalCatalogMergeDuplicates;
     readonly platforms?: PortalCatalogPlatforms;
-    /**
-     * Optional (APK-MOBILE.md, 4.46): the phone app keeps them, and puts them
-     * back in the page it opens after Android closed it. An order put back is
-     * for that page only: never written as the user's own.
-     */
-    readonly refinements?: Signal<PortalCatalogRefinements>;
-    restoreRefinements?(kept: PortalCatalogRefinements): void;
     /** Where else an empty search in a category finds its words. */
     readonly searchElsewhere?: Signal<
         readonly PortalCatalogSearchElsewhere[] | null
@@ -287,8 +259,6 @@ export interface PortalCatalogFacade<
      * the page lives — never by the route's facade, which outlives it.
      */
     createGridFavorites?(): PortalCatalogGridFavorites;
-    /** Optional bookmark on each card (idea 122), made as the star is. */
-    createTitleLists?(): PortalCatalogTitleLists;
     /**
      * Optional film rows of the card menu (C75 A). Called once by the page,
      * in its own injection context, as the star is.

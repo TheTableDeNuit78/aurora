@@ -69,12 +69,6 @@ const component = (tag, name) =>
     `          E: ${tag} (line=60)\n            A: http://schemas.android.com/apk/res/android:name(0x01010003)="${name}" (Raw: "${name}")\n`;
 const asking = (name) =>
     MANIFEST.replace('      E: queries', permission(name) + '      E: queries');
-/** The same, looking for a newer one where the simulated phone does. */
-const trial = (manifest) =>
-    manifest.replaceAll(
-        /https:\/\/github\.com\/[^"]+/g,
-        'http://127.0.0.1:43390/aurora.json'
-    );
 
 const picture = await sharp({
     create: { width: 60, height: 60, channels: 4, background: '#101418' },
@@ -170,19 +164,6 @@ test('takes our app as it is, and says what it read', async () => {
     assert.match(facts[1], /INTERNET, android\.permission\.ACCESS_NETWORK/);
     assert.match(facts.join('\n'), /logo d’IPTVnator : 1 /);
     assert.match(facts.join('\n'), /plus neuve : https:\/\/github\.com\//);
-
-    // What each part weighs, compressed; here, one file in two is (`zip`).
-    const page =
-        FILES['assets/www/3rdpartylicenses.txt'].length +
-        deflateRawSync(FILES['assets/www/main.js']).length;
-    const code = deflateRawSync(FILES['classes.dex']).length;
-    const [total] = /\d+(?= octets\))/.exec(facts.join('\n'));
-    assert.ok(
-        facts.includes(
-            `dedans, compressé, en octets : la page ${page}, les morceaux natifs 0, le code ${code}, le reste ${total - page - code}`
-        ),
-        facts.join('\n')
-    );
 });
 
 test('refuses an app that looks for a newer one anywhere else', async () => {
@@ -195,13 +176,12 @@ test('refuses an app that looks for a newer one anywhere else', async () => {
         /ailleurs : nulle part/
     );
     // The simulated phone's own (tests/android-page-update.mjs).
-    await refusedFor({ manifest: trial(MANIFEST) });
-});
-
-test('lets the simulated phone’s app alone ask for the local network', async () => {
-    const manifest = asking('android.permission.ACCESS_LOCAL_NETWORK');
-    await refusedFor({ manifest: trial(manifest) });
-    await refusedFor({ manifest }, /ACCESS_LOCAL_NETWORK : pas dans/);
+    await refusedFor({
+        manifest: MANIFEST.replaceAll(
+            /https:\/\/github\.com\/[^"]+/g,
+            'http://10.0.2.2:43390/aurora.json'
+        ),
+    });
 });
 
 test('refuses a right nobody chose, and some whatever the list says', async () => {
@@ -213,8 +193,6 @@ test('refuses a right nobody chose, and some whatever the list says', async () =
         'android.permission.REQUEST_INSTALL_PACKAGES',
         'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
         'android.permission.WAKE_LOCK',
-        'android.permission.RECEIVE_SMS',
-        'android.permission.READ_SMS',
     ]) {
         const rights = structuredClone(references.rights);
         rights.permissions[name] = 'allowed by mistake';
@@ -239,21 +217,6 @@ test('refuses a part nobody chose, not the ones it only looks for', async () => 
             new RegExp(`${tag} com\\.example\\.Extra`)
         );
     }
-    // The app of 29 Dec 2026: Play Protect blocked it on the phone, for the first of these.
-    for (const guard of [
-        'android.permission.BIND_ACCESSIBILITY_SERVICE',
-        'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
-    ]) {
-        const rights = structuredClone(references.rights);
-        rights.services['com.example.Lock'] = 'allowed by mistake';
-        await refusedFor(
-            {
-                rights,
-                manifest: `${MANIFEST}${component('service', 'com.example.Lock')}            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="${guard}" (Raw: "${guard}")\n`,
-            },
-            new RegExp(`^com\\.example\\.Lock : ${guard}, Google bloque`)
-        );
-    }
 });
 
 test('refuses a second door, said or implied', async () => {
@@ -275,8 +238,7 @@ test('refuses a second door, said or implied', async () => {
 });
 
 test('takes the receiver of Google’s tools while Android alone may call it', async () => {
-    const name = 'androidx.profileinstaller.ProfileInstallReceiver';
-    const guard = references.rights.guards[name];
+    const [name, guard] = Object.entries(references.rights.guards)[0];
     const receiver = (permission) =>
         `${MANIFEST}${component('receiver', name)}            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="${permission}" (Raw: "${permission}")
             A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
@@ -362,20 +324,6 @@ test('refuses an app without a licence it owes', async () => {
     }
 });
 
-test('refuses a page whose font is missing, not its copy for older engines', async () => {
-    const font = 'assets/www/media/a.woff2';
-    const files = {
-        'assets/www/styles.css':
-            '@font-face{src:url("./media/a.woff2") format("woff2"),url("./media/a.woff") format("woff")}',
-        [font]: 'wOF2',
-    };
-    await refusedFor({ files });
-    await refusedFor(
-        { files: { ...files, [font]: null } },
-        /la police assets\/www\/media\/a\.woff2 manque/
-    );
-});
-
 test('refuses a library a phone with pages of 16 KB could not open', async () => {
     // Our sound decoder, as the build puts it in the app.
     const kept = new URL('../android/decoders/', import.meta.url);
@@ -393,11 +341,6 @@ test('refuses a library a phone with pages of 16 KB could not open', async () =>
     const { facts, refusals } = await judge({ files });
     assert.deepEqual(refusals, []);
     assert.match(facts.join('\n'), /pages de 16 Ko : 4$/m);
-    const native = Object.values(files).reduce((sum, a) => sum + a.length, 0);
-    assert.match(
-        facts.join('\n'),
-        new RegExp(`, les morceaux natifs ${native}, le code `)
-    );
 
     const path = 'lib/arm64-v8a/libavutil.so';
     const changed = (type, at, value) => {

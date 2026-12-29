@@ -28,7 +28,6 @@ import {
     XtreamApiService,
     XtreamCredentials,
 } from '../services/xtream-api.service';
-import { CatalogReadAhead } from './catalog-read-ahead';
 import {
     DbCategoryType,
     IXtreamDataSource,
@@ -83,10 +82,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         AbortSignal,
         { readonly type: StreamType; readonly download: RemoteList }
     >();
-
-    private readonly ahead = new CatalogReadAhead(() =>
-        this.dbService.getCatalogRevision()
-    );
 
     private async getEnabledContentTypes(
         playlistId: string
@@ -314,11 +309,9 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         type: CategoryType
     ): Promise<XtreamCategoryFromDb[]> {
         if (!(await this.isEnabled(playlistId, type))) return [];
-        const dbType = mapCategoryTypeToDbType(type);
-        return (
-            (await this.ahead.take<XtreamCategoryFromDb>(
-                `${playlistId}:categories:${dbType}`
-            )) ?? this.dbService.getXtreamCategories(playlistId, dbType)
+        return this.dbService.getXtreamCategories(
+            playlistId,
+            mapCategoryTypeToDbType(type)
         );
     }
 
@@ -497,42 +490,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         type: StreamType
     ): Promise<XtreamContentItem[]> {
         if (!(await this.isEnabled(playlistId, type))) return [];
-        return (
-            (await this.ahead.take<XtreamContentItem>(
-                `${playlistId}:content:${type}`
-            )) ?? this.dbService.getXtreamContent(playlistId, type)
-        );
-    }
-
-    async readAhead(playlistId: string, type: StreamType): Promise<void> {
-        if (!(await this.isEnabled(playlistId, type))) return;
-        const dbType = type === 'movie' ? 'movies' : type;
-        await this.ahead.start([
-            {
-                key: `${playlistId}:categories:${dbType}`,
-                read: () =>
-                    this.dbService.getXtreamCategories(playlistId, dbType),
-            },
-            {
-                key: `${playlistId}:content:${type}`,
-                read: () => this.dbService.getXtreamContent(playlistId, type),
-                // Its code comes now, with the home at rest, never at startup.
-                ready: (rows) =>
-                    void import('./catalog-rows-ahead').then(
-                        ({ workOutRowsAhead }) =>
-                            workOutRowsAhead(type, rows as readonly object[]),
-                        () => undefined
-                    ),
-            },
-        ]);
-    }
-
-    askAhead(): Promise<void> {
-        return this.ahead.ask();
-    }
-
-    aheadStillTrue(): Promise<boolean> {
-        return this.ahead.stillTrue();
+        return this.dbService.getXtreamContent(playlistId, type);
     }
 
     // =========================================================================
@@ -771,8 +729,8 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
      * No-op for Electron: DB-backed storage has no in-memory session cache to clear.
      */
     clearSessionCache(playlistId: string): void {
-        // The DB is the cache here; the store alone kept what a visit took.
-        this.ahead.forget(playlistId);
+        void playlistId;
+        // Electron uses the DB as its cache layer; no in-memory state to evict.
     }
 
     /** C145 d1: nothing kept is no reason to fail a playlist's opening. */
