@@ -78,6 +78,16 @@ const KNOWN_PLATFORMS: readonly KnownPlatform[] = [
     { key: 'arte', label: 'Arte', ids: [234], names: ['arte'] },
 ];
 
+/**
+ * The row of a screen's first visit, until TMDB answers: those it listed in
+ * France for the films and for the series alike on 24 Dec 2026, all of them
+ * but France TV.
+ */
+export const LISTED_PLATFORMS: readonly CatalogPlatform[] =
+    KNOWN_PLATFORMS.filter(({ key }) => key !== 'france-tv').map(
+        ({ key, label, ids }) => ({ key, label, ids })
+    );
+
 /** « Canal+ » and « Canal Plus » alike: small letters, one space apart. */
 function plainName(name: string): string {
     return name

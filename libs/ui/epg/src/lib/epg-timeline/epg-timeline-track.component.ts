@@ -37,6 +37,12 @@ interface PopoverState {
     readonly top: number;
 }
 
+/** The button goes down on a programme, wherever a click plays it. */
+export interface TimelineBlockPress {
+    readonly event: PointerEvent;
+    readonly block: TimelineBlock;
+}
+
 /**
  * The scrolling ribbon canvas: ticks, day dividers, programme blocks (with
  * width-adaptive content tiers), short-run group chips, the live playhead, and
@@ -61,6 +67,7 @@ export class EpgTimelineTrackComponent {
     readonly activeProgram = input<EpgProgram | null>(null);
     readonly currentLocale = input('en');
 
+    readonly blockPress = output<TimelineBlockPress>();
     readonly blockClick = output<TimelineBlock>();
     readonly watchClick = output<TimelineBlock>();
     readonly infoClick = output<TimelineBlock>();
@@ -140,6 +147,12 @@ export class EpgTimelineTrackComponent {
         if (event.target === event.currentTarget) {
             this.blockClick.emit(block);
         }
+    }
+
+    /** « i » only opens its details: all the rest of the block plays it. */
+    onBlockPress(event: PointerEvent, block: TimelineBlock): void {
+        if ((event.target as Element).closest('.epg-timeline__info')) return;
+        this.blockPress.emit({ event, block });
     }
 
     onBlockEnter(item: TimelineRenderBlock, event: Event): void {

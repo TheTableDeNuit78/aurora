@@ -28,19 +28,18 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     PORTAL_SHEET_PREFETCH,
-    sheetTargetOfLink,
+    sheetTargetOfOpening,
 } from '@iptvnator/portal/shared/util';
-import { SettingsStore } from '@iptvnator/services';
+import { FailedUntilBack, SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
+import { AuroraIconDirective } from '@iptvnator/ui/icons';
 import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 import { dashboardRailFirstCards } from './dashboard-rail-first-cards';
 import { DashboardRailPictures } from './dashboard-rail-pictures';
 import {
     dashboardRailMarks,
-    injectDashboardRailSeenIcon,
-    injectDashboardRailStarIcons,
     type DashboardRailFavorite,
 } from './dashboard-rail-star';
 import {
@@ -176,6 +175,7 @@ export interface DashboardRailActionSelection {
 @Component({
     selector: 'lib-dashboard-rail',
     imports: [
+        AuroraIconDirective,
         MatButtonModule,
         MatDividerModule,
         MatIcon,
@@ -266,10 +266,8 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly favoriteKeys = input<ReadonlySet<string> | null>(null);
     /** A poster's star clicked: the host adds the title or removes it. */
     readonly favoriteToggled = output<DashboardRailCard>();
-    protected readonly starIcons = injectDashboardRailStarIcons();
     /** The watched films' keys (4-8): a film poster in shows « VU ». */
     readonly seenKeys = input<ReadonlySet<string> | null>(null);
-    protected readonly seenIcon = injectDashboardRailSeenIcon();
     /** Each poster's star lit and « VU » (`dashboardRailMarks`). */
     protected readonly marks = dashboardRailMarks(
         this.favoriteKeys,
@@ -286,7 +284,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly canScrollLeft = signal(false);
     readonly canScrollRight = signal(false);
     /** The channel rows whose logo broke, by card id. */
-    readonly failedImages = signal<Record<string, true>>({});
+    readonly failedImages = new FailedUntilBack();
     protected readonly pictures = new DashboardRailPictures(this.resume);
     /** The cards its window shows, then all of them (5-ACCUEIL-F4). */
     protected readonly cards = dashboardRailFirstCards(this);
@@ -501,9 +499,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     }
 
     markFailed(id: string): void {
-        this.failedImages.update((state) =>
-            state[id] ? state : { ...state, [id]: true }
-        );
+        this.failedImages.add(id);
     }
 
     stopActionEvent(event: Event): void {
@@ -533,7 +529,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
      * the one its link opens; any other card asks nothing.
      */
     prefetchCard(card: DashboardRailCard, urgent: boolean): void {
-        const target = this.sheetPrefetch && sheetTargetOfLink(card.link);
+        const target = this.sheetPrefetch && sheetTargetOfOpening(card);
         if (target) this.sheetPrefetch?.prefetch(target, urgent);
     }
 

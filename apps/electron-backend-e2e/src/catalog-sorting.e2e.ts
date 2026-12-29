@@ -248,22 +248,27 @@ test.describe('Electron Catalog Sorting', () => {
             const vodSearchTitle = await firstVisibleGridTitle(app.mainWindow);
             await expectCatalogGrowsOnScroll(app.mainWindow);
 
-            // In-category search filters the whole list and resets the scroll
-            // — from the list's own field on Xtream's Films (C61 1 B).
+            // In-category search filters the whole list and starts it again
+            // — from the list's own field on Xtream's Films (C61 1 B). One
+            // title is enough for the page to reach a new list's place (4-11):
+            // it fell back to its top, the field going down as one typed.
             await expectCatalogSearchResetsToFirstPage(
                 app.mainWindow,
                 vodSearchTitle,
                 'list'
             );
             await expect
-                .poll(() => getCatalogGridScrollTop(app.mainWindow))
+                .poll(() => catalogListFromItsStart(app.mainWindow))
                 .toBeLessThan(2);
             await clearCatalogSearch(app.mainWindow, 'list');
 
+            await setPageNeverIdle(app.mainWindow, true);
             await expectDetailRoundTripRestoresScroll(
                 app.mainWindow,
                 /\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/
             );
+            await expectBarUpDrawsFewCards(app.mainWindow);
+            await expectCardsJoinAtRest(app.mainWindow);
 
             await openWorkspaceSection(app.mainWindow, 'Series');
             await clickCategoryByNameExact(
@@ -615,6 +620,157 @@ async function expectDetailRoundTripRestoresScroll(
         .toBeGreaterThan(100);
 }
 
+/** What the grid shows, as the browser laid it out. */
+function readCatalogRows(page: Page) {
+    return catalogGrid(page).evaluate((host: HTMLElement) => {
+        const grid = host.querySelector('.grid-list__grid') as HTMLElement;
+        const all = Array.from(grid.children) as HTMLElement[];
+        const cards = all.filter((node) => node.matches('mat-card'));
+        const gap = Number.parseFloat(getComputedStyle(grid).rowGap);
+        const middle = all.find((node) => node.style.gridRow);
+        const focused = document.activeElement as HTMLElement;
+        // Each row's top is the bottom of the one above, a gap lower.
+        const tops = Array.from(new Set(all.map((node) => node.offsetTop)));
+        tops.sort((a, b) => a - b);
+        const holes = tops.slice(1).filter((top, at) => {
+            const row = all.filter((node) => node.offsetTop === tops[at]);
+            const ends = row.map((node) => node.offsetTop + node.offsetHeight);
+            return Math.abs(top - Math.max(...ends) - gap) > 1;
+        });
+        return {
+            height: host.scrollHeight,
+            cards: cards.length,
+            columns: cards.filter((card) => card.offsetTop === tops[0]).length,
+            holes: holes.length,
+            spacers: all.length - cards.length,
+            keepsFocus: cards.includes(focused),
+            parted:
+                !!middle &&
+                cards[0].offsetTop < middle.offsetTop &&
+                middle.offsetTop < focused.offsetTop,
+        };
+    });
+}
+
+/** A page never idle builds no row at rest: the near ones can be looked at. */
+function setPageNeverIdle(page: Page, never: boolean): Promise<void> {
+    return page.evaluate((busy) => {
+        const view = window as unknown as Record<string, unknown>;
+        if (busy) view['idleKept'] = window.requestIdleCallback;
+        view['requestIdleCallback'] = busy ? undefined : view['idleKept'];
+    }, never);
+}
+
+/**
+ * Back from a sheet, the focus on its card far down the list, the bar dragged
+ * to the top: that card's row and one on each side stay with the screen's, a
+ * spacer between the two (5-FICHE-QUITTEE-LISTE-REVIENT-F3). Only a browser
+ * says where a grid puts it.
+ */
+async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
+    await catalogGrid(page).evaluate((host: HTMLElement) => {
+        host.scrollTop = 0;
+    });
+    await expect
+        .poll(async () => {
+            const { keepsFocus, parted, holes } = await readCatalogRows(page);
+            return { keepsFocus, parted, holes };
+        })
+        .toEqual({ keepsFocus: true, parted: true, holes: 0 });
+    const kept = await readCatalogRows(page);
+
+    // The focus gone, its rows too, and the list is as tall.
+    await page.evaluate(() =>
+        (document.activeElement as HTMLElement | null)?.blur()
+    );
+    await expect
+        .poll(async () => (await readCatalogRows(page)).cards)
+        .toBeLessThan(kept.cards);
+    const alone = await readCatalogRows(page);
+    expect(kept.cards - alone.cards).toBeLessThanOrEqual(3 * kept.columns);
+    expect(Math.abs(kept.height - alone.height)).toBeLessThanOrEqual(1);
+}
+
+/**
+ * The list left at rest halfway down: every card joins it, above and below,
+ * so that the wheel builds none, and what the screen shows does not move.
+ * Off the screen they are skipped again, as tall as they were laid out: only
+ * a browser remembers a card's size.
+ */
+async function expectCardsJoinAtRest(page: Page): Promise<void> {
+    const grid = catalogGrid(page);
+    const topOfShown = () =>
+        grid.evaluate(
+            (host: HTMLElement) =>
+                host.querySelector('#shown-card')?.getBoundingClientRect().top
+        );
+    await grid.evaluate((host: HTMLElement) => {
+        host.scrollTop = host.scrollHeight / 2;
+    });
+    await expect
+        .poll(() =>
+            grid.evaluate((host: HTMLElement) => {
+                const { top, bottom } = host.getBoundingClientRect();
+                const cards = Array.from(host.querySelectorAll('mat-card'));
+                const shown = cards.find((card) => {
+                    const box = card.getBoundingClientRect();
+                    return box.top > top && box.top < bottom;
+                });
+                if (shown) shown.id = 'shown-card';
+                return !!shown;
+            })
+        )
+        .toBe(true);
+    const before = await topOfShown();
+    expect((await readCatalogRows(page)).spacers).toBeGreaterThan(0);
+
+    // Idle again, it is asked for once other rows are due: two, lower down.
+    const moveBy = (px: number) =>
+        grid.evaluate((host: HTMLElement, by) => {
+            host.scrollTop += by;
+        }, px);
+    await setPageNeverIdle(page, false);
+    await moveBy(600);
+    await expect
+        .poll(
+            async () => {
+                const { spacers, holes } = await readCatalogRows(page);
+                return { spacers, holes };
+            },
+            { timeout: 20000 }
+        )
+        .toEqual({ spacers: 0, holes: 0 });
+    await expect
+        .poll(() =>
+            grid.evaluate((host: HTMLElement) => {
+                const cards = Array.from(host.querySelectorAll('mat-card'));
+                return cards.filter(
+                    (card) =>
+                        getComputedStyle(card).contentVisibility !== 'auto'
+                ).length;
+            })
+        )
+        .toBe(0);
+    const [skipped, laidOut] = await grid.evaluate((host: HTMLElement) => {
+        const cards = Array.from(
+            host.querySelectorAll<HTMLElement>('mat-card')
+        );
+        const layOut = (value: string) => {
+            for (const card of cards) card.style.contentVisibility = value;
+            return host.scrollHeight;
+        };
+        const before = host.scrollHeight;
+        const whole = layOut('visible');
+        layOut('');
+        return [before, whole];
+    });
+    expect(Math.abs(skipped - laidOut)).toBeLessThanOrEqual(1);
+    await moveBy(-600);
+    expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
+        2
+    );
+}
+
 /**
  * Proves the Stalker grid accumulates portal pages: either the measured
  * auto-fill already fetched past page one, or scrolling to the bottom does.
@@ -715,7 +871,15 @@ async function firstVisibleGridTitle(page: Page): Promise<string> {
         .locator('.category-content-layout mat-card .title')
         .first();
     await expect(title).toBeVisible({ timeout: 20000 });
-    return (await title.innerText()).trim();
+    // Its box may be there before its words: read once, they were empty one
+    // night, and the test searched for nothing.
+    let words = '';
+    await expect
+        .poll(async () => (words = (await title.innerText()).trim()), {
+            timeout: 20000,
+        })
+        .not.toBe('');
+    return words;
 }
 
 async function goBackFromDetail(page: Page): Promise<void> {
@@ -767,6 +931,24 @@ async function getCatalogGridScrollTop(page: Page): Promise<number> {
     return catalogGrid(page).evaluate((element: HTMLElement) =>
         Math.round(element.scrollTop)
     );
+}
+
+/**
+ * How far the page is, either way, from where a new list starts (4-11): the
+ * lead gone under the bar, the first row right under the toolbar held there.
+ */
+async function catalogListFromItsStart(page: Page): Promise<number> {
+    return catalogGrid(page).evaluate((grid: HTMLElement) => {
+        const lead = grid.querySelector(
+            '[data-test-id="catalog-showcase-lead"]'
+        );
+        const toolbar = grid.querySelector('.catalog-showcase-header');
+        if (!lead || !toolbar) return Infinity;
+        const line =
+            grid.getBoundingClientRect().top +
+            parseFloat(getComputedStyle(toolbar).top);
+        return Math.abs(lead.getBoundingClientRect().bottom - line);
+    });
 }
 
 function escapeRegex(value: string): string {

@@ -34,19 +34,17 @@ import {
 } from './app/startup/deferred-bootstrap';
 import type { DeferredEventsModule } from './app/startup/deferred-events';
 import { installErrorJournal } from './app/services/error-journal-install';
-import { acquireSingleInstanceLock } from './app/services/single-instance';
+import {
+    acquireSingleInstanceLock,
+    noteQuit,
+    waitForQuittingInstance,
+} from './app/services/single-instance';
 import { holdQuitUntilSettled } from './app/services/quit-hold';
 import {
     createPlaylistOpenRequest,
     extractPlaylistOpenRequestsFromArgv,
     playlistOpenRequests,
 } from './app/services/playlist-open-request';
-import { HOSTED_SERVER_ENABLED, store } from './app/services/store.service';
-import {
-    registerHostedServerEvents,
-    restoreHostedServer,
-    stopHostedServerOnQuit,
-} from './app/services/hosted-server.service';
 
 app.setName('iptvnator');
 // Before the first window: Windows drops a notification from an app id it
@@ -116,7 +114,6 @@ export default class Main {
         redirectMovedPictures(keptMovedSites());
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
-        registerHostedServerEvents(() => App.mainWindow);
 
         const deferred = createDeferredBootstrap<DeferredEventsModule, void>({
             load: () =>
@@ -156,15 +153,6 @@ export default class Main {
             .catch(() => undefined)
             .then(() => deferred.trigger())
             .catch(() => undefined);
-        // Beside the page, never ahead of it: waited for, the phone's server
-        // kept the window hidden until its process answered (20 s at most).
-        // The page needs none of it: Settings reads its state again every
-        // 3 s, and what the page hands it is kept until it is ready.
-        if (store.get(HOSTED_SERVER_ENABLED, false)) {
-            restoreHostedServer().catch((error: unknown) =>
-                console.error("The phone's server could not start:", error)
-            );
-        }
         await loadingMainWindow;
         // No update check at startup: Aurora has no automatic updates
         // (Hugo #434, 16 Nov 2026 at 23:35).
@@ -219,6 +207,9 @@ function startApp(): void {
         return;
     }
 
+    // The Aurora that has just quit may still hold the profile.
+    waitForQuittingInstance(app.getPath('userData'));
+
     // IDEE-199: what fails from here on is kept on this PC, by the instance
     // that owns the profile alone.
     installErrorJournal(app);
@@ -247,8 +238,8 @@ function startApp(): void {
         beforeQuit: () =>
             deferredEvents?.module?.beforeQuitDeferredServices() ?? null,
         tearDown: () => {
+            noteQuit(app.getPath('userData'));
             // Nothing to tear down when the deferred group never loaded.
-            stopHostedServerOnQuit();
             deferredEvents?.module?.shutdownDeferredServices();
         },
         onWindowCreated: (listener) =>

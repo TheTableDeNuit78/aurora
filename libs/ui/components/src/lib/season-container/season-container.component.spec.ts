@@ -522,22 +522,20 @@ describe('SeasonContainerComponent', () => {
             )
         );
 
-        it('leads to the episode the series goes on from, at once', async () => {
+        it('leads to the episode the series goes on from, at once, its row not built yet', () => {
             // Numbered through the series: its 15th row is episode 143.
             open({ '1': longSeason(1, 129) }, played(1015, 500));
-            await drawFirstImage();
             const button = goTo();
             expect(button?.textContent?.trim()).toBe('Go to episode 143');
-            const row = fixture.nativeElement.querySelector(
-                '[data-episode-id="1015"]'
-            ) as HTMLElement;
-            row.scrollIntoView = jest.fn();
+            const shown = jest.fn();
+            Element.prototype.scrollIntoView = function (options) {
+                shown(this.getAttribute('data-episode-id'), options);
+            };
 
             button?.click();
 
-            expect(row.scrollIntoView).toHaveBeenCalledWith({
-                block: 'center',
-            });
+            Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+            expect(shown).toHaveBeenCalledWith('1015', { block: 'center' });
         });
 
         it('goes to the next one once that one is watched, to the one playing first, and to the last once all are', () => {
@@ -814,7 +812,7 @@ describe('SeasonContainerComponent', () => {
         expect(downloadsServiceStub.startDownload).not.toHaveBeenCalled();
     });
 
-    it('keeps a failed canonical legacy row with null coordinates downloadable', () => {
+    it('keeps a failed canonical legacy row with null coordinates downloadable', async () => {
         const episode = createEpisode();
         const legacy = {
             ...createDownload(episode, { status: 'failed' }),
@@ -835,6 +833,11 @@ describe('SeasonContainerComponent', () => {
         ).toBe('download');
         expect(seasonDownload().seasonDisabled()).toBe(false);
         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
+
+        // « Réessayer » asks for it again.
+        action.click();
+        await fixture.whenStable();
+        expect(downloadsServiceStub.startDownload).toHaveBeenCalledTimes(1);
     });
 
     it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
@@ -1046,7 +1049,7 @@ describe('SeasonContainerComponent', () => {
                 [105, false, 'Play Local: Local', 'folder_open'],
                 [106, true, 'Download Unknown', 'block'],
                 [107, true, 'Download N/A', 'block'],
-                [108, false, 'Download Failed', 'download'],
+                [108, false, 'Retry Failed', 'download'],
                 [109, false, 'Download Canceled', 'download'],
                 [110, false, 'Download Missing', 'download'],
                 [111, false, 'Download New', 'download'],

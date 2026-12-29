@@ -61,13 +61,15 @@ function resumable(can = true) {
     const canStartOver = jest.fn(() => can);
     const startOver = jest.fn();
     const watch = jest.fn();
+    const ahead = jest.fn();
     const catchUp: EpgGuideCatchUp = {
         canWatch: () => true,
         watch,
         canStartOver,
         startOver,
+        ahead,
     };
-    return { canStartOver, startOver, watch, catchUp };
+    return { canStartOver, startOver, watch, ahead, catchUp };
 }
 
 function harness(
@@ -177,6 +179,13 @@ describe('EpgGuideDialogController, « Revoir depuis le début » (idea 17)', ()
         test.controller.openDetails(CHANNELS[0], item);
         expect(test.open).not.toHaveBeenCalled();
         expect(sheet.entry()?.data.startOver).toBe(true);
+        // As the button goes down on it (5-EMISSION-PASSEE-DEMARRE-F5).
+        const press = new MouseEvent('pointerdown') as PointerEvent;
+        sheet.entry()?.data.ahead?.(press);
+        expect(host.ahead.mock.calls).toEqual([
+            [press, CHANNELS[0], item.block.program],
+        ]);
+        expect(host.startOver).not.toHaveBeenCalled();
         sheet.entry()?.choose('start-over');
 
         expect(host.startOver).toHaveBeenCalledWith(

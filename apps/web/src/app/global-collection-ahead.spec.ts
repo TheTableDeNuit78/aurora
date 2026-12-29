@@ -16,6 +16,8 @@ import type {
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { CatalogTabAhead } from './catalog-tab-ahead';
 import { GlobalCollectionAhead } from './global-collection-ahead';
 
 const XTREAM = { _id: 'xtream', serverUrl: 'http://one.example' };
@@ -111,6 +113,24 @@ describe('GlobalCollectionAhead', () => {
             )?.items
         ).toEqual([film]);
     });
+
+    // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: Films, Séries and Direct.
+    it.each([
+        ['an Xtream account open', XTREAM, 'xtreams', [['xtream']]],
+        ['an M3U source open', M3U, 'playlists', []],
+        ['none open', null, null, []],
+    ] as Array<[string, object | null, PortalProvider | null, string[][]]>)(
+        'asks what a catalog’s click will ask with %s',
+        async (_case, open, provider, asked) => {
+            const askWarmContentAhead = jest.fn(async () => undefined);
+            TestBed.overrideProvider(XtreamStore, {
+                useValue: { askWarmContentAhead },
+            });
+            ahead([XTREAM, M3U], open, provider);
+            await TestBed.inject(CatalogTabAhead).ask();
+            expect(askWarmContentAhead.mock.calls).toEqual(asked);
+        }
+    );
 
     // An M3U list is a whole file, a Stalker one its portal: the click reads
     // them, never the pointer passing by.

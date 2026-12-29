@@ -8,7 +8,6 @@ import {
     ElementRef,
     inject,
     Injector,
-    linkedSignal,
     signal,
     untracked,
     viewChild,
@@ -62,6 +61,10 @@ import {
 import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
+import {
+    IN_PORTAL_RESULTS_CHUNK,
+    injectDrawnResults,
+} from './search-drawn-results';
 import { injectHeldAnswer, withoutUntickedTypes } from './search-held-answer';
 import { orderedForPhone, searchPhoneGroups } from './search-phone';
 import { injectSearchOnTv } from './search-on-tv';
@@ -105,13 +108,6 @@ const GROUP_TITLE_KEYS: Record<SearchExtraGroup['kind'], string> = {
     recent: 'PORTALS.SEARCH_VIEW.GROUP_RECENT',
     sources: 'PORTALS.SEARCH_VIEW.GROUP_SOURCES',
 };
-
-/**
- * Render window for the account's search, which receives its complete result
- * set in one response. The window grows via the layout's `nearEnd` scroll
- * hook.
- */
-const IN_PORTAL_RESULTS_CHUNK = 60;
 
 /**
  * The account's search: the loupe's page, `/workspace/xtreams/<id>/search`.
@@ -392,10 +388,13 @@ export class SearchResultsComponent implements AfterViewInit {
         () => this.xtreamStore.isSearching() || this.waitsForCatalog()
     );
 
+    /** The search running is the one the titles on screen already answer. */
+    private readonly completesAnswer = signal(false);
     /** The last answer stays on screen while the next one is read. */
     private readonly heldAnswer = injectHeldAnswer(
         this.xtreamStore,
-        this.waitsForCatalog
+        this.waitsForCatalog,
+        this.completesAnswer
     );
     /** The term the screen answers (`searchTerm` is the one asked). */
     readonly shownTerm = this.heldAnswer.term;
@@ -430,11 +429,11 @@ export class SearchResultsComponent implements AfterViewInit {
         excludeHidden: this.excludeHidden,
     });
 
-    /** Resets to the first chunk whenever a new result set replaces the old. */
-    private readonly inPortalVisibleCount = linkedSignal({
-        source: () => this.shownSearchResults(),
-        computation: () => IN_PORTAL_RESULTS_CHUNK,
-    });
+    /** Back to the first chunk at each question asked, never at its answers. */
+    private readonly inPortalVisibleCount = injectDrawnResults(
+        () => this.searchResetIdentity(),
+        () => this.layoutElement()?.nativeElement
+    );
 
     /**
      * A phone held upright: the results by type, Films, Séries, TV en direct
@@ -584,7 +583,7 @@ export class SearchResultsComponent implements AfterViewInit {
                     ) {
                         this.xtreamStore.forgetSearchAnswer();
                     }
-                    this.executeSearch();
+                    this.executeSearch(this.isAnswered(term));
                 } else if (termChanged) {
                     this.clearResultsOnly();
                 }
@@ -734,7 +733,17 @@ export class SearchResultsComponent implements AfterViewInit {
         this.xtreamStore.setSelectedContentType('vod');
     }
 
-    executeSearch() {
+    /** The titles on screen answer this very term, and none is searched. */
+    private isAnswered(term: string): boolean {
+        return (
+            !this.xtreamStore.isSearching() &&
+            this.xtreamStore.searchResultsTerm() === term &&
+            this.shownSearchResults().length > 0
+        );
+    }
+
+    executeSearch(completesAnswer = false) {
+        this.completesAnswer.set(completesAnswer);
         const filters = this.filters();
         const types = Object.entries(filters)
             .filter(([, enabled]) => enabled)

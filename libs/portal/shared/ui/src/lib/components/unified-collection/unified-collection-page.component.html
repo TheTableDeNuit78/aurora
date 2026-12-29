@@ -15,7 +15,7 @@
     <!-- The open title stands in place of all that follows. -->
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
-} @else if (isLoading() && isFirstLoad()) {
+} @else if (isLoading() && isFirstLoad() && !favorites.titleLists.opened()) {
     <div
         class="collection-header"
         [class.collection-header--favorites]="favorites.isAurora()"
@@ -87,6 +87,12 @@
         <ng-container
             [ngTemplateOutlet]="historyBar"
             [ngTemplateOutletContext]="{ $implicit: true }"
+        />
+    }
+    @if (favorites.titleLists.shown()) {
+        <app-title-lists-nav
+            [screen]="favorites.titleLists"
+            [favorites]="favorites.pillCount('all')"
         />
     }
     <ng-container [ngTemplateOutlet]="loadingRows" />
@@ -181,6 +187,7 @@
             @if (
                 currentTypeItems().length > 0 &&
                 !favorites.showingAll() &&
+                !favorites.titleLists.opened() &&
                 !favorites.isHistory()
             ) {
                 <button
@@ -347,8 +354,8 @@
                     type="button"
                     class="fav-pill"
                     [attr.data-pill]="pill.key"
-                    [class.fav-pill--on]="favorites.pill() === pill.key"
-                    [attr.aria-pressed]="favorites.pill() === pill.key"
+                    [class.fav-pill--on]="favorites.isPillOn(pill.key)"
+                    [attr.aria-pressed]="favorites.isPillOn(pill.key)"
                     (click)="favorites.choose(pill.key)"
                 >
                     {{ pill.labelKey | translate }}
@@ -366,18 +373,37 @@
             [ngTemplateOutletContext]="{ $implicit: false }"
         />
     }
+    @if (favorites.titleLists.shown()) {
+        <app-title-lists-nav
+            [screen]="favorites.titleLists"
+            [favorites]="favorites.pillCount('all')"
+        />
+    }
 
     <div
         class="collection-content"
         [class.collection-content--reloading]="showReloadIndicator()"
         [attr.aria-busy]="isReloading() || isLoading() ? 'true' : null"
     >
-        @if (isLoading()) {
+        @if (favorites.titleLists.opened(); as list) {
+            <!-- Idea 122: a list of his own, there at once; another one starts
+                 at its own top. -->
+            @for (one of [list]; track one.id) {
+                <app-title-list-view
+                    data-collection-list
+                    [list]="one"
+                    [screen]="favorites.titleLists"
+                    [searchTerm]="workspaceSearchTerm()"
+                    (itemSelected)="onGridItemSelected($event)"
+                />
+            }
+        } @else if (isLoading()) {
             <!-- An empty list loading again: the header above stays, with the
                  field being typed in; never « nothing here » meanwhile. -->
             <ng-container [ngTemplateOutlet]="loadingRows" />
         } @else if (favorites.historyRows(); as rows) {
             <app-unified-history-days
+                data-collection-list
                 [items]="rows"
                 [allItems]="visibleItems()"
                 [filter]="favorites.pill()"
@@ -392,6 +418,7 @@
         } @else if (favorites.showingAll()) {
             @if (hasLive() || hasMovies() || hasSeries()) {
                 <app-unified-favorites-families
+                    data-collection-list
                     [items]="visibleItems()"
                     [searchTerm]="workspaceSearchTerm()"
                     [sortMode]="favoritesSort.mode()"
@@ -453,6 +480,7 @@
         @if (
             !isLoading() &&
             !favorites.isHistory() &&
+            !favorites.titleLists.opened() &&
             ((!hasLive() && !hasMovies() && !hasSeries()) ||
                 favorites.chosenKindEmpty())
         ) {

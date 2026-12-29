@@ -1,17 +1,17 @@
 {
- "source": "da78ebeef483e63f1de2beafb0a77f8cbb2efdc5",
+ "source": "8ddc88e2d009850c19151c48fd26a2385c8cf6ca",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "75ff1ae8e9e0ce1ca4373a4918766574c2ddac3d",
+ "base": "9d5d9381a871dfbfa742c40a9cd14b2d60f351c3",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-1.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
@@ -19,9 +19,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-2.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
@@ -29,9 +29,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-3.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
@@ -39,9 +39,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-4.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
@@ -49,9 +49,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-5.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
@@ -59,9 +59,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-6.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",

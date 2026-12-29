@@ -67,10 +67,15 @@ const soundlessFilms: string[] = [];
 
 /** The file of `url` had no sound Chromium plays. */
 export function rememberSoundlessFilm(url: string): void {
-    const known = soundlessFilms.indexOf(url);
-    if (known >= 0) soundlessFilms.splice(known, 1);
+    forgetSoundlessFilm(url);
     soundlessFilms.push(url);
     if (soundlessFilms.length > SOUNDLESS_FILMS_KEPT) soundlessFilms.shift();
+}
+
+/** `url` starts as it is the next time. */
+export function forgetSoundlessFilm(url: string): void {
+    const known = soundlessFilms.indexOf(url);
+    if (known >= 0) soundlessFilms.splice(known, 1);
 }
 
 export function isSoundlessFilm(url: string): boolean {

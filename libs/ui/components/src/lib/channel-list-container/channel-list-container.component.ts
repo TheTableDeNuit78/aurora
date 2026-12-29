@@ -482,11 +482,18 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             );
         }
 
-        // Each as it comes: the programmes never wait for the logos.
-        this.epgFetchSubscription = this.epgService
-            .getCurrentProgramsForChannels(channelIds, epgLookupOptions)
-            .subscribe((epgMap) => this.channelEpgMap.set(epgMap));
-        this.epgFetchSubscription.add(
+        // Each as it comes: the programmes never wait for the logos, nor end
+        // their request. Added to the programmes' own subscription, it was
+        // dropped as soon as they had answered
+        // (5-DIRECT-M3U-LOGOS-PERDUS-F3).
+        const asked = new Subscription();
+        this.epgFetchSubscription = asked;
+        asked.add(
+            this.epgService
+                .getCurrentProgramsForChannels(channelIds, epgLookupOptions)
+                .subscribe((epgMap) => this.channelEpgMap.set(epgMap))
+        );
+        asked.add(
             this.epgService
                 .getChannelMetadataForChannels(channelIds, epgLookupOptions)
                 .subscribe((metadataMap) =>

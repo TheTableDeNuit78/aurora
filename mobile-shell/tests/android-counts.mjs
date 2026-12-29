@@ -239,8 +239,13 @@ const provider = createServer((req, res) => {
         const body = JSON.stringify(answer(action, searchParams));
         return send('application/json', Buffer.from(body));
     }
-    if (pathname.startsWith('/poster/') || pathname === OUTSIDE) {
-        if (pathname !== OUTSIDE) asked.push(pathname);
+    if (pathname === OUTSIDE) {
+        // Closed at once: left open, node closes it 6 s later, and Android counts those bytes too,
+        // in the very seconds when nothing may leave.
+        return send('image/png', POSTER, { headers: { Connection: 'close' } });
+    }
+    if (pathname.startsWith('/poster/')) {
+        asked.push(pathname);
         return send('image/png', POSTER, {
             headers: { 'Cache-Control': 'public, max-age=31536000' },
         });
@@ -601,6 +606,15 @@ try {
             requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
+        // On a busy phone a finger can lose its moves, or make them too late: what is left is a tap or
+        // a long press, which would open a film or its menu. They open nothing here: the next finger
+        // goes on.
+        seen.press = (event) => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        };
+        for (const kind of ['click', 'contextmenu'])
+            window.addEventListener(kind, seen.press, true);
     });
     const list = () =>
         page.evaluate(() => {
@@ -618,6 +632,8 @@ try {
     }
     await page.evaluate(() => {
         window.syntheticList.on = false;
+        for (const kind of ['click', 'contextmenu'])
+            window.removeEventListener(kind, window.syntheticList.press, true);
     });
     const wentBy = `${JSON.stringify(down)} in ${flicks} flicks`;
     assert.ok(down.titles >= TITLES_SEEN, `The list must go by: ${wentBy}`);

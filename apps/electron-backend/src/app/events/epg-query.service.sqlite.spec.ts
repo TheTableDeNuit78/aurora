@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import * as shared from '@iptvnator/shared/database';
 import { getEpgMappingsBatch } from '../database/operations/epg-mapping.operations';
+import { getStoredEpgSourceUrls } from '../database/operations/epg-source-urls.operations';
 import { EpgGuideQueryService } from './epg-guide-query.service';
 import { EpgQueryService } from './epg-query.service';
 
@@ -414,5 +415,45 @@ describe('EpgQueryService against a real SQLite database', () => {
         expect(mappings).toEqual(
             new Map(MAPPED_CHANNELS.map((i) => [`stream-${i}`, `guide.${i}`]))
         );
+    });
+
+    // 5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4: 40,000 programmes, 5 guides.
+    it('goes from one guide to the next to name them, never through their programmes', async () => {
+        const seed = new Database(shared.getDatabasePath());
+        // Before and after the first one; one of a name alone, one of a
+        // programme alone; and a programme that never had an address.
+        seed.exec(`
+            INSERT INTO epg_channels (id, display_name, source_url) VALUES
+                ('a.channel', 'A', 'https://a.example.com/epg.xml'),
+                ('z.channel', 'Z', 'https://z.example.com/epg.xml');
+            INSERT INTO epg_channel_sources (channel_id, source_url, display_name) VALUES
+                ('a.channel', 'https://name.example.com/epg.xml', 'A');
+            INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES
+                ('a.channel', '1', '2', 'One', 'https://programme.example.com/epg.xml'),
+                ('a.channel', '2', '3', 'Two', NULL),
+                ('a.channel', '3', '4', 'Three', 'https://z.example.com/epg.xml');
+        `);
+        const prepare = jest.spyOn(Database.prototype, 'prepare');
+        const urls = await getStoredEpgSourceUrls(db);
+        const queries = prepare.mock.calls.map(([query]) => query);
+        prepare.mockRestore();
+
+        expect([...urls].sort()).toEqual([
+            'https://a.example.com/epg.xml',
+            SOURCE_URL,
+            'https://name.example.com/epg.xml',
+            'https://programme.example.com/epg.xml',
+            'https://z.example.com/epg.xml',
+        ]);
+        const steps = queries.flatMap(
+            (query) =>
+                seed.prepare(`EXPLAIN QUERY PLAN ${query}`).all() as {
+                    detail: string;
+                }[]
+        );
+        seed.close();
+        const read = steps.filter(({ detail }) => / epg_/.test(detail));
+        expect(read).toHaveLength(6);
+        for (const { detail } of read) expect(detail).toMatch(/^SEARCH /);
     });
 });

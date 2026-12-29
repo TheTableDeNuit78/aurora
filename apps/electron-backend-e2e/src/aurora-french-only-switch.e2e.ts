@@ -120,11 +120,72 @@ test.describe('Aurora: switching "Show French content only" shows the hidden cat
             const hidden = (type: 'movies' | 'series', name: string) =>
                 storedHidden(page, playlistId, type, name);
 
+            const kept = page
+                .locator('app-workspace-context-panel')
+                .getByTestId('context-foreign-hidden-chip');
+            const category = (name: string) =>
+                page
+                    .locator(
+                        'app-workspace-context-panel .category-item[data-category-id]'
+                    )
+                    .filter({ hasText: name });
+            const drama = category(DRAMA_SERIES);
+            const line = '1 in another language';
+            const photo = (name: string) =>
+                page.screenshot({ path: test.info().outputPath(name) });
+
+            // 5-LIGNE-AUTRE-LANGUE-TOUTE-PREMIERE-FOIS-F6: the very first
+            // opening of a list, nothing counted yet: the line's place is
+            // kept until the base has spoken. Live TV has no category of
+            // another language: its list stays where it is, this once.
+            let every = await holdIpcChannel(app, EVERY_CATEGORY);
+            await openWorkspaceSection(page, 'Live TV');
+            const news = category('News');
+            await expect(news).toBeVisible({ timeout: 30_000 });
+            await every.waitUntilHeld();
+            const once = await news.boundingBox();
+            expect(once).not.toBeNull();
+            await every.release();
+            await expect
+                .poll(() =>
+                    page.evaluate((list) => {
+                        const counts = localStorage.getItem(
+                            'aurora:categories:foreign-hidden'
+                        );
+                        return JSON.parse(counts ?? '{}')[list];
+                    }, `${playlistId}\nlive`)
+                )
+                .toBe(0);
+            await photo('direct-sans-autre-langue.png');
+            await expect(kept).toHaveCount(0);
+            expect(await news.boundingBox()).toEqual(once);
+
+            // Series has one: once it is said, no category has moved.
+            every = await holdIpcChannel(app, EVERY_CATEGORY);
             await openWorkspaceSection(page, 'Series');
             await expect(page).toHaveURL(/\/series/, { timeout: 30_000 });
             await expect
                 .poll(() => columnNames(page), { timeout: 30_000 })
                 .toContain(DRAMA_SERIES);
+            await expect(drama).toBeVisible({ timeout: 30_000 });
+            await every.waitUntilHeld();
+            await expect(kept).toHaveCount(0);
+            const first = await drama.boundingBox();
+            expect(first).not.toBeNull();
+            await photo('series-premiere-fois-avant-la-base.png');
+            await every.release();
+            await expect(kept).toContainText(line, { timeout: 15_000 });
+            await photo('series-premiere-fois.png');
+            expect(await drama.boundingBox()).toEqual(first);
+
+            // Live TV again: known to have none, no place is kept any more.
+            await openWorkspaceSection(page, 'Live TV');
+            await expect(news).toBeVisible({ timeout: 30_000 });
+            await photo('direct-sans-autre-langue-ensuite.png');
+            const again = await news.boundingBox();
+            expect(Math.round((once?.y ?? 0) - (again?.y ?? 0))).toBe(33);
+            await openWorkspaceSection(page, 'Series');
+            await expect(drama).toBeVisible({ timeout: 30_000 });
 
             // Hidden in the database, as on Hugo's PC: a Dutch film one and
             // a series one naming no language.
@@ -200,28 +261,17 @@ test.describe('Aurora: switching "Show French content only" shows the hidden cat
             // Left and opened again, it says so before the base answers, and
             // the categories under it do not move once it has; the next
             // launch too (5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3).
-            const kept = page
-                .locator('app-workspace-context-panel')
-                .getByTestId('context-foreign-hidden-chip');
-            const drama = page
-                .locator(
-                    'app-workspace-context-panel .category-item[data-category-id]'
-                )
-                .filter({ hasText: DRAMA_SERIES });
-            const line = '1 in another language';
             await expect(kept).toContainText(line, { timeout: 15_000 });
             const place = await drama.boundingBox();
             expect(place).not.toBeNull();
             await openWorkspaceSection(page, 'Movies');
             await expect(page).toHaveURL(/\/vod/, { timeout: 30_000 });
             await expect(drama).toHaveCount(0, { timeout: 30_000 });
-            let every = await holdIpcChannel(app, EVERY_CATEGORY);
+            every = await holdIpcChannel(app, EVERY_CATEGORY);
             await openWorkspaceSection(page, 'Series');
             await expect(drama).toBeVisible({ timeout: 30_000 });
             await every.waitUntilHeld();
-            await page.screenshot({
-                path: test.info().outputPath('series-ligne-avant-la-base.png'),
-            });
+            await photo('series-ligne-avant-la-base.png');
             expect(await drama.boundingBox()).toEqual(place);
             await expect(kept).toContainText(line);
             await every.release();

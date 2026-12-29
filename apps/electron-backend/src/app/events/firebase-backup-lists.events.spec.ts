@@ -12,6 +12,7 @@ let mockOutsideElectron = false;
 const mockDatabase = { $client: 'the base' };
 const mockKeep = jest.fn();
 const mockRead = jest.fn();
+const mockTitleListsChanged = jest.fn();
 
 jest.mock('electron', () => {
     const ipcMain = {
@@ -29,6 +30,10 @@ jest.mock('electron', () => {
 
 jest.mock('../database/connection', () => ({
     getDatabase: jest.fn(async () => mockDatabase),
+}));
+
+jest.mock('../services/hosted-mirror-signal', () => ({
+    pcTitleListsChanged: () => mockTitleListsChanged(),
 }));
 
 jest.mock('../services/firebase-backup/backup-lists-mirror', () => ({
@@ -64,6 +69,7 @@ describe('firebase-backup-lists.events', () => {
         mockHandleCalls.length = 0;
         mockKeep.mockReset();
         mockRead.mockReset();
+        mockTitleListsChanged.mockReset();
         mockOutsideElectron = false;
     });
 
@@ -89,6 +95,20 @@ describe('firebase-backup-lists.events', () => {
         expect(given).toBe(lists);
         await expect(deps.database()).resolves.toBe(mockDatabase);
         expect(typeof deps.log).toBe('function');
+    });
+
+    it('idea 122: tells his phone’s server when his lists of titles moved, and only then', async () => {
+        load().registerFirebaseBackupListsEvents();
+        const hand = (lists: unknown) =>
+            invoke(FIREBASE_BACKUP_KEEP_LISTS, lists);
+        await hand(null);
+        await hand({ homeHidden: '["a"]' });
+        expect(mockTitleListsChanged).not.toHaveBeenCalled();
+        await hand({ homeHidden: '["a"]', titleLists: '[1]' });
+        await hand({ homeHidden: '["b"]', titleLists: '[1]' });
+        expect(mockTitleListsChanged).toHaveBeenCalledTimes(1);
+        await hand({ titleLists: '[2]' });
+        expect(mockTitleListsChanged).toHaveBeenCalledTimes(2);
     });
 
     it('answers the lists kept in the base', async () => {

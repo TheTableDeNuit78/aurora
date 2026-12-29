@@ -166,16 +166,26 @@ describe('AccountFactsService (T19 Comptes)', () => {
         });
     });
 
-    it('says « Disabled » with a past date disabled, as the portal gate says « Account inactive »', async () => {
-        getAccountInfo.mockResolvedValue(
-            answer({ status: 'Disabled', auth: 1, exp_date: '1577836800' })
-        );
-        const account = xtream('inactive');
-        await service.read([account], { nowMs: NOW });
-        expect(service.factsOf(account)).toMatchObject({
+    it('says « Disabled » with a past date disabled, as the portal gate says « Account inactive », and « Active » with it neither', async () => {
+        const read = async (status: string) => {
+            getAccountInfo.mockResolvedValue(
+                answer({ status, auth: 1, exp_date: '1577836800' })
+            );
+            const account = xtream(status);
+            await service.read([account], { nowMs: NOW });
+            return service.factsOf(account);
+        };
+        expect(await read('Disabled')).toMatchObject({
             reach: 'ok',
             reportedExpired: false,
             disabled: true,
+            expiresAtSeconds: 1577836800,
+        });
+        // The provider accepts it: its date is told, it is not « expired ».
+        expect(await read('Active')).toMatchObject({
+            reach: 'ok',
+            reportedExpired: false,
+            disabled: false,
             expiresAtSeconds: 1577836800,
         });
     });

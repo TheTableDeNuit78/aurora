@@ -270,6 +270,76 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
         }
     );
 
+    // DEFAUT-NOUVEAUTES-LOUPE: the magnifier was off on « Nouveautés » (Hugo,
+    // 29 Nov 2026 at 18:05: « qu'importe l'écran où je suis »). The page has
+    // no list to filter: no field of its own, no `depuis` to put first.
+    it('on Nouveautés the bar opens the active account search', () => {
+        goTo('/workspace/new-titles');
+
+        expect(service.canUseSearch()).toBe(true);
+        expect(service.searchesWholeAccount()).toBe(true);
+        expect(service.listSearch.pageField?.()).toBe(false);
+
+        service.onSearchEnter(' dune ');
+
+        expect(setSearchTerm).toHaveBeenCalledWith('dune');
+        expect(navigate).toHaveBeenCalledWith(
+            ['/workspace', 'xtreams', 'pl-9', 'search'],
+            { queryParams: { q: 'dune' } }
+        );
+    });
+
+    it('on Nouveautés the bar stays off without an Xtream account active', () => {
+        activeAccount.set({ provider: 'playlists', playlistId: 'm3u-1' });
+        goTo('/workspace/new-titles');
+
+        expect(service.searchesWholeAccount()).toBe(false);
+        expect(service.canUseSearch()).toBe(false);
+    });
+
+    // DEFAUT-ACTEUR-LOUPE: the magnifier was off on an actor's page, reached
+    // from the search or a sheet. It searches the account the page is in, not
+    // the active one; the page has no list to filter.
+    it.each([
+        ['/workspace/xtreams/pl-1/actor/976', 'xtreams', 1],
+        ['/workspace/xtreams/pl-1/actor/976?from=movie-5', 'xtreams', 1],
+        ['/workspace/stalker/st-1/actor/976', 'stalker', 0],
+    ] as const)(
+        'on an actor page (%s) the bar opens that account search',
+        (path, provider, xtreamTerms) => {
+            goTo(path);
+
+            expect(service.canUseSearch()).toBe(true);
+            expect(service.searchesWholeAccount()).toBe(true);
+            expect(service.listSearch.pageField?.()).toBe(false);
+
+            service.onSearchEnter(' dune ');
+
+            expect(navigate).toHaveBeenCalledWith(
+                [
+                    '/workspace',
+                    provider,
+                    provider === 'xtreams' ? 'pl-1' : 'st-1',
+                    'search',
+                ],
+                { queryParams: { q: 'dune' } }
+            );
+            // The Xtream store's term is the Xtream search's alone.
+            expect(setSearchTerm).toHaveBeenCalledTimes(xtreamTerms);
+        }
+    );
+
+    it.each([
+        '/workspace/xtreams/pl-1/actor',
+        '/workspace/playlists/pl-1/actor/976',
+        '/workspace/stalker/st-1/radio',
+    ])('keeps the bar off on %s, no page of the app', (path) => {
+        goTo(path);
+
+        expect(service.searchesWholeAccount()).toBe(false);
+        expect(service.canUseSearch()).toBe(false);
+    });
+
     // C203 (Hugo, 29 Nov 2026 at 18:13: « Quand on est réglage, on cherche
     // que dans réglage »): Settings keeps its own search.
     it.each(['/workspace/settings', '/workspace/settings/playback'])(

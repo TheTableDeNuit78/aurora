@@ -132,16 +132,9 @@ const { getContentByXtreamId } = await import(
 
 const db = await connection.getWorkerDatabase();
 const sqlite = connection.getWorkerSqlite();
-for (const statement of [
-    ...hooks.createTableStatements,
-    ...hooks.columnMigrationStatements,
-]) {
-    try {
-        sqlite.exec(statement);
-    } catch (error) {
-        if (!String(error).includes('duplicate column name')) throw error;
-    }
-}
+// As the app makes its own, indexes included: a star put falls without the unique one of `favorites`.
+hooks.createTables(sqlite);
+hooks.runMigrations(sqlite);
 db.insert(schema.playlists)
     .values({ id: 'p', name: 'Synthetic source', type: 'xtream' })
     .run();

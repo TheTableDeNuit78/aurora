@@ -115,6 +115,12 @@
             font-weight: 600;
         }
 
+        // The row's edge, 21px above the version's middle, cuts its 48px:
+        // the rest is taken below, over the programme, which is no button.
+        .channel-version::after {
+            bottom: -17px;
+        }
+
         .channel-tile-now {
             gap: 6px;
             min-height: 0;

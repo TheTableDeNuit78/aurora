@@ -291,10 +291,35 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
         expect(out['marks']).toEqual([]);
     });
 
-    it('an account deleted remotely takes its rows; its older children do not come back', () => {
+    it('an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account', () => {
         const out = runOnSqlite(`
             const pc = open();
             seed(pc);
+            const other = key('p1', 'vod', '102');
+            const removed = key('p1', 'vod', '103');
+            pc.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('p1', 102, 'vod', 900, '2026-11-30 21:00:00'), ('p1', 103, 'vod', 700, '2026-11-30 21:00:00')");
+            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (6, 'p1', 103, 'vod', 'Alien 3', 'http://srv.example/103'), (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
+            pc.exec('DELETE FROM backup_outbox');
+            const kept = () => pc.prepare("SELECT key, value, updated_at FROM app_state WHERE key LIKE 'download-place:%' ORDER BY key").raw().all();
+            // Minutes from now on; the base writes them to the second.
+            const minute = (n) => Math.floor(later / 1000) * 1000 + n * 60000;
+            const date = (n) => new Date(minute(n)).toISOString().slice(0, 19).replace('T', ' ');
+            const minutes = (ms) => (ms - minute(0)) / 60000;
+            const account = remoteOf(pc, 'account', K.account, later + 20);
+            // The backup's own: an older place, a newer one, one removed.
+            const back = [
+                account,
+                remoteOf(pc, 'position', K.position, later - 20),
+                remoteOf(pc, 'position', other, minute(2), { position_seconds: 3000, updated_at: date(2) }),
+                gone('position', removed, minute(2)),
+            ];
+            const watch = (id, positionSeconds, at) =>
+                pc.prepare('UPDATE app_state SET value = ?, updated_at = ? WHERE key = ?').run(JSON.stringify({ durationSeconds: 7000, positionSeconds }), at, 'download-place:' + id);
+            const places = () =>
+                pc.prepare('SELECT content_xtream_id, position_seconds, duration_seconds, updated_at FROM playback_positions ORDER BY content_xtream_id').raw().all()
+                    .map(([id, position, duration, at]) => [id, position, duration, minutes(Date.parse(at.replace(' ', 'T') + 'Z'))]);
+            const sent = () =>
+                outbox.readBackupMarks(pc, 100).map((mark) => [mark.kind, mark.key.split(outbox.BACKUP_KEY_SEPARATOR)[2], mark.op, minutes(mark.changedAt)]).sort();
             const remote = [
                 remoteOf(pc, 'favorite', K.favorite, later - 10, { title: 'Old' }),
                 gone('recent', K.recent, later - 5),
@@ -307,6 +332,24 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
             out.marks = marks(pc);
             out.again = restore.applyBackupItems(pc, remote);
             out.marksAgain = marks(pc);
+            out.kept = kept();
+            // Watched further while the account was gone.
+            watch(7, 5000, date(1));
+            out.returned = restore.applyBackupItems(pc, back);
+            out.places = places();
+            out.keptAfter = kept();
+            out.sent = sent();
+            // Deleted again, then back alone, as when listening: its places come later.
+            restore.applyBackupItems(pc, [gone('account', K.account, minute(3))]);
+            out.alone = restore.applyBackupItems(pc, [{ ...account, at: minute(4) }]);
+            out.placesAlone = places();
+            out.sentAlone = sent();
+            out.then = restore.applyBackupItems(pc, [
+                remoteOf(pc, 'position', K.position, minute(5), { position_seconds: 6000, updated_at: date(5) }),
+                remoteOf(pc, 'position', other, minute(1), { position_seconds: 2500, updated_at: date(1) }),
+            ]);
+            out.placesThen = places();
+            out.sentThen = sent();
         `);
         expect(out['result']).toEqual({
             ...NONE,
@@ -314,6 +357,45 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
             ignored: 2,
             waiting: 1,
         });
+        // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3.
+        expect(out['kept']).toEqual([
+            [
+                'download-place:6',
+                '{"durationSeconds":null,"positionSeconds":700}',
+                '2026-11-30 21:00:00',
+            ],
+            [
+                'download-place:7',
+                '{"durationSeconds":7000,"positionSeconds":1200}',
+                '2026-11-30 20:30:00',
+            ],
+            [
+                'download-place:8',
+                '{"durationSeconds":null,"positionSeconds":900}',
+                '2026-11-30 21:00:00',
+            ],
+        ]);
+        expect(out['returned']).toEqual({ ...NONE, applied: 3, kept: 1 });
+        expect(out['places']).toEqual([
+            [101, 5000, 7000, 1],
+            [102, 3000, null, 2],
+        ]);
+        expect(out['keptAfter']).toEqual([]);
+        expect(out['sent']).toEqual([['position', '101', 'put', 1]]);
+        // The account alone: its places are back at once, not dated « now »…
+        expect(out['alone']).toEqual({ ...NONE, applied: 1 });
+        expect(out['placesAlone']).toEqual(out['places']);
+        expect(out['sentAlone']).toEqual([
+            ['position', '101', 'put', 1],
+            ['position', '102', 'put', 2],
+        ]);
+        // …so the newest wins afterwards, whichever device watched last.
+        expect(out['then']).toEqual({ ...NONE, applied: 1, kept: 1 });
+        expect(out['placesThen']).toEqual([
+            [101, 6000, 7000, 5],
+            [102, 3000, null, 2],
+        ]);
+        expect(out['sentThen']).toEqual([['position', '102', 'put', 2]]);
         expect(out['rows']).toEqual({
             account: null,
             favorite: null,

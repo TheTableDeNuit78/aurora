@@ -1,8 +1,10 @@
 import {
     AURORA_PLAYING_MAX_STOPPED,
     parseAuroraElsewhereStops,
+    parseAuroraOthersSeen,
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
+    type AuroraOthersSeen,
 } from '@iptvnator/shared/interfaces';
 
 export interface ParentPcStops {
@@ -14,6 +16,8 @@ export interface ParentPcStops {
     playing(): readonly string[];
     /** The places lost a moment ago; for `createWebBackendApp({ pcLost })`. */
     lost(): readonly AuroraElsewhereStop[];
+    /** Who the PC saw this evening; for `createWebBackendApp({ pcSeen })`. */
+    seen(): readonly AuroraOthersSeen[];
 }
 
 /**
@@ -30,6 +34,7 @@ export function createParentPcStops(): ParentPcStops {
     let current: readonly AuroraElsewhereStop[] = [];
     let playing: readonly string[] = [];
     let lost: readonly AuroraElsewhereStop[] = [];
+    let seen: readonly AuroraOthersSeen[] = [];
     return {
         receive(data) {
             if (!data || typeof data !== 'object' || !('pcStops' in data))
@@ -43,10 +48,12 @@ export function createParentPcStops(): ParentPcStops {
             lost = parseAuroraElsewhereStops(
                 (data as { pcLost?: unknown }).pcLost
             );
+            seen = parseAuroraOthersSeen((data as { pcSeen?: unknown }).pcSeen);
             return true;
         },
         stops: () => current,
         playing: () => playing,
         lost: () => lost,
+        seen: () => seen,
     };
 }

@@ -8,12 +8,9 @@ import { lstat, mkdtemp, rmdir, stat } from 'node:fs/promises';
 import { dirname, join, parse, relative } from 'node:path';
 import { broadcastDownloadUpdate } from './download-broadcast';
 import { FileTooLargeForDiskError, readDiskSpace } from './download-disk-space';
-import {
-    checkDeletable,
-    isPathClaimed,
-    readDeletableRows,
-} from './download-file-deletion';
+import { checkDeletable, readDeletableRows } from './download-file-deletion';
 import { getPartialDownloadPath } from './download-file-path';
+import { isPathClaimed } from './download-path-claimed';
 import { placeFile, type RelocationWatch } from './download-relocate-copy';
 import {
     type FileMove,

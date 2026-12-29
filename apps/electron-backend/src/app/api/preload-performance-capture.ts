@@ -1,11 +1,11 @@
+import { isPlaylistRefreshCancelledResult } from '@iptvnator/shared/interfaces/playlist-refresh';
 import {
-    isPlaylistRefreshCancelledResult,
     PRELOAD_PERFORMANCE_MARKER_CHANNEL,
     PRELOAD_PERFORMANCE_METHOD,
     type PreloadPerformanceMarker,
     type PreloadPerformanceMethod,
     type PreloadPerformancePhase,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/preload-performance-marker';
 import {
     advancePreloadPerformanceCorrelation,
     createPreloadPerformanceCorrelationState,

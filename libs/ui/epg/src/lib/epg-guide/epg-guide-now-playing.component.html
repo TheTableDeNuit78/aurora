@@ -85,23 +85,29 @@
                     }
                 </div>
             }
-            @if (!collapsed() && program.desc) {
-                <div class="now-playing__desc">{{ program.desc }}</div>
-            }
-            @if (!collapsed() && showProgress()) {
-                <div class="now-playing__progress">
-                    <span>{{ startMs() | date: 'HH:mm' }}</span>
-                    <i aria-hidden="true"
-                        ><b [style.width.%]="progress()"></b
-                    ></i>
-                    <span>{{ stopMs() | date: 'HH:mm' }}</span>
-                </div>
-            }
-            @if (entry()?.data?.archiveUnavailableNote) {
-                <p class="now-playing__note">
-                    {{ 'EPG.TIMELINE.ARCHIVE_UNAVAILABLE_NOTE' | translate }}
-                </p>
-            }
+            <!-- In the tall sheet, the room the title leaves: the summary
+                 gives up whole lines of it. -->
+            <div class="now-playing__rest">
+                @if (!collapsed() && program.desc) {
+                    <div class="now-playing__desc">{{ program.desc }}</div>
+                }
+                @if (!collapsed() && showProgress()) {
+                    <div class="now-playing__progress">
+                        <span>{{ startMs() | date: 'HH:mm' }}</span>
+                        <i aria-hidden="true"
+                            ><b [style.width.%]="progress()"></b
+                        ></i>
+                        <span>{{ stopMs() | date: 'HH:mm' }}</span>
+                    </div>
+                }
+                @if (entry()?.data?.archiveUnavailableNote) {
+                    <p class="now-playing__note">
+                        {{
+                            'EPG.TIMELINE.ARCHIVE_UNAVAILABLE_NOTE' | translate
+                        }}
+                    </p>
+                }
+            </div>
         } @else if (loading()) {
             <!-- #17: still loading, a skeleton where the title comes, as the
                  guide's rows draw theirs. -->
@@ -144,6 +150,7 @@
                     type="button"
                     mat-stroked-button
                     class="now-playing__watch"
+                    (pointerdown)="picked.data.ahead?.($event)"
                     (click)="choose('timeshift')"
                 >
                     <mat-icon aria-hidden="true" svgIcon="replay" />
@@ -159,6 +166,7 @@
                     type="button"
                     mat-button
                     data-testid="start-over"
+                    (pointerdown)="picked.data.ahead?.($event)"
                     (click)="choose('start-over')"
                 >
                     <mat-icon aria-hidden="true" svgIcon="replay" />
@@ -195,6 +203,7 @@
                     type="button"
                     mat-button
                     data-testid="start-over"
+                    (pointerdown)="startOverAhead($event)"
                     (click)="startOverPlaying()"
                 >
                     <mat-icon aria-hidden="true" svgIcon="replay" />

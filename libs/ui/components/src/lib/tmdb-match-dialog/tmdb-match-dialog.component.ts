@@ -168,8 +168,9 @@ export class TmdbMatchDialogComponent {
         this.letGo();
         this.error.set(null);
         if (query.length < 2) {
-            this.results.set([]);
-            this.searched.set(false);
+            // Too short to ask: the last titles stay, as between two letters
+            // (typing over them emptied the list for 0.3 s).
+            if (!this.results().length) this.searched.set(false);
             return;
         }
         const request = this.request;

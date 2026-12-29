@@ -25,7 +25,7 @@ export interface XtreamFavoriteIds {
     readonly gone: ReadonlySet<string>;
 }
 
-const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
+export const sameSet = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean =>
     a.size === b.size && [...a].every((id) => b.has(id));
 
 /** A signal's `equal`: the same favourites read again wake nothing. */
