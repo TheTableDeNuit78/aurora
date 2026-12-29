@@ -1,5 +1,5 @@
 {
- "source": "98e1e45b6491f6614c554f1ee32bdb529ebab548",
+ "source": "b257ad0c40d16b68b7cd516fb78d6c852f3e6c6b",
  "lots": [
   "commit",
   "petits.json",
@@ -9,57 +9,63 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-courts-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
-    "sonde-mesures.png"
+    "sonde-mesures.png",
+    "defile-planche.png"
    ]
   }
  ],
