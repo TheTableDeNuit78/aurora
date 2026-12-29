@@ -6,7 +6,7 @@ import {
     MEDIA_RECOVERED_AFTER_PLAYED_S,
     MEDIA_RECOVERY_WINDOW_MS,
     REFUSED_SOURCE_MAX_ATTEMPTS,
-} from './hls-fatal-decision';
+} from './hls-fatal-recovery';
 import type { PausedCut } from './paused-cut';
 import {
     PlaceBeforeRestart,
@@ -129,11 +129,6 @@ export interface MpegTsLiveRecoveryOptions {
      */
     readonly secondsPlayed: () => number;
     /**
-     * For how long the engine has received nothing: a stream open and silent
-     * does not hold ({@link MPEGTS_STABLE_PLAYBACK_MS}).
-     */
-    readonly quietMs?: () => number;
-    /**
      * The provider cut or closed the channel and a restart on the same URL is
      * on its way: its host may know another address of the account to play it
      * from (C96-2 B). Not for a media error, which another address of the same
@@ -172,26 +167,10 @@ export class MpegTsLiveRecovery {
         this.place = new PlaceBeforeRestart(options.askPlace);
     }
 
-    /** A restart is already on its way, or its place is taken. */
-    get inCharge(): boolean {
-        return this.timer !== null || this.place.inCharge;
-    }
-
     /** The engine parsed the stream's media: the provider sends the channel. */
     markPlaying(): void {
         this.played = true;
         this.playedSinceRestart = true;
-    }
-
-    /**
-     * DEFAUT-CHAINE-SANS-SON-COUPEE-FIGEE-F7: mpegts.js tells no media of a
-     * channel without a sound it knows, so nobody calls {@link markPlaying}:
-     * cut, it stayed frozen. The picture its engine played tells it. Not that
-     * of an engine already stopped: a try put off is not a stream that held.
-     */
-    private markSeen(): void {
-        if (!this.inCharge && this.options.secondsPlayed() > 0)
-            this.markPlaying();
     }
 
     /** True when the error is taken in charge: no failure to show. */
@@ -201,7 +180,6 @@ export class MpegTsLiveRecovery {
         info: unknown,
         fail: () => void = () => undefined
     ): boolean {
-        this.markSeen();
         return this.handle(
             {
                 event: 'error',
@@ -219,7 +197,6 @@ export class MpegTsLiveRecovery {
      * stays frozen with no message.
      */
     handleEnd(fail: () => void = () => undefined): boolean {
-        this.markSeen();
         const restarts = this.handle({ event: 'end' }, fail);
         if (
             !restarts &&
@@ -238,8 +215,7 @@ export class MpegTsLiveRecovery {
      */
     rest(close: () => void, fail: () => void): void {
         if (this.disposed || !this.options.isLive()) return;
-        if (this.inCharge) return;
-        this.markSeen();
+        if (this.timer !== null || this.place.inCharge) return;
         const rests = this.options.pausedCut?.rests(this.place, {
             restart: () => this.options.restart(),
             tryLater: () => this.handle({ event: 'end' }, fail),
@@ -268,7 +244,8 @@ export class MpegTsLiveRecovery {
         if (this.disposed) {
             return false;
         }
-        if (this.inCharge) {
+        if (this.timer !== null || this.place.inCharge) {
+            // A restart is already on its way, or its place is taken.
             return true;
         }
         const now = this.now();
@@ -280,8 +257,7 @@ export class MpegTsLiveRecovery {
         if (
             this.playedSinceRestart &&
             (this.restartedAt === null ||
-                now - this.restartedAt - (this.options.quietMs?.() ?? 0) >=
-                    MPEGTS_STABLE_PLAYBACK_MS)
+                now - this.restartedAt >= MPEGTS_STABLE_PLAYBACK_MS)
         ) {
             // The stream held since the last restart: it had come back.
             this.attempts = 0;

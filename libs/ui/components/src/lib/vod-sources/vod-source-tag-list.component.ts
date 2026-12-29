@@ -23,7 +23,6 @@ import type { VodSourceRowTag } from './vod-source-tags';
                 [class.source-tag--ok]="tag.tone === 'ok'"
                 [class.source-tag--warn]="tag.tone === 'warn'"
                 [class.source-tag--bad]="tag.tone === 'bad'"
-                [attr.title]="tag.titleKey ? (tag.titleKey | translate) : null"
             >
                 @if (tag.spinner) {
                     <span class="source-tag__spinner" aria-hidden="true"></span>

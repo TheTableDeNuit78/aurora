@@ -1,5 +1,3 @@
-import * as schema from '@iptvnator/shared/database/schema';
-import { selectContentFields } from '../database/operations/content-fields';
 import {
     beginCatalogChangeApart,
     catalogRevision,
@@ -47,28 +45,6 @@ describe('the saved catalogs’ revision', () => {
             if (catalogRevision() !== before) counted.push(operation);
         }
         expect(counted).toEqual([]);
-    });
-
-    // 5-FICHE-OUVERTE-LISTES-D-AVANCE-JETEES-F2: each sheet opened from the
-    // home threw away the lists read ahead, and the next click on Films read
-    // them again. True only while no list carries what a sheet fills.
-    it('stays the same after a sheet fills its title’s row, which no list carries', async () => {
-        const before = await settled();
-        await trackCatalogRevision(
-            'DB_SET_CONTENT_METADATA_IF_MISSING',
-            async () => undefined
-        );
-        expect(catalogRevision()).toBe(before);
-        const listed: readonly unknown[] = Object.values(selectContentFields());
-        const filled = [
-            'backdropUrl',
-            'tmdbId',
-            'releaseYear',
-            'originalTitle',
-        ] as const;
-        expect(
-            filled.filter((column) => listed.includes(schema.content[column]))
-        ).toEqual([]);
     });
 
     it.each([

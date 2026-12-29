@@ -111,8 +111,6 @@ export interface PlayerUpNextItem {
     showCountdown?: boolean;
     /** Watch progress in percent (0–100); null when never started. */
     progressPercent: number | null;
-    /** The least the PLAYING episode lasts, when something tells it. */
-    playingTitleSeconds?: number;
 }
 
 /**
@@ -156,12 +154,6 @@ export interface PlayerControlsState {
      * Missing: false.
      */
     jumpsBlocked?: boolean;
-    /**
-     * DEFAUT-REPRISE-BARRE-TROIS-SECONDES-AVANT-F4: the second a resume really
-     * started at, the keyframe before the one asked (C658 B), as the bar
-     * shows it. Missing: it started where it was asked.
-     */
-    resumedSeconds?: number;
     /** Idea 43: missing on a film, and while nothing is held. */
     liveHeld?: PlayerLiveHeld;
     volume: number; // 0..1

@@ -3,18 +3,17 @@ import {
     WINDOW_CLOSE_REQUESTED,
     WINDOW_HIDDEN_TO_TRAY,
 } from '@iptvnator/shared/interfaces';
-import { app, nativeImage, powerMonitor, screen, Tray } from 'electron';
-import type { IconProgress } from '../events/database/download-icon-progress';
+import { app, powerMonitor } from 'electron';
 import {
+    auroraTrayLabels,
     bootstrapCloseToTray,
     CloseToTray,
     CloseToTrayIcon,
     closesToTray,
-    showDownloadsNearClock,
+    readTrayLabels,
     TrayMenuItem,
 } from './close-to-tray.service';
 import { holdQuitUntilSettled } from './quit-hold';
-import { auroraTrayLabels, readTrayLabels } from './tray-labels';
 import { WindowCloseGuard } from './window-close-guard.service';
 
 jest.mock('electron', () => ({
@@ -30,11 +29,8 @@ jest.mock('electron', () => ({
     },
     ipcMain: { handle: jest.fn() },
     Menu: { buildFromTemplate: jest.fn((items) => items) },
-    nativeImage: { createFromPath: jest.fn(), createFromBitmap: jest.fn() },
     powerMonitor: { on: jest.fn() },
-    screen: { getPrimaryDisplay: jest.fn(() => ({ scaleFactor: 1 })) },
     Tray: jest.fn(() => ({
-        setImage: jest.fn(),
         setToolTip: jest.fn(),
         setContextMenu: jest.fn(),
         on: jest.fn(),
@@ -42,23 +38,6 @@ jest.mock('electron', () => ({
 }));
 
 type Listener = (...args: unknown[]) => void;
-
-const ENGLISH = {
-    open: 'Open Aurora',
-    quit: 'Quit Aurora',
-    downloading: 'Downloading: {{percent}}%',
-    downloadStarting: 'Downloading…',
-    downloadPaused: 'Download paused: {{percent}}%',
-    downloadFailed: 'A download failed',
-};
-const FRENCH = {
-    open: 'Ouvrir Aurora',
-    quit: 'Quitter Aurora',
-    downloading: 'Téléchargement\u00a0: {{percent}}\u00a0%',
-    downloadStarting: 'Téléchargement en cours…',
-    downloadPaused: 'Téléchargement en pause\u00a0: {{percent}}\u00a0%',
-    downloadFailed: 'Un téléchargement a raté',
-};
 
 /** A window whose close() runs its listeners in order, like Electron. */
 class FakeWindow {
@@ -128,7 +107,6 @@ function setup(options: { trayFails?: boolean } = {}) {
     };
     const tray: CloseToTrayIcon & { listeners: Record<string, Listener> } = {
         listeners: {},
-        setImage: jest.fn(),
         setToolTip: jest.fn(),
         setContextMenu: jest.fn(),
         on: jest.fn((event: string, listener: Listener) => {
@@ -146,12 +124,11 @@ function setup(options: { trayFails?: boolean } = {}) {
     let menu: (TrayMenuItem | { type: 'separator' })[] = [];
     const closeToTray = new CloseToTray(electronApp, {
         createTray,
-        picture: () => 'aurora.ico',
         buildMenu: (items) => {
             menu = items;
             return items;
         },
-        labels: () => FRENCH,
+        labels: () => ({ open: 'Ouvrir Aurora', quit: 'Quitter Aurora' }),
     });
     closeToTray.trackQuitLifecycle();
     const item = (label: string) =>
@@ -377,7 +354,6 @@ describe('close to tray', () => {
             );
             const tearDown = jest.fn();
             const tray: CloseToTrayIcon = {
-                setImage: jest.fn(),
                 setToolTip: jest.fn(),
                 setContextMenu: jest.fn(),
                 on: jest.fn(),
@@ -389,9 +365,11 @@ describe('close to tray', () => {
             created.push((win) => guard.attachToWindow(win as never));
             const closeToTray = new CloseToTray(electronApp, {
                 createTray: () => tray,
-                picture: () => 'aurora.ico',
                 buildMenu: (items) => items,
-                labels: () => FRENCH,
+                labels: () => ({
+                    open: 'Ouvrir Aurora',
+                    quit: 'Quitter Aurora',
+                }),
             });
             closeToTray.trackQuitLifecycle();
             created.push((win) => closeToTray.attachToWindow(win as never));
@@ -509,103 +487,6 @@ describe('close to tray', () => {
         expect(win.sent).toHaveLength(2);
     });
 
-    // Hugo, 25 Dec 2026, #2950: « quand un film se dl ou est en pause le logo
-    // fait rien », near the clock.
-    describe('with downloads', () => {
-        const GREEN = '5ec522ff';
-        const YELLOW = '15ccfaff';
-        const RED = '4444efff';
-        const LOGO = '01020304';
-
-        /** The icon near the clock of a started Aurora, screen at `scale`. */
-        function nearClock(scale: number) {
-            jest.mocked(screen.getPrimaryDisplay).mockReturnValue({
-                scaleFactor: scale,
-            } as never);
-            const picture = (size: number) => ({
-                isEmpty: () => false,
-                resize: ({ width }: { width: number }) => picture(width),
-                toBitmap: () => Buffer.from(LOGO.repeat(size * size), 'hex'),
-            });
-            jest.mocked(nativeImage.createFromPath).mockImplementation(
-                (file) =>
-                    picture(Number(/icon-(\d+)\.png$/.exec(file)?.[1])) as never
-            );
-            jest.mocked(nativeImage.createFromBitmap).mockImplementation(
-                (pixels, size) => ({ pixels, ...size }) as never
-            );
-            jest.mocked(Tray).mockClear();
-            const created: ((win: never) => void)[] = [];
-            bootstrapCloseToTray((listener) => created.push(listener), 'win32');
-            created.forEach((listener) => listener(new FakeWindow() as never));
-            const tray = jest.mocked(Tray).mock.results[0].value;
-            return {
-                plain: jest.mocked(Tray).mock.calls[0][0],
-                /** Its text, and its rows: runs of a same colour. */
-                shows: (downloads: IconProgress | null) => {
-                    showDownloadsNearClock(downloads);
-                    const text = tray.setToolTip.mock.lastCall[0];
-                    const image = tray.setImage.mock.lastCall[0];
-                    if (typeof image === 'string') return { text, image };
-                    const pixels: string[] =
-                        image.pixels.toString('hex').match(/.{8}/g) ?? [];
-                    const rows = Array.from({ length: image.height }, (_, y) =>
-                        pixels.slice(y * image.width, (y + 1) * image.width)
-                    );
-                    return { text, rows };
-                },
-            };
-        }
-
-        it('fills a bar under the logo, yellow when paused and red when one failed', () => {
-            const { plain, shows } = nearClock(1);
-
-            const { text, rows = [] } = shows({ value: 0.5, mode: 'normal' });
-            expect(text).toBe('Aurora — Téléchargement\u00a0: 50\u00a0%');
-            expect(rows).toHaveLength(16);
-            // The logo is whole above, then a dark line, then the bar.
-            expect(new Set(rows.slice(0, 12).flat())).toEqual(new Set([LOGO]));
-            expect(new Set(rows[12])).toEqual(new Set(['141414ff']));
-            for (const row of rows.slice(13)) {
-                expect(row.slice(0, 8)).toEqual(Array(8).fill(GREEN));
-                expect(row.slice(8)).toEqual(Array(8).fill('21450cff'));
-            }
-
-            // Just begun: a first column, and the text tells the truth.
-            const begun = shows({ value: 0.01, mode: 'normal' });
-            expect(begun.text).toBe('Aurora — Téléchargement\u00a0: 1\u00a0%');
-            expect(begun.rows?.[15].slice(0, 2)).toEqual([GREEN, '21450cff']);
-
-            const paused = shows({ value: 0.5, mode: 'paused' });
-            expect(paused.text).toBe(
-                'Aurora — Téléchargement en pause\u00a0: 50\u00a0%'
-            );
-            expect(paused.rows?.[15].slice(7, 9)).toEqual([YELLOW, '074758ff']);
-
-            const failed = shows({ value: 1, mode: 'error' });
-            expect(failed.text).toBe('Aurora — Un téléchargement a raté');
-            expect(failed.rows?.[15]).toEqual(Array(16).fill(RED));
-
-            expect(shows({ value: 1, mode: 'indeterminate' }).text).toBe(
-                'Aurora — Téléchargement en cours…'
-            );
-            expect(shows(null)).toEqual({ text: 'Aurora', image: plain });
-        });
-
-        it('is drawn at the size Windows shows it on a bigger screen', () => {
-            const { shows } = nearClock(1.5);
-
-            const { rows = [] } = shows({ value: 1, mode: 'normal' });
-
-            expect(nativeImage.createFromPath).toHaveBeenLastCalledWith(
-                expect.stringMatching(/icon-32\.png$/)
-            );
-            expect(rows).toHaveLength(24);
-            expect(rows.filter((row) => row[0] === GREEN)).toHaveLength(5);
-            expect(rows[23]).toEqual(Array(24).fill(GREEN));
-        });
-    });
-
     it('stays on Windows only', () => {
         expect(closesToTray('win32')).toBe(true);
         expect(closesToTray('linux')).toBe(false);
@@ -618,14 +499,26 @@ describe('close to tray', () => {
 
     it('shows its menu in French even when Windows speaks English', () => {
         (app.getLocale as jest.Mock).mockReturnValue('en-US');
-        expect(auroraTrayLabels()).toEqual(FRENCH);
+        expect(auroraTrayLabels()).toEqual({
+            open: 'Ouvrir Aurora',
+            quit: 'Quitter Aurora',
+        });
         expect(app.getLocale).not.toHaveBeenCalled();
     });
 
     it('reads its menu in the language given, English otherwise', () => {
         const i18n = resolve(process.cwd(), 'apps/web/src/assets/i18n');
-        expect(readTrayLabels(i18n, 'fr-FR')).toEqual(FRENCH);
-        expect(readTrayLabels(i18n, 'en-US')).toEqual(ENGLISH);
-        expect(readTrayLabels('/nowhere', 'fr')).toEqual(ENGLISH);
+        expect(readTrayLabels(i18n, 'fr-FR')).toEqual({
+            open: 'Ouvrir Aurora',
+            quit: 'Quitter Aurora',
+        });
+        expect(readTrayLabels(i18n, 'en-US')).toEqual({
+            open: 'Open Aurora',
+            quit: 'Quit Aurora',
+        });
+        expect(readTrayLabels('/nowhere', 'fr')).toEqual({
+            open: 'Open Aurora',
+            quit: 'Quit Aurora',
+        });
     });
 });

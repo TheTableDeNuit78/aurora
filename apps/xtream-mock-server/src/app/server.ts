@@ -23,7 +23,6 @@ import {
 } from './performance-control.js';
 import { dispatchAction } from './routes/dispatch.js';
 import { getScenario, type ScenarioConfig } from './scenarios.js';
-import { answerSilentLive, installSilentLive } from './silent-live.js';
 import { answerStoppedTwin } from './stopped-twin.js';
 import { installMarketingAssetRoutes } from './marketing-asset-routes.js';
 import { renderDemoXmltv } from './demo-xmltv.js';
@@ -143,10 +142,7 @@ export function createXtreamMockApp(
             dispatchAction(request, response)
         );
     });
-    if (!controlEnabled) {
-        installLiveFormatFixture(app);
-        installSilentLive(app);
-    }
+    if (!controlEnabled) installLiveFormatFixture(app);
     const vodTarget = installLocalVod(app, options.localVod, HLS_STUB);
     installStreamRoutes(app, controlEnabled, vodTarget);
     app.get('/xtream', (request, response, next) => {
@@ -271,7 +267,6 @@ function installStreamRoutes(
             return;
         }
         if (answerStoppedTwin(request, response)) return;
-        if (answerSilentLive(request, response)) return;
         if (downloadStreamFixtureOf(request) === 'muted-titles') {
             answerMuted(request, response);
             return;

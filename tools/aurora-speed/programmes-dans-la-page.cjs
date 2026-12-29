@@ -243,78 +243,8 @@ function choisirDansLaPage(ligne, { carte, titre, nom, calme, max }) {
     });
 }
 
-/**
- * La 6, 25 déc. 2026 (5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7) — la flèche d'une rangée de l'Accueil cliquée (`fleche`), et, image par image depuis ce clic, pour
- * chaque carte qui n'avait pas encore son programme : l'heure où elle arrive à l'écran (à moitié vue), celle où elle n'est plus vide (effacé, il est à réécrire). Finie après
- * `calme` ms sans rien de neuf, `max` au plus. Rend celles qui sont à l'écran à la fin ; `avant` : celles qui l'étaient déjà avant le clic, sans programme.
- */
-function tournerDansLaPage(fleche, { carte, titre, calme, max }) {
-    const rangee = fleche.parentElement;
-    const texte = (e) => (e.querySelector(titre)?.textContent ?? '').trim();
-    const suivies = new Map(
-        [...rangee.querySelectorAll(carte)]
-            .filter((e) => !texte(e))
-            .map((e) => [e, { la: false, vue: null, ecrit: '', venu: null }])
-    );
-    let depart = null;
-    let dernier = 0;
-    const yeux = new IntersectionObserver(
-        (entrees) => {
-            for (const x of entrees) {
-                const s = suivies.get(x.target);
-                const la = x.isIntersecting && x.intersectionRatio >= 0.5;
-                if (la === s.la) continue;
-                s.la = la;
-                if (depart === null) continue;
-                dernier = x.time - depart;
-                if (la) s.vue ??= dernier;
-            }
-        },
-        { root: rangee, threshold: 0.5 }
-    );
-    for (const e of suivies.keys()) yeux.observe(e);
-    return new Promise((fin) => {
-        const tour = () => {
-            const ici = performance.now() - depart;
-            for (const [e, s] of suivies) {
-                const ecrit = texte(e);
-                if (ecrit === s.ecrit) continue;
-                // Remplacé par celui du fournisseur : la carte n'est pas restée vide, son attente était finie.
-                if (!s.ecrit) s.venu = ici;
-                s.ecrit = ecrit;
-                dernier = ici;
-            }
-            if (ici < max && ici - dernier < calme)
-                return void requestAnimationFrame(tour);
-            yeux.disconnect();
-            fin({
-                avant,
-                cartes: [...suivies]
-                    .filter(([e, s]) => s.la && e.isConnected)
-                    .map(([, s]) => ({
-                        vue: s.vue,
-                        venu: s.ecrit ? s.venu : null,
-                    })),
-            });
-        };
-        let avant = 0;
-        // Deux images : IntersectionObserver a dit d'abord celles qui sont déjà là.
-        requestAnimationFrame(() =>
-            requestAnimationFrame(() =>
-                setTimeout(() => {
-                    avant = [...suivies.values()].filter((s) => s.la).length;
-                    depart = performance.now();
-                    fleche.click();
-                    requestAnimationFrame(tour);
-                }, 50)
-            )
-        );
-    });
-}
-
 module.exports = {
     choisirDansLaPage,
-    tournerDansLaPage,
     reposDansLaPage,
     descendreDansLaPage,
     couvrirDansLaPage,

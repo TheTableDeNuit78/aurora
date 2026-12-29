@@ -133,7 +133,6 @@ describe('shared source editor', () => {
             'kind'
         ).mockReturnValue('electron');
         runtime.supportsXtreamSqliteDataSource = true;
-        updatePlaylistMeta.mockImplementation((saved: Playlist) => of(saved));
         const original = {
             ...opened,
             serverUrl: 'https://old.synthetic.invalid',
@@ -161,7 +160,6 @@ describe('shared source editor', () => {
             xtreamContentTypes: undefined,
         });
         expect(sqliteUpdate).toHaveBeenCalledTimes(1);
-        expect(updatePlaylistMeta).toHaveBeenCalledTimes(1);
     });
 
     it('hydrates a lightweight shared summary before capturing its edit revision', async () => {

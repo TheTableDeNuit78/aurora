@@ -1,6 +1,5 @@
 import { Injectable, inject } from '@angular/core';
 import {
-    FailedUntilBack,
     TmdbEnrichmentService,
     extractYear,
     tmdbBackdropUrl,
@@ -8,7 +7,6 @@ import {
 import {
     DashboardTmdbAttempt,
     DashboardTmdbLookupItem,
-    askDashboardTmdb,
     buildDashboardTmdbAttempts,
     dashboardTmdbLookupKey,
 } from '@iptvnator/workspace/dashboard/data-access';
@@ -64,10 +62,8 @@ export class DashboardHeroTmdbService {
         string,
         DashboardHeroTmdbExtras | null
     >();
-    /** The lookups TMDB gave nothing for, by `lookupKey`. */
-    private readonly unanswered = new FailedUntilBack();
-    /** What TMDB could not be asked, by `keyFor`: no answer of its own. */
-    private readonly notAsked = new Set<string>();
+    /** Asked before the click, with no answer: the click asks again. */
+    private readonly silentAhead = new Set<string>();
 
     /**
      * What TMDB answered in this session, by `keyFor`: a showcase opened
@@ -86,20 +82,10 @@ export class DashboardHeroTmdbService {
      * Identity of the lookup for an item — the memo key, and the staleness
      * guard callers compare against while a request is in flight. The TMDB
      * language is part of it: the overview and genre names are localized,
-     * so a language change must load them again. So does his own choice on
-     * the title's sheet, as he makes it. And « nothing » heard while the
-     * device had no network is no answer of TMDB's: once it is back, the key
-     * changes and the title is asked again
-     * (DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7). Reactive when read inside
-     * a computed or effect (signals underneath).
+     * so a language change must load them again. Reactive when read inside
+     * a computed or effect (settings signal underneath).
      */
     keyFor(item: DashboardHeroTmdbItem): string {
-        const key = this.lookupKey(item);
-        const round = this.unanswered.round(key);
-        return round ? `${key}//${round}` : key;
-    }
-
-    private lookupKey(item: DashboardHeroTmdbItem): string {
         return `${this.enrichment.language()}//${dashboardTmdbLookupKey(item)}`;
     }
 
@@ -117,12 +103,8 @@ export class DashboardHeroTmdbService {
             return cached;
         }
 
-        const lookup = this.lookupKey(item);
-        const pending = this.loadExtras(attempts, () =>
-            this.notAsked.add(key)
-        ).then((extras) => {
+        const pending = this.loadExtras(attempts).then((extras) => {
             this.answered.set(key, extras);
-            if (!extras) this.unanswered.add(lookup);
             return extras;
         });
         this.memo.set(key, pending);
@@ -130,11 +112,9 @@ export class DashboardHeroTmdbService {
     }
 
     /**
-     * The same, asked before a showcase is opened. TMDB's « nothing » is kept
-     * like any answer: the title's place goes to the next with the click, not
-     * once TMDB has said it again. With the line down « nothing » comes back
-     * too: that one is not kept, the click asks again, and it is asked once
-     * only before it.
+     * The same, asked before a showcase is opened. « Nothing » is also what
+     * comes back with the line down: it is not kept as TMDB's answer, and is
+     * asked once only.
      */
     async getExtrasAhead(
         item: DashboardHeroTmdbItem
@@ -143,11 +123,12 @@ export class DashboardHeroTmdbService {
         if (this.memo.has(key) || !this.enrichment.isEnabled()) {
             return this.getExtras(item);
         }
-        if (this.notAsked.has(key)) {
+        if (this.silentAhead.has(key)) {
             return null;
         }
         const extras = await this.getExtras(item);
-        if (!extras && this.notAsked.has(key)) {
+        if (!extras) {
+            this.silentAhead.add(key);
             this.memo.delete(key);
             this.answered.delete(key);
         }
@@ -155,27 +136,28 @@ export class DashboardHeroTmdbService {
     }
 
     private async loadExtras(
-        attempts: readonly DashboardTmdbAttempt[],
-        onUnanswered: () => void
+        attempts: readonly DashboardTmdbAttempt[]
     ): Promise<DashboardHeroTmdbExtras | null> {
         try {
             for (const attempt of attempts) {
-                const details = await askDashboardTmdb(
-                    this.enrichment,
-                    attempt,
-                    onUnanswered
-                );
+                const query = {
+                    title: attempt.title,
+                    originalTitle: attempt.originalTitle,
+                    tmdbId: attempt.tmdbId,
+                    year: attempt.year,
+                };
+                const details =
+                    attempt.mediaType === 'tv'
+                        ? await this.enrichment.enrichTv(query)
+                        : await this.enrichment.enrichMovie(query);
                 if (details) {
                     return toHeroExtras(details);
                 }
-                // A number he chose is a title TMDB has: a failure too.
-                if (attempt.chosen) onUnanswered();
             }
 
             return null;
         } catch (error) {
             console.warn('Dashboard hero TMDB extras failed:', error);
-            onUnanswered();
             return null;
         }
     }

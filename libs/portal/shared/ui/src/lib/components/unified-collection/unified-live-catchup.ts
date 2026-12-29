@@ -1,18 +1,9 @@
-import {
-    computed,
-    DestroyRef,
-    inject,
-    Signal,
-    WritableSignal,
-} from '@angular/core';
+import { computed, inject, Signal, WritableSignal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { resolveM3uCatchupUrl } from '@iptvnator/shared/m3u-utils';
 import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
-import {
-    ReplayTries,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import {
     EpgArchiveCopyService,
     EpgProgramActivationEvent,
@@ -32,9 +23,6 @@ export interface UnifiedLiveCatchup {
     /** Act on a programme picked in the timeline or the list view. */
     handleProgramActivation(event: EpgProgramActivationEvent): void;
     returnToLive(): void;
-    /** What the player says of the address it plays. */
-    playbackStarted(streamUrl: string): void;
-    playbackFailed(code: string): void;
 }
 
 /**
@@ -53,24 +41,11 @@ export function createUnifiedLiveCatchup(options: {
     currentM3uChannel: Signal<Channel | null>;
     /** Drops a portal resolution that landed after a channel switch. */
     generation: UnifiedLiveSelectionGeneration;
-    player: () => HTMLElement | undefined;
-    /** It keeps still: paused by Aurora, or its place taken. */
-    playerWaits: () => boolean;
 }): UnifiedLiveCatchup {
     const archiveCopy = inject(EpgArchiveCopyService);
     const streamResolver = inject(StreamResolverService);
     const snackBar = inject(MatSnackBar);
     const translate = inject(TranslateService);
-
-    // DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1: as in Direct.
-    const replayTries = new ReplayTries({
-        playing: () => options.activeTimeshift()?.url,
-        player: options.player,
-        waits: options.playerWaits,
-        play: (url) =>
-            options.activeTimeshift.update((now) => now && { ...now, url }),
-    });
-    inject(DestroyRef).onDestroy(() => replayTries.stop());
 
     const reportFailure = (): void => {
         snackBar.open(
@@ -101,7 +76,7 @@ export function createUnifiedLiveCatchup(options: {
 
     /**
      * Portal (Xtream) catch-up: compute start/stop as epoch seconds and
-     * play the provider's timeshift endpoint, each form in its turn.
+     * resolve via the provider's timeshift endpoint.
      */
     const activatePortalCatchup = async (
         program: EpgProgram
@@ -118,7 +93,7 @@ export function createUnifiedLiveCatchup(options: {
             return;
         }
 
-        const replay = await streamResolver.startXtreamCatchup(
+        const playbackUrl = await streamResolver.resolveXtreamCatchupUrl(
             item,
             startEpoch,
             stopEpoch
@@ -126,13 +101,12 @@ export function createUnifiedLiveCatchup(options: {
         if (generation !== options.generation.current()) {
             return; // switched channel — discard silently
         }
-        if (!replay?.url) {
+        if (!playbackUrl) {
             reportFailure();
             return;
         }
 
-        playArchive(replay.url, program);
-        replayTries.begin(replay);
+        playArchive(playbackUrl, program);
     };
 
     const copyArchiveUrl = (program: EpgProgram): void => {
@@ -180,10 +154,5 @@ export function createUnifiedLiveCatchup(options: {
             }
         },
         returnToLive,
-        playbackStarted: (streamUrl) => replayTries.pictured(streamUrl),
-        playbackFailed(code: string): void {
-            const url = options.activeTimeshift()?.url;
-            if (url) replayTries.failed(url, code);
-        },
     };
 }

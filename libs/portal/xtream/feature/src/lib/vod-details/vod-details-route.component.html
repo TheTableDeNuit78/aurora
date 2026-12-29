@@ -185,7 +185,12 @@
                     variant="secondary"
                     icon="download"
                     [label]="
-                        downloadKey() | translate: { size: downloadSize() }
+                        (isAddingDownload()
+                            ? 'DOWNLOADS.MOVIE_ADDING'
+                            : downloadSize() && !toPc.available()
+                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
+                              : toPc.startKey()
+                        ) | translate: { size: downloadSize() }
                     "
                     [tooltip]="
                         toPc.available()
@@ -259,6 +264,7 @@
         testId="vod-more-menu"
         [sources]="multiSource.sources()"
         [sourcesTitle]="multiSourceTitle()"
+        [matchKind]="multiSource.matchKind()"
         [autoFailoverEnabled]="multiSource.autoFailoverEnabled()"
         [playbackLive]="playbackLive()"
         (selected)="menu.run($event)"
@@ -340,6 +346,7 @@
                 [alternativeSources]="multiSource.alternatives()"
                 [providerSilent]="providerSilent()"
                 [allSources]="multiSource.sources()"
+                [sourcesMatchKind]="multiSource.matchKind()"
                 [sourcesAutoFailoverEnabled]="multiSource.autoFailoverEnabled()"
                 [sourcesPlaybackLive]="playbackLive()"
                 (sourcesAutoFailoverToggled)="setAutoFailover($event)"

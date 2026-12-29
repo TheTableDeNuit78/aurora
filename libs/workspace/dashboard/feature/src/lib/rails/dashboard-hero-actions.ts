@@ -118,14 +118,6 @@ export function dashboardHeroActionsFor(
     }
 }
 
-/** « Lire » and « Reprendre »: the click starts the title. */
-export function playsTitle({ labelKey }: DashboardHeroAction): boolean {
-    return (
-        labelKey === 'WORKSPACE.DASHBOARD.HERO_PLAY_TITLE' ||
-        labelKey === 'WORKSPACE.DASHBOARD.HERO_CONTINUE'
-    );
-}
-
 /**
  * The old Films showcase's third round (`.heroRond`, « Télécharger ce
  * film »): a film just added to an Xtream account; its detail page starts

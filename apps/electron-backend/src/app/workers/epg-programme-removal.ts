@@ -71,58 +71,34 @@ export function removeEveryProgramme(db: BetterSqlite3.Database): void {
     if (trigger) db.exec(trigger.sql);
 }
 
-/**
- * Before it, after it or without a source: three looks into the index of the
- * sources. `source_url IS NOT ?` walked every programme of a guide with one
- * source, the write lock held (5-BASE-INDEX-EN-DOUBLE-F6).
- */
 export function hasProgrammesOfOtherSources(
     db: BetterSqlite3.Database,
     sourceUrl: string
 ): boolean {
-    const some = (where: string) =>
-        `EXISTS (SELECT 1 FROM epg_programs WHERE source_url ${where})`;
     return (
         db
             .prepare(
-                `SELECT 1 WHERE ${some('< @sourceUrl')} OR ${some('> @sourceUrl')} OR ${some('IS NULL')}`
+                'SELECT 1 FROM epg_programs WHERE source_url IS NOT ? LIMIT 1'
             )
-            .get({ sourceUrl }) !== undefined
+            .get(sourceUrl) !== undefined
     );
 }
 
 /**
  * One source among others: row by row, in short transactions. Cut short, the
  * next start finds what is left and goes on (`reconcileEpgSources`).
- *
- * The ids first, read outside any lock, and in their order: the search index
- * writes itself to the disk each time an id comes below the last one, and the
- * index of the sources gives them by channel. 24 s instead of 35 for the
- * 569,000 programmes of Hugo's guide (5-BASE-INDEX-EN-DOUBLE-F6). `+id`: the
- * bare one lets SQLite read the whole table to spare the sort. Read again
- * once done, for the programmes an import published meanwhile.
  */
 export function removeProgrammesOfSource(
     db: BetterSqlite3.Database,
     sourceUrl: string
 ): void {
-    const programmes = db
-        .prepare(
-            'SELECT id FROM epg_programs WHERE source_url = ? ORDER BY +id'
+    const remove = db.prepare(`
+        DELETE FROM epg_programs WHERE id IN (
+            SELECT id FROM epg_programs WHERE source_url = ? LIMIT ${ROWS_PER_DELETE}
         )
-        .pluck();
-    const remove = db.prepare(
-        'DELETE FROM epg_programs WHERE id IN (SELECT value FROM json_each(?))'
+    `);
+    inShortTransactions(
+        db,
+        () => remove.run(sourceUrl).changes === ROWS_PER_DELETE
     );
-    for (;;) {
-        const ids = programmes.all(sourceUrl) as number[];
-        if (ids.length === 0) return;
-        let next = 0;
-        inShortTransactions(db, () => {
-            const end = next + ROWS_PER_DELETE;
-            remove.run(JSON.stringify(ids.slice(next, end)));
-            next = end;
-            return next < ids.length;
-        });
-    }
 }

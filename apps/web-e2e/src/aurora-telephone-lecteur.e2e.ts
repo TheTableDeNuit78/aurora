@@ -447,7 +447,8 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         expect((await boite(titre)).y).toBeGreaterThanOrEqual(52);
 
         // Les boutons des commandes à 44 px, la lecture à 64 px. Les commandes
-        // sont attendues d'abord : sinon la liste se lit vide sous la charge.
+        // arrivent après l'en-tête du lecteur (`@defer` de web-player-view) :
+        // attendues d'abord, sinon la liste se lit vide sous la charge.
         const lecture = page.locator('.player-controls__play').first();
         await expect(lecture).toBeVisible();
         const tailles = await page

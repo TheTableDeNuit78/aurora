@@ -69,8 +69,6 @@ export class TimelineScrollController {
     private openedDayKey: string | null = null;
     /** Where the track started when the ribbon was last looked at. */
     private axisStartMs = 0;
-    /** The programme on air was on screen when the ribbon last moved. */
-    private leftOnNow = true;
     /** A number: the 30s "now" tick, which rebuilds the axis, leaves it as is. */
     private readonly axisStart = computed(() => this.ctx.axis().startMs);
 
@@ -139,56 +137,22 @@ export class TimelineScrollController {
             if (!scroller || scroller.isConnected === false) {
                 return;
             }
-            this.leftOnNow = this.isOnAirInView(scroller);
-            const centrePx = scroller.scrollLeft + scroller.clientWidth / 2;
-            const dayAt = (px: number) =>
-                dayKeyAtOffset(this.ctx.axis(), px / this.ctx.scale());
-            const dayKey = dayAt(centrePx);
-            const shown = this.ctx.viewDayKey();
+            const centerOffsetMin =
+                (scroller.scrollLeft + scroller.clientWidth / 2) /
+                this.ctx.scale();
+            const dayKey = dayKeyAtOffset(this.ctx.axis(), centerOffsetMin);
             // Skip gap days: committing a day with no programmes flips the host
             // to `empty-day` and unmounts the ribbon mid-scroll, stranding the
             // user before the later programmes. Keep the last populated day
             // centred until they scroll into another day that has content.
-            // The day shown stays within a pixel of the centre: the browser
-            // rounds a scroll, and midnight centred would read the day before.
             if (
                 dayKey &&
-                dayAt(centrePx - 1) !== shown &&
-                dayAt(centrePx + 1) !== shown &&
+                dayKey !== this.ctx.viewDayKey() &&
                 this.ctx.hasProgramsForDay(dayKey)
             ) {
                 this.ctx.commitDay(dayKey);
             }
         });
-    }
-
-    /**
-     * DEFAUT-GUIDE-RESTE-SUR-LA-VEILLE-F8: midnight passed on a ribbon open on
-     * today. Left on the programme on air, it goes on with it to the new day;
-     * one the user moved elsewhere stays where it is.
-     */
-    goOnToToday(): void {
-        const scroller = this.ctx.ribbon();
-        const todayKey = getTodayEpgDateKey();
-        if (
-            (this.leftOnNow || !scroller || this.isOnAirInView(scroller)) &&
-            this.ctx.hasProgramsForDay(todayKey)
-        ) {
-            this.ctx.commitDay(todayKey);
-            this.focusCurrentProgram(false);
-        }
-    }
-
-    /** The programme, not the hour: the ribbon centres on its middle, and the
-     * hour can lie far from it. */
-    private isOnAirInView({ scrollLeft, clientWidth }: HTMLElement): boolean {
-        const nowMs = this.ctx.nowMs();
-        const onAir = this.ctx.blocks().find(({ when }) => when === 'now');
-        const pxOf = (ms: number) => this.offsetMinOf(ms) * this.ctx.scale();
-        return (
-            pxOf(onAir?.stopMs ?? nowMs) >= scrollLeft &&
-            pxOf(onAir?.startMs ?? nowMs) <= scrollLeft + clientWidth
-        );
     }
 
     /**
