@@ -515,14 +515,14 @@ async function misesAJour(serie) {
 }
 
 /**
- * Le témoin (1.11) : une app publique, sans danger, que Google refusait le 21 déc. 2026 sur ce même téléphone parce qu'elle sait en poser d'autres
- * (github.com/dyvovyzhno/uaalertwidget, n° 5). Refusée ici aussi, l'avis sur la nôtre vaut quelque chose. Jamais ouverte, et jamais une version
- * d'Aurora arrangée pour être refusée : Google la garderait.
+ * Le témoin (1.11) : une app publique, sans danger, qui déclare un service d'accessibilité, comme l'Aurora que Google a bloquée sur le téléphone de Hugo le
+ * 29 déc. 2026 (github.com/atick-faisal/Shorts-Blocker, Apache-2.0). Bloquée ici aussi, l'avis sur la nôtre vaut quelque chose. Jamais ouverte, et jamais
+ * une version d'Aurora arrangée pour être refusée : Google la garderait. Celui d'avant (uaalertwidget, refusé le 21 déc.) passait : il ne prouvait plus rien.
  */
 const TEMOIN = {
-    id: 'se.muntian.uaalertwidget',
-    adresse: 'https://github.com/dyvovyzhno/uaalertwidget/releases/download/v1.6.3/UAAlertsWidget-1.6.3-15.apk',
-    empreinte: '6f6ab5d84f4b78279e2aea0ff28a22906cb2764259e6cde998ffee900408a416',
+    id: 'dev.atick.shorts',
+    adresse: 'https://github.com/atick-faisal/Shorts-Blocker/releases/download/v1.0.11/app-release.apk',
+    empreinte: '6eb539d5b9997ed3090eca9fd3f4ce9a5d1811aa1ece26922e05e3185ce475c9',
 };
 async function prendreLeTemoin() {
     const r = await fetch(TEMOIN.adresse, { signal: AbortSignal.timeout(60000) });
@@ -663,7 +663,7 @@ async function analyse(serie) {
         await prendreLeTemoin();
         const v = await juger('temoin', TEMOIN.id, () => adb('shell', 'pm', 'path', TEMOIN.id).startsWith('package:'));
         vrai(v.mauvaise || v.analysee, `PAS JUGÉE : le témoin posé sans analyse, l'avis sur notre app reste sans preuve\n${v.texte}`);
-        vrai(v.mauvaise, `Google laisse passer le témoin, qu'il refusait le 21 déc. 2026 : son avis sur notre app ne prouve rien\n${v.texte}`);
+        vrai(v.mauvaise, `Google laisse passer le témoin, qui a le même service que l'app bloquée chez Hugo : son avis sur notre app ne prouve rien\n${v.texte}`);
         return v.texte;
     });
     return tombes ? 1 : 0;

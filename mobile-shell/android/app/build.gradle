@@ -31,7 +31,9 @@ android {
         // Android 14, the version the phone it is made for came out with (Galaxy A55, now on 17): one way of
         // doing each thing, and an up-to-date web engine. An older phone is refused by Android itself.
         minSdk 34
-        targetSdk 37
+        // Not 37 yet: to an app made for Android 17, Android 17 changes the memory its decoder shares, and no
+        // real phone under 17 has played a film with it. The phone this is made for is on 17.
+        targetSdk 36
         // CI derives this from the commit time (minutes since the epoch) so every published
         // APK upgrades the previous one, whichever repository built it. Local builds: 1.
         versionCode = Integer.parseInt(System.getenv('TVSHELL_VERSION_CODE') ?: '1')
