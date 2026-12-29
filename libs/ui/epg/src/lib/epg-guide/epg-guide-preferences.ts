@@ -19,6 +19,16 @@ export const EPG_GUIDE_ZOOM_KEY = 'epg-guide:zoom';
 export const EPG_GUIDE_SPAN_KEY = 'epg-guide:span';
 export const EPG_GUIDE_ONLY_WITH_EPG_KEY = 'epg-guide:only-with-epg';
 export const EPG_GUIDE_DOCK_COLLAPSED_KEY = 'epg-guide:dock-collapsed';
+/**
+ * 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: « window's width, its height, lane, list ».
+ */
+export const EPG_GUIDE_SIZE_KEY = 'epg-guide:size';
+
+/** What the guide had on the page, in px. */
+export interface EpgGuideSize {
+    lanePx: number;
+    listPx: number;
+}
 
 export interface EpgGuidePreferences {
     density: EpgGuideDensity;
@@ -111,6 +121,32 @@ export function persistEpgGuidePreferences(
         storage,
         EPG_GUIDE_ONLY_WITH_EPG_KEY,
         preferences.onlyWithEpg ? '1' : '0'
+    );
+}
+
+/** The size it last closed with; null in a window of another size. */
+export function restoreEpgGuideSize(
+    storage: Storage = defaultStorage()
+): EpgGuideSize | null {
+    const stored = read(storage, EPG_GUIDE_SIZE_KEY) ?? '';
+    const [width, height, lanePx, listPx] = stored.split(' ').map(Number);
+    return width === window.innerWidth &&
+        height === window.innerHeight &&
+        lanePx > 0 &&
+        listPx > 0
+        ? { lanePx, listPx }
+        : null;
+}
+
+export function persistEpgGuideSize(
+    { lanePx, listPx }: EpgGuideSize,
+    storage: Storage = defaultStorage()
+): void {
+    const { innerWidth, innerHeight } = window;
+    write(
+        storage,
+        EPG_GUIDE_SIZE_KEY,
+        [innerWidth, innerHeight, lanePx, listPx].join(' ')
     );
 }
 

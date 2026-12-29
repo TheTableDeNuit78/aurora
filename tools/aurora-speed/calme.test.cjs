@@ -5,22 +5,27 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const calme = require('./calme.cjs');
+const { ownClock } = require('./page-clock.cjs');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** The page's own function, played in a stand-in page prepared by `prepare`. */
+/**
+ * The page's own function, played in a stand-in page prepared by `prepare`, at the page's own clock: it looks every 40 ms, so each time below is
+ * exact. At the real clock, a machine a little slow gave 429 ms for 430 at least, or reset the silence (GitHub, 28 Dec 2026).
+ */
 async function rest({ max = 900, silence = 150, prepare = () => undefined }) {
     const { window } = new JSDOM('<body><p id="p">0</p></body>', {
         runScripts: 'outside-only',
         pretendToBeVisual: true,
     });
+    const clock = ownClock(window);
     window.document.getAnimations = () => [];
-    const stop = prepare(window);
+    prepare(window);
     try {
         const play = window.eval(`(${calme.calmeDansLaPage.toString()})`);
-        return await play({ max, silence });
+        // Its answer, made in the page, is another realm’s object: copied, to be compared.
+        return { ...(await clock.until(play({ max, silence }))) };
     } finally {
-        stop?.();
         window.close();
     }
 }
@@ -30,9 +35,7 @@ const running = (endTime) => ({
 });
 
 test('nothing moves: over after the silence, long before the fixed wait', async () => {
-    const r = await rest({});
-    assert.equal(r.calme, true);
-    assert.ok(r.ms >= 140 && r.ms < 500, `${r.ms} ms`);
+    assert.deepEqual(await rest({}), { ms: 160, calme: true });
 });
 
 test('the page still changes: the silence starts again at the last change', async () => {
@@ -40,11 +43,10 @@ test('the page still changes: the silence starts again at the last change', asyn
         prepare: (w) => {
             const p = w.document.getElementById('p');
             for (const ms of [60, 120, 180, 240, 300])
-                setTimeout(() => (p.textContent = String(ms)), ms);
+                w.setTimeout(() => (p.textContent = String(ms)), ms);
         },
     });
-    assert.equal(r.calme, true);
-    assert.ok(r.ms >= 430, `${r.ms} ms`);
+    assert.deepEqual(r, { ms: 480, calme: true });
 });
 
 test('a page that never stops: the fixed wait of before, not more', async () => {
@@ -52,15 +54,14 @@ test('a page that never stops: the fixed wait of before, not more', async () => 
         max: 500,
         prepare: (w) => {
             const p = w.document.getElementById('p');
-            const t = setInterval(
-                () => (p.textContent = String(Math.random())),
-                30
-            );
-            return () => clearInterval(t);
+            const change = () => {
+                p.textContent += '.';
+                w.setTimeout(change, 30);
+            };
+            w.setTimeout(change, 30);
         },
     });
-    assert.equal(r.calme, false);
-    assert.ok(r.ms >= 495 && r.ms < 650, `${r.ms} ms`);
+    assert.deepEqual(r, { ms: 500, calme: false });
 });
 
 test('an animation that ends holds the calm back, an endless one does not', async () => {
@@ -68,16 +69,16 @@ test('an animation that ends holds the calm back, an endless one does not', asyn
         prepare: (w) => {
             const list = [running(200)];
             w.document.getAnimations = () => list;
-            setTimeout(() => list.pop(), 300);
+            w.setTimeout(() => list.pop(), 300);
         },
     });
-    assert.ok(ending.ms >= 430, `${ending.ms} ms`);
+    assert.deepEqual(ending, { ms: 440, calme: true });
     const endless = await rest({
         prepare: (w) => {
             w.document.getAnimations = () => [running(Infinity)];
         },
     });
-    assert.ok(endless.ms < 400, `${endless.ms} ms`);
+    assert.deepEqual(endless, { ms: 160, calme: true });
 });
 
 test('a picture on the screen not loaded yet holds the calm back', async () => {
@@ -97,10 +98,10 @@ test('a picture on the screen not loaded yet holds the calm back', async () => {
             Object.defineProperty(w.document, 'images', {
                 get: () => [picture],
             });
-            setTimeout(() => (picture.complete = true), 300);
+            w.setTimeout(() => (picture.complete = true), 300);
         },
     });
-    assert.ok(r.ms >= 430, `${r.ms} ms`);
+    assert.deepEqual(r, { ms: 440, calme: true });
 });
 
 test('off: the fixed wait, and the gesture keeps its 800 ms', async () => {

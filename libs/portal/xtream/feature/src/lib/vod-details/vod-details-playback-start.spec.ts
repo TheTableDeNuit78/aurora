@@ -32,7 +32,10 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
     /** « Compte plein »: `true` — this app reads from the account, no question. */
     const beforeStart = jest.fn();
     /** The film asked before its player is drawn (`FilmAhead`). */
-    const askFilm = jest.fn();
+    const startFilm = jest.fn<
+        Promise<void> | void,
+        Parameters<FilmAhead['start']>
+    >();
     const activeSource = signal<PlayerContentInfo | null>(null);
     const currentPlaylist = signal({ id: ROUTE_PLAYLIST });
     const routeVodId = signal(ROUTE_VOD_ID);
@@ -62,7 +65,10 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
         addRecentItem.mockClear();
         closeSession.mockReset().mockResolvedValue(undefined);
         beforeStart.mockReset().mockReturnValue(true);
-        askFilm.mockReset();
+        // Nothing to ask ahead, unless a test says so: drawn at once.
+        startFilm
+            .mockReset()
+            .mockImplementation((_film, _stands, draw) => draw());
 
         TestBed.configureTestingModule({
             providers: [
@@ -70,7 +76,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                 { provide: AccountFullCheckService, useValue: { beforeStart } },
                 {
                     provide: FilmAhead,
-                    useValue: { prepare: jest.fn(), ask: askFilm },
+                    useValue: { prepare: jest.fn(), start: startFilm },
                 },
                 {
                     provide: XtreamStore,
@@ -158,9 +164,10 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
         const answerFirst = heldByAccountFull();
         const answerSecond = heldByAccountFull();
         const drawnThen: unknown[] = [];
-        askFilm.mockImplementation(() =>
-            drawnThen.push(service.inlinePlayback())
-        );
+        startFilm.mockImplementation((_film, _stands, draw) => {
+            drawnThen.push(service.inlinePlayback());
+            draw();
+        });
         const first = service.startResolvedPlayback({
             streamUrl: 'https://example.com/one.mkv',
             title: 'Example Movie',
@@ -184,8 +191,39 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
         // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: its film alone is
         // asked for, once, before the player that takes it is drawn.
         expect(drawnThen).toEqual([null]);
-        expect(askFilm).toHaveBeenCalledWith(service.inlinePlayback());
+        expect(startFilm.mock.calls[0][0]).toBe(service.inlinePlayback());
     });
+
+    it.each([true, false])(
+        'draws the player once its film is on its way, if its page still wants it (%s)',
+        async (wanted) => {
+            let owned = true;
+            let leave!: () => void;
+            startFilm.mockImplementation((_film, stands, draw) =>
+                new Promise<void>((resolve) => (leave = resolve)).then(() => {
+                    if (stands()) draw();
+                })
+            );
+            const starting = service.startResolvedPlayback(
+                { streamUrl: ROUTE_STREAM, title: 'Example Movie' },
+                () => owned
+            );
+            expect(service.inlinePlayback()).toBeNull();
+            // « Déjà vu » waits it out all the same.
+            expect(service.playbackStartPending()).toBe(true);
+
+            owned = wanted;
+            leave();
+            await expect(starting).resolves.toBe(wanted);
+            expect(!!service.inlinePlayback()).toBe(wanted);
+            expect(service.playbackStartPending()).toBe(false);
+            // Left meanwhile, it is no view either.
+            TestBed.inject(PlaybackHistoryGate).confirm({
+                streamUrls: [ROUTE_STREAM],
+            });
+            expect(addRecentItem).toHaveBeenCalledTimes(wanted ? 1 : 0);
+        }
+    );
 
     it('drops a start whose owner moved on while « Compte plein » asked', async () => {
         const answer = heldByAccountFull();
@@ -233,7 +271,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
         await expect(playing).resolves.toBe(false);
         expect(service.inlinePlayback()).toBeNull();
         // Nor is its film asked for, before the answer or after.
-        expect(askFilm).not.toHaveBeenCalled();
+        expect(startFilm).not.toHaveBeenCalled();
         // Never a view either: its « playing » finds nothing to record.
         TestBed.inject(PlaybackHistoryGate).confirm({
             streamUrls: [ROUTE_STREAM],

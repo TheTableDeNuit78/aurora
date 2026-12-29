@@ -266,6 +266,12 @@ export interface VodSourceProbeResult {
      * (3R-PC-REPRENDRE-CONTENEUR-F5) — the provider is down, not the title.
      */
     unreachable?: true;
+    /**
+     * With « unknown » only: the server answers nothing without opening the
+     * film, and it was not opened — a place of its account is in use, or not
+     * given back yet (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
+     */
+    placeTaken?: true;
 }
 
 /**

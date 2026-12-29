@@ -61,6 +61,8 @@ const MENU_VU = T('catalog-card-watched');
 //     images (dans l'écran qui s'ouvre, une image au moins de chaque sorte se voit, et toutes celles qui se voient sont arrivées), partie (la carte retenue n'est plus dans la liste).
 // facultatif : absent de ce compte ou à cette taille de fenêtre, il se dit sans compter pour une erreur.
 // survole : la main d'abord, hors du temps mesuré : la souris posée 300 ms sur l'élément, puis le bouton enfoncé 80 ms ; le temps part du clic.
+// connues : avant elle, la souris posée 0,9 s sur tant d'autres cartes qu'on voit, sans cliquer. L'app juge un compte sur ses dernières séries demandées
+//   au survol, dès trois (xtream-sheets-ahead-habits.ts) ; la copie du profil n'en sait aucune, et la fiche attendait 150 ms que l'app n'attend plus chez Hugo.
 // titreMasque : ce titre masqué juste avant le geste, puis rendu juste après, hors du temps mesuré.
 // egal : l'effet peut ne rien changer dans ses données (un tri qui rend la même liste) : « pareil », sans temps et sans erreur.
 const tri = (nom, valeur) => ({
@@ -297,7 +299,12 @@ const TOUT = [
         ...DES_DEUX.slice(2),
     ]),
     { va: onglet('series'), jusqua: CARTE },
-    ...dans('series', DES_DEUX),
+    ...dans(
+        'series',
+        DES_DEUX.map((e) =>
+            e.nom === 'fiche-ouvrir' ? { ...e, connues: 4 } : e
+        )
+    ),
     // Nouveautés, ses deux grilles dans une seule page qui défile, jusqu'à sa fin (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3). « glisse » dès l'aller :
     // sans molette demandée, on n'y va pas
     {
@@ -500,6 +507,7 @@ async function gesteDansLaListe({
     geste,
     sur,
     survole,
+    connues,
     par,
     valeur,
     change,
@@ -564,8 +572,8 @@ async function gesteDansLaListe({
         Promise.resolve({ ecran: geste, erreur, ...plus });
     if (!element) return rate(`rien à toucher : ${sur}`, { absent: true });
     if (element.disabled) return rate(`inerte : ${sur}`);
-    const souris = (type, bubbles, button) =>
-        element.dispatchEvent(
+    const souris = (type, bubbles, button, carte = element) =>
+        carte.dispatchEvent(
             new PointerEvent(type, {
                 bubbles,
                 cancelable: bubbles,
@@ -575,6 +583,24 @@ async function gesteDansLaListe({
             })
         );
     const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+    if (connues) {
+        const autres = tous(sur)
+            .filter((e) => e !== element && place(e))
+            .slice(0, connues);
+        if (autres.length < 3)
+            return rate(
+                `${autres.length} autre(s) carte(s) à survoler, il en faut trois : la fiche attendrait 150 ms pour rien`
+            );
+        for (const carte of autres) {
+            souris('pointerover', true, -1, carte);
+            souris('pointerenter', false, -1, carte);
+            await attendre(900);
+            souris('pointerout', true, -1, carte);
+            souris('pointerleave', false, -1, carte);
+        }
+        // La dernière demandée : le fournisseur, puis TMDB
+        await attendre(1500);
+    }
     if (survole) {
         souris('pointerover', true, -1);
         souris('pointerenter', false, -1);
@@ -749,6 +775,19 @@ async function gesteDansLaListe({
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
+                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
+                if (
+                    m.target === document.body &&
+                    !m.addedNodes.length &&
+                    m.removedNodes.length &&
+                    [...m.removedNodes].every(
+                        (n) =>
+                            n.hasAttribute?.('inert') ||
+                            (n.getAttribute?.('aria-hidden') === 'true' &&
+                                n.style.left === '-9999px')
+                    )
+                )
+                    continue;
                 if (m.type !== 'childList')
                     noter(m.target, m.attributeName ?? 'texte', [], m.target);
                 for (const n of m.addedNodes)
@@ -1168,7 +1207,9 @@ async function amener([sur, grille]) {
     );
     if (!posees.length || posees.some((e) => la(e).top < innerHeight))
         return false;
-    let boite = document.querySelector(grille);
+    // Pas de grille (la Recherche) : ce qui défile autour de ce qu'on vise. Aux affiches de taille normale, « star » n'y montre que des chaînes, et
+    // « ouvrir un résultat » n'avait rien à toucher (28 déc. 2026, 07:37) ; la série entière passait, les affiches rapetissées par un geste d'avant
+    let boite = document.querySelector(grille) ?? posees[0];
     while (
         boite &&
         !(

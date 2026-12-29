@@ -1,71 +1,71 @@
 {
- "source": "7668d679cb2a71e75ed7fd90b643367c8b9a8526",
+ "source": "940dcbb0e1d04b30c5a86fe44b9020c6d8097fee",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "4e1dd911ee52cb530c5e57897a566b54d755846d",
+ "base": "8a7c833a2fd64f9fada14b7dd32008c3feb16b9b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-places-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "places-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-places-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "places-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-places-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "places-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-places-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "places-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-places-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "places-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-places-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "pages-planche.png"
+    "places-planche.png"
    ]
   }
  ],

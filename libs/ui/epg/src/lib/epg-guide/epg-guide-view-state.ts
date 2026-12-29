@@ -19,6 +19,7 @@ import {
     EPG_GUIDE_ROW_HEIGHT_PX,
     EpgGuideDensity,
     EpgGuideSpan,
+    guideEntryBlock,
     guideNowBadgeCentrePx,
     guideNowBadgeCoversTick,
     guideNowLeftPx,
@@ -286,6 +287,11 @@ export class EpgGuideViewState {
             offsetMinutes,
             canWatch,
         });
+    }
+
+    /** Where ← or → enters a row of these blocks (`guideEntryBlock`). */
+    entryBlock(blocks: readonly TimelineRenderBlock[]): number {
+        return guideEntryBlock(blocks, this.scrollLeft(), this.visibleEndPx());
     }
 
     destroy(): void {

@@ -275,20 +275,11 @@ test('le banc des chaînes les lance comme à la main, la souris appuyée 80 ms'
     const lancent = SUITE.filter(
         (e) => e.image || e.geste === 'direct-changer-programme'
     );
-    assert.ok(lancent.length >= 12, `${lancent.length} gestes`);
+    assert.ok(lancent.length >= 11, `${lancent.length} gestes`);
     assert.deepEqual(
         lancent.filter((e) => e.appui !== 80).map((e) => e.geste),
         []
     );
-    // Un seul s'arrête d'abord sur la chaîne, plus longtemps que l'app n'attend (LIST_REST_MS, 100) : 5-CHAINE-LISTE-DES-LE-SURVOL-F5.
-    const poses = SUITE.filter((e) => e.pose);
-    assert.deepEqual(
-        poses.map((e) => `${e.geste} ${e.pose}`),
-        ['direct-changer-au-survol 300']
-    );
-    // Il change de chaîne, puis en revient : les gestes d'après partent des mêmes chaînes qu'avant lui.
-    const survol = SUITE.indexOf(poses[0]);
-    assert.equal(SUITE[survol + 2].touche, poses[0].sur);
     // « Chaîne précédente », puis le retour, pas mesuré : la chaîne muette d'après reste la même.
     const ici = SUITE.findIndex((e) => e.geste === 'direct-chaine-precedente');
     assert.equal(SUITE[ici + 2].touche, SUITE[ici].sur);

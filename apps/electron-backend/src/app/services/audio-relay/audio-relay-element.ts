@@ -44,6 +44,8 @@ export interface RelayElementSession {
     /** Null without `filmSubtitles`: then nothing changes. */
     readonly subtitles: AudioRelaySessionSubtitles | null;
     process: RelayProcess | null;
+    /** That ffmpeg's way to the film; null: straight to it. */
+    way: RelayWay | null;
     /** {@link processOver} of its last ffmpeg. */
     over: Promise<void>;
     /** What its ffmpeg converted, with `keepConverted`; else null. */
@@ -80,6 +82,12 @@ export function serveRelayElement(
         fail();
     };
     const way = runner.through?.(source, lost) ?? null;
+    session.way = way;
+    // Its connection first, as in the server's `endRun`.
+    const stop = () => {
+        way?.close();
+        child.kill();
+    };
     const args = buildAudioRelayArgs(
         way?.source ?? source,
         start,
@@ -102,7 +110,7 @@ export function serveRelayElement(
               readFrom,
               sounds,
               MP4_HEADERS,
-              () => child.kill(),
+              stop,
               RELAY_KEPT_LIMITS,
               fromKeyframe ? start : null
           )
@@ -143,7 +151,7 @@ export function serveRelayElement(
         response.once('close', () => {
             // The element let go (a jump, a new film, the player closed).
             if (session.process === child) session.process = null;
-            child.kill();
+            stop();
         });
     // 3R-SAUT-BLOQUE-RELAIS-F4: a server that lets no connection in is
     // known in milliseconds; the element hears it at once, not 5.5 s on.

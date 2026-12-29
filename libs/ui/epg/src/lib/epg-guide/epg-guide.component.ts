@@ -165,15 +165,14 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
     );
     readonly activeRowIndex = computed(() => {
         const activeId = this.activeChannelId();
-        return activeId === null
-            ? -1
-            : this.rows().findIndex((channel) => channel.id === activeId);
+        return this.rows().findIndex((channel) => channel.id === activeId);
     });
 
     private readonly keyboard = new EpgGuideKeyboardController({
         rowCount: () => this.rows().length,
         blockCount: (row) => this.blocksFor(row).length,
         activeRow: () => this.activeRowIndex(),
+        entryBlock: (row) => this.view.entryBlock(this.blocksFor(row)),
         isBlocked: () => !this.shown() || !!this.dialog.openDialogs.length,
         isOwnedTarget: (target) =>
             guideOwnsTarget(this.hostElement.nativeElement, target),
@@ -214,7 +213,14 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
         setLaneWidth: (px) =>
             this.changeZoom(() => this.view.laneWidthPx.set(px)),
         drawNearRows: (drawn) => this.nearRows.set(drawn),
-        afterRender: (callback) => this.afterNextGuideRender(callback),
+        // The callers register from CDK and RxJS callbacks, outside any
+        // template event: zone.js used to follow those with a tick, but
+        // without it registering a render hook schedules no render, so the
+        // guide also marks itself for one.
+        afterRender: (callback) => {
+            afterNextRender(callback, { injector: this.injector });
+            this.changeDetector.markForCheck();
+        },
     });
 
     private readonly focusController = new EpgGuideFocusController({
@@ -281,20 +287,10 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
         });
     }
 
-    /**
-     * Run `callback` after the next render. The callers register from CDK
-     * and RxJS callbacks, outside any template event: zone.js used to follow
-     * those with a tick, but without it registering a render hook schedules
-     * no render, so the guide also marks itself for one.
-     */
-    private afterNextGuideRender(callback: () => void): void {
-        afterNextRender(callback, { injector: this.injector });
-        this.changeDetector.markForCheck();
-    }
-
     /** The day it opens on, before its first render asks for programmes. */
     ngOnInit(): void {
-        if (this.arrival()) this.openingLeftPx();
+        if (this.shown()) this.openingLeftPx();
+        else this.viewportController.bornAway();
     }
 
     ngOnDestroy(): void {

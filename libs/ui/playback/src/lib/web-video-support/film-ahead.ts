@@ -24,6 +24,8 @@ import {
 
 /** A click that opened no player: its film is dropped, its place with it. */
 export const FILM_KEPT_MS = 3_000;
+/** The most a start waits for its film's request to leave (`FilmAhead.start`). */
+export const REQUEST_LEAVES_MS = 50;
 
 /** What a film says while it opens, its resume's jump too, for its player. */
 const OPENING_EVENTS = [
@@ -44,6 +46,10 @@ interface FilmAsked {
     readonly video: HTMLVideoElement;
     /** Said before its player was there, in order. */
     readonly said: string[];
+    /** Its request left, or it was dropped: nothing more to wait for. */
+    readonly gone: Promise<void>;
+    /** The newest start that waits for it still wants its player. */
+    stands: () => boolean;
     /** Nothing more is heard here, nor dropped by itself. */
     readonly leave: () => void;
 }
@@ -53,7 +59,9 @@ interface FilmAsked {
  * the whole player first, and Chromium asks for a film only once that drawing
  * ends (35 ms later at least, measured 26 Dec 2026). Its `<video>` is made and
  * loaded in the click itself, and the player drawn next takes that very
- * element: one request, never two.
+ * element: one request, never two. Chromium sends that request once the task
+ * that asked ends: drawn in it, the player still held it back 35 to 40 ms
+ * (GitHub run 52227966883), so it is drawn in a later one ({@link start}).
  *
  * Only while nothing of this app reads: the player before holds its place of
  * the account until the next is drawn, a download until it is paused, and the
@@ -73,21 +81,52 @@ export class FilmAhead {
         this.injector.get(ElectronStreamHeadersService).prepare();
     }
 
-    /** The film of this click, asked before anything is drawn. */
-    ask(playback: ResolvedPortalPlayback): void {
+    /**
+     * The film of this click, asked before anything is drawn: `draw` shows
+     * its player once its request is on its way ({@link REQUEST_LEAVES_MS} at
+     * most), if the start still `stands`. Its page left meanwhile, or its
+     * player closed, the film goes at once, its place with it, unless a newer
+     * start waits for that same one. Nothing to ask ahead: drawn at once.
+     */
+    start(
+        playback: ResolvedPortalPlayback,
+        stands: () => boolean,
+        draw: () => void
+    ): Promise<void> | void {
+        const asked = this.ask(playback, stands);
+        if (!asked) return draw();
+        return asked.gone.then(() => {
+            if (stands()) return draw();
+            if (this.asked === asked && !asked.stands()) this.giveBack();
+        });
+    }
+
+    /** `null`: its player asks for it, as always. */
+    private ask(
+        playback: ResolvedPortalPlayback,
+        stands: () => boolean
+    ): FilmAsked | null {
         const { streamUrl: url, startTime: start = 0 } = playback;
         // Clicked twice while its player loads: on its way already.
-        if (this.asked?.url === url && this.asked.start === start) return;
+        if (this.asked?.url === url && this.asked.start === start) {
+            this.asked.stands = stands;
+            return this.asked;
+        }
         this.giveBack();
-        if (!this.canAsk(playback)) return;
+        if (!this.canAsk(playback)) return null;
         const video = document.createElement('video');
-        if (mayStartInRelay(playback, video)) return;
+        if (mayStartInRelay(playback, video)) return null;
 
         const said: string[] = [];
+        let go!: () => void;
+        const gone = new Promise<void>((resolve) => (go = resolve));
+        const patience = setTimeout(go, REQUEST_LEAVES_MS);
         // At its second before its player plays it: no moment of its start is
         // heard, and the bytes of that second come first.
         const hear = ({ type }: Event): void => {
             said.push(type);
+            // The first of them, `loadstart`: Chromium has sent its request.
+            go();
             if (type === 'loadedmetadata' && start > 0)
                 video.currentTime = start;
         };
@@ -102,7 +141,11 @@ export class FilmAhead {
             start,
             video,
             said,
+            gone,
+            stands,
             leave: () => {
+                go();
+                clearTimeout(patience);
                 clearTimeout(timer);
                 for (const event of OPENING_EVENTS)
                     video.removeEventListener(event, hear);
@@ -113,6 +156,7 @@ export class FilmAhead {
         video.preload = 'auto';
         setNativeVideoSource(video, url, resolveNativeSourceMimeType(url));
         video.load();
+        return this.asked;
     }
 
     /**
