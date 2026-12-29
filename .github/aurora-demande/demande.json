@@ -1,0 +1,20 @@
+{
+ "source": "55322f2eff53cf81f7c0f3abfacb132bb5fa2dda",
+ "lots": [
+  "commit",
+  "backup-verify.spec.ts"
+ ],
+ "base": "e6e0c89f73deaa589ff1f732a6fe6a7691ffec11",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts"
+  ]
+ }
+}
