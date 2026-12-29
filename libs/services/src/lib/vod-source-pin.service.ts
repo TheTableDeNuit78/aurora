@@ -1,22 +1,35 @@
 import { Injectable } from '@angular/core';
-import type { VodSourcePin } from '@iptvnator/shared/interfaces';
+import { phoneApp, type VodSourcePin } from '@iptvnator/shared/interfaces';
 import { redactSensitiveData } from '@iptvnator/shared/logging';
+import type { SourcePinCalls } from './phone-source-pins';
 
 /**
  * Persistence for the per-movie pinned source ("play this film from here").
  *
- * Electron-only, like the discovery that feeds it: without cross-playlist
- * matching there is nothing to pin between. In the PWA every call is a no-op
- * and `isAvailable` is false, so the UI hides the affordance rather than
- * offering a button that silently forgets.
+ * On the PC in its database, in the phone app in its page
+ * (`phone-source-pins.ts`, 4.34), like the discovery that feeds it: without
+ * cross-playlist matching there is nothing to pin between. In any other
+ * browser every call is a no-op and `isAvailable` is false, so the UI hides
+ * the affordance rather than offering a button that silently forgets.
  */
 @Injectable({ providedIn: 'root' })
 export class VodSourcePinService {
     get isAvailable(): boolean {
+        return this.hasDatabase || phoneApp() !== null;
+    }
+
+    private get hasDatabase(): boolean {
         return (
             typeof window !== 'undefined' &&
             typeof window.electron?.dbGetVodSourcePin === 'function'
         );
+    }
+
+    /** The PC's database; in the phone app, its page answers the same calls. */
+    private async pins(): Promise<SourcePinCalls> {
+        if (this.hasDatabase) return window.electron;
+        const { phoneSourcePinCalls } = await import('./phone-source-pins');
+        return phoneSourcePinCalls();
     }
 
     /**
@@ -31,7 +44,7 @@ export class VodSourcePinService {
         }
 
         try {
-            return await window.electron.dbGetVodSourcePin(matchKeys);
+            return await (await this.pins()).dbGetVodSourcePin(matchKeys);
         } catch (error) {
             console.warn(
                 'Reading the pinned VOD source failed:',
@@ -61,7 +74,9 @@ export class VodSourcePinService {
             return [];
         }
 
-        return (await window.electron.dbListVodSourcePins(playlistId)) ?? [];
+        return (
+            (await (await this.pins()).dbListVodSourcePins(playlistId)) ?? []
+        );
     }
 
     /**
@@ -83,7 +98,8 @@ export class VodSourcePinService {
         }
 
         try {
-            const result = await window.electron.dbSetVodSourcePin(
+            const pins = await this.pins();
+            const result = await pins.dbSetVodSourcePin(
                 pin,
                 retireKeys,
                 aliasKeys
@@ -115,10 +131,8 @@ export class VodSourcePinService {
         }
 
         try {
-            const result = await window.electron.dbReplaceVodSourcePins(
-                playlistId,
-                pins
-            );
+            const kept = await this.pins();
+            const result = await kept.dbReplaceVodSourcePins(playlistId, pins);
             return result?.success === true;
         } catch (error) {
             console.warn(
@@ -137,7 +151,8 @@ export class VodSourcePinService {
         }
 
         try {
-            const result = await window.electron.dbClearVodSourcePin(matchKeys);
+            const pins = await this.pins();
+            const result = await pins.dbClearVodSourcePin(matchKeys);
             return result?.success === true;
         } catch (error) {
             console.warn(

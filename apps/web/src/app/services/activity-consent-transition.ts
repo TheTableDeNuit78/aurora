@@ -6,7 +6,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
 import { activityConsentKey } from './activity-consent';
 import {
     readActivityConsent,
@@ -44,8 +44,7 @@ export async function changeActivityConsent(
         const key = activityConsentKey();
         if (
             !key ||
-            (controls.instanceId &&
-                controls.instanceId !== sourceConnection()?.instanceId)
+            (controls.instanceId && controls.instanceId !== sourceProfileId())
         )
             throw new Error('Activity profile changed');
         const original = localStorage.getItem(key);

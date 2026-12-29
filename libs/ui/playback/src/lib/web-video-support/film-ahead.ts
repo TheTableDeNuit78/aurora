@@ -6,6 +6,7 @@ import {
 import { DownloadsService, hostedAudioRelayBridge } from '@iptvnator/services';
 import {
     isLocalFilmUrl,
+    phoneFilmAddress,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { readAudioRelayBridge } from '../html-video-player/html-video-audio-relay-bridge';
@@ -14,6 +15,7 @@ import {
     listsOwnAudioTracks,
     rememberedFilmAudio,
 } from '../html-video-player/html-video-audio-relay-tracks';
+import { isAndroidsToOpen } from '../phone-player/phone-films';
 import { ElectronStreamHeadersService } from '../web-player-view/electron-stream-headers.service';
 import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
 import {
@@ -106,7 +108,7 @@ export class FilmAhead {
         playback: ResolvedPortalPlayback,
         stands: () => boolean
     ): FilmAsked | null {
-        const { streamUrl: url, startTime: start = 0 } = playback;
+        const { streamUrl: url, startTime: start = 0, audioCodec } = playback;
         // Clicked twice while its player loads: on its way already.
         if (this.asked?.url === url && this.asked.start === start) {
             this.asked.stands = stands;
@@ -115,7 +117,9 @@ export class FilmAhead {
         this.giveBack();
         if (!this.canAsk(playback)) return null;
         const video = document.createElement('video');
-        if (mayStartInRelay(playback, video)) return null;
+        const film = { ...playback, url };
+        if (mayStartInRelay(playback, video) || isAndroidsToOpen(film, video))
+            return null;
 
         const said: string[] = [];
         let go!: () => void;
@@ -154,7 +158,9 @@ export class FilmAhead {
         };
         // Never `autoplay` here: a click that opens no player stays silent.
         video.preload = 'auto';
-        setNativeVideoSource(video, url, resolveNativeSourceMimeType(url));
+        // As its player asks for it: the phone app reads some for the page.
+        const address = phoneFilmAddress(url, audioCodec ?? null);
+        setNativeVideoSource(video, address, resolveNativeSourceMimeType(url));
         video.load();
         return this.asked;
     }

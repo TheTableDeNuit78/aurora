@@ -3,6 +3,7 @@ import type { PcCatalogOwner } from './pc-catalog-language';
 import {
     askProviderLists,
     readProviderLists,
+    takeUnshown,
     type ProviderListsOwner,
 } from './provider-catalog-kept';
 import { providerRowsUnderBox } from './provider-catalog-language';
@@ -14,6 +15,10 @@ import { cachedContentIdentity } from './pwa-collection-identity';
 export interface PreparedLists {
     /** Each list asked came; else the ones he had stay in its place. */
     readonly whole: boolean;
+    /** Not each, yet one at least: his catalog changed all the same. */
+    readonly partly?: true;
+    /** One came much shorter than the one he keeps (`refuseShorter`). */
+    readonly shorter?: true;
     /** The titles he had not, as his screens list them; never a channel. */
     readonly movies: number;
     readonly series: number;
@@ -33,6 +38,8 @@ export async function prepareProviderLists(
 ): Promise<PreparedLists> {
     const added = { live: 0, movie: 0, series: 0 };
     let came = 0;
+    let changed = false;
+    let shorter = false;
     for (const type of types) {
         const before =
             type === 'live'
@@ -46,17 +53,25 @@ export async function prepareProviderLists(
             playlistId,
             type
         ).catch(() => null);
-        if (!lists) continue;
+        if (lists === 'shorter') shorter = true;
+        if (!lists || lists === 'shorter') continue;
         came++;
-        if (before) added[type] = countNew(owner, playlistId, lists, before);
+        if (lists === 'same') continue;
+        changed = true;
+        if (before)
+            added[type] = countNew(owner, playlistId, type, lists, before);
     }
-    // The open screens read them again once, and never under a film.
-    if (came > 0)
-        void owner
-            .catalogReloadGate()
-            .then(() => owner.reloadOpenCatalogs(playlistId));
+    // The open screens read them again once, at once, as the PC does when he
+    // asks: the day's update waits for a minute without a film, and « à jour »
+    // would be said over the list he had (#3070).
+    // The day's new lists that a film holds back are, to the letter, those that
+    // just came: on the screen too before « à jour » is said (C729).
+    const unshown = takeUnshown(owner, playlistId);
+    if (changed || unshown) owner.reloadOpenCatalogs(playlistId);
     return {
         whole: came === types.length,
+        ...(came > 0 && came < types.length ? { partly: true } : {}),
+        ...(shorter ? { shorter } : {}),
         movies: added.movie,
         series: added.series,
     };
@@ -90,10 +105,17 @@ async function titlesHeld(
 function countNew(
     owner: PcCatalogOwner,
     playlistId: string,
+    type: AuroraCatalogType,
     { categories, items }: PwaCatalogLists,
     before: ReadonlySet<number>
 ): number {
     const rows = items.filter((row) => !before.has(row.xtream_id));
-    const listed = providerRowsUnderBox(owner, playlistId, rows, categories);
+    const listed = providerRowsUnderBox(
+        owner,
+        playlistId,
+        type,
+        rows,
+        categories
+    );
     return new Set(listed.map((row) => row.xtream_id)).size;
 }

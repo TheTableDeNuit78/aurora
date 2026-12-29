@@ -469,6 +469,10 @@ test('@web @m3u @aurora an M3U movie sheet reads like the Xtream one', async ({
         path: testInfo.outputPath('m3u-film.png'),
         fullPage: true,
     });
+    // « Bande-annonce » beside it, on every sheet (3.57).
+    await expect(row.locator('[data-testid="m3u-vod-trailer"]')).toHaveText(
+        /^\s*Trailer\s*$/
+    );
 
     await expectHeading(page, 'Fictional Harbor');
     expect(await chipTexts(page)).toEqual([
