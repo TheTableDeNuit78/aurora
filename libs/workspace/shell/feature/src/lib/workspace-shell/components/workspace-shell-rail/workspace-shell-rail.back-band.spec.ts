@@ -103,7 +103,7 @@ describe('the band under the bar where Back hangs (3R-LECTEUR-RETOUR-COUVRE-TITR
 
     it('fades in as it comes, as Back does, and not under reduced motion', () => {
         expect(band).toMatch(
-            new RegExp(`animation: back-band-enter 220ms ${EASE};`)
+            new RegExp(`animation: back-band-enter 220ms ${EASE} -16ms;`)
         );
         expect(block(rail, '@keyframes back-band-enter')).toMatch(
             /from \{\s*opacity: 0;\s*\}/

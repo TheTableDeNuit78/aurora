@@ -112,6 +112,10 @@
     @include check-list.list;
 }
 
+.rows-to-come {
+    @include check-list.rows-to-come;
+}
+
 .category-tag-group + .category-tag-group {
     margin-top: 6px;
     padding-top: 6px;

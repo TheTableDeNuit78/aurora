@@ -824,6 +824,26 @@ describe('FirebaseRestClient — database', () => {
         expect(renewals()).toBe(1);
     });
 
+    // 5-RELECTURE-TITRES-ECOUTES-F3: a big branch is decoded elsewhere.
+    it('readBytes gives a branch as its bytes, an expired token renewed once too', async () => {
+        const session = await client.signUp(EMAIL, PASSWORD);
+        const heard = { a: { n: 'Été à Nîmes', t: 1 } };
+        await client.update(session, mine(session), { heard });
+        fake.expireTokens();
+        const result = await client.readBytes(session, mine(session, 'heard'));
+        expect(result.bytes).toBeInstanceOf(Uint8Array);
+        expect(JSON.parse(Buffer.from(result.bytes).toString('utf8'))).toEqual(
+            heard
+        );
+        expect(result.session.idToken).not.toBe(session.idToken);
+        expect(renewals()).toBe(1);
+        const none = await client.readBytes(
+            result.session,
+            mine(session, 'nothing')
+        );
+        expect(Buffer.from(none.bytes).toString('utf8')).toBe('null');
+    });
+
     it.each(['update', 'remove'] as const)(
         '%s renews an expired token once too, and hands back the new session',
         async (what) => {
@@ -1006,7 +1026,12 @@ describe('FirebaseRestClient — database', () => {
             'bad-response',
             STUB_SECRETS
         );
-        expect(stub.urls).toHaveLength(1);
+        await failure(
+            odd.readBytes(stubSession(), ['users', 'u-stub']),
+            'bad-response',
+            STUB_SECRETS
+        );
+        expect(stub.urls).toHaveLength(2);
     });
 
     it('keeps the address out of the error even when the network error quotes it', async () => {

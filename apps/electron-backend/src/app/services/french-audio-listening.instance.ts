@@ -7,11 +7,13 @@ import {
     onCatalogImported,
 } from './catalog-imported-signal';
 import { databaseWorkerClient } from './database-worker-client';
+import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
 import {
     getFrenchContentOnlySetting,
     onFrenchContentOnlySettingChange,
 } from './french-content-only-setting';
 import { FrenchAudioListening } from './french-audio-listening.service';
+import { whenGameOver } from './game/game-mode';
 import { tmdbOriginalLanguage } from './tmdb-original-language';
 
 /** The app's French-sound listening (C142 a): its timers, worker, network and window. */
@@ -68,11 +70,23 @@ export function startFrenchAudioListening(): void {
     const delay = firstPassDelayMs();
     if (listening || delay === null) return;
     const current = new FrenchAudioListening({
-        candidates: () =>
-            databaseWorkerClient.request<FrenchAudioAccount[]>(
+        // The choice reads every title of the catalog and every verdict in one
+        // go, a minute after the start, then every hour: in the app's worker,
+        // a click that needs the base waited for its end.
+        candidates: async () => {
+            const accounts = await askAWorkerOfItsOwn<FrenchAudioAccount[]>(
                 'DB_FRENCH_AUDIO_CANDIDATES',
                 {}
-            ),
+            );
+            // The French copies it wrote: the app's worker leaves out other
+            // titles, before the screens are told.
+            if (accounts.some((account) => account.copiesChanged))
+                await databaseWorkerClient.request<boolean>(
+                    'DB_RELOAD_HEARD_FRENCH',
+                    {}
+                );
+            return accounts;
+        },
         writeHeard: (playlistId, entries) =>
             databaseWorkerClient.request<boolean>('DB_WRITE_HEARD_FRENCH', {
                 playlistId,
@@ -91,12 +105,16 @@ export function startFrenchAudioListening(): void {
                 window.webContents.send(HEARD_FRENCH_CHANGED_EVENT);
         },
         now: () => Date.now(),
-        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        sleep: async (ms) => {
+            await new Promise((resolve) => setTimeout(resolve, ms));
+            // Idea 148: between two titles, the end of his game.
+            await whenGameOver();
+        },
     });
     listening = current;
     const run = () =>
-        void current
-            .run()
+        void whenGameOver()
+            .then(() => current.run())
             .catch((error) =>
                 console.error('[French audio] Listening pass failed:', error)
             );

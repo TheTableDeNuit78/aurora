@@ -1,0 +1,651 @@
+// La 2, 24 déc. 2026 (5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3) — un film ou un épisode joué, fermé, puis sa fiche ROUVERTE, de l'Accueil et de la grille, dans
+// L'EXE, sur le bureau caché, avec la copie du profil branchée sur le faux fournisseur de ce PC (lecteur-serveur.cjs) : rien ne part chez le vrai.
+// Le chiffre du verrou n'est pas l'ouverture (measure.cjs, « fiche ») : c'est le temps pendant lequel la fiche, déjà à l'écran, montre une AUTRE place que la bonne.
+//   « barreTard », « boutonTard », « saisonTard »  de la 1re image de la fiche à la 1re où ce repère dit la bonne place, pour de bon ;
+//   « barreTrompeur », « boutonTrompeur », « saisonTrompeur »  les ms où ce repère, DESSINÉ, dit une autre place : ce que les plafonds tiennent, à 0 ;
+//   « contenu »   le plus long des trois retards ;   « fausses »   les images peintes avec un repère encore faux ou pas dessiné, au pire.
+// Le retard ne tient rien : il compte aussi le temps où la fiche n'a pas encore ses boutons (30 à 60 ms) et sa liste d'épisodes, bâtie exprès après
+// elle, sous le bas de l'écran (270 à 460 ms). Il est le même avant et après ces corrections (24 déc. 2026, 10:10).
+// Les corrections tenues : d613d79a78 (le film joué ici), ccae3bd99e (la série commencée, sa saison à la 1re image).
+// En tête de chaque passage, une fiche JAMAIS ouverte chez un fournisseur qui se tait (5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1) : la 1re demande de
+// chaque fiche attend 1,6 s, la suivante non. « contenu » : du clic à la fiche entière, sa pastille grise partie. Ce que le plafond tient : l'app
+// redemande au lieu d'attendre (ask-again-while-silent.ts). En tête, parce que l'app ne connaît pas encore ce serveur : elle attend toujours le
+// même temps (400 ms) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
+// Un geste de plus (la 4, 24 déc. 2026, 5-FICHES-SAISON-OUVERTE-AVANT-F4), « serie-suivante » : la saison 1 marquée vue, la fiche se rouvre de la grille sur
+// la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
+// (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
+//   FICHES_ROUVERTES_SUITE=saison : ce geste seul, avec le témoin.
+// Et, en dernier, « film-annonce » (la 2, 24 déc. 2026, 5-BANDE-ANNONCE-DES-LE-SURVOL-F3) : la souris posée sur « Bande-annonce », puis le clic.
+// « contenu » : du clic à la vidéo qui joue, chez un faux YouTube aux temps fixes (fiches-rouvertes-annonce.cjs). L'app charge le lecteur dès le
+// survol ; avant, rien n'était demandé avant le clic.   FICHES_ROUVERTES_SUITE=annonce : ce geste seul, avec le témoin.
+// Le témoin : la page Général des Réglages (measure-lecteur.cjs), que rien de tout cela ne touche.
+//   SPEED_PROVIDER_PORT=<port> node measure-fiches-rouvertes.cjs <port de l'exe> <sortie.json> [--sans-animations]
+// Code 0 : mesuré ; 1 : un geste raté, dit.
+'use strict';
+const fs = require('node:fs');
+const {
+    TEMOIN,
+    T,
+    aller,
+    connecter,
+    icone,
+    onglet,
+    pause,
+} = require('./measure-lecteur.cjs');
+const {
+    gesteDansLaPage,
+    revelerDansLaPage,
+} = require('./lecteur-dans-la-page.cjs');
+const { rouvrirDansLaPage } = require('./fiches-rouvertes-dans-la-page.cjs');
+const { DELAI, brancherTmdb } = require('./fiches-rouvertes-tmdb.cjs');
+const {
+    ORIGINE,
+    SURVOL,
+    annonceDansLaPage,
+    brancherYoutube,
+    jugerAnnonce,
+} = require('./fiches-rouvertes-annonce.cjs');
+
+const ACCUEIL = T('bar-brand');
+const CARTE = 'app-grid-list mat-card:not(.grid-card--tile)';
+const LECTEUR = 'app-web-player-view video';
+const FERMER = `.player-shell__actions button:has(${icone('close')})`;
+const LIRE = T('vod-primary-action');
+const ANNONCE = T('vod-trailer');
+const FERMER_ANNONCE = T('trailer-dialog-close');
+const EPISODE = T('episode-play-target');
+const REPRENDRE = T('series-quick-start');
+const RANGEE =
+    '[data-test-id="dashboard-continue-watching-rail"] a.rail__card-link';
+const SAISON = '.season-tabs__pill[aria-selected="true"]';
+const AUTRE_SAISON = '.season-tabs__pill[aria-selected="false"]';
+const SAISON_VUE = '[data-testid="toggle-season-watched"]';
+const LIGNE = 'app-episode-item';
+const FICHE = 'app-content-hero';
+/** Le titre que la fiche montre : la rangée « Reprendre » ouvre par /workspace/global-recent, une adresse sans aucun numéro. */
+const TITRE = `${FICHE} .details__title`;
+
+/**
+ * L'app n'écrit un titre dans l'historique qu'après 2 s d'avancée, relevée quatre fois par seconde (playback-progress-confirmation.ts) :
+ * à 2 s juste, il y entre ou non, par chance, et la rangée « Reprendre » montre alors le titre d'avant.
+ */
+const LUE = 3.5;
+/** Le film de ce PC dure 300 s : 120 s, c'est 40 % ; 200 s, 67 %. `placer` laisse passer LUE, et la fermeture un peu plus. */
+const DUREE = 300;
+const PLACES = { un: 120, deux: 200 };
+const attenduDe = (seconde) => [
+    Math.floor((seconde / DUREE) * 100),
+    Math.ceil(((seconde + 12) / DUREE) * 100),
+];
+
+const FILM = [
+    { nom: 'barre', sel: T('detail-progress'), lire: 'aria-valuenow' },
+    { nom: 'bouton', sel: LIRE, lire: 'texte' },
+];
+const SERIE = [
+    { nom: 'saison', sel: SAISON, lire: 'texte' },
+    { nom: 'bouton', sel: REPRENDRE, lire: 'texte' },
+    {
+        nom: 'barre',
+        sel: '.episode-item__progress i, .episode-item__inline-progress i',
+        lire: 'largeur',
+    },
+];
+const SAISON_SUIVANTE = [
+    { nom: 'saison', sel: SAISON, lire: 'texte' },
+    { nom: 'image', sel: `${LIGNE} .episode-item__thumb img`, lire: 'src' },
+    {
+        nom: 'resume',
+        sel: `${LIGNE} .episode-item__description`,
+        lire: 'texte',
+    },
+];
+/**
+ * `place` : celle que la fiche doit montrer à la fin ; `saison` : la deuxième, où l'épisode a été joué ; `fin` : ce que d'autres repères
+ * doivent dire à la fin ; `survol` : la souris reste posée sur la carte plus longtemps que TMDB ne met à répondre ;
+ * `calme` : la fiche est finie quand plus rien n'y bouge depuis ce temps, plus long que deux réponses de TMDB à la suite.
+ */
+const GESTES = [
+    { geste: 'film-accueil', marques: FILM, place: PLACES.un },
+    { geste: 'film-grille', marques: FILM, place: PLACES.deux },
+    { geste: 'serie-accueil', marques: SERIE, place: PLACES.un, saison: /2/ },
+    { geste: 'serie-grille', marques: SERIE, place: PLACES.deux, saison: /2/ },
+    {
+        geste: 'serie-suivante',
+        marques: SAISON_SUIVANTE,
+        saison: /2/,
+        fin: { image: /\/mesure-s2e1\.jpg$/, resume: /de la saison 2\.$/ },
+        survol: 2 * DELAI,
+        calme: 3 * DELAI,
+    },
+];
+
+/** Le silence du vrai fournisseur, mesuré : 1 595 ms avant le premier octet, une demande sur vingt. */
+const MUET = 1600;
+const GRISE = [
+    { nom: 'grise', sel: T('hero-pending-chip'), lire: 'data-test-id' },
+];
+const MUETTES = [
+    { geste: 'film-muet', onglets: 'movies' },
+    { geste: 'serie-muette', onglets: 'series' },
+];
+
+/** `tues` : les demandes de cette fiche que le faux fournisseur a laissées sans réponse. Aucune : elle était déjà là, rien n'est mesuré. */
+function jugerMuette(r, tues) {
+    if (r.erreur) return r;
+    const { suite, valeur, tard } = r.marques.grise;
+    const erreur = !tues
+        ? 'le fournisseur ne s’est pas tu : la fiche était déjà demandée'
+        : suite[0][1] === null
+          ? 'la fiche n’a jamais été grise'
+          : valeur !== null
+            ? 'la fiche est restée grise'
+            : null;
+    return erreur ? { ...r, erreur } : { ...r, contenu: r.fiche + tard };
+}
+
+/** Ce que la fiche montre à la fin doit être la place laissée : sinon la mesure compare deux choses fausses. */
+function juger(g, r) {
+    if (r.erreur) return r;
+    const montre = (nom) => r.marques[nom]?.valeur ?? null;
+    const manque = g.marques.find((m) => montre(m.nom) === null);
+    if (manque)
+        return {
+            ...r,
+            erreur: `la fiche finit sans rien dire : ${manque.nom}`,
+        };
+    if (g.place !== undefined) {
+        const [min, max] = attenduDe(g.place);
+        const barre = Number.parseFloat(montre('barre'));
+        if (!(barre >= min && barre <= max))
+            return {
+                ...r,
+                erreur: `la fiche finit à ${montre('barre')}, attendu de ${min} à ${max} %`,
+            };
+    }
+    if (g.saison && !g.saison.test(montre('saison')))
+        return {
+            ...r,
+            erreur: `la fiche finit sur « ${montre('saison')} », attendu la 2e saison`,
+        };
+    const faux = Object.entries(g.fin ?? {}).find(
+        ([nom, attendu]) => !attendu.test(montre(nom))
+    );
+    if (faux)
+        return {
+            ...r,
+            erreur: `la fiche finit avec un autre repère, ${faux[0]} : « ${montre(faux[0])} »`,
+        };
+    return r;
+}
+
+/** Les ms où le repère, dessiné, dit une autre place que la dernière. Pas encore dessiné (null), il ne trompe personne. */
+const trompeur = (suite) =>
+    suite
+        .slice(0, -1)
+        .reduce(
+            (somme, [t, valeur], i) =>
+                valeur === null ? somme : somme + suite[i + 1][0] - t,
+            0
+        );
+
+/** Ce que le juge des plafonds lit (check-speed-locks.mjs) : un nombre par repère, et le pire. Un geste raté n'en a aucun. */
+function resumer(r) {
+    if (r.erreur) return r;
+    const marques = Object.entries(r.marques);
+    return {
+        ...r,
+        ...Object.fromEntries(
+            marques.flatMap(([nom, m]) => [
+                [`${nom}Tard`, m.tard],
+                [`${nom}Trompeur`, trompeur(m.suite)],
+            ])
+        ),
+        contenu: Math.max(...marques.map(([, m]) => m.tard)),
+        fausses: Math.max(...marques.map(([, m]) => m.fausses)),
+    };
+}
+
+/** Le même titre, avec ou sans son année : la grille et la rangée ne l'écrivent pas pareil. Jamais deux titres vides. */
+const titreNet = (t) =>
+    String(t ?? '')
+        .replace(/\s+/g, ' ')
+        .replace(/\s*\(\d{4}\)\s*$/, '')
+        .trim()
+        .toLowerCase();
+const memeTitre = (a, b) => titreNet(a) !== '' && titreNet(a) === titreNet(b);
+
+/** La grille et la rangée portent le même numéro, celui de la base ; la rangée : « recent-<numéro>-<compte>-<heure> ». */
+const numeroDansLaRangee = (id) => /^recent-(\d+)-/.exec(id ?? '')?.[1] ?? null;
+const rangDe = (ids, cle) =>
+    ids.findIndex((id) => numeroDansLaRangee(id) === String(cle));
+
+/** Le numéro de la n-ième carte visible de la grille, lu avant de l'ouvrir. */
+async function numeroDeLaGrille(page, n) {
+    const cle = await page.evaluate(
+        ({ s, n }) =>
+            [...document.querySelectorAll(s)].filter(
+                (e) => e.getBoundingClientRect().width > 0
+            )[n]?.dataset.catalogFocusKey ?? null,
+        { s: CARTE, n }
+    );
+    if (!cle) throw new Error('la carte de la grille ne dit pas son numéro');
+    return cle;
+}
+
+/** La place de ce titre dans la rangée « Reprendre », attendue 5 s : 0, le dernier joué est devant. */
+async function dansLaRangee(page, cle) {
+    await page
+        .locator(RANGEE)
+        .first()
+        .waitFor({ state: 'visible', timeout: 25000 });
+    let ids = [];
+    for (let i = 0; i < 25; i++) {
+        ids = await page.evaluate(
+            (s) =>
+                [...document.querySelectorAll(s)]
+                    .filter((e) => e.getBoundingClientRect().width > 0)
+                    .map(
+                        (e) =>
+                            e.closest('[data-card-id]')?.dataset.cardId ?? null
+                    ),
+            RANGEE
+        );
+        const rang = rangDe(ids, cle);
+        if (rang >= 0) return rang;
+        await pause(200);
+    }
+    throw new Error(
+        `le titre joué (${cle}) n’est pas dans « Reprendre » après 5 s : ${ids.map(numeroDansLaRangee).join(', ')}`
+    );
+}
+
+const titreDe = (page) =>
+    page.evaluate(
+        (s) =>
+            [...document.querySelectorAll(s)].find(
+                (e) => e.getBoundingClientRect().width > 0
+            )?.textContent ?? null,
+        TITRE
+    );
+
+/** Le titre une fois calme : le même à deux lectures de suite. */
+async function titreCalme(page) {
+    let avant = null;
+    for (let i = 0; i < 20; i++) {
+        const t = await titreDe(page);
+        if (t && t === avant) return t;
+        avant = t;
+        await pause(400);
+    }
+    throw new Error('la fiche ne dit pas son titre');
+}
+
+/** La vidéo amenée à cette seconde, puis LUE secondes de lecture : la place que l'app garde. */
+async function placer(page, seconde) {
+    await page
+        .waitForFunction(
+            ({ s, a, lue }) => {
+                const v = document.querySelector(s);
+                if (!v || v.readyState < 2 || v.seeking) return false;
+                if (v.currentTime < a) v.currentTime = a;
+                return v.currentTime > a + lue;
+            },
+            { s: LECTEUR, a: seconde, lue: LUE },
+            { timeout: 25000, polling: 250 }
+        )
+        .catch(() => {
+            throw new Error(`la vidéo n’avance pas après ${seconde} s`);
+        });
+}
+
+async function fermer(page) {
+    if (!(await page.evaluate(revelerDansLaPage))) await pause(150);
+    await pause(350);
+    await page.evaluate((s) => {
+        const e = [...document.querySelectorAll(s)].find(
+            (x) => x.getBoundingClientRect().width > 0
+        );
+        if (!e) throw new Error('pas de bouton pour fermer le lecteur');
+        e.click();
+    }, FERMER);
+    await page
+        .waitForFunction((s) => !document.querySelector(s), LECTEUR, {
+            timeout: 15000,
+        })
+        .catch(() => {
+            throw new Error('le lecteur ne se ferme pas');
+        });
+    await pause(1000);
+}
+
+const fournisseur = async (demande) =>
+    (
+        await fetch(
+            `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/mesure?${demande}`
+        )
+    ).json();
+
+async function etapes(page, sortie, noter, garder, suite) {
+    const image = (nom) =>
+        page
+            .screenshot({ path: sortie.replace(/\.json$/, `-${nom}.png`) })
+            .catch(() => undefined);
+    const temoin = async (tour) => {
+        await aller(
+            page,
+            T('bar-settings'),
+            '[data-test-id="settings-overview-summary"]'
+        );
+        const r = await page.evaluate(gesteDansLaPage, TEMOIN);
+        noter({ ...r, tour });
+        if (r.erreur) throw new Error(`${TEMOIN.geste} : ${r.erreur}`);
+    };
+    /** La souris se pose sur la carte comme une vraie main (l'app lit la place au survol), puis le clic se mesure. */
+    const rouvrir = async (geste, tour, sur, n, titre, dire = () => ({})) => {
+        garder();
+        const g = GESTES.find((x) => x.geste === geste);
+        const carte = page.locator(sur).nth(n);
+        await carte
+            .scrollIntoViewIfNeeded({ timeout: 10000 })
+            .catch(() => undefined);
+        await pause(400);
+        await carte.hover({ timeout: 10000 }).catch(() => undefined);
+        await pause(g.survol ?? 300);
+        // Lu juste avant le clic : après lui, on ne saurait plus ce que le survol avait déjà fait.
+        const enPlus = dire();
+        let r = await page
+            .evaluate(rouvrirDansLaPage, {
+                geste,
+                sur,
+                n,
+                fiche: FICHE,
+                marques: g.marques,
+                calme: g.calme,
+            })
+            .catch((x) => ({
+                ecran: geste,
+                erreur: String(x.message).split('\n')[0].slice(0, 200),
+            }));
+        if (!r.erreur) {
+            const vu = await titreDe(page);
+            if (!memeTitre(vu, titre))
+                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(vu) || 'aucun titre'} », attendu « ${titreNet(titre)} »`;
+        }
+        r = resumer(juger(g, r));
+        noter({ ...r, tour, ...enPlus });
+        if (tour === 1 || r.erreur) await image(geste);
+        if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
+    };
+    /** Un clic sec sur une carte jamais touchée, la souris au coin : ni survol, ni fiche gardée. */
+    const muette = async ({ geste, onglets }, tour) => {
+        garder();
+        await aller(page, ACCUEIL, '.rails-page');
+        await page.mouse.move(2, 2);
+        await aller(page, onglet(onglets), CARTE);
+        const { tues } = await fournisseur(`muet=${MUET}`);
+        let r = await page
+            .evaluate(rouvrirDansLaPage, {
+                geste,
+                sur: CARTE,
+                n: tour + 1,
+                fiche: FICHE,
+                marques: GRISE,
+                calme: 2 * MUET,
+            })
+            .catch((x) => ({
+                ecran: geste,
+                erreur: String(x.message).split('\n')[0].slice(0, 200),
+            }));
+        r = jugerMuette(r, (await fournisseur('muet=0')).tues - tues);
+        noter({ ...r, tour });
+        if (tour === 1 || r.erreur) await image(geste);
+        if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
+    };
+    const jouerPuisFermer = async (bouton, seconde) => {
+        garder();
+        await aller(page, bouton, LECTEUR);
+        await placer(page, seconde);
+        await fermer(page);
+        await aller(page, ACCUEIL, '.rails-page');
+    };
+
+    /** La 1re saison vue, sa fiche se rouvre sur la 2e : l'app l'a-t-elle demandée à TMDB dès le survol ? */
+    const saisonSuivante = async (tour) => {
+        garder();
+        // Une série neuve à chaque tour : les gestes d'avant ont pris les quatre premières.
+        const n = tour + 3;
+        const tmdb = await brancherTmdb(page);
+        try {
+            await aller(page, onglet('series'), CARTE);
+            await aller(page, CARTE, SAISON_VUE, n);
+            const titre = await titreCalme(page);
+            await tmdb.rendue(1);
+            await aller(page, SAISON_VUE, `${SAISON_VUE}[aria-pressed="true"]`);
+            await aller(page, onglet('series'), CARTE);
+            if (tmdb.demandees.includes(2))
+                throw new Error(
+                    'serie-suivante : la 2e saison a été demandée à TMDB avant le survol, il n’y a plus rien à mesurer'
+                );
+            await rouvrir('serie-suivante', tour, CARTE, n, titre, () => ({
+                demandeeAuSurvol: tmdb.demandees.includes(2),
+            }));
+        } finally {
+            await tmdb.debrancher();
+        }
+    };
+
+    /** Un film neuf, dont le fournisseur dit la bande-annonce ; TMDB n'en connaît aucune, sinon la sienne passerait devant. */
+    const annonce = async (tour) => {
+        garder();
+        const geste = 'film-annonce';
+        const tmdb = await brancherTmdb(page, 0);
+        const youtube = await brancherYoutube(page);
+        await fournisseur('annonce=1');
+        try {
+            await aller(page, onglet('movies'), CARTE);
+            // Les gestes d'avant ont pris les quatre premiers films.
+            await aller(page, CARTE, ANNONCE, tour + 3);
+            await titreCalme(page);
+            await page.locator(ANNONCE).first().hover({ timeout: 10000 });
+            await pause(SURVOL);
+            const auSurvol = youtube.vu.demandees;
+            const r = jugerAnnonce(
+                await page.evaluate(annonceDansLaPage, {
+                    bouton: ANNONCE,
+                    origine: ORIGINE,
+                }),
+                auSurvol,
+                youtube.vu.demandees
+            );
+            noter({ ecran: geste, tour, ...r });
+            if (tour === 1 || r.erreur) await image(geste);
+            if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
+            await page.locator(FERMER_ANNONCE).click({ timeout: 10000 });
+            await page
+                .locator('.trailer__frame')
+                .waitFor({ state: 'detached', timeout: 10000 });
+            await page.mouse.move(2, 2);
+        } finally {
+            await fournisseur('annonce=0');
+            await youtube.debrancher();
+            await tmdb.debrancher();
+        }
+    };
+
+    // Un passage arrêté en route a pu le laisser muet, ou avec une bande-annonce : le même sert les trois.
+    await fournisseur('muet=0&annonce=0');
+    const seules = process.env.MESURE_MUETTES_SEULES === '1';
+    if (!suite)
+        for (const tour of [1, 2]) {
+            if (seules) await temoin(tour);
+            for (const m of MUETTES) await muette(m, tour);
+        }
+    if (seules) return garder();
+    for (const tour of [1, 2]) {
+        await temoin(tour);
+        if (suite) continue;
+        for (const [sorte, onglets, bouton] of [
+            ['film', 'movies', LIRE],
+            ['serie', 'series', EPISODE],
+        ]) {
+            // Un titre neuf à chaque tour : rejoué, le premier aurait déjà sa place.
+            const n = tour - 1;
+            await aller(page, ACCUEIL, '.rails-page');
+            await aller(page, onglet(onglets), CARTE);
+            const cle = await numeroDeLaGrille(page, n);
+            await aller(page, CARTE, bouton, n);
+            const titre = await titreCalme(page);
+            // La 2e saison : une fiche qui ne sait rien s'ouvre sur la 1re, et la différence se voit.
+            if (sorte === 'serie')
+                await aller(
+                    page,
+                    AUTRE_SAISON,
+                    '.season-tabs__pill[aria-selected="true"]:not(:first-child)'
+                );
+            await jouerPuisFermer(bouton, PLACES.un);
+            const rang = await dansLaRangee(page, cle);
+            await rouvrir(
+                `${sorte}-accueil`,
+                tour,
+                RANGEE,
+                rang,
+                titre,
+                () => ({ rang })
+            );
+            await jouerPuisFermer(
+                sorte === 'film' ? LIRE : REPRENDRE,
+                PLACES.deux
+            );
+            await aller(page, onglet(onglets), CARTE);
+            await rouvrir(`${sorte}-grille`, tour, CARTE, n, titre);
+        }
+    }
+    if (suite !== 'annonce')
+        for (const tour of [1, 2]) await saisonSuivante(tour);
+    if (suite !== 'saison') for (const tour of [1, 2]) await annonce(tour);
+    garder();
+}
+
+async function mesurer(port, sortie, sansAnimations) {
+    const base = `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/`;
+    const nav = await connecter(port);
+    const resultat = { port, debut: new Date().toISOString(), etapes: [] };
+    const noter = (r) => {
+        resultat.etapes.push(r);
+        console.log(JSON.stringify(r));
+    };
+    let code = 1;
+    let page = null;
+    try {
+        for (let i = 0; i < 240 && !page; i++) {
+            page = nav
+                .contexts()[0]
+                ?.pages()
+                .find((p) => p.url().startsWith('file://'));
+            if (!page) await pause(250);
+        }
+        if (!page) throw new Error('aucune page file:// de l’app');
+        if (sansAnimations)
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+        // Deuxième sûreté : un film demandé ailleurs que sur ce PC arrête tout. Son adresse ne s'écrit pas.
+        let dehors = 0;
+        const cdp = await page.context().newCDPSession(page);
+        cdp.on('Network.requestWillBeSent', (e) => {
+            if (
+                /\/(movie|live|series)\/[^/]+\/[^/]+\/\d+\./.test(
+                    e.request.url
+                ) &&
+                !e.request.url.startsWith(base)
+            )
+                dehors++;
+        });
+        await cdp.send('Network.enable');
+        await page.waitForFunction(
+            (s) =>
+                document.querySelector(s) &&
+                !document.querySelector('.aurora-intro'),
+            '[data-test-id="bar-brand"]',
+            { timeout: 60000 }
+        );
+        await pause(4000);
+        resultat.vue = await page.evaluate(() => ({
+            largeur: innerWidth,
+            hauteur: innerHeight,
+            dpr: devicePixelRatio,
+        }));
+        await etapes(
+            page,
+            sortie,
+            noter,
+            () => {
+                if (dehors)
+                    throw new Error(
+                        'REFUS : un film est demandé hors de ce PC ; la mesure s’arrête'
+                    );
+            },
+            process.env.FICHES_ROUVERTES_SUITE
+        );
+        code = 0;
+    } catch (x) {
+        // Une étape perdue rend fausses toutes celles d'après : le passage s'arrête là, et se dit raté.
+        const erreur = String(x.message).split('\n')[0].slice(0, 240);
+        resultat.etapes.push({ ecran: 'arrêt', tour: 0, erreur });
+        console.error('ERREUR', erreur);
+        await page
+            ?.screenshot({ path: sortie.replace(/\.json$/, '-arret.png') })
+            .catch(() => undefined);
+    }
+    resultat.fin = new Date().toISOString();
+    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
+    // Le code AVANT de fermer : la connexion coupée laisse la promesse sans réponse, et node rendrait 0.
+    process.exitCode = code;
+    await (
+        await nav.newBrowserCDPSession()
+    )
+        .send('Browser.close')
+        .catch(() => undefined);
+    process.exit();
+}
+
+module.exports = {
+    GESTES,
+    PLACES,
+    attenduDe,
+    juger,
+    jugerMuette,
+    memeTitre,
+    numeroDansLaRangee,
+    rangDe,
+    resumer,
+    titreNet,
+};
+
+if (require.main === module) {
+    const [port, sortie, option] = process.argv.slice(2);
+    if (
+        !port ||
+        !sortie ||
+        !/^\d+$/.test(process.env.SPEED_PROVIDER_PORT ?? '')
+    ) {
+        console.error(
+            'usage : SPEED_PROVIDER_PORT=<port du faux fournisseur> node measure-fiches-rouvertes.cjs <port> <sortie.json> [--sans-animations]'
+        );
+        process.exit(2);
+    }
+    mesurer(port, sortie, option === '--sans-animations').catch(async (e) => {
+        console.error('ERREUR', e.message);
+        process.exitCode = 1;
+        // L'exe resté ouvert ferait attendre pass.sh 60 s, puis refuser le passage d'après.
+        const nav = await require('@playwright/test')
+            .chromium.connectOverCDP(`http://127.0.0.1:${port}`)
+            .catch(() => null);
+        if (nav)
+            await (
+                await nav.newBrowserCDPSession()
+            )
+                .send('Browser.close')
+                .catch(() => undefined);
+        process.exit(1);
+    });
+}

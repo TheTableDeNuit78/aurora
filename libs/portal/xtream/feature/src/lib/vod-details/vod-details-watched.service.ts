@@ -39,8 +39,21 @@ export class VodDetailsWatchedService {
             // A read still in flight started from the pre-write row; letting
             // it land would revert the toggle it never saw.
             this.playback.discardPendingPositionLoads();
+            const route = this.playback.routePlaybackPosition();
+            const last = this.playback.vodPlaybackPosition();
             this.playback.routePlaybackPosition.set(position);
             this.playback.vodPlaybackPosition.set(position);
+            // Its card in the catalog changes with it, shown again as soon
+            // as the sheet is left; toggleWatched gives it back.
+            const playlistId = this.xtreamStore.currentPlaylist()?.id;
+            const vodId = this.routeVodId()?.();
+            if (playlistId && vodId)
+                this.xtreamStore.showFilmPosition(playlistId, vodId, position);
+            // The write refused: the last one played may be another copy's.
+            return () => {
+                this.playback.routePlaybackPosition.set(route);
+                this.playback.vodPlaybackPosition.set(last);
+            };
         },
         // The player mounted, or a start under way: its next position tick
         // would overwrite the written row.
@@ -86,7 +99,10 @@ export class VodDetailsWatchedService {
         }
 
         const info = vodItem ? getXtreamVodInfo(vodItem) : null;
-        return this.toggle.toggle({
+        const card = () =>
+            this.xtreamStore.playbackPositions().get(`vod_${vodId}`) ?? null;
+        const before = card();
+        const marking = this.toggle.toggle({
             playlistId,
             contentXtreamId: vodId,
             // « 5040 » as text was no runtime here, and stored 1 s.
@@ -95,5 +111,12 @@ export class VodDetailsWatchedService {
                 this.xtreamStore.currentPlaylist()?.id === playlistId &&
                 this.routeVodId()?.() === vodId,
         });
+        const clicked = card();
+        const written = await marking;
+        // Refused: the card goes back even when the sheet was left; a row
+        // read since stays.
+        if (!written && card() === clicked)
+            this.xtreamStore.showFilmPosition(playlistId, vodId, before);
+        return written;
     }
 }

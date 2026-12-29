@@ -19,6 +19,7 @@ import {
     XtreamCredentials,
 } from '../../services/xtream-api.service';
 import { XtreamFullEpgService } from '../../services/xtream-full-epg.service';
+import type { XtreamLiveLines } from './with-selection-live-lines.util';
 import { XtreamXmltvFallbackService } from '../../services/xtream-xmltv-fallback.service';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 
@@ -84,6 +85,7 @@ export function withEpg() {
             xtream_id?: number | null;
             epg_channel_id?: string | null;
         } | null;
+        liveLines?: () => Pick<XtreamLiveLines, 'guideLenderOf'>;
     };
 
     return signalStoreFeature(
@@ -191,6 +193,26 @@ export function withEpg() {
                     }
 
                     patchState(store, { epgItems: [], isLoadingEpg: true });
+                    // Idea 44: a version without a guide reads its sister's.
+                    const lender = storeAny.liveLines?.().guideLenderOf({
+                        ...selectedItem,
+                        xtream_id: xtreamId,
+                    });
+
+                    // This PC's guide until the provider's comes, which has
+                    // the last word. Only with a programme on air: an old
+                    // import would open the channel on an empty day.
+                    const showMeanwhile = (epgItems: EpgItem[]): void => {
+                        const now = epgProviderClockMs(
+                            Date.now(),
+                            settingsStore.resolvedEpgOffsetMinutes()
+                        );
+                        if (isCurrent() && findCurrentEpgItem(epgItems, now))
+                            patchState(store, {
+                                epgItems,
+                                isLoadingEpg: false,
+                            });
+                    };
 
                     try {
                         const guideItems =
@@ -206,7 +228,15 @@ export function withEpg() {
                                     id: storeAny.currentPlaylist?.()?.id,
                                 },
                                 xtreamId,
-                                selectedItem?.epg_channel_id ?? null
+                                (lender ?? selectedItem).epg_channel_id ?? null,
+                                {
+                                    ...(runtime.supportsEpgProgramLookup && {
+                                        meanwhile: showMeanwhile,
+                                    }),
+                                    ...(lender && {
+                                        guideStreamId: lender.xtream_id,
+                                    }),
+                                }
                             ));
 
                         if (!isCurrent()) return [];

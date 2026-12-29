@@ -1,6 +1,10 @@
 import { TmdbApiClient } from './tmdb-api-client';
 import { readTmdbAiring, TmdbAiring } from './tmdb-airing';
-import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+import {
+    keepTmdbRow,
+    TmdbClientCache,
+    TmdbClientRuntime,
+} from './tmdb-client-contracts';
 
 /**
  * How long a show's next episode is kept. The full details stay cached
@@ -124,15 +128,13 @@ export class TmdbAiringClient {
                     this.runtime.apiKey()
                 )
             );
-            await this.cache
-                .set({
-                    mediaType: 'tv',
-                    lookupKey,
-                    language,
-                    tmdbId,
-                    payload: JSON.stringify(airing),
-                })
-                .catch(() => undefined);
+            keepTmdbRow(this.cache, {
+                mediaType: 'tv',
+                lookupKey,
+                language,
+                tmdbId,
+                payload: JSON.stringify(airing),
+            });
             return {
                 airing,
                 until: Date.now() + TMDB_AIRING_CACHE_TTL_MS,

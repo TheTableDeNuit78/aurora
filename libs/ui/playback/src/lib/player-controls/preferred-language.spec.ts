@@ -1,5 +1,6 @@
 import { PREFERRED_TRACK_LANGUAGES } from '@iptvnator/shared/interfaces';
 import {
+    findFullSubtitleTrack,
     findPreferredAudioTrack,
     findPreferredSubtitleTrack,
     findPreferredTrack,
@@ -191,6 +192,27 @@ describe('findPreferredAudioTrack', () => {
         // findPreferredTrack keeps the first French track: C342 is about
         // the sound.
         expect(findPreferredTrack(list, 'fr')?.id).toBe(0);
+    });
+});
+
+// Idea 16: the sound is cut, or a sentence was missed.
+describe('findFullSubtitleTrack', () => {
+    it('takes the first track not forced in that language, never a forced one', () => {
+        const listed = tracks(
+            ['Deutsch', 'ger'],
+            ['Français forcé', 'fre'],
+            ['Français', 'fre'],
+            ['Français · SDH', 'fre']
+        );
+
+        expect(findFullSubtitleTrack(listed, 'fr')?.id).toBe(2);
+        expect(findFullSubtitleTrack(listed.slice(0, 2), 'fr')).toBeUndefined();
+        expect(findFullSubtitleTrack(listed, 'it')).toBeUndefined();
+        expect(findFullSubtitleTrack(listed, '')).toBeUndefined();
+        // By the name when no track says its language.
+        expect(
+            findFullSubtitleTrack(tracks(['English'], ['Français']), 'fr')?.id
+        ).toBe(1);
     });
 });
 

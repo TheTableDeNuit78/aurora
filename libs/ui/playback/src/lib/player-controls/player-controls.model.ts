@@ -1,5 +1,7 @@
 import type { Signal } from '@angular/core';
 import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
+import type { PictureBarsAnswer } from './picture-bars';
+import type { SubtitleFrameRate } from './subtitle-style';
 
 export type PlayerStatus =
     'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
@@ -7,6 +9,8 @@ export type PlayerStatus =
 /** Which controls an engine supports. A control is only rendered when its flag is true. */
 export interface PlayerControlsCapabilities {
     seek: boolean; // scrub bar / ±10s (VOD)
+    /** Idea 43: a live channel goes back in what the player still holds. */
+    liveBack?: boolean;
     volume: boolean;
     audioTracks: boolean;
     subtitles: boolean;
@@ -40,6 +44,11 @@ export interface PlayerTrack {
      * `FORCED=YES`, a forced DASH text track), whatever its name says.
      */
     forced?: boolean;
+    /**
+     * Idea 17: subtitles that are pictures (a Blu-ray's, a DVD's) — the
+     * menu says so, and no size nor colour applies to them.
+     */
+    picture?: boolean;
 }
 
 /**
@@ -120,6 +129,14 @@ export interface PlayerPreset<T> {
     label: string;
 }
 
+/** Idea 43: the seconds of a live channel the player holds. */
+export interface PlayerLiveHeld {
+    /** Behind the picture, as far back as one can go. */
+    readonly behindSeconds: number;
+    /** Ahead of it, up to the newest data. */
+    readonly aheadSeconds: number;
+}
+
 export interface PlayerControlsState {
     status: PlayerStatus;
     /** Loading/error text for the player surface; '' when nothing to show. */
@@ -137,6 +154,8 @@ export interface PlayerControlsState {
      * Missing: false.
      */
     jumpsBlocked?: boolean;
+    /** Idea 43: missing on a film, and while nothing is held. */
+    liveHeld?: PlayerLiveHeld;
     volume: number; // 0..1
     audioTracks: PlayerTrack[];
     subtitleTracks: PlayerTrack[];
@@ -144,6 +163,11 @@ export interface PlayerControlsState {
     subtitlesEnabled: boolean;
     /** Current subtitle timing offset; positive shows subtitles later. */
     subtitleDelaySeconds: number;
+    /**
+     * Idea 19: the frame rate the loaded file on screen was made for.
+     * Missing: the subtitle shown is not a loaded file, nothing to choose.
+     */
+    subtitleFrameRate?: SubtitleFrameRate;
     /** Current subtitle presentation preferences. */
     subtitleStyle: PlayerSubtitleStyle;
     /** Null or missing: the engine offers nothing about them. */
@@ -197,10 +221,17 @@ export interface PlayerControlsCommands {
      */
     listFilmTracks?(): void;
     setSubtitleDelay(seconds: number): void;
+    /** Idea 19: for the loaded file on screen only. */
+    setSubtitleFrameRate?(rate: SubtitleFrameRate): void;
     setSubtitleStyle(style: PlayerSubtitleStyle): void;
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
     setPlaybackSpeed(speed: number): void;
     setAspectRatio(value: string): void;
+    /**
+     * Idea 3: the black bars drawn inside the picture that shows now, for the
+     * enlarged format. An engine without it cuts those of the widest film.
+     */
+    measurePictureBars?(): Promise<PictureBarsAnswer>;
     togglePictureInPicture(): void;
     /**
      * Live only: jumps ahead by the delay the controls measured, as far as

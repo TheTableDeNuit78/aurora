@@ -19,6 +19,47 @@
 </div>
 
 <div class="player-settings__body">
+    @if (groups().version) {
+        <!-- Idea 44: the channel's versions, HD, FHD, 4K. -->
+        <section
+            class="player-settings__group"
+            [class.player-settings__group--focused]="isFocused('version')"
+            data-group="version"
+            data-test-id="player-settings-version"
+        >
+            <h3 class="player-settings__heading" [id]="headingId('version')">
+                {{ 'EMBEDDED_MPV.PLAYER.VERSION' | translate }}
+            </h3>
+            <div
+                class="player-settings__options"
+                appSettingsRadioGroup
+                [checksOnMove]="false"
+                [attr.aria-labelledby]="headingId('version')"
+            >
+                @for (version of settings().versions(); track version.id) {
+                    <button
+                        type="button"
+                        class="player-settings__option"
+                        [appSettingsRadio]="version.selected"
+                        [class.player-settings__option--selected]="
+                            version.selected
+                        "
+                        (click)="settings().chooseVersion(version.id)"
+                    >
+                        <span>{{
+                            (version.quality ||
+                                ('CHANNELS.VERSION_NO_QUALITY' | translate)) +
+                                (version.name ? ' · ' + version.name : '')
+                        }}</span>
+                        @if (version.selected) {
+                            <mat-icon svgIcon="check" />
+                        }
+                    </button>
+                }
+            </div>
+        </section>
+    }
+
     @if (groups().audio) {
         <section
             class="player-settings__group"
@@ -98,7 +139,16 @@
                             "
                             (click)="selection().subtitleTrack(track.id)"
                         >
-                            <span>{{ track.label }}</span>
+                            <span
+                                >{{ track.label }}
+                                @if (track.picture) {
+                                    ·
+                                    {{
+                                        'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                            | translate
+                                    }}
+                                }
+                            </span>
                             @if (track.selected) {
                                 <mat-icon svgIcon="check" />
                             }
@@ -150,7 +200,16 @@
                             "
                             (click)="chooseFilmSubtitle(line.id)"
                         >
-                            <span>{{ line.label }}</span>
+                            <span
+                                >{{ line.label }}
+                                @if (line.picture) {
+                                    ·
+                                    {{
+                                        'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                            | translate
+                                    }}
+                                }
+                            </span>
                             @if (line.selected) {
                                 <mat-icon svgIcon="check" />
                             }
@@ -270,9 +329,9 @@
                         <button
                             mat-icon-button
                             type="button"
-                            (click)="
+                            (appHoldRepeat)="
                                 subtitleSettings().adjustDelay(
-                                    -subtitleDelayStep
+                                    -subtitleDelayStep * $event
                                 )
                             "
                             [attr.aria-label]="
@@ -296,9 +355,9 @@
                         <button
                             mat-icon-button
                             type="button"
-                            (click)="
+                            (appHoldRepeat)="
                                 subtitleSettings().adjustDelay(
-                                    subtitleDelayStep
+                                    subtitleDelayStep * $event
                                 )
                             "
                             [attr.aria-label]="
@@ -329,10 +388,92 @@
                             <mat-icon svgIcon="restart_alt" />
                         </button>
                     </div>
+                    @if (state().subtitleFrameRate; as frameRate) {
+                        <!-- Idea 19: a loaded file that drifts all along. -->
+                        <h4
+                            class="player-settings__subheading"
+                            [id]="headingId('subtitle-frame-rate')"
+                        >
+                            {{
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_FRAME_RATE'
+                                    | translate
+                            }}
+                        </h4>
+                        <div
+                            class="player-settings__seg"
+                            appSettingsRadioGroup
+                            [attr.aria-labelledby]="
+                                headingId('subtitle-frame-rate')
+                            "
+                            [attr.aria-describedby]="
+                                headingId('subtitle-frame-rate-hint')
+                            "
+                            data-test-id="player-controls-subtitle-frame-rate"
+                        >
+                            @for (
+                                rate of subtitleFrameRates;
+                                track rate.value
+                            ) {
+                                <button
+                                    type="button"
+                                    class="player-settings__seg-item"
+                                    [appSettingsRadio]="
+                                        rate.value === frameRate
+                                    "
+                                    [class.player-settings__seg-item--selected]="
+                                        rate.value === frameRate
+                                    "
+                                    (click)="
+                                        subtitleSettings().setFrameRate(
+                                            rate.value
+                                        )
+                                    "
+                                >
+                                    {{ rate.label | translate }}
+                                </button>
+                            }
+                        </div>
+                        <p
+                            class="player-settings__note"
+                            [id]="headingId('subtitle-frame-rate-hint')"
+                        >
+                            {{
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_FRAME_RATE_HINT'
+                                    | translate
+                            }}
+                        </p>
+                    }
+                    <!-- Idea 18: for the same lines as the delay, never pictures. -->
+                    @if (!pictureSubtitles()) {
+                        <button
+                            type="button"
+                            class="player-settings__option"
+                            data-test-id="player-controls-subtitle-dialogue-only"
+                            [class.player-settings__option--selected]="
+                                state().subtitleStyle.dialogueOnly
+                            "
+                            [attr.aria-pressed]="
+                                state().subtitleStyle.dialogueOnly === true
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DIALOGUE_ONLY_HINT'
+                                    | translate
+                            "
+                            (click)="subtitleSettings().toggleDialogueOnly()"
+                        >
+                            <span>{{
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DIALOGUE_ONLY'
+                                    | translate
+                            }}</span>
+                            @if (state().subtitleStyle.dialogueOnly) {
+                                <mat-icon svgIcon="check" />
+                            }
+                        </button>
+                    }
                 </div>
             }
 
-            @if (capabilities().subtitleStyle) {
+            @if (capabilities().subtitleStyle && !pictureSubtitles()) {
                 <div
                     class="player-settings__subsection"
                     data-test-id="player-controls-subtitle-style"

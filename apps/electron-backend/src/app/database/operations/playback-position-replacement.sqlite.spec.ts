@@ -7,6 +7,7 @@ import {
     getAllPlaybackPositions,
     replaceAllPlaybackPositions,
     savePlaybackPosition,
+    savePlaybackPositionsBatch,
 } from './playback-position.operations';
 
 describe('atomic playback-position replacement against SQLite', () => {
@@ -18,6 +19,7 @@ describe('atomic playback-position replacement against SQLite', () => {
             contentType: 'vod' as const,
             positionSeconds: 120,
             durationSeconds: 3600,
+            audioCodec: 'ac3',
         },
         {
             contentXtreamId: 42,
@@ -52,6 +54,7 @@ describe('atomic playback-position replacement against SQLite', () => {
                 episode_number INTEGER,
                 position_seconds INTEGER NOT NULL DEFAULT 0,
                 duration_seconds INTEGER,
+                audio_codec TEXT,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(content_xtream_id, playlist_id, content_type)
             );
@@ -148,6 +151,44 @@ describe('atomic playback-position replacement against SQLite', () => {
         );
         expect(prior?.seriesXtreamId).toBe(2);
     });
+
+    // 5-FILM-SON-RETENU-APRES-FERMETURE: the sound the relay read stays with
+    // the film's row; « Vu » and every position without one leave it there.
+    it.each([
+        [
+            'one by one',
+            (item: Parameters<typeof savePlaybackPosition>[2]) =>
+                savePlaybackPosition(db, 'target', item),
+        ],
+        [
+            'in a batch',
+            (item: Parameters<typeof savePlaybackPosition>[2]) =>
+                savePlaybackPositionsBatch(db, 'target', [item]),
+        ],
+    ])(
+        "keeps the film's sound when a position carries none, and takes a new one (%s)",
+        async (_how, save) => {
+            const film = { contentXtreamId: 7, contentType: 'vod' as const };
+            const soundKept = async () =>
+                (await getAllPlaybackPositions(db, 'target')).find(
+                    (row) => row.contentXtreamId === 7
+                );
+
+            await save({ ...film, positionSeconds: 60, audioCodec: 'ac3' });
+            await save({ ...film, positionSeconds: 75 });
+            await save({ ...film, positionSeconds: 90, audioCodec: null });
+            expect(await soundKept()).toMatchObject({
+                positionSeconds: 90,
+                audioCodec: 'ac3',
+            });
+
+            await save({ ...film, positionSeconds: 120, audioCodec: 'aac' });
+            expect(await soundKept()).toMatchObject({
+                positionSeconds: 120,
+                audioCodec: 'aac',
+            });
+        }
+    );
 
     it('rolls back both deletion and earlier inserts when a later insert fails', async () => {
         const before = await getAllPlaybackPositions(db, 'target');

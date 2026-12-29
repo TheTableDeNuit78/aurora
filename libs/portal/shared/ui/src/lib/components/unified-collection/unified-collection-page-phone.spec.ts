@@ -106,10 +106,22 @@ describe('UnifiedCollectionPage — the head of Favourites and the history on a 
         expect(row).toContain('overflow-x: auto');
         expect(row).toContain('scrollbar-width: none');
         expect(row).toContain('background: none');
+        // Their 48px under the finger stick out of both rows, given back in
+        // negative margins: above what follows, or it would cover them.
+        for (const pills of [row, declarations(css, '.hist-chips')]) {
+            expect(pills).toContain('position: relative');
+            expect(pills).toContain('z-index: 1');
+        }
 
         const sort = declarations(css, '.favorites-sort-button');
         expect(sort).toContain('height: 36px');
         expect(sort).toContain('border-radius: 14px');
+        // Its icon 20px, in the middle: on the text line it sat 3px too high.
+        expect(sort).toContain('display: inline-flex');
+        expect(sort).toContain('align-items: center');
+        expect(declarations(css, '.favorites-sort-button mat-icon')).toBe(
+            'width: 20px; height: 20px;'
+        );
     });
 
     // 3R-TEL-FAVORIS-VIDE-F5: the empty Favourites as `favoris-vide.html`.

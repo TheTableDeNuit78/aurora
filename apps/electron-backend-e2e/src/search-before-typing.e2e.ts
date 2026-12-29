@@ -1,9 +1,12 @@
+import type { APIRequestContext } from '@playwright/test';
 import { toggleFavoriteForChannel } from './dashboard-e2e-flows';
 import {
     addXtreamPortal,
     buildM3uContent,
     closeElectronApp,
     createMutableTextServer,
+    defaultXtreamPassword,
+    defaultXtreamUsername,
     expect,
     fillWorkspaceSearch,
     importM3uPlaylistFromUrl,
@@ -13,11 +16,20 @@ import {
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
+    xtreamMockServer,
 } from './electron-test-fixtures';
 import { guideImports, watchGuideImports } from './guide-imports.helpers';
+import {
+    holdIpcChannel,
+    launchElectronWithChannelHolds,
+} from './ipc-channel-hold';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 const term = 'Orbite';
+/** The programmes of the M3U favourites, asked of the guide's base. */
+const PROGRAMMES = 'EPG_GET_PROGRAMS_FOR_CHANNELS';
+/** « À la télé »: a word typed, looked for in the guide's base. */
+const ON_TV = 'DB_SEARCH_PROGRAMMES';
 /** The bar's loupe: the only search field left (R3, C215 a). */
 const barSearchFieldSelector =
     'app-workspace-shell-header .search-field input[type="search"]';
@@ -37,8 +49,28 @@ function xmltvDate(date: Date): string {
     )}${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}00 +0000`;
 }
 
-/** The mock-up's evening (recherche.html:142-146), and what it leaves out. */
-function eveningGuide(): string {
+/** A word of the account's first film: searched, it finds films. */
+async function wordOfTheFirstFilm(request: APIRequestContext): Promise<string> {
+    const answer = await request.get(`${xtreamMockServer}/player_api.php`, {
+        params: {
+            username: defaultXtreamUsername,
+            password: defaultXtreamPassword,
+            action: 'get_vod_streams',
+        },
+    });
+    const [film] = (await answer.json()) as { name: string }[];
+    const word = film.name
+        .split(/\s+/)
+        .find((part) => /^[\p{L}\p{N}]{4,}$/u.test(part));
+    if (!word) throw new Error('No searchable word in the mock film');
+    return word;
+}
+
+/**
+ * The mock-up's evening (recherche.html:142-146), and what it leaves out. The
+ * evening after, a programme whose name holds `filmWord`, as films do.
+ */
+function eveningGuide(filmWord: string): string {
     const programme = (
         channel: string,
         title: string,
@@ -50,6 +82,8 @@ function eveningGuide(): string {
         )}" channel="${channel}"><title>${title}</title></programme>`;
     const afterMidnight = tomorrowAt(23, 59);
     afterMidnight.setMinutes(afterMidnight.getMinutes() + 21);
+    const eveningAfter = tomorrowAt(20, 50);
+    eveningAfter.setDate(eveningAfter.getDate() + 1);
     return [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<tv>',
@@ -65,6 +99,7 @@ function eveningGuide(): string {
         programme('onde-7', 'Dernier Verre', tomorrowAt(23, 50), 30),
         // The next day.
         programme('onde-7', 'Après minuit', afterMidnight, 60),
+        programme('onde-7', `${filmWord}, le débat`, eveningAfter, 60),
         // Not a favourite.
         programme('hors-favoris', 'Pas pour toi', tomorrowAt(20), 60),
         '</tv>',
@@ -271,14 +306,16 @@ test('@electron @xtream the Search page before typing: what was begun, and the f
  * (`recherche-ce-soir-1280.png` in the test's output). The global search
  * page left the app (R3, C215 a): the start is the loupe's (C218 a), on an
  * Xtream account, and reads the same favourites, whichever list they are in.
+ * Then a programme's name typed, from the same start: « On TV » (idea 57).
  */
-test('@electron @epg @xtream the old global search address leads an M3U list to the home page; the loupe’s page before typing: tonight on TV, from the favourites', async ({
+test('@electron @epg @xtream the old global search address leads an M3U list to the home page; the loupe’s page before typing: tonight on TV, from the favourites; a programme’s name typed: its channel, or the guide', async ({
     dataDir,
     request,
 }) => {
     test.setTimeout(180_000);
     await resetMockServers(request, ['xtream']);
-    const guide = await createMutableTextServer(eveningGuide(), {
+    const filmWord = await wordOfTheFirstFilm(request);
+    const guide = await createMutableTextServer(eveningGuide(filmWord), {
         contentType: 'application/xml; charset=utf-8',
         resourcePath: '/ce-soir.xml',
     });
@@ -305,7 +342,10 @@ test('@electron @epg @xtream the old global search address leads an M3U list to 
             resourcePath: '/ce-soir.m3u',
         }
     );
-    const app = await launchElectronApp(dataDir);
+    const app = await launchElectronWithChannelHolds(dataDir, [
+        PROGRAMMES,
+        ON_TV,
+    ]);
     const page = app.mainWindow;
     try {
         await page.route('https://example.com/**', (route) => route.abort());
@@ -377,6 +417,130 @@ test('@electron @epg @xtream the old global search address leads an M3U list to 
         await page.screenshot({
             path: test.info().outputPath('recherche-ce-soir-1280.png'),
         });
+
+        // Idea 57: « tu tapes « Koh-Lanta » dans la Recherche : en plus des
+        // films et des séries, « À la télé », avec la chaîne et l'heure. Un
+        // clic lance la chaîne si c'est en cours, sinon ouvre l'émission dans
+        // le Guide ». Two of the account's channels, given this guide by hand.
+        const playlistId = xtreamPlaylistIdFromUrl(page.url()) as string;
+        expect(playlistId).toBeTruthy();
+        const [cineRivage, onde7] = await page.evaluate(async (id) => {
+            const channels = (
+                await window.electron.dbGetContent(id, 'live')
+            ).slice(0, 2);
+            for (const [index, guideId] of ['cine-rivage', 'onde-7'].entries())
+                await window.electron.setEpgMapping(
+                    `xtream:${id}:${channels[index].xtream_id}`,
+                    guideId,
+                    id
+                );
+            return channels.map(({ title }) => title);
+        }, playlistId);
+        const onTv = page.getByTestId('search-group-tv');
+        const programmes = onTv.locator('.search-group__row-title');
+        const channelsAndHours = onTv.locator('.search-group__row-subtitle');
+
+        // Films hold the word too: the group is under them, a pill beside the
+        // types goes down to it.
+        await fillWorkspaceSearch(page, filmWord);
+        await expect(programmes).toHaveText([`${filmWord}, le débat`]);
+        await expect(channelsAndHours).toHaveText([
+            `${onde7} · tomorrow at 20:50`,
+        ]);
+        await expect(
+            page.locator('app-search-layout app-content-card').first()
+        ).toBeVisible();
+        await page.locator(barSearchFieldSelector).blur();
+        await page.screenshot({
+            path: test.info().outputPath('recherche-a-la-tele-pc.png'),
+        });
+        await page.getByTestId('search-on-tv').click();
+        await expect(programmes).toBeInViewport({ ratio: 1 });
+        await page.screenshot({
+            path: test.info().outputPath('recherche-a-la-tele-bas-pc.png'),
+        });
+
+        // Still to come, typed without its accent: its channel plays, and the
+        // guide opens on its day and its hour, its sheet with it.
+        await fillWorkspaceSearch(page, 'apres');
+        await expect(programmes).toHaveText(['Après minuit']);
+        await expect(channelsAndHours).toHaveText([
+            `${onde7} · tomorrow at 00:20`,
+        ]);
+        await programmes.click();
+        const guidePage = page.locator('app-epg-guide');
+        // Its sheet is beside the image, under the guide's own page.
+        const sheet = page.locator(
+            'app-epg-guide-now-playing .now-playing--picked'
+        );
+        await expect(sheet.locator('.now-playing__title')).toHaveText(
+            'Après minuit',
+            { timeout: 20_000 }
+        );
+        await expect(
+            sheet.locator('.now-playing__eyebrow > span').first()
+        ).toHaveText(onde7);
+        await expect(
+            guidePage
+                .locator('.epg-guide__tick')
+                .filter({ hasText: '00:00' })
+                .first()
+        ).toBeInViewport();
+        await page.screenshot({
+            path: test.info().outputPath('guide-a-la-tele-pc.png'),
+        });
+        await page.keyboard.press('Escape');
+        await expect(sheet).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(guidePage).toHaveCount(0);
+
+        // Back finds the search as it was. On already: the channel alone.
+        await page.goBack();
+        await expect(programmes).toHaveText(['Après minuit']);
+        await fillWorkspaceSearch(page, 'deja');
+        await expect(programmes).toHaveText(['Déjà commencé']);
+        await expect(channelsAndHours).toHaveText([
+            `${cineRivage} · on now, until 20:00`,
+        ]);
+        await programmes.click();
+        await expect(page.getByTestId('xtream-epg-guide')).toBeEnabled();
+        await expect(guidePage).toHaveCount(0);
+        // There before the guide is read again, never « Aucun résultat »
+        // meanwhile (5-RECHERCHE-REVENUE-TELE-ET-PHOTO-TARD-F3).
+        const onTvRead = await holdIpcChannel(app, ON_TV);
+        await page.goBack();
+        await onTvRead.waitUntilHeld();
+        await page.screenshot({
+            path: test.info().outputPath('recherche-tele-revenue.png'),
+            animations: 'disabled',
+        });
+        await expect(programmes).toHaveText(['Déjà commencé']);
+        await onTvRead.release();
+        await expect(programmes).toHaveText(['Déjà commencé']);
+
+        // The page opened again seven minutes later: the evening is there
+        // before the guide answers (5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3).
+        // Another page in between: the evening is asked as the search opens,
+        // a word typed or not.
+        await page.getByTestId('bar-tab-movies').click();
+        await expect(page).toHaveURL(/\/vod/);
+        await page.clock.setFixedTime(tomorrowAt(19, 12));
+        const programmesRead = await holdIpcChannel(app, PROGRAMMES);
+        await fillWorkspaceSearch(page, '', { submit: true });
+        await expect(before).toBeVisible();
+        await programmesRead.waitUntilHeld();
+        await page.locator(barSearchFieldSelector).blur();
+        await page.screenshot({
+            path: test.info().outputPath('recherche-ce-soir-revenue.png'),
+            animations: 'disabled',
+        });
+        await expect(rows).toHaveCount(3);
+        await programmesRead.release();
+        await expect(rows.locator('.soir__quand .meta')).toHaveText([
+            'in 1 h 53',
+            'in 3 h 28',
+            'in 4 h 03',
+        ]);
 
         // A line opens its channel, as the home page's favourite card does.
         await rows.nth(0).click();

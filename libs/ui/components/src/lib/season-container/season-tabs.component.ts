@@ -21,6 +21,7 @@ import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
 } from '../menu-item-radio/menu-item-radio.directive';
+import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
 import { phoneUpright } from './phone-upright';
 
 /** Up to this many seasons the picker is a row of chips, beyond it a menu. */
@@ -69,6 +70,7 @@ export interface SeasonTabsLine {
         MatMenuModule,
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
+        SheetPrefetchDirective,
         TranslateModule,
     ],
 })
@@ -110,6 +112,12 @@ export class SeasonTabsComponent {
     readonly look = input<'pills' | 'text'>('pills');
 
     readonly seasonSelected = output<string>();
+    /**
+     * 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: another season rested on for
+     * 0.15 s or pressed, before the click that chooses it; its host has its
+     * names and images fetched.
+     */
+    readonly seasonPrefetch = output<string>();
     readonly backToPlayingRequested = output<void>();
 
     /**

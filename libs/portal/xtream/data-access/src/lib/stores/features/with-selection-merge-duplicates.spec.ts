@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signalStore, withState } from '@ngrx/signals';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { PlaybackPositionsState } from './with-playback-positions.feature';
+import { mergeWhenOn } from './with-selection-content.util';
 import { withSelection } from './with-selection.feature';
 
 // 60 films listed twice (4K first, then FHD), and two bare "Up" rows.
@@ -105,6 +106,27 @@ describe('catalog « Sans doublons » (C61 2 B)', () => {
         store.setSelectedContentType('vod');
         expect(store.mergeDuplicates()).toEqual({ vod: true, series: true });
         expect(store.selectItemsFromSelectedCategory()).toHaveLength(62);
+    });
+
+    it('reads the name of a row once, whatever list it is merged in next (5-FILMS-F3)', () => {
+        let reads = 0;
+        const row = (title: string) => ({
+            get title() {
+                reads++;
+                return title;
+            },
+        });
+        const rows = [row('Dune (2021) 4K'), row('Dune (2021) FHD')];
+        const merged = (items: typeof rows) =>
+            mergeWhenOn('vod', { vod: true, series: false }, items);
+
+        expect(merged(rows)).toEqual([rows[0]]);
+        const once = reads;
+        expect(once).toBeGreaterThan(0);
+
+        // A sort or a category hands the same rows in, in a new array.
+        expect(merged([...rows].reverse())[0]).toBe(rows[1]);
+        expect(reads).toBe(once);
     });
 
     it('never restores a scroll spot saved on the other list', () => {

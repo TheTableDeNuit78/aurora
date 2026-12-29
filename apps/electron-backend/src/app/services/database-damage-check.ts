@@ -8,29 +8,20 @@ import {
     type DatabaseCheckOutcome,
 } from '@iptvnator/shared/database';
 import { DATABASE_CHECK_RUNNING } from '@iptvnator/shared/interfaces/ipc-commands';
-import type { DbCheckOperation } from '../workers/database-worker.types';
-import { DatabaseWorkerClient } from './database-worker-client';
+import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
+import { whenGameOver } from './game/game-mode';
 import { nativeStrings, type NativeStrings } from './native-strings';
 
 /**
  * 4-24 c (idea 32, Hugo, 9 Dec 2026 at 20:32: « 32 oui » — « une base abîmée
  * est rebâtie table par table »): the main process's side of the check.
  *
- * Each check runs in a database worker of its own, gone once it answers: off
- * the main process (the window stays alive through 3 s of `quick_check` on a
- * 938 MB base, and the rows of a rebuild), and off the app's worker (its
- * queue of reads never waits behind it). Same bundle, already packaged: no
- * new worker file.
+ * Each check runs in a database worker of its own
+ * (`database-worker-of-its-own.ts`): off the main process (the window stays
+ * alive through 3 s of `quick_check` on a 938 MB base, and the rows of a
+ * rebuild), and off the app's worker (its queue of reads never waits behind
+ * it).
  */
-async function askAWorkerOfItsOwn<T>(operation: DbCheckOperation): Promise<T> {
-    const client = new DatabaseWorkerClient();
-    try {
-        return await client.request<T>(operation, null);
-    } finally {
-        await client.shutdown();
-    }
-}
-
 let outcome: DatabaseCheckOutcome | null = null;
 let running = false;
 
@@ -155,7 +146,8 @@ export async function runWeeklyDatabaseCheck(now = Date.now()): Promise<void> {
 
 export function scheduleWeeklyDatabaseCheck(): void {
     setTimeout(
-        () => void runWeeklyDatabaseCheck(),
+        // Idea 148: a base read whole, never during a game.
+        () => void whenGameOver().then(() => runWeeklyDatabaseCheck()),
         WEEKLY_CHECK_DELAY_MS
     ).unref?.();
 }

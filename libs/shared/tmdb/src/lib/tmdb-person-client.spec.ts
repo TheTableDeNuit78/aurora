@@ -1,7 +1,11 @@
 import { TmdbApiClient } from './tmdb-api-client';
 import { TmdbMemoryCache } from './tmdb-memory-cache';
 import { TmdbPersonClient } from './tmdb-person-client';
-import { mapPersonFilmography, mapPersonProfile } from './tmdb-person';
+import {
+    mapPersonFilmography,
+    mapPersonProfile,
+    pickCreators,
+} from './tmdb-person';
 const runtime = {
     isEnabled: () => true,
     apiKey: () => 'fixture',
@@ -15,9 +19,12 @@ it('fetches combined credits once per person/language and forwards cancellation'
         .spyOn(globalThis, 'fetch')
         .mockImplementation(async (input, options) => {
             expect(options?.signal).toBe(abort.signal);
-            expect(
-                new URL(String(input)).searchParams.get('append_to_response')
-            ).toBe('combined_credits');
+            const asked = new URL(String(input)).searchParams;
+            expect(asked.get('append_to_response')).toBe(
+                asked.get('language') === 'en-US'
+                    ? 'combined_credits'
+                    : 'combined_credits,translations'
+            );
             return Response.json({ id: 10, name: 'Actor' });
         });
     const cache = new TmdbMemoryCache();
@@ -54,6 +61,111 @@ it('disabled/invalid lookups make no request, and API failures are sanitized and
     expect(await client.getPersonDetails(10)).toBeNull();
     expect(report).toHaveBeenCalledWith('TMDB person enrichment failed.');
     expect(await client.getPersonDetails(10)).toMatchObject({ id: 10 });
+});
+describe('a person asked before the click (5-FICHES-ACTEUR-AVANT-LE-CLIC-F4)', () => {
+    const clientOf = (cache = new TmdbMemoryCache()) =>
+        new TmdbPersonClient(runtime, new TmdbApiClient(), cache);
+    const answers = () =>
+        jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+            Response.json({
+                id: Number(/person.(\d+)/.exec(`${input}`)?.[1]),
+            })
+        );
+
+    it('gives the click the answer on its way, and asks TMDB once', async () => {
+        let land: (answer: Response) => void = () => undefined;
+        const fetch = jest
+            .spyOn(globalThis, 'fetch')
+            .mockReturnValue(new Promise((resolve) => (land = resolve)));
+        const client = clientOf();
+        client.askAhead(10);
+        client.askAhead(10);
+        const clicked = client.getPersonDetails(10);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(fetch).toHaveBeenCalledTimes(1);
+
+        land(Response.json({ id: 10, name: 'Actor' }));
+        expect(await clicked).toMatchObject({ name: 'Actor' });
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps an answer already here for the click, without reading the cache again', async () => {
+        answers();
+        const cache = new TmdbMemoryCache();
+        const read = jest.spyOn(cache, 'get');
+        const client = clientOf(cache);
+        client.askAhead(10);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(read).toHaveBeenCalledTimes(1);
+
+        expect(await client.getPersonDetails(10)).toEqual({ id: 10 });
+        expect(read).toHaveBeenCalledTimes(1);
+        // Taken once: the next opening reads the cache, whose rows expire.
+        await client.getPersonDetails(10);
+        expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    const failsOnce = () =>
+        jest
+            .spyOn(globalThis, 'fetch')
+            .mockResolvedValueOnce(new Response('', { status: 500 }))
+            .mockImplementation(async () => Response.json({ id: 10 }));
+
+    it('lets the click ask by itself when the one on its way fails', async () => {
+        const fetch = failsOnce();
+        const client = clientOf();
+        client.askAhead(10);
+        expect(await client.getPersonDetails(10)).toEqual({ id: 10 });
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('forgets the one that failed: the next rest asks again', async () => {
+        const fetch = failsOnce();
+        const client = clientOf();
+        for (const asked of [1, 2]) {
+            client.askAhead(10);
+            await new Promise((resolve) => setTimeout(resolve));
+            expect(fetch).toHaveBeenCalledTimes(asked);
+        }
+        expect(await client.getPersonDetails(10)).toEqual({ id: 10 });
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the last five people asked ahead, each in its language', async () => {
+        const fetch = answers();
+        const cache = new TmdbMemoryCache();
+        const read = jest.spyOn(cache, 'get');
+        let language = 'fr-FR';
+        const client = new TmdbPersonClient(
+            { ...runtime, language: () => language },
+            new TmdbApiClient(),
+            cache
+        );
+        for (const id of [1, 2, 3, 4, 5, 6]) client.askAhead(id);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(fetch).toHaveBeenCalledTimes(6);
+        read.mockClear();
+
+        await client.getPersonDetails(2);
+        expect(read).not.toHaveBeenCalled();
+        await client.getPersonDetails(1);
+        expect(read).toHaveBeenCalledTimes(1);
+        language = 'en-US';
+        await client.getPersonDetails(3);
+        expect(read).toHaveBeenLastCalledWith('person', 'person:3', 'en-US');
+    });
+
+    it('asks nothing for a person without an id, nor with TMDB off', async () => {
+        const fetch = answers();
+        clientOf().askAhead(0);
+        new TmdbPersonClient(
+            { ...runtime, isEnabled: () => false },
+            new TmdbApiClient(),
+            new TmdbMemoryCache()
+        ).askAhead(10);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(fetch).not.toHaveBeenCalled();
+    });
 });
 describe('a biography TMDB has not in the app language (Hugo, TESTS.md, 20 Nov 2026: « certain ont rien »)', () => {
     const french = { ...runtime, language: () => 'fr-FR' };
@@ -96,9 +208,92 @@ describe('a biography TMDB has not in the app language (Hugo, TESTS.md, 20 Nov 2
         });
         expect(await client.getPersonDetails(10)).toEqual(person);
         expect(requests(fetch)).toEqual([
-            ['fr-FR', 'combined_credits'],
+            ['fr-FR', 'combined_credits,translations'],
             ['en-US', null],
         ]);
+    });
+
+    // 5-TMDB-UNE-SEULE-DEMANDE-F6: the page waited for a second request.
+    it.each([
+        {
+            said: 'the English one that came with the page',
+            texts: [
+                ['fr', 'FR', ''],
+                ['en', 'GB', 'Born in Lyon (GB).'],
+                ['en', 'US', 'Born in Lyon.'],
+            ],
+            biography: 'Born in Lyon.',
+            mark: 'en',
+        },
+        {
+            said: 'nothing when no English one came with it',
+            texts: [
+                ['de', 'DE', 'Geboren in Lyon.'],
+                ['en', 'US', ' '],
+            ],
+            biography: '',
+            mark: '',
+        },
+    ])(
+        'shows $said, in one request, and keeps no translation',
+        async ({ texts, biography, mark }) => {
+            const fetch = jest
+                .spyOn(globalThis, 'fetch')
+                .mockImplementation(async () =>
+                    Response.json({
+                        id: 10,
+                        name: 'Actor',
+                        biography: '',
+                        translations: {
+                            translations: texts.map(
+                                ([iso_639_1, iso_3166_1, text]) => ({
+                                    iso_639_1,
+                                    iso_3166_1,
+                                    data: { biography: text },
+                                })
+                            ),
+                        },
+                    })
+                );
+            const cache = new TmdbMemoryCache();
+            const client = new TmdbPersonClient(
+                french,
+                new TmdbApiClient(),
+                cache
+            );
+            const person = {
+                id: 10,
+                name: 'Actor',
+                biography,
+                aurora_biography_language: mark,
+            };
+            expect(await client.getPersonDetails(10)).toEqual(person);
+            const kept = await cache.get('person', 'person:10', 'fr-FR');
+            expect(JSON.parse(kept?.payload ?? '')).toEqual(person);
+            expect(await client.getPersonDetails(10)).toEqual(person);
+            expect(fetch).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('keeps the French one when the English one comes with it', async () => {
+        jest.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+            Response.json({
+                id: 10,
+                biography: 'Née à Lyon.',
+                translations: {
+                    translations: [
+                        { iso_639_1: 'en', data: { biography: 'Born.' } },
+                    ],
+                },
+            })
+        );
+        expect(
+            await new TmdbPersonClient(
+                french,
+                new TmdbApiClient(),
+                new TmdbMemoryCache()
+            ).getPersonDetails(10)
+        ).toEqual({ id: 10, biography: 'Née à Lyon.' });
     });
 
     // A reply without any biography field (the first test above) asks
@@ -120,7 +315,7 @@ describe('a biography TMDB has not in the app language (Hugo, TESTS.md, 20 Nov 2
             new TmdbMemoryCache()
         ).getPersonDetails(11);
         expect(requests(fetch)).toEqual([
-            ['fr-FR', 'combined_credits'],
+            ['fr-FR', 'combined_credits,translations'],
             ['en-US', 'combined_credits'],
         ]);
     });
@@ -200,6 +395,24 @@ describe('a biography TMDB has not in the app language (Hugo, TESTS.md, 20 Nov 2
         });
         expect((await client.getPersonDetails(10))?.biography).toBe('Born.');
         expect(fetch).toHaveBeenCalledTimes(3);
+    });
+});
+describe('pickCreators', () => {
+    it('keeps the first two with a person id and a name, each once', () => {
+        expect(
+            pickCreators([
+                { name: 'Sans Id' },
+                { name: 'A', tmdbPersonId: 1 },
+                { name: 'A encore', tmdbPersonId: 1 },
+                { name: ' ', tmdbPersonId: 5 },
+                { name: 'B', tmdbPersonId: 2 },
+                { name: 'C', tmdbPersonId: 3 },
+            ] as unknown as Parameters<typeof pickCreators>[0])
+        ).toEqual([
+            { id: 1, name: 'A' },
+            { id: 2, name: 'B' },
+        ]);
+        expect(pickCreators(undefined)).toEqual([]);
     });
 });
 it('TV can display all deduplicated acting/directing credits while Angular keeps its existing default limit', () => {

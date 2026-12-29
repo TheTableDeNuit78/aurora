@@ -25,7 +25,10 @@ import {
     type WaitedSearch,
     WaitedSearchesService,
 } from '@iptvnator/portal/shared/data-access';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import {
+    XTREAM_DATA_SOURCE,
+    XtreamHiddenTitlesService,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     DownloadsService,
     injectTranslationTick,
@@ -36,7 +39,9 @@ import {
     categoryLanguageShown,
     titleDisplay,
 } from '@iptvnator/shared/interfaces';
+import { onWallClock } from '@iptvnator/shared/epg';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+import { PosterTwins } from '@iptvnator/ui/components';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
@@ -143,6 +148,7 @@ export class SearchBeforeTypingComponent {
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly tonightGuides = inject(TonightOnFavoritesService);
+    private readonly twins = inject(PosterTwins);
     /** « Supprimer le préfixe du pays », which Direct's names follow. */
     private readonly settings = inject(SettingsStore);
     /** D798: a film's or a series' account, for its closing country. */
@@ -211,6 +217,8 @@ export class SearchBeforeTypingComponent {
                     item,
                     this.data.getPlaybackPositionForItem(item)
                 ),
+                // Asked as its card and the sheet the line opens ask it.
+                posterUrl: this.twins.cardAddresses(item.poster_url)[0] ?? null,
                 // R3-noms-reprendre (seen on 30 Nov 2026 at 01:14: « FR -
                 // Claws (2017) (US) · S1 E3 »): the name the Accueil's
                 // « Reprendre » card writes (`cardTitle`, `cardLanguage`) —
@@ -318,13 +326,20 @@ export class SearchBeforeTypingComponent {
         });
 
         // The favourite channels, as the Accueil's « En direct » reads them;
-        // each change reads their guides again (kept five minutes).
+        // each change reads their guides again (kept five minutes). What was
+        // last read of the evening is there meanwhile, from the first picture
+        // (5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3).
         void this.data.reloadGlobalFavorites();
         let reading = 0;
         effect(() => {
             const favourites = this.data.globalFavoriteLiveItems();
             const ticket = ++reading;
             untracked(() => {
+                if (this.tonightChannels().length === 0) {
+                    this.tonightChannels.set(
+                        this.tonightGuides.known(favourites)
+                    );
+                }
                 void this.tonightGuides.load(favourites).then((channels) => {
                     if (ticket === reading) {
                         this.tonightChannels.set(channels);
@@ -332,15 +347,19 @@ export class SearchBeforeTypingComponent {
                 });
             });
         });
-        const clock = setInterval(() => this.now.set(Date.now()), MINUTE_MS);
-        inject(DestroyRef).onDestroy(() => clearInterval(clock));
+        inject(DestroyRef).onDestroy(
+            onWallClock(MINUTE_MS, () => this.now.set(Date.now()))
+        );
 
         // Idea 15: the search opened, the account's waited searches run
         // again (the old app's « ouverture de la Recherche ») — on the PC,
         // where the catalog lives in its database.
         const source = inject(XTREAM_DATA_SOURCE, { optional: true });
         if (source && this.runtime.supportsXtreamSqliteDataSource) {
-            const run = waitedSearchRun(source);
+            const run = waitedSearchRun(
+                source,
+                inject(XtreamHiddenTitlesService)
+            );
             effect(() => {
                 const id = this.playlistContext.activePlaylist()?._id;
                 if (!id) return;

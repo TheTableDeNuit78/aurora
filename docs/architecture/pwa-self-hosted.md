@@ -58,6 +58,66 @@ e2e keep `web:build-hosted`, a separate build: their `dist/apps/web` is a
 development build. The hosted server reads the PWA shell at startup and reuses
 it for browser navigation requests.
 
+### The PC's film, continued on its phone
+
+Idea 174: a film or an episode that plays on the PC is offered at the top of
+its phone's Home (« Sur ton PC : le titre — Continuer ici »); a channel never
+is, it has no second to go on from.
+
+1. The PC's page says what it plays (`inline-player-pc-film.ts`, a title and an
+   http(s) picture, null once closed) to its main process
+   (`HOSTED_SERVER_PC_FILM`, `hosted-pc-film.ts`), which keeps it in memory and
+   gives it to the server when that one is ready.
+2. The phone reads it in `GET /v1/aurora/playing` (`pcFilm`; never sent to the
+   PC itself, `?except=pc`), through `PcPlayingFilmService`.
+3. « Continuer ici » posts `take-film` on `/v1/aurora/tv/requests`, the path
+   of what the phone asks its PC. The main process runs
+   `window.__auroraTakePcFilm()` in the page: its player closes as by its ✕,
+   its stop goes to the server (`tellStopsNow`: the phone's « Compte plein »
+   must know the place is free), then it answers a `PhoneAppFilm` — the
+   sheet's address in the app, the second it was at. The main process puts the
+   account's id the server knows in it (`withFilmAccount`).
+4. The phone writes that second (`keepFilmSecond`), then opens the sheet, which
+   plays by itself. Nothing plays on the PC any more: null, the card goes. The
+   PC not answering: « PC away », nothing changes.
+
+Both sides parse what they receive (`aurora-playing-film.ts`): the address must be a
+page of the app, the picture an http(s) one.
+
+### The phone's film, continued on its PC
+
+The same card on the PC's Home (« Sur ton téléphone »), the other way:
+
+1. The phone says its film with what it reads (`PUT /v1/aurora/playing`,
+   `film`, also when it plays a file without an address). The server keeps it
+   45 s, as the rest, and gives it to the PC alone (`phoneFilm`,
+   `?except=pc`): of two phones, the one that started last.
+2. `hosted-playing-relay.ts` sets it in the PC's page
+   (`window.__auroraPhoneFilm`, the `aurora-elsewhere-playing` event), where
+   `PhoneFilmService` hears it: the PC's Home asks for nothing.
+3. A server cannot call a phone's page: while its film plays, the phone keeps
+   one request open (`aurora-phone-film.ts`), on
+   `/v1/aurora/playing/take` (`aurora-phone-film-router.ts`):
+
+    | Request                | From                               | What it does                                                                   |
+    | ---------------------- | ---------------------------------- | ------------------------------------------------------------------------------ |
+    | `GET ?device=`         | the phone                          | stays open 10 s, answers `{ take }`, then is asked again                       |
+    | `POST { device }`      | the PC alone (the mirror's header) | wakes the phone's `GET`, waits for its film                                    |
+    | `PUT { device, film }` | the phone                          | its player closed and its stop said: the film, or null, is the `POST`'s answer |
+
+4. The PC waits 8 s for the phone to hear it, then 8 s for its film; past that,
+   504: « Ton téléphone ne répond pas », and the question is dropped. A phone
+   that wakes later closes nothing: the server refuses its late film (409), and
+   the page ignores a `take` heard more than 12 s after it asked.
+5. The PC then does as the phone does the other way: the second written, the
+   sheet opened, which plays by itself.
+
+A phone that locks cuts its open request. That failure says nothing about the
+server, so `source-api.ts` keeps the server's check through it: without that,
+the phone's page believed itself offline for 15 s at each wake. A failed request
+is asked again after 15 s; a server that stops lets go of every open one at
+once.
+
 ## Runtime Backend Configuration
 
 The PWA reads `window.__IPTVNATOR_CONFIG__.BACKEND_URL` through
@@ -90,8 +150,10 @@ Angular emits hashed font and media assets under `dist/apps/web/media/`.
 Icons are inline SVG from the icon registry, not a font.
 
 No build makes a service worker (see below). Electron still clears legacy
-`serviceworkers` and `cachestorage` storage from its default session before
-loading the packaged renderer, without clearing unrelated app storage.
+`serviceworkers` and `cachestorage` storage from its default session, without
+clearing unrelated app storage — once the packaged renderer has loaded, never
+before it: a `file://` page has no service worker, and waiting for the clearing
+only kept the window hidden longer at each start.
 
 `web:serve-static` serves `dist/apps/web` and builds with `web:build:pwa`, so it
 exercises the same output layout as the hosted PWA. If Nx daemon state returns stale
@@ -110,6 +172,14 @@ where a browser gives none, so it only ever ran on the PC's own `127.0.0.1`.
 The PC serves `index.html` with `Cache-Control: no-cache`
 (`hosted-web-app.ts`): each opening asks for the current page, and no notice
 says that a new version is ready. Without its PC, the web app does not open.
+
+The page's other files leave through `hosted-web-files.ts`: scripts, styles and
+JSON gzip (compressed once, then kept in memory), each with an ETag made of its
+content. Never go back to `express.static` there: its ETag is the file's date,
+and Electron gives every file of its archive the time Aurora started, so each
+start made the phone download the whole page again. Only `chunk-*.js` and
+`media/` are kept without asking (`immutable`). `main-*.js` is not: Angular
+names it before its chunk optimizer writes what is in it.
 
 A worker an older version left in a browser asks for `ngsw.json` when the app
 opens: the server's 404 makes it empty its caches and unregister itself
@@ -152,7 +222,7 @@ the source-specific routes below; the older whole-document/user-state routes
 remain compatible but do not enable viewing-activity synchronization:
 
 - `GET /v1/instance` (always public): `{ service, apiVersion, instanceId,
-  storage: 'server' | 'none', auth: 'none' | 'token' }`
+storage: 'server' | 'none', auth: 'none' | 'token' }`
 - `GET /v1/instance/status`: playlist count, database size and path
 - `GET /v1/playlists[?view=meta]`, `GET|PUT|DELETE /v1/playlists/:id`,
   `DELETE /v1/playlists`: whole playlist documents; `GET` sends an `ETag`
@@ -519,7 +589,6 @@ Viewing activity is local by default; the separate
 progress and watched marks. The existing user-state API remains compatible
 for explicit consumers. Do not re-enable automatic activity uploads by adding
 `provideServerStorage()` alongside source sync.
-
 
 `main.ts` probes `GET /v1/instance` before bootstrapping, and only when the
 deployment wrote a runtime `BACKEND_URL` into `window.__IPTVNATOR_CONFIG__`
@@ -1209,7 +1278,6 @@ Web development and PWA use `baseHref="/"`; packaged Electron frontend uses
 is the Electron frontend build, `pwa` is the web build, and `development` uses
 the index base. Do not ship the Electron frontend build as a PWA deployment.
 
-
 ## Favorites synchronization
 
 Settings → Server provides an independent, disabled-by-default favorites consent.
@@ -1390,7 +1458,6 @@ a later polling result; either conflict choice starts from that newest copy.
 Xtream backup projection overlays shared identity and conflict metadata on
 existing typed archive entries too, preserving local order and timestamps.
 The same identity-compatibility helper guards both visible projection and export.
-
 
 ## Recently Viewed synchronization
 

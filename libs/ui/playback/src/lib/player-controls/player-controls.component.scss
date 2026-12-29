@@ -29,6 +29,8 @@
     // the white separators read 15.4:1 on it and 3.2:1 on the violet fill,
     // which reads 4.8:1 on it.
     --pc-timeline-track: #24242e;
+    // Idea 131: what is on the disk already, between the track and the fill.
+    --pc-timeline-arrived: #5a5a6e;
     --pc-timeline-separator: #ffffff;
     --pc-hover: rgba(255, 255, 255, 0.15);
     // The old menus' glass, dense enough for small secondary text at 4.5:1
@@ -71,7 +73,7 @@
     font-variant-numeric: tabular-nums;
     pointer-events: none;
     z-index: 3;
-    animation: player-controls-feedback 700ms ease-out forwards;
+    animation: player-controls-feedback 700ms ease-out -16ms forwards;
 }
 
 .player-controls__feedback mat-icon {
@@ -79,6 +81,18 @@
     width: 22px;
     height: 22px;
     color: #ffffff;
+}
+
+// Idea 180: the time a sliding finger aims at, in large, and how far it is
+// beside it. In no query: whatever the screen, only a finger slides. Darker
+// than the other feedbacks: upright, the white round of Play may be under it.
+.player-controls__feedback--aim {
+    background: rgba(0, 0, 0, 0.8);
+    font-size: 2rem;
+
+    small {
+        font-size: 1rem;
+    }
 }
 
 @keyframes player-controls-feedback {
@@ -94,7 +108,6 @@
     }
     100% {
         opacity: 0;
-        transform: translate(-50%, -50%) scale(1);
     }
 }
 
@@ -149,7 +162,7 @@
     );
     // Fades with the controls, but does not slide: a moving scrim edge is
     // visible against video in a way a moving control is not.
-    transition: opacity 200ms ease-out;
+    transition: opacity 200ms ease-out -16ms;
 }
 
 .player-controls__top-scrim--visible {
@@ -191,13 +204,13 @@
         rgba(var(--pc-scrim-ink), 0) 100%
     );
     transition:
-        opacity 200ms ease-out,
+        opacity 200ms ease-out -16ms,
         height 0s linear 200ms;
 }
 
 .player-controls__bottom-scrim--visible {
     opacity: 1;
-    transition: opacity 200ms ease-out;
+    transition: opacity 200ms ease-out -16ms;
 }
 
 .player-controls__title {
@@ -216,7 +229,7 @@
     pointer-events: none;
     transform: translateY(-8px);
     transition:
-        opacity 200ms ease-out,
+        opacity 200ms ease-out -16ms,
         transform 220ms ease-out;
 }
 
@@ -271,7 +284,7 @@
     pointer-events: none;
     transform: translateY(-8px);
     transition:
-        opacity 200ms ease-out,
+        opacity 200ms ease-out -16ms,
         transform 220ms ease-out;
 }
 
@@ -296,7 +309,7 @@
     pointer-events: none;
     transform: translateY(8px);
     transition:
-        opacity 200ms ease-out,
+        opacity 200ms ease-out -16ms,
         transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 

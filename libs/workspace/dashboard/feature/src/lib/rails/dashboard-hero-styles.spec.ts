@@ -234,4 +234,16 @@ describe('DashboardHeroComponent title and thumbnails', () => {
         );
         expect(rule('.hero__dot')).toContain('width: var(--vignette);');
     });
+
+    // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: hidden, the pause keeps its box;
+    // the rail is full under reduced motion alone, never while one title
+    // waits for the others.
+    it('keeps the place of the pause before it can be used', () => {
+        expect(rule('.hero__pause')).toMatch(
+            /&--waiting \{\s*visibility: hidden;\s*\}/
+        );
+        expect(rule('.hero__trait')).toMatch(
+            /\.hero__controls--still \.hero__dot--active & \{\s*background: var\(--hero-pink\);/
+        );
+    });
 });

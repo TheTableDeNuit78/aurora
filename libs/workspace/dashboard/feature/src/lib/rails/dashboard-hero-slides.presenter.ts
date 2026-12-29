@@ -37,13 +37,17 @@ import {
     type DashboardHeroSource,
     type DashboardHeroSourceInput,
 } from './dashboard-hero-slides.utils';
-import { dashboardHeroFirstPlaces } from './dashboard-hero-places';
+import {
+    dashboardHeroFirstPlaces,
+    dashboardHeroThumbnailRow,
+} from './dashboard-hero-places';
 import { dashboardHeroSkeleton } from './dashboard-hero-skeleton';
 import {
     DASHBOARD_HERO_DECODE_FIRST,
     DASHBOARD_HERO_IMAGE_DECODER,
     DASHBOARD_HERO_SCREEN_PIXELS,
 } from './dashboard-hero-image-decoder';
+import { DashboardHeroImages } from './dashboard-hero-images';
 import {
     dashboardHeroActionsFor,
     dashboardHeroDownloadFor,
@@ -94,15 +98,9 @@ export class DashboardHeroSlidesPresenter {
     private readonly data = inject(DashboardDataService);
     /**
      * D798: a title's account, for its closing country — the keys the home
-     * page's cards read, so Films' showcase reads nothing more. On the home
-     * page, read once its own rows are in, as its cards do
-     * (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1); Films' and Series' showcase
-     * (`ownSources`) never waits for the home page's rows.
+     * page's cards read, so Films' showcase reads nothing more.
      */
-    private readonly titleCountries = injectDashboardTitleCountries(
-        this.data,
-        () => !!this.ownSources || this.data.dashboardReady()
-    );
+    private readonly titleCountries = injectDashboardTitleCountries(this.data);
     private readonly heroDraw = inject(DashboardHeroDraw);
     private readonly heroTmdb = inject(DashboardHeroTmdbService);
     private readonly translate = inject(TranslateService);
@@ -110,7 +108,9 @@ export class DashboardHeroSlidesPresenter {
         this.translate.instant(key, params);
     private readonly languageTick = injectTranslationTick();
 
-    private readonly decodeImage = inject(DASHBOARD_HERO_IMAGE_DECODER);
+    private readonly images = new DashboardHeroImages(
+        inject(DASHBOARD_HERO_IMAGE_DECODER)
+    );
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     /** Films and Series: every wide image decoded apart before it shows (#11). */
     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
@@ -119,14 +119,11 @@ export class DashboardHeroSlidesPresenter {
         optional: true,
     });
     private readonly shownTitles = inject(DashboardHeroShownTitles);
-    private readonly failedImages = signal<Record<string, true>>({});
-    /** Patched-in images, loaded and decoded: a slide may switch to them. */
-    private readonly readyImages = signal<Record<string, true>>({});
-    /** Decodes on their way: each image decodes once, however often asked. */
-    private readonly decodingImages = new Set<string>();
+    private readonly failedImages = this.images.failed;
+    private readonly readyImages = this.images.ready;
     private readonly tmdbExtras = signal<
         ReadonlyMap<string, DashboardHeroTmdbExtras | null>
-    >(new Map());
+    >(new Map(this.heroTmdb.answers));
     private readonly requestedTmdbKeys = new Set<string>();
 
     /**
@@ -250,6 +247,11 @@ export class DashboardHeroSlidesPresenter {
         return this.shownSources().map((source) => this.toSlide(source));
     });
 
+    /** The thumbnails' places: a title still off screen keeps its own. */
+    readonly thumbnails = computed(() =>
+        dashboardHeroThumbnailRow(this.sources(), this.shownSources())
+    );
+
     /**
      * C261: each slide's second wide image, at the size of its first, by
      * slide id — in Films' and Series' showcase only; the home page has none.
@@ -320,15 +322,15 @@ export class DashboardHeroSlidesPresenter {
                         ).find((url) => !failed[url])
                     )
                     .filter((url): url is string => !!url);
-                untracked(() => urls.forEach((url) => this.prepareImage(url)));
+                untracked(() =>
+                    urls.forEach((url) => this.images.prepare(url))
+                );
             });
         }
     }
 
     markImageFailed(url: string): void {
-        this.failedImages.update((state) =>
-            state[url] ? state : { ...state, [url]: true }
-        );
+        this.images.markFailed(url);
     }
 
     private loadTmdbExtras(item: PortalActivityItem, key: string): void {
@@ -336,13 +338,22 @@ export class DashboardHeroSlidesPresenter {
             return;
         }
         this.requestedTmdbKeys.add(key);
+        const known = this.tmdbExtras().get(key);
+        if (known !== undefined) {
+            this.prepareTextless(known);
+            return;
+        }
         void this.heroTmdb.getExtras(item).then((extras) => {
             this.tmdbExtras.update((state) => new Map(state).set(key, extras));
-            const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-            if (textless) {
-                this.prepareImage(textless);
-            }
+            this.prepareTextless(extras);
         });
+    }
+
+    private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
+        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
+        if (textless) {
+            this.images.prepare(textless);
+        }
     }
 
     /** A backdrop address at the size the screen needs to keep it sharp. */
@@ -438,24 +449,6 @@ export class DashboardHeroSlidesPresenter {
             this.sharpBackdrop(item.backdrop_url),
             this.sharpBackdrop(extras?.backdropUrl),
         ].filter((url): url is string => !!url);
-    }
-
-    private prepareImage(url: string): void {
-        if (
-            this.readyImages()[url] ||
-            this.failedImages()[url] ||
-            this.decodingImages.has(url)
-        ) {
-            return;
-        }
-        this.decodingImages.add(url);
-        this.decodeImage(url).then(
-            () =>
-                this.readyImages.update((state) =>
-                    state[url] ? state : { ...state, [url]: true }
-                ),
-            () => this.markImageFailed(url)
-        );
     }
 
     private toSlide(source: DashboardHeroSource): DashboardHeroSlide {

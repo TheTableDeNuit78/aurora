@@ -62,3 +62,33 @@ export async function getContentByXtreamId(
     }
     return (await query.limit(1))[0] ?? null;
 }
+
+/**
+ * Several titles of one kind in one request, in the order asked, each the row
+ * `getContentByXtreamId` gives, null for one that is gone. The same query,
+ * prepared once: never an `IN`, which could pick another of two duplicates.
+ */
+export async function getContentByXtreamIds(
+    db: AppDatabase,
+    xtreamIds: readonly number[],
+    playlistId: string,
+    contentType: 'live' | 'movie' | 'series'
+) {
+    const one = db
+        .select(selectContentRowFields())
+        .from(schema.content)
+        .innerJoin(
+            schema.categories,
+            eq(schema.content.categoryId, schema.categories.id)
+        )
+        .where(
+            and(
+                eq(schema.content.xtreamId, sql.placeholder('xtreamId')),
+                eq(schema.categories.playlistId, playlistId),
+                eq(schema.content.type, contentType)
+            )
+        )
+        .limit(1)
+        .prepare();
+    return xtreamIds.map((xtreamId) => one.get({ xtreamId }) ?? null);
+}

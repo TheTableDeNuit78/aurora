@@ -1,5 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { SourceHealthService } from '@iptvnator/portal/shared/data-access';
+import {
+    sourceHealthFingerprint,
+    SourceHealthHistoryService,
+    SourceHealthService,
+} from '@iptvnator/portal/shared/data-access';
 import {
     XtreamApiService,
     XtreamServerMirrorsService,
@@ -58,6 +62,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
     let service: AccountFactsService;
 
     beforeEach(() => {
+        localStorage.clear();
         getAccountInfo = jest.fn();
         check = jest.fn();
         TestBed.configureTestingModule({
@@ -193,7 +198,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
         });
     });
 
-    it('reads an account again only after 30 s, at once when asked fresh, never twice at the same time', async () => {
+    it('reads an account again only after 30 s, its last answer kept meanwhile, at once when asked fresh, never twice at the same time', async () => {
         let release: (value: unknown) => void = () => undefined;
         getAccountInfo.mockReturnValueOnce(
             new Promise((resolve) => (release = resolve))
@@ -210,7 +215,11 @@ describe('AccountFactsService (T19 Comptes)', () => {
             nowMs: NOW + ACCOUNT_FACTS_TTL_MS - 1,
         });
         expect(getAccountInfo).toHaveBeenCalledTimes(1);
-        await service.read([account], { nowMs: NOW + ACCOUNT_FACTS_TTL_MS });
+        const again = service.read([account], {
+            nowMs: NOW + ACCOUNT_FACTS_TTL_MS,
+        });
+        expect(service.factsOf(account).reach).toBe('ok');
+        await again;
         expect(getAccountInfo).toHaveBeenCalledTimes(2);
         await service.read([account], { fresh: true });
         expect(getAccountInfo).toHaveBeenCalledTimes(3);
@@ -223,6 +232,41 @@ describe('AccountFactsService (T19 Comptes)', () => {
         expect(service.factsOf(edited)).toBe(CHECKING_FACTS);
         await service.read([edited], { nowMs: NOW });
         expect(getAccountInfo).toHaveBeenCalledTimes(2);
+    });
+
+    // 5-COMPTES-DATE-DE-FIN-TOUT-DE-SUITE-F7: after a restart, « … » stood for
+    // the date until the provider answered.
+    it('gives the day read last time until the provider answers, never another connection’s', async () => {
+        const account = xtream('salon');
+        TestBed.inject(SourceHealthHistoryService).record(
+            ['salon'],
+            {
+                state: 'active',
+                reason: 'available',
+                confirmedInactive: false,
+                expiresAtSeconds: FEB_1,
+                checkedAt: NOW,
+            },
+            sourceHealthFingerprint(account)
+        );
+        const waiting = { ...CHECKING_FACTS, expiresAtSeconds: FEB_1 };
+        expect(service.factsOf(account)).toEqual(waiting);
+        expect(service.factsOf({ ...account, password: 'new' })).toBe(
+            CHECKING_FACTS
+        );
+        expect(service.readAt(account)).toBeNull();
+
+        // The provider has the last word, even without a date.
+        getAccountInfo.mockResolvedValue(
+            answer({ status: 'Active', exp_date: null })
+        );
+        const read = service.read([account], { nowMs: NOW });
+        expect(service.factsOf(account)).toEqual(waiting);
+        await read;
+        expect(service.factsOf(account)).toMatchObject({
+            reach: 'ok',
+            expiresAtSeconds: null,
+        });
     });
 
     it('reads a Stalker account through the health check, without connections or time', async () => {

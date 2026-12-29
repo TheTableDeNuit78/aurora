@@ -1,6 +1,11 @@
 import { loadTmdbMatcher } from './tmdb-matcher-loader';
 import { TmdbApiClient } from './tmdb-api-client';
-import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+import { TmdbAskedAhead } from './tmdb-asked-ahead';
+import {
+    keepTmdbRow,
+    TmdbClientCache,
+    TmdbClientRuntime,
+} from './tmdb-client-contracts';
 import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
 import {
     fillSeasonFromFallback,
@@ -18,7 +23,11 @@ function aheadKey(tmdbId: number, seasonNumber: number, language: string) {
 /** Lazy, language-scoped season metadata; failures never discard provider episodes. */
 export class TmdbSeasonClient {
     /** The seasons asked ahead, each taken once by `getSeason`. */
-    private readonly ahead = new Map<
+    private readonly ahead = new TmdbAskedAhead<TmdbSeasonDetails>(
+        SEASONS_AHEAD_KEPT
+    );
+    /** The seasons being read or asked now, shared by whoever asks. */
+    private readonly going = new Map<
         string,
         Promise<TmdbSeasonDetails | null>
     >();
@@ -39,17 +48,9 @@ export class TmdbSeasonClient {
     askAhead(tmdbId: number, seasonNumber: number): void {
         if (!this.runtime.isEnabled()) return;
         const language = this.runtime.language();
-        const key = aheadKey(tmdbId, seasonNumber, language);
-        if (this.ahead.has(key)) return;
-        const asked = this.fetchSeason(tmdbId, seasonNumber, language);
-        this.ahead.set(key, asked);
-        void asked.then((season) => {
-            if (!season && this.ahead.get(key) === asked)
-                this.ahead.delete(key);
-        });
-        if (this.ahead.size <= SEASONS_AHEAD_KEPT) return;
-        const oldest = this.ahead.keys().next().value;
-        if (oldest !== undefined) this.ahead.delete(oldest);
+        this.ahead.ask(aheadKey(tmdbId, seasonNumber, language), () =>
+            this.fetchSeason(tmdbId, seasonNumber, language)
+        );
     }
 
     async getSeason(
@@ -58,8 +59,7 @@ export class TmdbSeasonClient {
     ): Promise<TmdbSeasonDetails | null> {
         if (!this.runtime.isEnabled()) return null;
         const key = aheadKey(tmdbId, seasonNumber, this.runtime.language());
-        const ahead = this.ahead.get(key);
-        this.ahead.delete(key);
+        const ahead = this.ahead.take(key);
         const season = await (ahead ??
             this.fetchSeason(tmdbId, seasonNumber, this.runtime.language()));
         if (!season || !seasonNeedsTextFallback(season)) return season;
@@ -91,7 +91,26 @@ export class TmdbSeasonClient {
         }
     }
 
-    private async fetchSeason(
+    /**
+     * 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: a season chosen while its
+     * hover still asks for it takes that answer, never a second request.
+     */
+    private fetchSeason(
+        tmdbId: number,
+        seasonNumber: number,
+        language: string
+    ): Promise<TmdbSeasonDetails | null> {
+        const key = aheadKey(tmdbId, seasonNumber, language);
+        const going = this.going.get(key);
+        if (going) return going;
+        const asked = this.readSeason(tmdbId, seasonNumber, language).finally(
+            () => this.going.delete(key)
+        );
+        this.going.set(key, asked);
+        return asked;
+    }
+
+    private async readSeason(
         tmdbId: number,
         seasonNumber: number,
         language: string
@@ -115,7 +134,7 @@ export class TmdbSeasonClient {
                 language,
                 this.runtime.apiKey()
             );
-            await this.cache.set({
+            keepTmdbRow(this.cache, {
                 mediaType: 'tv',
                 lookupKey,
                 language,

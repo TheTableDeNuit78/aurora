@@ -18,6 +18,7 @@ import { CollectionMode } from '@iptvnator/portal/shared/data-access';
 import {
     buildOpenLiveCollectionItemState,
     CollectionContentType,
+    CollectionScope,
     CollectionViewState,
     OpenLiveCollectionItemState,
     UnifiedCollectionItem,
@@ -30,6 +31,7 @@ import {
     FavoritesEmptyGesture,
     FavoritesEmptyPill,
 } from './unified-collection-favorites-empty';
+import { createTitleListsScreen } from './unified-collection-title-lists';
 import { createHistoryActions, HISTORY_PILLS } from './unified-history-actions';
 
 /**
@@ -59,6 +61,10 @@ export function createFavoritesScreenState(options: {
     catalogSizes: Signal<FavoritesCatalogSizes | null>;
     /** IPTVnator's rule: a scope exists only inside a playlist. */
     hasScope: Signal<boolean>;
+    /** The scope the page loads with. */
+    scope: Signal<CollectionScope>;
+    /** Whether the rows are still being read. */
+    isLoading: Signal<boolean>;
     /** The rows on screen, every kind: the pills count them. */
     items: Signal<readonly UnifiedCollectionItem[]>;
     /** IPTVnator's tab: « Chaînes », « Films », « Séries » choose it. */
@@ -116,7 +122,21 @@ export function createFavoritesScreenState(options: {
         for (const item of options.items()) byKind[item.contentType] += 1;
         return byKind;
     });
+    /** Idea 122: his own lists, beside the favourites. */
+    const titleLists = createTitleListsScreen({
+        isFavorites,
+        portalType: options.portalType,
+        playlistId: options.playlistId,
+        scope: options.scope,
+        accounts,
+        items: options.items,
+        isLoading: options.isLoading,
+        onChannels: computed(() => pill() === 'live'),
+        searchTerm: options.searchTerm,
+        left: options.viewState?.list,
+    });
     const choose = (pill: FavoritesEmptyPill): void => {
+        titleLists.open(null);
         showAll.set(pill === 'all');
         if (pill !== 'all') options.selectedContentType.set(pill);
     };
@@ -127,8 +147,17 @@ export function createFavoritesScreenState(options: {
         isAurora,
         /** Nothing to show and no search: the old app's empty screen. */
         isEmpty: computed(
-            () => isFavorites() && !options.hasItems() && !options.searchTerm()
+            () =>
+                isFavorites() &&
+                !options.hasItems() &&
+                !options.searchTerm() &&
+                !titleLists.opened()
         ),
+        /** Idea 122: his own lists; one opened takes the favourites' place. */
+        titleLists,
+        /** A pill lit: none while a list of his is open, each leaves it. */
+        isPillOn: (key: FavoritesEmptyPill): boolean =>
+            pill() === key && !titleLists.opened(),
         scopeSwitch,
         /**
          * In Favourites and the history, drawn once the accounts are read and
@@ -189,6 +218,7 @@ export function createFavoritesScreenState(options: {
         showSortButton: computed(
             () =>
                 isFavorites() &&
+                !titleLists.opened() &&
                 (showAll() || options.selectedContentType() === 'live') &&
                 options.hasLive()
         ),
@@ -196,6 +226,7 @@ export function createFavoritesScreenState(options: {
         liveTabShown: computed(
             () =>
                 !showingAll() &&
+                !titleLists.opened() &&
                 options.selectedContentType() === 'live' &&
                 options.hasLive()
         ),

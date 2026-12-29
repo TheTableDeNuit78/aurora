@@ -185,7 +185,10 @@ import hls.js, mpegts.js, Shaka or Electron IPC types.
 - `addExternalSubtitleFile` / `setSubtitleDelay` / `setSubtitleStyle`
 - `setQualityLevel` (`AUTO_QUALITY_LEVEL_ID` = `-1` re-enables auto)
 - `setPlaybackSpeed`
-- `setAspectRatio`
+- `setAspectRatio` (one of `aspectPresets`; the enlarged one may carry the cut
+  measured in the film, `zoom:<height %>:<width %>`)
+- `measurePictureBars` (optional; the one command that answers: the black bars
+  drawn inside the picture, for the enlarged format)
 - `togglePictureInPicture`
 
 Episode navigation is deliberately exposed as component outputs
@@ -240,6 +243,9 @@ It owns only transient presentation behavior:
 - `ControlsTimelineLabel` — where the timeline label points: the time under
   a hovering pointer, else the slider value while the keyboard or a drag
   moves it, plus the pure `clampTimelineLabelLeft` placement;
+- `ControlsTimelinePicture` — the film at that moment, above the label's time
+  (idea 36): `LocalFilmFrames` for a film on this PC's disk,
+  `SeenFilmPictures` for one that streams;
 - `app-player-timeline` — presentation of the timeline row (current time,
   segment track, knob, label, remaining time / LIVE); scrub
   `input`/`change` events go back to the controls component,
@@ -250,6 +256,16 @@ It owns only transient presentation behavior:
   group-availability rule);
 - `app-player-settings-panel` — the panel / bottom sheet presentation,
   whose radio groups use `settings-radio-group.directive.ts`;
+- `ControlsHelpSubtitles` — the subtitles that come by themselves while the
+  sound is cut and after a jump back of 30 s or less, never remembered as
+  chosen for the title;
+- `app-player-context-menu` — the right-click menu of the picture (idea 34):
+  the panel's choices (`controls-context-menu.ts`, a pure list run through
+  the same `ControlsMenuSelection`), next episode and fullscreen, at the
+  pointer. It opens in the overlay container, outside the player, so
+  `ControlsMenuState.closeAll()` leaves it alone; Material's veil takes the
+  click that closes it, which therefore never pauses. Never on a phone.
+  Subtitles that are pictures say so there too, as in the panel (idea 17);
 - `ControlsUpNext` and `app-player-up-next-card` — the "Up next" card's
   gate and presentation; and
 - `controls-view-model.ts` — derived display state.
@@ -299,6 +315,17 @@ It is an image: only a `background` can read it, never a `color-mix()`.
   touch, which never hovers, gets it — show the same label at the slider
   value instead, without the marker (`ControlsTimelineLabel`; a hovering
   pointer wins). A non-seekable timeline never labels.
+  Under the pointer or a drag, the label also shows the film at that moment
+  (192 × 108 at most, at the film's shape), on the PC only and never live.
+  A film on the disk shows any moment: a second muted `<video>`, never on the
+  page, reads the same local address, goes to the hovered second and closes
+  ten seconds after the pointer left. It reads the file itself even while the
+  player reads the relay that converts its sound. While it still downloads,
+  only the part already there. A film that streams shows what was already
+  seen: one small picture every ten seconds, taken from the playing video, 240
+  at most (then half go and the step doubles), in memory until five minutes
+  after the player closes. The provider is asked nothing, and a moment not seen
+  keeps its time alone.
 - **Control row**: `minmax(0,1fr) auto minmax(0,1fr)`. Left: the volume
   button, with the slider **inline** (72px) in the wide mode and behind
   the hover/tap popover in the compact mode — inline, the button is a
@@ -412,14 +439,14 @@ hover, `touch-phone.ts`, in portrait as in landscape) the card is a one-line "Ne
 without still or title, in the same corner; it never collapses. In the fiches'
 player it stands above the phone's taller dock and the time its bar shows above
 a finger, as « Tu reprends à … » does (`_phone-above-dock.scss`). The countdown shows
-whole seconds. It appears only when series autoplay is enabled and the next episode is in the current season.
+whole seconds. It appears only when series autoplay is enabled and `seriesNavigation.canNext` is true, from a season to the next included.
 A still that fails to load falls back to the label tile. A click emits
 `nextEpisodeRequested` directly — not through the
-transport's `canNextEpisode` guard, which is season-local — so the card
-also works at a season's last episode. `PortalInlinePlayerComponent`
+transport's `canNextEpisode` guard, which nothing passes after the extras
+(season 0) — so the card also works there. `PortalInlinePlayerComponent`
 routes such a request through the Up Next rail selection
 (`upNextEpisodeSelected`) whenever `seriesNavigation.canNext` is false, which
-plays the next season's first episode; either path keeps fullscreen exactly
+plays the rail's next entry; either path keeps fullscreen exactly
 like the transport button.
 The card is a glass surface that stays visible when the controls auto-hide
 (`showControls` is the host's input, not the idle state); the compact dock
@@ -471,7 +498,8 @@ the panel the moment the last group disappears.
   and fullscreen stays.
 - **Compact dock, and wide docks below 960px**: no chips; `tune` carries one
   **state dot** (5px, violet on a dark ring) when subtitles are on or the
-  audio track, speed, aspect or quality differ from their default, and the panel
+  audio track, speed, aspect or quality differ from their default (the aspect's:
+  the one the settings give films, series or channels), and the panel
   opens as a **bottom sheet** (`--sheet` modifier: grip, two-column rows,
   24px segmented items) that replaces the dock while open. Picture-in-
   picture stays in the compact dock — the mock shows only `tune` +
@@ -1013,6 +1041,9 @@ block in the stylesheet sizes the compact dock (14px gutters, 32px buttons,
 (`COMPACT_LAYOUT_MAX_WIDTH`, a `ResizeObserver` on the host) drives the
 template branches CSS cannot express — the inline volume slider versus
 its popover. Without `ResizeObserver` (unit tests) the mode stays `wide`.
+The controls are built out of the page (their host sits in an `@if`), where
+no width exists: `ControlsLayout.measure()` reads it again at the first
+render, before the first image, so a small player never shows the wide dock.
 
 A second threshold, `ROOMY_LAYOUT_MIN_WIDTH` (960px, `ControlsLayout.roomy`),
 gates the wide dock's extras: the subtitle/speed chips and the settings
@@ -1272,6 +1303,15 @@ Contract surface:
 - commands `addExternalSubtitleFile()` (fire-and-forget; the adapter owns its
   environment's picker), `setSubtitleDelay(seconds)`, and
   `setSubtitleStyle(style)`.
+
+Idea 17: a relayed film's Blu-ray (PGS) and DVD (VobSub) subtitles are
+pictures (`PlayerTrack.picture`). The relay copies them out of the film's own
+ffmpeg run as NUT, decodes a picture only when the page asks for it
+(`<relay>/subtitle/<id>.png`, `audio-relay-picture-shelf.ts`), and the page
+shows it over the film (`SubtitlePictureLayer`, `app-subtitle-picture`) while
+its empty cue is active on an ordinary `TextTrack`: the menu, the title's
+memory and the delay hold that track like any other. The menu adds « as
+pictures » to its name and hides the size and the colour while it shows.
 
 The subtitles group stays reachable with an empty track list whenever
 `externalSubtitles` is set — loading a file is what creates the first track.

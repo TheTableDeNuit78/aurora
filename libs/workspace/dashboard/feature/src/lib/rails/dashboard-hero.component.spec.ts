@@ -8,6 +8,7 @@ import {
 } from '@iptvnator/workspace/shell/util';
 import { DashboardHeroComponent } from './dashboard-hero.component';
 import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
+import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
 import {
     DASHBOARD_HERO_CLOCK,
     HERO_CLOCK_CHECK_MS,
@@ -101,6 +102,7 @@ describe('DashboardHeroComponent', () => {
                             markImageFailed,
                             toggleFavorite,
                             secondImages: signal(new Map<string, string>()),
+                            thumbnails: signal(HERO_THUMBNAILS_ALL_SHOWN),
                         },
                     },
                 ],

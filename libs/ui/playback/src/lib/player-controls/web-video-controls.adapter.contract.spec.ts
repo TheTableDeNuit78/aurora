@@ -140,6 +140,17 @@ describe('WebVideoControlsAdapter contract', () => {
         expect(adapter.state().status).toBe('paused');
     });
 
+    // 3R-FILM-COUPE-EN-PAUSE-SANS-PANNEAU-F1: « Lecture » stays usable.
+    it.each([
+        ['cut while paused', 2, true, 'paused'],
+        ['cut while it plays', 2, false, 'error'],
+        ['unreadable, paused', 4, true, 'error'],
+    ])('maps a film %s', (_, code, paused, status) => {
+        adapter.attach(createVideo({ error: { code } as MediaError, paused }));
+
+        expect(adapter.state().status).toBe(status);
+    });
+
     it('maps actively playing media with insufficient data to loading', () => {
         adapter.attach(
             createVideo({

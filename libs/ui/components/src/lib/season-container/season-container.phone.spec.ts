@@ -148,6 +148,14 @@ describe('SeasonContainerComponent — on a phone held upright', () => {
         );
         expect(more).toContain('color: #b3a1ff;');
         expect(more).toContain('text-transform: none;');
+        // Drawn 25 × 28, 48 px under the finger (the mobile app, 3.31).
+        expect(more).toContain('position: relative;');
+        const zone = declarations(
+            phone,
+            '.season-description ::ng-deep button.expandable-text__toggle::after'
+        );
+        expect(zone).toContain('width: max(100%, 48px);');
+        expect(zone).toContain('height: max(100%, 48px);');
         expect(
             declarations(
                 phone,

@@ -80,6 +80,35 @@ describe('SourceHealthHistoryService', () => {
         );
     });
 
+    // Comptes shows it at once after a restart (5-COMPTES-DATE-DE-FIN-TOUT-DE-SUITE-F7).
+    it('keeps the day a serving account ends across a restart, and drops it once the account fails', () => {
+        const served = {
+            state: 'active' as const,
+            reason: 'available' as const,
+            confirmedInactive: false,
+            expiresAtSeconds: 1_800_000_000,
+            checkedAt: 100,
+        };
+        create().record(['a'], served, 'aaaa1111');
+        TestBed.resetTestingModule();
+
+        const restarted = create();
+        expect(restarted.entries().get('a')).toEqual({
+            state: 'ok',
+            checkedAt: 100,
+            connection: 'aaaa1111',
+            expiresAtSeconds: 1_800_000_000,
+        });
+        restarted.record(
+            ['a'],
+            { ...served, state: 'inactive', reason: 'disabled' },
+            'aaaa1111'
+        );
+        expect(restarted.entries().get('a')).not.toHaveProperty(
+            'expiresAtSeconds'
+        );
+    });
+
     it('ignores inconclusive checks', () => {
         const history = create();
         history.record(['a'], {

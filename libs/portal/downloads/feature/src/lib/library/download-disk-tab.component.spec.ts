@@ -1,9 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import {
+    type Event as RouterEvent,
+    NavigationStart,
+    Router,
+} from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { DownloadItem } from '@iptvnator/services';
+import type { Subject } from 'rxjs';
 import type {
     DownloadLibraryEntity,
     DownloadSeriesCardViewModel,
@@ -340,6 +347,48 @@ describe('DownloadDiskTabComponent', () => {
         expect(localStorage.getItem(LIBRARY_VIEW_STORAGE_KEY)).toBe('posters');
     });
 
+    it('opens on a Back as it was left, its box named for its place, and on « Tout » at a new visit (DEFAUT-FAVORIS-HISTORIQUE-TELECHARGEMENTS-PLACE)', async () => {
+        const visit = async () => {
+            fixture.destroy();
+            fixture = TestBed.createComponent(DownloadDiskTabComponent);
+            fixture.componentRef.setInput('entities', ENTITIES);
+            await fixture.whenStable();
+        };
+        const says = () => [
+            (byTestId('downloads-disk-filter') as HTMLInputElement).value,
+            ...['kind-movies', 'view-list'].map((pill) =>
+                byTestId(`downloads-disk-${pill}`)?.getAttribute('aria-pressed')
+            ),
+        ];
+        window.history.replaceState({ navigationId: 7 }, document.title);
+        expect(
+            fixture.nativeElement.querySelector(
+                '.downloads-disk__content[data-workspace-scroll-key="downloads-disk"]'
+            )
+        ).not.toBeNull();
+
+        byTestId('downloads-disk-kind-movies')?.click();
+        byTestId('downloads-disk-view-list')?.click();
+        const field = byTestId('downloads-disk-filter') as HTMLInputElement;
+        field.value = 'maree';
+        field.dispatchEvent(new Event('input'));
+        await fixture.whenStable();
+        (TestBed.inject(Router).events as Subject<RouterEvent>).next(
+            new NavigationStart(8, '/workspace/downloads/10')
+        );
+        // « Affiches » chosen since, elsewhere: the list was left as a list.
+        localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, 'posters');
+
+        await visit();
+        expect(window.history.state).toMatchObject({ navigationId: 7 });
+        expect(says()).toEqual(['maree', 'true', 'true']);
+
+        window.history.replaceState({ navigationId: 9 }, document.title);
+        await visit();
+        expect(says()).toEqual(['', 'false', 'false']);
+        window.history.replaceState({}, document.title);
+    });
+
     it('opens on « Affiches » when the storage holds nothing it knows or refuses', async () => {
         const open = async () => {
             const page = TestBed.createComponent(DownloadDiskTabComponent);
@@ -380,6 +429,52 @@ describe('DownloadDiskTabComponent', () => {
             getItem.mockRestore();
             setItem.mockRestore();
         }
+    });
+
+    it('moves a film, a whole series or the ticked rows to another folder (idea 145)', async () => {
+        const moved: number[][] = [];
+        fixture.componentInstance.relocateMany.subscribe((items) =>
+            moved.push(items.map(({ id }) => id).sort((a, b) => a - b))
+        );
+        const click = async (element: Element | null | undefined) => {
+            (element as HTMLElement).click();
+            await fixture.whenStable();
+        };
+        const openMenuOf = (title: string) =>
+            click(
+                fixture.nativeElement.querySelector(
+                    `.download-library__more[aria-label$=": ${title}"]`
+                )
+            );
+        const inMenu = () =>
+            TestBed.inject(OverlayContainer)
+                .getContainerElement()
+                .querySelector('[data-test-id="download-library-relocate"]');
+
+        // Without the PC side, nowhere.
+        await openMenuOf('Orbite Basse');
+        expect(inMenu()).toBeNull();
+        fixture.componentRef.setInput('canRelocate', true);
+        await fixture.whenStable();
+        expect(text(inMenu())).toContain('Déplacer vers…');
+        await click(inMenu());
+        await openMenuOf('Canal Saint-Ours');
+        await click(inMenu());
+
+        await click(byTestId('downloads-disk-view-list'));
+        for (const key of [SERIES.key, OTHER_MOVIE.key])
+            await click(
+                byTestId(`library-list-row-${key}`)?.querySelector(
+                    '[data-test-id="library-list-check"]'
+                )
+            );
+        await click(byTestId('library-list-relocate-chosen'));
+        expect(moved).toEqual([[9], [11, 12], [10, 11, 12]]);
+
+        fixture.componentRef.setInput('canRelocate', false);
+        await fixture.whenStable();
+        expect(byTestId('library-list-bar')).not.toBeNull();
+        expect(byTestId('library-list-relocate-chosen')).toBeNull();
     });
 
     it('shows neither total nor pills before the list is read', async () => {

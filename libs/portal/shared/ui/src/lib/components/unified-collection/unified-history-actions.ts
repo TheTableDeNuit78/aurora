@@ -1,13 +1,15 @@
-import { inject, Injector, Signal } from '@angular/core';
+import { inject, Injector, runInInjectionContext, Signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { UnifiedCollectionDataService } from '@iptvnator/portal/shared/data-access';
 import {
+    CATALOG_LIST_SEARCH,
     CollectionContentType,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { DialogService } from '@iptvnator/ui/components';
 import { FavoritesEmptyPillDef } from './unified-collection-favorites-empty';
+import { createCollectionNotSaved } from './unified-collection-row-actions';
 
 /**
  * The old app's history pills, kept to IPTVnator's kinds (`historique.md`
@@ -40,13 +42,18 @@ export function createHistoryActions(
     return {
         /**
          * Ask with IPTVnator's dialog, then take every shown row off the
-         * screen and out of storage (its `removeRecentItemsBatch`).
+         * screen and out of storage (its `removeRecentItemsBatch`). Refused
+         * by the database, it is said and the rows come back.
          */
         clearAll(): void {
             const rows = [...items()];
             if (rows.length === 0) return;
             const data = injector.get(UnifiedCollectionDataService);
             const translate = injector.get(TranslateService);
+            const sayNotSaved = runInInjectionContext(
+                injector,
+                createCollectionNotSaved
+            );
             const oneAccount = data.loadedRequest()?.scope === 'playlist';
             injector.get(DialogService).openConfirmDialog({
                 title: translate.instant('WORKSPACE.HISTORY.CLEAR_ALL'),
@@ -57,18 +64,31 @@ export function createHistoryActions(
                 ),
                 confirmLabel: translate.instant('WORKSPACE.HISTORY.CLEAR_ALL'),
                 tone: 'destructive',
-                onConfirm: () => {
+                onConfirm: async () => {
                     const shown = new Set(rows.map((row) => row.uid));
                     for (const kind of KINDS) data.dropContentType(kind, shown);
-                    data.removeRecentItemsBatch(rows);
+                    try {
+                        await data.removeRecentItemsBatch(rows);
+                    } catch {
+                        sayNotSaved();
+                        const request = data.loadedRequest();
+                        if (request)
+                            await data.load({ mode: 'recent', ...request });
+                    }
                 },
             });
         },
         /**
-         * The page's own filter is IPTVnator's `?q=` (the one the shell's
-         * search writes): the field only writes it, in place.
+         * The page's own filter is IPTVnator's `?q=`, which the shell's
+         * search writes once the typing pauses, the rows ahead of it at
+         * each letter. Without a shell, the field writes it, in place.
          */
         filter(value: string): void {
+            const listSearch = injector.get(CATALOG_LIST_SEARCH);
+            if (listSearch) {
+                listSearch.input(value);
+                return;
+            }
             void injector.get(Router).navigate([], {
                 relativeTo: injector.get(ActivatedRoute),
                 queryParams: { q: value.trim() ? value : null },

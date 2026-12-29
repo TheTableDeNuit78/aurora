@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { noteCollectionWrite } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
     XtreamStore,
@@ -105,6 +106,65 @@ describe('injectXtreamGridFavorites', () => {
         expect(getFavorites).toHaveBeenCalledTimes(2);
     });
 
+    // 5-ETOILES-RETOUR-VIDES-F3: the page is built again at each visit, and
+    // no card had its star until the base had answered.
+    it('has the stars of the last visit at once, and the same ones wake no card', async () => {
+        create();
+        await settle();
+        contentState.set('loading');
+        const grid = create();
+        const shown = grid.ids();
+        expect([...(shown ?? [])]).toEqual(['11', '12']);
+        expect(getFavorites).toHaveBeenCalledTimes(1);
+
+        // Read again behind them (the first grid is still there too).
+        contentState.set('ready');
+        await settle();
+        expect(getFavorites.mock.calls.length).toBeGreaterThan(1);
+        expect(grid.ids()).toBe(shown);
+
+        // Another type has its own, known since that same reading; back on
+        // this one, before any other.
+        getFavorites.mockClear();
+        type.set('series');
+        TestBed.flushEffects();
+        expect([...(grid.ids() ?? [])]).toEqual(['11']);
+        type.set('movie');
+        TestBed.flushEffects();
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12']);
+        expect(getFavorites).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['written since', () => noteCollectionWrite('favorites')],
+        [
+            'told by another page',
+            () =>
+                window.dispatchEvent(new Event('iptvnator-favorites-changed')),
+        ],
+        [
+            'written while they were read',
+            async () => {
+                getFavorites.mockImplementation(() => {
+                    noteCollectionWrite('favorites');
+                    return of(favorites);
+                });
+                create();
+                await settle();
+                getFavorites.mockImplementation(() => of(favorites));
+            },
+        ],
+    ])('waits for the base after a favourite %s', async (_case, change) => {
+        create();
+        await settle();
+        await change();
+
+        const grid = create();
+        expect(grid.ids()).toBeNull();
+        await settle();
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12']);
+    });
+
     it('follows a heart toggled in a channel list of the same account', async () => {
         const grid = create();
         await settle();
@@ -135,7 +195,15 @@ describe('injectXtreamGridFavorites', () => {
         grid.toggle({ xtream_id: 13, title: 'Dune' });
         await settle();
 
-        expect(toggleFavorite).toHaveBeenCalledWith(13, 'account-1', 'movie');
+        // The store writes what this star shows since the click.
+        expect(toggleFavorite).toHaveBeenCalledWith(
+            13,
+            'account-1',
+            'movie',
+            undefined,
+            undefined,
+            true
+        );
         expect([...(grid.ids() ?? [])]).toEqual(['11', '12', '13']);
         expect(notify).toHaveBeenCalledWith({
             playlistId: 'account-1',
@@ -145,7 +213,25 @@ describe('injectXtreamGridFavorites', () => {
         expect(changed).toHaveBeenCalledTimes(1);
         // Its own news is not read back from the database.
         expect(getFavorites).toHaveBeenCalledTimes(1);
+        // And the next visit has it at once.
+        expect([...(create().ids() ?? [])]).toEqual(['11', '12', '13']);
         window.removeEventListener('iptvnator-favorites-changed', changed);
+    });
+
+    it('lights the star at the click, and takes it back when nothing was written', async () => {
+        let answer: (isFavorite: boolean) => void = () => undefined;
+        toggleFavorite.mockReturnValue(
+            new Promise<boolean>((resolve) => (answer = resolve))
+        );
+        const grid = create();
+        await settle();
+
+        grid.toggle({ xtream_id: 13 });
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12', '13']);
+
+        answer(false);
+        await settle();
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12']);
     });
 
     it('tells nobody when the write did not change anything', async () => {

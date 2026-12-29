@@ -21,6 +21,28 @@ export function getResumeOffset(
 }
 
 /**
+ * Byte-exact transfer: Range offsets, totals, and the persisted .part must
+ * describe the SAME representation, and axios transparently decodes
+ * gzip/brotli — so content codings are refused outright.
+ */
+export function getTransferHeaders(
+    task: DownloadTask,
+    resumeOffset: number
+): Record<string, string> {
+    const headers: Record<string, string> = {
+        ...(task.headers ?? {}),
+        'Accept-Encoding': 'identity',
+    };
+    if (resumeOffset > 0) {
+        headers.Range = `bytes=${resumeOffset}-`;
+        if (task.resumeValidator) {
+            headers['If-Range'] = task.resumeValidator;
+        }
+    }
+    return headers;
+}
+
+/**
  * Validates the response to a resume request. Returns the offset the transfer
  * may append from: the requested offset for a correct `206`, or zero when the
  * server ignored `Range` (or `If-Range` detected a changed entity) and the

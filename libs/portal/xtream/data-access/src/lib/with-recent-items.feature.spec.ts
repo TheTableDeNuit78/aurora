@@ -246,12 +246,50 @@ describe('withRecentItems', () => {
             'movie',
             { tmdbId: 100, releaseYear: 1995 }
         );
+        expect(dataSource.getContentByXtreamId).toHaveBeenCalledTimes(1);
         expect(dataSource.addRecentItem).toHaveBeenCalledWith(
             { id: 2, type: 'movie', providerId: 42 },
             'p',
             undefined,
             playedContent
         );
+    });
+
+    // DEFAUT-REPRENDRE-ANNEE: the row had kept 2024 from an earlier sheet, the
+    // provider said 2026 since: watched, it never entered the history.
+    it('records under its number a title whose kept year is no longer its sheet’s', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        dataSource.getContentByXtreamId.mockImplementation(
+            async (_id, _playlist, _type, identity) =>
+                identity ? null : { id: 7 }
+        );
+        const playedContent = { title: 'Synthetic series', releaseYear: 2026 };
+        const playlist = signal({ id: 'p' });
+        store.addRecentItem({
+            xtreamId: 26528,
+            contentType: 'series',
+            playlist,
+            playedContent,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(dataSource.getContentByXtreamId.mock.calls).toEqual([
+            [26528, 'p', 'series', { releaseYear: 2026 }],
+            [26528, 'p', 'series'],
+        ]);
+        expect(dataSource.addRecentItem).toHaveBeenCalledWith(
+            { id: 7, type: 'series', providerId: 26528 },
+            'p',
+            undefined,
+            playedContent
+        );
+        // Only the view is written there: never the facts the row contradicts.
+        await store.backfillContentMetadata({
+            xtreamId: 26528,
+            contentType: 'series',
+            playlist,
+            patch: { tmdbId: 200, releaseYear: 2026 },
+        });
+        expect(dataSource.setContentMetadataIfMissing).not.toHaveBeenCalled();
     });
 
     it('looks recent items up with the requested content type before saving one', async () => {
@@ -464,6 +502,10 @@ describe('withRecentItems', () => {
     });
 
     it('removes recent items through the active data source in Electron mode', async () => {
+        // A refused removal first: the next one still goes through.
+        dataSource.removeRecentItem.mockRejectedValueOnce(new Error('busy'));
+        store.removeRecentItem({ itemId: 1, playlistId: 'playlist-1' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
         store.removeRecentItem({ itemId: 3941697, playlistId: 'playlist-1' });
         await new Promise((resolve) => setTimeout(resolve, 0));
 

@@ -157,6 +157,7 @@
                 type="button"
                 class="hero-phone__point"
                 data-test-id="dashboard-hero-dot"
+                [style.order]="bars().order[$index]"
                 [class.is-active]="current"
                 [class.hero__dot--active]="current"
                 [attr.aria-current]="current ? 'true' : null"
@@ -174,7 +175,7 @@
                 <span class="hero-phone__bar">
                     <!-- A new one for each title shown: it starts from
                          nothing. Its end shows the next title. -->
-                    @if (current) {
+                    @if (current && fillShown()) {
                         <i
                             class="hero-phone__fill hero__dot-fill"
                             [class.hero-phone__fill--running]="canRotate()"
@@ -184,6 +185,15 @@
                     }
                 </span>
             </button>
+        }
+        @for (place of bars().waiting; track place) {
+            <span
+                class="hero-phone__point hero-phone__point--waiting"
+                aria-hidden="true"
+                [style.order]="place"
+            >
+                <span class="hero-phone__bar"></span>
+            </span>
         }
     </div>
 </div>

@@ -1,3 +1,4 @@
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { WorkspaceHeaderContextService } from '@iptvnator/portal/shared/util';
@@ -5,12 +6,14 @@ import {
     EpgPreferencesService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
+import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
 import { Subject } from 'rxjs';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 import { XtreamLiveGuideService } from './xtream-live-guide.service';
 
 it('hides the header contribution and closes the guide when EPG is disabled', () => {
+    const onTv = { channelId: '7', program: {} as EpgProgram };
     const enabled = signal(false);
     const playing = signal(false);
     const source = {
@@ -45,11 +48,30 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     enabled.set(true);
     TestBed.flushEffects();
     expect(header.action()?.disabled?.()).toBe(true);
+    // Idea 57: its channel does not play yet, then another one does: the
+    // programme waits.
+    const isItsChannel = signal(true);
+    guide.openAt(onTv, isItsChannel);
+    TestBed.flushEffects();
+    expect([guide.isOpen(), guide.arrival()]).toEqual([false, null]);
+    isItsChannel.set(false);
     playing.set(true);
+    TestBed.flushEffects();
+    expect([guide.isOpen(), guide.arrival()]).toEqual([false, null]);
     guide.handleKey(new KeyboardEvent('keydown', { key: 'g', repeat: true }));
     expect(guide.isOpen()).toBe(false);
+    isItsChannel.set(true);
+    TestBed.flushEffects();
+    expect([guide.isOpen(), guide.arrival()]).toEqual([true, onTv]);
+    // Opened by hand after, it opens on now again.
+    header.action()?.run();
+    TestBed.flushEffects();
+    expect([guide.isOpen(), guide.arrival()]).toEqual([false, null]);
+    source.open.mockClear();
+    source.close.mockClear();
     header.action()?.run();
     expect(guide.isOpen()).toBe(true);
+    expect(guide.arrival()).toBeNull();
     guide.handleKey(new KeyboardEvent('keydown', { key: 'g', repeat: true }));
     expect(guide.isOpen()).toBe(true);
     expect(source.open).toHaveBeenCalledTimes(1);
@@ -58,6 +80,11 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     TestBed.flushEffects();
     expect(header.action()).toBe(originalAction);
     expect(guide.isOpen()).toBe(true);
+    // The lock of the cause: the strip folds at the click, waiting for nothing.
+    guide.setCollapsed(true);
+    expect(guide.collapsed()).toBe(true);
+    guide.setCollapsed(false);
+    expect(guide.collapsed()).toBe(false);
     enabled.set(false);
     TestBed.flushEffects();
     expect(header.action()).toBeNull();
@@ -113,16 +140,24 @@ it.each([true, false])(
             trigger.focus();
             guide.open();
             overlay.focus();
+            const origins: unknown[] = [];
+            TestBed.inject(FocusMonitor)
+                .monitor(trigger)
+                .subscribe((origin) => origins.push(origin));
             playing.set(false);
             TestBed.flushEffects();
             expect(guide.isOpen()).toBe(false);
             expect(document.activeElement).toBe(overlay);
             overlay.remove();
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+            );
             dialogClosed.next();
             await Promise.resolve();
             expect(document.activeElement).toBe(
                 owned ? trigger : document.body
             );
+            expect(origins).toEqual(owned ? ['program'] : []);
         } finally {
             dialogClosed.complete();
             surface.remove();

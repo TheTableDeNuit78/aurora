@@ -100,14 +100,27 @@ async function load150Cards(grid: Locator): Promise<void> {
     await expect(grid.locator('mat-card').first()).toBeVisible({
         timeout: 30_000,
     });
+    // By its height: only the rows near the screen are in the page
+    // (5-FICHE-QUITTEE-LISTE-REVIENT-F3).
     await expect
         .poll(
-            async () => {
-                await grid.evaluate((host) =>
-                    host.scrollTo({ top: host.scrollHeight })
-                );
-                return grid.locator('mat-card').count();
-            },
+            () =>
+                grid.evaluate((host, selector) => {
+                    host.scrollTo({ top: host.scrollHeight });
+                    const tops = [
+                        ...host.querySelectorAll<HTMLElement>(selector),
+                    ].map((card) => card.getBoundingClientRect().top);
+                    const columns = tops.filter(
+                        (top) => Math.abs(top - tops[0]) < 8
+                    ).length;
+                    const height =
+                        host.querySelector(':scope > .grid-list__grid')
+                            ?.clientHeight ?? 0;
+                    // Its rows, rounded: some are a line of title lower.
+                    return (
+                        Math.round(height / (tops[columns] - tops[0])) * columns
+                    );
+                }, CARDS),
             { timeout: 30_000 }
         )
         .toBeGreaterThanOrEqual(150);
@@ -124,11 +137,20 @@ async function load150Cards(grid: Locator): Promise<void> {
 const halfHideRow = (grid: Locator, row: number, untilScrollEnd = false) =>
     grid.evaluate(
         async (host, { rowsAbove, waitForEnd }) => {
-            const cards = [
+            const drawn = () => [
                 ...host.querySelectorAll<HTMLElement>(
                     ':scope > .grid-list__grid > mat-card'
                 ),
             ];
+            const twoFrames = () =>
+                new Promise((done) =>
+                    requestAnimationFrame(() => requestAnimationFrame(done))
+                );
+            // From the first title down, their keys in order: only the rows
+            // near the screen are in the page.
+            host.scrollTo({ top: 0, behavior: 'instant' });
+            await twoFrames();
+            const cards = drawn();
             // The bar (the grid's padding), then the header (each card's
             // margin, 4-FILMS-TAB-EN-TETE-SAUTE-F4).
             const line =
@@ -144,7 +166,23 @@ const halfHideRow = (grid: Locator, row: number, untilScrollEnd = false) =>
                 (card) =>
                     Math.abs(card.getBoundingClientRect().top - firstTop) < 1
             ).length;
-            const card = cards[rowsAbove * columns];
+            const keys: (string | undefined)[] = [];
+            const wanted = rowsAbove * columns;
+            for (let known = -1; keys.length <= wanted;) {
+                for (const { dataset } of drawn()) {
+                    const key = dataset['catalogFocusKey'];
+                    if (!keys.includes(key)) keys.push(key);
+                }
+                if (keys.length === known) break;
+                known = keys.length;
+                if (known > wanted) break;
+                host.scrollTop += host.clientHeight / 2;
+                await twoFrames();
+            }
+            const card = drawn().find(
+                ({ dataset }) => dataset['catalogFocusKey'] === keys[wanted]
+            );
+            if (!card) throw new Error('that row is not in the list');
             // `above` px of the card over the line; whether the scroll ended.
             const scrollTo = (above: number, within: number) =>
                 new Promise<boolean>((done) => {
@@ -156,9 +194,7 @@ const halfHideRow = (grid: Locator, row: number, untilScrollEnd = false) =>
                         card.getBoundingClientRect().top - line + above;
                 });
             await scrollTo(-200, 1_000);
-            await new Promise((done) =>
-                requestAnimationFrame(() => requestAnimationFrame(done))
-            );
+            await twoFrames();
             const ended = scrollTo(40, 5_000);
             return {
                 key: card.dataset['catalogFocusKey'],

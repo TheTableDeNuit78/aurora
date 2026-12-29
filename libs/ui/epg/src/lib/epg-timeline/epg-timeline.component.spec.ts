@@ -32,11 +32,12 @@ function localDateKey(iso: string): string {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-// jsdom has no Element.scrollTo. The ribbon centres today's programme one
-// frame after rendering (EpgTimelineScrollController.scrollToOffset), which
-// can land after a test has ended: a missing scrollTo would throw from that
-// frame, outside any test. Kept for the whole file, never removed after a
-// test (as in epg-timeline-window.controller.spec.ts).
+// jsdom has no Element.scrollTo. The ribbon centres today's programme as it
+// renders, and goes to another day one frame after the click
+// (TimelineScrollController.scrollToOffset), which can land after a test has
+// ended: a missing scrollTo would throw from that frame, outside any test.
+// Kept for the whole file, never removed after a test (as in
+// epg-timeline-window.controller.spec.ts).
 beforeAll(() => {
     if (typeof HTMLElement.prototype.scrollTo !== 'function') {
         HTMLElement.prototype.scrollTo = (() =>
@@ -362,30 +363,34 @@ describe('EpgTimelineComponent', () => {
         expect(component.scale()).toBe(3.4);
     });
 
+    /** Turned over the ribbon, as the mouse does. */
     function wheel(init: WheelEventInit): WheelEvent {
-        return new WheelEvent('wheel', { cancelable: true, ...init });
+        const event = new WheelEvent('wheel', { cancelable: true, ...init });
+        fixture.nativeElement
+            .querySelector('.epg-timeline__ribbon')
+            .dispatchEvent(event);
+        return event;
     }
 
     it('zooms the ribbon with Ctrl/⌘ + wheel and blocks page zoom', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
+        fixture.detectChanges();
         const before = component.scale();
 
         const zoomIn = wheel({ deltaY: -100, ctrlKey: true });
-        component.onRibbonWheel(zoomIn);
         expect(zoomIn.defaultPrevented).toBe(true);
         expect(component.scale()).toBeGreaterThan(before);
 
-        const zoomOut = wheel({ deltaY: 300, metaKey: true });
-        component.onRibbonWheel(zoomOut);
+        wheel({ deltaY: 300, metaKey: true });
         expect(component.scale()).toBeLessThan(before);
         expect(component.scale()).toBeGreaterThanOrEqual(TIMELINE_ZOOM_MIN);
     });
 
     it('leaves a plain wheel to native scrolling', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
+        fixture.detectChanges();
         const before = component.scale();
         const plain = wheel({ deltaY: -100 });
-        component.onRibbonWheel(plain);
         expect(plain.defaultPrevented).toBe(false);
         expect(component.scale()).toBe(before);
     });

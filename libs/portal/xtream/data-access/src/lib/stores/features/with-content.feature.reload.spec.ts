@@ -142,6 +142,50 @@ describe('withContent catalog reloads', () => {
         expect(store.liveStreams()).toEqual([{ xtream_id: 2 }]);
         await store.reloadCategories();
         expect(store.liveCategories()).toEqual([{ category_id: 'y' }]);
+
+        // Read again as they were (the day's update, for a title added
+        // elsewhere): the very lists shown stay, so nothing is worked out nor
+        // drawn again (5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3).
+        const reads = (...rows: [number, string][]) =>
+            dataSource.getContent.mockImplementation(async () =>
+                rows.map(([id, title]) => ({ id, title }))
+            );
+        dataSource.getCategories.mockImplementation(async () => [
+            { category_id: 'y' },
+        ]);
+        reads([1, 'Dune'], [2, 'Up'], [3, 'Heat']);
+        await store.reloadCachedContent();
+        const lists = () => [
+            store.liveCategories(),
+            store.vodCategories(),
+            store.serialCategories(),
+            store.liveStreams(),
+            store.vodStreams(),
+            store.serialStreams(),
+        ];
+        const shown: unknown[] = lists();
+        await store.reloadCategories();
+        await store.reloadCachedContent();
+        expect(lists().map((list, i) => list === shown[i])).toEqual(
+            shown.map(() => true)
+        );
+
+        // One title added on top, one renamed, one gone: the other stays the
+        // row it was.
+        const films = store.vodStreams();
+        reads([4, 'Alien'], [1, 'Dune'], [2, 'Up (2009)']);
+        await store.reloadCachedContent();
+        expect(store.vodStreams()).toEqual([
+            { id: 4, title: 'Alien' },
+            { id: 1, title: 'Dune' },
+            { id: 2, title: 'Up (2009)' },
+        ]);
+        expect(store.vodStreams().map((row) => films.indexOf(row))).toEqual([
+            -1, 0, -1,
+        ]);
+        reads([4, 'Alien']);
+        await store.reloadCachedContent();
+        expect(store.vodStreams()).toEqual([{ id: 4, title: 'Alien' }]);
     });
 
     it('withholds rows published by a hydration a reload request overtook and reloads them afterwards', async () => {

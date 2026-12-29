@@ -125,6 +125,7 @@ describe('InlinePlayerMiniDesktopComponent (4b-1, mini.html frame 1)', () => {
         fixture.destroy();
         TestBed.resetTestingModule();
         document.querySelector('.mini-parking')?.remove();
+        document.querySelector('app-workspace-shell-header')?.remove();
         localStorage.removeItem(MINI_DESKTOP_STORAGE_KEY);
         if (hadMatchMedia) {
             delete (window as { matchMedia?: unknown }).matchMedia;
@@ -314,6 +315,41 @@ describe('InlinePlayerMiniDesktopComponent (4b-1, mini.html frame 1)', () => {
         ).toEqual({ corner: 'bottom-right', width: 492 });
         // No guides for a size.
         expect(document.querySelector('.mini-desk-guide')).toBeNull();
+    });
+
+    // The lock of the cause (the player's gestures, series 5): each move of
+    // the mouse asked the page again where its top bar is.
+    it('reads where the top bar is as a gesture starts, not at each move; again once the window changed, and at the next gesture', () => {
+        const bar = document.body.appendChild(
+            document.createElement('app-workspace-shell-header')
+        );
+        const read = jest.fn(() => ({ height: 60, bottom: 60 }) as DOMRect);
+        bar.getBoundingClientRect = read;
+        const move = (...xs: number[]) => {
+            read.mockClear();
+            for (const x of xs) {
+                pointer(mini(), 'pointermove', x, 500);
+                fixture.detectChanges();
+            }
+        };
+
+        // The grip first: nothing it read is kept for the picture after it.
+        for (const held of ['[data-testid="mini-resize"]', null]) {
+            const target = held ? part(held) : mini();
+            pointer(target as HTMLElement, 'pointerdown', 900, 520);
+            move(800);
+            expect(read).toHaveBeenCalled();
+            move(700, 600, 650);
+            expect(read).not.toHaveBeenCalled();
+
+            window.dispatchEvent(new Event('resize'));
+            expect(read).toHaveBeenCalledTimes(1);
+            move(640, 630);
+            expect(read).not.toHaveBeenCalled();
+            // Let go: it settles under the bar as it is now.
+            pointer(mini(), 'pointerup', 630, 500);
+            expect(read).toHaveBeenCalledTimes(1);
+        }
     });
 });
 

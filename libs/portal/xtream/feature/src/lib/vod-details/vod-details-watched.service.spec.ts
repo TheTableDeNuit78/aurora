@@ -44,6 +44,21 @@ describe('VodDetailsWatchedService', () => {
     const positionLoaded = signal(true);
     const currentPlaylist = signal<{ id: string } | null>({ id: PLAYLIST });
     const routeVodId = signal(VOD_ID);
+    const playbackPositions = signal(new Map<string, PlaybackPositionData>());
+    /** As the store: the film's row, on the account the rows are of. */
+    const showFilmPosition = (
+        playlistId: string,
+        id: number,
+        row: PlaybackPositionData | null
+    ) => {
+        if (playlistId !== PLAYLIST) return;
+        const rows = new Map(playbackPositions());
+        if (row) rows.set(`vod_${id}`, row);
+        else rows.delete(`vod_${id}`);
+        playbackPositions.set(rows);
+    };
+    /** What the film's card in the catalog reads. */
+    const card = () => playbackPositions().get(`vod_${VOD_ID}`) ?? null;
     const loadAllPositions = jest.fn().mockResolvedValue(undefined);
     const discardPendingPositionLoads = jest.fn();
     const savePlaybackPositionOrThrow = jest.fn().mockResolvedValue(undefined);
@@ -59,6 +74,7 @@ describe('VodDetailsWatchedService', () => {
         positionLoaded.set(true);
         currentPlaylist.set({ id: PLAYLIST });
         routeVodId.set(VOD_ID);
+        playbackPositions.set(new Map());
         loadAllPositions.mockClear();
         discardPendingPositionLoads.mockClear();
         savePlaybackPositionOrThrow.mockClear().mockResolvedValue(undefined);
@@ -83,7 +99,12 @@ describe('VodDetailsWatchedService', () => {
                 },
                 {
                     provide: XtreamStore,
-                    useValue: { currentPlaylist, loadAllPositions },
+                    useValue: {
+                        currentPlaylist,
+                        loadAllPositions,
+                        playbackPositions,
+                        showFilmPosition,
+                    },
                 },
                 {
                     provide: PORTAL_PLAYBACK_POSITIONS,
@@ -118,8 +139,9 @@ describe('VodDetailsWatchedService', () => {
             })
         );
         expect(service.isWatched()).toBe(true);
-        // An in-flight stored read must not land over the written row.
-        expect(discardPendingPositionLoads).toHaveBeenCalledTimes(1);
+        // An in-flight stored read must not land over the row: neither at
+        // the click, nor once it is written.
+        expect(discardPendingPositionLoads).toHaveBeenCalledTimes(2);
         expect(routePlaybackPosition()?.positionSeconds).toBe(5400);
         expect(vodPlaybackPosition()?.positionSeconds).toBe(5400);
         expect(loadAllPositions).toHaveBeenCalledWith(PLAYLIST);
@@ -177,12 +199,17 @@ describe('VodDetailsWatchedService', () => {
         );
 
         const pending = service.toggleWatched(vodItem());
+        // Its card is watched already when the sheet closes on the catalog.
+        expect(card()?.positionSeconds).toBe(5400);
         routeVodId.set(999);
+        // As the page does with the row of the movie it leaves.
+        routePlaybackPosition.set(null);
         release();
         await expect(pending).resolves.toBe(true);
 
         expect(routePlaybackPosition()).toBeNull();
         expect(snackBarOpen).not.toHaveBeenCalled();
+        expect(card()?.positionSeconds).toBe(5400);
         // The row landed for that playlist, so its grid still refreshes.
         expect(loadAllPositions).toHaveBeenCalledWith(PLAYLIST);
     });
@@ -197,6 +224,7 @@ describe('VodDetailsWatchedService', () => {
 
         const pending = service.toggleWatched(vodItem());
         currentPlaylist.set({ id: 'playlist-2' });
+        routePlaybackPosition.set(null);
         release();
         await expect(pending).resolves.toBe(true);
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -230,21 +258,49 @@ describe('VodDetailsWatchedService', () => {
         expect(savePlaybackPositionOrThrow).not.toHaveBeenCalled();
     });
 
-    it('reports a refused write and keeps the rendered state', async () => {
+    it('marks at the click, then reports a refused write and gives both rows back', async () => {
+        // The last one played may be another copy's.
+        const lastPlayed = { ...watchedRow(), contentXtreamId: 7 };
+        vodPlaybackPosition.set(lastPlayed);
+        const halfway = { ...watchedRow(), positionSeconds: 2700 };
+        routePlaybackPosition.set(halfway);
+        showFilmPosition(PLAYLIST, VOD_ID, halfway);
         savePlaybackPositionOrThrow.mockRejectedValue(new Error('nope'));
         const errorSpy = jest
             .spyOn(console, 'error')
             .mockImplementation(() => undefined);
 
-        await expect(service.toggleWatched(vodItem())).resolves.toBe(false);
+        const marking = service.toggleWatched(vodItem());
+        expect(service.isWatched()).toBe(true);
+        expect(card()?.positionSeconds).toBe(5400);
+        await expect(marking).resolves.toBe(false);
 
         expect(service.isWatched()).toBe(false);
+        expect(routePlaybackPosition()).toBe(halfway);
+        expect(vodPlaybackPosition()).toBe(lastPlayed);
+        expect(card()).toBe(halfway);
         expect(loadAllPositions).not.toHaveBeenCalled();
         expect(snackBarOpen).toHaveBeenCalledWith(
             'XTREAM.MOVIE_WATCH_UPDATE_FAILED',
             undefined,
             expect.anything()
         );
+
+        // The sheet left before the refusal: its card goes back all the same.
+        const leaving = service.toggleWatched(vodItem());
+        routeVodId.set(999);
+        routePlaybackPosition.set(null);
+        await expect(leaving).resolves.toBe(false);
+        expect(card()).toBe(halfway);
+        expect(snackBarOpen).toHaveBeenCalledTimes(1);
+
+        // A row read since the click stays.
+        routeVodId.set(VOD_ID);
+        const readSince = { ...halfway, positionSeconds: 3000 };
+        const again = service.toggleWatched(vodItem());
+        showFilmPosition(PLAYLIST, VOD_ID, readSince);
+        await expect(again).resolves.toBe(false);
+        expect(card()).toBe(readSince);
         errorSpy.mockRestore();
     });
 });

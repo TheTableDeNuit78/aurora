@@ -1,3 +1,5 @@
+@use '../../../../../../../../ui/styles/touch-zone';
+
 :host {
     display: block;
     min-width: 0;
@@ -32,7 +34,7 @@
         transition:
             background-color 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
             backdrop-filter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
-        animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+        animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
     }
 
     :host(.back-band--clear)::after {
@@ -108,7 +110,7 @@
             rgba(6, 6, 10, 0.62) 60%,
             transparent
         );
-        transition: opacity 220ms var(--bar-ease);
+        transition: opacity 220ms var(--bar-ease) -16ms;
     }
 
     // The home page scrolls under it: the 18px blur of the old bar (only
@@ -320,6 +322,18 @@
     top: -3px;
     right: -3px;
     margin-left: 0;
+}
+
+// Idea 166: the Firebase backup stopped, on the Settings button.
+.bar-dot {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--app-danger-text, #ff5d67);
+    pointer-events: none;
 }
 
 // The round buttons: "More" and Settings (the header draws its own, the
@@ -572,10 +586,14 @@
         padding: 0 16px;
     }
 
+    // 48px under the finger, as the rounds.
     .bar-brand {
         display: inline-flex;
+        position: relative;
         margin-right: auto;
         font-size: 23px;
+
+        @include touch-zone.zone;
     }
 
     // A child page: Back takes the left end.
@@ -608,8 +626,10 @@
         --bar-round-filter: blur(8px);
     }
 
-    // The mock-up's rounds: 40px, the surface and its line, 20px icons.
+    // The mock-up's rounds: 40px, the surface and its line, 20px icons; 48px
+    // under the finger, the bar's 8px gaps shared.
     .app-rail .bar-round {
+        @include touch-zone.zone;
         width: 40px;
         height: 40px;
         border: 1px solid var(--bar-round-line, #2a2a36);

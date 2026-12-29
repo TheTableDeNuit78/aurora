@@ -22,6 +22,7 @@ export const SETTINGS_SECTION_ICONS: Readonly<Record<string, string>> = {
     tmdb: 'loyalty',
     server: 'refresh',
     backup: 'storage',
+    'phone-app': 'smartphone',
 };
 
 /**
@@ -47,6 +48,7 @@ export const SETTINGS_SECTION_SUBTITLES: Readonly<Record<string, string>> = {
     epg: 'SETTINGS.EPG_SUBTITLE',
     dashboard: 'SETTINGS.DASHBOARD_SUBTITLE',
     server: 'SETTINGS.SERVER_PHONE_SUBTITLE',
+    'phone-app': 'SETTINGS.PHONE_APP.SUBTITLE',
 };
 
 export interface SettingsOverviewCard {

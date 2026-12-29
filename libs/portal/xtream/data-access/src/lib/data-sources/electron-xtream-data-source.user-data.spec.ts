@@ -133,6 +133,20 @@ describe('ElectronXtreamDataSource (user data delegation)', () => {
             ).toHaveBeenCalledWith(playlistId);
         });
 
+        // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6: the star emptied, the
+        // favorite still stored.
+        it('fails when the DB refuses to take a favorite or a recent title off', async () => {
+            harness.dbService.removeFromFavorites.mockResolvedValue(false);
+            harness.dbService.removeRecentItem.mockResolvedValue(false);
+
+            await expect(
+                harness.dataSource.removeFavorite(202, playlistId)
+            ).rejects.toThrow();
+            await expect(
+                harness.dataSource.removeRecentItem(202, playlistId)
+            ).rejects.toThrow();
+        });
+
         it('delegates content lookup and backdrop backfill to the DB', async () => {
             const item = { id: 1, title: 'Movie One', xtream_id: 202 };
             harness.dbService.getContentByXtreamId.mockResolvedValue(item);

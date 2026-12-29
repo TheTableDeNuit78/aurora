@@ -20,7 +20,11 @@ const KEYFRAMES = [
     { opacity: 0, transform: 'translateY(8px)' },
     { opacity: 1, transform: 'none' },
 ];
-const TIMING = { duration: 260, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' };
+const TIMING = {
+    duration: 260,
+    delay: -16,
+    easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
+};
 
 function seasonsOf(count: number): Record<string, XtreamSerieEpisode[]> {
     const seasons: Record<string, XtreamSerieEpisode[]> = {};

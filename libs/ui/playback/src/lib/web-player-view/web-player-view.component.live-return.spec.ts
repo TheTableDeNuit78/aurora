@@ -1,0 +1,478 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+    PlaybackDiagnosticCode,
+    type PlaybackDiagnostic,
+} from '@iptvnator/playback/util';
+import type { PlaceAfterCut } from '@iptvnator/services';
+import { PlayingStreamsService } from './playing-streams.service';
+import { cutFilmView, issue } from './web-player-cut.spec-helpers';
+import type { WebPlayerViewComponent } from './web-player-view.component';
+
+const CHANNEL = 'https://example.com/live/u/p/7.ts';
+
+/** A channel; a film: web-player-view.component.cut-restart.spec.ts. */
+describe('WebPlayerViewComponent: a channel cut while it plays', () => {
+    const view = cutFilmView();
+    const {
+        after,
+        appPaused,
+        ask,
+        cut,
+        engineAsks,
+        failures,
+        player,
+        plays,
+        show,
+        shown,
+        stopButton,
+        words,
+    } = view;
+    let fixture: ComponentFixture<WebPlayerViewComponent>;
+    let component: WebPlayerViewComponent;
+
+    beforeEach(async () => {
+        ({ fixture, component } = view);
+        show(CHANNEL, true);
+        await after(0);
+        plays(5);
+    });
+
+    // IDEE-46: a channel down longer than its engine tries.
+    describe('a channel its engine gave up on', () => {
+        it('is asked for every thirty seconds, and comes back however late', async () => {
+            view.place = 'unreachable';
+            cut({ sourceUrl: CHANNEL });
+            expect(shown()).toEqual({ round: true, panel: false });
+            expect(words()).toBe('CHANNEL_DOWN');
+            // What the dead engine had buffered is not the channel back.
+            plays(6);
+            expect(shown()).toEqual({ round: true, panel: false });
+            await after(29_999);
+            expect(ask).not.toHaveBeenCalled();
+
+            // Ten minutes down: its account asked, the channel never.
+            await after(570_001);
+            expect(ask).toHaveBeenCalledTimes(20);
+            expect(component.reloadToken()).toBe(0);
+            expect(shown()).toEqual({ round: true, panel: false });
+
+            view.place = 'free';
+            await after(30_000);
+            expect(component.reloadToken()).toBe(1);
+            expect(words()).toBe('RECONNECTING');
+            plays(1);
+            expect(shown()).toEqual({ round: false, panel: false });
+            expect(failures).toEqual([]);
+            await after(60_000);
+            expect(component.reloadToken()).toBe(1);
+        });
+
+        it('goes on when the channel opened again fails, or stays without a picture', async () => {
+            cut({ sourceUrl: CHANNEL });
+            await after(30_000);
+            expect(component.reloadToken()).toBe(1);
+            cut({ sourceUrl: CHANNEL, httpStatus: 502 });
+            expect(shown()).toEqual({ round: true, panel: false });
+
+            await after(30_000);
+            expect(component.reloadToken()).toBe(2);
+            // The new player takes the last failure away as it starts.
+            player().playbackIssue.emit(null);
+            // Its own connection, still open: never « Compte plein ».
+            view.place = 'full';
+            await after(20_000);
+            expect(words()).toBe('CHANNEL_DOWN');
+            await after(30_000);
+            expect(component.reloadToken()).toBe(3);
+        });
+
+        it('stops when he says so, and « Réessayer » stays his', async () => {
+            cut({ sourceUrl: CHANNEL });
+            stopButton()?.click();
+            fixture.detectChanges();
+            expect(shown()).toEqual({ round: false, panel: true });
+            expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
+            await after(120_000);
+            expect(ask).not.toHaveBeenCalled();
+            expect(component.reloadToken()).toBe(0);
+        });
+
+        // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
+        it('is awaited no more once Aurora paused what plays, « Réessayer » his', async () => {
+            cut({ sourceUrl: CHANNEL });
+            appPaused();
+            expect(shown()).toEqual({ round: false, panel: true });
+            await after(3_600_000);
+            // Awake again, the PC has its network back.
+            window.dispatchEvent(new Event('online'));
+            await after(60_000);
+            expect(ask).not.toHaveBeenCalled();
+            expect(component.reloadToken()).toBe(0);
+
+            component.retryPlayback();
+            await after(0);
+            plays(5);
+            expect(component.reloadToken()).toBe(1);
+            // His again: awaited as before.
+            cut({ sourceUrl: CHANNEL });
+            window.dispatchEvent(new Event('online'));
+            await after(0);
+            expect(component.reloadToken()).toBe(2);
+        });
+
+        it('opened again as Aurora paused it, is not opened once more', async () => {
+            cut({ sourceUrl: CHANNEL });
+            await after(30_000);
+            expect(component.reloadToken()).toBe(1);
+            appPaused();
+            // Its twenty seconds to open are over: paused, not down.
+            await after(30_000);
+            expect(shown()).toEqual({ round: false, panel: false });
+            await after(90_000);
+            expect(component.reloadToken()).toBe(1);
+            expect(shown()).toEqual({ round: false, panel: false });
+
+            // It failed as it opened, before any picture: `paused` unsaid.
+            cut({ sourceUrl: CHANNEL, httpStatus: 502 });
+            expect(shown()).toEqual({ round: false, panel: true });
+            window.dispatchEvent(new Event('online'));
+            await after(3_600_000);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(component.reloadToken()).toBe(1);
+        });
+
+        it('says why Direct starts no other version, as it stops waiting', async () => {
+            const told: boolean[] = [];
+            component.playbackFailed.subscribe(() =>
+                told.push(component.pausedByAurora())
+            );
+            cut({ sourceUrl: CHANNEL });
+            appPaused();
+            expect(told).toEqual([true]);
+        });
+
+        it('its taken place is asked for no more once Aurora paused what plays', async () => {
+            view.place = 'full';
+            cut({ sourceUrl: CHANNEL });
+            await after(30_000);
+            appPaused();
+            view.place = 'free';
+            await after(360_000);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(component.accountFull()).toBe(true);
+        });
+
+        it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {
+            view.place = 'full';
+            cut({ sourceUrl: CHANNEL });
+            await after(30_000);
+            expect(shown()).toEqual({ round: false, panel: true });
+            expect(component.accountFull()).toBe(true);
+            await after(300_000);
+            expect(component.reloadToken()).toBe(0);
+
+            // The place it counted was the channel's own.
+            view.place = 'free';
+            await after(30_000);
+            expect(component.reloadToken()).toBe(1);
+            expect(shown()).toEqual({ round: true, panel: false });
+        });
+
+        it('stops asking for a taken place after six minutes', async () => {
+            view.place = 'full';
+            cut({ sourceUrl: CHANNEL });
+            await after(30_000 + 360_000);
+            expect(ask).toHaveBeenCalledTimes(13);
+            await after(600_000);
+            expect(ask).toHaveBeenCalledTimes(13);
+        });
+
+        it.each([
+            ['a refusal', { httpStatus: 403 }],
+            [
+                'a decode failure',
+                { code: PlaybackDiagnosticCode.MediaDecodeError },
+            ],
+            [
+                'a paused channel',
+                { moment: { ...issue().moment, paused: true } },
+            ],
+        ])('is not awaited after %s', async (_, change) => {
+            cut({
+                sourceUrl: CHANNEL,
+                ...change,
+            } as Partial<PlaybackDiagnostic>);
+            expect(shown()).toEqual({ round: false, panel: true });
+            await after(60_000);
+            expect(ask).not.toHaveBeenCalled();
+        });
+
+        it('is not awaited any more once it moves again by itself', async () => {
+            const places = TestBed.inject(PlayingStreamsService);
+            cut({ sourceUrl: CHANNEL });
+            player().playbackIssue.emit(null);
+            fixture.detectChanges();
+            expect(shown()).toEqual({ round: false, panel: false });
+            expect(places.placesHeld()).toEqual([CHANNEL]);
+            await after(60_000);
+            expect(ask).not.toHaveBeenCalled();
+        });
+
+        it('is not awaited when it never played, nor once he left it', async () => {
+            show('https://example.com/live/u/p/8.ts', true);
+            await after(0);
+            cut({ sourceUrl: CHANNEL });
+            expect(shown()).toEqual({ round: false, panel: true });
+
+            show(CHANNEL, true);
+            await after(0);
+            plays(5);
+            cut({ sourceUrl: CHANNEL });
+            show('https://example.com/live/u/p/9.ts', true);
+            await after(60_000);
+            expect(shown()).toEqual({ round: false, panel: false });
+            expect(ask).not.toHaveBeenCalled();
+        });
+
+        it('has its place back when he chooses the same channel again', async () => {
+            const places = TestBed.inject(PlayingStreamsService);
+            cut({ sourceUrl: CHANNEL });
+            expect(places.lostUrls()).toEqual([CHANNEL]);
+
+            show(CHANNEL, true);
+            await after(0);
+            expect(places.lostUrls()).toEqual([]);
+            expect(shown()).toEqual({ round: false, panel: false });
+        });
+
+        it('comes back at once with the network, which is not asked for before', async () => {
+            const online = jest
+                .spyOn(window.navigator, 'onLine', 'get')
+                .mockReturnValue(false);
+            cut({ sourceUrl: CHANNEL });
+            await after(90_000);
+            expect(ask).not.toHaveBeenCalled();
+            online.mockReturnValue(true);
+            window.dispatchEvent(new Event('online'));
+            await after(0);
+            expect(component.reloadToken()).toBe(1);
+        });
+
+        it('says so while the engine still tries, five seconds without a picture', async () => {
+            player().playbackReconnecting.emit();
+            await after(4_999);
+            expect(shown()).toEqual({ round: false, panel: false });
+            await after(1);
+            expect(words()).toBe('CHANNEL_DOWN');
+            // The engine's own tries: nothing of ours to stop yet.
+            expect(stopButton()).toBeNull();
+            // What the dead engine had buffered is not the channel back.
+            await engineAsks();
+            plays(6);
+            expect(shown()).toEqual({ round: false, panel: false });
+        });
+    });
+
+    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: the engine's own tries.
+    describe('a channel its engine opens again', () => {
+        let places: PlayingStreamsService;
+
+        beforeEach(() => {
+            places = TestBed.inject(PlayingStreamsService);
+        });
+
+        // The provider counts a place six minutes more: asked at the first
+        // cut, « Compte plein » would speak of ourselves.
+        it('goes at once at a first cut, and asks only when cut again within fifteen seconds', async () => {
+            view.place = 'full';
+            player().playbackReconnecting.emit();
+            expect(places.lostUrls()).toEqual([]);
+            expect(await engineAsks()).toBe('unknown');
+            expect(ask).not.toHaveBeenCalled();
+
+            // Never back in between: the same cut, nobody else.
+            await after(8_000);
+            player().playbackReconnecting.emit();
+            expect(await engineAsks()).toBe('unknown');
+
+            // Back, it held: a new cut.
+            plays(6);
+            await after(15_000);
+            player().playbackReconnecting.emit();
+            expect(await engineAsks()).toBe('unknown');
+            expect(ask).not.toHaveBeenCalled();
+
+            // Back, and cut 8 s later: somebody took the place.
+            plays(7);
+            await after(8_000);
+            player().playbackReconnecting.emit();
+            expect(places.lostUrls()).toEqual([CHANNEL]);
+
+            // Left already: the place is the channel's again.
+            view.place = 'free';
+            expect(await engineAsks()).toBe('free');
+            expect(places.lostUrls()).toEqual([]);
+
+            view.place = 'full';
+            plays(8);
+            await after(8_000);
+            player().playbackReconnecting.emit();
+            expect(await engineAsks()).toBe('full');
+            expect(ask).toHaveBeenCalledTimes(2);
+        });
+
+        async function cutTwice(): Promise<void> {
+            player().playbackReconnecting.emit();
+            await engineAsks();
+            plays(6);
+            await after(8_000);
+            player().playbackReconnecting.emit();
+        }
+
+        it('says « Compte plein » at once when somebody took it, then comes back by itself', async () => {
+            view.place = 'full';
+            await cutTwice();
+            expect(await engineAsks()).toBe('full');
+            cut({ sourceUrl: CHANNEL });
+            expect(shown()).toEqual({ round: false, panel: true });
+            expect(component.accountFull()).toBe(true);
+            expect(places.lostUrls()).toEqual([CHANNEL]);
+            await after(29_999);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(component.reloadToken()).toBe(0);
+
+            view.place = 'free';
+            await after(1);
+            expect(component.reloadToken()).toBe(1);
+            expect(places.lostUrls()).toEqual([]);
+            expect(shown()).toEqual({ round: true, panel: false });
+        });
+
+        // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
+        it('taken as Aurora paused what plays, its place is not watched', async () => {
+            view.place = 'full';
+            await cutTwice();
+            expect(await engineAsks()).toBe('full');
+            appPaused();
+            cut({ sourceUrl: CHANNEL });
+            expect(component.accountFull()).toBe(true);
+            view.place = 'free';
+            await after(360_000);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(component.reloadToken()).toBe(0);
+        });
+
+        it('says it of a refusal too, once the account is known full', async () => {
+            view.place = 'full';
+            await cutTwice();
+            await engineAsks();
+            cut({ sourceUrl: CHANNEL, httpStatus: 403 });
+            expect(component.accountFull()).toBe(true);
+        });
+
+        it('leaves an answer that comes after another channel to nobody', async () => {
+            let answer: (place: PlaceAfterCut) => void = () => undefined;
+            await cutTwice();
+            ask.mockImplementationOnce(
+                () => new Promise((resolve) => (answer = resolve))
+            );
+            const asked = engineAsks();
+            show('https://example.com/live/u/p/8.ts', true);
+            await after(0);
+            plays(1);
+            answer('full');
+            await asked;
+            cut({ sourceUrl: 'https://example.com/live/u/p/8.ts' });
+            expect(component.accountFull()).toBe(false);
+            expect(words()).toBe('CHANNEL_DOWN');
+        });
+
+        // APK-MOBILE.md, 3.19: the phone app, hidden, closed it itself.
+        describe('let go by the phone app', () => {
+            it('has no place left, its stop counted once, and asks as after its own stop', async () => {
+                player().connectionLetGo.emit();
+                player().connectionLetGo.emit();
+                expect(places.lostUrls()).toEqual([CHANNEL]);
+                expect(places.placesHeld()).toEqual([]);
+                expect(
+                    places
+                        .stoppedWithin(360_000, Date.now())
+                        .filter((url) => url === CHANNEL)
+                ).toHaveLength(1);
+
+                expect(await engineAsks()).toBe('free');
+                expect(ask).toHaveBeenLastCalledWith(
+                    expect.objectContaining({
+                        streamUrl: CHANNEL,
+                        letGo: true,
+                    })
+                );
+                expect(places.lostUrls()).toEqual([]);
+                // It opens as a channel he chooses: nothing is down.
+                await after(60_000);
+                expect(shown()).toEqual({ round: false, panel: false });
+
+                // Cut later on: no longer a stop of its own.
+                plays(1);
+                await cutTwice();
+                await engineAsks();
+                expect(ask).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ letGo: false })
+                );
+            });
+
+            it('paused while its engine tried, no longer says it tries', async () => {
+                await cutTwice();
+                await after(5_000);
+                expect(words()).toBe('CHANNEL_DOWN');
+                player().connectionLetGo.emit();
+                await after(60_000);
+                expect(shown()).toEqual({ round: false, panel: false });
+                expect(places.lostUrls()).toEqual([CHANNEL]);
+            });
+
+            it('says « Compte plein » when somebody took it, then comes back by itself', async () => {
+                view.place = 'full';
+                player().connectionLetGo.emit();
+                expect(await engineAsks()).toBe('full');
+                cut({ sourceUrl: CHANNEL, moment: undefined });
+                expect(shown()).toEqual({ round: false, panel: true });
+                expect(component.accountFull()).toBe(true);
+
+                view.place = 'free';
+                await after(30_000);
+                expect(component.reloadToken()).toBe(1);
+                expect(places.lostUrls()).toEqual([]);
+            });
+
+            it('says the channel is down while its account stays silent, and awaits it', async () => {
+                view.place = 'unreachable';
+                player().connectionLetGo.emit();
+                await after(60_000);
+                // Hidden: nothing to say yet.
+                expect(shown()).toEqual({ round: false, panel: false });
+
+                await engineAsks();
+                await after(4_999);
+                expect(shown()).toEqual({ round: false, panel: false });
+                await after(1);
+                expect(words()).toBe('CHANNEL_DOWN');
+
+                cut({ sourceUrl: CHANNEL, moment: undefined });
+                expect(shown()).toEqual({ round: true, panel: false });
+                view.place = 'free';
+                await after(30_000);
+                expect(component.reloadToken()).toBe(1);
+            });
+        });
+
+        it('starts nothing without a network, and asks nobody', async () => {
+            await cutTwice();
+            jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(
+                false
+            );
+            expect(await engineAsks()).toBe('unreachable');
+            expect(ask).not.toHaveBeenCalled();
+        });
+    });
+});

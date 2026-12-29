@@ -205,6 +205,9 @@ describe('partials kept when the disk refuses the writing', () => {
             Array.from({ length: chunks }, () => Buffer.alloc(10, 'r')),
             { objectMode: false }
         );
+    const bytes10 = () => bytes(1);
+    /** A disk that takes everything. */
+    const soundDisk = () => refusingDisk('ENOSPC', Infinity);
     /** A film of 100 bytes begun earlier, and the answer that continues it. */
     const begun: Partial<DownloadTask> = {
         filePath: '/downloads/movie.mp4',
@@ -213,7 +216,12 @@ describe('partials kept when the disk refuses the writing', () => {
     };
     const rest = () => ({
         data: bytes(6),
-        headers: { 'content-range': 'bytes 40-99/100', etag: '"etag-disk"' },
+        headers: {
+            'content-range': 'bytes 40-99/100',
+            // The rest of a film is never taken for a page, whatever its label.
+            'content-type': 'text/html',
+            etag: '"etag-disk"',
+        },
         status: 206,
     });
 
@@ -222,7 +230,8 @@ describe('partials kept when the disk refuses the writing', () => {
         options: Partial<ResumeHarnessOptions>,
         task: Partial<DownloadTask> = {},
         /** The disk was unplugged: what reading its file answers then. */
-        sizeOnceUnplugged?: () => number
+        sizeOnceUnplugged?: () => number,
+        ends: 'failed' | 'paused' = 'failed'
     ): Promise<{ failed: Record<string, unknown>; harness: ResumeHarness }> {
         const harness = await setupResumeHarness({
             finalSize: 'enoent',
@@ -246,12 +255,206 @@ describe('partials kept when the disk refuses the writing', () => {
             );
         }
         harness.runtime.enqueueDownload({ ...createTask(), ...task });
-        await waitForResumeStatus(harness.set, 'failed');
+        await waitForResumeStatus(harness.set, ends);
         const failed = harness.set.mock.calls
             .map(([value]) => value)
-            .find((value) => value.status === 'failed');
+            .find((value) => value.status === ends);
         return { failed, harness };
     }
+
+    /** The film waits for room (idea 132): its row is paused. */
+    const waitOnto = async (
+        disk: Writable,
+        options: Partial<ResumeHarnessOptions>,
+        task: Partial<DownloadTask> = {}
+    ) => {
+        const { failed, harness } = await downloadOnto(
+            disk,
+            options,
+            task,
+            undefined,
+            'paused'
+        );
+        return { harness, waiting: failed };
+    };
+    /** Left free on a large disk. */
+    const RESERVE = 512 * 1024 ** 2;
+    const waitsFor = (needed: number) =>
+        expect.stringContaining(`DOWNLOAD_WAITS_FOR_SPACE (${needed})`);
+
+    // Idea 132 (Hugo, 23 Dec 2026): « Le disque presque plein : prévenu
+    // avant, rien de perdu ».
+    it('writes nothing of a film the disk has no room for: it waits, paused', async () => {
+        const { harness, waiting } = await waitOnto(soundDisk(), {
+            freeBytes: () => RESERVE + 99,
+        });
+
+        expect(harness.createWriteStream).not.toHaveBeenCalled();
+        // No empty file, and « Resume » will take the folder chosen by then.
+        expect(harness.removePartialDownloadFile).toHaveBeenCalledWith(
+            '/downloads/movie.mp4'
+        );
+        expect(waiting).toMatchObject({
+            bytesDownloaded: 0,
+            errorMessage: waitsFor(RESERVE + 100),
+            filePath: null,
+            totalBytes: 100,
+        });
+        expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts only what is still to come of a film begun earlier, kept as it was', async () => {
+        const { harness, waiting } = await waitOnto(
+            soundDisk(),
+            {
+                freeBytes: () => RESERVE + 59,
+                partialSize: 40,
+                response: rest(),
+            },
+            begun
+        );
+
+        expect(harness.createWriteStream).not.toHaveBeenCalled();
+        expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
+        expect(waiting).toMatchObject({
+            bytesDownloaded: 40,
+            errorMessage: waitsFor(RESERVE + 60),
+            filePath: '/downloads/movie.mp4',
+            resumeValidator: '"etag-disk"',
+            totalBytes: 100,
+        });
+
+        // One byte more, and it is written.
+        const roomy = await downloadOnto(
+            refusingDisk('EIO', 0),
+            {
+                freeBytes: () => RESERVE + 60,
+                partialSize: 40,
+                response: rest(),
+            },
+            begun
+        );
+        expect(roomy.harness.createWriteStream).toHaveBeenCalled();
+    });
+
+    it('waits, what is written kept, when the disk fills up meanwhile and refuses', async () => {
+        const free = [RESERVE * 3, 10];
+        const { harness, waiting } = await waitOnto(refusingDisk('ENOSPC', 2), {
+            freeBytes: () => free.shift() ?? 10,
+            partialSizeAfterTransferError: 20,
+        });
+
+        expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
+        expect(waiting).toMatchObject({
+            bytesDownloaded: 20,
+            errorMessage: waitsFor(RESERVE + 80),
+            filePath: '/downloads/movie.mp4',
+            resumeValidator: '"etag-disk"',
+            totalBytes: 100,
+        });
+    });
+
+    it.each([
+        // A quota: resumed on its own, it would be refused again and again.
+        ['full with room to spare', 'ENOSPC', RESERVE * 3, 'DISK_FULL'],
+        ['failing, room or not', 'EIO', 10, 'DISK_WRITE_FAILED'],
+    ])('still fails on a disk %s', async (_label, code, then, word) => {
+        const free = [RESERVE * 3];
+        const { failed } = await downloadOnto(refusingDisk(code, 2), {
+            freeBytes: () => free.shift() ?? then,
+            partialSizeAfterTransferError: 20,
+        });
+
+        expect(failed).toMatchObject({
+            bytesDownloaded: 20,
+            errorMessage: expect.stringContaining(`DOWNLOAD_${word}`),
+        });
+    });
+
+    it('stops before the disk is full: half the reserve is left to Windows', async () => {
+        const looks: (() => void)[] = [];
+        const everyTwoSeconds = jest
+            .spyOn(global, 'setInterval')
+            .mockImplementation(((look: () => void, ms: number) => {
+                if (ms === 2_000) looks.push(look);
+                return { unref: () => undefined };
+            }) as never);
+        // Its last bytes never come: only the look at the disk can end it.
+        const endless = new Readable({ read: () => undefined });
+        endless.push(Buffer.alloc(20, 'r'));
+        let free = RESERVE * 3;
+        try {
+            const ending = waitOnto(soundDisk(), {
+                freeBytes: () => free,
+                partialSizeAfterTransferError: 20,
+                response: {
+                    data: endless,
+                    headers: { 'content-length': '100', etag: '"etag-disk"' },
+                    status: 200,
+                },
+            });
+            // Begun with room; something else fills the disk afterwards.
+            while (looks.length === 0) {
+                await new Promise((resolve) => setTimeout(resolve, 1));
+            }
+            const lookWith = async (freeBytes: number) => {
+                free = freeBytes;
+                looks[0]();
+                await new Promise((resolve) => setTimeout(resolve, 5));
+            };
+            await lookWith(RESERVE / 2);
+            expect(endless.destroyed).toBe(false);
+            await lookWith(RESERVE / 2 - 1);
+
+            const { waiting } = await ending;
+            expect(waiting).toMatchObject({
+                bytesDownloaded: 20,
+                errorMessage: waitsFor(RESERVE + 80),
+                filePath: '/downloads/movie.mp4',
+                resumeValidator: '"etag-disk"',
+                totalBytes: 100,
+            });
+        } finally {
+            everyTwoSeconds.mockRestore();
+        }
+    });
+
+    it('says before it begins that a FAT32 disk takes no file over 4 GB', async () => {
+        const film = (bytes: number) => ({
+            freeBytes: () => 1e11,
+            response: {
+                data: bytes10(),
+                headers: { 'content-length': String(bytes) },
+                status: 200,
+            },
+        });
+        const { failed, harness } = await downloadOnto(soundDisk(), {
+            ...film(2 ** 32),
+            refusesLargeFiles: true,
+        });
+        expect(harness.createWriteStream).not.toHaveBeenCalled();
+        expect(failed).toMatchObject({
+            errorMessage: expect.stringContaining(
+                'DOWNLOAD_TOO_LARGE_FOR_DISK'
+            ),
+            filePath: null,
+        });
+
+        // Any other disk: asked, given back its empty file, then written.
+        const ntfs = await downloadOnto(refusingDisk('EIO', 0), film(2 ** 32));
+        expect(ntfs.harness.truncate.mock.calls).toEqual([
+            ['/downloads/movie.mp4.part', 2 ** 32],
+            ['/downloads/movie.mp4.part', 0],
+        ]);
+        expect(ntfs.harness.createWriteStream).toHaveBeenCalled();
+
+        // A film of 4 GB at most is never asked about.
+        const small = await downloadOnto(
+            refusingDisk('EIO', 0),
+            film(2 ** 32 - 1)
+        );
+        expect(small.harness.truncate).not.toHaveBeenCalled();
+    });
 
     it.each([
         ['ENOSPC', 'DOWNLOAD_DISK_FULL (ENOSPC)', '"etag-disk"'],
@@ -355,6 +558,197 @@ describe('partials kept when the disk refuses the writing', () => {
             filePath: '/downloads/movie.mp4',
             totalBytes: null,
         });
+    });
+
+    // 3R-TELECHARGEMENT-REFUS-A-LA-REPRISE-EFFACE-F5: a refusal says nothing
+    // about the bytes on the disk, yet it used to delete them.
+    it.each([
+        [458, 'DOWNLOAD_REFUSED (458)'],
+        [503, 'DOWNLOAD_REFUSED (503)'],
+        [404, 'DOWNLOAD_REFUSED (404)'],
+        [undefined, 'certificate has expired'],
+    ])(
+        'keeps a film begun earlier when the provider answers %s to its retry',
+        async (status, message) => {
+            const refusal = Object.assign(
+                new Error(
+                    status
+                        ? `Request failed with status code ${status}`
+                        : 'certificate has expired'
+                ),
+                status
+                    ? { code: 'ERR_BAD_REQUEST', response: { status } }
+                    : { code: 'CERT_HAS_EXPIRED' }
+            );
+            const { failed, harness } = await downloadOnto(
+                refusingDisk('ENOSPC', 0),
+                { partialSize: 40, response: { requestError: refusal } },
+                begun
+            );
+
+            expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
+            expect(failed).toMatchObject({
+                bytesDownloaded: 40,
+                errorMessage: expect.stringContaining(message),
+                filePath: '/downloads/movie.mp4',
+                resumeValidator: '"etag-disk"',
+                totalBytes: 100,
+            });
+            // Refused at once: the provider is not asked again and again.
+            expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(
+                1
+            );
+        }
+    );
+
+    it('takes no network failure for a refusal: asked again, the film kept', async () => {
+        const cut = Object.assign(new Error('connect ECONNREFUSED'), {
+            code: 'ECONNREFUSED',
+        });
+        const { failed, harness } = await downloadOnto(
+            refusingDisk('ENOSPC', 0),
+            { partialSize: 40, response: { requestError: cut } },
+            begun
+        );
+
+        expect(failed).toMatchObject({
+            bytesDownloaded: 40,
+            errorMessage: expect.stringContaining(
+                'DOWNLOAD_NETWORK_INTERRUPTED (ECONNREFUSED)'
+            ),
+            filePath: '/downloads/movie.mp4',
+        });
+        expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(4);
+    });
+
+    it('keeps nothing of a film refused before its first byte', async () => {
+        const refusal = new Error('Request failed with status code 458');
+        const { failed } = await downloadOnto(refusingDisk('ENOSPC', 0), {
+            response: { requestError: refusal },
+        });
+
+        expect(failed).toMatchObject({
+            errorMessage: 'Request failed with status code 458',
+            filePath: null,
+        });
+    });
+
+    it('says a provider that cannot be reached, and keeps its address to itself', async () => {
+        const unreachable = Object.assign(
+            new Error('connect ECONNREFUSED 203.0.113.7:8080'),
+            { code: 'ECONNREFUSED' }
+        );
+        const { failed } = await downloadOnto(refusingDisk('ENOSPC', 0), {
+            response: { requestError: unreachable },
+        });
+
+        expect(failed).toMatchObject({
+            errorMessage:
+                'DOWNLOAD_UNREACHABLE (ECONNREFUSED): Check the connection, then Retry',
+            filePath: null,
+        });
+    });
+
+    // 3R-TELECHARGEMENT-PAGE-A-LA-PLACE-DU-FILM-F5: « account expired », said
+    // by a page and a 200, was saved as the film, over the one begun earlier.
+    // Each part comes on its own, as from the network: given as a list,
+    // Readable.from buffers them all before the first is read.
+    async function* arriving(parts: (Buffer | string)[]) {
+        for (const part of parts) {
+            await new Promise((resolve) => setImmediate(resolve));
+            yield Buffer.from(part);
+        }
+    }
+    const answer = (type: string, ...parts: (Buffer | string)[]) => ({
+        data: Readable.from(arriving(parts), { objectMode: false }),
+        headers: { 'content-type': type, etag: '"etag-page"' },
+        status: 200,
+    });
+    const expired = () =>
+        answer('text/html; charset=UTF-8', '<p>\r\n', 'Compte expiré</p>');
+
+    it.each([
+        ['a page', '"etag-disk"', expired],
+        // Without it, the film on the disk was emptied to start again.
+        ['a page, the film having no validator,', null, expired],
+        ['an empty page', '"etag-disk"', () => answer('text/html')],
+        [
+            'a message in JSON',
+            '"etag-disk"',
+            () => answer('application/json', '{"user_info":{"auth":0}}'),
+        ],
+        [
+            'a playlist',
+            '"etag-disk"',
+            () => answer('application/vnd.apple.mpegurl', '#EXTM3U\n'),
+        ],
+    ])(
+        'keeps a film begun earlier when %s comes in its place',
+        async (_label, resumeValidator, response) => {
+            const { failed, harness } = await downloadOnto(
+                soundDisk(),
+                { partialSize: 40, response: response() },
+                { ...begun, resumeValidator }
+            );
+
+            expect(harness.createWriteStream).not.toHaveBeenCalled();
+            expect(harness.truncate).not.toHaveBeenCalled();
+            expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
+            expect(failed).toMatchObject({
+                bytesDownloaded: 40,
+                errorMessage: expect.stringContaining('DOWNLOAD_NOT_A_FILM'),
+                filePath: '/downloads/movie.mp4',
+                resumeValidator,
+                totalBytes: 100,
+            });
+            expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(
+                1
+            );
+        }
+    );
+
+    it('never saves a page as the film', async () => {
+        const { failed, harness } = await downloadOnto(soundDisk(), {
+            response: expired(),
+        });
+
+        expect(harness.createWriteStream).not.toHaveBeenCalled();
+        expect(failed).toMatchObject({
+            errorMessage: expect.stringContaining('DOWNLOAD_NOT_A_FILM'),
+            filePath: null,
+        });
+    });
+
+    it.each([
+        [
+            'a real film the provider labels as a page',
+            'movie.mp4',
+            'text/html',
+            [Buffer.concat([Buffer.from('G@'), Buffer.alloc(700, 0)])],
+        ],
+        [
+            'the same, short and in small pieces',
+            'movie.avi',
+            'text/html',
+            ['RIFF', Buffer.from([16, 0, 0, 0]), 'AVI LIST'],
+        ],
+        [
+            'a playlist, when it is the file asked for',
+            'movie.m3u8',
+            'application/vnd.apple.mpegurl',
+            ['#EXTM3U\n', '#EXTINF:6,\n', 'https://example.test/1.ts\n'],
+        ],
+    ])('still saves %s', async (_label, fileName, type, parts) => {
+        const film = Buffer.concat(parts.map((part) => Buffer.from(part)));
+        const harness = await setupResumeHarness({
+            finalSize: film.length,
+            partialSize: 0,
+            response: answer(type, ...parts),
+        });
+        harness.runtime.enqueueDownload({ ...createTask(), fileName });
+        await waitForResumeStatus(harness.set, 'completed');
+
+        expect(Buffer.concat(harness.writtenChunks)).toEqual(film);
     });
 
     it('leaves no empty file behind, and still says the disk is full', async () => {

@@ -34,9 +34,11 @@ describe('SettingsGeneralSectionComponent language select', () => {
             startupBehavior: new FormControl('first-view'),
             startupWindowMode: new FormControl('normal'),
             portalConnectivityGuard: new FormControl(true),
+            waitDuringGames: new FormControl(true),
             stripCountryPrefix: new FormControl(false),
             showFrenchContentOnly: new FormControl(true),
             showLiveSectionTitles: new FormControl(false),
+            oneLinePerChannel: new FormControl(true),
             showStalkerPortals: new FormControl(false),
             ...extra,
         });
@@ -123,6 +125,29 @@ describe('SettingsGeneralSectionComponent language select', () => {
         expect(form.value.showLiveSectionTitles).toBe(true);
     });
 
+    // Idea 44: Direct's versions on their own lines again, for who wants them.
+    it('shows « one line per channel » on in the same card, and turns it off in the form', async () => {
+        const { fixture, form } = await render(Language.FRENCH);
+        const toggle = await TestbedHarnessEnvironment.loader(
+            fixture
+        ).getHarness(
+            MatSlideToggleHarness.with({
+                selector: '[data-test-id="one-line-per-channel-toggle"]',
+            })
+        );
+        const row = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-setting-id="one-line-per-channel"]'
+        );
+        expect(
+            row
+                ?.closest('.settings-card')
+                ?.querySelector('[data-setting-id="show-live-section-titles"]')
+        ).not.toBeNull();
+        expect(await toggle.isChecked()).toBe(true);
+        await toggle.toggle();
+        expect(form.value.oneLinePerChannel).toBe(false);
+    });
+
     // C546 D (Hugo, 14 Dec 2026 at 13:28: « juste le désactiver […] dans un
     // paramètre », 13:35: « Je valide pour Stalker »): its own card, off.
     it('shows the Stalker portals switch off in its own card, under its search anchor, and turns it on in the form', async () => {
@@ -155,6 +180,37 @@ describe('SettingsGeneralSectionComponent language select', () => {
         expect(form.value.showStalkerPortals).toBe(true);
     });
 
+    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
+    it('shows the games switch on where Windows can tell, under its search anchor, and turns it off in the form', async () => {
+        const { fixture, form } = await render(Language.FRENCH);
+        const card = () =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-test-id="games-setting"]'
+            );
+        expect(card()).toBeNull();
+
+        fixture.componentRef.setInput('supportsWaitDuringGames', true);
+        fixture.detectChanges();
+        const toggle = await TestbedHarnessEnvironment.loader(
+            fixture
+        ).getHarness(
+            MatSlideToggleHarness.with({
+                selector: '[data-test-id="wait-during-games-toggle"]',
+            })
+        );
+        expect(card()?.querySelector('h3')?.textContent?.trim()).toBe(
+            'SETTINGS.CARD_GAMES'
+        );
+        expect(
+            card()?.querySelector(
+                '[data-setting-id="wait-during-games"] [data-test-id="wait-during-games-toggle"]'
+            )
+        ).not.toBeNull();
+        expect(await toggle.isChecked()).toBe(true);
+        await toggle.toggle();
+        expect(form.value.waitDuringGames).toBe(false);
+    });
+
     // C73 B 3/3: the list of the titles hidden one by one closes the section,
     // where the toast's « Réglages ▸ Général » sends.
     it('ends with the « Titres masqués » group, its list under its search anchor', async () => {
@@ -173,6 +229,28 @@ describe('SettingsGeneralSectionComponent language select', () => {
                 ?.querySelector('app-settings-hidden-titles')
                 ?.getAttribute('aria-labelledby')
         ).toBe('hidden-titles-label');
+    });
+
+    // IDEE-199: the journal of errors is a file of the app on the PC.
+    it('offers « Copier le rapport » last, in the app on the PC only', async () => {
+        const { fixture } = await render(Language.FRENCH);
+        const host = fixture.nativeElement as HTMLElement;
+        const row = () =>
+            host.querySelector('[data-setting-id="error-report"]');
+        // The input's default: a browser.
+        expect(row()).toBeNull();
+
+        fixture.componentRef.setInput('supportsErrorReport', true);
+        fixture.detectChanges();
+
+        const groups = host.querySelectorAll(':scope > section > section');
+        expect(groups[groups.length - 1].contains(row())).toBe(true);
+        expect(row()?.querySelector('h4')?.id).toBe('error-report-label');
+        expect(
+            row()?.querySelector(
+                'app-settings-error-report[aria-labelledby="error-report-label"] [data-test-id="error-report-copy"]'
+            )
+        ).not.toBeNull();
     });
 
     // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no right click.

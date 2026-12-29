@@ -39,6 +39,7 @@
                 [watchedCounts]="watchedCounts()"
                 [seasonLoadStates]="seasonLoadStates()"
                 [playingSeasonKey]="playingSeasonKey()"
+                (seasonPrefetch)="seasonPrefetch.emit($event)"
                 (seasonSelected)="onSeasonSelected($event)"
                 (backToPlayingRequested)="backToPlaying()"
             />

@@ -152,6 +152,26 @@ describe('Comptes on a phone held upright: the sheet', () => {
         expect(rule(phone, '.box--wide')).toMatch(SPAN_ALL);
     });
 
+    it('gives every button 48 px under the finger, its drawing untouched', () => {
+        for (const button of [
+            'poster__prepare',
+            'poster__edit',
+            'poster__delete',
+            'poster__stop',
+            'add-row__add',
+            'add-row__clean',
+        ]) {
+            const own = new RegExp(
+                `\\.${button}(?:,[^{}]*)?\\s*\\{[^}]*position: relative;`
+            );
+            const zone = new RegExp(
+                `\\.${button}::after[^{}]*\\{[^}]*width: max\\(100%, 48px\\);\\s*height: max\\(100%, 48px\\);`
+            );
+            expect(phone).toMatch(own);
+            expect(phone).toMatch(zone);
+        }
+    });
+
     it('draws the note dashed, its lock at 18 px (comptes.html:43-44)', () => {
         const note = rule(phone, '.poster__pc-note');
         expect(note).toContain('display: flex');

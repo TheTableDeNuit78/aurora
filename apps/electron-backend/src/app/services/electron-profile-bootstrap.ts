@@ -2,8 +2,9 @@ import { app } from 'electron';
 import {
     getElectronUserDataPath,
     IPTVNATOR_DATA_DIR_ENV,
-} from '@iptvnator/shared/database';
+} from '@iptvnator/shared/database/path-utils';
 import { resolveAuroraProfile } from './aurora-profile';
+import { keepSeenImages } from './seen-images-cache';
 
 // Aurora's own folders, before anything creates the data root.
 const profile = resolveAuroraProfile(app.getPath('appData'));
@@ -12,3 +13,4 @@ if (!process.env[IPTVNATOR_DATA_DIR_ENV]?.trim())
 
 getElectronUserDataPath(); // E2E: creates <dir>/user-data, as before
 app.setPath('userData', profile.userData);
+keepSeenImages(app.commandLine, profile.userData);

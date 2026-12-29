@@ -226,6 +226,11 @@ async function restore() {
     restoreFromUpdateCopy(fresh, copy);
     fresh.close();
     return {
+        // The next start runs the data migrations on the rows put back.
+        wholeMark: values(
+            path,
+            'SELECT application_id AS x FROM pragma_application_id'
+        ),
         playlists: values(path, 'SELECT id AS x FROM playlists'),
         recent: values(path, 'SELECT content_id AS x FROM recently_viewed'),
         content: values(path, 'SELECT id AS x FROM content'),

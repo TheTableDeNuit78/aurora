@@ -1,5 +1,8 @@
 import { tmdbBackdropUrl, tmdbPosterUrl, tmdbProfileUrl } from './tmdb-config';
-import { extractYear } from '@iptvnator/shared/interfaces';
+import {
+    extractYear,
+    type TmdbEnrichedCastMember,
+} from '@iptvnator/shared/interfaces';
 import { TmdbPersonCredit, TmdbPersonDetails } from './tmdb.types';
 
 /**
@@ -64,6 +67,36 @@ export interface ActorFilmographyCredit {
     billing?: number;
     /** The title's backdrop: the sheet the viewer came from, behind the page. */
     backdropUrl?: string;
+}
+
+/** One TMDB request per creator: the first two are enough for a row. */
+const MAX_CREATORS = 2;
+
+export interface TmdbCreator {
+    readonly id: number;
+    readonly name: string;
+}
+
+/** The first two creators TMDB names with a person id, each once. */
+export function pickCreators(
+    members: readonly TmdbEnrichedCastMember[] | null | undefined
+): TmdbCreator[] {
+    const creators: TmdbCreator[] = [];
+    for (const member of members ?? []) {
+        const id = Number(member?.tmdbPersonId);
+        const name = member?.name?.trim();
+        if (
+            !Number.isInteger(id) ||
+            id <= 0 ||
+            !name ||
+            creators.some((creator) => creator.id === id)
+        ) {
+            continue;
+        }
+        creators.push({ id, name });
+        if (creators.length === MAX_CREATORS) break;
+    }
+    return creators;
 }
 
 /** What /person combined_credits also gives each credit (A5). */

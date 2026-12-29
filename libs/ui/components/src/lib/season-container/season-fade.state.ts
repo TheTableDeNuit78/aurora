@@ -19,6 +19,8 @@ const SEASON_FADE_KEYFRAMES: Keyframe[] = [
 ];
 const SEASON_FADE_TIMING: KeyframeAnimationOptions = {
     duration: 260,
+    // 16 ms in: the new season shows in the first frame after the click.
+    delay: -16,
     easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
 };
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';

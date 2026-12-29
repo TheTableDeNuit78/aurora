@@ -1,7 +1,7 @@
 /**
  * Main-process work that only has to exist once the renderer has started
- * loading: portal, EPG, download, player and probe IPC, the
- * database, and the recovery passes that follow the first load.
+ * loading: portal, EPG, download, player and probe IPC, the phone's
+ * server, the database, and the recovery passes that follow the first load.
  *
  * Aurora has no automatic updates (Hugo, 16 Nov 2026 at 23:35: « Et sup les
  * maj auto aussi »): IPTVnator's updater would fetch and install
@@ -12,7 +12,8 @@
  * window's `did-start-loading` listener (see deferred-bootstrap.ts), so the
  * heavy dependencies it pulls in (axios, drizzle-orm, better-sqlite3) are
  * evaluated while the renderer parses and runs its own bundle instead of
- * before the window can load at all.
+ * before the window can load at all. `main.spec.ts` keeps them out of what
+ * main.ts loads at once.
  *
  * Keep `bootstrapDeferredEvents()` synchronous: the guarantee that no
  * renderer `invoke` finds a missing handler depends on it.
@@ -33,6 +34,10 @@ import {
     scheduleWeeklyDatabaseCheck,
 } from '../services/database-damage-check';
 import DatabaseEvents from '../events/database.events';
+import { askGameBeforeStarting } from '../events/database/download-game';
+import { showDownloadsOnIcon } from '../events/database/download-icon';
+import { settleLeftMoves } from '../events/database/download-relocate-journal';
+import { holdDownloads } from '../events/database/download-runtime';
 import {
     resetStaleDownloads,
     setMainWindow as setDownloadsMainWindow,
@@ -58,13 +63,25 @@ import {
     stopCastBeforeQuit,
 } from '../events/cast.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
+import { registerErrorReportHandlers } from '../events/error-report.events';
+import { openConnectionsAhead } from '../services/connections-ahead';
 import { traceStartupPhase } from '../services/debug-trace';
 import { databaseWorkerClient } from '../services/database-worker-client';
+import {
+    followGames,
+    isGameRunning,
+    registerGameMode,
+    stopGameMode,
+} from '../services/game/game-mode';
 import { settleHeldWrites } from '../services/held-writes';
 import {
     connectHostedTv,
     hostedTvStatusChanged,
+    registerHostedServerEvents,
+    restoreHostedServer,
+    stopHostedServerOnQuit,
 } from '../services/hosted-server.service';
+import { HOSTED_SERVER_ENABLED, store } from '../services/store.service';
 import {
     registerFirebaseBackupEvents,
     startFirebaseBackup,
@@ -81,6 +98,10 @@ import {
     registerSoundTracksReading,
     stopSoundTracksReading,
 } from '../services/sound-tracks-reading.instance';
+import {
+    startMovedPictures,
+    stopMovedPictures,
+} from '../services/moved-pictures.instance';
 import {
     startSeriesBackdropFill,
     stopSeriesBackdropFill,
@@ -118,17 +139,27 @@ export function bootstrapDeferredEvents(): void {
     // The TV (C228 d): nothing reaches it without a click — the PC's, or
     // the phone's, which the PC's server hands to the same service (C249 b).
     registerCastEvents();
+    registerHostedServerEvents(() => App.mainWindow);
     onCastStatus(hostedTvStatusChanged);
     connectHostedTv(castService);
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
+    // IDEE-199: « Copier le rapport » of the settings.
+    registerErrorReportHandlers();
+    // Idea 172: the connection a fiche's film starts on, open before its click.
+    openConnectionsAhead();
     // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).
     registerFirebaseBackupEvents();
     // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the Home page's, for the backup.
     registerFirebaseBackupListsEvents();
     // 4-15-B: Windows says the titles he was waiting for, Aurora not in front.
     registerWaitedArrivalNotices(() => App.mainWindow);
+    // Idea 148: while he plays, the downloads wait. Windows is first asked by
+    // the first of them, never at the start.
+    registerGameMode();
+    askGameBeforeStarting(isGameRunning);
+    followGames(holdDownloads);
     DatabaseEvents.bootstrapDatabaseEvents();
     EpgEvents.bootstrapEpgEvents();
 
@@ -136,6 +167,18 @@ export function bootstrapDeferredEvents(): void {
     // rebuild the window while the process runs, and a stale reference
     // silently swallows every DOWNLOADS_UPDATE_EVENT.
     App.onMainWindowCreated(setDownloadsMainWindow);
+    // Idea 197: how far the downloads are, on that window's taskbar icon.
+    App.onMainWindowCreated(showDownloadsOnIcon);
+
+    // Beside the page, never ahead of it: waited for, the phone's server
+    // kept the window hidden until its process answered (20 s at most).
+    // The page needs none of it: Settings reads its state again every
+    // 3 s, and what the page hands it is kept until it is ready.
+    if (store.get(HOSTED_SERVER_ENABLED, false)) {
+        restoreHostedServer().catch((error: unknown) =>
+            console.error("The phone's server could not start:", error)
+        );
+    }
 }
 
 /**
@@ -166,6 +209,12 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
     traceStartupPhase('reset-stale-downloads:done');
 
+    // Idea 145: a file the last session left between two folders. Not waited
+    // for: a sleeping disk must not hold the start.
+    void settleLeftMoves().catch((error: unknown) =>
+        console.error('[Downloads] A cut move could not be ended:', error)
+    );
+
     // 4-24 c: once a week, well after the start, the base is read whole
     // off the main process; a damage found is mended at the next start.
     scheduleWeeklyDatabaseCheck();
@@ -180,6 +229,9 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
     // Once per account: the series list backdrops an older import lacks (C158 a).
     startSeriesBackdropFill();
 
+    // The logos and posters whose site moved (idea 55).
+    startMovedPictures();
+
     // 3R-FIREBASE: last, once the window and the base are up — the read-back
     // first (2 a), then each change sent; nothing at all without a sign-in.
     startFirebaseBackup();
@@ -187,6 +239,10 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
 /** Tears down sessions and the DB worker; safe when nothing was started. */
 export function shutdownDeferredServices(): void {
+    // First: nothing that waits for the end of a game starts now.
+    stopGameMode();
+    // The phone's server is a process of its own: it would outlive Aurora.
+    stopHostedServerOnQuit();
     // A running ffmpeg would outlive Aurora on Windows.
     shutdownAudioRelay();
     // The TV's relays too; its last second was written before (will-quit).
@@ -196,6 +252,7 @@ export function shutdownDeferredServices(): void {
     stopSoundTracksReading();
     // Nor a series list.
     stopSeriesBackdropFill();
+    stopMovedPictures();
     // Nor the backup: its last send is over (beforeQuitDeferredServices), but
     // a window reopened during it starts a new engine, which the quit then
     // left listening and writing to the end. What waits stays on the disk.

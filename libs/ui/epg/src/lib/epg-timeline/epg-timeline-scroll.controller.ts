@@ -1,3 +1,4 @@
+import { computed, untracked } from '@angular/core';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { isSameDay } from 'date-fns';
 import { getTodayEpgDateKey, parseEpgDateKey } from '../epg-date';
@@ -18,8 +19,12 @@ export interface TimelineScrollContext {
     readonly nowMs: () => number;
     readonly viewDayKey: () => string;
     readonly commitDay: (dayKey: string) => void;
+    /** The channel whose guide is shown, when the host names it. */
+    readonly channelKey?: () => string | null;
     /** Whether the given day-key has any programme in the loaded window. */
     readonly hasProgramsForDay: (dayKey: string) => boolean;
+    /** Run once the render under way is done, before its paint. */
+    readonly afterRender: (run: () => void) => void;
 }
 
 /** Stable identity of a channel's programme set (changes when the channel does). */
@@ -59,6 +64,13 @@ export class TimelineScrollController {
     private scrollFrame = 0;
     private lastFocusKey: string | null = null;
     private lastScroller: HTMLElement | null = null;
+    private lastChannelKey: string | null = null;
+    /** The day the last channel opened on: today, then. */
+    private openedDayKey: string | null = null;
+    /** Where the track started when the ribbon was last looked at. */
+    private axisStartMs = 0;
+    /** A number: the 30s "now" tick, which rebuilds the axis, leaves it as is. */
+    private readonly axisStart = computed(() => this.ctx.axis().startMs);
 
     constructor(private readonly ctx: TimelineScrollContext) {}
 
@@ -71,8 +83,18 @@ export class TimelineScrollController {
         this.scrollToOffset(this.noonOffsetMin(dateKey), frac, smooth);
     }
 
+    /**
+     * A click animates from the next frame. The auto-focus lands with the
+     * render under way: a frame later, the ribbon would first show its far
+     * left, where no programme is rendered.
+     */
     scrollToOffset(offsetMin: number, frac: number, smooth = true): void {
-        requestAnimationFrame(() => this.placeAt(offsetMin, frac, smooth));
+        const place = () => this.placeAt(offsetMin, frac, smooth);
+        if (smooth) {
+            requestAnimationFrame(place);
+        } else {
+            this.ctx.afterRender(place);
+        }
     }
 
     private placeAt(offsetMin: number, frac: number, smooth: boolean): void {
@@ -134,6 +156,17 @@ export class TimelineScrollController {
     }
 
     /**
+     * The body of the host's auto-focus effect. Tracked deps are only the
+     * ribbon, the programmes and the start of the track; the rest runs untracked
+     * so 30s "now" ticks and zoom changes never re-trigger a jump.
+     */
+    followPrograms(programs: readonly EpgProgram[]): void {
+        const scroller = this.ctx.ribbon();
+        this.axisStart();
+        untracked(() => this.maybeAutoFocus(scroller, programs));
+    }
+
+    /**
      * Centre the current programme when a channel's EPG (re)loads or the ribbon
      * (re)mounts. Deduped by programme-set identity so the 30s "now" tick, zoom
      * changes, or a host re-emitting the same data never re-jump the viewport.
@@ -147,6 +180,11 @@ export class TimelineScrollController {
         if (!scroller || !key) {
             return;
         }
+        const { startMs } = this.ctx.axis();
+        const movedMin = (this.axisStartMs - startMs) / TIMELINE_MINUTE_MS;
+        this.axisStartMs = startMs;
+        const channelKey = this.ctx.channelKey?.() ?? null;
+        const remounted = scroller !== this.lastScroller;
         if (key === this.lastFocusKey) {
             // Same channel already focused. A *new* scroller element means the
             // ribbon was unmounted then remounted (e.g. the inline panel was
@@ -155,9 +193,28 @@ export class TimelineScrollController {
             // lands back on their programme rather than the far-left of the
             // guide. The same element (data re-emit / now-tick) is left alone so
             // we never yank the viewport out from under the user.
-            if (scroller !== this.lastScroller) {
+            if (remounted) {
                 this.lastScroller = scroller;
+                // Another copy of the channel can carry the same programmes.
+                this.lastChannelKey = channelKey;
                 this.restorePosition();
+            }
+            return;
+        }
+        // The same channel, its provider's guide taking over from this PC's
+        // (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5): the ribbon keeps the hour it
+        // shows, and one just mounted the day chosen on that channel.
+        if (
+            channelKey &&
+            channelKey === this.lastChannelKey &&
+            (!remounted || this.ctx.viewDayKey() !== this.openedDayKey)
+        ) {
+            this.lastFocusKey = key;
+            this.lastScroller = scroller;
+            if (remounted) {
+                this.restorePosition();
+            } else if (movedMin) {
+                this.shiftBy(scroller, movedMin);
             }
             return;
         }
@@ -172,9 +229,22 @@ export class TimelineScrollController {
         }
         this.lastFocusKey = key;
         this.lastScroller = scroller;
+        this.lastChannelKey = channelKey;
+        this.openedDayKey = todayKey;
         this.ctx.commitDay(todayKey);
         // Instant: land already centred, no annoying scroll animation.
         this.focusCurrentProgram(false);
+    }
+
+    /**
+     * Follow a track whose start moved, once it is drawn: read before, as the
+     * browser cuts a scroll past the end of a shorter track.
+     */
+    private shiftBy(scroller: HTMLElement, minutes: number): void {
+        const left = scroller.scrollLeft + minutes * this.ctx.scale();
+        this.ctx.afterRender(() =>
+            scroller.scrollTo({ left: Math.max(0, left), behavior: 'auto' })
+        );
     }
 
     /**

@@ -3,6 +3,7 @@ import {
     afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
+    computed,
     DestroyRef,
     ElementRef,
     inject,
@@ -15,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
 import { heroPhoneIndexAt, heroPhonePill } from './dashboard-hero-phone.utils';
+import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
 
 /** Without `scrollend`, the track is at rest once no scroll came for this long. */
@@ -59,6 +61,8 @@ export class DashboardHeroPhoneComponent {
     /** More than one title and motion allowed: the fill runs. */
     readonly canRotate = input(false);
     readonly reducedMotion = input(false);
+    /** The bars' places: a title still off screen keeps its own. */
+    readonly bars = input(HERO_THUMBNAILS_ALL_SHOWN);
 
     readonly selected = output<number>();
     readonly pauseToggled = output<void>();
@@ -70,6 +74,17 @@ export class DashboardHeroPhoneComponent {
     readonly prefetched = output<DashboardHeroPhonePrefetch>();
 
     readonly pillOf = heroPhonePill;
+
+    /**
+     * The shown title's bar is filled, running or standing still. About to
+     * run, it waits for a second title: full, it would start again from nothing.
+     */
+    readonly fillShown = computed(
+        () =>
+            this.canRotate() ||
+            this.reducedMotion() ||
+            this.bars().waiting.length === 0
+    );
 
     private readonly track =
         viewChild.required<ElementRef<HTMLElement>>('track');

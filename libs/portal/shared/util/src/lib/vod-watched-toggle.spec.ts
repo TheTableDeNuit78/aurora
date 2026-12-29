@@ -128,11 +128,21 @@ describe('createVodWatchedToggle', () => {
         };
     }
 
-    it('marks an unwatched movie by writing a full-progress row', async () => {
+    it('marks an unwatched movie at the click, and says so once its full-progress row is written', async () => {
         const t = setup(null);
         expect(t.toggle.isWatched()).toBe(false);
+        let written!: () => void;
+        t.playbackPositions.savePlaybackPositionOrThrow.mockReturnValueOnce(
+            new Promise<void>((resolve) => {
+                written = resolve;
+            })
+        );
 
-        await expect(t.toggle.toggle(t.target())).resolves.toBe(true);
+        const marking = t.toggle.toggle(t.target());
+        expect(t.toggle.isWatched()).toBe(true);
+        expect(t.feedback).toEqual([]);
+        written();
+        await expect(marking).resolves.toBe(true);
 
         expect(
             t.playbackPositions.savePlaybackPositionOrThrow
@@ -164,7 +174,7 @@ describe('createVodWatchedToggle', () => {
         expect(t.feedback).toEqual(['unmarked']);
     });
 
-    it('keeps the rendered row and reports when the write is refused', async () => {
+    it('gives the row back and reports when the write is refused', async () => {
         const t = setup(row(600));
         t.playbackPositions.savePlaybackPositionOrThrow.mockRejectedValue(
             new Error('disk full')
@@ -177,6 +187,16 @@ describe('createVodWatchedToggle', () => {
         expect(t.persisted).toEqual([]);
         expect(t.logger.error).toHaveBeenCalled();
         expect(t.toggle.busy()).toBe(false);
+
+        // Playback has started since the click: its row stays.
+        t.playbackPositions.savePlaybackPositionOrThrow.mockImplementationOnce(
+            async () => {
+                t.position.set(row(30));
+                throw new Error('disk full');
+            }
+        );
+        await expect(t.toggle.toggle(t.target())).resolves.toBe(false);
+        expect(t.position()).toEqual(row(30));
     });
 
     it('logs a failed post-write refresh without failing the toggle', async () => {

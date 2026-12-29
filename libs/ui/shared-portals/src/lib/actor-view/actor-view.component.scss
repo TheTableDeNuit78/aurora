@@ -140,6 +140,16 @@
         min-height: 40vh;
     }
 
+    // The same place as the spinner it follows.
+    &__failed {
+        color: var(--actor-muted);
+        font-size: 14px;
+        line-height: 1.5;
+        margin: 0;
+        padding: 0 24px;
+        text-align: center;
+    }
+
     // A5, `.i1-fond` and `.i1-voile`: the sheet the viewer came from, at
     // the top right (860 × 440), fading to the page on the left and below.
     &__origin-art,
@@ -623,7 +633,8 @@
         }
     }
 
-    // `.barre`: 4px at the poster's foot, its fill gliding.
+    // `.barre`: 4px at the poster's foot, its fill gliding once, back where
+    // it started, then still: a moving background is painted at every frame.
     &__bar {
         background: rgba(238, 238, 242, 0.16);
         bottom: 0;
@@ -633,7 +644,7 @@
         right: 0;
 
         i {
-            animation: actor-card-glide 6s linear infinite;
+            animation: actor-card-glide 6s linear;
             background: var(--actor-bar);
             background-size: 200% 100%;
             display: block;

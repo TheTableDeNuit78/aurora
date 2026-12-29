@@ -13,6 +13,7 @@ export type SettingsSearchRequirement =
     | 'epg-display'
     | 'startup-window-mode'
     | 'portal-connectivity-guard'
+    | 'wait-during-games'
     | 'vod-multi-source'
     /**
      * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,
@@ -24,7 +25,9 @@ export type SettingsSearchRequirement =
      * Not a phone touched by the finger alone (`FINGER_PHONE_MEDIA`): the
      * row changes only what a pointer that hovers shows (C395 c).
      */
-    | 'hover-pointer';
+    | 'hover-pointer'
+    /** In the phone app (`phoneApp()`), never in a browser. */
+    | 'phone-app';
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>

@@ -1,4 +1,9 @@
-import { Component, computed, signal } from '@angular/core';
+import {
+    Component,
+    computed,
+    CUSTOM_ELEMENTS_SCHEMA,
+    signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AccountFullCheckService } from './account-full-check.service';
 import { askPlaceAhead } from './ask-place-ahead';
@@ -22,6 +27,23 @@ class FicheComponent {
         askPlaceAhead({
             playlist: () => PLAYLIST,
             startable: computed(() => !!film()),
+        });
+    }
+}
+
+@Component({
+    selector: 'app-direct',
+    template: `<button type="button">Trier</button>
+        <mat-card role="button" data-catalog-focus-key="7"><b>TF1</b></mat-card>
+        <app-channel-list-item><b>M6</b></app-channel-list-item>`,
+    schemas: [CUSTOM_ELEMENTS_SCHEMA],
+})
+class DirectComponent {
+    constructor() {
+        askPlaceAhead({
+            playlist: () => PLAYLIST,
+            startable: computed(() => !!film()),
+            channels: true,
         });
     }
 }
@@ -90,6 +112,38 @@ describe('askPlaceAhead (5-LECTEUR-F5)', () => {
         gone.page.append(button);
         gone.reach('button');
         gone.reach('button', 'focusin');
+        expect(askAhead).not.toHaveBeenCalled();
+    });
+
+    it('asks for a channel on Direct: once to begin with, then as a tile or a row is reached, never for its other buttons', () => {
+        const askChannelAhead = jest.fn();
+        film.set(null);
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: AccountFullCheckService,
+                    useValue: { askAhead, askChannelAhead },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(DirectComponent);
+        const reach = (selector: string, type = 'pointerover') =>
+            (fixture.nativeElement as HTMLElement)
+                .querySelector(selector)
+                ?.dispatchEvent(new Event(type, { bubbles: true }));
+        fixture.detectChanges();
+        reach('mat-card');
+        expect(askChannelAhead).not.toHaveBeenCalled();
+
+        film.set('tiles');
+        fixture.detectChanges();
+        expect(askChannelAhead.mock.calls).toEqual([[PLAYLIST]]);
+        reach('button');
+        expect(askChannelAhead).toHaveBeenCalledTimes(1);
+        reach('mat-card b');
+        reach('mat-card', 'focusin');
+        reach('app-channel-list-item b');
+        expect(askChannelAhead).toHaveBeenCalledTimes(4);
         expect(askAhead).not.toHaveBeenCalled();
     });
 });

@@ -8,9 +8,16 @@ import {
     XtreamApiService,
     type XtreamAccountInfo,
 } from '@iptvnator/portal/xtream/data-access';
-import { DownloadItem, DownloadsService } from '@iptvnator/services';
+import {
+    DownloadItem,
+    DownloadPlaceService,
+    DownloadsService,
+} from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { PlayingAnywhereService } from '@iptvnator/ui/playback';
+import {
+    PlayingAnywhereService,
+    PlayingStreamsService,
+} from '@iptvnator/ui/playback';
 import {
     type AccountPlanTarget,
     readAccountUserInfo,
@@ -43,8 +50,10 @@ interface Hold {
      */
     others: number;
     /** What this hold paused, in order; never paused twice. */
-    readonly paused: number[];
+    paused: number[];
     seen: boolean;
+    /** Its film is asleep: the downloads run meanwhile (IDEE-160). */
+    lent: boolean;
     timer: ReturnType<typeof setTimeout> | null;
     told: boolean;
 }
@@ -73,11 +82,17 @@ type PhoneAccount = PlaybackPauseAccount & AccountPlanTarget;
  *
  * A download the user resumes or cancels during the playback is left as the
  * user left it: one playback never pauses it twice, nor resumes it.
+ *
+ * IDEE-160 (« Une longue pause rend ta place », his choice of 22 Dec 2026):
+ * a film asleep in a long pause has closed its connection. What this service
+ * paused for it goes on; it pauses again once he plays the film.
  */
 @Injectable({ providedIn: 'root' })
 export class PlaybackDownloadPauseService {
     private readonly downloads = inject(DownloadsService);
     private readonly anywhere = inject(PlayingAnywhereService);
+    private readonly place = inject(DownloadPlaceService);
+    private readonly streams = inject(PlayingStreamsService);
     // Read when needed, never before: the check that builds this service
     // starts nothing else.
     private readonly injector = inject(Injector);
@@ -88,9 +103,10 @@ export class PlaybackDownloadPauseService {
 
     constructor() {
         effect(() => {
-            const reading = this.anywhere.playingNow();
-            const list = this.downloads.downloads();
-            untracked(() => this.follow(reading, list));
+            this.anywhere.playingNow();
+            this.anywhere.connectedNow();
+            this.downloads.downloads();
+            untracked(() => this.follow());
         });
     }
 
@@ -127,6 +143,7 @@ export class PlaybackDownloadPauseService {
                 others: elsewhere,
                 paused: [],
                 seen: false,
+                lent: false,
                 timer: null,
                 told: false,
             };
@@ -135,12 +152,14 @@ export class PlaybackDownloadPauseService {
         hold.others = elsewhere;
         this.stopTimer(hold);
         hold.seen = false;
+        hold.lent = false;
         this.armTimer(hold);
         this.pauseOverPlan(
             hold,
             this.downloads.downloads(),
-            untracked(this.anywhere.playingNow)
+            untracked(this.anywhere.connectedNow)
         );
+        this.place.taken.set(true);
     }
 
     /**
@@ -162,6 +181,13 @@ export class PlaybackDownloadPauseService {
                 untracked(() => this.askForPhone(there, list, all));
             },
             { injector: this.injector }
+        );
+    }
+
+    /** Paused for a player, never by hand: it goes on once it stops. */
+    pausedForPlayback(id: number): boolean {
+        return [...this.holds.values()].some(({ paused }) =>
+            paused.includes(id)
         );
     }
 
@@ -188,33 +214,62 @@ export class PlaybackDownloadPauseService {
                     return;
                 }
                 this.beforeStart(account, userInfo);
-                this.follow(
-                    untracked(this.anywhere.playingNow),
-                    this.downloads.downloads()
-                );
+                untracked(() => this.follow());
             });
         }
     }
 
-    private follow(
-        reading: readonly string[],
-        list: readonly DownloadItem[]
-    ): void {
+    private follow(): void {
+        const reading = this.anywhere.playingNow();
+        const connected = this.anywhere.connectedNow();
+        const list = this.downloads.downloads();
         for (const hold of this.holds.values()) {
-            const plays = reading.some((url) =>
-                isXtreamAccountStreamUrl(url, hold.account)
-            );
-            if (plays) {
+            if (reads(connected, hold)) {
                 hold.seen = true;
+                hold.lent = false;
                 this.stopTimer(hold);
-            } else if (hold.seen && !hold.timer) {
+            } else if (
+                hold.seen &&
+                !hold.timer &&
+                !(hold.lent && reads(reading, hold))
+            ) {
                 hold.timer = setTimeout(
                     () => this.release(hold),
                     PLAYBACK_PAUSE_RELEASE_DELAY_MS
                 );
             }
-            this.pauseOverPlan(hold, list, reading);
+            if (!hold.lent) this.pauseOverPlan(hold, list, connected);
         }
+        this.tellPlace(connected);
+        this.sayAwaited(reading, list);
+    }
+
+    /**
+     * Ideas 132 and 136: what a download starting again on its own waits
+     * for; never for a film asleep, which gave its place back.
+     */
+    private tellPlace(connected: readonly string[]): void {
+        const held = [...this.holds.values()].some(({ lent }) => !lent);
+        this.place.taken.set(connected.length > 0 || held);
+    }
+
+    /** Which streams on screen keep a download waiting for their place. */
+    private sayAwaited(
+        reading: readonly string[],
+        list: readonly DownloadItem[]
+    ): void {
+        const waiting = [...this.holds.values()].filter(({ paused }) =>
+            list.some(
+                ({ id, status }) => status === 'paused' && paused.includes(id)
+            )
+        );
+        this.streams.awaited.set(
+            reading.filter((url) =>
+                waiting.some(({ account }) =>
+                    isXtreamAccountStreamUrl(url, account)
+                )
+            )
+        );
     }
 
     private pauseOverPlan(
@@ -267,21 +322,22 @@ export class PlaybackDownloadPauseService {
 
     private release(hold: Hold): void {
         hold.timer = null;
-        const plays = this.anywhere
-            .playingUrls()
-            .some((url) => isXtreamAccountStreamUrl(url, hold.account));
-        if (plays) return;
-        this.holds.delete(hold.account._id);
+        const connected = untracked(this.anywhere.connectedNow);
+        if (reads(connected, hold)) return;
+        // Asleep, still on screen: the hold stays, for his « Lecture ».
+        hold.lent = reads(this.anywhere.playingUrls(), hold);
+        if (!hold.lent) this.holds.delete(hold.account._id);
+        this.tellPlace(connected);
         const byId = new Map(
             this.downloads.downloads().map((item) => [item.id, item])
         );
-        for (const id of hold.paused) {
-            // Only what is still paused: a download cancelled or resumed by
-            // hand meanwhile stays as the user left it.
-            if (byId.get(id)?.status === 'paused') {
-                void this.downloads.resumeDownload(id);
-            }
-        }
+        // Only what is still paused: a download cancelled or resumed by
+        // hand meanwhile stays as the user left it.
+        const back = hold.paused.filter(
+            (id) => byId.get(id)?.status === 'paused'
+        );
+        hold.paused = hold.paused.filter((id) => !back.includes(id));
+        for (const id of back) void this.downloads.resumeDownload(id);
     }
 
     private armTimer(hold: Hold): void {
@@ -295,6 +351,10 @@ export class PlaybackDownloadPauseService {
         if (hold.timer) clearTimeout(hold.timer);
         hold.timer = null;
     }
+}
+
+function reads(urls: readonly string[], { account }: Hold): boolean {
+    return urls.some((url) => isXtreamAccountStreamUrl(url, account));
 }
 
 /**

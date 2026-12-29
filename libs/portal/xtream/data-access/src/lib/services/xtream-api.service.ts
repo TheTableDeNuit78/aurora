@@ -63,12 +63,6 @@ const XTREAM_ACCOUNT_ACTIONS = [
     'get_profile',
 ] as const;
 
-async function loadEpgNormalizer(signal?: AbortSignal) {
-    const { XtreamEpgNormalizer } = await import('../xtream-epg-normalizer');
-    signal?.throwIfAborted();
-    return new XtreamEpgNormalizer();
-}
-
 /** Service for all Xtream Codes API interactions. */
 @Injectable({ providedIn: 'root' })
 export class XtreamApiService {
@@ -306,19 +300,16 @@ export class XtreamApiService {
         limit = 10,
         options?: XtreamRequestOptions
     ): Promise<EpgItem[]> {
-        const response: EpgResponse = await this.sendRequest(
-            credentials,
-            {
-                action: XtreamCodeActions.GetShortEpg,
-                stream_id: streamId,
-                limit,
-            },
-            options
-        );
+        const epg = await this.sendEpgRequest(credentials, options, {
+            action: XtreamCodeActions.GetShortEpg,
+            stream_id: streamId,
+            limit,
+        });
 
-        const items = (
-            await loadEpgNormalizer(options?.signal)
-        ).normalizeShortEpgItems(response, credentials.serverTimezone);
+        const items = epg.normalizer.normalizeShortEpgItems(
+            epg.response,
+            credentials.serverTimezone
+        );
         if (
             !items.length ||
             windowEpgItemsAtProviderClock(items, 0, 1).length
@@ -350,15 +341,13 @@ export class XtreamApiService {
         // The answers that came back but were no schedule (C65 A (5), below).
         const unreadable = new Set<unknown>();
         const fetchSchedule = async (action: XtreamCodeActions) => {
-            const response = await this.sendRequest<EpgResponse | []>(
-                credentials,
-                { action, stream_id: streamId },
-                options
-            );
-            const normalizer = await loadEpgNormalizer(options?.signal);
+            const epg = await this.sendEpgRequest(credentials, options, {
+                action,
+                stream_id: streamId,
+            });
             try {
-                return normalizer.normalizeFullEpgItems(
-                    response,
+                return epg.normalizer.normalizeFullEpgItems(
+                    epg.response,
                     credentials.serverTimezone
                 );
             } catch (error) {
@@ -395,6 +384,23 @@ export class XtreamApiService {
         if (!legacy.length && !primary && !unsupported(primaryError?.status))
             throw primaryError;
         return legacy;
+    }
+
+    /**
+     * An EPG answer, and the code that reads it. That code is loaded with the
+     * first guide only: asked for after the answer, it would hold it back.
+     */
+    private async sendEpgRequest(
+        credentials: XtreamCredentials,
+        options: XtreamRequestOptions | undefined,
+        params: Record<string, string | number>
+    ) {
+        const [response, { XtreamEpgNormalizer }] = await Promise.all([
+            this.sendRequest<EpgResponse>(credentials, params, options),
+            import('../xtream-epg-normalizer'),
+        ]);
+        options?.signal?.throwIfAborted();
+        return { response, normalizer: new XtreamEpgNormalizer() };
     }
 
     /**

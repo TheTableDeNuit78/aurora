@@ -198,6 +198,26 @@ export class VodMoreMenuComponent {
         this.selected.emit(item.id);
     }
 
+    /**
+     * The mouse or the keyboard on « Choisir la bonne fiche »: its code and
+     * its first titles are asked then, and the click finds them.
+     */
+    rowReached(item: VodMoreMenuItem): void {
+        const data = this.tmdbMatch();
+        if (item.id !== 'tmdb-match' || !data || !this.runtime.isEnabled())
+            return;
+        Promise.all([
+            import('../tmdb-match-dialog/tmdb-match-titles').then((titles) => {
+                // The click came first: the dialog asks for itself, and an
+                // answer kept now would be shown by the next opening.
+                if (this.isOpen())
+                    titles.askTmdbTitlesAhead(this.injector, data);
+            }),
+            this.dialogs.resolve(),
+            import('../tmdb-match-dialog/tmdb-match-dialog.component'),
+        ]).catch(() => undefined); // The click asks again, and says it.
+    }
+
     private async openTmdbMatch(): Promise<void> {
         const data = this.tmdbMatch();
         if (!data || !this.runtime.isEnabled()) return;

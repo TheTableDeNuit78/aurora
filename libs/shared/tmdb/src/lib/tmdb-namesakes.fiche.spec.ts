@@ -116,7 +116,13 @@ function sheetClient(
 }
 
 it('takes the namesake whose director and length the provider sheet states, and keeps the verdict', async () => {
-    const { metadata, paths, filesAsked } = sheetClient();
+    const { metadata, paths, filesAsked, cache } = sheetClient();
+    // The rows are kept, and none is waited for: the base never says so.
+    const keep = cache.set.bind(cache);
+    jest.spyOn(cache, 'set').mockImplementation((entry) => {
+        void keep(entry);
+        return new Promise<void>(() => undefined);
+    });
     const sheet = {
         ...QUERY,
         providerSheet: { director: 'Christopher Nolan', duration: '02:52:00' },

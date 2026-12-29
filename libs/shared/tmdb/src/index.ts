@@ -1,5 +1,5 @@
 export * from './lib/tmdb-config';
-export { extractYear, normalizeTitle } from '@iptvnator/shared/interfaces';
+export * from './lib/tmdb-title-text';
 export type { SearchTitleVariant, ProviderIdVerdict } from './lib/tmdb-matcher';
 export * from './lib/tmdb.types';
 export * from './lib/tmdb-cache-payload';

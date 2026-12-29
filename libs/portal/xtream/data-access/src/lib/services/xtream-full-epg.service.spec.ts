@@ -88,6 +88,36 @@ describe('XtreamFullEpgService', () => {
         );
     });
 
+    // Idea 44: the version shown has no guide, its sister's is read.
+    it('asks the provider for the version lent, unless a guide is tied by hand to the channel itself', async () => {
+        const load = () =>
+            TestBed.inject(XtreamFullEpgService).load(
+                credentials,
+                101,
+                'synthetic.sister',
+                { guideStreamId: 202 }
+            );
+        getEpgMapping.mockResolvedValue({ epgChannelId: '' });
+        await load();
+        expect(getEpgMapping).toHaveBeenCalledWith(
+            'xtream:synthetic-portal:101'
+        );
+        expect(getProgramsForChannel).toHaveBeenCalledWith('synthetic.sister');
+        expect(getFullEpg).toHaveBeenLastCalledWith(
+            expect.anything(),
+            202,
+            expect.anything()
+        );
+
+        getEpgMapping.mockResolvedValue({ epgChannelId: 'synthetic.mapped' });
+        await load();
+        expect(getFullEpg).toHaveBeenLastCalledWith(
+            expect.anything(),
+            101,
+            expect.anything()
+        );
+    });
+
     it('names the channels this PC answers for only while the imported guide comes first', async () => {
         const service = TestBed.inject(XtreamFullEpgService);
         const ids = ['synthetic.here', 'synthetic.away'];
@@ -122,6 +152,34 @@ describe('XtreamFullEpgService', () => {
         await load();
         expect(getFullEpg).not.toHaveBeenCalled();
         expect(unpaced).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the mapped guide of this PC in the meantime, and tells the provider nothing of it', async () => {
+        importedFirst = false;
+        const here = [{ title: 'On This PC' }];
+        const theirs = [{ title: 'From The Provider' }];
+        let answer!: (items: never) => void;
+        getFullEpg.mockImplementationOnce(
+            () => new Promise((resolve) => (answer = resolve))
+        );
+        getProgramsForChannel.mockResolvedValueOnce(here as never);
+        const meanwhile = jest.fn();
+
+        const result = TestBed.inject(XtreamFullEpgService).load(
+            credentials,
+            101,
+            'synthetic.original',
+            { meanwhile }
+        );
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(getProgramsForChannel).toHaveBeenCalledWith('synthetic.mapped');
+        expect(meanwhile).toHaveBeenCalledWith(here);
+        expect(getFullEpg).toHaveBeenCalledWith(expect.anything(), 101, {
+            suppressErrorLog: true,
+        });
+        answer(theirs as never);
+        expect(await result).toBe(theirs);
     });
 
     it('does not start a schedule lookup if the consumer leaves before the mapping returns', async () => {

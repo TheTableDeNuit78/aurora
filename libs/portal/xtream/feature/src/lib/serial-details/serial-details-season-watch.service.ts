@@ -23,9 +23,15 @@ const WATCH_TOGGLE_FEEDBACK = {
 
 export type SerialDetailsWatchScope = keyof typeof WATCH_TOGGLE_FEEDBACK;
 
+/** Runs a write once those asked for before it are over. */
+export type SerialDetailsWriteQueue = (
+    write: () => Promise<void>
+) => Promise<void>;
+
 /**
  * Season- and series-level bulk watched toggle for the serial details view:
- * one batch persistence call, host state update, and user feedback.
+ * the rows at the click, one batch persistence call, host state update, and
+ * user feedback.
  */
 @Injectable()
 export class SerialDetailsSeasonWatchService {
@@ -40,7 +46,7 @@ export class SerialDetailsSeasonWatchService {
         playlistId: string,
         state: Pick<
             SerialDetailsPlaybackPositionState,
-            'updateMany' | 'removeMany'
+            'click' | 'updateMany' | 'removeMany'
         >,
         // The component is reused across detail navigations and resets the
         // position state for the next series while a batch may still be in
@@ -49,7 +55,9 @@ export class SerialDetailsSeasonWatchService {
         // its contextless snackbar as feedback about the newly opened page.
         // The DB write itself is safe — it carries its own playlistId.
         stillCurrent: () => boolean,
-        scope: SerialDetailsWatchScope = 'season'
+        scope: SerialDetailsWatchScope = 'season',
+        // A season is written after the episodes clicked before it.
+        inTurn: SerialDetailsWriteQueue = (write) => write()
     ): Promise<boolean> {
         const feedback = WATCH_TOGGLE_FEEDBACK[scope];
         if (
@@ -60,18 +68,26 @@ export class SerialDetailsSeasonWatchService {
             return false;
         }
 
+        const positions = request.requests
+            .map((item) => item.nextPosition)
+            .filter(
+                (position): position is PlaybackPositionData =>
+                    position !== null
+            );
+        const ids = request.requests.map((item) => item.contentXtreamId);
         this.batchRunning.set(true);
+        const written = state.click(
+            request.markWatched
+                ? positions.map((row) => [row.contentXtreamId, row] as const)
+                : ids.map((id) => [id, null] as const)
+        );
         try {
             if (request.markWatched) {
-                const positions = request.requests
-                    .map((item) => item.nextPosition)
-                    .filter(
-                        (position): position is PlaybackPositionData =>
-                            position !== null
-                    );
-                await this.playbackPositions.savePlaybackPositionsBatch(
-                    playlistId,
-                    positions
+                await inTurn(() =>
+                    this.playbackPositions.savePlaybackPositionsBatch(
+                        playlistId,
+                        positions
+                    )
                 );
                 if (!stillCurrent()) {
                     return true;
@@ -81,25 +97,25 @@ export class SerialDetailsSeasonWatchService {
                     count: positions.length,
                 });
             } else {
-                await this.playbackPositions.clearPlaybackPositionsBatch(
-                    playlistId,
-                    request.requests.map((item) => ({
-                        contentXtreamId: item.contentXtreamId,
-                        contentType: 'episode' as const,
-                    }))
+                await inTurn(() =>
+                    this.playbackPositions.clearPlaybackPositionsBatch(
+                        playlistId,
+                        ids.map((contentXtreamId) => ({
+                            contentXtreamId,
+                            contentType: 'episode' as const,
+                        }))
+                    )
                 );
                 if (!stillCurrent()) {
                     return true;
                 }
-                state.removeMany(
-                    request.requests.map((item) => item.contentXtreamId)
-                );
+                state.removeMany(ids);
                 this.notify(feedback.unmarked);
             }
             return true;
         } catch (error) {
-            // Nothing was confirmed persisted — keep the rendered state and
-            // report instead of showing episodes as (un)watched.
+            // Nothing was confirmed persisted — the rows are given back, and
+            // the page says so instead of showing episodes as (un)watched.
             console.error(
                 '[SerialDetailsSeasonWatch] Watched toggle failed',
                 { scope },
@@ -110,6 +126,7 @@ export class SerialDetailsSeasonWatchService {
             }
             return false;
         } finally {
+            written();
             this.batchRunning.set(false);
         }
     }

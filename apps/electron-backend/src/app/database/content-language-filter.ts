@@ -75,8 +75,8 @@ let heardIdLists: Map<HeardType, string> | null = null;
 
 /**
  * The titles of `heardFrench` left out of the catalog, their French copy
- * being listed (`heard-french-left-out.ts`): weighed again at each read that
- * lists them.
+ * being listed (`heard-french-left-out.ts`): weighed again at the first read
+ * that lists them after a write to the base.
  */
 let copies = new HeardFrenchLeftOut(null);
 let leftOut: ReadonlySet<string> = new Set();
@@ -85,13 +85,14 @@ const exceptionId = heardTitleId;
 
 function weighLeftOut(): void {
     const now = copies.now(heardFrench);
-    if (sameIds(now, leftOut)) return;
+    if (now === leftOut) return;
+    if (!sameIds(now, leftOut)) heardIdLists = null;
     leftOut = now;
-    heardIdLists = null;
 }
 
 function replaceHeardFrench(playlistId: string, raw: string | null) {
     heardIdLists = null;
+    copies.forget();
     const prefix = `${playlistId}\u0000`;
     for (const id of [...heardFrench.keys()]) {
         if (id.startsWith(prefix)) heardFrench.delete(id);

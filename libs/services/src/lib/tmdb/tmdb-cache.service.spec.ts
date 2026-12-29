@@ -146,6 +146,22 @@ describe('TmdbCacheService (Electron bridge)', () => {
         expect(electron.dbClearTmdbMetadata).toHaveBeenCalledTimes(1);
     });
 
+    // 5-FICHES-TMDB-SANS-ATTENDRE-LA-BASE-F4: no client waits for the write.
+    it('gives back a row still on its way to SQLite, then asks SQLite again', async () => {
+        const service = new TmdbCacheService();
+        const pending = service.set(entry('id:landing'));
+
+        const read = await service.get('movie', 'id:landing', 'en-US');
+        expect(read?.payload).toBe('{}');
+        expect(service.isFresh(read, 60_000)).toBe(true);
+        expect(electron.dbGetTmdbMetadata).not.toHaveBeenCalled();
+
+        releaseWrite();
+        await pending;
+        await service.get('movie', 'id:landing', 'en-US');
+        expect(electron.dbGetTmdbMetadata).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps rows written after the clear', async () => {
         const service = new TmdbCacheService();
         await service.clear();

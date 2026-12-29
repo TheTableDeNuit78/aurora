@@ -1,0 +1,24 @@
+{
+    "_lire": "Les plafonds en ms de la partie « direct-abord » de run-speed-locks.sh : measure.cjs avec MESURE_DIRECT_D_ABORD=1 (Direct, Films, puis Direct de nouveau), trois passages avec et trois sans animations. La fenêtre 4 seule écrit ce fichier. Aucun glob ceilings-*.json ne le prend. Un plafond ne se relève que sur une raison écrite dans « raison ».",
+    "temoin": {
+        "nom": "Direct rouvert (2e tour du même passage), sans animations",
+        "ecran": "direct",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 52,
+        "mesure_du": "24/12 à 11:22, exe b6c6c8a697 : 32 (31–36)"
+    },
+    "verrous": [
+        {
+            "nom": "Direct ouvert en premier après le lancement, du clic à ses chaînes",
+            "ecran": "direct",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 173,
+            "coutMax": 26,
+            "commit": "5-DIRECT-1RE-VISITE-LUE-D-AVANCE-F4 ; la cause : dashboard-catalog-ahead.spec.ts (Direct lu pendant l'Accueil, après Films et Séries) et electron-xtream-data-source.delegation.spec.ts",
+            "mesure_du": "24/12 à 11:22, exe b6c6c8a697, trois passages chacun : sans animations 148 (126–157), avec 154 (123–195)",
+            "raison": "la médiane mesurée plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        }
+    ]
+}

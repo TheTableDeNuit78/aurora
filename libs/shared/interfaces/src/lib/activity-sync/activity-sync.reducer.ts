@@ -17,6 +17,26 @@ export function emptyActivityState(): ActivityState {
     };
 }
 
+/**
+ * The details an operation gives replace the former ones — except the film's
+ * sound (5-TEL-FILM-SON-RETENU): a device that plays it names none.
+ */
+function nextMetadata(
+    current: ActivityState,
+    operation: ActivityOperation
+): Pick<ActivityState, 'positionMetadata'> {
+    const metadata = operation.positionMetadata;
+    if (!metadata) return {};
+    const audioCodec =
+        metadata.audioCodec ?? current.positionMetadata?.audioCodec;
+    return {
+        positionMetadata: {
+            ...metadata,
+            ...(audioCodec ? { audioCodec } : {}),
+        },
+    };
+}
+
 /** Deterministic server reducer; idempotency receipts belong to the storage transaction. */
 export function applyActivityOperation(
     current: ActivityState,
@@ -54,9 +74,7 @@ export function applyActivityOperation(
             status: 'applied',
             state: {
                 ...current,
-                ...(operation.positionMetadata
-                    ? { positionMetadata: { ...operation.positionMetadata } }
-                    : {}),
+                ...nextMetadata(current, operation),
                 revision: nextCounter(current.revision),
                 owner: { ...current.owner, sequence: operation.sequence },
                 resume: { ...operation.resume },
@@ -80,9 +98,7 @@ export function applyActivityOperation(
     }
     const state: ActivityState = {
         ...current,
-        ...(operation.positionMetadata
-            ? { positionMetadata: { ...operation.positionMetadata } }
-            : {}),
+        ...nextMetadata(current, operation),
         revision: nextCounter(current.revision),
         generation: nextCounter(current.generation),
         owner: null,

@@ -108,20 +108,12 @@ describe('a new list under the filters (4-11, C123 1)', () => {
     });
 
     describe('scrollForNewList', () => {
-        let frames: FrameRequestCallback[];
+        /** What waits for the new list to be drawn. */
+        let renders: (() => void)[];
+        const afterRender = (run: () => void) => void renders.push(run);
 
         beforeEach(() => {
-            frames = [];
-            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
-                (callback) => {
-                    frames.push(callback);
-                    return frames.length;
-                }
-            );
-        });
-
-        afterEach(() => {
-            jest.restoreAllMocks();
+            renders = [];
         });
 
         function watched(box: HTMLElement) {
@@ -135,11 +127,11 @@ describe('a new list under the filters (4-11, C123 1)', () => {
             const box = grid({ scrollTop: 900 });
             const { scrollTo, placed } = watched(box);
 
-            scrollForNewList(box, placed);
+            scrollForNewList(box, placed, afterRender);
 
             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
             expect(placed).toHaveBeenCalledWith(0);
-            expect(frames).toHaveLength(0);
+            expect(renders).toHaveLength(0);
         });
 
         it('measures the lead once the new list is drawn: a search hides the showcase', () => {
@@ -150,14 +142,14 @@ describe('a new list under the filters (4-11, C123 1)', () => {
             });
             const { scrollTo, placed } = watched(box);
 
-            scrollForNewList(box, placed);
+            scrollForNewList(box, placed, afterRender);
             expect(scrollTo).not.toHaveBeenCalled();
-            // The page can still go before that frame: not placed yet.
+            // The page can still go before that render: not placed yet.
             expect(placed).not.toHaveBeenCalled();
 
             // Drawn: the showcase gone (D558), the title alone is 120 px.
             leadEndsAt(box.querySelector(LEAD) as Element, 120, 2400);
-            frames.forEach((frame) => frame(0));
+            renders.forEach((run) => run());
 
             expect(scrollTo).toHaveBeenCalledWith({ top: 64 });
             expect(placed).toHaveBeenCalledWith(64);
@@ -171,8 +163,8 @@ describe('a new list under the filters (4-11, C123 1)', () => {
             });
             const { scrollTo, placed } = watched(box);
 
-            scrollForNewList(box, placed);
-            frames.forEach((frame) => frame(0));
+            scrollForNewList(box, placed, afterRender);
+            renders.forEach((run) => run());
 
             expect(scrollTo).not.toHaveBeenCalled();
             expect(placed).toHaveBeenCalledWith(null);
@@ -180,7 +172,7 @@ describe('a new list under the filters (4-11, C123 1)', () => {
 
         it('says the top without a grid', () => {
             const placed = jest.fn<void, [number | null]>();
-            scrollForNewList(null, placed);
+            scrollForNewList(null, placed, afterRender);
             expect(placed).toHaveBeenCalledWith(0);
         });
     });

@@ -58,6 +58,18 @@ export class DashboardHeroTmdbService {
         string,
         Promise<DashboardHeroTmdbExtras | null>
     >();
+    private readonly answered = new Map<
+        string,
+        DashboardHeroTmdbExtras | null
+    >();
+
+    /**
+     * What TMDB answered in this session, by `keyFor`: a showcase opened
+     * again starts from it, with nothing to wait for.
+     */
+    get answers(): ReadonlyMap<string, DashboardHeroTmdbExtras | null> {
+        return this.answered;
+    }
 
     /** Reactive when read inside a computed (settings signal underneath) */
     isEnabled(): boolean {
@@ -89,7 +101,10 @@ export class DashboardHeroTmdbService {
             return cached;
         }
 
-        const pending = this.loadExtras(attempts);
+        const pending = this.loadExtras(attempts).then((extras) => {
+            this.answered.set(key, extras);
+            return extras;
+        });
         this.memo.set(key, pending);
         return pending;
     }

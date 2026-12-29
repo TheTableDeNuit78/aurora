@@ -1,5 +1,8 @@
 import { FormArray, FormBuilder } from '@angular/forms';
-import { Settings } from '@iptvnator/shared/interfaces';
+import {
+    DASHBOARD_RAIL_DEFAULT_ORDER,
+    Settings,
+} from '@iptvnator/shared/interfaces';
 import {
     applyEpgUrlsToFormArray,
     createEpgUrlControl,
@@ -18,6 +21,16 @@ describe('settings form utils — strip country prefix', () => {
             createSettingsFromFormValue(form, {} as Settings)
                 .portalConnectivityGuard
         ).toBe(false);
+    });
+
+    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
+    it('defaults the wait during games on and preserves an explicit opt-out', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const saved = () =>
+            createSettingsFromFormValue(form, {} as Settings).waitDuringGames;
+        expect(saved()).toBe(true);
+        form.patchValue({ waitDuringGames: false });
+        expect(saved()).toBe(false);
     });
 
     // 4-20 (idea 4): the top bar in its order of origin, then as chosen; a
@@ -43,6 +56,21 @@ describe('settings form utils — strip country prefix', () => {
         expect(
             createSettingsFromFormValue(form, {} as Settings).barOrder
         ).toEqual(['home', 'movies', 'series', 'live', ...origin.slice(4)]);
+    });
+
+    // Idea 195: the same for the rails of Home.
+    it('defaults the order of the rails to the one of origin and saves a chosen one', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const origin = [...DASHBOARD_RAIL_DEFAULT_ORDER];
+        const saved = (dashboardRailOrder: unknown) => {
+            form.patchValue({ dashboardRailOrder } as never);
+            return createSettingsFromFormValue(form, {} as Settings)
+                .dashboardRailOrder;
+        };
+        expect(form.get('dashboardRailOrder')?.value).toEqual(origin);
+        const chosen = [...origin].reverse();
+        expect(saved(chosen)).toEqual(chosen);
+        expect(saved(['hero', 'nope'])).toEqual(origin);
     });
 
     // Hugo, 17 Nov 2026: « Français seul, coché d'office ».
@@ -81,6 +109,17 @@ describe('settings form utils — strip country prefix', () => {
             createSettingsFromFormValue(form, {} as Settings)
                 .showLiveSectionTitles
         ).toBe(false);
+    });
+
+    // Idea 44: one line per channel in Direct, unless the settings say no.
+    it('defaults one line per channel on and carries an opt-out', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const saved = () =>
+            createSettingsFromFormValue(form, {} as Settings).oneLinePerChannel;
+        expect(form.get('oneLinePerChannel')?.value).toBe(true);
+        expect(saved()).toBe(true);
+        form.patchValue({ oneLinePerChannel: false });
+        expect(saved()).toBe(false);
     });
 
     // C546 D: « Portails Stalker », off unless the settings say on.
@@ -207,6 +246,39 @@ describe('settings form utils — preferred track languages', () => {
 
         expect(settings.preferredAudioLanguage).toBe('');
         expect(settings.preferredSubtitleLanguage).toBe('');
+    });
+});
+
+// Idea 4: the picture format a film, a series or a channel starts in.
+describe('settings form utils — start picture formats', () => {
+    it('are whole until picked, then carried into the settings; an unknown one is whole', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const formats = () => {
+            const settings = createSettingsFromFormValue(form, {} as Settings);
+            return [
+                settings.filmPictureFormat,
+                settings.seriesPictureFormat,
+                settings.channelPictureFormat,
+            ];
+        };
+        expect(form.getRawValue()).toMatchObject({
+            filmPictureFormat: 'no',
+            seriesPictureFormat: 'no',
+            channelPictureFormat: 'no',
+        });
+
+        form.patchValue({
+            filmPictureFormat: 'cover',
+            seriesPictureFormat: 'zoom',
+        });
+        expect(formats()).toEqual(['cover', 'zoom', 'no']);
+
+        form.patchValue({
+            filmPictureFormat: '16:9' as never,
+            seriesPictureFormat: null,
+            channelPictureFormat: 'cover',
+        });
+        expect(formats()).toEqual(['no', 'no', 'cover']);
     });
 });
 

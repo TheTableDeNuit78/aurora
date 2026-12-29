@@ -30,7 +30,7 @@
     font-size: 14px;
     line-height: 1.5;
     overflow: hidden;
-    animation: aurora-loading-in 180ms var(--al-ease);
+    animation: aurora-loading-in 180ms var(--al-ease) -16ms;
 }
 
 // The window still moves by its top edge; its buttons sit above (z 10000).
@@ -335,7 +335,7 @@ button {
     min-height: 62px;
     padding: 0 4px;
     border-bottom: 1px solid var(--al-line);
-    animation: aurora-loading-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: aurora-loading-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) -16ms;
 }
 
 .aurora-loading__line-state {

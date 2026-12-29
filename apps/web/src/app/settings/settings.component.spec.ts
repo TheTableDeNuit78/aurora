@@ -7,6 +7,7 @@ import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-ac
 import { DEFAULT_SETTINGS as APP_DEFAULT_SETTINGS } from '@iptvnator/services';
 import { SettingsStore } from '../services/settings-store.service';
 import {
+    PlaylistActions,
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
@@ -72,15 +73,21 @@ describe('SettingsComponent', () => {
         fixture.detectChanges();
     }
 
-    it('keeps settings visible but disables backup actions without sources', async () => {
+    it('keeps settings visible but disables backup actions without sources, asked again within the click', async () => {
         mockStore.overrideSelector(selectPlaylistsLoadingFlag, false);
         mockStore.refreshState();
         fixture.detectChanges();
-        expect(
+        const retry: HTMLButtonElement | null =
             fixture.nativeElement.querySelector(
-                '[data-test-id="settings-library-unavailable"]'
-            )
-        ).not.toBeNull();
+                '[data-test-id="settings-library-unavailable"] button'
+            );
+        expect(retry).not.toBeNull();
+        // 5-GESTES-F1: « Réessayer » asks at once, whatever else is running.
+        const dispatch = jest.spyOn(mockStore, 'dispatch');
+        retry?.click();
+        expect(dispatch.mock.calls).toEqual([
+            [PlaylistActions.loadPlaylists()],
+        ]);
         setSettingsSection('backup');
         fixture.detectChanges();
         await fixture.whenStable();

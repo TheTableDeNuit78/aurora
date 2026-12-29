@@ -1,0 +1,27 @@
+{
+    "permissions": {
+        "android.permission.INTERNET": "Lire la source et les vidéos, et servir la page dans le téléphone (127.0.0.1).",
+        "android.permission.ACCESS_NETWORK_STATE": "Savoir si le téléphone a une connexion, pour le dire à la place d'une erreur.",
+        "android.permission.FOREGROUND_SERVICE": "Les boutons d'un casque et de l'écran verrouillé.",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK": "Les boutons d'un casque et de l'écran verrouillé.",
+        "aurora.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "La nôtre, posée par androidx.core pour les Android d'avant le 13 et réservée à une app signée comme la nôtre : elle n'ouvre rien."
+    },
+    "services": {
+        "fr.aurora.telephone.ui.MediaButtonsService": "Les boutons d'un casque et de l'écran verrouillé, pendant une lecture."
+    },
+    "receivers": {
+        "androidx.profileinstaller.ProfileInstallReceiver": "Venu avec androidx.activity : les outils de mesure de Google, par USB."
+    },
+    "providers": {
+        "androidx.startup.InitializationProvider": "Venu avec androidx.activity : il donne à Android la liste du code à préparer d'avance, ce que le Play Store fait pour les autres apps."
+    },
+    "exported": {
+        "fr.aurora.telephone.ui.MainActivity": "L'écran que l'icône ouvre.",
+        "androidx.media3.session.BluetoothValidationActivity": "Réservé au Bluetooth d'Android (BLUETOOTH_PRIVILEGED) : la voiture et le casque reconnaissent nos boutons.",
+        "androidx.profileinstaller.ProfileInstallReceiver": "Réservé à Android et à un PC branché par USB (DUMP), vérifié plus bas."
+    },
+    "guards": {
+        "androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP"
+    },
+    "maxBytes": 14905089
+}

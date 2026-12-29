@@ -15,6 +15,7 @@ describe('ContentHeroComponent', () => {
             writable: true,
             value: originalResizeObserver,
         });
+        jest.restoreAllMocks();
     });
 
     beforeEach(async () => {
@@ -28,12 +29,19 @@ describe('ContentHeroComponent', () => {
         translate.use('en');
     });
 
-    it('renders description content when ResizeObserver is unavailable', () => {
+    it('renders description content when ResizeObserver is unavailable, unfolds it within the click, and follows another summary in its own render', () => {
         Object.defineProperty(globalThis, 'ResizeObserver', {
             configurable: true,
             writable: true,
             value: undefined,
         });
+        // Taller than its place: the summary is cut, and has its toggle.
+        // Only the text already drawn has a height.
+        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(
+            function (this: Element) {
+                return this.textContent?.includes('Plain') ? 90 : 0;
+            }
+        );
 
         fixture.componentRef.setInput('title', 'Fallback_Title');
         fixture.componentRef.setInput('description', 'Plain description');
@@ -43,6 +51,34 @@ describe('ContentHeroComponent', () => {
         const host = fixture.nativeElement as HTMLElement;
         expect(host.textContent).toContain('Fallback Title');
         expect(host.textContent).toContain('Plain description');
+
+        // 5-FICHES-F4: whole, and folded again, with nothing to wait for.
+        const summary = () => [
+            host.querySelector('.details__description--expanded') !== null,
+            host
+                .querySelector('.details__description-toggle')
+                ?.getAttribute('aria-expanded'),
+        ];
+        const toggle = () => {
+            host.querySelector<HTMLButtonElement>(
+                '.details__description-toggle'
+            )?.click();
+            fixture.detectChanges();
+        };
+        expect(summary()).toEqual([false, 'false']);
+        toggle();
+        expect(summary()).toEqual([true, 'true']);
+        toggle();
+        expect(summary()).toEqual([false, 'false']);
+
+        // 5-TEL-FICHE-LIRE-LA-SUITE-1RE-IMAGE-F1: TMDB's summary after the
+        // provider's. One render each, and no observer to put it right.
+        fixture.componentRef.setInput('description', 'Short');
+        fixture.detectChanges();
+        expect(summary()).toEqual([false, undefined]);
+        fixture.componentRef.setInput('description', 'Plain, and longer');
+        fixture.detectChanges();
+        expect(summary()).toEqual([false, 'false']);
     });
 
     it('resets a poster failure when the poster URL changes', () => {

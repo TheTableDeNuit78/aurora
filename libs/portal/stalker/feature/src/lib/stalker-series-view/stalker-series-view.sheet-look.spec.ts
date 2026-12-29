@@ -52,7 +52,7 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
                 releasedate: '2024-01-02',
                 genre: 'Drama, Thriller',
                 rating_imdb: '7.455',
-                rating_kinopoisk: '7.1',
+                rating_kinopoisk: '7.128',
                 tmdb_id: 777,
                 tmdb_status: 'ended',
                 tmdb_trailer: 'dQw4w9WgXcQ',

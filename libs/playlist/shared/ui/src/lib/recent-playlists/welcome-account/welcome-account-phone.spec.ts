@@ -117,7 +117,11 @@ describe('WelcomeAccountComponent — the first launch on a phone held upright',
         const pc = selectors(
             read('welcome-account/welcome-account.component.scss')
         );
-        expect(selectors(sheet.phone).filter((s) => !pc.includes(s))).toEqual([
+        // The unseen box under the finger is its button's, which the PC names.
+        const named = selectors(sheet.phone).map((s) =>
+            s.replace(/::after$/, '')
+        );
+        expect(named.filter((s) => !pc.includes(s))).toEqual([
             '.welcome-file-pc',
             '.welcome-error > span',
             '.welcome-check__text',

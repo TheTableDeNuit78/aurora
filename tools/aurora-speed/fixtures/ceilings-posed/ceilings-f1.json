@@ -1,0 +1,108 @@
+{
+    "temoin": {
+        "nom": "Direct sans animations (2e tour), que 1-a ne touche pas",
+        "ecran": "direct",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 45
+    },
+    "verrous": [
+        {
+            "nom": "1-a l'Accueil, 1er tour : le fondu de la vitrine et des rangées",
+            "ecran": "accueil",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 30,
+            "reduitMax": 85
+        },
+        {
+            "nom": "1-a l'Accueil, 2e tour : le fondu de la vitrine et des rangées",
+            "ecran": "accueil",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 25,
+            "reduitMax": 72
+        },
+        {
+            "nom": "1-h Films, 2e tour : les 5 affiches de la grille (leur fondu)",
+            "ecran": "films",
+            "tour": 2,
+            "mesure": "complet",
+            "coutMax": 45,
+            "reduitMax": 90
+        },
+        {
+            "nom": "1-h Séries, 1er tour : les 5 affiches de la grille (leur fondu)",
+            "ecran": "series",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 45,
+            "reduitMax": 100
+        },
+        {
+            "nom": "1-h Séries, 2e tour : les 5 affiches de la grille (leur fondu)",
+            "ecran": "series",
+            "tour": 2,
+            "mesure": "complet",
+            "coutMax": 35,
+            "reduitMax": 80
+        },
+        {
+            "nom": "Le démarrage : du lancement de l'exe au contenu de l'Accueil",
+            "ecran": "demarrage",
+            "mesure": "accueilContenu",
+            "reduitMax": 600,
+            "calme": {
+                "temoinMax": 27,
+                "reduitMax": 480
+            }
+        },
+        {
+            "nom": "#11 Films, 1er tour : la 1re visite de Films, sans attendre la réécriture des statuts (B) et avec les catalogues publiés avant elle lus d'avance (A)",
+            "ecran": "films",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 1100,
+            "calme": {
+                "temoinMax": 27,
+                "reduitMax": 490
+            }
+        },
+        {
+            "nom": "1-m Direct, 1er tour : « Tout », avec les chaînes 4K et les chaînes multipliées en bas (le tri ne coûte rien)",
+            "ecran": "direct",
+            "tour": 1,
+            "mesure": "apresImage",
+            "calme": {
+                "temoinMax": 27,
+                "reduitMax": 63
+            }
+        },
+        {
+            "nom": "a la fiche rouverte (2e ouverture de la même carte) : sa 1re image sans renormaliser le catalogue pour « Similaires »",
+            "ecran": "fiche",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 25,
+            "reduitMax": 55,
+            "calme": {
+                "temoinMax": 27,
+                "reduitMax": 38
+            }
+        }
+    ],
+    "retires": [
+        {
+            "nom": "e Nouveautés, 1er tour : les premières cartes des films et des séries",
+            "ecran": "nouveautes",
+            "tour": 1,
+            "mesure": "apresImage",
+            "coutMax": 45,
+            "reduitMax": 121,
+            "calme": {
+                "temoinMax": 27,
+                "reduitMax": 81
+            }
+        }
+    ]
+}

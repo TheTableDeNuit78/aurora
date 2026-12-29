@@ -26,6 +26,7 @@ const expectedDashboardRails = (
     continueWatching: true,
     liveFavorites: true,
     recentlyWatchedLive: true,
+    upcomingEpisodes: true,
     favoriteMoviesAndSeries: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
@@ -295,6 +296,39 @@ describe('SettingsStore dashboard rail settings', () => {
             expect.objectContaining({
                 preferredAudioLanguage: '',
                 preferredSubtitleLanguage: 'fr',
+            })
+        );
+    });
+
+    // Idea 4: the format a film, a series or a channel starts in.
+    it('keeps the start picture formats, whole by default and only from the list', async () => {
+        storedSettings = {
+            filmPictureFormat: 'cover',
+            seriesPictureFormat: '4:3',
+        } as unknown as Partial<Settings>;
+        const store = injector.get(SettingsStore);
+        const formats = () => {
+            const settings = store.getSettings();
+            return [
+                settings.filmPictureFormat,
+                settings.seriesPictureFormat,
+                settings.channelPictureFormat,
+            ];
+        };
+        expect(formats()).toEqual(['no', 'no', 'no']);
+        await store.loadSettings();
+        // The one that distorts is not a start; the one never saved is whole.
+        expect(formats()).toEqual(['cover', 'no', 'no']);
+
+        // One changed alone leaves the others.
+        await store.updateSettings({ channelPictureFormat: 'zoom' });
+        expect(formats()).toEqual(['cover', 'no', 'zoom']);
+        expect(storage.set).toHaveBeenLastCalledWith(
+            STORE_KEY.Settings,
+            expect.objectContaining({
+                filmPictureFormat: 'cover',
+                seriesPictureFormat: 'no',
+                channelPictureFormat: 'zoom',
             })
         );
     });
@@ -798,18 +832,27 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.getSettings().showCoverTitles).toBe(true);
     });
 
-    it('restores a persisted posters-only opt-out and persists it back', async () => {
+    it('restores a persisted posters-only opt-out, shows a change at the click and persists it', async () => {
         storedSettings = { showCoverTitles: false };
         const store = injector.get(SettingsStore);
 
         await store.loadSettings();
         expect(store.getSettings().showCoverTitles).toBe(false);
 
-        await store.updateSettings({ showCoverTitles: true });
+        const saving = store.updateSettings({
+            showCoverTitles: true,
+            coverSize: 'large',
+        });
+        // The posters answer the click, their save still under way (5-FILMS-F3).
         expect(store.showCoverTitles?.()).toBe(true);
+        expect(store.coverSize?.()).toBe('large');
+        await saving;
         expect(storage.set).toHaveBeenLastCalledWith(
             STORE_KEY.Settings,
-            expect.objectContaining({ showCoverTitles: true })
+            expect.objectContaining({
+                showCoverTitles: true,
+                coverSize: 'large',
+            })
         );
 
         await store.updateSettings({
@@ -944,6 +987,19 @@ describe('SettingsStore dashboard rail settings', () => {
         await store.loadSettings();
 
         expect(store.getSettings().playerUpNextCard).toBe(false);
+    });
+
+    // Idea 16: on until turned off, each on its own.
+    it('keeps the help subtitles on until they are turned off', async () => {
+        storedSettings = { subtitlesAfterBack: false };
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.getSettings()).toMatchObject({
+            subtitlesWhenMuted: true,
+            subtitlesAfterBack: false,
+        });
     });
 
     it('defaults the fullscreen channel panel to true when the stored field is missing', async () => {
@@ -1146,13 +1202,17 @@ describe('SettingsStore storage failure reporting', () => {
         const store = injector.get(SettingsStore);
         await store.loadSettings();
         expect(store.language()).toBe(Language.ENGLISH);
+        // 5-GESTES-F1: a setting applies before its write, never after it.
+        let duringWrite: Language | undefined;
         storage.set.mockImplementationOnce(() => {
+            duringWrite = store.language();
             throw new Error('quota exceeded');
         });
         await expect(
             store.updateSettings({ language: Language.FRENCH })
         ).rejects.toThrow('quota exceeded');
 
+        expect(duringWrite).toBe(Language.FRENCH);
         expect(store.storageFailure()).toBe('save');
         // Nothing reached disk and the screen kept English: so does the store.
         expect(store.language()).toBe(Language.ENGLISH);

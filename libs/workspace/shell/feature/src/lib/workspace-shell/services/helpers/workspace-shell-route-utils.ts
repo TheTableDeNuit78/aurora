@@ -41,15 +41,16 @@ export function getRoutePath(url: string): string {
     return url.split('?')[0].split('#')[0];
 }
 
-export function syncSearchQueryParam(
+/** The address with this term as its `q`; null when it already has it. */
+export function urlWithSearchTerm(
     router: Router,
     currentUrl: string,
     term: string
-): boolean {
+): string | null {
     const nextTerm = term.trim();
     const currentTerm = getRouteQueryParam(router, currentUrl, 'q');
     if (nextTerm === currentTerm) {
-        return false;
+        return null;
     }
 
     const routePath = getRoutePath(currentUrl);
@@ -64,15 +65,36 @@ export function syncSearchQueryParam(
     }
 
     const queryString = toQueryString(queryParams);
-    const nextUrl = queryString ? `${routePath}?${queryString}` : routePath;
+    return queryString ? `${routePath}?${queryString}` : routePath;
+}
+
+/**
+ * `entryHasTerm`: the browser's entry was given the term already
+ * (`keepTypedTerm`), only the router has to learn it. The entry is then kept
+ * whole: it may be a title opened over the list, which Back must close.
+ */
+export function syncSearchQueryParam(
+    router: Router,
+    currentUrl: string,
+    term: string,
+    entryHasTerm = false
+): boolean {
+    const nextUrl = urlWithSearchTerm(router, currentUrl, term);
+    if (nextUrl === null) {
+        return false;
+    }
+
     // A query replaces this entry, so retain its collection tab and scope.
     // Router bookkeeping and one-shot detail/playback handoffs are not carried.
     const collectionViewState = getCollectionViewState(window.history.state);
+    const state = entryHasTerm
+        ? window.history.state
+        : collectionViewState && {
+              [COLLECTION_VIEW_STATE_KEY]: collectionViewState,
+          };
     void router.navigateByUrl(nextUrl, {
         replaceUrl: true,
-        ...(collectionViewState
-            ? { state: { [COLLECTION_VIEW_STATE_KEY]: collectionViewState } }
-            : {}),
+        ...(state ? { state } : {}),
     });
     return true;
 }

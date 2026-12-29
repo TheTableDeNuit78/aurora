@@ -163,6 +163,23 @@ describe('SeasonContainerComponent season picker', () => {
         expect(seasonImages()).toHaveLength(0);
     });
 
+    // 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4.
+    it('tells its host a season pressed, before the click shows it', () => {
+        const told = jest.fn();
+        component.seasonPrefetch.subscribe(told);
+        setRequiredInputs(seasonsOf(3));
+        fixture.detectChanges();
+
+        chips()[2].dispatchEvent(
+            Object.assign(new Event('pointerdown'), {
+                button: 0,
+                isPrimary: true,
+            })
+        );
+        expect(told.mock.calls).toEqual([['3']]);
+        expect(component.selectedSeason()).toBe('1');
+    });
+
     it('keeps chips at four seasons and switches to the menu at five', () => {
         setRequiredInputs(seasonsOf(4));
         fixture.detectChanges();

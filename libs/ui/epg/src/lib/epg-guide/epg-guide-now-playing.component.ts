@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -18,6 +19,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { normalizeDateLocale } from '@iptvnator/pipes';
 import { injectTranslationTick } from '@iptvnator/services';
+import { onWallClock } from '@iptvnator/shared/epg';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { EpgGuideDialogAction } from '../epg-item-description/epg-item-description.component';
@@ -83,7 +85,7 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly nowMs = signal(Date.now());
-    private timer?: number;
+    private stopClock?: () => void;
     private resizeObserver?: ResizeObserver;
     /** Set while this strip is drawn tall and offers the guide its sheet. */
     private leaveSheet?: () => void;
@@ -115,9 +117,10 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
         () => this.entry()?.schedule ?? this.schedule()
     );
 
-    readonly logoUrl = computed(() => {
+    /** The shown channel's logo; none if it has none or it failed to load. */
+    readonly logoAddresses = computed(() => {
         const url = this.shownLogo();
-        return url && url !== this.brokenLogo() ? url : '';
+        return url && url !== this.brokenLogo() ? [url] : [];
     });
     readonly currentLocale = computed(() => {
         this.languageTick();
@@ -260,6 +263,11 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
             this.shownProgram();
             untracked(() => this.nowMs.set(Date.now()));
         });
+        // Idea 57: the guide may open on a programme, before the observer's
+        // first word: drawn tall, the strip offers its sheet at once.
+        afterNextRender(() => {
+            if (this.readTall()) this.setTallSheet(true);
+        });
     }
 
     onLogoError(): void {
@@ -267,10 +275,7 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit(): void {
-        this.timer = window.setInterval(
-            () => this.nowMs.set(Date.now()),
-            30_000
-        );
+        this.stopClock = onWallClock(30_000, () => this.nowMs.set(Date.now()));
         // The strip's height decides the layout (a container query); the
         // observer fires once on start, then on every collapse or resize.
         if (typeof ResizeObserver !== 'undefined') {
@@ -282,7 +287,7 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy(): void {
-        window.clearInterval(this.timer);
+        this.stopClock?.();
         this.resizeObserver?.disconnect();
         this.setTallSheet(false);
     }

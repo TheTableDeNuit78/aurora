@@ -225,9 +225,22 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
             fixture.componentRef.setInput('interactionEnabled', true);
             fixture.detectChanges();
             fullscreenElement = target;
+            // 3R-FILM-COUPE-SORT-PLEIN-ECRAN-F5: a cut film waits for its
+            // restart without its controls; it was in full screen, it stays.
+            fixture.componentRef.setInput('reconnecting', true);
             fixture.componentRef.setInput('interactionEnabled', false);
             fixture.detectChanges();
+            expect(controls?.showControls()).toBe(false);
+            expect(exitFullscreen).not.toHaveBeenCalled();
 
+            // It could not start again: its failure shows, as any other.
+            fixture.componentRef.setInput('reconnecting', false);
+            fixture.detectChanges();
+            expect(exitFullscreen).toHaveBeenCalledTimes(1);
+
+            // Nothing more under that panel, whatever else changes.
+            fixture.componentRef.setInput('volume', 0.5);
+            fixture.detectChanges();
             expect(exitFullscreen).toHaveBeenCalledTimes(1);
         } finally {
             restoreDocumentProperty(
@@ -318,7 +331,7 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
             const internals = readHtmlPlayerInternals(component);
             expect(hlsInstances).toHaveLength(0);
             expect(mpegTsInstances).toHaveLength(0);
-            expect(internals.hls).toBeNull();
+            expect(internals.hls.player).toBeNull();
             expect(internals.mpegTs.player).toBeNull();
             expect(setSource).toHaveBeenCalledWith({ kind: 'native' });
             expect(internals.controlsSource).toEqual({ kind: 'native' });

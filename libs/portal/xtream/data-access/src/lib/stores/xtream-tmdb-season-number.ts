@@ -1,4 +1,6 @@
+import { openingSeasonKey } from '@iptvnator/portal/shared/util';
 import {
+    PlaybackPositionData,
     XtreamSerieDetails,
     resolveEnrichmentSeasonNumber,
 } from '@iptvnator/shared/interfaces';
@@ -24,22 +26,47 @@ export function tmdbSeasonNumber(
     });
 }
 
+/** Where a show's stored positions are read: `withPlaybackPositions`. */
+export interface OpeningSeasonStore {
+    currentPlaylist?: () => { id: string } | null;
+    /** Without it, the season of a show never played. */
+    seriesRowsAhead?: (
+        playlistId: string,
+        seriesId: number
+    ) => Promise<readonly PlaybackPositionData[]>;
+}
+
 /**
- * 5-FICHES-F4: the names and images of the season a show opens on (the first
- * of the provider's), asked as soon as the show's number is known, beside its
- * page and not after it. `enrichSerialSeasonWithTmdb` takes them.
+ * 5-FICHES-F4: the names and images of the season a show opens on (the one
+ * its stored positions lead to, never the first by default:
+ * 5-FICHES-SAISON-OUVERTE-AVANT-F4), asked as soon as the show's number is
+ * known, beside its page and not after it. `enrichSerialSeasonWithTmdb` takes
+ * them.
  */
-export function firstSeasonAhead(
-    selected: XtreamSerieDetails,
+export function openingSeasonAhead(
+    store: OpeningSeasonStore,
+    selected: XtreamSerieDetails & { series_id?: string | number },
     name: string,
     ask: (tmdbId: number, seasonNumber: number) => void
 ): { onShowMatched?: (tmdbId: number) => void } {
-    const first = Object.keys(selected.episodes ?? {}).sort(
-        (a, b) => Number(a) - Number(b)
-    )[0];
-    const season =
-        first === undefined ? null : tmdbSeasonNumber(selected, name, first);
-    return season === null
-        ? {}
-        : { onShowMatched: (tmdbId) => ask(tmdbId, season) };
+    if (Object.keys(selected.episodes ?? {}).length === 0) return {};
+    const playlistId = store.currentPlaylist?.()?.id;
+    const readPositions = async () =>
+        (playlistId &&
+            (await store.seriesRowsAhead?.(
+                playlistId,
+                Number(selected.series_id)
+            ))) ||
+        [];
+    return {
+        onShowMatched: (tmdbId) =>
+            void readPositions().then((positions) => {
+                const key = openingSeasonKey(selected.episodes, positions);
+                const season =
+                    key === undefined
+                        ? null
+                        : tmdbSeasonNumber(selected, name, key);
+                if (season !== null) ask(tmdbId, season);
+            }),
+    };
 }

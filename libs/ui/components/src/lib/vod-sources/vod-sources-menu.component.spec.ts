@@ -7,6 +7,8 @@ import {
 } from '@ngx-translate/core';
 import { Observable, of } from 'rxjs';
 import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
+import { SHEET_PREFETCH_DWELL_MS } from '../sheet-prefetch/sheet-prefetch.directive';
+import { VOD_SOURCE_AHEAD } from './vod-source-ahead';
 import { VodSourcesMenuComponent } from './vod-sources-menu.component';
 
 class FakeTranslateLoader implements TranslateLoader {
@@ -72,9 +74,12 @@ function createSource(
 
 describe('VodSourcesMenuComponent', () => {
     let fixture: ComponentFixture<VodSourcesMenuComponent>;
+    const askAhead = jest.fn();
 
     beforeEach(async () => {
+        askAhead.mockClear();
         await TestBed.configureTestingModule({
+            providers: [{ provide: VOD_SOURCE_AHEAD, useValue: { askAhead } }],
             imports: [
                 VodSourcesMenuComponent,
                 TranslateModule.forRoot({
@@ -589,6 +594,38 @@ describe('VodSourcesMenuComponent', () => {
             expect(sameNotes[0].nativeElement.textContent).toContain(
                 'same as above'
             );
+        });
+
+        it('asks the copy whose « Play here » is reached before the click, nothing when the menu opens (5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4)', () => {
+            jest.useFakeTimers();
+            try {
+                render([primaryCopy, hdCopy]);
+                expandFirstGroup();
+                jest.advanceTimersByTime(1_000);
+                expect(askAhead).not.toHaveBeenCalled();
+
+                const button = (css: string, index: number): HTMLElement =>
+                    fixture.debugElement.queryAll(By.css(css))[index]
+                        .nativeElement;
+                const parent = button('.source-row__action--play', 0);
+                parent.dispatchEvent(new Event('pointerenter'));
+                jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
+                expect(askAhead.mock.calls).toEqual([['a:xtream:1']]);
+                parent.dispatchEvent(new Event('pointerleave'));
+
+                button('.copy-row__action--play', 1).dispatchEvent(
+                    Object.assign(new Event('pointerdown'), {
+                        button: 0,
+                        isPrimary: true,
+                    })
+                );
+                expect(askAhead.mock.calls).toEqual([
+                    ['a:xtream:1'],
+                    ['a:xtream:2'],
+                ]);
+            } finally {
+                jest.useRealTimers();
+            }
         });
 
         it('plays the exact copy that was clicked', () => {

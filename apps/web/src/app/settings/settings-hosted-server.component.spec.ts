@@ -54,6 +54,9 @@ describe('hosted server settings', () => {
         expect(component.shareLan()).toBe(false);
         control.mockResolvedValueOnce({ state: 'running', localUrl });
         component.start();
+        // 5-GESTES-F1: the card answers the click, not the server.
+        expect(component.busy()).toBe(true);
+        expect(component.status().state).toBe('starting');
         component.start();
         expect(control.mock.calls).toEqual([['status'], [{ start: true }]]);
         await jest.advanceTimersByTimeAsync(0);
@@ -61,6 +64,50 @@ describe('hosted server settings', () => {
             state: 'running',
             localUrl,
         });
+        const stopped = component.control('stop');
+        expect(component.status().state).toBe('stopping');
+        await stopped;
+        expect(component.status().state).toBe('stopped');
+    });
+
+    // 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3: at every visit,
+    // the page opened without this card, which then pushed the rest down.
+    it('opens again on what the main process said last, then leaves it the last word', async () => {
+        const shown = (): string | undefined =>
+            (fixture.nativeElement as HTMLElement)
+                .querySelector('[data-test-id="hosted-server-status"]')
+                ?.textContent?.trim();
+        /** Left, then opened again, its answer held: the first image. */
+        const reopen = () => {
+            let say!: (status: HostedServerStatus) => void;
+            control.mockReturnValueOnce(
+                new Promise((resolve) => (say = resolve))
+            );
+            fixture.destroy();
+            fixture = TestBed.createComponent(SettingsHostedServerComponent);
+            fixture.detectChanges();
+            return async (status: HostedServerStatus) => {
+                await jest.advanceTimersByTimeAsync(0);
+                say(status);
+                await jest.advanceTimersByTimeAsync(0);
+                fixture.detectChanges();
+            };
+        };
+        control.mockResolvedValueOnce({ state: 'running', localUrl, lanUrl });
+        await jest.advanceTimersByTimeAsync(0);
+        let say = reopen();
+        expect(shown()).toBe('HOSTED_SERVER.STATE_running');
+        expect(fixture.nativeElement.textContent).toContain(lanUrl);
+        await say({ state: 'error', error: 'port' });
+        expect(shown()).toBe('HOSTED_SERVER.STATE_error');
+
+        // Started or stopped from the card: the next visit knows it.
+        control.mockResolvedValueOnce({ state: 'running', localUrl });
+        await fixture.componentInstance.control({ start: true });
+        say = reopen();
+        expect(shown()).toBe('HOSTED_SERVER.STATE_running');
+        await say({ state: 'stopped' });
+        expect(shown()).toBe('HOSTED_SERVER.STATE_stopped');
     });
 
     // C531 A (Hugo #2347): its « Comment lancer un serveur sur cet

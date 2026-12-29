@@ -5,6 +5,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import {
     XtreamApiService,
+    XtreamKeptSheets,
     XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
@@ -28,12 +29,28 @@ describe('createXtreamCardActions', () => {
         password: 'p',
     });
     const positions = signal(new Map<string, PlaybackPositionData>());
+    /** The account's films, as its cards read them. */
+    const films = signal<readonly object[]>([]);
     const positionsLoadState = signal('ready');
     const positionsPlaylistId = signal<string | null>('account-1');
+    /** As the store: the film's row, on the account the rows are of. */
+    const showFilmPosition = (
+        playlistId: string,
+        id: number,
+        row: PlaybackPositionData | null
+    ): void => {
+        if (playlistId !== positionsPlaylistId()) return;
+        const rows = new Map(positions());
+        if (row) rows.set(`vod_${id}`, row);
+        else rows.delete(`vod_${id}`);
+        positions.set(rows);
+    };
     const loadAllPositions = jest.fn(async () => undefined);
     const savePlaybackPositionOrThrow = jest.fn(async () => undefined);
     const clearPlaybackPositionOrThrow = jest.fn(async () => undefined);
     const getVodInfo = jest.fn();
+    /** What the card's hover brought; undefined: nothing. */
+    const answerJustAhead = jest.fn();
     // The real rule: the row's own container, else nothing to build from.
     const constructVodUrl = jest.fn(
         (
@@ -80,6 +97,7 @@ describe('createXtreamCardActions', () => {
             password: 'p',
         });
         positions.set(new Map());
+        films.set([]);
         positionsLoadState.set('ready');
         positionsPlaylistId.set('account-1');
         isAvailable.set(true);
@@ -88,6 +106,7 @@ describe('createXtreamCardActions', () => {
             savePlaybackPositionOrThrow,
             clearPlaybackPositionOrThrow,
             getVodInfo,
+            answerJustAhead,
             open,
             writeText,
         ])
@@ -106,8 +125,12 @@ describe('createXtreamCardActions', () => {
                     useValue: {
                         currentPlaylist: playlist,
                         playbackPositions: positions,
+                        vodStreams: films,
+                        vodStreamsPlaylistId: signal('account-1'),
+                        serialStreams: signal([]),
                         positionsLoadState,
                         positionsPlaylistId,
+                        showFilmPosition,
                         loadAllPositions,
                     },
                 },
@@ -119,11 +142,13 @@ describe('createXtreamCardActions', () => {
                     },
                 },
                 { provide: XtreamApiService, useValue: { getVodInfo } },
+                { provide: XtreamKeptSheets, useValue: { answerJustAhead } },
                 { provide: XtreamUrlService, useValue: { constructVodUrl } },
                 { provide: MatSnackBar, useValue: { open } },
                 {
                     provide: TranslateService,
                     useValue: {
+                        currentLang: 'fr',
                         instant: (key: string, params?: object) =>
                             params ? `${key} ${JSON.stringify(params)}` : key,
                     },
@@ -180,11 +205,25 @@ describe('createXtreamCardActions', () => {
         expect(actions.canToggleWatched({ title: 'no id' })).toBe(false);
     });
 
-    it('marks a film watched as its page does, names it, and refreshes the cards', async () => {
+    it('marks a film watched at the click as its page does, then names it as its card does and refreshes the cards', async () => {
+        let written: () => void = () => undefined;
+        savePlaybackPositionOrThrow.mockReturnValueOnce(
+            new Promise((resolve) => {
+                written = () => resolve(undefined);
+            })
+        );
         const actions = create();
+        const dune = { xtream_id: 11, title: 'FR - Dune (2021)' };
+        const marking = actions.toggleWatched(dune);
+        expect(actions.isWatched(dune)).toBe(true);
+        expect(open).not.toHaveBeenCalled();
+        // Another card meanwhile: refused, and it takes neither the name
+        // nor the row of the one being written.
         await expect(
-            actions.toggleWatched({ xtream_id: 11, title: 'Dune' })
-        ).resolves.toBe(true);
+            actions.toggleWatched({ xtream_id: 12, title: 'Heat' })
+        ).resolves.toBe(false);
+        written();
+        await expect(marking).resolves.toBe(true);
 
         expect(savePlaybackPositionOrThrow).toHaveBeenCalledWith(
             'account-1',
@@ -196,7 +235,7 @@ describe('createXtreamCardActions', () => {
             })
         );
         expect(open).toHaveBeenCalledWith(
-            'WORKSPACE.CARD_MENU.MARKED_WATCHED {"name":"Dune"}',
+            'WORKSPACE.CARD_MENU.MARKED_WATCHED {"name":"Dune (2021)"}',
             undefined,
             { duration: 5000, panelClass: 'app-toast' }
         );
@@ -220,10 +259,13 @@ describe('createXtreamCardActions', () => {
         );
     });
 
-    it('unmarks a watched film, forgetting its row', async () => {
+    it('unmarks a watched film, forgetting its row, with the country that tells it apart', async () => {
+        // The same year: only the country tells them apart, as on the cards.
+        const american = { xtream_id: 11, title: 'FR - Dune (US) (2021)' };
+        films.set([american, { title: 'FR - Dune (GB) (2021)' }]);
         positions.set(new Map([['vod_11', watchedRow(11)]]));
         const actions = create();
-        await actions.toggleWatched({ xtream_id: 11, title: 'Dune' });
+        await actions.toggleWatched(american);
 
         expect(clearPlaybackPositionOrThrow).toHaveBeenCalledWith(
             'account-1',
@@ -232,19 +274,20 @@ describe('createXtreamCardActions', () => {
         );
         expect(savePlaybackPositionOrThrow).not.toHaveBeenCalled();
         expect(open).toHaveBeenCalledWith(
-            'WORKSPACE.CARD_MENU.MARKED_UNWATCHED {"name":"Dune"}',
+            'WORKSPACE.CARD_MENU.MARKED_UNWATCHED {"name":"Dune (États-Unis) (2021)"}',
             undefined,
             { duration: 5000, panelClass: 'app-toast' }
         );
     });
 
-    it('says when the write failed, and refreshes nothing', async () => {
+    it('gives the card back and says so when the write failed, and refreshes nothing', async () => {
         savePlaybackPositionOrThrow.mockRejectedValue(new Error('disk'));
         const actions = create();
         await expect(
             actions.toggleWatched({ xtream_id: 11, title: 'Dune' })
         ).resolves.toBe(false);
 
+        expect(actions.isWatched({ xtream_id: 11 })).toBe(false);
         expect(open).toHaveBeenCalledWith(
             'XTREAM.MOVIE_WATCH_UPDATE_FAILED',
             undefined,
@@ -269,7 +312,7 @@ describe('createXtreamCardActions', () => {
         expect(open).not.toHaveBeenCalled();
     });
 
-    it("copies the link the film's player opens: the row's own container, else the provider's", async () => {
+    it("copies the link the film's player opens: the row's own container, else the one its hovered card brought, else the provider's", async () => {
         const actions = create();
         await expect(
             actions.copyLink({
@@ -281,9 +324,29 @@ describe('createXtreamCardActions', () => {
         expect(writeText).toHaveBeenLastCalledWith(
             'http://host/movie/u/p/11.mkv'
         );
+        expect(answerJustAhead).not.toHaveBeenCalled();
+
+        // The account's rows keep no container: the card's hover asked the
+        // provider for it, not asked twice (5-FILMS-COPIER-LIEN-DEJA-SU-F4).
+        answerJustAhead.mockResolvedValueOnce(
+            JSON.stringify({
+                movie_data: { stream_id: 13, container_extension: 'avi' },
+            })
+        );
+        await expect(
+            actions.copyLink({ xtream_id: 13, title: 'Ronin' })
+        ).resolves.toBe(true);
+        expect(answerJustAhead).toHaveBeenLastCalledWith(
+            'vod',
+            'account-1',
+            13
+        );
+        expect(writeText).toHaveBeenLastCalledWith(
+            'http://host/movie/u/p/13.avi'
+        );
         expect(getVodInfo).not.toHaveBeenCalled();
 
-        // The account's rows keep no container: the provider says it.
+        // No hover brought it: the provider says it.
         getVodInfo.mockResolvedValue({
             movie_data: { stream_id: 12, container_extension: 'mp4' },
         });
@@ -308,6 +371,61 @@ describe('createXtreamCardActions', () => {
             undefined,
             { duration: 3000, panelClass: 'app-toast' }
         );
+
+        // In the phone's app, Android says it: ours would lie under its words.
+        open.mockClear();
+        const page = globalThis as { AuroraPhone?: unknown };
+        page.AuroraPhone = { tell: jest.fn(), android: 36 };
+        try {
+            await expect(
+                actions.copyLink({ xtream_id: 12, title: 'Heat' })
+            ).resolves.toBe(true);
+        } finally {
+            delete page.AuroraPhone;
+        }
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it('asks for the link as the menu opens, and nothing more at the click', async () => {
+        const heat = { xtream_id: 12, title: 'Heat' };
+        getVodInfo.mockResolvedValue({
+            movie_data: { stream_id: 12, container_extension: 'mp4' },
+        });
+        const actions = create();
+        actions.prepareLink?.(heat);
+        await settle();
+        expect(getVodInfo).toHaveBeenCalledTimes(1);
+        await expect(actions.copyLink(heat)).resolves.toBe(true);
+        expect(getVodInfo).toHaveBeenCalledTimes(1);
+        expect(writeText).toHaveBeenLastCalledWith(
+            'http://host/movie/u/p/12.mp4'
+        );
+
+        // Another film, or this one in another account: asked for itself.
+        await expect(actions.copyLink({ xtream_id: 13 })).resolves.toBe(false);
+        expect(getVodInfo).toHaveBeenCalledTimes(2);
+        playlist.update((account) => ({ ...account, id: 'account-2' }));
+        await expect(actions.copyLink(heat)).resolves.toBe(true);
+        expect(getVodInfo).toHaveBeenCalledTimes(3);
+
+        // It failed while the menu was open: the click asks again.
+        getVodInfo.mockRejectedValueOnce(new Error('offline'));
+        actions.prepareLink?.(heat);
+        await settle();
+        expect(getVodInfo).toHaveBeenCalledTimes(4);
+        await expect(actions.copyLink(heat)).resolves.toBe(true);
+        expect(getVodInfo).toHaveBeenCalledTimes(5);
+
+        // The row's own container, or a series: nothing to ask for.
+        actions.prepareLink?.({
+            xtream_id: 11,
+            stream_id: 11,
+            container_extension: 'mkv',
+        });
+        type.set('series');
+        actions.prepareLink?.(heat);
+        await settle();
+        expect(getVodInfo).toHaveBeenCalledTimes(5);
     });
 
     it('says the copy failed when no link comes, and copies nothing', async () => {
@@ -321,6 +439,20 @@ describe('createXtreamCardActions', () => {
             movie_data: { stream_id: 99, container_extension: 'mp4' },
         });
         await expect(actions.copyLink({ xtream_id: 12 })).resolves.toBe(false);
+        expect(getVodInfo).toHaveBeenCalledTimes(2);
+        // Nor from what the card's hover brought.
+        answerJustAhead.mockResolvedValueOnce(
+            JSON.stringify({
+                movie_data: { stream_id: 99, container_extension: 'mp4' },
+            })
+        );
+        await expect(actions.copyLink({ xtream_id: 12 })).resolves.toBe(false);
+        // The hover ran out of time: said at once, not asked for 30 s more.
+        answerJustAhead.mockRejectedValueOnce(
+            new Error('timeout of 30000ms exceeded')
+        );
+        await expect(actions.copyLink({ xtream_id: 12 })).resolves.toBe(false);
+        expect(getVodInfo).toHaveBeenCalledTimes(2);
         playlist.set(null);
         await expect(
             actions.copyLink({
@@ -331,7 +463,7 @@ describe('createXtreamCardActions', () => {
         ).resolves.toBe(false);
 
         expect(writeText).not.toHaveBeenCalled();
-        expect(open).toHaveBeenCalledTimes(3);
+        expect(open).toHaveBeenCalledTimes(5);
         expect(open).toHaveBeenLastCalledWith(
             'DOWNLOADS.URL_COPY_FAILED',
             undefined,
