@@ -270,6 +270,24 @@ describe('openAudioRelay', () => {
             1,
             { live: true }
         );
+        expect(relay.open.mock.calls[0][0]).not.toHaveProperty('convertVideo');
+
+        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: nor one in MPEG-2, converted.
+        await openAudioRelay(
+            {
+                url: 'http://10.0.0.2/live/u/p/8.ts',
+                live: true,
+                convertVideo: true,
+            },
+            1,
+            asServer(relay)
+        );
+        expect(relay.inspectDetails).not.toHaveBeenCalled();
+        expect(relay.open).toHaveBeenLastCalledWith(
+            expect.objectContaining({ convertVideo: true }),
+            1,
+            { live: true }
+        );
     });
 
     it('says unavailable when this build has no ffmpeg', async () => {
@@ -512,8 +530,12 @@ describe('registerAudioRelayEvents', () => {
         // One watcher per page, however many films it opened.
         expect(sender.listenerCount('destroyed')).toBe(1);
 
-        mockHandlers.get(AUDIO_RELAY_CLOSE)?.(event, 'tok');
-        mockHandlers.get(AUDIO_RELAY_CLOSE)?.(event, { not: 'a token' });
+        // DEFAUT-REPLAY-SON-AC3-F7: the page hears when its ffmpeg is over.
+        const over = Promise.resolve();
+        relay.close.mockReturnValue(over);
+        const closes = mockHandlers.get(AUDIO_RELAY_CLOSE);
+        expect(closes?.(event, 'tok')).toBe(over);
+        closes?.(event, { not: 'a token' });
         expect(relay.close).toHaveBeenCalledTimes(1);
         expect(relay.close).toHaveBeenCalledWith('tok');
 

@@ -16,6 +16,7 @@ import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
     PlayerControlsState,
+    PlayerDecoding,
     PlayerFilmSubtitlesState,
     PlayerSubtitleStyle,
     PlayerTrack,
@@ -24,6 +25,7 @@ import {
     DEFAULT_SUBTITLE_STYLE,
     type SubtitleFrameRate,
 } from './subtitle-style';
+import { LiveChannelPace } from './live-channel-pace';
 import { followPhoneUpright } from './touch-phone';
 import {
     injectSubtitleFallback,
@@ -52,6 +54,7 @@ import {
     WEB_VIDEO_EVENTS,
 } from './web-video-controls.media-helpers';
 import { WebVideoPictureInPictureController } from './web-video-picture-in-picture.controller';
+import type { WebVideoTimeline } from './web-video-timeline';
 
 /**
  * Engine-agnostic accessors a web engine injects so the adapter can read/select
@@ -70,6 +73,8 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: the phone's lines, and their choice. */
     getFilmSubtitleLines?: () => PlayerTrack[];
     chooseFilmSubtitle?: (index: number) => void;
+    /** A film Android plays, on the phone (4.19). */
+    getDecoding?: () => PlayerDecoding;
     /** C416 A: ⚙ opened — the PC reads the film's sounds for the phone. */
     listFilmTracks?: () => void;
     getSubtitleDelay?: () => number;
@@ -91,26 +96,11 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
      * element's own clock is the film's.
      */
     timeline?: () => WebVideoTimeline | null;
-}
-
-export interface WebVideoTimeline {
-    /** The film's second at the element's 0. */
-    readonly offsetSeconds: number;
-    /** The whole film; the element only knows what it was handed. */
-    readonly durationSeconds: number;
-    /** Where its resume really started, when not the second asked. */
-    readonly resumedSeconds?: number;
     /**
-     * Moves the source to an absolute second of the film; `pointed`: a place
-     * chosen on the bar, not a step from here (C658 B).
+     * A channel no jump moves (Android's player, 4.24): what opens it again,
+     * the only way to its present. Null: jumps move it, as in the page.
      */
-    seek(seconds: number, pointed?: boolean): void;
-    /** A burst of jumps holds the element empty until its last restart (C1). */
-    readonly restarting?: boolean;
-    /** While restarting: whether that restart plays. */
-    readonly restartPlays?: boolean;
-    /** While restarting: Play/Pause goes to the restart, not the empty element (C2). */
-    toggleRestartPlay?(): void;
+    toPresent?: () => (() => void) | null;
 }
 
 interface WebVideoControlsContext {
@@ -184,7 +174,8 @@ export class WebVideoControlsAdapter implements PlayerController {
         return {
             ...DEFAULT_PLAYER_CAPABILITIES,
             seek: !isLive,
-            liveBack: isLive && !this.opts.timeline?.(),
+            liveBack:
+                isLive && !this.opts.timeline?.() && !this.opts.toPresent?.(),
             volume: true,
             playbackSpeed: true,
             fullscreen: true,
@@ -238,9 +229,12 @@ export class WebVideoControlsAdapter implements PlayerController {
         // C491 A: a film its server lets jump nowhere would land each jump on
         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
         const jumpsBlocked =
-            canSeek && timeline === null && canJumpNowhere(video);
+            canSeek &&
+            (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
         const liveHeld =
-            isLive && timeline === null ? readLiveHeld(video) : null;
+            isLive && timeline === null && !this.opts.toPresent?.()
+                ? readLiveHeld(video)
+                : null;
 
         return {
             // C1, C2: a burst of jumps holds the element empty until its
@@ -265,6 +259,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 ? {}
                 : { resumedSeconds: timeline.resumedSeconds }),
             ...(liveHeld ? { liveHeld } : {}),
+            ...this.opts.getDecoding?.(),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
@@ -403,9 +398,10 @@ export class WebVideoControlsAdapter implements PlayerController {
         },
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
         goToLive: (behindSeconds) => {
-            if (this.video && readVideoIsLive(this.video, this.opts)) {
-                jumpVideoTowardLive(this.video, behindSeconds);
-            }
+            if (!this.video || !readVideoIsLive(this.video, this.opts)) return;
+            const toPresent = this.opts.toPresent?.();
+            if (toPresent) toPresent();
+            else jumpVideoTowardLive(this.video, behindSeconds);
         },
     };
 
@@ -416,8 +412,10 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.video = video;
         this.opts = opts;
 
-        const onEvent = () => {
+        const pace = new LiveChannelPace(video, opts);
+        const onEvent = (event?: Event) => {
             if (this.video === video && this.bindingGeneration === generation) {
+                pace.follow(event);
                 this.drawPicture(video);
                 this.refresh();
             }

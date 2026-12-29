@@ -1,71 +1,71 @@
 {
- "source": "36caab9112f044d97f634f10f568daceb612b5c6",
+ "source": "936cb52f1ea3fde675864f10dabc12025042247c",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "aba2e8b7e087f3e475704a55693e8af6a7d11fcb",
+ "base": "d3705f9f5cceae7de82392085d50234b55100327",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "ts-planche.png"
    ]
   }
  ],

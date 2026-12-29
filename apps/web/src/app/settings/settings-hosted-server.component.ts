@@ -106,6 +106,8 @@ export class SettingsHostedServerComponent {
     });
     readonly feedback = signal('');
     private transition = 0;
+    /** The main process answered once since the page opened. */
+    private heard = false;
     private readonly clipboard = inject(Clipboard);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -130,10 +132,18 @@ export class SettingsHostedServerComponent {
         }
     }
 
-    /** What the main process answered; the next visit opens on it. */
+    /**
+     * What the main process answered; the next visit opens on it. The first
+     * answer of a visit says « stopped »: the server gets ready at once, for
+     * a click that comes with the pointer (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8).
+     * Never later in the visit: stopped on purpose, nothing starts again.
+     */
     private answered(status: HostedServerStatus): void {
+        const first = !this.heard;
+        this.heard = true;
         this.last.server = status;
         this.status.set(status);
+        if (first && status.state === 'stopped') this.prepare();
     }
 
     async control(

@@ -104,6 +104,18 @@
     justify-content: center;
     align-items: center;
     padding: 4rem 2rem;
+    // The wheel after 300 ms only: most answers are there before. Without
+    // animations it is drawn with the page, whose layer then changes painter
+    // for its strokes (`poster-paint-ahead.ts`), and the first search of a
+    // launch waited for the backdrop's drawing programs to be made again.
+    animation: search-wheel-waits 0s 300ms both;
+}
+
+// Hidden, never see-through: an opacity that waits is a layer of its own.
+@keyframes search-wheel-waits {
+    from {
+        visibility: hidden;
+    }
 }
 
 app-empty-state {

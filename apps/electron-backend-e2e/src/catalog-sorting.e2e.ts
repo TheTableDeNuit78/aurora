@@ -871,7 +871,15 @@ async function firstVisibleGridTitle(page: Page): Promise<string> {
         .locator('.category-content-layout mat-card .title')
         .first();
     await expect(title).toBeVisible({ timeout: 20000 });
-    return (await title.innerText()).trim();
+    // Its box may be there before its words: read once, they were empty one
+    // night, and the test searched for nothing.
+    let words = '';
+    await expect
+        .poll(async () => (words = (await title.innerText()).trim()), {
+            timeout: 20000,
+        })
+        .not.toBe('');
+    return words;
 }
 
 async function goBackFromDetail(page: Page): Promise<void> {

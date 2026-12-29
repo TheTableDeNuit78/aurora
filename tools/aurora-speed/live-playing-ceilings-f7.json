@@ -43,8 +43,9 @@
             "geste": "guide-defiler-heures",
             "ligne": 85,
             "reduitMax": 70,
-            "ecartMax": 47,
-            "mesure": "26 déc. 2026, 00:47 : sans animations 50 ms (50, 44, 61) ; avec 77 (82, 63, 77)"
+            "ecartMax": 46,
+            "dejaVu": { "ecartMax": 26 },
+            "mesure": "« dejaVu » (29 déc. 2026) : l’écart le plus haut de quinze séries au calme, du 27 au 28 déc. (20:03 : 60 et 86) ; il va de 0 à 26 ; plafond 47 → 46. Avant : 26 déc. 2026, 00:47 : sans animations 50 ms (50, 44, 61) ; avec 77 (82, 63, 77)"
         },
         {
             "nom": "Guide TV : flèche du bas, la chaîne suivante",
@@ -111,28 +112,39 @@
             "mesure": "26 déc. 2026, 00:47 : sans animations 95 ms (83, 95, 115) ; avec 120 (120, 109, 132)"
         },
         {
+            "nom": "Plein écran : fermer les chaînes (sa croix)",
+            "geste": "plein-chaines-fermer",
+            "ligne": 110,
+            "reduitMax": 26,
+            "ecartMax": 176,
+            "mesure": "28 déc. 2026, 09:25 : sans animations 6 ms (7, 6, 6) ; avec 157 (157, 153, 159)"
+        },
+        {
             "nom": "En direct : la chaîne d’avant (son bouton), jusqu’à son image",
             "geste": "chaine-avant",
             "ligne": 111,
             "reduitMax": 400,
-            "ecartMax": 87,
-            "mesure": "26 déc. 2026, 00:47 : sans animations 343 ms (343, 352, 343) ; avec 410 (414, 410, 357)"
+            "ecartMax": 41,
+            "dejaVu": { "ecartMax": 21 },
+            "mesure": "« dejaVu » (29 déc. 2026) : l’écart le plus haut de quinze séries au calme, du 27 au 28 déc. (g7 : 329 et 350) ; il va de 0 à 21 ; plafond 87 → 41. Avant : 26 déc. 2026, 00:47 : sans animations 343 ms (343, 352, 343) ; avec 410 (414, 410, 357)"
         },
         {
             "nom": "En direct : l’émission depuis le début, jusqu’à son image",
             "geste": "depuis-le-debut",
             "ligne": 111,
             "reduitMax": 394,
-            "ecartMax": 98,
-            "mesure": "26 déc. 2026, 00:47 : sans animations 338 ms (339, 336, 338) ; avec 416 (447, 416, 354)"
+            "ecartMax": 48,
+            "dejaVu": { "ecartMax": 28 },
+            "mesure": "« dejaVu » (29 déc. 2026) : l’écart le plus haut de quinze séries au calme, du 27 au 28 déc. (18:19 : 332 et 360) ; il va de 0 à 28 ; plafond 98 → 48. Avant : 26 déc. 2026, 00:47 : sans animations 338 ms (339, 336, 338) ; avec 416 (447, 416, 354)"
         },
         {
             "nom": "En direct : revenir au direct depuis le replay, jusqu’à son image",
             "geste": "revenir-au-direct",
             "ligne": 111,
             "reduitMax": 91,
-            "ecartMax": 68,
-            "mesure": "26 déc. 2026, 00:47 : sans animations 71 ms (71, 60, 84) ; avec 119 (126, 119, 64)"
+            "ecartMax": 42,
+            "dejaVu": { "ecartMax": 22 },
+            "mesure": "« dejaVu » (29 déc. 2026) : l’écart le plus haut de quinze séries au calme, du 27 au 28 déc. (21:26 : 55 et 77) ; il va de 0 à 22 ; plafond 68 → 42. Avant : 26 déc. 2026, 00:47 : sans animations 71 ms (71, 60, 84) ; avec 119 (126, 119, 64)"
         },
         {
             "nom": "En direct : rattraper le direct après une pause",
