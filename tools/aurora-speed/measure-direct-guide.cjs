@@ -23,13 +23,20 @@ const T = (id) => `[data-test-id="${id}"]`;
 // duPC : en plus, « duPC », le dernier bloc d'émission arrivé ou parti dans une ligne que ce PC connaît ; « complet » attend aussi le fournisseur (37 à 58 ms contre 178 à 790,
 //   26 déc. 2026) : aucune limite du Guide TV ne se pose sur lui, sauf la recherche d'une émission, faite dans la base de ce PC.
 // attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
+// auTour : le geste ne se joue qu'à ce tour-là ; à l'autre, son « va » y va, pas mesuré.
 const LIGNES_DU_PC = {
     duPC: true,
     lignes: 'app-epg-guide-row',
     plein: '.epg-guide-row__block',
 };
 const SUITE = [
+    // Direct, its very first opening: with his guide nothing moves once it is there (5-DIRECT-1RE-OUVERTURE-BOUGE-ENCORE-A-2S-F4).
     {
+        geste: 'direct-ouvrir-1re',
+        ligne: 67,
+        auTour: 1,
+        sur: '[data-test-id="bar-tab-live"]',
+        vu: '[data-test-id="live-view-toggle"]',
         va: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
         jusqua: '[data-test-id="live-view-toggle"]',
     },
@@ -1134,7 +1141,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     };
     for (const tour of [1, 2])
         for (const e of SUITE) {
-            if (e.va) {
+            if (e.va && e.auTour !== tour) {
                 const rate = await aller(page, e).catch((x) =>
                     String(x.message).split('\n')[0].slice(0, 200)
                 );
