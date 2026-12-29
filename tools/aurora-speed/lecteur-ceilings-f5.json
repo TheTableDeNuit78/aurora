@@ -83,8 +83,9 @@
             "mesure": "contenu",
             "seulAvecAnimations": true,
             "normalMax": 60,
+            "dejaVu": { "normalMax": 43 },
             "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 22 (12–23) ; exe 73f97395e9, 2026-12-26, le contrôle de 08:07 : normal 43 (11–49) ; passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "le geste finit à la première image du film présentée après lui (lecteur-dans-la-page.cjs, « joue ») : le film de la mesure est à 25 images par seconde, l’attente va donc de 0 à 40 ms selon l’endroit où la pause est tombée ; une image (40) plus 20 (26 déc. 2026, 08:52)"
+            "raison": "« dejaVu » (29 déc. 2026) : le plus haut milieu vu au calme, le 26 déc. à 08:07 ; les autres : 13, 22 et 27, la même attente de l’image du film (0 à 40 ms) ; serré sur 13, il sonnerait pour rien. Avant : le geste finit à la première image du film présentée après lui (lecteur-dans-la-page.cjs, « joue ») : le film de la mesure est à 25 images par seconde, l’attente va donc de 0 à 40 ms selon l’endroit où la pause est tombée ; une image (40) plus 20 (26 déc. 2026, 08:52)"
         },
         {
             "nom": "Lecteur, pause à la barre d’espace",
@@ -105,8 +106,9 @@
             "mesure": "contenu",
             "seulAvecAnimations": true,
             "normalMax": 59,
+            "dejaVu": { "normalMax": 39 },
             "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 39 (23–46), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "raison": "« dejaVu » (29 déc. 2026) : le geste finit à la première image du film présentée après lui (0 à 40 ms) ; milieux vus au calme : 39, 22, 15 et 28 ; serré sur 15, il sonnerait pour rien. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
         },
         {
             "nom": "Lecteur, avancer de 10 secondes",
@@ -116,8 +118,9 @@
             "mesure": "contenu",
             "seulAvecAnimations": true,
             "normalMax": 76,
+            "dejaVu": { "normalMax": 56 },
             "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 56 (53–69), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "raison": "« dejaVu » (29 déc. 2026) : le geste finit à la première image du film montrée à la nouvelle place, son temps suit l’endroit du film ; milieux vus au calme : 56, 7, 31 et 13 ; serré sur 7, il sonnerait pour rien. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
         },
         {
             "nom": "Lecteur, reculer de 10 secondes",
@@ -138,8 +141,9 @@
             "mesure": "contenu",
             "seulAvecAnimations": true,
             "normalMax": 73,
+            "dejaVu": { "normalMax": 53 },
             "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:33 : normal 38 (36–59)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026) ; RELEVÉE le 2026-12-28 10:33 (5-LIMITE-AVANCER-A-LA-FLECHE-ROUGE-FAUX-F4) : avec les animations 33 → 73 : 33 venait d'une seule série (13 ms), un coup de chance ; le geste finit à la première image du film montrée à la nouvelle place (lecteur-dans-la-page.cjs, « place »), son temps suit donc l’endroit du film. Milieux vus : 13 ; 12 et 53 (la même app, 27 déc. 2026 à 00:31) ; 38 et 31 ; le plus haut, 53, plus 20"
+            "raison": "« dejaVu » (29 déc. 2026) : le plus haut milieu vu au calme (27 déc. à 00:31, la même app que 12). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026) ; RELEVÉE le 2026-12-28 10:33 (5-LIMITE-AVANCER-A-LA-FLECHE-ROUGE-FAUX-F4) : avec les animations 33 → 73 : 33 venait d'une seule série (13 ms), un coup de chance ; le geste finit à la première image du film montrée à la nouvelle place (lecteur-dans-la-page.cjs, « place »), son temps suit donc l’endroit du film. Milieux vus : 13 ; 12 et 53 (la même app, 27 déc. 2026 à 00:31) ; 38 et 31 ; le plus haut, 53, plus 20"
         },
         {
             "nom": "Lecteur, reculer à la flèche",
@@ -512,8 +516,9 @@
             "mesure": "contenu",
             "seulAvecAnimations": true,
             "normalMax": 60,
+            "dejaVu": { "normalMax": 40 },
             "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 21 (14–26) ; exe 73f97395e9, 2026-12-26, le contrôle de 08:07 : normal 12 (9–18) ; passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "le geste finit à la première image du film présentée après lui (lecteur-dans-la-page.cjs, « joue ») : le film de la mesure est à 25 images par seconde, l’attente va donc de 0 à 40 ms selon l’endroit où la pause est tombée ; une image (40) plus 20 (26 déc. 2026, 08:52)"
+            "raison": "« dejaVu » (29 déc. 2026) : une image du film (40 ms), l’attente la plus longue que le hasard donne ; milieux vus au calme : 12 à 33 ; serré sur 12, il sonnerait pour rien. Avant : le geste finit à la première image du film présentée après lui (lecteur-dans-la-page.cjs, « joue ») : le film de la mesure est à 25 images par seconde, l’attente va donc de 0 à 40 ms selon l’endroit où la pause est tombée ; une image (40) plus 20 (26 déc. 2026, 08:52)"
         },
         {
             "nom": "Lecteur, déplacer le petit lecteur",
