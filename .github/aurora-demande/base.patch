@@ -1,170 +1,222 @@
-diff --git a/apps/web-e2e/src/aurora-captures.e2e.ts b/apps/web-e2e/src/aurora-captures.e2e.ts
-index 77d14e2cc..f7b5c84f9 100644
---- a/apps/web-e2e/src/aurora-captures.e2e.ts
-+++ b/apps/web-e2e/src/aurora-captures.e2e.ts
-@@ -1,10 +1,6 @@
- import type { Page } from '@playwright/test';
- import axe from 'axe-core';
--import { createHash } from 'node:crypto';
--import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
--import path from 'node:path';
--import { brotliCompressSync } from 'node:zlib';
--import sharp from 'sharp';
-+import { writeFileSync } from 'node:fs';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
- import {
-@@ -141,136 +137,6 @@ async function defautsAxe(
-     };
- }
- 
--/**
-- * THROWAWAY (window 4, 29 Dec 2026), never on master: every screen that is no
-- * longer like its reference sends back what it changes in it, byte by byte, in
-- * grey squares that a JPEG does not blur (window 8's coding, 25 Dec 2026), and
-- * a summary says all the screens (DEFAUT-ESSAIS-INTERNET-PAS-COUPE-F3).
-- */
--type Compte = { seuil: number; points: number; boite: number[] };
--type Ligne = {
--    nom: string;
--    etat: string;
--    axe: string;
--    comptes?: Compte[];
--    octets?: number;
--};
--const BILAN: Ligne[] = [];
--const PAR_IMAGE = 4656;
--/** A sheet has a machine to itself: 6 pictures; the others share 5, beside the summary. */
--let reste = 5;
--
--async function enCarres(part: Buffer, vers: string): Promise<void> {
--    const octets = Buffer.alloc((137 * 136) >> 2);
--    octets.writeUInt16BE(part.length);
--    part.copy(octets, 2);
--    const points = Buffer.alloc(1096 * 1088);
--    for (let i = 0; i < 137 * 136; i++) {
--        const gris = ((octets[i >> 2] >> (6 - 2 * (i & 3))) & 3) * 85;
--        for (let y = 0; y < 8; y++) {
--            const debut = (Math.floor(i / 137) * 8 + y) * 1096 + (i % 137) * 8;
--            points.fill(gris, debut, debut + 8);
--        }
--    }
--    await sharp(points, { raw: { width: 1096, height: 1088, channels: 1 } })
--        .png()
--        .toFile(vers);
--}
--
--async function envoyer(
--    ligne: Ligne,
--    reference: string,
--    neuve: string
--): Promise<void> {
--    const lire = (f: string) =>
--        sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true });
--    const a = await lire(reference);
--    const b = await lire(neuve);
--    if (a.data.length !== b.data.length) {
--        ligne.etat = 'two sizes';
--        return;
--    }
--    const large = a.info.width;
--    const fiche = ligne.nom.startsWith('fiche-');
--    const comptes: Compte[] = [];
--    ligne.comptes = comptes;
--    ligne.etat = 'too much to send';
--    for (const seuil of [0, 1, 2, 4, 8]) {
--        const ecart = Buffer.alloc(a.data.length);
--        const boite = [large, a.info.height, 0, 0];
--        let points = 0;
--        for (let i = 0; i < ecart.length; i += 3) {
--            const plus = Math.max(
--                Math.abs(a.data[i] - b.data[i]),
--                Math.abs(a.data[i + 1] - b.data[i + 1]),
--                Math.abs(a.data[i + 2] - b.data[i + 2])
--            );
--            if (plus <= seuil) continue;
--            points++;
--            const x = (i / 3) % large;
--            const y = Math.floor(i / 3 / large);
--            boite[0] = Math.min(boite[0], x);
--            boite[1] = Math.min(boite[1], y);
--            boite[2] = Math.max(boite[2], x);
--            boite[3] = Math.max(boite[3], y);
--            for (let k = i; k < i + 3; k++)
--                ecart[k] = (b.data[k] - a.data[k]) & 255;
--        }
--        comptes.push({ seuil, points, boite });
--        const tete = Buffer.from(
--            JSON.stringify({
--                nom: ligne.nom,
--                comptes,
--                neuve: createHash('sha256').update(b.data).digest('hex'),
--            })
--        );
--        const taille = Buffer.alloc(2);
--        taille.writeUInt16BE(tete.length);
--        const tout = Buffer.concat([taille, tete, brotliCompressSync(ecart)]);
--        ligne.octets ??= tout.length;
--        const images = Math.ceil(tout.length / PAR_IMAGE);
--        if (images > (fiche ? 6 : reste)) continue;
--        if (!fiche) reste -= images;
--        for (let n = 0; n < images; n++)
--            await enCarres(
--                tout.subarray(n * PAR_IMAGE, (n + 1) * PAR_IMAGE),
--                test.info().outputPath(`${ligne.nom}-carres-${n + 1}.png`)
--            );
--        ligne.etat = `sent above ${seuil}, ${images} picture(s)`;
--        return;
--    }
--}
--
--async function renvoyer(nom: string, axeVu: string): Promise<void> {
--    const info = test.info();
--    const references = path.join(
--        path.dirname(info.file),
--        'aurora-captures.e2e.ts-snapshots'
--    );
--    const axeAvant = readFileSync(
--        path.join(references, `${nom}-axe-chromium-win32.txt`),
--        'utf8'
--    ).replace(/\r\n/g, '\n');
--    const ligne: Ligne = {
--        nom,
--        etat: 'like its reference',
--        axe: axeAvant === axeVu ? 'same' : `${axeAvant}=> ${axeVu}`,
--    };
--    BILAN.push(ligne);
--    const prise = readdirSync(info.outputDir).find((f) =>
--        f.endsWith(`${nom}-actual.png`)
--    );
--    if (prise)
--        await envoyer(
--            ligne,
--            path.join(references, `${nom}-chromium-win32.png`),
--            path.join(info.outputDir, prise)
--        );
--    const dit = brotliCompressSync(Buffer.from(JSON.stringify(BILAN)));
--    if (dit.length <= PAR_IMAGE)
--        await enCarres(dit, info.outputPath('bilan-carres-1.png'));
--}
--
- async function photographier(page: Page, nom: string): Promise<void> {
-     // Le pointeur hors de l'écran : aucun survol ne change la photo.
-     await page.mouse.move(0, 0);
-@@ -299,7 +165,6 @@ async function photographier(page: Page, nom: string): Promise<void> {
-         defauts.detail
-     );
-     expect.soft(defauts.resume).toMatchSnapshot(`${nom}-axe.txt`);
--    await renvoyer(nom, defauts.resume);
- }
+diff --git a/libs/shared/interfaces/src/lib/phone-app.ts b/libs/shared/interfaces/src/lib/phone-app.ts
+index 0148098c5..2507e6bbc 100644
+--- a/libs/shared/interfaces/src/lib/phone-app.ts
++++ b/libs/shared/interfaces/src/lib/phone-app.ts
+@@ -2,10 +2,7 @@ import type {
+     ElectronBridgePicturePlace,
+     ElectronBridgePictureStill,
+ } from './electron-api.interface';
+-import type {
+-    AudioRelayFilmTracks,
+-    AudioRelaySubtitlesUpdate,
+-} from './vod-source.interface';
++import type { AudioRelayFilmTracks } from './vod-source.interface';
  
  /**
-@@ -338,7 +203,7 @@ test.beforeEach(async ({ page, request }) => {
- test('@captures chaque écran d’Aurora reste tel qu’on l’a validé', async ({
-     page,
- }) => {
--    test.setTimeout(480_000);
-+    test.setTimeout(240_000);
-     // Le compte s'ajoute avec les mots anglais des aides d'IPTVnator, puis l'app passe en français, comme chez Hugo.
-     await addXtreamPortal(page, COMPTE);
-     const base = page.url().replace(/\/vod(?:[/?#].*)?$/, '');
+  * The phone app around the page (`mobile-shell/`). Its own server adds
+@@ -31,15 +28,6 @@ export interface PhoneApp {
+      * loads, on the connection it plays with; null: the app could read none.
+      */
+     filmTracks?(url: string): Promise<AudioRelayFilmTracks | null>;
+-    /**
+-     * What went by of that film's subtitles since `after`, as the PC's relay
+-     * says them, their pictures at `/film/subtitle/<id>.png`; null: the app
+-     * reads another film now, or none of this one's.
+-     */
+-    filmSubtitles?(
+-        url: string,
+-        after: number
+-    ): Promise<AudioRelaySubtitlesUpdate | null>;
+     /** The app plays films itself, under the page's `<video>` (4.19). */
+     readonly player?: boolean;
+     /**
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+index f5adb7ad9..640648bf5 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+@@ -265,9 +265,8 @@ export class HtmlVideoAudioRelay {
+      */
+     filmSubtitlesState(): PlayerFilmSubtitlesState | null {
+         if (!this.source) return null;
+-        const listed = this.filmSubtitles.listedCount();
+-        // Listed without a relay: the phone app reads them (`PhoneFilmSounds`).
+-        if (this.active || listed !== null) {
++        if (this.active) {
++            const listed = this.filmSubtitles.listedCount();
+             if (listed === 0) return this.filmSubtitles.noSubtitleState();
+             return listed === null && this.subtitlesAsked ? 'loading' : null;
+         }
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+index e676f1301..f1928b64c 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+@@ -6,10 +6,7 @@ import {
+     type PlaybackDiagnostic,
+ } from '@iptvnator/playback/util';
+ import type { PlaceAfterCut } from '@iptvnator/services';
+-import type {
+-    AudioRelayFilmTracks,
+-    AudioRelaySubtitlesUpdate,
+-} from '@iptvnator/shared/interfaces';
++import type { AudioRelayFilmTracks } from '@iptvnator/shared/interfaces';
+ import type { PhoneVideoReport } from '../phone-player/phone-video.model';
+ import {
+     FILM_WANTED,
+@@ -18,7 +15,6 @@ import {
+ } from '../player-controls/film-wanted';
+ import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
+ import { TsWorker } from '../web-video-support/ts-worker';
+-import { pictureOfCue } from '../web-video-support/web-video-subtitle-pictures';
+ import {
+     MockHls,
+     TEST_CHANNEL,
+@@ -1156,88 +1152,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+                 }
+             );
+ 
+-            it('puts its subtitles on the element, and says when none can be shown', async () => {
+-                const picture = {
+-                    ...{ id: 7, planeWidth: 720, planeHeight: 576 },
+-                    ...{ x: 100, y: 500, width: 8, height: 2 },
+-                };
+-                const answers: AudioRelaySubtitlesUpdate[] = [
+-                    {
+-                        tracks: [
+-                            {
+-                                index: 1,
+-                                language: 'fre',
+-                                title: '',
+-                                picture: 'dvd',
+-                            },
+-                        ],
+-                        cues: [
+-                            {
+-                                track: 1,
+-                                startSeconds: 41,
+-                                endSeconds: 44,
+-                                text: '',
+-                                picture,
+-                            },
+-                        ],
+-                        next: 1,
+-                    },
+-                    {
+-                        tracks: [],
+-                        pictureSubtitlesOnly: true,
+-                        cues: [],
+-                        next: 0,
+-                    },
+-                ];
+-                const filmSubtitles = jest.fn(async () => answers.shift());
+-                Object.assign(page.AuroraPhone as object, { filmSubtitles });
+-                const runtime = globalThis as { VTTCue?: unknown };
+-                runtime.VTTCue = class {
+-                    constructor(
+-                        readonly startTime: number,
+-                        readonly endTime: number
+-                    ) {}
+-                };
+-                try {
+-                    const url = `${film}.mkv`;
+-                    const { adapter, play, video } = open(url, 'vorbis');
+-                    const addCue = jest.fn<void, [VTTCue]>();
+-                    const addTextTrack = jest.fn(
+-                        (_kind: string, _label: string, language: string) => ({
+-                            ...{ kind: 'subtitles', label: '', language },
+-                            ...{ mode: 'disabled', addCue },
+-                            removeCue: jest.fn(),
+-                        })
+-                    );
+-                    Object.defineProperty(video, 'addTextTrack', {
+-                        value: addTextTrack,
+-                    });
+-                    say(TWO);
+-                    await answered();
+-                    expect(filmSubtitles.mock.calls).toEqual([[url, 0]]);
+-                    expect(addTextTrack.mock.calls).toEqual([
+-                        ['subtitles', expect.any(String), 'fr'],
+-                    ]);
+-                    const [cue] = addCue.mock.calls[0];
+-                    // The film's own seconds are the element's.
+-                    expect(cue).toMatchObject({ startTime: 41, endTime: 44 });
+-                    expect(pictureOfCue(cue)).toEqual({
+-                        ...picture,
+-                        url: '/film/subtitle/7.png',
+-                    });
+-                    expect(adapter.state().filmSubtitles).toBeNull();
+-
+-                    const next = `${film}-next.mkv`;
+-                    play(next, false);
+-                    say(TWO);
+-                    await answered();
+-                    expect(filmSubtitles).toHaveBeenLastCalledWith(next, 0);
+-                    expect(adapter.state().filmSubtitles).toBe('pictures');
+-                } finally {
+-                    delete runtime.VTTCue;
+-                }
+-            });
+-
+             it.each<[string, (() => Promise<unknown>) | undefined]>([
+                 ['by an app from before', undefined],
+                 ['whose sounds it could not read', async () => null],
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 4d60238e5..4b55f0d62 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -389,7 +389,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+                 this.bindControlsSource({ kind: 'native' });
+                 // C329 a: a sound announced as dropped goes to the relay first.
+                 if (relay.openBeforeLoad()) return;
+-                this.phone.sounds.open(url, relay.filmSubtitles, (address) => {
++                this.phone.sounds.open(url, (address) => {
+                     this.filmAhead.load(video, address, mimeType);
+                     this.handlePlayOperation();
+                 });
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
+index 8b2e7a0c5..3ec80e447 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
+@@ -12,7 +12,6 @@ import {
+     wantedRelayTrack,
+ } from '../html-video-player/html-video-wanted-sound';
+ import type { PlayerTrack } from '../player-controls/player-controls.model';
+-import type { WebVideoFilmSubtitles } from '../web-video-support/web-video-film-subtitles';
+ import { setNativeVideoSource } from '../web-video-support/web-video-native-source.util';
+ 
+ /** What the sounds of a film need of its player. */
+@@ -34,9 +33,7 @@ export interface PhoneFilmSoundsHost {
+  * page's own player plays the first sound of a film and lists none, so Fight
+  * Club played in English, its French nowhere to be chosen (Hugo, 29 Dec 2026).
+  * The app says them before the film loads, on the one connection it plays
+- * with, and gives the one asked for as the first. Its subtitles, that the page
+- * shows none of either, the app reads as the film goes by: they come as those
+- * of a film the PC relays (`WebVideoFilmSubtitles`), whatever its sound.
++ * with, and gives the one asked for as the first.
+  */
+ export class PhoneFilmSounds {
+     private url = '';
+@@ -56,13 +53,8 @@ export class PhoneFilmSounds {
+     /**
+      * Where the page reads the film: `load` at once, or once the app said its
+      * sounds, in the one wanted. No answer: as it is, and the film says why.
+-     * `subtitles`: whoever shows the player's; their own `reset()` stops them.
+      */
+-    open(
+-        url: string,
+-        subtitles: Pick<WebVideoFilmSubtitles, 'start'>,
+-        load: (address: string) => void
+-    ): void {
++    open(url: string, load: (address: string) => void): void {
+         this.reset();
+         this.url = url;
+         const ask = phoneListsSounds(url, this.host.audioCodec())
+@@ -77,9 +69,6 @@ export class PhoneFilmSounds {
+             this.listed = tracks?.audioTracks ?? [];
+             this.playing = wantedRelayTrack(this.listed, this.host.wanted());
+             load(this.address());
+-            const read = tracks && phoneApp()?.filmSubtitles;
+-            // The page plays the film's own seconds, from its 0.
+-            if (read) subtitles.start(url, 0, read, '/film');
+             this.host.changed();
+         };
+         ask.then(start, () => start(null));

@@ -7,6 +7,7 @@ import { DownloadsService, hostedAudioRelayBridge } from '@iptvnator/services';
 import {
     isLocalFilmUrl,
     phoneFilmAddress,
+    phoneListsSounds,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { readAudioRelayBridge } from '../html-video-player/html-video-audio-relay-bridge';
@@ -120,6 +121,8 @@ export class FilmAhead {
         const film = { ...playback, url };
         if (mayStartInRelay(playback, video) || isAndroidsToOpen(film, video))
             return null;
+        // Its sounds first: only its player knows the one wanted.
+        if (phoneListsSounds(url, audioCodec ?? null)) return null;
 
         const said: string[] = [];
         let go!: () => void;

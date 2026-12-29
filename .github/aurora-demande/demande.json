@@ -1,134 +1,65 @@
 {
- "source": "698232fe693ffcc625c8da3c91d59aa7f63f8a42",
+ "source": "37f625ab132e8c39e023cc14e274ba79447e8ad5",
  "lots": [
   "commit",
-  "portal-detail-shell.bar-mark.spec.ts",
-  "photos.json"
+  "lot-page.cjs"
  ],
- "base": "a97e1241337f3ee348041ea31f86aa399e2c6d4c",
+ "base": "e1cedaab7fbe4f8a1429f2c2a53c83902b62e755",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "fiche-film-carres-1.png",
-    "fiche-film-carres-2.png",
-    "fiche-film-carres-3.png",
-    "fiche-film-carres-4.png",
-    "fiche-film-carres-5.png",
-    "fiche-film-carres-6.png"
-   ],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "fiche-serie-carres-1.png",
-    "fiche-serie-carres-2.png",
-    "fiche-serie-carres-3.png",
-    "fiche-serie-carres-4.png",
-    "fiche-serie-carres-5.png",
-    "fiche-serie-carres-6.png"
-   ],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "bilan-carres-1.png",
-    "films-carres-1.png",
-    "films-carres-2.png",
-    "films-carres-3.png",
-    "films-carres-4.png",
-    "films-carres-5.png",
-    "series-carres-1.png",
-    "series-carres-2.png",
-    "series-carres-3.png",
-    "series-carres-4.png",
-    "series-carres-5.png",
-    "direct-carres-1.png",
-    "direct-carres-2.png",
-    "direct-carres-3.png",
-    "direct-carres-4.png",
-    "direct-carres-5.png",
-    "favoris-du-compte-carres-1.png",
-    "favoris-du-compte-carres-2.png",
-    "favoris-du-compte-carres-3.png",
-    "favoris-du-compte-carres-4.png",
-    "favoris-du-compte-carres-5.png",
-    "historique-du-compte-carres-1.png",
-    "historique-du-compte-carres-2.png",
-    "historique-du-compte-carres-3.png",
-    "historique-du-compte-carres-4.png",
-    "historique-du-compte-carres-5.png",
-    "telechargements-du-compte-carres-1.png",
-    "telechargements-du-compte-carres-2.png",
-    "telechargements-du-compte-carres-3.png",
-    "telechargements-du-compte-carres-4.png",
-    "telechargements-du-compte-carres-5.png",
-    "accueil-carres-1.png",
-    "accueil-carres-2.png",
-    "accueil-carres-3.png",
-    "accueil-carres-4.png",
-    "accueil-carres-5.png",
-    "comptes-carres-1.png",
-    "comptes-carres-2.png",
-    "comptes-carres-3.png",
-    "comptes-carres-4.png",
-    "comptes-carres-5.png",
-    "favoris-carres-1.png",
-    "favoris-carres-2.png",
-    "favoris-carres-3.png",
-    "favoris-carres-4.png",
-    "favoris-carres-5.png",
-    "historique-carres-1.png",
-    "historique-carres-2.png",
-    "historique-carres-3.png",
-    "historique-carres-4.png",
-    "historique-carres-5.png",
-    "telechargements-carres-1.png",
-    "telechargements-carres-2.png",
-    "telechargements-carres-3.png",
-    "telechargements-carres-4.png",
-    "telechargements-carres-5.png",
-    "reglages-carres-1.png",
-    "reglages-carres-2.png",
-    "reglages-carres-3.png",
-    "reglages-carres-4.png",
-    "reglages-carres-5.png",
-    "reglages-apparence-carres-1.png",
-    "reglages-apparence-carres-2.png",
-    "reglages-apparence-carres-3.png",
-    "reglages-apparence-carres-4.png",
-    "reglages-apparence-carres-5.png",
-    "film-categorie-carres-1.png",
-    "film-categorie-carres-2.png",
-    "film-categorie-carres-3.png",
-    "film-categorie-carres-4.png",
-    "film-categorie-carres-5.png",
-    "serie-categorie-carres-1.png",
-    "serie-categorie-carres-2.png",
-    "serie-categorie-carres-3.png",
-    "serie-categorie-carres-4.png",
-    "serie-categorie-carres-5.png"
-   ],
-   "machine": 3
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-silence.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-hidden.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "fightclub-sous-titres-1",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "puts its subtitles on the element",
+    "dit": "les sous-titres jamais demandés"
+   },
+   {
+    "id": "fightclub-sous-titres-2",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "puts its subtitles on the element",
+    "dit": "l'adresse des images oubliée"
+   },
+   {
+    "id": "fightclub-sous-titres-3",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "puts its subtitles on the element",
+    "dit": "« que des images » jamais dit sans relais"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-captures.e2e.ts"
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts"
   ]
  }
 }

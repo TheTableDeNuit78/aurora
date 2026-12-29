@@ -6,11 +6,12 @@ import {
 import type { Channel } from '@iptvnator/shared/interfaces';
 import type { HtmlVideoMpegTsConfig } from '../html-video-player/html-video-mpegts';
 import { emitChannelNotReopened } from '../html-video-player/html-video-player-diagnostics';
+import type { PlayerWantedSound } from '../html-video-player/html-video-wanted-sound';
 import { segmentsEnd } from '../player-controls/controls-timeline';
 import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
-import type { PlayerPreferredLanguages } from '../player-controls/preferred-language';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { HtmlVideoPhone } from './html-video-phone';
+import { PhoneFilmSounds } from './phone-film-sounds';
 import { PhoneFilms } from './phone-films';
 import type { PhoneVideoSession } from './phone-video.model';
 
@@ -25,6 +26,7 @@ export interface PhoneFilmsPlayer {
     readonly timelineSegments: () => readonly PlayerTimelineSegment[] | null;
     readonly askPlace: () => AskPlaceBeforeRestart | null;
     readonly playbackIssue: { emit(issue: PlaybackDiagnostic): void };
+    readonly controlsAdapter: { refresh(): void };
     playChannel(channel: Channel, at?: number): void;
 }
 
@@ -46,12 +48,14 @@ function isOneStream(channel: Channel | undefined): boolean {
  */
 export class HtmlVideoPhoneFilms {
     readonly films: PhoneFilms;
+    /** Of a film the page plays itself, read for it by the app. */
+    readonly sounds: PhoneFilmSounds;
     private readonly phone: HtmlVideoPhone;
 
     constructor(
         config: HtmlVideoMpegTsConfig,
         private readonly player: PhoneFilmsPlayer,
-        private readonly languages: PlayerPreferredLanguages | null,
+        private readonly wanted: PlayerWantedSound | null,
         /** Its tracks go to our menus, before anything is asked of Android. */
         private readonly bind: (session: PhoneVideoSession) => void
     ) {
@@ -73,13 +77,21 @@ export class HtmlVideoPhoneFilms {
             },
             say: (issue) => player.playbackIssue.emit(issue),
         });
+        this.sounds = new PhoneFilmSounds({
+            video: config.video,
+            audioCodec: () => player.audioCodec(),
+            wanted: () => this.wanted?.sound() ?? null,
+            startsAt: (seconds) => this.films.opens(seconds),
+            play: config.play,
+            changed: () => player.controlsAdapter.refresh(),
+        });
     }
 
     /** True: Android has the film, and the page is to load nothing. */
     start(url: string): boolean {
         if (!this.films.takes()) return false;
         const at = this.films.startTime();
-        const language = this.languages?.audio() ?? '';
+        const language = this.wanted?.languages?.audio() ?? '';
         const handedOver = this.films.changedHands();
         const length = this.length();
         this.phone.start({ url, at, length, language }, this.bind, handedOver);
@@ -109,6 +121,7 @@ export class HtmlVideoPhoneFilms {
     }
 
     stop(): void {
+        this.sounds.reset();
         this.phone.stop();
     }
 

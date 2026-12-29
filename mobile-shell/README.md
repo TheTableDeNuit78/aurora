@@ -56,16 +56,9 @@ commandes du lecteur sont là, « keepEdges » garde à sa barre les deux bords 
 
 **Le cadenas du lecteur tient tout le téléphone** (`PhoneLock` ; la page dit « lock »), en deux couches. Aussitôt, sans rien
 demander : les barres d'Android s'effacent et l'écran ne tourne plus ; un doigt qui glisse ne fait que les remontrer un instant.
-Puis l'une des deux suivantes ; notre rond enlève tout :
-
-- **notre service** (`LockService`, `TouchHold`), sans aucune question, une fois allumé dans les réglages d'accessibilité d'Android
-  (`LockHelp` y mène au premier cadenas, puis « L'app » des Réglages) : cadenas fermé, chaque doigt va à lui et non à Android, et il
-  le rend à la page ; ni Accueil, ni Retour, ni les récentes, ni les notifications. Il ne lit rien de l'écran. Le téléphone est rendu
-  dès que quelque chose passe devant Aurora (l'écran éteint, celui de verrouillage), qu'il sonne, que la page laisse un doigt sans
-  réponse 5 secondes (jusqu'à ce qu'elle réponde), ou que l'app meurt. Sous TalkBack, Android garde les doigts pour lui : c'est l'épinglage qui sert ;
-- **sans lui, Android épingle l'app** : Accueil, les récentes et les notifications ne répondent plus. Android seul peut épingler, et
-  le demande à chaque fois ; « Non, merci » : la première couche tient seule. En rendant le téléphone, il peut montrer son écran de
-  verrouillage : c'est son réglage « Demander le code avant de retirer l'épingle », aucune app ne le change.
+Puis Android épingle l'app : Accueil, les récentes et les notifications ne répondent plus. Android seul peut épingler, et le demande
+à chaque fois ; « Non, merci » : la première couche tient seule. Notre rond enlève les deux. En rendant le téléphone, Android peut
+montrer son écran de verrouillage : c'est son réglage « Demander le code avant de retirer l'épingle », aucune app ne le change.
 
 **Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
 vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
@@ -149,6 +142,12 @@ les fichiers de la page compris. Un essai qui parle au serveur passe donc par la
 **Un film au son Vorbis passe par le petit serveur** (`/film`, `FilmRelay` et `VorbisLength`) : Chrome 161 ne sait plus combien
 dure un morceau de ce son, et jette ceux dont le film ne le dit pas (sept sur huit dans un film de mkvmerge). L'app écrit cette
 durée au début du film, dans la place vide qui suit ses pistes ; le reste passe tel quel, sur une seule connexion à la fois.
+La page joue toujours le premier son d'un film et ne sait pas nommer les autres : avant de le charger, elle demande donc la liste
+(`/film/tracks`, sur la connexion qui sert ensuite au film, rendue au bout de 5 secondes si elle ne vient pas), choisit par la
+règle du PC (`phone-film-sounds.ts`), et l'app met ce son-là en premier (`&sound=`, `FilmStart`). En changer rouvre le film à sa seconde.
+Ses sous-titres, que Chrome ne montre pas non plus, se lisent au passage, sans une connexion de plus (`FilmBlocks`, `FilmSubtitles`) :
+la page les demande chaque seconde (`/film/subtitles`) et les montre comme ceux d'un film que le PC relaie ; ceux d'un DVD sont des
+images (`/film/subtitle/<numéro>.png`, `DvdPicture`). Ceux d'un Blu-ray ne se lisent pas encore : le menu dit qu'il y en a.
 
 **Pourquoi un titre ne se lit pas** : après un échec, et seulement là, la page le demande au petit serveur, qui demande au
 fournisseur (`StreamProbe`, sans le PC) : personne ne laisse entrer, un refus, un film sans un octet, ou rien de su.
@@ -208,8 +207,7 @@ jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L
 catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
 demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
 
-Un second processus (`android:process`) relance `ShellApp`, qui n'y démarre rien : ce serait un second serveur, sur un autre port,
-sans les données. Le seul est `:lock`, celui du cadenas (`LockService`) : Android le garde en vie tant que le service est allumé.
+Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
 
 ## Les dossiers
 
@@ -240,7 +238,8 @@ seule puce (`arm64-v8a`).
 - `./gradlew :backend:check` : les suites du serveur (`TestMain`).
 - `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
 - `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
-  porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une
+  porte un service qui n'est pas dans `tools/apk-rights.json`, si Google la bloquerait hors du Play Store (elle lit les SMS
+  ou les notifications, ou porte un service d'accessibilité), si elle dit ou montre « IPTVnator », s'il manque une
   licence, si elle cherche ses mises à jour ailleurs que chez nous, ou si un morceau natif (le décodeur) ne s'ouvrirait pas
   sur un téléphone à pages de 16 Ko. `ANDROID_HOME` donné ; ses essais :
   `node --test mobile-shell/tools/*.test.mjs`.

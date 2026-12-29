@@ -1,10 +1,6 @@
 import type { Page } from '@playwright/test';
 import axe from 'axe-core';
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { brotliCompressSync } from 'node:zlib';
-import sharp from 'sharp';
+import { writeFileSync } from 'node:fs';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
@@ -141,136 +137,6 @@ async function defautsAxe(
     };
 }
 
-/**
- * THROWAWAY (window 4, 29 Dec 2026), never on master: every screen that is no
- * longer like its reference sends back what it changes in it, byte by byte, in
- * grey squares that a JPEG does not blur (window 8's coding, 25 Dec 2026), and
- * a summary says all the screens (DEFAUT-ESSAIS-INTERNET-PAS-COUPE-F3).
- */
-type Compte = { seuil: number; points: number; boite: number[] };
-type Ligne = {
-    nom: string;
-    etat: string;
-    axe: string;
-    comptes?: Compte[];
-    octets?: number;
-};
-const BILAN: Ligne[] = [];
-const PAR_IMAGE = 4656;
-/** A sheet has a machine to itself: 6 pictures; the others share 5, beside the summary. */
-let reste = 5;
-
-async function enCarres(part: Buffer, vers: string): Promise<void> {
-    const octets = Buffer.alloc((137 * 136) >> 2);
-    octets.writeUInt16BE(part.length);
-    part.copy(octets, 2);
-    const points = Buffer.alloc(1096 * 1088);
-    for (let i = 0; i < 137 * 136; i++) {
-        const gris = ((octets[i >> 2] >> (6 - 2 * (i & 3))) & 3) * 85;
-        for (let y = 0; y < 8; y++) {
-            const debut = (Math.floor(i / 137) * 8 + y) * 1096 + (i % 137) * 8;
-            points.fill(gris, debut, debut + 8);
-        }
-    }
-    await sharp(points, { raw: { width: 1096, height: 1088, channels: 1 } })
-        .png()
-        .toFile(vers);
-}
-
-async function envoyer(
-    ligne: Ligne,
-    reference: string,
-    neuve: string
-): Promise<void> {
-    const lire = (f: string) =>
-        sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const a = await lire(reference);
-    const b = await lire(neuve);
-    if (a.data.length !== b.data.length) {
-        ligne.etat = 'two sizes';
-        return;
-    }
-    const large = a.info.width;
-    const fiche = ligne.nom.startsWith('fiche-');
-    const comptes: Compte[] = [];
-    ligne.comptes = comptes;
-    ligne.etat = 'too much to send';
-    for (const seuil of [0, 1, 2, 4, 8]) {
-        const ecart = Buffer.alloc(a.data.length);
-        const boite = [large, a.info.height, 0, 0];
-        let points = 0;
-        for (let i = 0; i < ecart.length; i += 3) {
-            const plus = Math.max(
-                Math.abs(a.data[i] - b.data[i]),
-                Math.abs(a.data[i + 1] - b.data[i + 1]),
-                Math.abs(a.data[i + 2] - b.data[i + 2])
-            );
-            if (plus <= seuil) continue;
-            points++;
-            const x = (i / 3) % large;
-            const y = Math.floor(i / 3 / large);
-            boite[0] = Math.min(boite[0], x);
-            boite[1] = Math.min(boite[1], y);
-            boite[2] = Math.max(boite[2], x);
-            boite[3] = Math.max(boite[3], y);
-            for (let k = i; k < i + 3; k++)
-                ecart[k] = (b.data[k] - a.data[k]) & 255;
-        }
-        comptes.push({ seuil, points, boite });
-        const tete = Buffer.from(
-            JSON.stringify({
-                nom: ligne.nom,
-                comptes,
-                neuve: createHash('sha256').update(b.data).digest('hex'),
-            })
-        );
-        const taille = Buffer.alloc(2);
-        taille.writeUInt16BE(tete.length);
-        const tout = Buffer.concat([taille, tete, brotliCompressSync(ecart)]);
-        ligne.octets ??= tout.length;
-        const images = Math.ceil(tout.length / PAR_IMAGE);
-        if (images > (fiche ? 6 : reste)) continue;
-        if (!fiche) reste -= images;
-        for (let n = 0; n < images; n++)
-            await enCarres(
-                tout.subarray(n * PAR_IMAGE, (n + 1) * PAR_IMAGE),
-                test.info().outputPath(`${ligne.nom}-carres-${n + 1}.png`)
-            );
-        ligne.etat = `sent above ${seuil}, ${images} picture(s)`;
-        return;
-    }
-}
-
-async function renvoyer(nom: string, axeVu: string): Promise<void> {
-    const info = test.info();
-    const references = path.join(
-        path.dirname(info.file),
-        'aurora-captures.e2e.ts-snapshots'
-    );
-    const axeAvant = readFileSync(
-        path.join(references, `${nom}-axe-chromium-win32.txt`),
-        'utf8'
-    ).replace(/\r\n/g, '\n');
-    const ligne: Ligne = {
-        nom,
-        etat: 'like its reference',
-        axe: axeAvant === axeVu ? 'same' : `${axeAvant}=> ${axeVu}`,
-    };
-    BILAN.push(ligne);
-    const prise = readdirSync(info.outputDir).find((f) =>
-        f.endsWith(`${nom}-actual.png`)
-    );
-    if (prise)
-        await envoyer(
-            ligne,
-            path.join(references, `${nom}-chromium-win32.png`),
-            path.join(info.outputDir, prise)
-        );
-    const dit = brotliCompressSync(Buffer.from(JSON.stringify(BILAN)));
-    if (dit.length <= PAR_IMAGE)
-        await enCarres(dit, info.outputPath('bilan-carres-1.png'));
-}
-
 async function photographier(page: Page, nom: string): Promise<void> {
     // Le pointeur hors de l'écran : aucun survol ne change la photo.
     await page.mouse.move(0, 0);
@@ -299,7 +165,6 @@ async function photographier(page: Page, nom: string): Promise<void> {
         defauts.detail
     );
     expect.soft(defauts.resume).toMatchSnapshot(`${nom}-axe.txt`);
-    await renvoyer(nom, defauts.resume);
 }
 
 /**
@@ -338,7 +203,7 @@ test.beforeEach(async ({ page, request }) => {
 test('@captures chaque écran d’Aurora reste tel qu’on l’a validé', async ({
     page,
 }) => {
-    test.setTimeout(480_000);
+    test.setTimeout(240_000);
     // Le compte s'ajoute avec les mots anglais des aides d'IPTVnator, puis l'app passe en français, comme chez Hugo.
     await addXtreamPortal(page, COMPTE);
     const base = page.url().replace(/\/vod(?:[/?#].*)?$/, '');
