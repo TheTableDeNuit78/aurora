@@ -3,7 +3,7 @@ import {
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
-import { phoneApp, phoneFilmAddress } from '@iptvnator/shared/interfaces';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import {
     announcedSoundIsDropped,
     forgetSoundlessFilm,
@@ -176,11 +176,6 @@ export class PhoneFilms {
     /** The page has it, and Android could: its sound is worth watching. */
     mayTake(): boolean {
         return this.reachable() !== null && !this.host.phone.plays();
-    }
-
-    /** Where the page reads one it keeps (`phoneFilmAddress`). */
-    address(url: string): string {
-        return phoneFilmAddress(url, this.host.audioCodec());
     }
 
     /** The page plays it without one of the two. True: Android has it now. */

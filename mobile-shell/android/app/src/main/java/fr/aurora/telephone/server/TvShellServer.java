@@ -25,6 +25,8 @@ import java.net.Socket;
 import java.nio.charset.Charset;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import fi.iki.elonen.NanoHTTPD;
 
@@ -33,7 +35,8 @@ import fi.iki.elonen.NanoHTTPD;
  * <ul>
  *   <li>{@code /api/base} → the phone's own database ({@link PhoneBase});</li>
  *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend});</li>
- *   <li>{@code /film?u=} → a film whose sound this Chrome needs help with ({@link FilmRelay});</li>
+ *   <li>{@code /film?u=} → a film whose sound this Chrome needs help with, and {@code /film/tracks?u=} → its sounds,
+ *       {@code /film/subtitles?u=} → its subtitles, {@code /film/subtitle/<number>.png} → one of their pictures ({@link FilmRelay});</li>
  *   <li>everything else → Aurora's page ({@link ShellSite}), the one in the APK or a newer one ({@link PageStore}).</li>
  * </ul>
  * Bound to 127.0.0.1 only, and closed to whoever does not hold the {@link PageKey}: every other app of
@@ -54,6 +57,7 @@ public final class TvShellServer extends NanoHTTPD {
     /** Same bound as the upstream web backend (express.json limit 16kb): only tiny JSON bodies are legitimate. */
     private static final long MAX_API_BODY_BYTES = 16 * 1024;
     private static final Charset UTF8 = Charset.forName("UTF-8");
+    private static final Pattern SUBTITLE = Pattern.compile("/film/subtitle/(\\d{1,9})\\.png");
 
     public TvShellServer(Context context, int port, PageKey key, PageStore pages) {
         super("127.0.0.1", port);
@@ -175,6 +179,9 @@ public final class TvShellServer extends NanoHTTPD {
         try {
             // NanoHTTPD says nothing of a film cut midway: only the end of the connection tells the page.
             if (uri.equals("/film")) return close(film(session));
+            if (uri.equals("/film/tracks")) return close(filmTracks(session));
+            if (uri.equals("/film/subtitles")) return close(filmSubtitles(session));
+            if (uri.startsWith("/film/subtitle/")) return close(filmSubtitle(uri));
             if (uri.startsWith("/api")) {
                 String sub = uri.substring(4);
                 boolean toBase = sub.equals("/base");
@@ -244,10 +251,10 @@ public final class TvShellServer extends NanoHTTPD {
     }
 
     private Response film(IHTTPSession session) {
-        List<String> url = session.getParameters().get("u");
-        if (url == null || !Method.GET.equals(session.getMethod())) return error(Response.Status.BAD_REQUEST, "A film is read by its address");
+        String url = asked(session, "u");
+        if (url == null) return error(Response.Status.BAD_REQUEST, "A film is read by its address");
         try {
-            FilmRelay.Answer film = films.open(url.get(0), session.getHeaders().get("range"), session.getHeaders().get("user-agent"));
+            FilmRelay.Answer film = films.open(url, numberOf(session, "sound"), session.getHeaders().get("range"), session.getHeaders().get("user-agent"));
             Response response = film.length < 0
                 ? newChunkedResponse(status(film.status), film.contentType, film.body)
                 : newFixedLengthResponse(status(film.status), film.contentType, film.body, film.length);
@@ -256,6 +263,52 @@ public final class TvShellServer extends NanoHTTPD {
         } catch (IOException e) {
             Log.w(ShellApp.TAG, "a film cannot be read: " + DiagnosticRedactor.redact(e.toString()));
             return error(status(502), "The provider did not answer");
+        }
+    }
+
+    /** Refused, or not a film: the page asks for it all the same, and hears why. */
+    private Response filmTracks(IHTTPSession session) {
+        String url = asked(session, "u");
+        if (url == null) return error(Response.Status.BAD_REQUEST, "A film is read by its address");
+        try {
+            String tracks = films.tracks(url, session.getHeaders().get("user-agent"));
+            if (tracks != null) return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", tracks);
+        } catch (IOException e) {
+            Log.w(ShellApp.TAG, "the sounds of a film cannot be read: " + DiagnosticRedactor.redact(e.toString()));
+        }
+        return error(status(502), "The provider gave no film");
+    }
+
+    private static String asked(IHTTPSession session, String name) {
+        List<String> said = session.getParameters().get(name);
+        return said == null || !Method.GET.equals(session.getMethod()) ? null : said.get(0);
+    }
+
+    /** Those that went by since {@code after}; 404: another film is read, and the page asks no more for this one. */
+    private Response filmSubtitles(IHTTPSession session) {
+        String url = asked(session, "u");
+        String subtitles = url == null ? null : films.subtitles(url, numberOf(session, "after"));
+        return subtitles == null
+            ? error(Response.Status.NOT_FOUND, "Not the film being read")
+            : newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", subtitles);
+    }
+
+    private Response filmSubtitle(String uri) {
+        Matcher number = SUBTITLE.matcher(uri);
+        byte[] picture = number.matches() ? films.subtitlePicture(Integer.parseInt(number.group(1))) : null;
+        if (picture == null) return error(Response.Status.NOT_FOUND, "No such subtitle");
+        Response response = newFixedLengthResponse(Response.Status.OK, "image/png", new ByteArrayInputStream(picture), picture.length);
+        // The next start of the app counts them from 1 again.
+        response.addHeader("Cache-Control", "no-store");
+        return response;
+    }
+
+    /** The sound to play, by its place in the film, or the last line read; 0, the first, when none is said. */
+    private static int numberOf(IHTTPSession session, String name) {
+        try {
+            return Integer.parseInt(asked(session, name));
+        } catch (NumberFormatException unsaid) {
+            return 0;
         }
     }
 

@@ -2,6 +2,10 @@ import type {
     ElectronBridgePicturePlace,
     ElectronBridgePictureStill,
 } from './electron-api.interface';
+import type {
+    AudioRelayFilmTracks,
+    AudioRelaySubtitlesUpdate,
+} from './vod-source.interface';
 
 /**
  * The phone app around the page (`mobile-shell/`). Its own server adds
@@ -17,8 +21,25 @@ export interface PhoneApp {
     readonly network?: PhoneNetwork;
     /** The phone's Android, by the number of its API (33: Android 13). */
     readonly android?: number;
-    /** Where the player asks for a film, by its sound as the provider names it. */
-    film?(url: string, sound: string | null): string;
+    /**
+     * Where the player asks for a film, by its sound as the provider names it;
+     * `track`: the place, among its sounds, of the one to play.
+     */
+    film?(url: string, sound: string | null, track?: number): string;
+    /**
+     * The sounds of a film the app reads for the page (`film`), said before it
+     * loads, on the connection it plays with; null: the app could read none.
+     */
+    filmTracks?(url: string): Promise<AudioRelayFilmTracks | null>;
+    /**
+     * What went by of that film's subtitles since `after`, as the PC's relay
+     * says them, their pictures at `/film/subtitle/<id>.png`; null: the app
+     * reads another film now, or none of this one's.
+     */
+    filmSubtitles?(
+        url: string,
+        after: number
+    ): Promise<AudioRelaySubtitlesUpdate | null>;
     /** The app plays films itself, under the page's `<video>` (4.19). */
     readonly player?: boolean;
     /**
@@ -64,8 +85,17 @@ export function phoneApp(): PhoneApp | null {
 }
 
 /** A film's address for the player: the app reads some for the page (`phone.js`). */
-export function phoneFilmAddress(url: string, sound: string | null): string {
-    return phoneApp()?.film?.(url, sound) ?? url;
+export function phoneFilmAddress(
+    url: string,
+    sound: string | null,
+    track = 0
+): string {
+    return phoneApp()?.film?.(url, sound, track) ?? url;
+}
+
+/** The app reads this film for the page, and says its sounds before it loads. */
+export function phoneListsSounds(url: string, sound: string | null): boolean {
+    return !!phoneApp()?.filmTracks && phoneFilmAddress(url, sound) !== url;
 }
 
 /**

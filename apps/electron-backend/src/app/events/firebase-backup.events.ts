@@ -28,6 +28,7 @@ import {
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
     FIREBASE_BACKUP_EXPORT_CONNECTION,
+    FIREBASE_BACKUP_FORGOT_PASSWORD,
     FIREBASE_BACKUP_IMPORT_CONNECTION,
     FIREBASE_BACKUP_READ_SETTINGS,
     FIREBASE_BACKUP_SEND_NOW,
@@ -242,6 +243,10 @@ export function registerFirebaseBackupEvents(): void {
         FIREBASE_BACKUP_CHANGE_PASSWORD,
         (_event, input: FirebaseBackupPasswordChange) =>
             backupService()?.changePassword(input) ?? offAnswer()
+    );
+    ipcMain.handle(
+        FIREBASE_BACKUP_FORGOT_PASSWORD,
+        () => backupService()?.forgotPassword() ?? offAnswer()
     );
     // 3R-FIREBASE-TOUT-PETIT: kept even with no backup yet, so one
     // connected later finds them; never an error back to the window. At the
