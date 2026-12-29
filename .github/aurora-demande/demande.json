@@ -1,11 +1,11 @@
 {
- "source": "5d94483bd496c9b5acec1bcec30aa78caebfe605",
+ "source": "e403bd40fedeb9aa3fc3b6b6c3b846cedb38fd0e",
  "lots": [
   "commit",
   "settings-firebase-password.component.spec.ts",
-  "avant.json"
+  "apres.json"
  ],
- "base": "ab7268963dd633126d49f4f962d19b6c4e4439e9",
+ "base": "841269b5b39fee30dfb13606390fb8880c15f90f",
  "copie": null,
  "verts": [
   {
@@ -13,7 +13,8 @@
    "sorte": "electron",
    "telephone": false,
    "images": [
-    "mdp-carte.png"
+    "mdp-carte.png",
+    "mdp-boite.png"
    ]
   }
  ],

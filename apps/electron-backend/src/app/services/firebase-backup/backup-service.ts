@@ -78,11 +78,13 @@ export interface BackupConfigPort {
     clear(): boolean;
 }
 
+type OptionalCall = 'changePassword' | 'readBytes' | 'sendPasswordReset';
+
 export type BackupServiceClient = Pick<
     FirebaseRestClient,
     'signIn' | 'signUp' | 'read' | 'update'
 > &
-    Partial<Pick<FirebaseRestClient, 'changePassword' | 'readBytes'>>;
+    Partial<Pick<FirebaseRestClient, OptionalCall>>;
 
 export interface FirebaseBackupServiceDeps {
     readonly store: BackupConfigPort;

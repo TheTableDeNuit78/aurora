@@ -24,6 +24,7 @@ import {
     SEAL_PART_CHARS,
 } from './backup-crypto';
 import { obtainBackupKey } from './backup-key';
+import { changeBackupPassword } from './backup-password-change';
 import { backupBranch, hashedSegment, sendBackupMarks } from './backup-sender';
 import { FirebaseRestClient } from './firebase-rest-client';
 import type { FirebaseSession } from './firebase-rest-client';
@@ -311,6 +312,32 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
             check: seal('aurora-backup-key-check-v1', changed, 'key-check'),
         });
         await expect(read(old)).rejects.toMatchObject({ code: 'unreadable' });
+    });
+
+    // « Mot de passe oublié ? » on the PC (`backup-password-forgotten.ts`).
+    it('asks again once the PC took a new password for a forgotten one, and reads everything with it', async () => {
+        await pcSends(...ACCOUNTS);
+        const before = await readWhole();
+        const newPassword = 'Tres-Secret-43';
+        await client.sendPasswordReset(EMAIL);
+        fake.choosePassword(EMAIL, newPassword);
+        await changeBackupPassword({
+            client,
+            email: EMAIL,
+            oldPassword: '',
+            newPassword,
+            keptKey: key,
+            newParams: quick,
+        });
+        // The phone as it was: its key opens nothing, its session is cut.
+        await expect(read(before.key)).rejects.toMatchObject({
+            code: 'unreadable',
+        });
+        await expect(client.refresh(session)).rejects.toMatchObject({
+            code: 'signed-out',
+        });
+        session = await client.signIn(EMAIL, newPassword);
+        expect((await read(newPassword))?.accounts).toEqual(before.accounts);
     });
 
     it('refuses another password too when an old backup has no check', async () => {

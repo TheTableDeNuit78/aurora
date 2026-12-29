@@ -44,8 +44,12 @@ function open(body, { inApp = true, copied = [] } = {}) {
         constructor(callback) {
             resized = callback;
         }
-        observe() {}
-        unobserve() {}
+        observe() {
+            // jsdom lays nothing out: a test calls `resized` itself.
+        }
+        unobserve() {
+            // Nothing watched, nothing to stop.
+        }
     };
     window.HTMLElement.prototype.showPopover = function () {
         assert.equal(this.getAttribute('popover'), 'manual');
@@ -758,16 +762,49 @@ test('offers another player what ours cannot read, never a lost connection', () 
     ]);
 });
 
-test('a film in Vorbis is asked to the app, every other to its provider', () => {
-    const { film } = open('').window.AuroraPhone;
+test('a film in Vorbis is asked to the app, in the sound wanted, every other to its provider', async () => {
+    const { window } = open('');
+    const { film, filmTracks, filmSubtitles } = window.AuroraPhone;
     const url = 'http://provider.example/movie/a b/c&d/1.mkv?x=1+2';
     const asked = new URL(film(url, 'vorbis'));
     assert.equal(asked.origin + asked.pathname, `${HOME}film`);
     assert.equal(asked.searchParams.get('u'), url);
+    // Its first sound is the one it plays by itself.
+    assert.equal(film(url, 'vorbis', 0), asked.href);
+    const second = new URL(film(url, 'vorbis', 1));
+    assert.equal(second.searchParams.get('sound'), '1');
+    assert.equal(second.searchParams.get('u'), url);
+    assert.equal(film(url, 'aac', 1), url);
     for (const sound of ['aac', 'opus', '', null, undefined])
         assert.equal(film(url, sound), url);
     // Kept on the phone: nothing to ask of anyone.
     assert.equal(film('blob:kept', 'vorbis'), 'blob:kept');
+
+    // Its sounds, before it loads; refused, none: the film says why.
+    const tracks = { audioTracks: [] };
+    const answers = [{ ok: true, json: async () => tracks }, { ok: false }];
+    const listed = [];
+    window.fetch = async (address) => {
+        listed.push(new URL(address));
+        return answers.shift();
+    };
+    assert.equal(await filmTracks(url), tracks);
+    assert.equal(await filmTracks(url), null);
+    for (const { origin, pathname, searchParams } of listed.splice(0)) {
+        assert.equal(origin + pathname, `${HOME}film/tracks`);
+        assert.equal(searchParams.get('u'), url);
+    }
+
+    // Its subtitles since the last ones; none, once another film is read.
+    const update = { tracks: [], cues: [], next: 3 };
+    answers.push({ ok: true, json: async () => update }, { ok: false });
+    assert.equal(await filmSubtitles(url, 3), update);
+    assert.equal(await filmSubtitles(url, 3), null);
+    for (const { origin, pathname, searchParams } of listed) {
+        assert.equal(origin + pathname, `${HOME}film/subtitles`);
+        assert.equal(searchParams.get('u'), url);
+        assert.equal(searchParams.get('after'), '3');
+    }
 });
 
 test('the page keeps a phone’s width, and hears the app before its own code', () => {
