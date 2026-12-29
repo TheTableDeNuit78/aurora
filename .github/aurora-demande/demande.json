@@ -1,5 +1,5 @@
 {
- "source": "aa83b5430e5bb1320a956d05e3351c12ddf2e490",
+ "source": "e994824cfe4e3882c4951f5f034063bec315a9b1",
  "lots": [
   "commit",
   "petits.json",
@@ -9,13 +9,13 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-listes-voir-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-fiches-voir-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "listes-planche.png"
+    "fiches-planche.png"
    ]
   }
  ],
