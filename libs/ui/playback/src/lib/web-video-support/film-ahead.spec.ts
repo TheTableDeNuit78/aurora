@@ -318,7 +318,8 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
         const page = globalThis as { AuroraPhone?: unknown };
         const film_ = (url: string, sound: string | null) =>
             sound === 'vorbis' ? `${url}?read=${sound}` : url;
-        page.AuroraPhone = { tell: jest.fn(), player: true, film: film_ };
+        const app = { tell: jest.fn(), player: true, film: film_ };
+        page.AuroraPhone = app;
         try {
             ask(film({ audioCodec: 'ac3' }));
             ask(film({ videoNalLengthSize: 3 }));
@@ -331,6 +332,13 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
             ask(film({ audioCodec: 'vorbis' }));
             expect(loaded).toEqual([`${EPISODE}?read=vorbis`]);
             expect(taken(EPISODE)).toBe(elements[0]);
+
+            // Its sounds come first: only its player knows the one wanted.
+            page.AuroraPhone = { ...app, filmTracks: jest.fn() };
+            ask(film({ audioCodec: 'vorbis' }));
+            expect(loaded).toHaveLength(1);
+            ask(film({ audioCodec: 'aac' }));
+            expect(loaded.slice(1)).toEqual([EPISODE]);
         } finally {
             forgetSoundlessFilms();
             delete page.AuroraPhone;
