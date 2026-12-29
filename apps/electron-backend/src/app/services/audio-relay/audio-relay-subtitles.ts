@@ -8,21 +8,29 @@
  * the same connection to the provider (+3 ms at start, 16 pipes measured on
  * Windows). The main process keeps the lines per session; the player asks
  * for the new ones every second (`AudioRelayServer.readSubtitles`).
+ *
+ * Idea 17: a Blu-ray's or a DVD's tracks are pictures; the same command copies
+ * them on their pipes, and `audio-relay-picture-shelf` keeps them.
  */
 import type { ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import type {
+    AudioRelayPictureSubtitles,
     AudioRelaySubtitleCue,
     AudioRelaySubtitlesUpdate,
     AudioRelaySubtitleTrack,
 } from '@iptvnator/shared/interfaces';
+import {
+    readPicturePipe,
+    SubtitlePictureShelf,
+} from './audio-relay-picture-shelf';
 import { listedTracks } from './audio-relay-track-listing';
 
 /**
  * The subtitle codecs ffmpeg turns into WebVTT. A picture one (PGS, DVD,
  * DVB) asked as WebVTT stops the WHOLE command, picture and sound included
  * (« Subtitle encoding currently only possible from text to text or bitmap
- * to bitmap »): it is never asked.
+ * to bitmap »): it is copied, or never asked.
  */
 const TEXT_SUBTITLE_CODECS = new Set([
     'subrip',
@@ -34,28 +42,30 @@ const TEXT_SUBTITLE_CODECS = new Set([
     'text',
 ]);
 
-/**
- * The codecs whose subtitles are pictures (Blu-ray, DVD, TV, DivX): named one
- * by one, so a codec this does not know is never called a picture.
- */
-const PICTURE_SUBTITLE_CODECS = new Set([
-    'hdmv_pgs_subtitle',
-    'dvd_subtitle',
-    'dvb_subtitle',
-    'xsub',
-]);
+/** The picture subtitles the player shows (idea 17), by their codec. */
+const PICTURE_SUBTITLES: Readonly<
+    Record<string, AudioRelayPictureSubtitles | undefined>
+> = { hdmv_pgs_subtitle: 'bluray', dvd_subtitle: 'dvd' };
 
-/** The most text tracks one relay writes out (16 extra pipes measured). */
+/**
+ * Those it cannot (a TV's, a DivX's): named one by one, so a codec this does
+ * not know is never called a picture.
+ */
+const UNSHOWN_PICTURE_CODECS = new Set(['dvb_subtitle', 'xsub']);
+
+/** The most subtitle tracks one relay writes out (16 extra pipes measured). */
 export const AUDIO_RELAY_MAX_SUBTITLE_TRACKS = 16;
 
 /** The most lines kept per track; beyond, the new ones are left. */
 export const AUDIO_RELAY_MAX_CUES_PER_TRACK = 5000;
 
 /**
- * The film's TEXT subtitle tracks from the track listing's stderr
- * (`buildAudioRelayProbeArgs`), each with its place among ALL its subtitle
- * tracks — picture ones included: the N of `-map 0:s:N` —, its language and
- * its own title; the first 16. Null when ffmpeg never opened the film.
+ * The film's subtitle tracks from the track listing's stderr
+ * (`buildAudioRelayProbeArgs`), each with its place among ALL of them — the N
+ * of `-map 0:s:N` —, its language and its own title; the first 16, the text
+ * ones first: they take the size and the colour of the settings, and whatever
+ * picks « the first in this language » takes them. Null when ffmpeg never
+ * opened the film.
  */
 export function parseAudioRelaySubtitleTracks(
     stderr: string
@@ -63,26 +73,21 @@ export function parseAudioRelaySubtitleTracks(
     // `0:s:N` counts in the file's track order, whatever order they print in.
     const ordered = listedTracks(stderr, 'Subtitle');
     if (!ordered) return null;
-    const tracks: AudioRelaySubtitleTrack[] = [];
-    ordered.forEach((entry, index) => {
-        if (
-            TEXT_SUBTITLE_CODECS.has(entry.codec) &&
-            tracks.length < AUDIO_RELAY_MAX_SUBTITLE_TRACKS
-        ) {
-            tracks.push({
-                index,
-                language: entry.language,
-                title: entry.title,
-            });
-        }
+    const texts: AudioRelaySubtitleTrack[] = [];
+    const pictures: AudioRelaySubtitleTrack[] = [];
+    ordered.forEach(({ codec, language, title }, index) => {
+        const picture = PICTURE_SUBTITLES[codec];
+        if (picture) pictures.push({ index, language, title, picture });
+        else if (TEXT_SUBTITLE_CODECS.has(codec))
+            texts.push({ index, language, title });
     });
-    return tracks;
+    return [...texts, ...pictures].slice(0, AUDIO_RELAY_MAX_SUBTITLE_TRACKS);
 }
 
 /**
  * What a listing that read the film adds (`AudioRelayInspection`).
- * 3R-MENU-SOUS-TITRES-EN-IMAGE: without a text track, whether it has picture
- * ones — the menu said « no subtitles » of a film that has some.
+ * 3R-MENU-SOUS-TITRES-EN-IMAGE: without a track to show, whether it has
+ * others — the menu said « no subtitles » of a film that has some.
  */
 export function listedSubtitles(stderr: string): {
     readonly subtitles: AudioRelaySubtitleTrack[];
@@ -92,7 +97,7 @@ export function listedSubtitles(stderr: string): {
     const pictures =
         subtitles.length === 0 &&
         listedTracks(stderr, 'Subtitle')?.some(({ codec }) =>
-            PICTURE_SUBTITLE_CODECS.has(codec)
+            UNSHOWN_PICTURE_CODECS.has(codec)
         );
     return pictures ? { subtitles, pictureSubtitlesOnly: true } : { subtitles };
 }
@@ -250,6 +255,8 @@ export class AudioRelaySubtitleStore {
     private readonly cues: AudioRelaySubtitleCue[] = [];
     private readonly seen = new Set<string>();
     private readonly perTrack = new Map<number, number>();
+    /** Idea 17: the lines that are pictures, told in the same log. */
+    readonly pictures = new SubtitlePictureShelf(this.cues);
 
     constructor(
         tracks: readonly AudioRelaySubtitleTrack[] | null = null,
@@ -263,7 +270,7 @@ export class AudioRelaySubtitleStore {
         return this.listed;
     }
 
-    /** `picturesOnly`: no text track, but picture ones (`listedSubtitles`). */
+    /** `picturesOnly`: none to show, but others (`listedSubtitles`). */
     setTracks(
         tracks: readonly AudioRelaySubtitleTrack[],
         picturesOnly = false
@@ -271,7 +278,12 @@ export class AudioRelaySubtitleStore {
         this.picturesOnly = picturesOnly;
         this.listed = tracks
             .slice(0, AUDIO_RELAY_MAX_SUBTITLE_TRACKS)
-            .map(({ index, language, title }) => ({ index, language, title }));
+            .map(({ index, language, title, picture }) => ({
+                index,
+                language,
+                title,
+                ...(picture ? { picture } : {}),
+            }));
     }
 
     add(track: number, cues: readonly WebVttCue[]): void {
@@ -303,6 +315,7 @@ export class AudioRelaySubtitleStore {
             next: this.cues.length,
         };
         if (this.picturesOnly) update.pictureSubtitlesOnly = true;
+        this.pictures.wasRead(update.next);
         return update;
     }
 }
@@ -375,11 +388,20 @@ export class AudioRelaySessionSubtitles {
         });
     }
 
-    /** Reads every subtitle pipe of `child` (`pipe:3` is the first track). */
-    readPipes(child: { readonly stdio?: readonly unknown[] }): void {
+    /**
+     * Reads every subtitle pipe of `child` (`pipe:3` is the first track), an
+     * ffmpeg that reads the film from `start`.
+     */
+    readPipes(child: { readonly stdio?: readonly unknown[] }, start = 0): void {
+        const addPicture = this.store.pictures.begin(start);
         (this.store.tracks ?? []).forEach((track, place) => {
             const pipe = child.stdio?.[3 + place];
-            if (pipe instanceof Readable) {
+            if (!(pipe instanceof Readable)) return;
+            if (track.picture) {
+                readPicturePipe(pipe, track.picture, (shown) =>
+                    addPicture(track.index, shown)
+                );
+            } else {
                 readSubtitlePipe(pipe, (cues) =>
                     this.store.add(track.index, cues)
                 );
@@ -388,19 +410,32 @@ export class AudioRelaySessionSubtitles {
     }
 }
 
-/** One WebVTT output per track, in order, on `pipe:3`, `pipe:4`… */
+/**
+ * How each track is written. A picture one is copied: nothing to decode, and a
+ * damaged one costs only itself (`audio-relay-nut`). NUT takes a Blu-ray's
+ * under this name only.
+ */
+const WEBVTT = { codec: ['-c:s', 'webvtt'], format: 'webvtt' };
+const COPIED = {
+    bluray: { codec: ['-c:s', 'copy', '-tag:s', 'PGSS'], format: 'nut' },
+    dvd: { codec: ['-c:s', 'copy'], format: 'nut' },
+};
+
+/** One output per track, in order, on `pipe:3`, `pipe:4`… */
 export function subtitleOutputArgs(
     tracks: readonly AudioRelaySubtitleTrack[],
     start: number
 ): string[] {
     const args: string[] = [];
     tracks.slice(0, AUDIO_RELAY_MAX_SUBTITLE_TRACKS).forEach((track, place) => {
+        const { codec, format } = track.picture
+            ? COPIED[track.picture]
+            : WEBVTT;
         args.push(
             // `?`: a track the file does not have writes nothing, the rest goes on.
             '-map',
             `0:s:${track.index}?`,
-            '-c:s',
-            'webvtt',
+            ...codec,
             // `-ss` before `-i` starts the clock at 0: this puts each line
             // back on the FILM's time (without it, ffmpeg placed them wrong).
             '-output_ts_offset',
@@ -409,7 +444,7 @@ export function subtitleOutputArgs(
             '-flush_packets',
             '1',
             '-f',
-            'webvtt',
+            format,
             `pipe:${3 + place}`
         );
     });

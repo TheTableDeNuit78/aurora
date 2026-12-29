@@ -1,6 +1,7 @@
 import { isAllowedArchiveAction } from '../epg-program-activation-event';
 import { DatePipe } from '@angular/common';
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
@@ -8,11 +9,11 @@ import {
     effect,
     ElementRef,
     inject,
+    Injector,
     input,
     linkedSignal,
     output,
     signal,
-    untracked,
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -20,6 +21,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { normalizeDateLocale } from '@iptvnator/pipes';
 import { injectTranslationTick } from '@iptvnator/services';
+import { onWallClock } from '@iptvnator/shared/epg';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -29,7 +31,12 @@ import {
     shiftEpgDateKey,
 } from '../epg-date';
 import { EpgItemDialogAction } from '../epg-item-description/epg-item-description.component';
-import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
+import { epgListen } from '../epg-listen';
+import { midnightPasses } from '../epg-midnight';
+import type {
+    EpgProgramActivationEvent,
+    EpgProgramPress,
+} from '../epg-program-activation-event';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import {
     EpgTimelineSummary,
@@ -51,7 +58,10 @@ import {
     TimelineZoomController,
     timelineZoomLabelKey,
 } from './epg-timeline-zoom.controller';
-import { EpgTimelineTrackComponent } from './epg-timeline-track.component';
+import {
+    EpgTimelineTrackComponent,
+    type TimelineBlockPress,
+} from './epg-timeline-track.component';
 import {
     buildTimelineAxis,
     buildTimelineBlocks,
@@ -111,6 +121,7 @@ export class EpgTimelineComponent {
     /** The host can open a multi-channel guide; renders the Guide button. */
     readonly guideAvailable = input(false);
 
+    readonly programPressed = output<EpgProgramPress>();
     readonly programActivated = output<EpgProgramActivationEvent>();
     readonly returnToLive = output<void>();
     readonly selectedDateChange = output<string>();
@@ -120,6 +131,7 @@ export class EpgTimelineComponent {
     readonly openGuide = output<void>();
 
     private readonly destroyRef = inject(DestroyRef);
+    private readonly injector = inject(Injector);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
     private readonly translate = inject(TranslateService);
 
@@ -154,12 +166,14 @@ export class EpgTimelineComponent {
         nowMs: () => this.nowMs(),
         viewDayKey: () => this.viewDayKey(),
         commitDay: (dayKey) => this.commitDay(dayKey),
+        channelKey: () => this.archiveContextKey(),
         hasProgramsForDay: (dayKey) =>
             hasProgramsForDateKey(
                 this.programs(),
                 dayKey,
                 this.offsetMinutes()
             ),
+        afterRender: (run) => afterNextRender(run, { injector: this.injector }),
     });
 
     private readonly languageTick = injectTranslationTick();
@@ -226,9 +240,10 @@ export class EpgTimelineComponent {
     readonly nowLabel = computed(() => formatClockTime(this.nowMs()));
 
     readonly viewDate = computed(() => parseEpgDateKey(this.viewDayKey()));
-    readonly isViewToday = computed(
-        () => this.viewDayKey() === getTodayEpgDateKey()
-    );
+    readonly isViewToday = computed(() => {
+        this.nowMs();
+        return this.viewDayKey() === getTodayEpgDateKey();
+    });
 
     readonly renderState = computed<RenderState>(() => {
         if (this.loading()) {
@@ -299,28 +314,28 @@ export class EpgTimelineComponent {
 
     constructor() {
         effect((onCleanup) => {
-            const intervalId = window.setInterval(
-                () => this.nowMs.set(Date.now()),
-                30_000
-            );
-            onCleanup(() => clearInterval(intervalId));
+            const tick = () => {
+                if (midnightPasses(this.nowMs, this.isViewToday))
+                    this.scroll.goOnToToday();
+            };
+            onCleanup(onWallClock(30_000, tick));
         });
 
         // Auto-focus the current programme whenever a channel's EPG (re)loads
         // or the ribbon (re)mounts — this is what makes selecting a channel land
-        // on "now" without the user pressing the Now button. Tracked deps are
-        // only `ribbon` + `programs`; the body runs untracked so 30s "now" ticks
-        // and zoom changes never re-trigger a jump.
-        effect(() => {
-            const scroller = this.ribbon()?.nativeElement;
-            const programs = this.programs();
-            untracked(() => this.scroll.maybeAutoFocus(scroller, programs));
-        });
+        // on "now" without the user pressing the Now button.
+        effect(() => this.scroll.followPrograms(this.programs()));
 
         effect((onCleanup) => {
             const scroller = this.ribbon()?.nativeElement;
             if (scroller) {
                 onCleanup(this.scroll.observeReturn(scroller));
+                const onScroll = () => this.scroll.onRibbonScroll();
+                onCleanup(epgListen(scroller, 'scroll', onScroll));
+                // Ctrl/⌘ + wheel zooms around the cursor, and holds back the
+                // zoom of the page: not passive.
+                const onWheel = (event: WheelEvent) => this.zoom.onWheel(event);
+                onCleanup(epgListen(scroller, 'wheel', onWheel, false));
             }
         });
     }
@@ -332,11 +347,6 @@ export class EpgTimelineComponent {
     /** Toolbar zoom button: next preset (day → hours → detail → day). */
     cycleZoom(): void {
         this.zoom.cycle();
-    }
-
-    /** Ctrl/⌘ + wheel over the ribbon zooms around the cursor. */
-    onRibbonWheel(event: WheelEvent): void {
-        this.zoom.onWheel(event);
     }
 
     onGroupExpand(group: TimelineRenderGroup): void {
@@ -358,18 +368,15 @@ export class EpgTimelineComponent {
         );
     }
 
+    onBlockPress({ event, block }: TimelineBlockPress): void {
+        if (this.canCatchUp(block))
+            this.programPressed.emit({ event, program: block.program });
+    }
+
     onBlockClick(block: TimelineBlock): void {
         this.selectedKey.set(block.key);
-        if (this.canCatchUp(block)) {
-            this.programActivated.emit({
-                program: block.program,
-                type: 'timeshift',
-            });
-            return;
-        }
-        if (block.when === 'now') {
-            this.returnToLive.emit();
-        }
+        if (this.canCatchUp(block)) this.onWatch(block);
+        else if (block.when === 'now') this.returnToLive.emit();
     }
 
     onWatch(block: TimelineBlock): void {
@@ -414,11 +421,7 @@ export class EpgTimelineComponent {
                         type: result,
                     });
                 } else if (result === 'timeshift') {
-                    this.selectedKey.set(block.key);
-                    this.programActivated.emit({
-                        program: block.program,
-                        type: 'timeshift',
-                    });
+                    this.onWatch(block);
                 }
             });
     }
@@ -445,10 +448,6 @@ export class EpgTimelineComponent {
             this.commitDay(nearest);
             this.scroll.scrollToDateKey(nearest, 0.5);
         }
-    }
-
-    onRibbonScroll(): void {
-        this.scroll.onRibbonScroll();
     }
 
     private commitDay(dayKey: string): void {

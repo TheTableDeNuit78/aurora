@@ -27,9 +27,17 @@ interface MotionEvent {
     name: string;
     /** The class attribute of the element the event fired on. */
     target: string;
+    /** How long the animation or transition has run. */
+    seconds: number;
+    /** Whether that element is out of sight as the event fires. */
+    hidden: boolean;
 }
 
-type MotionWindow = Window & { __motionEvents?: MotionEvent[] };
+type MotionWindow = Window & {
+    __motionEvents?: MotionEvent[];
+    /** The name, the duration and the delay of the last watched exit. */
+    __exit?: string[];
+};
 
 /** Records every CSS animation and transition event of the document. */
 async function recordMotion(page: Page): Promise<void> {
@@ -55,6 +63,11 @@ async function recordMotion(page: Page): Promise<void> {
                             target instanceof Element
                                 ? (target.getAttribute('class') ?? '')
                                 : '',
+                        // A transition's event has it too.
+                        seconds: (event as AnimationEvent).elapsedTime,
+                        hidden:
+                            target instanceof Element &&
+                            getComputedStyle(target).visibility === 'hidden',
                     });
                 },
                 true
@@ -92,6 +105,63 @@ async function expectMotion(
             `${type} ${name}${targetClass ? ` on .${targetClass}` : ''}`
         )
         .toBe(true);
+}
+
+/**
+ * Keeps the exit animation the open panel is given, read as Material sets
+ * its exit class: in the very task that closes it, before any image.
+ */
+async function watchExit(
+    page: Page,
+    panelClass: string,
+    exitClass: string
+): Promise<void> {
+    await page.locator(`.${panelClass}`).evaluate((panel, leaving) => {
+        const motion = window as MotionWindow;
+        motion.__exit = undefined;
+        new MutationObserver((_, watch) => {
+            if (!panel.classList.contains(leaving)) {
+                return;
+            }
+            watch.disconnect();
+            const style = getComputedStyle(panel);
+            motion.__exit = [
+                style.animationName,
+                style.animationDuration,
+                style.animationDelay,
+            ];
+        }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    }, exitClass);
+}
+
+/**
+ * The panel closed after `since` left at once (styles.scss): its exit, 0s
+ * long, is what Material waits for to take it away. The exit starts with the
+ * next image, and Material's own timer of 200ms takes the panel away before
+ * it when that image is late (two apps on one busy machine): nothing starts
+ * then. So the exit is read where it is asked (`watchExit`), and its end
+ * judged only when it did start. Since the closing only: a menu's panel is
+ * born in its exit state, which ends at once too, as the menu opens.
+ */
+async function expectLeftAtOnce(
+    page: Page,
+    exit: string,
+    since: number
+): Promise<void> {
+    expect(await page.evaluate(() => (window as MotionWindow).__exit)).toEqual([
+        exit,
+        '0s',
+        '0s',
+    ]);
+    const played = (await motionEvents(page))
+        .slice(since)
+        .filter(({ name }) => name === exit);
+    const started = played.some(({ type }) => type === 'animationstart');
+    expect(
+        played
+            .filter(({ type }) => type === 'animationend')
+            .map(({ seconds }) => seconds)
+    ).toEqual(started ? [0] : []);
 }
 
 async function recordedCount(page: Page): Promise<number> {
@@ -138,6 +208,13 @@ test.describe('Material motion without the animations module', () => {
             await page.mouse.move(640, 360);
             await expectMotion(page, 'animationstart', 'mat-mdc-tooltip-hide');
             await expect(tooltip).toHaveCount(0);
+            // Out of sight from the start of that animation, whose end has
+            // Material take the tooltip away (styles.scss).
+            const leavings = (await motionEvents(page)).filter(
+                ({ type, name }) =>
+                    type === 'animationstart' && name === 'mat-mdc-tooltip-hide'
+            );
+            expect(leavings.map(({ hidden }) => hidden)).not.toContain(false);
 
             // Menu: the categories' sort menu.
             await page
@@ -153,9 +230,15 @@ test.describe('Material motion without the animations module', () => {
             // it still runs cancels it, and Material treats the cancelled
             // enter as the exit's end and detaches the panel at once.
             await expectMotion(page, 'animationend', '_mat-menu-enter');
+            const beforeMenuCloses = await recordedCount(page);
+            await watchExit(
+                page,
+                'mat-mdc-menu-panel',
+                'mat-menu-panel-exit-animation'
+            );
             await page.keyboard.press('Escape');
-            await expectMotion(page, 'animationstart', '_mat-menu-exit');
             await expect(menu).toHaveCount(0);
+            await expectLeftAtOnce(page, '_mat-menu-exit', beforeMenuCloses);
 
             // Select: the language list, opened and dismissed unchanged.
             await openSettings(page);
@@ -168,9 +251,15 @@ test.describe('Material motion without the animations module', () => {
             );
             await expectMotion(page, 'animationstart', '_mat-select-enter');
             await expectMotion(page, 'animationend', '_mat-select-enter');
+            const beforeListCloses = await recordedCount(page);
+            await watchExit(
+                page,
+                'mat-mdc-select-panel',
+                'mat-select-panel-exit'
+            );
             await page.keyboard.press('Escape');
-            await expectMotion(page, 'animationstart', '_mat-select-exit');
             await expect(panel).toHaveCount(0);
+            await expectLeftAtOnce(page, '_mat-select-exit', beforeListCloses);
 
             // Dialog: Material drives it with transitions whose duration it
             // writes on the container; the surface scales in. Confirming
@@ -218,9 +307,11 @@ test.describe('Material motion without the animations module', () => {
                 /mat-snack-bar-container-animations-enabled/
             );
             await expectMotion(page, 'animationstart', '_mat-snack-bar-enter');
-            // The confirmation toast lasts 2s, then leaves through its exit
-            // animation; the container is removed when that one ends.
-            await expectMotion(page, 'animationstart', '_mat-snack-bar-exit');
+            // The confirmation toast lasts 2s, then leaves at once
+            // (styles.scss): on a page where nothing moves any more, still at
+            // the end of its exit animation, never on Material's own timer of
+            // 200ms, which tells no end.
+            await expectMotion(page, 'animationend', '_mat-snack-bar-exit');
             await expect(snackBar).toHaveCount(0);
 
             // Reduced motion turns the overlay motion off.

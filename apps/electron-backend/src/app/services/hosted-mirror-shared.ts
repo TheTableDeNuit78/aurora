@@ -32,6 +32,8 @@ export interface PcPositionRow {
     episodeNumber?: number | null;
     positionSeconds: number;
     durationSeconds?: number | null;
+    /** 5-TEL-FILM-SON-RETENU: the sound the relay read in the film. */
+    audioCodec?: string | null;
     updatedAt?: string | null;
 }
 
@@ -117,6 +119,7 @@ export interface ActivityServerState {
         seriesXtreamId?: number;
         seasonNumber?: number;
         episodeNumber?: number;
+        audioCodec?: string;
     };
 }
 
@@ -205,6 +208,7 @@ export function positionFromServer(
             : current?.episodeNumber != null
               ? { episodeNumber: current.episodeNumber }
               : {}),
+        ...(meta.audioCodec ? { audioCodec: meta.audioCodec } : {}),
         positionSeconds: 0,
     };
     const resume = state.resume;

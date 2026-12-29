@@ -4,6 +4,7 @@
     $list: false
 );
 @use '../../styles/content-grid' as grid;
+@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
 
 // ─── Card base ───────────────────────────────────────────────────────────────
 mat-card {
@@ -15,7 +16,7 @@ mat-card {
     background: transparent;
 }
 
-mat-card:hover {
+mat-card#{at-rest.hover('.mat-mdc-card')} {
     transform: translateY(-3px);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
 }
@@ -103,7 +104,7 @@ mat-card {
             @include grid.cover-title-overlay;
         }
 
-        &:hover .cover-title-overlay,
+        &#{at-rest.hover('.mat-mdc-card')} .cover-title-overlay,
         &:focus-visible .cover-title-overlay {
             opacity: 1;
         }
@@ -255,6 +256,21 @@ mat-card {
     }
 }
 
+// ─── The rows near the screen only (Films and Series, PC and phone) ──────────
+// Each row drawn is measured, so a card skips its layout only once it was
+// (`MeasuredCards`, `grid-held-rows.ts`); the containment `auto` gave them
+// stays, and nothing paints past where it did.
+:host.grid-list--near-rows .grid-list__grid mat-card:not(.grid-card--measured) {
+    content-visibility: visible;
+    contain: layout style paint;
+}
+
+// The browser's scroll anchoring holds a card, never the rows not drawn.
+.grid-list__spacer {
+    grid-column: 1 / -1;
+    overflow-anchor: none;
+}
+
 .grid-list__tail {
     display: flex;
     align-items: center;
@@ -294,7 +310,7 @@ mat-card {
             transition: none;
         }
 
-        &:hover {
+        &#{at-rest.hover('.mat-mdc-card')} {
             transform: none;
             box-shadow: none;
             background: var(--app-card-hover-bg);
@@ -380,11 +396,23 @@ mat-card {
     }
 }
 
-mat-card:hover .grid-card-fav {
+mat-card#{at-rest.hover('.mat-mdc-card')} .grid-card-fav {
     opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .grid-card-fav {
+        transition: none;
+    }
+}
+
+// ─── A list on the move under the mouse ──────────────────────────────────────
+// The cards that pass under it answer at once, with no motion to paint at each
+// image of the way (`scrolling-boxes.ts`): the sheets beside do the same. Named
+// by a class, never by its tag alone: only the cards are styled again then.
+:host-context(.is-scrolling) {
+    .grid-list__grid mat-card.mat-mdc-card,
+    .grid-list__grid mat-card .cover-title-overlay,
     .grid-card-fav {
         transition: none;
     }

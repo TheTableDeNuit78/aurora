@@ -1,4 +1,5 @@
 import {
+    computed,
     DestroyRef,
     inject,
     effect,
@@ -95,6 +96,11 @@ export function setupCollectionViewStateSync(options: {
         readonly shown: Signal<boolean>;
         set(value: boolean): void;
     };
+    /** The list of his own open on Favourites (idea 122), the same way. */
+    list?: {
+        readonly opened: Signal<{ readonly id: string } | null>;
+        open(id: string | null): void;
+    };
 }): CollectionViewStateSync {
     if (window.location.protocol === 'file:') {
         try {
@@ -127,10 +133,13 @@ export function setupCollectionViewStateSync(options: {
         );
     }
 
+    // The list alone, not its titles: one put in it changes no entry.
+    const listId = computed(() => options.list?.opened()?.id);
     const currentViewState = (): CollectionViewState => ({
         selectedContentType: options.selectedContentType(),
         scope: options.scope(),
         ...(options.showAll?.shown() ? { showAll: true as const } : {}),
+        ...(listId() ? { list: listId() } : {}),
     });
 
     effect(() => {
@@ -150,6 +159,7 @@ export function setupCollectionViewStateSync(options: {
             // never wrote (a first visit) keeps the page's own default.
             if (collectionViewState) {
                 options.showAll?.set(collectionViewState.showAll === true);
+                options.list?.open(collectionViewState.list ?? null);
             }
         },
         commitCurrent(): void {
@@ -203,7 +213,8 @@ function isSameCollectionViewState(
     return (
         left?.selectedContentType === right?.selectedContentType &&
         left?.scope === right?.scope &&
-        left?.showAll === right?.showAll
+        left?.showAll === right?.showAll &&
+        left?.list === right?.list
     );
 }
 

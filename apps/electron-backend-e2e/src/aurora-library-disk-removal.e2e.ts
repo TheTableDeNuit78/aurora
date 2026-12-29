@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, rmSync } from 'fs';
-import { join } from 'path';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
+import { basename, join } from 'path';
 import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -7,6 +7,7 @@ import {
     createMutableTextServer,
     expect,
     launchElectronApp,
+    type LaunchedElectronApp,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
@@ -24,6 +25,10 @@ import {
  * its size, then the files deleted from the disk for good and their rows
  * gone; a file that cannot go stays, and the message says why. Everything on
  * a throwaway folder under the test's own data directory.
+ *
+ * Idea 145 (Hugo's pick): the two files left then — one lost, « Find the
+ * file… », one on the disk, « Move to… » — for real on the disk. jest holds
+ * the copy to another disk; here, only what it shows.
  */
 
 async function getPlaylistId(page: Page, title: string): Promise<string> {
@@ -78,6 +83,61 @@ async function finishedPaths(
         )
         .toBe(count);
     return paths;
+}
+
+/** Windows' own dialog answers `path`. */
+async function dialogAnswers(
+    app: LaunchedElectronApp,
+    path: string
+): Promise<void> {
+    await app.electronApp.evaluate(({ dialog }, chosen) => {
+        dialog.showOpenDialog = async () =>
+            ({
+                canceled: false,
+                filePaths: [chosen],
+            }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
+    }, path);
+}
+
+/**
+ * Windows' folder dialog stays open while the main process tells a copy to
+ * another disk: the machine may have one disk, where a move is instant.
+ * Returns what closes it, no folder chosen.
+ */
+async function dialogHeldDuringCopy(
+    app: LaunchedElectronApp,
+    downloadId: number
+): Promise<() => Promise<void>> {
+    await app.electronApp.evaluate(({ BrowserWindow, dialog }, id) => {
+        const main = globalThis as typeof globalThis & {
+            e2eCloseDialog?: () => void;
+        };
+        dialog.showOpenDialog = () =>
+            new Promise<Awaited<ReturnType<typeof dialog.showOpenDialog>>>(
+                (resolve) => {
+                    main.e2eCloseDialog = () =>
+                        resolve({ canceled: true, filePaths: [] });
+                    for (const { webContents } of BrowserWindow.getAllWindows())
+                        webContents.send('DOWNLOADS_RELOCATE_PROGRESS', {
+                            downloadId: id,
+                            movedBytes: 1_200_000_000,
+                            totalBytes: 3_100_000_000,
+                        });
+                }
+            );
+    }, downloadId);
+    return () =>
+        app.electronApp.evaluate(() =>
+            (
+                globalThis as typeof globalThis & {
+                    e2eCloseDialog?: () => void;
+                }
+            ).e2eCloseDialog?.()
+        );
+}
+
+function said(page: Page, words: string | RegExp) {
+    return page.locator('mat-snack-bar-container').filter({ hasText: words });
 }
 
 /** The box and the snack bar fade in: a capture waits for their end. */
@@ -136,13 +196,7 @@ test.describe('Library list: « Retirer du disque » (C66 3 B)', () => {
             const downloadFolder = join(dataDir, 'e2e-library-disk-removal');
             mkdirSync(downloadFolder, { recursive: true });
             await openDownloads(page);
-            await app.electronApp.evaluate(({ dialog }, folder) => {
-                dialog.showOpenDialog = async () =>
-                    ({
-                        canceled: false,
-                        filePaths: [folder],
-                    }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
-            }, downloadFolder);
+            await dialogAnswers(app, downloadFolder);
             await page.getByRole('button', { name: 'Change Folder' }).click();
             await expect(page.getByTestId('downloads-folder')).toContainText(
                 'e2e-library-disk-removal'
@@ -304,6 +358,89 @@ test.describe('Library list: « Retirer du disque » (C66 3 B)', () => {
             await expect(
                 page.getByTestId('downloads-history-section')
             ).toContainText('File not found');
+
+            // Moved by hand, it is found again: never downloaded once more.
+            const elsewhere = join(dataDir, 'e2e-library-elsewhere');
+            mkdirSync(elsewhere, { recursive: true });
+            const found = join(elsewhere, basename(fileOf('Les Cartographes')));
+            writeFileSync(found, 'S'.repeat(1000));
+            await dialogAnswers(app, found);
+            const findFile = page.getByRole('button', {
+                name: 'Find the file of Les Cartographes',
+            });
+            await expect(findFile).toBeVisible();
+            await settled(page);
+            await page.screenshot({
+                path: test
+                    .info()
+                    .outputPath('telechargements-retrouver-le-fichier.png'),
+            });
+            await findFile.click();
+            await expect(
+                said(page, 'File found: it is in “On disk”')
+            ).toBeVisible();
+            await expect(findFile).toHaveCount(0);
+
+            // A copy to another disk: the film named, the bytes, « Stop ».
+            await openDownloadsDisk(page);
+            await page.getByTestId('downloads-disk-view-list').click();
+            await expect(row(page, 'Les Cartographes')).toHaveCount(1);
+            await row(page, 'Haute Marée')
+                .getByTestId('library-list-check')
+                .check();
+            const moving = await page.evaluate(
+                async ({ id, path }) =>
+                    (
+                        (await window.electron?.downloadsGetList?.(id)) ?? []
+                    ).find((item) => item.filePath === path)?.id ?? 0,
+                { id: playlistId, path: fileOf('Haute Marée') }
+            );
+            const closeDialog = await dialogHeldDuringCopy(app, moving);
+            await page.getByTestId('library-list-relocate-chosen').click();
+            const strip = page.getByTestId('downloads-relocation');
+            await expect(strip).toContainText('Moving “Haute Marée”');
+            await expect(
+                page.getByTestId('downloads-relocation-bytes')
+            ).toHaveText(/^\s*\d[\d.,]*\sGB of \d[\d.,]*\sGB\s*$/);
+            await expect(strip.getByRole('progressbar')).toHaveAttribute(
+                'aria-valuenow',
+                '38'
+            );
+            await settled(page);
+            await page.screenshot({
+                path: test
+                    .info()
+                    .outputPath('telechargements-disque-deplacement.png'),
+            });
+            await closeDialog();
+            await expect(strip).toHaveCount(0);
+            expect(existsSync(fileOf('Haute Marée'))).toBe(true);
+
+            // For real, from a poster's own menu: the file goes, its row stays.
+            await page.getByTestId('downloads-disk-view-posters').click();
+            await page
+                .getByRole('button', { name: 'More actions: Haute Marée' })
+                .click();
+            const moveTo = page.getByTestId('download-library-relocate');
+            await expect(moveTo).toHaveText(/^\s*Move to…\s*$/);
+            await settled(page);
+            await page.screenshot({
+                path: test
+                    .info()
+                    .outputPath('telechargements-disque-deplacer-vers.png'),
+            });
+            await dialogAnswers(app, elsewhere);
+            await moveTo.click();
+            await expect(
+                said(page, /1 file moved to .*e2e-library-elsewhere/)
+            ).toBeVisible();
+            expect(existsSync(fileOf('Haute Marée'))).toBe(false);
+            expect(
+                existsSync(join(elsewhere, basename(fileOf('Haute Marée'))))
+            ).toBe(true);
+            await expect(
+                page.getByRole('button', { name: 'More actions: Haute Marée' })
+            ).toBeVisible();
         } finally {
             await closeElectronApp(app);
             await Promise.all([big.close(), small.close()]);

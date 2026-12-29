@@ -115,6 +115,9 @@
     width: 100%;
     box-sizing: border-box;
     display: grid;
+    // The card's width, never the button's words: in the phone's larger
+    // letters (APK-MOBILE 3.36) they pushed the star out of the card.
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 20px;
     pointer-events: none;
@@ -200,8 +203,9 @@
     justify-content: center;
     gap: 8px;
     box-sizing: border-box;
-    height: 48px;
-    padding: 0 18px;
+    // Larger letters: closer to the edges, then on two lines, never cut.
+    min-height: 48px;
+    padding: 0 8px;
     border-radius: 14px;
     background: linear-gradient(135deg, #f7b0dc 0%, #ec92d2 55%, #d39cf7 100%);
     color: #1c0f1c;
@@ -211,9 +215,7 @@
 
     > span {
         min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        text-align: center;
     }
 }
 

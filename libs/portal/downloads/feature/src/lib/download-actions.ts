@@ -7,11 +7,15 @@ export type DownloadItemActionType =
     | 'move'
     | 'pause'
     | 'play'
+    | 'play-outside'
     | 'remove'
     | 'redownload'
     | 'resume'
     | 'retry'
     | 'reveal';
+
+/** What is done with a file already on the disk. */
+export type DownloadFileActionType = 'play' | 'play-outside' | 'reveal';
 
 export type DownloadActionResult =
     'success' | 'file-missing' | 'failed' | 'ignored';

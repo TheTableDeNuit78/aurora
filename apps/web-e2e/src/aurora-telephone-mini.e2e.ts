@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
@@ -14,7 +15,9 @@ import {
  * en plein écran le met en petit, en bas à droite, sans couper le film ; le
  * 2e retour quitte la fiche et le mini reste ; « en grand » ramène la fiche
  * gardée telle quelle, même après une autre fiche ouverte entre-temps ; ✕
- * ferme. Sur le PC, rien ne change : « Fermer le lecteur » ferme.
+ * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). ‹ touché
+ * téléphone tourné : redressé, le mini est à sa place de debout. Sur le PC,
+ * rien ne change : « Fermer le lecteur » ferme.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-mini`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -23,6 +26,7 @@ import {
 const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const DEBOUT = { width: 390, height: 844 };
+const TOURNE = { width: 844, height: 390 };
 const FICHE = /\/vod\/[^/]+\/[^/]+/;
 
 const lecteur = (page: Page) =>
@@ -109,6 +113,39 @@ async function reduire(page: Page): Promise<void> {
     }).toPass({ timeout: 15_000 });
 }
 
+/**
+ * Un doigt qui tire l'image vers le bas, de `part` de sa hauteur (idée 179) :
+ * de vrais touchers, que Chromium peut prendre pour lui (`touch-action`).
+ */
+async function tirer(
+    page: Page,
+    part: number,
+    avantDeLacher?: () => Promise<void>
+): Promise<void> {
+    const b = await page.locator('video').boundingBox();
+    expect(b).not.toBeNull();
+    if (!b) return;
+    const doigt = await page.context().newCDPSession(page);
+    const envoyer = (type: 'touchStart' | 'touchMove', fait: number) =>
+        doigt.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: [
+                {
+                    x: b.x + b.width / 2,
+                    y: b.y + b.height * (0.25 + part * fait),
+                },
+            ],
+        });
+    await envoyer('touchStart', 0);
+    for (const fait of [0.3, 0.6, 1]) await envoyer('touchMove', fait);
+    await avantDeLacher?.();
+    await doigt.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+    });
+    await doigt.detach();
+}
+
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
 async function boutonDuMini(page: Page, testId: string) {
     const bouton = page.locator(`[data-testid="${testId}"]`);
@@ -129,13 +166,32 @@ async function largeursDuMilieu(page: Page): Promise<number[]> {
     return largeurs;
 }
 
+/** Le mini : sa largeur, puis ses écarts au bord droit et à la barre du bas. */
+async function placeDuMini(page: Page): Promise<number[] | null> {
+    const m = await mini(page).boundingBox();
+    const barre = await page
+        .locator('app-workspace-shell-bottom-bar')
+        .boundingBox();
+    return m && barre
+        ? [m.width, DEBOUT.width - m.x - m.width, barre.y - m.y - m.height].map(
+              Math.round
+          )
+        : null;
+}
+
+/** Le film repris à son début : il ne dure que 30 s. */
+const auDebut = (page: Page) =>
+    page.locator('video').evaluate((video: HTMLVideoElement) => {
+        video.currentTime = 0;
+    });
+
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await routeMovieClip(page);
     await ficheEnMp4(page);
@@ -217,12 +273,24 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         );
         expect(demandes).toEqual([]);
 
+        // ‹ touché téléphone tourné : redressé, le mini a sa place de debout
+        // (212 px de large, à 12 px du bord et de la barre du bas), pas celle
+        // du téléphone tourné (240 px, au milieu de l'écran).
+        await auDebut(page);
+        await page.setViewportSize(TOURNE);
+        await reduire(page);
+        await expect(mini(page)).toBeVisible();
+        await page.setViewportSize(DEBOUT);
+        await expect(page.locator('app-phone-turn-back')).toBeHidden();
+        await pictureForCase(page, 'mobile-mini-tourne');
+        await expect.poll(() => placeDuMini(page)).toEqual([212, 12, 12]);
+        await (await boutonDuMini(page, 'mini-expand')).click();
+        await expect(mini(page)).toHaveCount(0);
+        await expect(lecteur(page)).toBeVisible();
+
         // Une autre fiche ouverte sans lancer pendant le mini : « en grand »
-        // ramène la 1re, son film toujours là — repris à son début : il ne
-        // dure que 30 s.
-        await page.locator('video').evaluate((video: HTMLVideoElement) => {
-            video.currentTime = 0;
-        });
+        // ramène la 1re, son film toujours là.
+        await auDebut(page);
         // Le mini gardé en grand d'une fois sur l'autre, sur toute la largeur
         // (3R-TEL-MINI-BOUTONS-AGRANDIS-F1) : ses boutons ont grandi avec lui.
         await page.evaluate(() =>
@@ -231,8 +299,25 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
                 JSON.stringify({ x: 12, y: 600, width: 366 })
             )
         );
-        await reduire(page);
+        // L'idée 179 : tirée un peu, l'image remonte ; plus loin, elle suit le
+        // doigt et devient la petite vidéo, le même film.
+        const haut = async () =>
+            Math.round((await lecteur(page).boundingBox())?.y ?? -1);
+        await tirer(page, 0.07, async () => {
+            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.07));
+        });
+        await expect.poll(haut).toBe(0);
+        await expect(mini(page)).toHaveCount(0);
+        await tirer(page, 0.4, async () => {
+            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
+            await page.screenshot({
+                path: testInfo.outputPath('tirer-vers-le-bas.png'),
+            });
+        });
         await expect(mini(page)).toBeVisible();
+        await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
+            1
+        );
         await expect.poll(() => largeursDuMilieu(page)).toEqual([48, 56, 48]);
         await page.screenshot({
             path:

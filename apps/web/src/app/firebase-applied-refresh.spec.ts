@@ -132,7 +132,12 @@ describe('the page reads again what another PC changed (3R-FIREBASE-PAGE-PREVENU
     ): Promise<void> {
         build(bridge, catalogs, withStore);
         for (let turn = 0; turn < 10; turn++) await settle();
+        beside = jest.getTimerCount();
     }
+
+    /** The reloads waiting, without the watch for a stopped backup (idea 166). */
+    let beside = 0;
+    const waiting = () => jest.getTimerCount() - beside;
 
     /** The main process tells the page what it just wrote. */
     function announce(kinds: unknown): void {
@@ -209,7 +214,7 @@ describe('the page reads again what another PC changed (3R-FIREBASE-PAGE-PREVENU
         expect(dispatch).not.toHaveBeenCalled();
         await wait(5 * APPLIED_GATHER_MAX_MS);
         expect(effects()).toEqual({ ...NONE, favorites: 1, history: 1 });
-        expect(jest.getTimerCount()).toBe(0);
+        expect(waiting()).toBe(0);
     });
 
     it('reads the accounts again through the store', async () => {
@@ -237,7 +242,7 @@ describe('the page reads again what another PC changed (3R-FIREBASE-PAGE-PREVENU
         expect(historyChanged).not.toHaveBeenCalled();
         expect(activityChanged).not.toHaveBeenCalled();
         expect(dispatch).not.toHaveBeenCalled();
-        expect(jest.getTimerCount()).toBe(0);
+        expect(waiting()).toBe(0);
     });
 
     it('reads each kind once for the 8 branches read back at the start, not 8 times', async () => {
@@ -291,7 +296,7 @@ describe('the page reads again what another PC changed (3R-FIREBASE-PAGE-PREVENU
             announce(odd);
         await wait(APPLIED_GATHER_MAX_MS);
         expect(effects()).toEqual(NONE);
-        expect(jest.getTimerCount()).toBe(0);
+        expect(waiting()).toBe(0);
 
         announce([42, 'favorite']);
         await wait(APPLIED_GATHER_MS);
@@ -406,7 +411,7 @@ describe('the page reads again what another PC changed (3R-FIREBASE-PAGE-PREVENU
         await startWith(desktop());
         const heard = announced;
         announce(['favorite', 'account']);
-        expect(jest.getTimerCount()).toBe(1);
+        expect(waiting()).toBe(1);
 
         TestBed.resetTestingModule();
         expect(stopApplied).toHaveBeenCalledTimes(1);

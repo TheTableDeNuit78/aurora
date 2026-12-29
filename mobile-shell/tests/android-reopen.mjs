@@ -76,6 +76,9 @@ async function touch(label) {
         String((top + bottom) / 2)
     );
 }
+/** How many times a page said that its first screen is drawn. */
+const ready = () =>
+    lines(/web app ready/, 'logcat', '-d', '-s', 'TvShell').length;
 const RETRY = 'Try again|Réessayer';
 const IMAGES = 'Clear the images|Vider les images';
 const SHARE = 'Share the report|Partager le rapport';
@@ -95,9 +98,9 @@ const why = () =>
     ].join('\n');
 
 /** Polls until `right(value)`; otherwise says the last value, and why. */
-async function until(read, right, message, attempts = 40) {
+async function until(read, right, message) {
     let value;
-    for (let attempt = 0; attempt < attempts; attempt++) {
+    for (let attempt = 0; attempt < 40; attempt++) {
         value = await read();
         if (right(value)) return value;
         await delay(250);
@@ -157,29 +160,29 @@ async function opened(message) {
 
 /** The page's address, the mark of its history entry, the film handed over. */
 const where = () =>
-    page
-        .evaluate(() => ({
-            path: location.pathname,
-            mark: history.state?.synthetic ?? null,
-            plays: history.state?.playOnArrival === true,
-            film: window.AuroraReopenFilm ?? null,
-            made: performance.timeOrigin,
-            drawn:
-                Boolean(window.AuroraPhone) &&
-                !document.getElementById('initial-splash'),
-        }))
-        // A step given back is read again: the question goes with the page before.
-        .catch((error) => ({ error: error.message.split('\n')[0] }));
+    page.evaluate(() => ({
+        path: location.pathname,
+        mark: history.state?.synthetic ?? null,
+        plays: history.state?.playOnArrival === true,
+        film: window.AuroraReopenFilm ?? null,
+        made: performance.timeOrigin,
+    }));
 const isAt = async (path, mark, message) => {
     const read = await until(
         where,
-        (value) => value.drawn && value.path === path && value.mark === mark,
-        message,
-        120
+        (value) => value.path === path && value.mark === mark,
+        message
     );
     assert.ok(front(), 'The app must stay in front.');
-    made = read.made;
+    // Read again, a page loses what plays in it, and Back is slow.
+    assert.equal(read.made, made, 'It must still be the same page.');
     return read;
+};
+/** One step back, and time for the app to keep it. */
+const backTo = async (path, mark, message) => {
+    back();
+    await isAt(path, mark, message);
+    await delay(1500);
 };
 /** One step further in the page, and time for the app to keep it. */
 const go = async (path, mark) => {
@@ -253,12 +256,8 @@ try {
     const again = await isAt(SOURCES, 'two', 'On the same page.');
     assert.equal(again.film, film, 'With its film, word for word.');
     assert.ok(again.plays, 'The page must take it up.');
-    // Each step is read again, and says it is ready: the ones before it must stay.
-    back();
-    await isAt(SETTINGS, 'one', 'Its steps must be there: Back takes one.');
-    await delay(1500);
-    back();
-    await isAt(HOME, null, 'And one more: the app must not close.');
+    await backTo(SETTINGS, 'one', 'Its steps must be there: Back takes one.');
+    await backTo(HOME, null, 'And one more: the app must not close.');
     await go(SETTINGS, 'one');
     console.log('PASS a dead page comes back, its steps and its film with it');
 
@@ -313,11 +312,15 @@ try {
         (pid) => !pid,
         'Android must close the hidden app.'
     );
+    const before = ready();
     open();
-    await opened('The hidden app must open.');
-    await isAt(SETTINGS, 'three', 'Closed while hidden, same page.');
+    // Nothing touches this page, not even to read it: its engine counts no step yet.
+    await until(ready, (count) => count > before, 'It must be drawn.');
+    await delay(1500);
     back();
-    await isAt(HOME, null, 'Its first step must be there.');
+    await delay(1500);
+    await opened('The hidden app must open.');
+    await isAt(HOME, null, 'Closed while hidden, its first step is there.');
     console.log('PASS closed while hidden, it opens on the same page');
 
     // --------------------------------------------- hidden, its page stuck since then

@@ -1,5 +1,6 @@
 import {
     firstProviderText,
+    readProviderPictures,
     readProviderRating,
     readProviderText,
 } from './provider-metadata.util';
@@ -30,6 +31,21 @@ describe('firstProviderText', () => {
     it('skips placeholders and blanks to reach the usable fallback', () => {
         expect(firstProviderText('N/A', '', '  ', '2011')).toBe('2011');
         expect(firstProviderText('-', undefined)).toBeUndefined();
+    });
+});
+
+describe('readProviderPictures', () => {
+    it('reads a list of addresses or one alone, without its blanks', () => {
+        expect(readProviderPictures(['', ' a.jpg ', 'N/A', 'b.jpg'])).toEqual([
+            'a.jpg',
+            'b.jpg',
+        ]);
+        expect(readProviderPictures('http://p/wide.jpg')).toEqual([
+            'http://p/wide.jpg',
+        ]);
+        for (const none of [undefined, null, '', [], [null], {}]) {
+            expect(readProviderPictures(none)).toEqual([]);
+        }
     });
 });
 

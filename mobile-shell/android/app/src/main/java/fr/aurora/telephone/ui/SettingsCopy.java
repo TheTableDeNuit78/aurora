@@ -15,7 +15,8 @@ import java.util.List;
  * (APK-MOBILE.md, 3.25): Android may empty that one without a word when the phone runs out of room, and
  * always refuses a page of an app the right to be spared. The page makes it each time the app is hidden,
  * and asks for it when it opens without what it had (phone-copy.ts). One file, out of every backup: it
- * holds the accounts' passwords, as the page's own storage does, and no other app can read either.
+ * holds the accounts' passwords, and {@link Vault} seals it (4.4). The page's own storage holds them too, in
+ * clear, where no other app can read.
  */
 final class SettingsCopy extends PhonePart {
     private static final String FILE = "page-copy";
@@ -52,13 +53,25 @@ final class SettingsCopy extends PhonePart {
     private void write(String copy) {
         File folder = app.getNoBackupFilesDir();
         Reopen.DISK.execute(() ->
-            Reopen.write(folder, FILE, copy == null ? null : copy.getBytes(StandardCharsets.UTF_8)));
+            Reopen.write(folder, FILE, copy == null ? null : sealed(copy.getBytes(StandardCharsets.UTF_8))));
     }
 
-    /** Null: none was ever made. Empty, which the page takes for a failure: there is one, not readable. */
+    /** As it is where the phone's vault does not work: without a copy, an emptied page would lose the accounts. */
+    private static byte[] sealed(byte[] copy) {
+        byte[] sealed = Vault.seal(copy);
+        return sealed == null ? copy : sealed;
+    }
+
+    /**
+     * Null: none was ever made, or the phone lost the key of this one, and the page makes another. Empty, which
+     * the page takes for a failure: there is one, not readable now.
+     */
     private static String read(File folder) {
         try {
-            return new String(Reopen.file(folder, FILE).readFully(), StandardCharsets.UTF_8);
+            byte[] kept = Reopen.file(folder, FILE).readFully();
+            // Made by an app older than the vault, it is not sealed.
+            byte[] copy = Vault.isSealed(kept) ? Vault.open(kept) : kept;
+            return copy == null ? null : new String(copy, StandardCharsets.UTF_8);
         } catch (FileNotFoundException e) {
             return null;
         } catch (IOException e) {

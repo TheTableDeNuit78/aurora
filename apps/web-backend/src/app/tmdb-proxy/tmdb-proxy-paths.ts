@@ -10,13 +10,15 @@ const KIND = '(?:movie|tv)';
  * are digits only: no dot, slash, percent sign or letter can reach TMDB.
  */
 const TMDB_PROXY_PATHS: readonly RegExp[] = [
-    new RegExp(`^/search/${KIND}$`),
+    new RegExp('^/search/(?:movie|tv|person)$'),
     new RegExp(`^/${KIND}/${ID}$`),
     new RegExp(`^/${KIND}/${ID}/images$`),
     new RegExp(`^/movie/${ID}/credits$`),
     new RegExp(`^/tv/${ID}/season/\\d{1,4}$`),
     new RegExp(`^/collection/${ID}$`),
     new RegExp(`^/trending/${KIND}/week$`),
+    new RegExp(`^/discover/${KIND}$`),
+    new RegExp(`^/watch/providers/${KIND}$`),
     new RegExp(`^/person/${ID}$`),
     /^\/configuration$/,
 ];

@@ -87,7 +87,7 @@ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
 });
 

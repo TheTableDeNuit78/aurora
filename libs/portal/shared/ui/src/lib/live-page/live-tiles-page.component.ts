@@ -23,7 +23,6 @@ import {
 } from '../components/grid-list/grid-list.component';
 import { InfiniteScrollDirective } from '../directives/infinite-scroll.directive';
 import { createLiveCatalogShowcase } from './live-catalog-showcase';
-import { LiveListSearchComponent } from './live-list-search.component';
 import { LivePageHeaderComponent } from './live-page-header.component';
 import { LiveShowcaseToolbarComponent } from './live-showcase-toolbar.component';
 import { createLiveTilesView, injectLiveLanguage } from './live-tiles-view';
@@ -46,7 +45,6 @@ const RENDER_CHUNK = 50;
     imports: [
         GridListComponent,
         InfiniteScrollDirective,
-        LiveListSearchComponent,
         LivePageHeaderComponent,
         LiveShowcaseToolbarComponent,
         NgTemplateOutlet,
@@ -104,6 +102,8 @@ export class LiveTilesPageComponent<T extends object> {
     readonly drawnRowsChange = output<readonly T[]>();
     /** The channels on screen, whose programmes are worth asking for. */
     readonly visibleRowsChange = output<readonly T[]>();
+    /** Told of the channels a scroll is passing over (the grid's `tilesPassing`). */
+    readonly rowsPassing = input<((rows: readonly T[]) => void) | null>(null);
 
     readonly phone = phoneUpright();
     readonly liveView = createLiveTilesView();
@@ -159,7 +159,6 @@ export class LiveTilesPageComponent<T extends object> {
                 !this.railFolded() &&
                 (this.phone() || !this.panelsHidden())
         ),
-        tiles: computed(() => !this.loading()),
         lead: this.lead,
     });
 
@@ -193,11 +192,16 @@ export class LiveTilesPageComponent<T extends object> {
     }
 
     tellVisible(tiles: readonly GridListItem[]): void {
+        this.visibleRowsChange.emit(this.rowsOf(tiles));
+    }
+
+    readonly tellPassing = (tiles: readonly GridListItem[]): void =>
+        this.rowsPassing()?.(this.rowsOf(tiles));
+
+    private rowsOf(tiles: readonly GridListItem[]): readonly T[] {
         const drawn = this.drawn();
-        this.visibleRowsChange.emit(
-            tiles
-                .map((tile) => drawn.get(tile))
-                .filter((row): row is T => row !== undefined)
-        );
+        return tiles
+            .map((tile) => drawn.get(tile))
+            .filter((row): row is T => row !== undefined);
     }
 }

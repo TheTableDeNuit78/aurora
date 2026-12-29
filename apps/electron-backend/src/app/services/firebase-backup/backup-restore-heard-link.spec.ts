@@ -142,9 +142,9 @@ async function sendFromPc1(firebase: ReturnType<typeof fakeFirebase>) {
         deviceId: 'pc-1',
         readMarks: (limit) => marks.slice(0, limit),
         readItem: (mark) => values[`${mark.kind}:${mark.key}`] ?? null,
-        clearMark: (mark) => {
-            marks = marks.filter((one) => one.seq !== mark.seq);
-            return true;
+        clearMarks: (sent) => {
+            const gone = sent.map((mark) => mark.seq);
+            marks = marks.filter((one) => !gone.includes(one.seq));
         },
     });
     expect(result.error).toBeNull();

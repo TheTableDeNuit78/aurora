@@ -24,6 +24,7 @@ import fr.aurora.telephone.R;
  *   the page              upright; the time in sight, the page under it
  *   the big player        turns with the phone, if the phone may turn; the time gone
  *   a full-screen video   lying down, on either side; nothing of Android's
+ *   the player's lock     as it stands, however the phone is held; nothing of Android's ({@link PhoneLock})
  *
  * The page is never told to load again, nor resized, for any of it: a film goes on.
  */
@@ -56,6 +57,7 @@ final class PhoneScreen extends PhonePart {
      * with the phone again once that one has been held upright (as in Chrome, controls-orientation.ts).
      */
     private boolean standing;
+    private boolean locked;
 
     PhoneScreen(MainActivity app) {
         super(app);
@@ -107,6 +109,12 @@ final class PhoneScreen extends PhonePart {
         return true;
     }
 
+    /** The player's lock, closed or open. */
+    void lock(boolean on) {
+        locked = on;
+        apply();
+    }
+
     @Override
     void onFullscreen(boolean on) {
         fullscreen = on;
@@ -151,7 +159,8 @@ final class PhoneScreen extends PhonePart {
 
     private void apply() {
         boolean dark = player || fullscreen;
-        app.setRequestedOrientation(fullscreen ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        app.setRequestedOrientation(locked ? ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            : fullscreen ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             : player && !standing ? ActivityInfo.SCREEN_ORIENTATION_USER
             : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         listen(standing);
@@ -163,8 +172,9 @@ final class PhoneScreen extends PhonePart {
             if (dark) bars.hide(Type.statusBars());
             else bars.show(Type.statusBars());
             // The big player keeps the bar at the bottom: without it Android drops the first Back
-            // gesture, the one that makes the player small.
-            if (fullscreen) bars.hide(Type.navigationBars());
+            // gesture, the one that makes the player small. Locked, no Back is wanted, and without that bar
+            // the first gesture towards Home is dropped too.
+            if (fullscreen || locked) bars.hide(Type.navigationBars());
             else bars.show(Type.navigationBars());
         }
         frame.requestApplyInsets();
@@ -177,7 +187,13 @@ final class PhoneScreen extends PhonePart {
      *
      * The size asked for « whatever is hidden »: the page does not move when the time comes and goes.
      */
-    private WindowInsets room(WindowInsets insets) {
+    private WindowInsets room(WindowInsets shown) {
+        WindowInsets insets = shown;
+        if (locked && !fullscreen) {
+            // The bar at the bottom is away, its room stays: closing the lock moves nothing.
+            insets = new WindowInsets.Builder(shown).setInsets(Type.navigationBars(),
+                shown.getInsetsIgnoringVisibility(Type.navigationBars())).build();
+        }
         boolean lying = app.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         if (pageHears && player && lying) {
             // The picture takes the whole width; the page keeps its buttons out of the camera's hole.

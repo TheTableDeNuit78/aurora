@@ -105,6 +105,37 @@ async function openSeriesDetail(
     return clickedTitle;
 }
 
+/** The seasons selected one after the other from now on, however briefly. */
+async function watchSelectedSeasons(
+    page: Page
+): Promise<() => Promise<number[]>> {
+    await page.evaluate(() => {
+        const seen: number[] = [];
+        new MutationObserver(() => {
+            const season =
+                Array.from(
+                    document.querySelectorAll('.season-tabs__pill')
+                ).findIndex(
+                    (pill) => pill.getAttribute('aria-selected') === 'true'
+                ) + 1;
+            if (season > 0 && seen[seen.length - 1] !== season) {
+                seen.push(season);
+            }
+        }).observe(document.body, {
+            attributes: true,
+            childList: true,
+            subtree: true,
+        });
+        Object.assign(window, { seasonsSelected: seen });
+    });
+    return () =>
+        page.evaluate(
+            () =>
+                (window as unknown as { seasonsSelected: number[] })
+                    .seasonsSelected
+        );
+}
+
 /** Opens the series "…" menu and returns the row with the given test id. */
 async function seriesMenuRow(page: Page, rowTestId: string) {
     const trigger = page.locator('[data-testid="series-more-menu"]');
@@ -242,6 +273,7 @@ test.describe('Electron Season Watched Toggle', () => {
             app.mainWindow = restarted.mainWindow;
 
             await openAccountByTitle(app.mainWindow, portalName);
+            const seasonsSelected = await watchSelectedSeasons(app.mainWindow);
             await openSeriesDetail(
                 app.mainWindow,
                 seriesFixture.categoryName,
@@ -267,6 +299,9 @@ test.describe('Electron Season Watched Toggle', () => {
             await expect(
                 restartedSeasonTabs.first().locator('.season-tabs__done')
             ).toBeVisible();
+            // 5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4: at once. It
+            // opened on season 1, as never watched, then jumped to its own.
+            expect(await seasonsSelected()).toEqual([2]);
 
             // Season 1 itself was re-read from SQLite fully watched.
             await restartedSeasonTabs.first().click();

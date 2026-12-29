@@ -9,10 +9,13 @@ import type {
 
 import { Injectable } from '@angular/core';
 import {
+    getXtreamPendingRestoreStorageKey,
     normalizeContentMetadataPatch,
     XTREAM_CONTENT_AS_COLUMNS,
     xtreamContentFromColumns,
 } from '@iptvnator/shared/interfaces';
+import { type PageDatabase, pageDatabase } from './page-database';
+import { sourceProfileStorageKey } from './source-sync/source-profile-storage';
 import type {
     ContentMetadataPatch,
     PlaylistMeta,
@@ -53,6 +56,8 @@ export interface XtreamContent {
     added_at?: string;
     viewed_at?: string;
     position?: number | null;
+    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
+    nearMatch?: boolean;
 }
 
 export interface XtreamPlaylist {
@@ -152,6 +157,10 @@ export interface GlobalRecentlyAddedItem extends XtreamContent {
     providedIn: 'root',
 })
 export class DatabaseService {
+    private get db(): PageDatabase {
+        return pageDatabase();
+    }
+
     private async clearDeferredCatalogHistory(
         playlistId?: string
     ): Promise<void> {
@@ -174,7 +183,7 @@ export class DatabaseService {
     }
 
     supportsDbOperationCancellation(): boolean {
-        return typeof window.electron?.dbCancelOperation === 'function';
+        return typeof this.db?.dbCancelOperation === 'function';
     }
 
     async cancelOperation(operationId: string): Promise<boolean> {
@@ -183,7 +192,7 @@ export class DatabaseService {
         }
 
         try {
-            const result = await window.electron.dbCancelOperation(operationId);
+            const result = await this.db.dbCancelOperation(operationId);
             return result.success;
         } catch (error) {
             console.error('Error cancelling DB operation:', error);
@@ -201,28 +210,26 @@ export class DatabaseService {
             return undefined;
         }
 
-        if (window.electron.onDbOperationEvent) {
-            return window.electron.onDbOperationEvent(
-                (event: DbOperationEvent) => {
-                    if (
-                        event.operationId !== operationId ||
-                        event.operation !== operation
-                    ) {
-                        return;
-                    }
-
-                    onEvent?.(event);
-
-                    if (event.status === 'progress') {
-                        onProgress?.(event.increment ?? event.current ?? 0);
-                    }
+        if (this.db.onDbOperationEvent) {
+            return this.db.onDbOperationEvent((event: DbOperationEvent) => {
+                if (
+                    event.operationId !== operationId ||
+                    event.operation !== operation
+                ) {
+                    return;
                 }
-            );
+
+                onEvent?.(event);
+
+                if (event.status === 'progress') {
+                    onProgress?.(event.increment ?? event.current ?? 0);
+                }
+            });
         }
 
         if (onProgress && operation === 'save-content') {
-            window.electron.onDbSaveContentProgress(onProgress);
-            return () => window.electron.removeDbSaveContentProgress();
+            this.db.onDbSaveContentProgress(onProgress);
+            return () => this.db.removeDbSaveContentProgress();
         }
 
         return undefined;
@@ -263,7 +270,7 @@ export class DatabaseService {
                 'db-delete-playlist',
                 'delete-playlist',
                 (operationId) =>
-                    window.electron.dbDeletePlaylist(playlistId, operationId),
+                    this.db.dbDeletePlaylist(playlistId, operationId),
                 options
             );
             return true;
@@ -294,7 +301,7 @@ export class DatabaseService {
             'db-delete-xtream-content',
             'delete-xtream-content',
             (operationId) =>
-                window.electron.dbDeleteXtreamContent(
+                this.db.dbDeleteXtreamContent(
                     playlistId,
                     operationId,
                     options?.contentTypes
@@ -314,8 +321,8 @@ export class DatabaseService {
         if (favorites.length === 0) return;
         const { assertXtreamFavoriteRestoreSupported } =
             await import('./xtream-pending-favorites');
-        assertXtreamFavoriteRestoreSupported(window.electron);
-        const result = await window.electron.dbRestoreXtreamFavorites(
+        assertXtreamFavoriteRestoreSupported(this.db);
+        const result = await this.db.dbRestoreXtreamFavorites(
             playlistId,
             favorites,
             restoreId
@@ -329,12 +336,12 @@ export class DatabaseService {
         favorites: XtreamBackupFavoriteItem[],
         recentlyViewed: XtreamBackupRecentlyViewedItem[],
         options?: DbOperationOptions
-    ): ReturnType<typeof window.electron.dbRestoreXtreamUserData> {
+    ): ReturnType<PageDatabase['dbRestoreXtreamUserData']> {
         return this.runWithOperationEvents(
             'db-restore-xtream-user-data',
             'restore-xtream-user-data',
             (operationId) =>
-                window.electron.dbRestoreXtreamUserData(
+                this.db.dbRestoreXtreamUserData(
                     playlistId,
                     favorites,
                     recentlyViewed,
@@ -349,8 +356,7 @@ export class DatabaseService {
             const result = await this.runWithOperationEvents(
                 'db-delete-all-playlists',
                 'delete-all-playlists',
-                (operationId) =>
-                    window.electron.dbDeleteAllPlaylists(operationId),
+                (operationId) => this.db.dbDeleteAllPlaylists(operationId),
                 options
             );
             if (!result.success) return false;
@@ -398,7 +404,7 @@ export class DatabaseService {
                 updates.updateDate = playlist.updateDate;
             }
 
-            await window.electron.dbUpdatePlaylist(playlist.id, updates);
+            await this.db.dbUpdatePlaylist(playlist.id, updates);
             return true;
         } catch (error) {
             console.error('Error updating playlist details:', error);
@@ -418,11 +424,11 @@ export class DatabaseService {
         connection: { serverUrl: string; username: string; password: string },
         serverTimezone: string
     ): Promise<boolean> {
-        if (!window.electron?.dbSetPlaylistServerTimezone) {
+        if (!this.db?.dbSetPlaylistServerTimezone) {
             return false;
         }
         try {
-            await window.electron.dbSetPlaylistServerTimezone(
+            await this.db.dbSetPlaylistServerTimezone(
                 playlistId,
                 connection,
                 serverTimezone
@@ -441,7 +447,7 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movies' | 'series'
     ): Promise<boolean> {
-        return await window.electron.dbHasCategories(playlistId, type);
+        return await this.db.dbHasCategories(playlistId, type);
     }
 
     /**
@@ -451,7 +457,7 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movies' | 'series'
     ): Promise<XCategoryFromDb[]> {
-        return await window.electron.dbGetCategories(playlistId, type);
+        return await this.db.dbGetCategories(playlistId, type);
     }
 
     /**
@@ -464,7 +470,7 @@ export class DatabaseService {
         type: 'live' | 'movies' | 'series',
         hiddenCategoryXtreamIds?: number[]
     ): Promise<void> {
-        await window.electron.dbSaveCategories(
+        await this.db.dbSaveCategories(
             playlistId,
             categories,
             type,
@@ -479,8 +485,11 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movies' | 'series'
     ): Promise<XCategoryFromDb[]> {
-        return await window.electron.dbGetAllCategories(playlistId, type);
+        return await this.db.dbGetAllCategories(playlistId, type);
     }
+
+    /** Raised once categories were hidden or shown: what was read before is old. */
+    visibilityWrites = 0;
 
     /**
      * Update category visibility (show/hide categories)
@@ -491,7 +500,7 @@ export class DatabaseService {
         explicit?: boolean
     ): Promise<boolean> {
         try {
-            const result = await window.electron.dbUpdateCategoryVisibility(
+            const result = await this.db.dbUpdateCategoryVisibility(
                 categoryIds,
                 hidden,
                 explicit
@@ -503,6 +512,8 @@ export class DatabaseService {
         } catch (error) {
             console.error('Error updating category visibility:', error);
             return false;
+        } finally {
+            this.visibilityWrites += 1;
         }
     }
 
@@ -513,7 +524,7 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<boolean> {
-        return await window.electron.dbHasContent(playlistId, type);
+        return await this.db.dbHasContent(playlistId, type);
     }
 
     /**
@@ -525,14 +536,16 @@ export class DatabaseService {
         playlistId: string
     ): Promise<{ live: number; movie: number; series: number } | null> {
         try {
-            return (
-                (await window.electron?.dbCountContentByType?.(playlistId)) ??
-                null
-            );
+            return (await this.db?.dbCountContentByType?.(playlistId)) ?? null;
         } catch (error) {
             console.error('Error counting content:', error);
             return null;
         }
+    }
+
+    /** The saved catalogs' revision; null: nothing sure, read them again. */
+    async getCatalogRevision(): Promise<number | null> {
+        return (await this.db?.dbGetCatalogRevision?.()) ?? null;
     }
 
     /**
@@ -542,7 +555,7 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        const answer = await window.electron.dbGetContent(
+        const answer = await this.db.dbGetContent(
             playlistId,
             type,
             XTREAM_CONTENT_AS_COLUMNS
@@ -568,7 +581,7 @@ export class DatabaseService {
                 'db-save-content',
                 'save-content',
                 (operationId) =>
-                    window.electron.dbSaveContent(
+                    this.db.dbSaveContent(
                         playlistId,
                         streams,
                         type,
@@ -590,12 +603,12 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<boolean> {
-        if (typeof window.electron?.dbClearXtreamImportCache !== 'function') {
+        if (typeof this.db?.dbClearXtreamImportCache !== 'function') {
             return false;
         }
 
         try {
-            await window.electron.dbClearXtreamImportCache(playlistId, type);
+            await this.db.dbClearXtreamImportCache(playlistId, type);
             return true;
         } catch (error) {
             console.error('Error clearing Xtream import cache:', error);
@@ -612,12 +625,12 @@ export class DatabaseService {
      * comes back as `null` instead of looking like an absent key.
      */
     async readAppState(key: string): Promise<{ value: string | null } | null> {
-        if (typeof window.electron?.dbGetAppState !== 'function') {
+        if (typeof this.db?.dbGetAppState !== 'function') {
             return null;
         }
 
         try {
-            return { value: await window.electron.dbGetAppState(key) };
+            return { value: await this.db.dbGetAppState(key) };
         } catch (error) {
             console.error('Error getting app state:', error);
             return null;
@@ -625,12 +638,12 @@ export class DatabaseService {
     }
 
     async setAppState(key: string, value: string): Promise<boolean> {
-        if (typeof window.electron?.dbSetAppState !== 'function') {
+        if (typeof this.db?.dbSetAppState !== 'function') {
             return false;
         }
 
         try {
-            await window.electron.dbSetAppState(key, value);
+            await this.db.dbSetAppState(key, value);
             return true;
         } catch (error) {
             console.error('Error setting app state:', error);
@@ -670,19 +683,22 @@ export class DatabaseService {
     }
 
     /**
-     * Search content within a playlist
+     * Search content within a playlist. `nearly`: when nothing holds the
+     * term as typed, the titles nearest to it (idea 115).
      */
     async searchXtreamContent(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        nearly?: boolean
     ): Promise<XtreamContent[]> {
-        return await window.electron.dbSearchContent(
+        return await this.db.dbSearchContent(
             playlistId,
             searchTerm,
             types,
-            excludeHidden
+            excludeHidden,
+            nearly
         );
     }
 
@@ -698,7 +714,7 @@ export class DatabaseService {
         playlistType?: GlobalRecentlyAddedPlaylistType
     ): Promise<GlobalRecentlyAddedItem[]> {
         try {
-            const items = await window.electron.dbGetGlobalRecentlyAdded(
+            const items = await this.db.dbGetGlobalRecentlyAdded(
                 kind,
                 limit,
                 playlistType
@@ -714,12 +730,12 @@ export class DatabaseService {
      * Get recently viewed items
      */
     async getGlobalRecentlyViewed(): Promise<GlobalRecentItem[]> {
-        if (typeof window.electron?.dbGetRecentlyViewed !== 'function') {
+        if (typeof this.db?.dbGetRecentlyViewed !== 'function') {
             return [];
         }
 
         try {
-            const items = await window.electron.dbGetRecentlyViewed();
+            const items = await this.db.dbGetRecentlyViewed();
             return items || [];
         } catch (error) {
             console.error('Error getting recently viewed:', error);
@@ -731,17 +747,21 @@ export class DatabaseService {
      * Get global favorites across all playlists (all content types)
      */
     async getAllGlobalFavorites(): Promise<GlobalFavoriteItem[]> {
-        if (typeof window.electron?.dbGetAllGlobalFavorites !== 'function') {
+        if (typeof this.db?.dbGetAllGlobalFavorites !== 'function') {
             return [];
         }
 
         try {
-            await materializePendingXtreamFavorites(
-                window.electron,
+            const parked = materializePendingXtreamFavorites(
+                this.db,
                 undefined,
                 'continue'
             );
-            const items = await window.electron.dbGetAllGlobalFavorites();
+            // No `await` for nothing: it alone would wait for the page's draw.
+            if (parked) {
+                await parked;
+            }
+            const items = await this.db.dbGetAllGlobalFavorites();
             return items || [];
         } catch (error) {
             console.error('Error getting all global favorites:', error);
@@ -753,13 +773,13 @@ export class DatabaseService {
      * Clear recently viewed items
      */
     async clearGlobalRecentlyViewed(): Promise<void> {
-        if (typeof window.electron?.dbClearRecentlyViewed !== 'function') {
+        if (typeof this.db?.dbClearRecentlyViewed !== 'function') {
             return;
         }
 
         try {
             await this.clearDeferredCatalogHistory();
-            await window.electron.dbClearRecentlyViewed();
+            await this.db.dbClearRecentlyViewed();
         } catch (error) {
             console.error('Error clearing recently viewed:', error);
             throw error;
@@ -770,14 +790,14 @@ export class DatabaseService {
      * Get playlist by ID
      */
     async getPlaylistById(playlistId: string): Promise<XtreamPlaylist | null> {
-        return await window.electron.dbGetPlaylist(playlistId);
+        return await this.db.dbGetPlaylist(playlistId);
     }
 
     /**
      * Create a new playlist
      */
     async createPlaylist(playlist: PlaylistMeta): Promise<void> {
-        await window.electron.dbCreatePlaylist({
+        await this.db.dbCreatePlaylist({
             id: playlist._id,
             name: playlist.title,
             serverUrl: playlist.serverUrl,
@@ -798,7 +818,7 @@ export class DatabaseService {
         playlistId: string,
         backdropUrl?: string
     ): Promise<boolean> {
-        if (typeof window.electron?.dbAddFavorite !== 'function') {
+        if (typeof this.db?.dbAddFavorite !== 'function') {
             return false;
         }
         try {
@@ -820,10 +840,10 @@ export class DatabaseService {
         playlistId: string,
         backdropUrl?: string
     ): Promise<void> {
-        if (typeof window.electron?.dbAddFavorite !== 'function') {
+        if (typeof this.db?.dbAddFavorite !== 'function') {
             throw new Error('Favorite storage is unavailable');
         }
-        const result = await window.electron.dbAddFavorite(
+        const result = await this.db.dbAddFavorite(
             contentId,
             playlistId,
             backdropUrl
@@ -840,12 +860,12 @@ export class DatabaseService {
         contentId: XtreamFavoriteRemovalRef,
         playlistId: string
     ): Promise<boolean> {
-        if (typeof window.electron?.dbRemoveFavorite !== 'function') {
+        if (typeof this.db?.dbRemoveFavorite !== 'function') {
             return false;
         }
 
         try {
-            await window.electron.dbRemoveFavorite(contentId, playlistId);
+            await this.db.dbRemoveFavorite(contentId, playlistId);
             return true;
         } catch (error) {
             console.error('Error removing from favorites:', error);
@@ -857,12 +877,12 @@ export class DatabaseService {
      * Check if content is favorited
      */
     async isFavorite(contentId: number, playlistId: string): Promise<boolean> {
-        if (typeof window.electron?.dbIsFavorite !== 'function') {
+        if (typeof this.db?.dbIsFavorite !== 'function') {
             return false;
         }
 
         try {
-            return await window.electron.dbIsFavorite(contentId, playlistId);
+            return await this.db.dbIsFavorite(contentId, playlistId);
         } catch (error) {
             console.error('Error checking favorite:', error);
             return false;
@@ -871,22 +891,25 @@ export class DatabaseService {
 
     /** Backup reads must fail rather than export an empty list after an IPC error. */
     async getFavoritesOrThrow(playlistId: string): Promise<XtreamFavorite[]> {
-        await materializePendingXtreamFavorites(window.electron, playlistId);
-        return window.electron.dbGetFavoritesForBackup(playlistId);
+        await materializePendingXtreamFavorites(this.db, playlistId);
+        return this.db.dbGetFavoritesForBackup(playlistId);
     }
 
     async getFavorites(playlistId: string): Promise<XtreamFavorite[]> {
-        if (typeof window.electron?.dbGetFavorites !== 'function') {
+        if (typeof this.db?.dbGetFavorites !== 'function') {
             return [];
         }
 
         try {
-            await materializePendingXtreamFavorites(
-                window.electron,
+            const parked = materializePendingXtreamFavorites(
+                this.db,
                 playlistId,
                 'continue'
             );
-            return await window.electron.dbGetFavorites(playlistId);
+            if (parked) {
+                await parked;
+            }
+            return await this.db.dbGetFavorites(playlistId);
         } catch (error) {
             console.error('Error getting favorites:', error);
             return [];
@@ -895,9 +918,9 @@ export class DatabaseService {
 
     /** Recovery snapshots must read all history or fail, never silently truncate it. */
     async getRecentItemsOrThrow(playlistId: string): Promise<XtreamContent[]> {
-        if (typeof window.electron?.dbGetRecentItems !== 'function')
+        if (typeof this.db?.dbGetRecentItems !== 'function')
             throw new Error('History storage unavailable.');
-        const rows = await window.electron.dbGetRecentItems(playlistId, {
+        const rows = await this.db.dbGetRecentItems(playlistId, {
             all: true,
         });
         if (!Array.isArray(rows))
@@ -906,12 +929,12 @@ export class DatabaseService {
     }
 
     async getRecentItems(playlistId: string): Promise<XtreamContent[]> {
-        if (typeof window.electron?.dbGetRecentItems !== 'function') {
+        if (typeof this.db?.dbGetRecentItems !== 'function') {
             return [];
         }
 
         try {
-            return await window.electron.dbGetRecentItems(playlistId);
+            return await this.db.dbGetRecentItems(playlistId);
         } catch (error) {
             console.error('Error getting recent items:', error);
             return [];
@@ -926,16 +949,12 @@ export class DatabaseService {
         playlistId: string,
         backdropUrl?: string
     ): Promise<boolean> {
-        if (typeof window.electron?.dbAddRecentItem !== 'function') {
+        if (typeof this.db?.dbAddRecentItem !== 'function') {
             return false;
         }
 
         try {
-            await window.electron.dbAddRecentItem(
-                contentId,
-                playlistId,
-                backdropUrl
-            );
+            await this.db.dbAddRecentItem(contentId, playlistId, backdropUrl);
             return true;
         } catch (error) {
             console.error('Error adding recent item:', error);
@@ -957,15 +976,12 @@ export class DatabaseService {
             return true;
         }
 
-        if (!window.electron?.dbSetContentMetadataIfMissing) {
+        if (!this.db?.dbSetContentMetadataIfMissing) {
             return true;
         }
 
         try {
-            await window.electron.dbSetContentMetadataIfMissing(
-                contentId,
-                normalized
-            );
+            await this.db.dbSetContentMetadataIfMissing(contentId, normalized);
             return true;
         } catch (error) {
             console.error('Error backfilling content metadata:', error);
@@ -977,13 +993,13 @@ export class DatabaseService {
      * Clear recently viewed for a specific playlist
      */
     async clearPlaylistRecentItems(playlistId: string): Promise<boolean> {
-        if (typeof window.electron?.dbClearPlaylistRecentItems !== 'function') {
+        if (typeof this.db?.dbClearPlaylistRecentItems !== 'function') {
             return false;
         }
 
         try {
             await this.clearDeferredCatalogHistory(playlistId);
-            await window.electron.dbClearPlaylistRecentItems(playlistId);
+            await this.db.dbClearPlaylistRecentItems(playlistId);
             return true;
         } catch (error) {
             console.error('Error clearing playlist recent items:', error);
@@ -998,12 +1014,12 @@ export class DatabaseService {
         contentId: number,
         playlistId: string
     ): Promise<boolean> {
-        if (typeof window.electron?.dbRemoveRecentItem !== 'function') {
+        if (typeof this.db?.dbRemoveRecentItem !== 'function') {
             return false;
         }
 
         try {
-            await window.electron.dbRemoveRecentItem(contentId, playlistId);
+            await this.db.dbRemoveRecentItem(contentId, playlistId);
             return true;
         } catch (error) {
             console.error('Error removing recent item:', error);
@@ -1017,12 +1033,12 @@ export class DatabaseService {
         if (items.length === 0) {
             return true;
         }
-        if (typeof window.electron?.dbRemoveRecentItemsBatch !== 'function') {
+        if (typeof this.db?.dbRemoveRecentItemsBatch !== 'function') {
             return false;
         }
 
         try {
-            await window.electron.dbRemoveRecentItemsBatch(items);
+            await this.db.dbRemoveRecentItemsBatch(items);
             return true;
         } catch (error) {
             console.error('Error removing recent items batch:', error);
@@ -1040,7 +1056,7 @@ export class DatabaseService {
         identity?: ContentMetadataPatch,
         categoryId?: number
     ): Promise<XtreamContent | null> {
-        if (typeof window.electron?.dbGetContentByXtreamId !== 'function') {
+        if (typeof this.db?.dbGetContentByXtreamId !== 'function') {
             return null;
         }
 
@@ -1058,25 +1074,87 @@ export class DatabaseService {
                   }
                 : undefined;
         try {
-            const args: Parameters<
-                typeof window.electron.dbGetContentByXtreamId
-            > = [xtreamId, playlistId, contentType];
+            const args: Parameters<PageDatabase['dbGetContentByXtreamId']> = [
+                xtreamId,
+                playlistId,
+                contentType,
+            ];
             if (selector) args[3] = selector;
             if (categoryId !== undefined) args[4] = categoryId;
-            return await window.electron.dbGetContentByXtreamId(...args);
+            return await this.db.dbGetContentByXtreamId(...args);
         } catch (error) {
             console.error('Error getting content by xtream ID:', error);
             return null;
         }
     }
+
+    /**
+     * Several titles of one kind in one request, in the order asked: null for
+     * one that is gone. The request refused, each title is read on its own, so
+     * that one unreadable title never takes the others away. Never rejects.
+     */
+    async getContentByXtreamIds(
+        xtreamIds: readonly number[],
+        playlistId: string,
+        contentType: 'live' | 'movie' | 'series'
+    ): Promise<(XtreamContent | null)[]> {
+        if (xtreamIds.length === 0) return [];
+        if (typeof this.db?.dbGetContentByXtreamIds === 'function') {
+            try {
+                return await this.db.dbGetContentByXtreamIds(
+                    [...xtreamIds],
+                    playlistId,
+                    contentType
+                );
+            } catch (error) {
+                console.error('Error getting content by xtream IDs:', error);
+            }
+        }
+        return Promise.all(
+            xtreamIds.map((xtreamId) =>
+                this.getContentByXtreamId(xtreamId, playlistId, contentType)
+            )
+        );
+    }
 }
 
-/** Defer legacy conversion code until a favorites operation actually needs it. */
-async function materializePendingXtreamFavorites(
+/**
+ * Defer legacy conversion code until a favorites operation actually needs it:
+ * undefined when nothing is parked, so that a read leaves in the same tick.
+ * Loading that code for nothing held the home page's favorites, and all that
+ * waits for them, until its first draw was over (61 to 80 ms per launch,
+ * 5-LANCEMENT-FAVORIS-SANS-ATTENDRE-LE-CODE-F4).
+ */
+function materializePendingXtreamFavorites(
     ...args: Parameters<
         typeof import('./xtream-pending-favorites').materializePendingXtreamFavorites
     >
-): Promise<void> {
-    const converter = await import('./xtream-pending-favorites');
-    return converter.materializePendingXtreamFavorites(...args);
+): Promise<void> | undefined {
+    if (!mayHoldParkedFavorites(args[1])) {
+        return undefined;
+    }
+    return import('./xtream-pending-favorites').then((converter) =>
+        converter.materializePendingXtreamFavorites(...args)
+    );
+}
+
+/** Whether a restore is parked: for this playlist, or for any without one. */
+function mayHoldParkedFavorites(playlistId?: string): boolean {
+    try {
+        const prefix = sourceProfileStorageKey(
+            getXtreamPendingRestoreStorageKey('')
+        );
+        if (playlistId) {
+            return localStorage.getItem(`${prefix}${playlistId}`) !== null;
+        }
+        for (let index = 0; index < localStorage.length; index++) {
+            if (localStorage.key(index)?.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    } catch {
+        // The converter decides what an unreadable storage means.
+        return true;
+    }
 }

@@ -34,17 +34,34 @@ export class LiveChannelMemory {
         return list.length > 1 ? list[list.length - 2] : null;
     }
 
-    record(account: string, channel: XtreamLiveChannelItem): void {
+    /**
+     * `versions`: every row of that channel. Another one of them picked is
+     * still that channel: « previous » gave M6's old version back, not the
+     * channel before M6 (DEFAUT-CHAINE-PRECEDENTE-MEME-CHAINE, 25 Dec 2026).
+     */
+    record(
+        account: string,
+        channel: XtreamLiveChannelItem,
+        versions: readonly XtreamLiveChannelItem[] = [channel]
+    ): void {
         const list = this.channels(account);
         if (list[list.length - 1]?.xtream_id === channel.xtream_id) return;
+        const own = new Set(versions.map(({ xtream_id }) => xtream_id));
+        own.add(channel.xtream_id);
         const next = new Map(this.lists());
         next.set(
             account,
-            [
-                ...list.filter((kept) => kept.xtream_id !== channel.xtream_id),
-                channel,
-            ].slice(-LIVE_CHANNEL_MEMORY_SIZE)
+            [...list.filter((kept) => !own.has(kept.xtream_id)), channel].slice(
+                -LIVE_CHANNEL_MEMORY_SIZE
+            )
         );
+        this.lists.set(next);
+    }
+
+    /** The latest channel was only walked past: as if never tuned. */
+    forgetLatest(account: string): void {
+        const next = new Map(this.lists());
+        next.set(account, this.channels(account).slice(0, -1));
         this.lists.set(next);
     }
 }
@@ -63,6 +80,8 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
     private readonly memory = inject(LiveChannelMemory);
     private readonly store = inject(XtreamStore);
     private tune: ((channel: XtreamLiveChannelItem) => void) | null = null;
+    /** The channel playing as he began to press ({@link zapping}). */
+    private watched: number | undefined;
     private readonly account = computed(
         () => this.store.currentPlaylist()?.id ?? null
     );
@@ -82,15 +101,36 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
             : null;
     });
 
+    readonly previousId = computed(() => this.previous()?.xtream_id ?? null);
+
     /** Direct's way to tune a channel. */
     tuneWith(tune: (channel: XtreamLiveChannelItem) => void): void {
         this.tune = tune;
     }
 
-    /** A channel Direct has just started. */
+    /**
+     * A channel Direct has just started. Its versions are one channel while
+     * they share one line; with that setting off, each is its own.
+     */
     record(channel: XtreamLiveChannelItem): void {
         const account = this.account();
-        if (account && channel.xtream_id) this.memory.record(account, channel);
+        if (!account || !channel.xtream_id) return;
+        const versions = this.store.liveLines().rowsOf(channel);
+        this.memory.record(account, channel, versions);
+    }
+
+    /**
+     * « Suivant » or « précédent », before it tunes. Pressed in a row
+     * (`quick`), it leaves a channel nobody watched: ⌫ still goes back to the
+     * one he was on at the first press.
+     */
+    zapping(quick: boolean): void {
+        const account = this.account();
+        if (!account) return;
+        const list = this.memory.channels(account);
+        const latest = list[list.length - 1]?.xtream_id;
+        if (!quick) this.watched = latest;
+        else if (latest !== this.watched) this.memory.forgetLatest(account);
     }
 
     readonly goBack = (): void => {

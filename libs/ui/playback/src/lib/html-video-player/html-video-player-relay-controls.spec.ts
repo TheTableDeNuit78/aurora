@@ -23,6 +23,10 @@ type RelayReached = Pick<
         HtmlVideoAudioRelay['filmAudio'],
         'menu' | 'select' | 'list' | 'subtitleLines'
     >;
+    readonly filmSubtitles: Pick<
+        HtmlVideoAudioRelay['filmSubtitles'],
+        'setDialogueOnly'
+    >;
 };
 
 /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: the film subtitles the PC named, before any relay. */
@@ -68,19 +72,29 @@ function fakeRelay(
             list: jest.fn<void, []>(),
             subtitleLines: jest.fn<PlayerTrack[], []>(() => LINES),
         },
+        filmSubtitles: { setDialogueOnly: jest.fn<void, [boolean]>() },
     } satisfies RelayReached;
     return fake;
 }
 
 /** The controls over one relay; `made` false: none exists yet. */
-function controlsOver(fake: ReturnType<typeof fakeRelay>, made = true) {
+function controlsOver(
+    fake: ReturnType<typeof fakeRelay>,
+    made = true,
+    phone?: Parameters<typeof htmlVideoRelayControls>[3]
+) {
     const relay = fake as unknown as HtmlVideoAudioRelay;
     const make = jest.fn<HtmlVideoAudioRelay, []>(() => relay);
     const existing = jest.fn<HtmlVideoAudioRelay | null, []>(() =>
         made ? relay : null
     );
     const announceJump = jest.fn<void, []>();
-    const controls = htmlVideoRelayControls(make, existing, announceJump);
+    const controls = htmlVideoRelayControls(
+        make,
+        existing,
+        announceJump,
+        phone
+    );
     return { controls, make, existing, announceJump };
 }
 
@@ -106,8 +120,10 @@ describe('htmlVideoRelayControls — the relay as the shared controls reach it',
         );
 
         timeline?.seek?.(1200);
-        expect(fake.seek).toHaveBeenCalledWith(1200);
+        expect(fake.seek).toHaveBeenCalledWith(1200, undefined, undefined);
         expect(announceJump).toHaveBeenCalledTimes(1);
+        timeline?.seek?.(1200, true);
+        expect(fake.seek).toHaveBeenLastCalledWith(1200, undefined, true);
 
         timeline?.toggleRestartPlay?.();
         expect(fake.stream.toggleRestartPlay).toHaveBeenCalledTimes(1);
@@ -120,7 +136,7 @@ describe('htmlVideoRelayControls — the relay as the shared controls reach it',
         });
         const { controls, announceJump } = controlsOver(fake);
         controls.timeline?.()?.seek?.(1200);
-        expect(fake.seek).toHaveBeenCalledWith(1200);
+        expect(fake.seek).toHaveBeenCalledWith(1200, undefined, undefined);
         expect(announceJump).not.toHaveBeenCalled();
     });
 
@@ -132,6 +148,8 @@ describe('htmlVideoRelayControls — the relay as the shared controls reach it',
         expect(subtitles?.isShowing?.()).toBe(true);
         subtitles?.setDelay?.(2.5);
         expect(fake.setFilmSubtitleDelay).toHaveBeenCalledWith(2.5);
+        subtitles?.setDialogueOnly?.(true);
+        expect(fake.filmSubtitles.setDialogueOnly).toHaveBeenCalledWith(true);
         expect(make).not.toHaveBeenCalled();
     });
 
@@ -146,6 +164,9 @@ describe('htmlVideoRelayControls — the relay as the shared controls reach it',
         expect(controls.filmSubtitles?.state()).toBeNull();
         expect(controls.filmSubtitles?.isShowing?.()).toBe(false);
         expect(() => controls.filmSubtitles?.setDelay?.(1)).not.toThrow();
+        expect(() =>
+            controls.filmSubtitles?.setDialogueOnly?.(true)
+        ).not.toThrow();
         expect(fake.setFilmSubtitleDelay).not.toHaveBeenCalled();
         expect(controls.filmAudio?.tracks()).toEqual([]);
         expect(fake.filmAudio.menu).not.toHaveBeenCalled();
@@ -171,6 +192,26 @@ describe('htmlVideoRelayControls — the relay as the shared controls reach it',
         controls.filmAudio?.list();
         expect(fake.filmAudio.list).toHaveBeenCalledTimes(1);
         expect(make).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives the sounds the phone app said of its film before the PC’s, the choice with them', () => {
+        let said: PlayerTrack[] = [
+            { id: 0, label: 'Anglais', selected: false },
+            { id: 1, label: 'Français', selected: true },
+        ];
+        const phone = { menu: () => said, select: jest.fn() };
+        const fake = fakeRelay();
+        const { controls, make } = controlsOver(fake, true, phone);
+        expect(controls.filmAudio?.tracks()).toBe(said);
+        controls.filmAudio?.select(0);
+        expect(phone.select).toHaveBeenCalledWith(0);
+        expect(make).not.toHaveBeenCalled();
+
+        said = [];
+        expect(controls.filmAudio?.tracks()).toEqual(SOUNDS);
+        controls.filmAudio?.select(1);
+        expect(fake.filmAudio.select).toHaveBeenCalledWith(1);
+        expect(phone.select).toHaveBeenCalledTimes(1);
     });
 
     it('3R-TEL-SOUS-TITRES-EMBLEE-F5: gives ⚙ the film subtitle lines, none before any relay', () => {

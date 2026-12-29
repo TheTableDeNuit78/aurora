@@ -1,6 +1,7 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { FullscreenPanelOpener } from '../fullscreen-channel-panel/fullscreen-panel-opener';
 import {
     PLAYER_CHANNEL_RECALL,
     type PlayerChannelRecallHost,
@@ -57,28 +58,33 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
     let fake: ReturnType<typeof createFakeController>;
     let surface: HTMLElement;
     const previousName = signal<string | null>('TF1 HD');
+    const previousId = signal<number | null>(101);
     const goBack = jest.fn();
-    const host: PlayerChannelRecallHost = { previousName, goBack };
+    const host: PlayerChannelRecallHost = { previousName, previousId, goBack };
 
     const query = (testId: string): HTMLElement | null =>
         fixture.nativeElement.querySelector(`[data-test-id="${testId}"]`);
     const recallButton = () => query('player-controls-previous-channel');
+    const listButton = () => query('player-controls-open-list');
     const corner = (): HTMLElement | null =>
         fixture.nativeElement.querySelector('.player-controls__corner');
 
     async function render(options: { provided?: boolean } = {}): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
-            providers:
-                options.provided === false
+            providers: [
+                FullscreenPanelOpener,
+                ...(options.provided === false
                     ? []
-                    : [{ provide: PLAYER_CHANNEL_RECALL, useValue: host }],
+                    : [{ provide: PLAYER_CHANNEL_RECALL, useValue: host }]),
+            ],
         }).compileComponents();
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('fr', {
             EMBEDDED_MPV: {
                 PLAYER: {
                     PREVIOUS_CHANNEL: 'Chaîne précédente : {{name}} (⌫)',
+                    CHANNEL_LIST: 'Liste des chaînes',
                 },
             },
         });
@@ -119,6 +125,9 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
             corner()?.classList.contains('player-controls__corner--wide')
         ).toBe(false);
 
+        // What Direct reads as the button goes down (`askListAhead`).
+        expect(button?.dataset['liveChannel']).toBe('101');
+
         button?.click();
         expect(goBack).toHaveBeenCalledTimes(1);
 
@@ -135,6 +144,38 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
         fixture.detectChanges();
 
         expect(recallButton()).toBeNull();
+        expect(corner()).toBeNull();
+    });
+
+    // 4.57: on a phone, `FullscreenChannelPanelComponent` offers its list.
+    it('opens the side list that offers itself, first in the corner and counted', async () => {
+        await render();
+        expect(listButton()).toBeNull();
+
+        const { offer } = TestBed.inject(FullscreenPanelOpener);
+        const open = jest.fn();
+        offer.set({ labelKey: 'EMBEDDED_MPV.PLAYER.CHANNEL_LIST', open });
+        fixture.detectChanges();
+        expect(corner()?.children).toHaveLength(2);
+        expect(corner()?.firstElementChild).toBe(listButton());
+        expect(listButton()?.getAttribute('aria-label')).toBe(
+            'Liste des chaînes'
+        );
+        // Counted: the title stops before both.
+        expect(
+            corner()?.classList.contains('player-controls__corner--wide')
+        ).toBe(true);
+
+        listButton()?.click();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(goBack).not.toHaveBeenCalled();
+
+        // An episode: alone in the corner, and gone with its offer.
+        fake.state.set({ ...fake.state(), isLive: false });
+        fixture.detectChanges();
+        expect(corner()?.children).toHaveLength(1);
+        offer.set(null);
+        fixture.detectChanges();
         expect(corner()).toBeNull();
     });
 

@@ -1,6 +1,6 @@
+import { PHONE_LINES_CLASS } from '../phone-player/phone-video-lines';
 import type { PlayerSubtitleStyle } from '../player-controls/player-controls.model';
 import {
-    isDefaultSubtitleStyle,
     normalizeSubtitleStyle,
     persistSubtitleStyle,
     readStoredSubtitleStyle,
@@ -13,6 +13,8 @@ let nextStyleScopeId = 0;
  * rendering through a scoped `::cue` rule. Native `TextTrack` cues — embedded
  * tracks, hls.js-managed tracks, and user-loaded external files — all render
  * through the browser's cue display, so one rule covers every source kind.
+ * Those of a film Android plays (4.19) are written beside the element, and
+ * take the same style.
  *
  * The style is read from and persisted to the localStorage preference, so it
  * survives sessions.
@@ -56,12 +58,6 @@ export class WebVideoSubtitleStyle {
             return;
         }
 
-        if (isDefaultSubtitleStyle(this.style)) {
-            this.styleElement?.remove();
-            this.styleElement = null;
-            return;
-        }
-
         const declarations: string[] = [];
         if (this.style.sizePercent !== 100) {
             // Percentage resolves against the browser's video-size-derived
@@ -71,6 +67,12 @@ export class WebVideoSubtitleStyle {
         if (this.style.color) {
             declarations.push(`color: ${this.style.color}`);
         }
+        // Nothing to draw otherwise (`dialogueOnly` changes the text alone).
+        if (declarations.length === 0) {
+            this.styleElement?.remove();
+            this.styleElement = null;
+            return;
+        }
 
         const doc = video.ownerDocument;
         if (!this.styleElement || !this.styleElement.isConnected) {
@@ -78,6 +80,9 @@ export class WebVideoSubtitleStyle {
             this.styleElement = doc.createElement('style');
             doc.head.appendChild(this.styleElement);
         }
-        this.styleElement.textContent = `.${this.scopeClass}::cue { ${declarations.join('; ')}; }`;
+        const style = `{ ${declarations.join('; ')}; }`;
+        this.styleElement.textContent =
+            `.${this.scopeClass}::cue ${style}\n` +
+            `.${this.scopeClass} ~ .${PHONE_LINES_CLASS} p ${style}`;
     }
 }

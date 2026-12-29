@@ -8,7 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormArray, FormBuilder, FormControl, FormGroup } from '@angular/forms';
+import { FormArray, FormBuilder } from '@angular/forms';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     announceContentLanguageChange,
@@ -19,11 +19,12 @@ import {
 import {
     type BarScreenKey,
     CoverSize,
+    type DashboardRailKey,
     DEFAULT_APP_LANGUAGE,
     EpgViewMode,
     normalizeBarOrder,
+    normalizeDashboardRailOrder,
     normalizeXtreamUpdatePeriod,
-    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
 import { FrenchOnlySwitchService } from './french-only-switch';
 import {
@@ -35,6 +36,7 @@ import { SettingsStore } from '../services/settings-store.service';
 import { AppDateLocaleService } from '../app-date-locales';
 import {
     diffSettingsValues,
+    sameOrder,
     SETTINGS_RESTART_CONTROLS,
 } from './settings-change-tracking';
 import { SettingsLaunchValuesService } from './settings-launch-values.service';
@@ -44,22 +46,9 @@ import {
     createSettingsForm,
     createSettingsFromFormValue,
     SettingsForm,
+    withXtreamUpdatePeriod,
 } from './settings-form.utils';
-
-/**
- * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
- * `createSettingsForm`'s controls: staged, discarded, counted and saved like
- * them (`save`). Outside that form's type, which the page and its sections
- * share: read by its name.
- */
-function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
-    (form as FormGroup).addControl(
-        'xtreamUpdatePeriod',
-        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
-        { emitEvent: false }
-    );
-    return form;
-}
+import { createSettingsPhoneDraft } from './settings-phone-draft';
 
 type SettingsFormPatch = Parameters<SettingsForm['patchValue']>[0];
 
@@ -131,6 +120,9 @@ export class SettingsFormFacade {
      * browser PWA)
      */
     readonly epgUrl = this.form.get('epgUrl') as FormArray;
+
+    /** The changes Android may close the phone's app on (4.61). */
+    readonly phoneDraft = createSettingsPhoneDraft(this.form);
 
     /**
      * Dotted paths of the staged values that differ from the saved ones.
@@ -214,6 +206,9 @@ export class SettingsFormFacade {
                 currentSettings.ageRatingCountry
             ),
             barOrder: normalizeBarOrder(currentSettings.barOrder),
+            dashboardRailOrder: normalizeDashboardRailOrder(
+                currentSettings.dashboardRailOrder
+            ),
         });
         this.syncDashboardControlsEnabledState(
             currentSettings.showDashboard ?? true
@@ -261,14 +256,21 @@ export class SettingsFormFacade {
      */
     selectBarOrder(order: readonly BarScreenKey[]): void {
         const barOrder = normalizeBarOrder(order);
-        if (
-            JSON.stringify(barOrder) ===
-            JSON.stringify(normalizeBarOrder(this.form.value.barOrder))
-        ) {
+        if (!sameOrder(barOrder, normalizeBarOrder(this.form.value.barOrder)))
+            this.patchAndMarkDirty({ barOrder }, 'barOrder');
+    }
+
+    /** The order of Home's rails (idea 195), staged the same way. */
+    selectDashboardRailOrder(order: readonly DashboardRailKey[]): void {
+        const dashboardRailOrder = normalizeDashboardRailOrder(order);
+        const staged = normalizeDashboardRailOrder(
+            this.form.value.dashboardRailOrder
+        );
+        if (sameOrder(dashboardRailOrder, staged)) {
             return;
         }
 
-        this.patchAndMarkDirty({ barOrder }, 'barOrder');
+        this.patchAndMarkDirty({ dashboardRailOrder }, 'dashboardRailOrder');
     }
 
     selectEpgViewMode(epgViewMode: EpgViewMode): void {
@@ -496,7 +498,9 @@ export class SettingsFormFacade {
 
     private refreshChangedPaths(): void {
         const staged = this.form.getRawValue();
-        this.changedPaths.set(diffSettingsValues(staged, this.savedSnapshot));
+        const changed = diffSettingsValues(staged, this.savedSnapshot);
+        this.changedPaths.set(changed);
+        this.phoneDraft.keep(changed);
         this.defaultChangedPaths.set(
             diffSettingsValues(staged, this.defaultsSnapshot)
         );

@@ -1749,6 +1749,11 @@ export class StalkerLiveStreamLayoutComponent
         return this.navigation.zap(direction === 'next' ? 'down' : 'up');
     }
 
+    /** `zapChannel('next')` has a channel to play (idea 2). */
+    canZap(): boolean {
+        return !!this.navigation.beside('down');
+    }
+
     private navigationRows(
         term?: Signal<string>
     ): readonly StalkerItvChannel[] {

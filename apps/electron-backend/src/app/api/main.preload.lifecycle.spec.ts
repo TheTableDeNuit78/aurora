@@ -1,6 +1,9 @@
 import { EventEmitter } from 'node:events';
 import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
-import { FIREBASE_BACKUP_CHANGE_PASSWORD } from '@iptvnator/shared/interfaces/ipc-commands';
+import {
+    FIREBASE_BACKUP_CHANGE_PASSWORD,
+    FIREBASE_BACKUP_FORGOT_PASSWORD,
+} from '@iptvnator/shared/interfaces/ipc-commands';
 
 const subscriptions: Array<{
     name: string;
@@ -209,6 +212,11 @@ describe.each([false, true])(
             expect(ipc.invoke).toHaveBeenCalledWith(
                 FIREBASE_BACKUP_CHANGE_PASSWORD,
                 input
+            );
+            // « Mot de passe oublié ? » beside it (Hugo #3210).
+            await api.firebaseBackupForgotPassword?.();
+            expect(ipc.invoke).toHaveBeenLastCalledWith(
+                FIREBASE_BACKUP_FORGOT_PASSWORD
             );
         });
 

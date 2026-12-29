@@ -351,7 +351,21 @@ describe('M3uEpgGuideSourceService', () => {
         expect(service.scopes()[0].label).toBe('CHANNELS.ALL_CHANNELS!');
     });
 
-    it('forwards programme search to the bridge', async () => {
+    it('forwards programme search to the bridge, once the typing pauses', async () => {
+        let pause!: () => void;
+        const typed = new Promise<void>((resolve) => (pause = resolve));
+        const found = service.searchPrograms(
+            'typing',
+            undefined,
+            undefined,
+            typed
+        );
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(searchPrograms).not.toHaveBeenCalled();
+        pause();
+        await found;
+        expect(searchPrograms).toHaveBeenCalledWith('typing', 20);
+
         searchPrograms.mockResolvedValue([program('a.tv'), program('x')]);
         const hits = await service.searchPrograms('news');
         expect(hits.map((hit) => hit.channelId)).toEqual(['0:a', null]);

@@ -77,14 +77,19 @@ describe('slow connection relaunch (R6, E3)', () => {
         // second 23: 2 × 1 + 8 × 0.3 MiB = 0.44 MiB/s, below 0.5.
         expect(readable.destroyed).toBe(true);
         await expect(failure).resolves.toEqual([
-            expect.objectContaining({ code: 'ETIMEDOUT', slowRelaunch: true }),
+            expect.objectContaining({
+                code: 'ETIMEDOUT',
+                receiving: true,
+                slowRelaunch: true,
+            }),
         ]);
         expect(state.relaunches).toBe(1);
         expect(state.pendingTriggerRate).toBeCloseTo(0.44 * MiB, -3);
         expect(jest.getTimerCount()).toBe(0);
     });
 
-    it('relaunches a connection that stops dead after a good start, long before the 30 s watchdog', () => {
+    it('relaunches a connection that stops dead after a good start, long before the 30 s watchdog', async () => {
+        const failure = once(readable, 'error');
         watch();
         samples(15, MiB);
         samples(5, 0);
@@ -93,6 +98,10 @@ describe('slow connection relaunch (R6, E3)', () => {
         sample(0);
         expect(readable.destroyed).toBe(true);
         expect(state.relaunches).toBe(1);
+        // Whoever took the account's place may have stopped it.
+        await expect(failure).resolves.toEqual([
+            expect.objectContaining({ receiving: false }),
+        ]);
     });
 
     it('never relaunches before 20 s', () => {

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import {
     addXtreamPortal,
     clickCategoryByNameExact,
@@ -20,6 +20,8 @@ import {
     type XtreamCategory,
     type XtreamLiveStream,
 } from './portal-mock-fixtures';
+import { navigateWithinWorkspace } from './workspace-route.e2e-support';
+import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
 // H26 5-10 b (window 5, 27 Nov 2026): the speed lock of Direct's side list.
@@ -30,7 +32,7 @@ import {
 // (here, 27 Nov 2026 at 07:01: 103-118 ms, 2 to 5 frames, on the fake server;
 // the debounce starts before the rows show). Now it shows what the cache
 // holds in its first render: 0 ms, the same frame
-// (`portal-channels-list.component.ts`, `showCachedProgramsBeforeFirstRender`;
+// (`portal-channels-list.component.ts`, `showProgramsOnThisPc`;
 // its jest lock: « a list born while a channel plays shows the programmes
 // already cached in its first render »).
 //
@@ -38,7 +40,7 @@ import {
 // starts a real playback, or meets « Compte plein » (27 Nov 2026 at 06:35).
 // Six launches, alternating with and without animations (Hugo, 27 Nov 2026
 // at 00:32: the ceiling holds on the time without animations and on the gap
-// between both). In the page, frame by frame:
+// between both). In the page, frame by frame, each read as painted:
 //   - « attente »: the list's first visible row → its first visible
 //     programme, in ms, and in frames (« images »: 0 = the same render);
 //   - « attenteTuile » (H26 5-11, the same day): the category clicked, the
@@ -69,7 +71,9 @@ import {
 // before the probe: the fixture's category until its tile shows its
 // programme (the guide queue's cache holds it — the path every passage
 // measured: « attenteTuile » 0 ms), then a category without it
-// (`categoryWithout`), so the witness's click lays its tile out anew.
+// (`categoryWithout`), so the witness's click lays its tile out anew, on a
+// page opened again (`reopenDirectOn`): the first one had shown the
+// programme and kept it, so the lock could not fall (17 to 28 Dec 2026).
 //   AURORA_LISTE_VITESSE_MESURE_SEULE=1  measure and write, judge nothing
 //   AURORA_MODE_JEU_CJS=<mode-jeu.cjs>   redo a launch taken while Hugo plays
 //   AURORA_E2E_SORTIE=<path>             also write <path>-liste-vitesse.json
@@ -210,10 +214,26 @@ function armProbe(args: { kind: 'witness' | 'list'; title: string }): void {
             )
         ).find((list) => !before.has(list)) ?? null;
     if (args.kind === 'witness') probe.alreadyShown = tileShowsProgramme();
+    // Each frame is read as painted. The shell draws the new page at once
+    // (workspace-shell.component.ts) and Angular reads the grid in a tick that
+    // may be a callback of the same frame, after this one: read there, the
+    // tile had no programme yet, one frame of delay nobody ever saw (28 Dec
+    // 2026, six launches out of six). So the page is read from a
+    // ResizeObserver, called after them all, right before the paint (as
+    // aurora-sheet-head-glide.e2e.ts); the time stays the frame's own.
     let frame = 0;
+    let at = 0;
+    const beat = document.createElement('div');
+    beat.style.cssText =
+        'position:fixed;top:0;left:0;width:1px;height:1px;visibility:hidden;pointer-events:none';
     const tick = (): void => {
         frame++;
-        const at = performance.now() - (probe.clickAt ?? 0);
+        at = performance.now() - (probe.clickAt ?? 0);
+        beat.style.width = `${1 + (frame % 2)}px`;
+    };
+    const painted = new ResizeObserver(() => {
+        // Its first call, made on `observe`, may come before the click.
+        if (frame === 0) return;
         const dialog = document.querySelector(
             'app-account-full-sheet, mat-dialog-container'
         );
@@ -257,10 +277,14 @@ function armProbe(args: { kind: 'witness' | 'list'; title: string }): void {
                 : probe.programme !== null;
         if (finished || at > 15_000) {
             probe.done = true;
+            painted.disconnect();
+            beat.remove();
             return;
         }
         requestAnimationFrame(tick);
-    };
+    });
+    document.body.append(beat);
+    painted.observe(beat);
     const target =
         args.kind === 'witness'
             ? 'app-workspace-context-panel .category-item'
@@ -325,6 +349,35 @@ async function categoryWithout(
         throw new Error(`no live category without « ${channel} »`);
     }
     return other.category_name;
+}
+
+/**
+ * Direct left for Movies, then opened again on `categoryName`. The page keeps
+ * each programme its tiles have shown, from one category to the next
+ * (`shown`, live-tile-epg.ts): on the page that primed the guide queue, the
+ * tile had its programme at once even with the 300 ms wait back. A new page
+ * has only the queue's cache. By an address naming the category: the bar's
+ * tab opens « all channels », which holds the tile.
+ */
+async function reopenDirectOn(page: Page, categoryName: string): Promise<void> {
+    const playlistId = xtreamPlaylistIdFromUrl(page.url()) ?? '';
+    // The app selects by its own id; the column shows the provider's.
+    const categoryId = await page.evaluate(
+        async ({ id, name }) => {
+            const rows = (await window.electron.dbGetCategories(
+                id,
+                'live'
+            )) as { id: number; name: string }[];
+            return rows.find((row) => row.name === name)?.id ?? null;
+        },
+        { id: playlistId, name: categoryName }
+    );
+    expect(categoryId, `no « ${categoryName} » in the database`).not.toBeNull();
+    await openWorkspaceSection(page, 'Movies');
+    await navigateWithinWorkspace(
+        page,
+        `/workspace/xtreams/${playlistId}/live/${categoryId}`
+    );
 }
 
 function median(values: number[]): number | null {
@@ -405,9 +458,15 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
                     await expect(fixtureTile).toHaveCount(0, {
                         timeout: 30_000,
                     });
+                    await reopenDirectOn(page, otherCategory);
                     await expect(tiles.first()).toBeVisible({
                         timeout: 30_000,
                     });
+                    await expect(fixtureTile).toHaveCount(0);
+                    // A list laid out under 300 ms after the last one told
+                    // waits on purpose (grid-visible-items.ts, `readFresh`).
+                    // eslint-disable-next-line playwright/no-wait-for-timeout -- the app's own 300 ms: nothing on the page tells when they are over
+                    await page.waitForTimeout(500);
 
                     // The witness: the category, until the channel's tile shows
                     // its programme (and the guide queue's cache holds it).
@@ -528,6 +587,11 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
                     p.images === null ? Infinity : p.images
                 )
             ),
+            imagesTuileMax: Math.max(
+                ...passages.map((p) =>
+                    p.imagesTuile === null ? Infinity : p.imagesTuile
+                )
+            ),
         };
         const measureOnly =
             process.env['AURORA_LISTE_VITESSE_MESURE_SEULE'] === '1';
@@ -587,14 +651,24 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
         expect(ceilings, `${ceilingsPath} is missing`).not.toBeNull();
         if (!ceilings) return;
         // Soft: every lock gives its verdict, even after one fell.
-        // The cause, whatever the load: the programme comes with the rows.
+        // The cause, whatever the load: the programme comes with the rows,
+        // and with the tile.
         expect
             .soft(result.imagesMax, 'frames from the rows to their programme')
             .toBeLessThanOrEqual(ceilings.cause.imagesMax);
+        // Launch by launch: a fall names its own.
+        const lateTiles = passages.flatMap((p, i) =>
+            p.imagesTuile !== null && p.imagesTuile <= ceilings.cause.imagesMax
+                ? []
+                : [`launch ${i + 1} (${p.mode}): ${p.imagesTuile}`]
+        );
+        expect
+            .soft(lateTiles, 'frames from the tile to its programme')
+            .toEqual([]);
         if (verdict === 'Hugo joue') {
             test.info().annotations.push({
                 type: 'Hugo joue',
-                description: `${playedThrough} passage(s) pris pendant sa partie après 2 refaits : plafonds en ms non jugés`,
+                description: `${playedThrough} passage(s) pris pendant sa partie, ou sans que personne puisse le dire, après 2 refaits : plafonds en ms non jugés`,
             });
             return;
         }

@@ -73,9 +73,15 @@
 }
 
 // ============================================================================
-// Hero collapse (browse ↔ watch morph, ~300ms, no height measuring)
+// Hero collapse (browse ↔ watch: its room goes at once, the head fades out)
 // ============================================================================
 
+// 5-LECTEUR-IMAGE-REMONTE-139MS-F6: the hero's height was animated for 300ms,
+// so the whole page was laid out again on each frame while the video loaded,
+// and its first picture waited for them (86 to 120 ms under a season of 300
+// episodes, GitHub run 52220936109). No animated property lays the page out
+// any more: the room goes in one frame and the player stands in its place;
+// the head keeps its own height and fades out where it was, under the player.
 .shell__hero {
     // The old Aurora's sheet: the 420px band fades out inside the hero itself
     // (its mask and veil), so nothing runs on under the sections below.
@@ -83,22 +89,33 @@
     grid-template-rows: 1fr;
     // The bar mark below is placed from the hero's top.
     position: relative;
-    transition:
-        grid-template-rows 300ms ease,
-        opacity 250ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
+    transition: opacity 250ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 
     &--collapsed {
-        grid-template-rows: 0fr;
+        height: 0;
+        grid-template-rows: max-content;
         opacity: 0;
         visibility: hidden;
         pointer-events: none;
-        // Keep the hero visible while it collapses, hide it afterwards so it
+        // Keep the hero visible while it fades, hide it afterwards so it
         // cannot receive focus in watch state.
         transition:
-            grid-template-rows 300ms ease,
             opacity 250ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms,
             visibility 0s linear 300ms;
     }
+}
+
+// Faded out, the head no longer counts in the height the page scrolls.
+.shell__hero--collapsed .shell__hero-inner {
+    animation: shell-head-gone 0s linear 300ms forwards;
+}
+
+// 5-FICHE-REPRENDRE-UNE-SERIE-283MS-ANIMATIONS-F6: in a frame of their own
+// (`translate(0)`, no layer), the rows of a long season move as one box when
+// the hero's room goes or comes back.
+.shell__episodes,
+.shell__extras {
+    transform: translate(0);
 }
 
 // 3R-FICHE-DEFILE: one pixel at the top of the hero's clear zone, where the
@@ -218,6 +235,12 @@
     margin-top: 28px;
 }
 
+@keyframes shell-head-gone {
+    to {
+        height: 0;
+    }
+}
+
 @keyframes shell-fade-in {
     from {
         opacity: 0;
@@ -283,6 +306,11 @@
     .shell__hero,
     .shell__hero--collapsed {
         transition: none;
+    }
+
+    .shell__hero--collapsed .shell__hero-inner {
+        animation: none;
+        height: 0;
     }
 
     .shell__player--active,

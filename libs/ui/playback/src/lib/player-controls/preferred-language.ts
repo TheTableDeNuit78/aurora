@@ -135,10 +135,24 @@ export function findPreferredSubtitleTrack(
 }
 
 /**
+ * Idea 16: the full subtitles in that language, whatever the sound says —
+ * they are asked because it is not heard.
+ */
+export function findFullSubtitleTrack(
+    tracks: readonly PlayerTrack[],
+    language: string
+): PlayerTrack | undefined {
+    const code = baseLanguage(language);
+    return code
+        ? tracksIn(tracks, code).find((track) => !isForcedTrack(track))
+        : undefined;
+}
+
+/**
  * A forced track: its engine says so (3R-ST-FORCEE-HLS: an HLS or DASH flag,
  * the name maybe a bare « Français »), or its name does.
  */
-function isForcedTrack(track: PlayerTrack): boolean {
+export function isForcedTrack(track: PlayerTrack): boolean {
     return track.forced === true || saysForced(track.label);
 }
 

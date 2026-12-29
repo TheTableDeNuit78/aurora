@@ -24,6 +24,7 @@ import {
     type DownloadItem,
     DownloadQueueOrderService,
     DownloadsService,
+    injectByteSizeText,
     injectTranslationTick,
 } from '@iptvnator/services';
 import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
@@ -35,8 +36,13 @@ import {
     createPortalCollectionContext,
     injectListSearchTerm,
     queryParamSignal,
+    withPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
-import type { XtreamCategory } from '@iptvnator/shared/interfaces';
+import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+import {
+    playsOnItsSheet,
+    type XtreamCategory,
+} from '@iptvnator/shared/interfaces';
 import { map, take } from 'rxjs';
 import type {
     DownloadActionResult,
@@ -44,7 +50,9 @@ import type {
 } from './download-actions';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
 import { splitDownloadFolder } from './download-folder-path';
+import { injectFreeBytes, LOW_SPACE_BYTES } from './download-free-space';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
+import { DownloadRelocationActionsService } from './download-relocation-actions.service';
 import { reloadListsOnTabOrFocus } from './downloads-list-refresh';
 import { type DownloadsTab, DownloadsTabs } from './downloads-tabs';
 import {
@@ -53,6 +61,8 @@ import {
     normalizeDownloadFilter,
 } from './download-manager.viewmodel';
 import { DownloadDiskTabComponent } from './library/download-disk-tab.component';
+import { PcLibraryTabComponent } from './pc-library/pc-library-tab.component';
+import { DownloadRelocationBarComponent } from './library/download-relocation-bar.component';
 import {
     type LibraryRescanState,
     runLibraryRescan,
@@ -80,10 +90,13 @@ const FILTER_KEYS = {
     providers: [
         DownloadLibraryNavigationService,
         DownloadManagerActionsService,
+        DownloadRelocationActionsService,
+        provideWorkspaceSheetPrefetch(),
     ],
     imports: [
         DownloadDiskTabComponent,
         DownloadQueueComponent,
+        DownloadRelocationBarComponent,
         DownloadThroughputPanelComponent,
         DownloadSpeedTestComponent,
         EmptyStateComponent,
@@ -91,6 +104,7 @@ const FILTER_KEYS = {
         MatDialogModule,
         MatIcon,
         MatTooltip,
+        PcLibraryTabComponent,
         TranslatePipe,
     ],
 })
@@ -100,8 +114,10 @@ export class DownloadsComponent {
     private readonly store = inject(Store);
     private readonly collectionCtx = inject(PortalCollectionContextService);
     private readonly dialog = inject(MatDialog);
-    private readonly navigation = inject(DownloadLibraryNavigationService);
+    protected readonly navigation = inject(DownloadLibraryNavigationService);
     private readonly actions = inject(DownloadManagerActionsService);
+    /** « Déplacer vers… » and « Retrouver… » (idea 145). */
+    readonly relocation = inject(DownloadRelocationActionsService);
     private readonly translate = inject(TranslateService);
     private readonly shellActions = inject(PORTAL_SHELL_ACTIONS);
     private readonly destroyRef = inject(DestroyRef);
@@ -118,6 +134,15 @@ export class DownloadsComponent {
         splitDownloadFolder(this.downloadFolder())
     );
     readonly isAvailable = this.downloadsService.isAvailable;
+    private readonly sizeText = injectByteSizeText();
+    private readonly freeBytes = injectFreeBytes();
+    /** Idea 132: « 349,6 Go » free beside the folder; null when unknown. */
+    readonly freeSpace = computed(() => {
+        const bytes = this.freeBytes();
+        return bytes === null
+            ? null
+            : { size: this.sizeText(bytes), low: bytes < LOW_SPACE_BYTES };
+    });
     /** The live rate, its curve, the record and the session total. */
     readonly throughput = this.downloadsService.throughput.snapshot;
     /** Each running card's rate and time left, refreshed every second. */
@@ -151,16 +176,15 @@ export class DownloadsComponent {
     readonly routeFilter = queryParamSignal(this.route, 'filter', (value) =>
         normalizeDownloadFilter(value)
     );
-    /** « En cours » and « Sur le disque » (C205 b): `downloads-tabs.ts`. */
-    private readonly tabs = new DownloadsTabs(
+    /** Its tabs (C205 b): `downloads-tabs.ts`. */
+    protected readonly tabs = new DownloadsTabs(
         this.route,
         this.router,
         () => this.model().tabCounts,
-        () => this.libraryLoaded()
+        () => this.libraryLoaded(),
+        () => this.isAvailable()
     );
     readonly tab = this.tabs.tab;
-    readonly diskTab = this.tabs.diskTab;
-    readonly activeTabCount = this.tabs.activeCount;
     readonly hasScopedActive = this.tabs.hasActive;
     /** The disk tab waits for the downloads and the sources. */
     readonly libraryLoaded = computed(
@@ -194,7 +218,7 @@ export class DownloadsComponent {
     readonly selectedCategoryId = this.collectionCtx.selectedCategoryId;
     readonly model = computed(() =>
         buildDownloadManagerViewModel({
-            downloads: this.downloadsService.downloads(),
+            downloads: this.actions.staying(this.downloadsService.downloads()),
             playlists: this.playlistItems(),
             scopePlaylistId: this.playlistId() || undefined,
             filter: this.selectedCategoryId(),
@@ -302,6 +326,12 @@ export class DownloadsComponent {
     }
 
     async runAction(action: DownloadItemAction): Promise<DownloadActionResult> {
+        const { item, type } = action;
+        // Idea 130: the app's own player is on the offline sheet.
+        if (type === 'play' && playsOnItsSheet(item)) {
+            this.openOfflineDetail(item, true);
+            return 'ignored';
+        }
         return this.actions.run(action);
     }
 
@@ -312,6 +342,9 @@ export class DownloadsComponent {
     removeLibraryItems(items: readonly DownloadItem[]): void {
         this.actions.removeFromDisk(items);
     }
+
+    readonly retryAll = (items: readonly DownloadItem[]) =>
+        this.actions.retryAll(items);
 
     clearFinished(): void {
         this.actions.clearFinished(this.playlistId() || undefined);
@@ -345,7 +378,13 @@ export class DownloadsComponent {
         ref.componentRef?.setInput('members', liveMembers);
         ref.componentRef?.setInput('pendingIds', this.pendingIds);
         const actionSubscription = ref.componentInstance.itemAction.subscribe(
-            (action) => void this.runAction(action)
+            (action) => {
+                // Idea 130: the sheet that plays it opens under this dialog.
+                if (action.type === 'play' && playsOnItsSheet(action.item)) {
+                    ref.close();
+                }
+                void this.runAction(action);
+            }
         );
         const cleanup = () => actionSubscription.unsubscribe();
         ref.afterClosed()
@@ -354,7 +393,7 @@ export class DownloadsComponent {
         this.destroyRef.onDestroy(cleanup);
     }
 
-    openOfflineDetail(item: DownloadItem): void {
+    openOfflineDetail(item: DownloadItem, plays = false): void {
         if (item.contentType === 'catchup') {
             void this.actions.run({ type: 'play', item });
             return;
@@ -363,9 +402,10 @@ export class DownloadsComponent {
             return;
         }
         // The way back is `returnUrl`, which keeps the tab (`view=`).
+        const state = { returnUrl: this.router.url };
         void this.router.navigate([String(item.id)], {
             relativeTo: this.route,
-            state: { returnUrl: this.router.url },
+            state: plays ? withPlayOnArrival(state) : state,
         });
     }
 

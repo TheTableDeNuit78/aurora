@@ -32,6 +32,7 @@ import {
     newerBase,
     newerRow,
     openOnce,
+    openSetsSchemaUp,
     setAsideFolders,
     tableNames,
     values,
@@ -307,6 +308,89 @@ async function marked() {
 }
 
 /**
+ * 5-LANCEMENT-SCHEMA-REJOUE-F4: a whole base is left alone by the next start;
+ * a trigger gone, another SQLite or app's mark, a step that failed: the setup
+ * runs again. The listening's rows are tidied on every start: titles taken
+ * back, an older row of an account back, the row of an account gone.
+ */
+async function whole() {
+    const path = getDatabasePath();
+    const change = (sql: string) => {
+        const sqlite = new Database(path);
+        sqlite.exec(sql);
+        sqlite.close();
+    };
+    const triggers = () =>
+        values(
+            path,
+            "SELECT name AS x FROM sqlite_schema WHERE type = 'trigger' AND name = 'heard_french_keep'"
+        );
+    const fresh = await openSetsSchemaUp();
+    const second = await openSetsSchemaUp();
+
+    const heard =
+        '{"movie:7":{"f":true,"v":"french","n":"EN - Heat (1995)","t":1}}';
+    change(
+        `INSERT INTO heard_french_taken (playlist_id) VALUES ('back');
+         INSERT INTO app_state (key, value) VALUES
+             ('aurora:heard-french:back', '${heard}'),
+             ('aurora:heard-french:gone', '${heard}');
+         INSERT INTO playlists (id, name, type) VALUES ('back', 'Back', 'xtream')`
+    );
+    const withRows = await openSetsSchemaUp();
+    const rowsTidied = {
+        taken: values(path, 'SELECT playlist_id AS x FROM heard_french_taken'),
+        moved: values(
+            path,
+            "SELECT playlist_id || ':' || xtream_id AS x FROM heard_french"
+        ),
+        shown: values(
+            path,
+            "SELECT key AS x FROM app_state WHERE key LIKE 'aurora:heard-french:%'"
+        ),
+    };
+
+    change('DROP TRIGGER heard_french_keep');
+    const withoutTrigger = await openSetsSchemaUp();
+    const triggerBack = triggers();
+    const afterTrigger = await openSetsSchemaUp();
+
+    change('PRAGMA application_id = 12345');
+    const otherMark = await openSetsSchemaUp();
+
+    // The guide's backfill cannot write its mark: it warns, the app runs on.
+    const backfill = 'migration:epg-program-source-url-backfill:v1';
+    change(
+        `DELETE FROM app_state WHERE key = '${backfill}';
+         CREATE TRIGGER no_mark BEFORE INSERT ON app_state WHEN NEW.key = '${backfill}'
+         BEGIN SELECT RAISE(ABORT, 'refused'); END`
+    );
+    const warn = console.warn;
+    console.warn = () => undefined;
+    const failed = await openSetsSchemaUp();
+    const stillFailing = await openSetsSchemaUp();
+    console.warn = warn;
+    change('DROP TRIGGER no_mark');
+    const mended = await openSetsSchemaUp();
+    const afterMended = await openSetsSchemaUp();
+    return {
+        fresh,
+        second,
+        withRows,
+        rowsTidied,
+        withoutTrigger,
+        triggerBack,
+        afterTrigger,
+        otherMark,
+        failed,
+        stillFailing,
+        mended,
+        afterMended,
+        setAsideFolders: setAsideFolders(path).length,
+    };
+}
+
+/**
  * The schema a fresh base gets — the tables the app creates later in the same
  * base (activity, favorites, history) included — as one fingerprint;
  * `changed`: the same with one column more, which must not match.
@@ -339,6 +423,7 @@ const SCENARIOS: Record<string, () => unknown> = {
     'asked-fresh': askedFresh,
     'asked-quit': askedQuit,
     marked,
+    whole,
     fingerprint: () => fingerprint(false),
     'fingerprint-one-column-more': () => fingerprint(true),
 };

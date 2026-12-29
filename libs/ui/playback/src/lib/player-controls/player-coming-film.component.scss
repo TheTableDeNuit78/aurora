@@ -1,0 +1,28 @@
+// Idea 131: under the shared round (`.player-controls__waiting`), as
+// « Reconnexion… » is under its own. After a second: a jump within what is
+// on the disk shows its picture well before.
+.player-coming-film {
+    position: absolute;
+    top: calc(50% + 40px);
+    left: 50%;
+    z-index: 1;
+    margin: 0;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%);
+    animation: player-coming-film-in 150ms ease-out 1s forwards;
+}
+
+@keyframes player-coming-film-in {
+    to {
+        opacity: 1;
+    }
+}

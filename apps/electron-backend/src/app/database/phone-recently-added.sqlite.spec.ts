@@ -43,6 +43,7 @@ it('reads the newest titles under the rule asked, whatever the PC box, on SQLite
             { id: 15, categoryId: 5, xtreamId: 15, title: 'FR - Synthetic Portal', type: 'movie', added: '1700000015' },
             { id: 16, categoryId: 1, xtreamId: 16, title: 'FR - Synthetic Undated', type: 'movie', added: '' },
             { id: 17, categoryId: 1, xtreamId: 17, title: 'FR - Synthetic Future', type: 'movie', added: '4102444800' },
+            { id: 18, categoryId: 1, xtreamId: 18, title: 'DE - Synthetic Film Four', type: 'movie', added: '1700000013' },
             { id: 21, categoryId: 3, xtreamId: 21, title: 'Synthetic Series One', type: 'series', added: '1700000021' },
             { id: 22, categoryId: 1, xtreamId: 22, title: 'EN - Synthetic Series Two', type: 'series', added: '1700000022' },
         ]).run();
@@ -82,9 +83,11 @@ it('reads the newest titles under the rule asked, whatever the PC box, on SQLite
             }
         )
     );
-    // Newest first; never a hidden category, an undated or future title, nor
-    // a Stalker portal's.
+    // Newest first, and of one same second the last written first (the phone
+    // without a PC keeps this order: `provider-recent`); never a hidden
+    // category, an undated or future title, nor a Stalker portal's.
     const vodAll = [
+        'DE - Synthetic Film Four',
         'DE - Synthetic Film Three',
         'Synthetic Film Two',
         'FR - Synthetic Film One',

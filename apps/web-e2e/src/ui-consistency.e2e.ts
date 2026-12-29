@@ -24,7 +24,7 @@ import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
 import { playXtreamLiveChannel } from './xtream-live-channel.helpers';
 
 test.beforeEach(async ({ page }) => {
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await interceptXtreamRequests(page);
     await page.goto('/');
 });

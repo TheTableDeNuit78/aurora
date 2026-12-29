@@ -22,6 +22,7 @@ type MockIpcEvent = {
 const mockRegisteredHandlers = new Map<string, IpcHandler>();
 const mockWorkerRequest = jest.fn();
 const mockWorkerCancel = jest.fn();
+const mockOwnWorkerRequest = jest.fn();
 const mockGetDatabase = jest.fn();
 
 const mockWindowSend = jest.fn();
@@ -46,11 +47,16 @@ jest.mock('../../services/database-worker-client', () => ({
     },
 }));
 
+jest.mock('../../services/database-worker-of-its-own', () => ({
+    askAWorkerOfItsOwn: (...args: unknown[]) => mockOwnWorkerRequest(...args),
+}));
+
 jest.mock('../../database/connection', () => ({
     getDatabase: (...args: unknown[]) => mockGetDatabase(...args),
 }));
 
 async function importDatabaseEventModules(): Promise<void> {
+    await import('./account-takeover.events');
     await import('./category.events');
     await import('./content.events');
     await import('./favorites.events');
@@ -275,6 +281,7 @@ describe('database worker IPC contract', () => {
         mockRegisteredHandlers.clear();
         mockWorkerRequest.mockReset().mockResolvedValue({ success: true });
         mockWorkerCancel.mockReset().mockResolvedValue({ success: true });
+        mockOwnWorkerRequest.mockReset().mockResolvedValue([]);
         mockGetDatabase.mockReset().mockResolvedValue({});
 
         await importDatabaseEventModules();
@@ -305,13 +312,21 @@ describe('database worker IPC contract', () => {
 
     it.each(workerIpcContractCases)(
         '$operation builds the expected worker request payload',
-        async ({ operation, args, payload, forwardsEvents }) => {
+        async ({ operation, args, payload, forwardsEvents, ownWorker }) => {
             const ipcEvent = createIpcEvent();
             const handler = getHandler(operation);
 
             await handler(ipcEvent, ...args);
 
-            if (forwardsEvents) {
+            if (ownWorker) {
+                // 5-NOMS-TMDB-CHOIX-BLOQUE-LA-BASE-F6: the clicks waited for
+                // its end in the app's worker.
+                expect(mockOwnWorkerRequest).toHaveBeenLastCalledWith(
+                    operation,
+                    payload
+                );
+                expect(mockWorkerRequest).not.toHaveBeenCalled();
+            } else if (forwardsEvents) {
                 expect(mockWorkerRequest).toHaveBeenLastCalledWith(
                     operation,
                     payload,
@@ -325,6 +340,44 @@ describe('database worker IPC contract', () => {
             }
         }
     );
+
+    it('3R-POSITION-ARRET, DEFAUT-FAVORI-PERDU-EN-QUITTANT-F8: quitting waits for each short write of his on its way — a resume point, a star, a history row, an account — and for nothing else', async () => {
+        // The same module instance as the handlers' (reset before each test).
+        const { settleHeldWrites } = await import('../../services/held-writes');
+        const held = new Set<string>();
+        for (const { operation, args } of workerIpcContractCases) {
+            const page = getHandler(operation)(createIpcEvent(), ...args);
+            if (settleHeldWrites() !== null) held.add(operation);
+            await page;
+            // Answered: the quit is not held by it any more.
+            expect([operation, settleHeldWrites()]).toEqual([operation, null]);
+        }
+        // Not here: a read, a cache, a long write (an import, an account
+        // deleted, a whole list replaced).
+        expect([...held].sort()).toEqual([
+            'DB_ADD_FAVORITE',
+            'DB_ADD_RECENT_ITEM',
+            'DB_APPLY_ACCOUNT_TAKEOVER',
+            'DB_CLEAR_PLAYBACK_POSITION',
+            'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
+            'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
+            'DB_CLEAR_RECENTLY_VIEWED',
+            'DB_CLEAR_VOD_SOURCE_PIN',
+            'DB_CREATE_PLAYLIST',
+            'DB_REMOVE_FAVORITE',
+            'DB_REMOVE_RECENT_ITEM',
+            'DB_REMOVE_RECENT_ITEMS_BATCH',
+            'DB_REORDER_GLOBAL_FAVORITES',
+            'DB_SAVE_PLAYBACK_POSITION',
+            'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
+            'DB_SET_APP_STATE',
+            'DB_SET_VOD_SOURCE_PIN',
+            'DB_UPDATE_CATEGORY_VISIBILITY',
+            'DB_UPDATE_PLAYLIST',
+            'DB_UPSERT_APP_PLAYLIST',
+            'DB_UPSERT_APP_PLAYLISTS',
+        ]);
+    });
 
     it('waits for the migrated schema before dispatching to the worker', async () => {
         // The renderer loads BEFORE `initDatabase()` in main.ts, and the
@@ -349,17 +402,21 @@ describe('database worker IPC contract', () => {
         expect(mockWorkerRequest).toHaveBeenCalled();
     });
 
-    it('never reaches the worker when the schema cannot be prepared', async () => {
-        // Failing here rather than querying an unmigrated database: the query
-        // would fail anyway, but with an error naming a missing column instead
-        // of the real cause.
-        mockGetDatabase.mockRejectedValue(new Error('disk full'));
+    it.each(['DB_GET_RECENTLY_VIEWED', 'DB_GET_TMDB_CARD_TITLE_CANDIDATES'])(
+        '%s never reaches a worker when the schema cannot be prepared',
+        async (channel) => {
+            // Failing here rather than querying an unmigrated database: the
+            // query would fail anyway, but with an error naming a missing
+            // column instead of the real cause.
+            mockGetDatabase.mockRejectedValue(new Error('disk full'));
 
-        await expect(
-            getHandler('DB_GET_RECENTLY_VIEWED')(createIpcEvent())
-        ).rejects.toThrow('disk full');
-        expect(mockWorkerRequest).not.toHaveBeenCalled();
-    });
+            await expect(getHandler(channel)(createIpcEvent())).rejects.toThrow(
+                'disk full'
+            );
+            expect(mockWorkerRequest).not.toHaveBeenCalled();
+            expect(mockOwnWorkerRequest).not.toHaveBeenCalled();
+        }
+    );
 
     it('covers every worker operation in the payload contract cases', () => {
         expect(

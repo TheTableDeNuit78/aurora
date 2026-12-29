@@ -23,7 +23,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { normalizeDateLocale } from '@iptvnator/pipes';
 import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
 import { injectTranslationTick } from '@iptvnator/services';
-import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { phoneSaysCopied, PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
     sourceCopyUrl,
     sourceDisplayName,
@@ -206,7 +206,7 @@ export class SourceRowComponent {
 
     copyUrlToClipboard(): void {
         const url = this.copyUrl();
-        if (url && this.clipboard.copy(url)) {
+        if (url && this.clipboard.copy(url) && !phoneSaysCopied()) {
             this.snackBar.open(
                 this.translate.instant('HOME.PLAYLISTS.INFO_DIALOG.URL_COPIED'),
                 undefined,

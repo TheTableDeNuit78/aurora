@@ -10,6 +10,11 @@
  * The number is read from the built output, not estimated from source, so it
  * is deterministic for a given build and can be ratcheted in CI.
  *
+ * It also counts `renderer.homeBytes`: the same bytes plus every chunk the
+ * shell and the Home need before the Home can draw. Both are lazy routes, so a
+ * barrel that keeps another screen's code alive there (the TV guide, hls.js)
+ * leaves the first counter untouched while the Home waits for it.
+ *
  * Usage:
  *   node tools/performance/measure-initial-bytes.mjs [--dist dist/apps/web]
  *       [--json] [--summary dist/performance/journey-summary.json]
@@ -24,7 +29,14 @@ import ts from 'typescript';
 
 export const DEFAULT_DIST_DIR = 'dist/apps/web';
 export const INITIAL_BYTES_COUNTER = 'renderer.initialBytes';
+export const HOME_BYTES_COUNTER = 'renderer.homeBytes';
 export const LAUNCH_JOURNEY = 'launch';
+
+/** Drawn by the shell and by the Home alone: they name the two lazy chunks. */
+export const HOME_SELECTORS = [
+    'app-workspace-shell',
+    'lib-workspace-dashboard-rails',
+];
 
 const EXTERNAL_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
@@ -139,48 +151,48 @@ export function extractStaticImports(source) {
     return [...specifiers];
 }
 
+/** Relative specifiers of the `import("…")` calls: what loads on demand. */
+export function extractDynamicImports(source) {
+    const specifiers = new Set();
+    const visit = (node) => {
+        if (
+            ts.isCallExpression(node) &&
+            node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+            node.arguments.length > 0 &&
+            ts.isStringLiteralLike(node.arguments[0]) &&
+            /^\.{1,2}\//.test(node.arguments[0].text)
+        ) {
+            specifiers.add(node.arguments[0].text);
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(
+        ts.createSourceFile(
+            'module.js',
+            source,
+            ts.ScriptTarget.Latest,
+            false,
+            ts.ScriptKind.JS
+        )
+    );
+    return [...specifiers];
+}
+
 async function sizeOf(filePath) {
     const stats = await stat(filePath);
     return stats.size;
 }
 
-/**
- * Reads the built output and returns the per-file breakdown plus the counter
- * value. Missing files are an error rather than zero bytes: a broken reference
- * would otherwise look like a bundle-size win.
- */
-export async function measureInitialBytes({ distDir, readSize = sizeOf }) {
-    const indexPath = path.join(distDir, 'index.html');
-    if (!existsSync(indexPath)) {
-        throw new Error(
-            `No index.html under ${distDir}. Build the web app first (pnpm nx build web).`
-        );
-    }
-    const html = await readFile(indexPath, 'utf8');
-    const indexBytes = await readSize(indexPath);
-    const resources = [];
-    const missing = [];
-
-    for (const resource of extractInitialResources(html)) {
-        const absolute = path.join(distDir, resource.path);
-        if (!existsSync(absolute)) {
-            missing.push(resource.path);
-            continue;
-        }
-        resources.push({ ...resource, bytes: await readSize(absolute) });
-    }
-
-    if (missing.length > 0) {
-        throw new Error(
-            `index.html references files that are not in ${distDir}: ${missing.join(', ')}`
-        );
-    }
-
+async function followStaticImports({
+    distDir,
+    readSize,
+    resources,
+    countedUrls,
+}) {
     // Follow the static import graph of every counted script. Like the
     // index.html references, imports count once per request URL: the browser
     // fetches `chunk.js?v=1` and `chunk.js` as two modules. A file's own
     // imports are read once, whichever URL loaded it.
-    const countedUrls = new Set(resources.map((resource) => resource.url));
     const scanned = new Set();
     const queue = resources
         .filter((resource) => /\.m?js$/.test(resource.path))
@@ -221,6 +233,46 @@ export async function measureInitialBytes({ distDir, readSize = sizeOf }) {
             `Startup modules import files that are not in ${distDir}: ${unresolved.join(', ')}`
         );
     }
+}
+
+/**
+ * Reads the built output and returns the per-file breakdown plus the counter
+ * value. Missing files are an error rather than zero bytes: a broken reference
+ * would otherwise look like a bundle-size win.
+ */
+export async function measureInitialBytes({ distDir, readSize = sizeOf }) {
+    const indexPath = path.join(distDir, 'index.html');
+    if (!existsSync(indexPath)) {
+        throw new Error(
+            `No index.html under ${distDir}. Build the web app first (pnpm nx build web).`
+        );
+    }
+    const html = await readFile(indexPath, 'utf8');
+    const indexBytes = await readSize(indexPath);
+    const resources = [];
+    const missing = [];
+
+    for (const resource of extractInitialResources(html)) {
+        const absolute = path.join(distDir, resource.path);
+        if (!existsSync(absolute)) {
+            missing.push(resource.path);
+            continue;
+        }
+        resources.push({ ...resource, bytes: await readSize(absolute) });
+    }
+
+    if (missing.length > 0) {
+        throw new Error(
+            `index.html references files that are not in ${distDir}: ${missing.join(', ')}`
+        );
+    }
+
+    await followStaticImports({
+        distDir,
+        readSize,
+        resources,
+        countedUrls: new Set(resources.map((resource) => resource.url)),
+    });
 
     const totals = {
         indexHtml: indexBytes,
@@ -246,6 +298,68 @@ export async function measureInitialBytes({ distDir, readSize = sizeOf }) {
     };
 }
 
+/**
+ * Adds to a measurement what the Home needs on top of the start: the lazy chunk
+ * that draws each of `selectors`, and every chunk those import statically. A
+ * selector no lazy chunk of the start draws, or two draw, is an error: a Home
+ * that cannot be found would otherwise look like a bundle-size win.
+ */
+export async function measureHomeBytes({
+    distDir,
+    initial,
+    selectors = HOME_SELECTORS,
+    readSize = sizeOf,
+}) {
+    const read = (file) => readFile(path.join(distDir, file), 'utf8');
+    const lazy = new Map();
+    for (const { path: file } of initial.resources) {
+        if (!/\.m?js$/.test(file)) continue;
+        for (const specifier of extractDynamicImports(await read(file))) {
+            const target = path.posix.join(path.posix.dirname(file), specifier);
+            if (lazy.has(target) || !existsSync(path.join(distDir, target))) {
+                continue;
+            }
+            lazy.set(target, await read(target));
+        }
+    }
+
+    const resources = [];
+    const countedUrls = new Set(initial.resources.map(({ url }) => url));
+    for (const selector of selectors) {
+        const drawn = new RegExp(
+            `selectors:\\s*\\[\\[\\s*["'\`]${selector}["'\`]`
+        );
+        const files = [...lazy.keys()].filter((file) =>
+            drawn.test(lazy.get(file))
+        );
+        if (files.length !== 1) {
+            throw new Error(
+                `Expected one lazy chunk of the start to draw <${selector}>, found ${files.length}${files.length ? `: ${files.join(', ')}` : ''}.`
+            );
+        }
+        const [file] = files;
+        if (countedUrls.has(file)) continue;
+        countedUrls.add(file);
+        resources.push({
+            path: file,
+            url: file,
+            kind: 'lazyRoute',
+            bytes: await readSize(path.join(distDir, file)),
+        });
+    }
+    await followStaticImports({ distDir, readSize, resources, countedUrls });
+
+    const homeBytes = resources.reduce(
+        (sum, { bytes }) => sum + bytes,
+        initial.totals.initialBytes
+    );
+    return {
+        ...initial,
+        home: { resources, homeBytes },
+        counters: { ...initial.counters, [HOME_BYTES_COUNTER]: homeBytes },
+    };
+}
+
 /** The journey summary shape consumed by check-journey-ratchet.mjs. */
 export function toJourneySummary(
     measurement,
@@ -267,7 +381,13 @@ function formatBytes(bytes) {
 }
 
 export function formatReport(measurement) {
-    const rows = [...measurement.resources].sort((a, b) => b.bytes - a.bytes);
+    const rows = [
+        ...measurement.resources,
+        ...(measurement.home?.resources ?? []).map((row) => ({
+            ...row,
+            kind: 'home',
+        })),
+    ].sort((a, b) => b.bytes - a.bytes);
     const width = Math.max(
         ...rows.map((row) => row.url.length),
         'index.html'.length
@@ -287,6 +407,11 @@ export function formatReport(measurement) {
         `static imports ${formatBytes(measurement.totals.staticImport).padStart(11)}`,
         `${INITIAL_BYTES_COUNTER} = ${formatBytes(measurement.totals.initialBytes)} bytes (${measurement.resources.length} files + index.html)`,
     ];
+    if (measurement.home) {
+        lines.push(
+            `${HOME_BYTES_COUNTER} = ${formatBytes(measurement.home.homeBytes)} bytes (${measurement.home.resources.length} more files before the Home draws)`
+        );
+    }
     return lines.join('\n');
 }
 
@@ -323,8 +448,10 @@ const isMain =
 if (isMain) {
     try {
         const options = parseArgs(process.argv.slice(2));
-        const measurement = await measureInitialBytes({
-            distDir: path.resolve(options.distDir),
+        const distDir = path.resolve(options.distDir);
+        const measurement = await measureHomeBytes({
+            distDir,
+            initial: await measureInitialBytes({ distDir }),
         });
         measurement.distDir =
             path.relative(process.cwd(), measurement.distDir) || '.';

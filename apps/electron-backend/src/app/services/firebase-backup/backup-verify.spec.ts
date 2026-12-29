@@ -469,7 +469,7 @@ describe('the check at each start, against the fake Firebase (3R-FIREBASE)', () 
             createClient: () => new FirebaseRestClient(fake.config),
             readMarks: base.readMarks,
             readItem: base.readItem,
-            clearMark: base.clearMark,
+            clearMarks: (marks) => marks.forEach(base.clearMark),
             localAccountIds: base.localAccountIds,
             apply: base.apply,
             verify: base.verify,
@@ -903,7 +903,7 @@ describe("backupBaseOf's check on SQLite (3R-FIREBASE)", () => {
             for (const mark of base.readMarks(500)) {
                 const value = base.readItem(mark);
                 places.set(backupPath(mark), { deleted: false, v: mark.kind === 'account' ? value : kept(value) });
-                base.clearMark(mark);
+                base.clearMarks([mark]);
             }
             out.same = base.verify(places);
             out.sameMarks = marks();

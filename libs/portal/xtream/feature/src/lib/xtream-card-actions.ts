@@ -12,6 +12,7 @@ import {
 import {
     XtreamApiService,
     type XtreamCredentials,
+    type XtreamRequestOptions,
     XtreamKeptSheets,
     XtreamStore,
     XtreamUrlService,
@@ -19,7 +20,11 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
-import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
+import {
+    phoneSaysCopied,
+    type XtreamVodDetails,
+} from '@iptvnator/shared/interfaces';
+import { injectXtreamCardName } from './xtream-card-name';
 
 /** The film page's toasts: 5 s for « vu » (its toggle), 3 s for the link. */
 const WATCHED_TOAST_MS = 5000;
@@ -87,6 +92,9 @@ export function createXtreamCardActions(
         );
     });
 
+    /** The toast names the film as its card does. */
+    const cardNameOf = injectXtreamCardName(contentType, store);
+
     // One shared toggle, pointed at the card asked for before each write.
     const target = signal<PointedCard | null>(null);
     const watched = createVodWatchedToggle({
@@ -137,18 +145,23 @@ export function createXtreamCardActions(
     };
     /**
      * The film's sheet: the answer its hovered card brought
-     * (5-FILMS-COPIER-LIEN-DEJA-SU-F4), else asked of the provider.
+     * (5-FILMS-COPIER-LIEN-DEJA-SU-F4), else asked of the provider — quietly
+     * as the menu opens: nobody asked for the link yet, and its click says
+     * itself that the copy failed (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3).
      */
     const detailsOf = async (
         id: number,
-        account: XtreamCredentials
+        account: XtreamCredentials,
+        options?: XtreamRequestOptions
     ): Promise<XtreamVodDetails> => {
         const playlistId = store.currentPlaylist()?.id;
         const known =
             playlistId && (await kept.answerJustAhead('vod', playlistId, id));
         return known
             ? (JSON.parse(known) as XtreamVodDetails)
-            : api.getVodInfo(account, id);
+            : options
+              ? api.getVodInfo(account, id, options)
+              : api.getVodInfo(account, id);
     };
     /** The open menu's film: its link is ready by the click. */
     let prepared: PreparedSheet | null = null;
@@ -193,7 +206,8 @@ export function createXtreamCardActions(
             if (!supported() || id === null || !playlistId) return false;
             // The card being written keeps its name and its row.
             if (watched.busy()) return false;
-            target.set({ playlistId, id, name: hiddenTitleNameOf(item) });
+            const name = cardNameOf(hiddenTitleNameOf(item));
+            target.set({ playlistId, id, name });
             return watched.toggle({
                 playlistId,
                 contentXtreamId: id,
@@ -207,7 +221,11 @@ export function createXtreamCardActions(
             const playlistId = store.currentPlaylist()?.id;
             if (!supported() || id === null || !account || !playlistId) return;
             if (ownLinkOf(item, account)) return;
-            const now = { id, playlistId, details: detailsOf(id, account) };
+            const now = {
+                id,
+                playlistId,
+                details: detailsOf(id, account, { suppressErrorLog: true }),
+            };
             prepared = now;
             // Failed before the click: forgotten, the click asks again.
             void now.details.catch(() => {
@@ -225,10 +243,11 @@ export function createXtreamCardActions(
                 if (!link) throw new Error('No stream link for this film');
                 await copyTextToClipboard(link);
                 // The old toast's words, « Lien copié ».
-                toast(
-                    translate.instant('WORKSPACE.CARD_MENU.LINK_COPIED'),
-                    LINK_TOAST_MS
-                );
+                if (!phoneSaysCopied())
+                    toast(
+                        translate.instant('WORKSPACE.CARD_MENU.LINK_COPIED'),
+                        LINK_TOAST_MS
+                    );
                 return true;
             } catch (error) {
                 logger.error('Copying the film link failed', error);

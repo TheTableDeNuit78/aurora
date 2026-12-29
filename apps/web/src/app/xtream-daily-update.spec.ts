@@ -21,6 +21,11 @@ jest.unstable_mockModule(
     ),
     () => ({ startSoundTracksReading: startSoundTracks })
 );
+const startNotices = jest.fn();
+jest.unstable_mockModule(
+    fileURLToPath(new URL('./download-notices.ts', import.meta.url)),
+    () => ({ startDownloadNotices: startNotices })
+);
 const { catalogReloadGate, provideXtreamDailyUpdate } =
     await import('./xtream-daily-update');
 /** Stands for `PWA_CATALOG_RELOAD_GATE`: the app gives it this factory. */
@@ -46,6 +51,7 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
         startUpdate.mockReset();
         startFirstImport.mockReset();
         startSoundTracks.mockReset();
+        startNotices.mockReset();
         TestBed.resetTestingModule();
     });
 
@@ -67,6 +73,10 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
         );
         // The sound tracks read in the background, from the same place.
         expect(startSoundTracks.mock.calls).toEqual([
+            [TestBed.inject(EnvironmentInjector)],
+        ]);
+        // Idea 150: the downloads' notifications, from the same place.
+        expect(startNotices.mock.calls).toEqual([
             [TestBed.inject(EnvironmentInjector)],
         ]);
         // The launch ratchet counts bridge calls before the first card: the
@@ -107,6 +117,7 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
         expect(startUpdate).not.toHaveBeenCalled();
         expect(startFirstImport).not.toHaveBeenCalled();
         expect(startSoundTracks).not.toHaveBeenCalled();
+        expect(startNotices).not.toHaveBeenCalled();
     });
 
     it("3R-TEL-CATALOGUE: the phone's lists wait until nothing plays, from the update's chunk, loaded only when a catalog changed", async () => {
