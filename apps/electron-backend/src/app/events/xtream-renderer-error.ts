@@ -12,12 +12,6 @@ const XTREAM_TIMEOUT_CODES: ReadonlySet<string | undefined> = new Set([
     'ETIMEDOUT',
 ]);
 
-/** A connection the other side cut before answering. */
-const XTREAM_CUT_CODES: ReadonlySet<string | undefined> = new Set([
-    'ECONNRESET',
-    'EPIPE',
-]);
-
 /** What a failed Xtream request rejects with, across IPC. */
 export interface XtreamErrorResponse {
     type: 'ERROR';
@@ -56,14 +50,6 @@ function readAs(
  *   resolved as an envelope before this) read `[object Object]` too, and its
  *   toast blamed the connection, which had worked. It says the provider
  *   answered with an error, and its status (`providerHttpErrorMessage`);
- * - DEFAUT-FICHE-COUPURE-FRANCHE-PC-F1 (the 1st window, 26 Dec 2026): a
- *   connection cut before its whole answer came (a box that restarts, the
- *   Internet lost meanwhile) read `[object Object]`, or « answered with an
- *   error (200) » once the headers were here: the sheet took it for a failure
- *   that does not come back alone and stopped asking
- *   (`detail-failure-cause.ts`), where the phone went on. Nothing answered:
- *   the host-unreachable message. The guard still does not count it — live
- *   hosts cut too;
  * - anything else keeps the default `toString()`.
  */
 export function toXtreamRendererError(
@@ -82,12 +68,8 @@ export function toXtreamRendererError(
         return readAs(errorResponse, () => HOST_UNREACHABLE_MESSAGE);
     }
     const answered = error.response?.status;
-    if (typeof answered === 'number' && answered >= 400) {
+    if (typeof answered === 'number') {
         return readAs(errorResponse, () => providerHttpErrorMessage(answered));
-    }
-    // A status that is no error, and yet a failure: its body was cut.
-    if (answered !== undefined || XTREAM_CUT_CODES.has(error.code)) {
-        return readAs(errorResponse, () => HOST_UNREACHABLE_MESSAGE);
     }
     return XTREAM_TIMEOUT_CODES.has(error.code)
         ? readAs(errorResponse, () => errorResponse.message)

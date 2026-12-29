@@ -46,7 +46,6 @@ describe('XtreamLiveStartOver (idea 17)', () => {
     const nowMs = signal(NOW_MS);
     const offsetMinutes = signal(0);
     const play = jest.fn();
-    const ahead = jest.fn();
     const backToLive = jest.fn();
     let host: XtreamLiveStartOver;
 
@@ -58,7 +57,6 @@ describe('XtreamLiveStartOver (idea 17)', () => {
         nowMs.set(NOW_MS);
         offsetMinutes.set(0);
         play.mockClear();
-        ahead.mockClear();
         backToLive.mockClear();
         host = new XtreamLiveStartOver();
         const source: XtreamLiveStartOverSource = {
@@ -68,7 +66,6 @@ describe('XtreamLiveStartOver (idea 17)', () => {
             nowMs,
             offsetMinutes,
             play,
-            ahead,
             backToLive,
         };
         host.bind(source);
@@ -83,16 +80,6 @@ describe('XtreamLiveStartOver (idea 17)', () => {
 
         expect(play).toHaveBeenCalledTimes(1);
         expect(play).toHaveBeenCalledWith(programOnAir(), archived);
-
-        // The same, told as its button goes down
-        // (5-EMISSION-PASSEE-DEMARRE-F5).
-        const press = {} as PointerEvent;
-        host.startOverAhead(press);
-        programOnAir.set(null);
-        host.startOverAhead(press);
-        expect(ahead.mock.calls).toEqual([
-            [press, play.mock.calls[0][0], archived],
-        ]);
     });
 
     it('offers nothing before Direct binds it', () => {

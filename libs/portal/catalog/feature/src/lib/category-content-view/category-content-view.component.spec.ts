@@ -1266,7 +1266,6 @@ describe('CategoryContentViewComponent', () => {
         catalog,
         playlist,
         isPaginatedContentLoading,
-        hasMore,
         queryParamMap$,
     });
     registerPageEntranceCases({

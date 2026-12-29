@@ -297,11 +297,6 @@ export class AccountPosterComponent {
                       date: accountDate(left.since, language, false),
                   })
                 : '';
-        } else if (left.kind === 'overdue') {
-            days = this.t('CARD_OVERDUE');
-            daysNote = this.t('CARD_EXPIRED_SINCE', {
-                date: accountDate(left.since, language, false),
-            });
         } else if (left.kind === 'disabled') {
             days = this.t('STATE_DISABLED');
         } else if (left.kind === 'no-date') {
@@ -334,7 +329,6 @@ export class AccountPosterComponent {
     private stateText(left: AccountTimeLeft): string {
         switch (left.kind) {
             case 'active':
-            case 'overdue':
             case 'no-date':
                 return this.t('STATE_ACTIVE');
             case 'expired':
@@ -377,10 +371,6 @@ export class AccountPosterComponent {
                           date: accountDate(left.since, language),
                       })
                     : this.t('EXPIRED_NO_DATE');
-            case 'overdue':
-                return this.t('OVERDUE_SENTENCE', {
-                    date: accountDate(left.since, language),
-                });
             case 'disabled':
                 return this.t('DISABLED_SENTENCE');
             case 'no-date':

@@ -352,15 +352,6 @@ test('@downloads @electron @playback a film paused for fifteen minutes gives its
                         ? buffered.end(buffered.length - 1)
                         : 0,
                     box: { x, y, width, height },
-                    // Never the screen: Chromium takes one pixel of height off
-                    // a full-screen window while another app is in front
-                    // (`OnBackgroundFullscreen`), as when two tests run.
-                    window: {
-                        x: 0,
-                        y: 0,
-                        width: window.innerWidth,
-                        height: window.innerHeight,
-                    },
                 };
             });
         const second = async () => (await film()).second;
@@ -393,7 +384,6 @@ test('@downloads @electron @playback a film paused for fifteen minutes gives its
         );
         await expect.poll(() => portal.filmsRead()).toBe(1);
         const paused = await film();
-        expect(paused.box).toEqual(paused.window);
         await page.screenshot({
             path: test.info().outputPath('longue-pause-avant.png'),
         });
@@ -412,12 +402,8 @@ test('@downloads @electron @playback a film paused for fifteen minutes gives its
         await page.screenshot({
             path: test.info().outputPath('longue-pause-endormi.png'),
         });
-        // To that pixel: the copy keeps the size the film had.
         for (const side of ['x', 'y', 'width', 'height'] as const)
-            expect(
-                Math.abs(covers[side] - paused.box[side]),
-                side
-            ).toBeLessThanOrEqual(1);
+            expect(covers[side]).toBeCloseTo(paused.box[side], 0);
 
         // Chromium lets go of it; its size again, the copy gone.
         await expect
@@ -425,7 +411,7 @@ test('@downloads @electron @playback a film paused for fifteen minutes gives its
             .toBe(0);
         await expect(copy).toHaveCount(0);
         const asleep = await film();
-        expect(asleep.box).toEqual(asleep.window);
+        expect(asleep.box).toEqual(paused.box);
         // The download goes on by itself.
         await expect
             .poll(() => downloadStatus(page, id), { timeout: 45_000 })

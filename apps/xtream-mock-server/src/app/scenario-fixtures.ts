@@ -8,7 +8,6 @@ import {
 import type { RawSeriesItem } from './generators/series.generator.js';
 import type { RawVodStream } from './generators/vod.generator.js';
 import { PREFIXED_CATEGORY_NAMES, ScenarioConfig } from './scenarios.js';
-import { SILENT_VERSION_CHANNELS } from './silent-channels.js';
 
 /**
  * Renames the generated categories of `type` as the scenario's
@@ -290,7 +289,6 @@ const VERSION_FIXTURES: Readonly<
     versions: VERSION_CHANNELS,
     'french-guide': FRENCH_GUIDE_CHANNELS,
     'dead-twins': DEAD_TWIN_CHANNELS,
-    'silent-versions': SILENT_VERSION_CHANNELS,
 };
 
 const versionChannelsOf = (scenario: ScenarioConfig) =>

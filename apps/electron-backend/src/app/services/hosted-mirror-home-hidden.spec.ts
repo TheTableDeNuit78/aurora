@@ -1,4 +1,3 @@
-import { EventEmitter } from 'node:events';
 import { runInNewContext } from 'node:vm';
 import {
     AURORA_HOME_HIDDEN_EVENT,
@@ -19,7 +18,6 @@ import {
     type AuroraHomeHiddenRequest,
     type AuroraHomeHiddenState,
 } from '@iptvnator/shared/interfaces/aurora-sync';
-import { askedPage } from './hosted-asked-page';
 import {
     createHomeHiddenLane,
     HOME_HIDDEN_WRITE_TRIES,
@@ -381,65 +379,6 @@ describe('C277 b1 — the PC’s « Retirer de ton accueil » with its server', 
         expect(
             log.mock.calls.map(([error]) => (error as Error).message)
         ).toEqual(['page gone', 'server away']);
-    });
-
-    it('a page that falls refuses what it was asked, where Electron never answers: the watcher goes on with the page that came back', async () => {
-        const pc = fakePage([]);
-        const asked = pc.page.executeJavaScript;
-        let crashed = false;
-        const contents = Object.assign(new EventEmitter(), pc.page, {
-            send: jest.fn(),
-            isCrashed: () => crashed,
-        });
-        const page = askedPage(contents);
-        const neverAnswers = () =>
-            asked.mockReturnValueOnce(new Promise(() => undefined));
-
-        // It answers, or its script fails: as before, and nothing stays behind.
-        await expect(page.executeJavaScript('1 + 1')).resolves.toBe(2);
-        await expect(page.executeJavaScript('nowhere')).rejects.toThrow(
-            'nowhere is not defined'
-        );
-        expect(contents.eventNames()).toEqual([]);
-        for (const end of ['render-process-gone', 'destroyed']) {
-            neverAnswers();
-            const answer = page.executeJavaScript('1 + 1');
-            contents.emit(end);
-            await expect(answer).rejects.toThrow('the page is gone');
-            expect(contents.eventNames()).toEqual([]);
-        }
-        // Already fallen: not even asked.
-        crashed = true;
-        const before = asked.mock.calls.length;
-        await expect(page.executeJavaScript('1 + 1')).rejects.toThrow(
-            'the page is gone'
-        );
-        expect(asked.mock.calls.length).toBe(before);
-        crashed = false;
-
-        let tick: () => void = () => undefined;
-        const changed = jest.fn();
-        const flush = () => new Promise((resolve) => setImmediate(resolve));
-        const stop = watchHomeHidden({
-            page: () => page,
-            changed,
-            setInterval: ((run: () => void) => {
-                tick = run;
-                return 0;
-            }) as unknown as typeof setInterval,
-            clearInterval: (() => undefined) as typeof clearInterval,
-        });
-        await flush();
-        neverAnswers();
-        tick();
-        await flush();
-        contents.emit('render-process-gone');
-        await flush();
-        pc.set([auroraHomeHiddenMark('pc-1', 'movie:2', T1)]);
-        tick();
-        await flush();
-        expect(changed).toHaveBeenCalledTimes(1);
-        stop();
     });
 });
 

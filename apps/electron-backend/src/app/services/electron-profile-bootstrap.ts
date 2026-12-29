@@ -16,10 +16,3 @@ getElectronUserDataPath(); // E2E: creates <dir>/user-data, as before
 app.setPath('userData', profile.userData);
 keepSeenImages(app.commandLine, profile.userData);
 keepCompiledCode(app.commandLine);
-
-// DEFAUT-LOCALSTORAGE-FERMETURE-F3: what the page keeps by itself
-// (`localStorage`: the titles he hid, his lists, a sort…) reaches the disk a
-// second after it changes. Left alone, Chromium waits 5 s at least, and averages
-// no more than a write a minute since the launch: an Aurora killed lost all that
-// waited.
-app.commandLine.appendSwitch('enable-aggressive-domstorage-flushing');

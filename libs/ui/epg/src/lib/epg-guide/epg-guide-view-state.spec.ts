@@ -191,43 +191,6 @@ describe('EpgGuideViewState', () => {
         }
     });
 
-    // DEFAUT-GUIDE-RESTE-SUR-LA-VEILLE-F8: left open past midnight, the guide
-    // kept the day before, where nothing is on air any more.
-    it('says midnight once to a lane left on now, and never to one moved elsewhere', () => {
-        jest.useFakeTimers();
-        const midnightsSaid = (place: () => void) => {
-            jest.setSystemTime(new Date(2026, 8, 6, 21, 0));
-            state?.destroy();
-            state = create();
-            // 400 px an hour: now is at 8400, and at 9600 at midnight.
-            state.laneWidthPx.set(1000);
-            const said = jest.fn();
-            state.atMidnight = said;
-            place();
-            jest.advanceTimersByTime(4 * 60 * MINUTE_MS);
-            expect(state.nowMs()).toBe(new Date(2026, 8, 7, 1, 0).getTime());
-            return said.mock.calls.length;
-        };
-        try {
-            // Left on now, which has gone past its end by itself since.
-            expect(midnightsSaid(() => state.putLane(8000))).toBe(1);
-            // Ahead of now, which came onto it by itself.
-            expect(midnightsSaid(() => state.putLane(8600))).toBe(1);
-            // The afternoon.
-            expect(midnightsSaid(() => state.putLane(6000))).toBe(0);
-            // Tomorrow, chosen before it came.
-            expect(
-                midnightsSaid(() => {
-                    state.putLane(8000);
-                    state.stepDay('next');
-                })
-            ).toBe(0);
-        } finally {
-            state.destroy();
-            jest.useRealTimers();
-        }
-    });
-
     // Idea 57: the guide opened on a programme found on « À la télé ».
     it('goes to a programme’s day and says where it starts, at the guide’s offset', () => {
         state = create();
@@ -344,26 +307,6 @@ describe('EpgGuideViewState', () => {
         expect(state.visibleEndPx()).toBe(0);
         state.laneWidthPx.set(1092);
         expect(state.visibleEndPx()).toBe(1592);
-    });
-
-    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: the rows hold their words where it is.
-    it('keeps where the lane last rested while it slides', () => {
-        const state = create();
-        const lane = () => [
-            state.scrollLeft(),
-            state.restLeft(),
-            state.restEndPx(),
-            state.sliding(),
-        ];
-        // Its end too, once the lane is measured.
-        state.putLane(500);
-        expect(lane()).toEqual([500, 500, 0, false]);
-        state.laneWidthPx.set(1000);
-        expect(lane()).toEqual([500, 500, 1500, false]);
-        state.putLane(540, true);
-        expect(lane()).toEqual([540, 500, 1500, true]);
-        state.putLane(620);
-        expect(lane()).toEqual([620, 620, 1620, false]);
     });
 
     it('stops its clock when destroyed', () => {

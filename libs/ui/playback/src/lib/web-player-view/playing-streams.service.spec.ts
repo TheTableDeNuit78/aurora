@@ -16,7 +16,6 @@ import {
     PC_STOPS_SEND_MS,
     PlayingStreamsService,
 } from './playing-streams.service';
-import { STOPPED_STREAMS_KEY } from './stopped-streams-storage';
 
 // C319 b: the service keeps its stops on disk; each test starts and ends
 // with an empty store, or one would read another's stops.
@@ -465,50 +464,6 @@ describe('PlayingStreamsService (compte plein)', () => {
         ]);
     });
 
-    // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: closed and opened again at
-    // each silence, a channel counts as one stop, not one per try.
-    it('keeps the last stop only of a channel closed at each silence, and every other stop', () => {
-        jest.useFakeTimers({ now: 100_000 });
-        try {
-            const streams = TestBed.inject(PlayingStreamsService);
-            const channel = 'http://x/live/u/p/3.ts';
-            const other = 'http://x/live/u/p/4.ts';
-            const silence = (url: string, at: number) => {
-                streams.letGo(url, at, true);
-                streams.placeBack(url);
-            };
-            // Closed by him, then by the phone hidden, both before.
-            streams.begin(channel, () => 10_000)();
-            streams.begin(channel);
-            streams.begin(other);
-            streams.letGo(channel, 20_000);
-            streams.placeBack(channel);
-
-            silence(channel, 30_000);
-            silence(other, 40_000);
-            silence(channel, 50_000);
-            streams.letGo(channel, 70_000, true);
-            const kept = [
-                { url: channel, at: 10_000 },
-                { url: channel, at: 20_000 },
-                { url: other, at: 40_000 },
-                { url: channel, at: 70_000 },
-            ];
-            // What the checks take off, what the PC tells its server…
-            expect(streams.stoppedWithin(600_000, 100_000)).toEqual(
-                kept.map(({ url }) => url)
-            );
-            expect(streams.stopsWithin(600_000, 100_000)).toEqual(kept);
-            // … and what the next run reads: the other one still plays.
-            expect(
-                JSON.parse(localStorage.getItem(STOPPED_STREAMS_KEY) ?? '')
-            ).toEqual([...kept, { url: other, at: 100_000 }]);
-        } finally {
-            TestBed.resetTestingModule();
-            jest.useRealTimers();
-        }
-    });
-
     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
         const streams = TestBed.inject(PlayingStreamsService);
         const url = signal('http://x/live/u/p/2.m3u8');
@@ -632,18 +587,14 @@ describe('PlayingStreamsService (compte plein)', () => {
 
     // 3R-WARN-DES-ECHEC: the view tells its failure in the same turn as it
     // sets it; the page that hears it reads the answer before any effect.
-    it('gives back the note, which writes a 2xx failure or a wait given up at once — and never a 407', () => {
+    it('gives back the note, which writes a 2xx failure at once — and never a 407', () => {
         const streams = TestBed.inject(PlayingStreamsService);
         const url = signal('http://x/live/u/p/2.ts');
         const diagnostic = signal<PlaybackDiagnostic | null>(null);
-        let started = false;
         const note = TestBed.runInInjectionContext(() =>
-            notePlayingStream(url, diagnostic, () => started)
+            notePlayingStream(url, diagnostic, () => false)
         );
-        const failed = (
-            httpStatus?: number,
-            extra: Partial<PlaybackDiagnostic> = {}
-        ) =>
+        const failed = (httpStatus: number) =>
             diagnostic.set({
                 code: 'network-error',
                 source: 'native',
@@ -651,8 +602,7 @@ describe('PlayingStreamsService (compte plein)', () => {
                 container: 'ts',
                 audioCodecs: [],
                 videoCodecs: [],
-                ...(httpStatus === undefined ? {} : { httpStatus }),
-                ...extra,
+                httpStatus,
             });
 
         failed(407);
@@ -665,33 +615,6 @@ describe('PlayingStreamsService (compte plein)', () => {
         expect(streams.answeredWithin(60_000, Date.now())).toEqual([
             'http://x/live/u/p/2.ts',
         ]);
-
-        // DEFAUT-CHAINE-MUETTE-SANS-RELEVE: a stream that sent nothing until
-        // its engine gave up — neither an answer nor a refusal.
-        const late = (engine: 'hls' | 'mpegTs') =>
-            ({
-                [engine]: { failure: 'timeout', stage: 'loader' },
-            }) as unknown as Partial<PlaybackDiagnostic>;
-        for (const engine of ['hls', 'mpegTs'] as const) {
-            url.set(`http://x/live/u/p/${engine}`);
-            failed(undefined, { [engine]: { failure: 'network' } });
-            note();
-            expect(streams.silences.at(url())).toBeUndefined();
-            failed(undefined, late(engine));
-            note();
-            expect(streams.silences.at(url())).toBeGreaterThan(0);
-            expect(streams.answeredAt(url())).toBeUndefined();
-        }
-        // Only the last one: it is read as the failure is told.
-        expect(streams.silences.at('http://x/live/u/p/hls')).toBeUndefined();
-        // Refused, or cut once its picture came: not silent.
-        url.set('http://x/live/u/p/9.ts');
-        failed(407, late('mpegTs'));
-        note();
-        started = true;
-        failed(undefined, late('mpegTs'));
-        note();
-        expect(streams.silences.at(url())).toBeUndefined();
     });
 });
 

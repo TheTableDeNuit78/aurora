@@ -13,11 +13,13 @@ import { createLiveCatalogShowcase } from './live-catalog-showcase';
 })
 class HostComponent {
     readonly shown = signal(true);
+    readonly tiles = signal(true);
     private readonly lead = viewChild('lead', {
         read: ElementRef<HTMLElement>,
     });
     readonly showcase = createLiveCatalogShowcase({
         shown: this.shown,
+        tiles: this.tiles,
         lead: this.lead,
     });
 }
@@ -133,16 +135,38 @@ describe('createLiveCatalogShowcase', () => {
         expect(layout.leadHeight()).toBe(240);
     });
 
-    // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: the shell starts the page
-    // below the bar under the strip; the page itself changes nothing.
-    it("stays the old Direct under the account's warning strip", () => {
-        layout.showNotice({}, true);
+    it("keeps the account's warning strip in view, below the bar", () => {
+        const notice = {};
+        layout.showNotice(notice, true);
         fixture.detectChanges();
-        expect(fixture.componentInstance.showcase.mode()).toBe(true);
+        expect(layout.active()).toBe(false);
+
+        layout.showNotice(notice, false);
+        fixture.detectChanges();
         expect(layout.active()).toBe(true);
-        expect(layout.fixedLead()).toBe(true);
-        measure(190);
-        expect(layout.leadHeight()).toBe(190);
+    });
+
+    // 20 Nov 2026: the old app never folded its column; folded here, the
+    // grid keeps the old toolbar whole — not under an account's notice
+    // (C70 A), nor once a channel plays and the tiles go.
+    it('keeps the old toolbar over the tiles with the column folded', () => {
+        const host = fixture.componentInstance;
+        fixture.detectChanges();
+        expect(host.showcase.toolbar()).toBe(true);
+
+        host.shown.set(false);
+        fixture.detectChanges();
+        expect(host.showcase.mode()).toBe(false);
+        expect(host.showcase.toolbar()).toBe(true);
+
+        const notice = {};
+        layout.showNotice(notice, true);
+        expect(host.showcase.toolbar()).toBe(false);
+        layout.showNotice(notice, false);
+        expect(host.showcase.toolbar()).toBe(true);
+
+        host.tiles.set(false);
+        expect(host.showcase.toolbar()).toBe(false);
     });
 
     it('lets the shell go back to its layout when the page leaves', () => {

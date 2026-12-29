@@ -43,20 +43,6 @@ const SUITE = [
         appui: 80,
     },
     { calme: true },
-    // La souris posée 300 ms dessus, puis appuyée : la liste se demande dès qu'elle s'y arrête (5-CHAINE-LISTE-DES-LE-SURVOL-F5).
-    {
-        geste: 'direct-changer-au-survol',
-        ligne: 72,
-        sur: `${LIGNE}:not(.active)`,
-        image: VIDEO,
-        pose: 300,
-        appui: 80,
-        neuf: true,
-    },
-    { calme: true },
-    // On en revient, sans le mesurer : les chaînes des gestes d'après restent celles d'avant ce geste.
-    { touche: `${LIGNE}:not(.active)` },
-    { calme: true },
     // Son programme dans la frise : celui de ce PC, sans attendre le fournisseur (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5).
     // Appuyé 80 ms comme à la main : l'app lit ce programme à l'appui (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8), un clic seul ne le verrait pas.
     // « appui » juste après « sur » : fenetre-2-travail/changer-programme/raccourcir.cjs cherche cet ordre-là.
@@ -102,24 +88,19 @@ const SUITE = [
     // « Regarder » ne se montre qu'au survol de son émission, et pas au zoom « jour », trop étroit.
     { touche: '.epg-timeline__zoom[data-zoom-level="day"]' },
     { survole: '.epg-timeline__block.is-past' },
-    // Appuyé 80 ms, comme « guide-depuis-le-debut » et « guide-regarder » plus bas : l'émission se demande à l'appui (5-EMISSION-PASSEE-DEMARRE-F5).
     {
         geste: 'frise-revoir-une-emission',
         ligne: 91,
         sur: '.epg-timeline__block.is-past .epg-timeline__watch',
         image: VIDEO,
-        appui: 80,
     },
     { calme: true },
     { survole: false },
-    // Appuyé 80 ms, comme les deux autres qui lancent une chaîne plus bas (« guide-revenir-en-direct », « direct-autre-version ») : sa liste se demande à
-    // l'appui là aussi (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5, 5-CHAINE-VERSIONS-DES-L-APPUI-F5), un clic seul ne le verrait pas.
     {
         geste: 'frise-revenir-au-direct',
         ligne: 91,
         sur: '.epg-timeline__livebtn',
         image: VIDEO,
-        appui: 80,
     },
     { calme: true },
     // ——— le Guide, une chaîne en lecture
@@ -161,7 +142,6 @@ const SUITE = [
         ligne: 90,
         sur: '.now-playing__actions [data-testid="start-over"]',
         image: VIDEO,
-        appui: 80,
     },
     { calme: true },
     {
@@ -187,7 +167,6 @@ const SUITE = [
         ligne: 89,
         sur: REGARDER,
         image: VIDEO,
-        appui: 80,
         neuf: true,
     },
     { calme: true, neuf: true },
@@ -196,7 +175,6 @@ const SUITE = [
         ligne: 90,
         sur: 'app-epg-guide .epg-guide-row__channel[aria-pressed="true"]',
         image: VIDEO,
-        appui: 80,
         neuf: true,
     },
     { calme: true, neuf: true },
@@ -224,7 +202,6 @@ const SUITE = [
         ligne: 73,
         sur: T('live-version-choice'),
         image: VIDEO,
-        appui: 80,
         facultatif: true,
     },
     { revenir: T('live-view-toggle') },
@@ -247,7 +224,6 @@ function gesteDansLaPage({
     delai,
     image,
     largeur,
-    pose,
     appui,
 }) {
     const place = (e) => {
@@ -342,7 +318,6 @@ function gesteDansLaPage({
             changements: 0,
         };
         let dernier = 0;
-        const bouges = [];
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n) => {
@@ -354,9 +329,10 @@ function gesteDansLaPage({
                 !e.matches('mat-snack-bar-container')
             )
                 return;
-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
-            if (e && r.contenu !== null) bouges.push([e, ms()]);
+            if (e && vis(e)) {
+                dernier = ms();
+                r.changements++;
+            }
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
@@ -370,15 +346,8 @@ function gesteDansLaPage({
         });
         const tour = () => {
             const t = ms();
-            for (const [e, quand] of bouges.splice(0))
-                if (vis(e)) {
-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
-                    dernier = quand + ms() - t;
-                    r.changements++;
-                }
             if (r.contenu === null && fait()) {
                 r.contenu = Math.round(t);
-                suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
@@ -407,24 +376,21 @@ function gesteDansLaPage({
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
-        const suivre = () =>
-            guet.observe(document.body, {
-                subtree: true,
-                childList: true,
-                characterData: true,
-                attributes: true,
-                attributeFilter: [
-                    'aria-pressed',
-                    'aria-checked',
-                    'aria-expanded',
-                    'aria-selected',
-                ],
-            });
+        guet.observe(document.body, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: [
+                'aria-pressed',
+                'aria-checked',
+                'aria-expanded',
+                'aria-selected',
+            ],
+        });
         if (appui) {
             // Comme à la main : la souris sur le bouton, enfoncé, puis relâché. L'app demande la liste ou lit le programme à l'appui ; le temps part du clic.
-            // « pose » : elle y reste d'abord ce temps-là.
-            const souris = (nom) =>
+            for (const nom of ['pointerover', 'pointerdown'])
                 element.dispatchEvent(
                     new PointerEvent(nom, {
                         bubbles: true,
@@ -433,19 +399,13 @@ function gesteDansLaPage({
                         pointerType: 'mouse',
                     })
                 );
-            const appuyer = () => {
-                souris('pointerdown');
-                setTimeout(() => {
-                    dernier = 0;
-                    r.changements = 0;
-                    t0 = performance.now();
-                    element.click();
-                    requestAnimationFrame(tour);
-                }, appui);
-            };
-            souris('pointerover');
-            if (pose) setTimeout(appuyer, pose);
-            else appuyer();
+            setTimeout(() => {
+                dernier = 0;
+                r.changements = 0;
+                t0 = performance.now();
+                element.click();
+                requestAnimationFrame(tour);
+            }, appui);
             return;
         }
         t0 = performance.now();
@@ -778,10 +738,12 @@ async function mesurer(port, sortie, sansAnimations) {
                     });
                 continue;
             }
-            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
-                ecran: e.geste,
-                erreur: String(x.message).split('\n')[0].slice(0, 200),
-            }));
+            const r = await page
+                .evaluate(gesteDansLaPage, e)
+                .catch((x) => ({
+                    ecran: e.geste,
+                    erreur: String(x.message).split('\n')[0].slice(0, 200),
+                }));
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';

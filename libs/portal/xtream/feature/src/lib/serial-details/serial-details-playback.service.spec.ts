@@ -24,7 +24,6 @@ import type {
     ResolvedPortalPlayback,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
-import { FilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import {
     SerialDetailsPlaybackService,
@@ -66,8 +65,6 @@ const getDownloadedFilePath = jest.fn();
 const openDownloadHere = jest.fn();
 /** Idea 131: the row of an episode, whatever its download is at. */
 const getDownloadByContent = jest.fn();
-/** The film asked in the click, before its player is drawn (`FilmAhead`). */
-const startFilm = jest.fn<void, Parameters<FilmAhead['start']>>();
 /** The TV (C228 d): off, as in the web page, unless a test turns it on. */
 const tvCast = { available: false, sendToTv: jest.fn() };
 
@@ -76,8 +73,6 @@ beforeEach(() => {
     activeSession.set(null);
     tvCast.available = false;
     beforeStart.mockReturnValue(true);
-    // Nothing to ask ahead, unless a test says so: drawn at once.
-    startFilm.mockImplementation((_film, _stands, draw) => draw());
     selectedItem.set(seriesView(103));
     savePlaybackPosition.mockResolvedValue(undefined);
 });
@@ -132,10 +127,6 @@ function createPage(
             },
             { provide: PlaybackHistoryGate, useValue: { defer: jest.fn() } },
             { provide: AccountFullCheckService, useValue: { beforeStart } },
-            {
-                provide: FilmAhead,
-                useValue: { prepare: jest.fn(), start: startFilm },
-            },
             { provide: XTREAM_SERIES_RESUME_TARGET, useValue: signal(null) },
             {
                 provide: SerialDetailsSeasonWatchService,
@@ -233,67 +224,21 @@ describe('episode start on a full account', () => {
         await started;
         expect(service.inlinePlayback()).toBeNull();
         expect(defer).not.toHaveBeenCalled();
-        // Nor is its film asked for, before the answer or after.
-        expect(startFilm).not.toHaveBeenCalled();
     });
 
     it('starts the episode once on « Lancer quand même », without asking again', async () => {
         const answer = sheet();
         const service = createPage();
-        const drawnThen: unknown[] = [];
-        startFilm.mockImplementation((_film, _stands, draw) => {
-            drawnThen.push(service.inlinePlayback());
-            draw();
-        });
         const started = service.playEpisode(episode(1001));
         answer(true);
         await started;
         expect(service.inlinePlayback()?.contentInfo).toEqual(
             expect.objectContaining({ contentXtreamId: 1001 })
         );
-        // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: its film is asked
-        // for once, before the player that takes it is drawn.
-        expect(drawnThen).toEqual([null]);
-        expect(startFilm.mock.calls[0][0]).toBe(service.inlinePlayback());
         expect(TestBed.inject(PlaybackHistoryGate).defer).toHaveBeenCalledTimes(
             1
         );
         expect(beforeStart).toHaveBeenCalledTimes(1);
-    });
-
-    it('draws a player only for the newest start of the page on screen', () => {
-        const service = createPage();
-        // Every film is on its way: its player is drawn a moment later.
-        startFilm.mockReset();
-        const play = (id: number) => {
-            service.playEpisode(episode(id));
-            const [, stands, draw] = startFilm.mock.calls.slice(-1)[0];
-            return { stands, draw };
-        };
-
-        const first = play(1001);
-        // The rows wait from the click on, not from its player.
-        expect(service.pictureAwaited()).toBe(true);
-        expect(service.inlinePlayback()).toBeNull();
-        expect(first.stands()).toBe(true);
-        const second = play(1002);
-        expect(first.stands()).toBe(false);
-        second.draw();
-        expect(service.inlinePlayback()?.contentInfo).toEqual(
-            expect.objectContaining({ contentXtreamId: 1002 })
-        );
-
-        // The one drawn failed: not the one on its way.
-        const third = play(1001);
-        service.handleInlinePlaybackFailed();
-        expect(third.stands()).toBe(true);
-        service.closeInlinePlayer();
-        expect(third.stands()).toBe(false);
-
-        const left = play(1002);
-        expect(left.stands()).toBe(true);
-        TestBed.resetTestingModule();
-        expect(left.stands()).toBe(false);
     });
 
     it('plays nothing when the answer comes after the page moved on to another series', async () => {
@@ -329,15 +274,11 @@ describe('episode start on a full account', () => {
         it('spins while the sheet asks; « Annuler » stops it', async () => {
             const answer = sheet();
             const service = createPage();
-            expect(service.pictureAwaited()).toBe(false);
             const started = service.playEpisode(episode(1001));
             expect(service.startingEpisodeId()).toBe(1001);
-            // The rows under the window wait from now on.
-            expect(service.pictureAwaited()).toBe(true);
             answer(false);
             await started;
             expect(service.startingEpisodeId()).toBeNull();
-            expect(service.pictureAwaited()).toBe(false);
             expect(service.inlinePlayback()).toBeNull();
         });
 
@@ -375,34 +316,13 @@ describe('episode start on a full account', () => {
             expect(service.startingEpisodeId()).toBeNull();
         });
 
-        it('never spins for a start that asks nothing: it plays in the same tick, its first picture awaited all the same', () => {
+        it('never spins for a start that asks nothing: it plays in the same tick', () => {
             const service = createPage();
-            const play = (id: number) => {
-                service.playEpisode(episode(id));
-                expect(service.pictureAwaited()).toBe(true);
-                return service.inlinePlayback() as ResolvedPortalPlayback;
-            };
-            const first = play(1001);
-            expect(first.contentInfo).toEqual(
+            service.playEpisode(episode(1001));
+            expect(service.inlinePlayback()?.contentInfo).toEqual(
                 expect.objectContaining({ contentXtreamId: 1001 })
             );
             expect(service.startingEpisodeId()).toBeNull();
-
-            // 5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4: until its own
-            // picture, not the late one of the episode before it…
-            const second = play(1002);
-            service.handleInlinePlaybackStarted(first);
-            expect(service.pictureAwaited()).toBe(true);
-            service.handleInlinePlaybackStarted(second);
-            expect(service.pictureAwaited()).toBe(false);
-
-            // … its failure, or its player closed.
-            play(1001);
-            service.handleInlinePlaybackFailed();
-            expect(service.pictureAwaited()).toBe(false);
-            play(1002);
-            service.closeInlinePlayer();
-            expect(service.pictureAwaited()).toBe(false);
         });
 
         it('gives way to a newer start and keeps it, an older answer brings the older one back nowhere', async () => {
@@ -685,30 +605,6 @@ describe('SerialDetailsPlaybackService autoplay setting', () => {
             expect.objectContaining({
                 startTime: 0,
                 knownDurationSeconds: 1500,
-            })
-        );
-    });
-
-    // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: 20 s sent in place of an episode
-    // left at 40 min were its place, « seen », and the next one started.
-    it('keeps the place and starts no next episode after a refusal clip', async () => {
-        const service = createPage();
-        await service.playEpisode(episode(1001));
-        service.handleInlineTimeUpdate({ currentTime: 2400, duration: 2601 });
-        service.closeInlinePlayer();
-        savePlaybackPosition.mockClear();
-
-        await service.playEpisode(episode(1001));
-        service.handleInlineTimeUpdate({ currentTime: 1, duration: 20 });
-        service.handleInlineTimeUpdate({ currentTime: 20, duration: 20 });
-        service.handleInlinePlaybackEnded();
-
-        expect(playingId(service)).toBe(1001);
-        expect(savePlaybackPosition).not.toHaveBeenCalled();
-        expect(service.episodePlaybackPositions().get(1001)).toEqual(
-            expect.objectContaining({
-                positionSeconds: 2400,
-                durationSeconds: 2601,
             })
         );
     });

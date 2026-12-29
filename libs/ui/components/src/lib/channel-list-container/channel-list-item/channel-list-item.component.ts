@@ -21,7 +21,7 @@ import {
     channelNameWithoutQuality,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
-import { NetworkAbsences, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
 import {
     applyChannelNameStrip,
     channelInitials,
@@ -51,22 +51,15 @@ export class ChannelListItemComponent {
 
     readonly isDraggable = input(false);
     readonly logo = input<string | null | undefined>('');
-    private readonly absences = inject(NetworkAbsences);
-    /**
-     * This address failed; another one starts afresh, and this one too once a
-     * missing network is back.
-     */
-    readonly logoFailed = linkedSignal({
-        source: () => `${this.absences.rounds()} ${this.logo() ?? ''}`,
-        computation: () => false,
-    });
-    /**
-     * The logo's address, or none (it failed too: its picture goes, to be
-     * asked again by another): the template tracks its picture by it.
-     */
+    /** The logo's address, or none: the template tracks its picture by it. */
     readonly logoAddresses = computed(() => {
         const address = this.logo();
-        return address && !this.logoFailed() ? [address] : [];
+        return address ? [address] : [];
+    });
+    /** This address failed; another one starts afresh. */
+    readonly logoFailed = linkedSignal({
+        source: () => this.logo(),
+        computation: () => false,
     });
     readonly name = input('');
     readonly disabled = input(false);

@@ -4,11 +4,8 @@
 // A file that cannot be read says nothing: the pass then leaves as before.
 // Given the heavy lock (.aurora/lourd.json), only a pass of the measure that holds it speaks (window 7, 25 Dec 2026): a measure replayed in the same
 // folders finds there the passes of the time before, which may have failed on a step mended since.
-// Given rien-<N>.txt, the note of a pass that wrote nothing at all, what that note says (window 6, 26 Dec 2026).
 'use strict';
 const fs = require('node:fs');
-
-const NOTHING_WRITTEN = /(^|[\\/])rien-\d+\.txt$/;
 
 /** « <screen or dotted place> (<why>) » of every step that failed, in the order of the file. */
 function missingSteps(passage, place = '') {
@@ -42,11 +39,8 @@ if (require.main === module) {
     const [file, lockFile] = process.argv.slice(2);
     let passage = null;
     try {
-        if (!lockFile || ofThisMeasure(file, lockFile)) {
-            const text = fs.readFileSync(file, 'utf8');
-            if (NOTHING_WRITTEN.test(file)) console.log(text.trim());
-            else passage = JSON.parse(text);
-        }
+        if (!lockFile || ofThisMeasure(file, lockFile))
+            passage = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch {
         // said in the header: no answer, no refusal
     }

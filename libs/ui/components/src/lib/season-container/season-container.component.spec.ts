@@ -812,7 +812,7 @@ describe('SeasonContainerComponent', () => {
         expect(downloadsServiceStub.startDownload).not.toHaveBeenCalled();
     });
 
-    it('keeps a failed canonical legacy row with null coordinates downloadable', async () => {
+    it('keeps a failed canonical legacy row with null coordinates downloadable', () => {
         const episode = createEpisode();
         const legacy = {
             ...createDownload(episode, { status: 'failed' }),
@@ -833,11 +833,6 @@ describe('SeasonContainerComponent', () => {
         ).toBe('download');
         expect(seasonDownload().seasonDisabled()).toBe(false);
         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
-
-        // « Réessayer » asks for it again.
-        action.click();
-        await fixture.whenStable();
-        expect(downloadsServiceStub.startDownload).toHaveBeenCalledTimes(1);
     });
 
     it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
@@ -1049,7 +1044,7 @@ describe('SeasonContainerComponent', () => {
                 [105, false, 'Play Local: Local', 'folder_open'],
                 [106, true, 'Download Unknown', 'block'],
                 [107, true, 'Download N/A', 'block'],
-                [108, false, 'Retry Failed', 'download'],
+                [108, false, 'Download Failed', 'download'],
                 [109, false, 'Download Canceled', 'download'],
                 [110, false, 'Download Missing', 'download'],
                 [111, false, 'Download New', 'download'],

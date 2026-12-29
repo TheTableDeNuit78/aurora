@@ -135,8 +135,6 @@ describe('markScrollingBoxes', () => {
             matches: hovers && media === '(any-hover: hover)',
         })) as typeof globalThis.matchMedia;
         const host = document.createElement('div');
-        const page = document.createElement('main');
-        host.append(page);
         document.body.append(host);
         const injector = createEnvironmentInjector(
             [],
@@ -147,7 +145,6 @@ describe('markScrollingBoxes', () => {
         const outside = jest.spyOn(zone, 'runOutsideAngular');
         markScrollingBoxes({
             host,
-            page: () => page,
             zone,
             destroyRef: injector.get(DestroyRef),
         });
@@ -155,7 +152,7 @@ describe('markScrollingBoxes', () => {
             Array.from(document.querySelectorAll('.is-scrolling'));
         const moved = () =>
             Array.from(document.querySelectorAll('.has-scrolled'));
-        return { host, page, injector, run, outside, marked, moved };
+        return { host, injector, run, outside, marked, moved };
     }
 
     afterEach(() => {
@@ -166,8 +163,8 @@ describe('markScrollingBoxes', () => {
     });
 
     it('marks the box that scrolls, and it alone, until it rests; that it has scrolled, for good', () => {
-        const { host, page, marked, moved, run, outside } = onTheMove();
-        const grid = box(page, 2000, 600);
+        const { host, marked, moved, run, outside } = onTheMove();
+        const grid = box(host, 2000, 600);
         const column = box(host, 900, 600);
         expect(marked()).toEqual([]);
         expect(moved()).toEqual([]);
@@ -192,12 +189,6 @@ describe('markScrollingBoxes', () => {
         // And starts again.
         scrollTo(grid, 0);
         expect(marked()).toEqual([grid]);
-
-        // The shell's own box, which the next page gets too, keeps no trace
-        // of it (5-POINTS-ROUGES-ETEINTS-APRES-UN-DEFILEMENT-F3).
-        scrollTo(page, 300);
-        expect(marked()).toEqual([page, grid]);
-        expect(moved()).toEqual([grid, column]);
 
         expect(outside).toHaveBeenCalledTimes(1);
         expect(run).not.toHaveBeenCalled();

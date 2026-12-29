@@ -12,7 +12,6 @@ import {
 import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
 import {
     dashboardPortalLiveEpgProgramStopMs,
-    hasDashboardPortalLiveEpgProgramEnded,
     resolveDashboardPortalLiveEpgProgram,
     sameDashboardPortalLiveEpgProgram,
     type DashboardPortalLiveEpgEntry,
@@ -58,10 +57,6 @@ export const DASHBOARD_PORTAL_LIVE_EPG_TIMING = Object.freeze({
  * No card waits its turn to say what this PC's guide already knows: it is
  * shown at once, for all of them, and the portal's answer keeps the last word
  * (5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7).
- *
- * The answers outlive the dashboard: opened again, it may hold programmes that
- * have ended. The guide is asked what follows them, and the presenter shows
- * none of them (DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR).
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardPortalLiveEpgService implements OnDestroy {
@@ -77,11 +72,8 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
     private wanted = new Map<string, DashboardPortalLiveEpgEntry>();
     private queue: string[] = [];
     private readonly inFlight = new Set<string>();
-    /** What each card held when this PC's guide was last asked for it. */
-    private readonly askedOnThisPc = new Map<
-        string,
-        EpgProgram | null | undefined
-    >();
+    /** Keys this PC's guide was asked for since the answers were dropped. */
+    private readonly askedOnThisPc = new Set<string>();
     private processing = false;
     /** Display offset every cached answer was evaluated under. */
     private stateOffsetMinutes = this.offsetMinutes();
@@ -168,31 +160,20 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
         );
     }
 
-    /** One question for every card with nothing to show, or a programme over. */
+    /** One question for every card with nothing to show yet. */
     private async showWhatThisPcKnows(
         entries: readonly DashboardPortalLiveEpgEntry[]
     ): Promise<void> {
         const shown = this.programsState();
-        const offsetMinutes = this.offsetMinutes();
-        const clockMs = epgProviderClockMs(Date.now(), offsetMinutes);
-        const unknown = entries.filter(({ key }) => {
-            const held = shown.get(key);
-            const asked =
-                this.askedOnThisPc.has(key) &&
-                this.askedOnThisPc.get(key) === held;
-            return (
-                !asked &&
-                (held === undefined ||
-                    hasDashboardPortalLiveEpgProgramEnded(held, clockMs))
-            );
-        });
+        const unknown = entries.filter(
+            ({ key }) => !shown.has(key) && !this.askedOnThisPc.has(key)
+        );
         if (unknown.length === 0) {
             return;
         }
-        for (const { key } of unknown) {
-            this.askedOnThisPc.set(key, shown.get(key));
-        }
+        for (const { key } of unknown) this.askedOnThisPc.add(key);
 
+        const offsetMinutes = this.offsetMinutes();
         const revision = this.sourceSettings.revision();
         const onThisPc = await this.streamResolver
             .loadEpgOnThisPc(unknown.map(({ item }) => item))
@@ -213,7 +194,7 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
                     entry
                 );
                 // A portal that was faster has the last word already.
-                if (program && next.get(entry.key) === shown.get(entry.key)) {
+                if (program && !next.has(entry.key)) {
                     next.set(entry.key, program);
                 }
             }
