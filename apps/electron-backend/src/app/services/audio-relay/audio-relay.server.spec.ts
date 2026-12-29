@@ -492,6 +492,7 @@ describe('AudioRelayServer.inspect', () => {
             durationSeconds: null,
             bitRateKbps: null,
             video: 'h264',
+            videoSize: { height: 1080, width: 1920 },
             audioTracks: [{ index: 0, language: 'fra', title: '' }],
             audioCodecs: ['aac'],
         });
@@ -1289,6 +1290,7 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
             durationSeconds: null,
             bitRateKbps: null,
             video: 'h264',
+            videoSize: { height: 360, width: 640 },
             audioTracks: [{ index: 0, language: '', title: '' }],
             audioCodecs: ['ac3'],
         });
@@ -1307,6 +1309,7 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
             durationSeconds: null,
             bitRateKbps: null,
             video: 'h264',
+            videoSize: { height: 360, width: 640 },
             subtitles: [FRE, SDH, PGS],
             audioTracks: [{ index: 0, language: '', title: '' }],
             audioCodecs: ['ac3'],

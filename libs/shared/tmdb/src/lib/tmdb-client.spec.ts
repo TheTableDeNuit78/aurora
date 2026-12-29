@@ -247,6 +247,10 @@ it.each([
                 : metadata.enrichTv(query);
         for (const details of [await open(), await open()]) {
             expect(details?.overview).toBe(overview);
+            // Whichever way it came, and read again from the cache.
+            expect(details?.aurora_original_overview).toBe(
+                french || !overview ? undefined : true
+            );
             expect(details).not.toHaveProperty('translations');
         }
         expect(asked).toEqual(languages);

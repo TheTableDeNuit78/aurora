@@ -121,7 +121,11 @@ export function fillDetailsFromFallback(
 
     let result = primary;
     if (!hasText(primary.overview) && hasText(fallback.overview)) {
-        result = { ...result, overview: fallback.overview };
+        result = {
+            ...result,
+            overview: fallback.overview,
+            aurora_original_overview: true,
+        };
     }
     if (!hasYoutubeTrailer(primary) && hasYoutubeTrailer(fallback)) {
         result = { ...result, videos: fallback.videos };
@@ -175,9 +179,12 @@ export function fillSeasonFromFallback(
         return {
             ...episode,
             name: hasText(episode.name) ? episode.name : source.name,
-            overview: hasText(episode.overview)
-                ? episode.overview
-                : source.overview,
+            ...(hasText(episode.overview) || !hasText(source.overview)
+                ? {}
+                : {
+                      overview: source.overview,
+                      aurora_original_overview: true as const,
+                  }),
         };
     });
 

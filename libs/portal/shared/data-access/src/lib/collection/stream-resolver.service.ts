@@ -30,6 +30,7 @@ import {
     windowEpgItemsAtProviderClock,
 } from '@iptvnator/shared/interfaces';
 import {
+    rememberedXtreamLiveFormats,
     XtreamApiService,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
@@ -50,6 +51,7 @@ import {
     UnifiedCollectionItem,
     collectionEpgKey,
     createLogger,
+    type ReplayTry,
 } from '@iptvnator/portal/shared/util';
 import { KeptLiveProgramsService } from './kept-live-programs.service';
 
@@ -481,6 +483,15 @@ export class StreamResolverService {
 
         return {
             streamUrl,
+            // As Direct does: the account's second format when the first is
+            // refused, and its own headers.
+            liveAutoTsUrl: this.xtreamUrl.constructAutoLiveTsUrl(
+                creds,
+                item.xtreamId
+            ),
+            userAgent: creds.userAgent,
+            referer: creds.referrer,
+            origin: creds.origin,
             title: item.name,
             thumbnail: item.logo ?? null,
             isLive: true,
@@ -878,7 +889,10 @@ export class StreamResolverService {
     }
 
     private async getXtreamCredentials(playlistId: string): Promise<{
+        allowedOutputFormats?: string[];
         userAgent?: string;
+        referrer?: string;
+        origin?: string;
         serverUrl: string;
         username: string;
         password: string;
@@ -898,9 +912,41 @@ export class StreamResolverService {
             serverUrl: playlist.serverUrl,
             username: playlist.username,
             password: playlist.password,
+            allowedOutputFormats: rememberedXtreamLiveFormats(
+                playlistId,
+                playlist.serverUrl
+            ),
             userAgent: playlist.userAgent?.trim() || undefined,
+            referrer: playlist.referrer?.trim() || undefined,
+            origin: playlist.origin?.trim() || undefined,
             serverTimezone: playlist.serverTimezone,
         };
+    }
+
+    /**
+     * The same programme, to play: the forms of its address, each in its
+     * turn (`ReplayTries`). Null when credentials are missing.
+     */
+    async startXtreamCatchup(
+        item: UnifiedCollectionItem,
+        startTimestamp: number,
+        stopTimestamp: number
+    ): Promise<ReplayTry | null> {
+        const creds = await this.getXtreamCredentials(item.playlistId);
+        if (!creds || !item.xtreamId) return null;
+
+        try {
+            return await this.xtreamUrl.startCatchup(
+                item.playlistId,
+                creds,
+                item.xtreamId,
+                startTimestamp,
+                stopTimestamp,
+                creds.serverTimezone
+            );
+        } catch {
+            return null;
+        }
     }
 
     /**

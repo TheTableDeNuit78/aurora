@@ -23,8 +23,7 @@ describe('AgeRatingChipComponent', () => {
                 DETAIL: {
                     AGE_RATING_UNKNOWN: 'Age: no data',
                     AGE_RATING_PROVIDER: 'Provider',
-                    AGE_RATING_DESCRIPTION:
-                        'Age classification: {{rating}}. Source: {{source}}.',
+                    AGE_RATING_DESCRIPTION: 'Age classification: {{rating}}.',
                     AGE_RATING_COUNTRY_FALLBACK:
                         'No classification for {{country}}; showing {{fallback}}.',
                     AGE_RATING_MULTIPLE:
@@ -46,10 +45,10 @@ describe('AgeRatingChipComponent', () => {
         const control = fixture.nativeElement.querySelector(
             'button'
         ) as HTMLButtonElement;
-        expect(control.getAttribute('aria-label')).toContain(
-            'No classification for FR'
+        // Hugo, 28 Dec 2026 (#3070): no screen names where its data come from.
+        expect(control.getAttribute('aria-label')).toBe(
+            'Age classification: PG-13 · US. No classification for FR; showing US.'
         );
-        expect(control.getAttribute('aria-label')).toContain('TMDB');
         // C107 A (Hugo, 23 Nov 2026): « Âge : aucune donnée » told nothing
         // and took a place under the title. Nothing known, no chip — and no
         // empty host left in the row of chips.

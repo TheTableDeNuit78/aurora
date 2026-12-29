@@ -11,6 +11,10 @@ import {
 } from './player-controls-defaults';
 import { PLAYER_START_PICTURE_FORMAT } from './picture-format';
 import { PlayerControlsComponent } from './player-controls.component';
+import {
+    PLAYER_LIVE_VERSIONS,
+    type PlayerLiveVersion,
+} from './player-live-versions';
 import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
@@ -59,6 +63,8 @@ describe('PlayerControlsComponent settings panel', () => {
     let fake: ReturnType<typeof createFakeController>;
     /** The format the settings give what plays (idea 4). */
     const startFormat = signal('no');
+    const playerVersions = signal<readonly PlayerLiveVersion[]>([]);
+    const playVersion = jest.fn();
 
     const query = (selector: string) =>
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
@@ -128,12 +134,18 @@ describe('PlayerControlsComponent settings panel', () => {
         globalThis.ResizeObserver =
             FakeResizeObserver as unknown as typeof ResizeObserver;
         localStorage.removeItem('volume');
+        playerVersions.set([]);
+        playVersion.mockClear();
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
             providers: [
                 {
                     provide: PLAYER_START_PICTURE_FORMAT,
                     useValue: startFormat,
+                },
+                {
+                    provide: PLAYER_LIVE_VERSIONS,
+                    useValue: { playerVersions, playVersion },
                 },
             ],
         }).compileComponents();
@@ -292,6 +304,60 @@ describe('PlayerControlsComponent settings panel', () => {
             expect(component.settings.hasDot()).toBe(true);
         });
 
+        // Idea 44: the versions of a live channel, first in the panel; they
+        // open it by themselves.
+        it('offers the versions of the channel first, and plays the one picked', () => {
+            setCapabilities({});
+            fixture.detectChanges();
+            expect(component.settings.available()).toBe(false);
+
+            playerVersions.set([
+                { id: 8, quality: '4K', name: null, selected: false },
+                { id: 9, quality: 'HD', name: null, selected: true },
+            ]);
+            component.settings.toggle();
+            fixture.detectChanges();
+            const options = queryAll(
+                '[data-test-id="player-settings-version"] .player-settings__option'
+            );
+            expect(
+                options.map((option) => [
+                    option.textContent?.trim(),
+                    option.getAttribute('aria-checked'),
+                    // What Direct reads as the button goes down
+                    // (5-CHAINE-VERSIONS-DES-L-APPUI-F5): the one playing is
+                    // not started again.
+                    option.getAttribute('data-live-channel'),
+                ])
+            ).toEqual([
+                ['4K', 'false', '8'],
+                ['HD', 'true', null],
+            ]);
+            // An arrow only moves: each version played is a stream opened.
+            options[1].focus();
+            const up = new KeyboardEvent('keydown', {
+                key: 'ArrowUp',
+                bubbles: true,
+            });
+            // CDK's key managers read the legacy `keyCode`.
+            Object.defineProperty(up, 'keyCode', { value: 38 });
+            options[1].dispatchEvent(up);
+            expect(document.activeElement).toBe(options[0]);
+            expect(playVersion).not.toHaveBeenCalled();
+            options[0].click();
+            expect(playVersion).toHaveBeenCalledWith(8);
+
+            // The player tells its state again: the versions keep it open.
+            setState({ volume: 0.4 });
+            fixture.detectChanges();
+            expect(component.settings.isOpen()).toBe(true);
+
+            // A single version: nothing to choose, the panel goes.
+            playerVersions.set([]);
+            fixture.detectChanges();
+            expect(component.settings.isOpen()).toBe(false);
+        });
+
         it('closes from the panel button and from the tune button', () => {
             component.settings.open();
             fixture.detectChanges();
@@ -343,6 +409,28 @@ describe('PlayerControlsComponent settings panel', () => {
             expect(
                 query('[data-test-id="player-controls-settings-panel"]')
             ).toBeNull();
+        });
+
+        // APK-MOBILE.md, 4.19: how the phone decodes a film Android plays.
+        it('says at its end a sound nothing reads, and a picture that costs battery', () => {
+            const notes = () =>
+                queryAll('.player-settings__note').map((note) =>
+                    note.textContent?.trim()
+                );
+            component.settings.open();
+            fixture.detectChanges();
+            expect(notes()).toEqual([]);
+
+            fake.state.update((state) => ({
+                ...state,
+                unheardSound: 'MP2',
+                pictureOnProcessor: true,
+            }));
+            fixture.detectChanges();
+            expect(notes()).toEqual([
+                'EMBEDDED_MPV.PLAYER.SOUND_UNREAD',
+                'EMBEDDED_MPV.PLAYER.PICTURE_ON_PROCESSOR',
+            ]);
         });
     });
 

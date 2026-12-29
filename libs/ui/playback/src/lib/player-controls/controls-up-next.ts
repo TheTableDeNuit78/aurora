@@ -1,4 +1,5 @@
 import { Signal, computed, signal } from '@angular/core';
+import { isRefusalClip } from '@iptvnator/shared/interfaces';
 import type {
     PlayerControlsCapabilities,
     PlayerControlsState,
@@ -87,6 +88,11 @@ export class ControlsUpNext {
             !item ||
             remaining === null ||
             remaining > UP_NEXT_LEAD_SECONDS ||
+            // The provider's refusal, not the episode: its end starts nothing.
+            isRefusalClip(
+                this.duration() ?? 0,
+                item.playingTitleSeconds ?? 0
+            ) ||
             item.label === this.dismissedLabel() ||
             state.isLive ||
             // An ended episode with autoplay off schedules no switch: a

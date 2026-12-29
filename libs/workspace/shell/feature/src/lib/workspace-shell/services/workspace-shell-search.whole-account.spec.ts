@@ -24,6 +24,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
     let service: WorkspaceShellSearchService;
     let navigate: jest.Mock;
     let setSearchTerm: jest.Mock;
+    let searchAhead: jest.Mock;
     let syncInput: jest.Mock;
     let applySearchQuery: jest.Mock;
     const url = signal('/workspace/xtreams/pl-1/vod');
@@ -50,6 +51,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
     beforeEach(() => {
         navigate = jest.fn();
         setSearchTerm = jest.fn();
+        searchAhead = jest.fn();
         syncInput = jest.fn();
         applySearchQuery = jest.fn();
         searchQuery.set('');
@@ -65,6 +67,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
                     provide: XtreamStore,
                     useValue: {
                         setSearchTerm,
+                        searchAhead,
                     },
                 },
                 {
@@ -151,6 +154,50 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
         expect(applySearchQuery).not.toHaveBeenCalled();
         expect(searchQuery()).toBe('matrix');
         expect(service.barQuery()).toBe('');
+        // Too late to ask ahead: the page being built asks (measured).
+        expect(searchAhead).not.toHaveBeenCalled();
+    });
+
+    // 5-RECHERCHE-PREMIERE-FOIS-LENTE-F3: the answer is there at Enter.
+    it('asks the account’s database once the typing pauses, from three letters, never at each one', () => {
+        jest.useFakeTimers();
+        try {
+            for (const typed of ['du', 'dun', 'dune']) {
+                service.onSearchInput(typed);
+                jest.advanceTimersByTime(100);
+            }
+            expect(searchAhead).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(50);
+            expect(searchAhead.mock.calls).toEqual([['pl-1', 'dune']]);
+
+            service.onSearchInput('du');
+            jest.advanceTimersByTime(1000);
+            expect(searchAhead).toHaveBeenCalledTimes(1);
+
+            // Enter leaves it to the page: the pause under way asks nothing.
+            service.onSearchInput('dune 2');
+            service.onSearchEnter('dune 2');
+            jest.advanceTimersByTime(1000);
+            expect(searchAhead).toHaveBeenCalledTimes(1);
+
+            // The account Enter would open; Stalker's and lists: never.
+            for (const path of [
+                '/workspace/downloads',
+                '/workspace/stalker/pl-1/itv',
+                '/workspace/stalker/pl-1/vod',
+                '/workspace/stalker/st-1/actor/976',
+                '/workspace/playlists/pl-1/all',
+            ]) {
+                goTo(path);
+                service.onSearchInput('alien');
+                jest.advanceTimersByTime(1000);
+            }
+            expect(searchAhead.mock.calls.slice(1)).toEqual([
+                ['pl-9', 'alien'],
+            ]);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('starts the bar empty on another page or category', () => {
@@ -269,6 +316,76 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
             expect(syncInput).toHaveBeenCalledWith('dune');
         }
     );
+
+    // DEFAUT-NOUVEAUTES-LOUPE: the magnifier was off on « Nouveautés » (Hugo,
+    // 29 Nov 2026 at 18:05: « qu'importe l'écran où je suis »). The page has
+    // no list to filter: no field of its own, no `depuis` to put first.
+    it('on Nouveautés the bar opens the active account search', () => {
+        goTo('/workspace/new-titles');
+
+        expect(service.canUseSearch()).toBe(true);
+        expect(service.searchesWholeAccount()).toBe(true);
+        expect(service.listSearch.pageField?.()).toBe(false);
+
+        service.onSearchEnter(' dune ');
+
+        expect(setSearchTerm).toHaveBeenCalledWith('dune');
+        expect(navigate).toHaveBeenCalledWith(
+            ['/workspace', 'xtreams', 'pl-9', 'search'],
+            { queryParams: { q: 'dune' } }
+        );
+    });
+
+    it('on Nouveautés the bar stays off without an Xtream account active', () => {
+        activeAccount.set({ provider: 'playlists', playlistId: 'm3u-1' });
+        goTo('/workspace/new-titles');
+
+        expect(service.searchesWholeAccount()).toBe(false);
+        expect(service.canUseSearch()).toBe(false);
+    });
+
+    // DEFAUT-ACTEUR-LOUPE: the magnifier was off on an actor's page, reached
+    // from the search or a sheet. It searches the account the page is in, not
+    // the active one; the page has no list to filter.
+    it.each([
+        ['/workspace/xtreams/pl-1/actor/976', 'xtreams', 1],
+        ['/workspace/xtreams/pl-1/actor/976?from=movie-5', 'xtreams', 1],
+        ['/workspace/stalker/st-1/actor/976', 'stalker', 0],
+    ] as const)(
+        'on an actor page (%s) the bar opens that account search',
+        (path, provider, xtreamTerms) => {
+            goTo(path);
+
+            expect(service.canUseSearch()).toBe(true);
+            expect(service.searchesWholeAccount()).toBe(true);
+            expect(service.listSearch.pageField?.()).toBe(false);
+
+            service.onSearchEnter(' dune ');
+
+            expect(navigate).toHaveBeenCalledWith(
+                [
+                    '/workspace',
+                    provider,
+                    provider === 'xtreams' ? 'pl-1' : 'st-1',
+                    'search',
+                ],
+                { queryParams: { q: 'dune' } }
+            );
+            // The Xtream store's term is the Xtream search's alone.
+            expect(setSearchTerm).toHaveBeenCalledTimes(xtreamTerms);
+        }
+    );
+
+    it.each([
+        '/workspace/xtreams/pl-1/actor',
+        '/workspace/playlists/pl-1/actor/976',
+        '/workspace/stalker/st-1/radio',
+    ])('keeps the bar off on %s, no page of the app', (path) => {
+        goTo(path);
+
+        expect(service.searchesWholeAccount()).toBe(false);
+        expect(service.canUseSearch()).toBe(false);
+    });
 
     // C203 (Hugo, 29 Nov 2026 at 18:13: « Quand on est réglage, on cherche
     // que dans réglage »): Settings keeps its own search.

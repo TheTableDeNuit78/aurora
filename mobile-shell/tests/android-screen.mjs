@@ -351,11 +351,14 @@ try {
             return {
                 seen: Math.round(sight.height),
                 hidden: Math.round(bottom - sight.offsetTop - sight.height),
+                held: document.activeElement?.id === 'synthetic-field',
             };
         });
     const before = await field();
     // An older engine: part of that room is under the page, less than half the field's height.
     const top = hears ? room : room * 0.6;
+    // Google's keyboard may open its lesson, « Try out your stylus », in place of itself (Android 16).
+    set('secure', 'stylus_handwriting_enabled', 0);
     adb(
         'shell',
         'input',

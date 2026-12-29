@@ -4,6 +4,20 @@
 
 $soft: var(--app-guide-soft, #{$text-secondary});
 
+// The tall sheet's summary and what follows it, the bar or the note: its own
+// queries (at the end) count with them.
+$summary-size: 15px;
+$summary-pitch: 1.45;
+$summary-above: 12px;
+$summary-line: $summary-size * $summary-pitch;
+$bar-height: 4px;
+$bar-above: 14px;
+$bar-above-tight: 10px;
+$note-size: 13px;
+$note-pitch: 1.4;
+$note-above: 12px;
+$note: $note-above + $note-size * $note-pitch;
+
 :host {
     display: block;
     min-width: 0;
@@ -55,6 +69,10 @@ $soft: var(--app-guide-soft, #{$text-secondary});
         margin-right: 5px;
         vertical-align: 1px;
     }
+}
+// A box of its own in the tall sheet only.
+.now-playing__rest {
+    display: contents;
 }
 .now-playing__title {
     font-size: 16px;
@@ -211,6 +229,19 @@ kbd {
             gap: 0;
             min-height: 0;
             overflow: hidden;
+
+            > * {
+                flex: none;
+            }
+            // The room under the title and the pills: a title on two lines
+            // takes that of a line of the summary. Shrunk as before, both were
+            // cut through a line (DEFAUT-GUIDE-TITRE-LONG-COUPE).
+            > .now-playing__rest {
+                display: block;
+                flex: 1 1 0;
+                min-height: 0;
+                container: guide-sheet-rest / size;
+            }
         }
         // `.sur`: 13px in the second ink, « chaîne · heures · il reste ».
         .now-playing__eyebrow {
@@ -240,9 +271,9 @@ kbd {
         }
         // A picked past programme without archive: why there is no « Regarder ».
         .now-playing__note {
-            margin: 12px 0 0;
-            font-size: 13px;
-            line-height: 1.4;
+            margin: $note-above 0 0;
+            font-size: $note-size;
+            line-height: $note-pitch;
             color: var(--app-body-color, #{$text-secondary});
         }
         // `.logo.l28`: 28px, rounded 8px, 10px before the name.
@@ -307,10 +338,10 @@ kbd {
         }
         // `.desc`: the soft ink at the body's 15px, two lines at most.
         .now-playing__desc {
-            margin-top: 12px;
+            margin-top: $summary-above;
             max-width: 72ch;
-            font-size: 15px;
-            line-height: 1.45;
+            font-size: $summary-size;
+            line-height: $summary-pitch;
             color: $soft;
             white-space: normal;
             display: -webkit-box;
@@ -319,7 +350,7 @@ kbd {
         }
         // `.barre`: 4px of the prism, 420px at most; its hours are above.
         .now-playing__progress {
-            margin-top: 14px;
+            margin-top: $bar-above;
             max-width: 420px;
 
             span {
@@ -341,7 +372,9 @@ kbd {
             flex-direction: row;
             align-items: center;
             gap: 14px;
-            margin-top: 12px;
+            // At the bottom whatever is above; 10px, so that a line of the
+            // summary holds under a title of two.
+            margin-top: 10px;
             padding-bottom: 4px;
 
             @include mat.button-overrides(
@@ -390,5 +423,35 @@ kbd {
                 border-color: rgba(14, 14, 18, 0.25);
             }
         }
+    }
+}
+
+// The summary by whole lines: two, as the maquette, when they hold with the
+// bar or the note under them, else one, else none.
+@container guide-sheet-rest (height < #{$summary-above + 2 * $summary-line + $bar-above + $bar-height}) {
+    .now-playing:not(.now-playing--collapsed) {
+        .now-playing__desc {
+            -webkit-line-clamp: 1;
+        }
+        .now-playing__progress {
+            margin-top: $bar-above-tight;
+        }
+    }
+}
+@container guide-sheet-rest (height < #{$summary-above + 2 * $summary-line + $note}) {
+    .now-playing:not(.now-playing--collapsed)
+        .now-playing__desc:has(~ .now-playing__note) {
+        -webkit-line-clamp: 1;
+    }
+}
+@container guide-sheet-rest (height < #{$summary-above + $summary-line + $bar-above-tight + $bar-height}) {
+    .now-playing:not(.now-playing--collapsed) .now-playing__desc {
+        display: none;
+    }
+}
+@container guide-sheet-rest (height < #{$summary-above + $summary-line + $note}) {
+    .now-playing:not(.now-playing--collapsed)
+        .now-playing__desc:has(~ .now-playing__note) {
+        display: none;
     }
 }

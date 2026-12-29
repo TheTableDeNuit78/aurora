@@ -1,7 +1,9 @@
 import {
+    isMarkedCopy,
     normalizeTitleKeys,
     type CatalogTitleMatch,
 } from '@iptvnator/shared/interfaces';
+import type { LanguageCategory } from './french-only-rows';
 
 /**
  * 3R-TEL-ACCUEIL-TMDB-F5 — the phone's side of `DB_MATCH_TITLES`: which
@@ -28,6 +30,7 @@ export interface PwaTitleRow {
     readonly title: string;
     readonly xtreamId: number;
     readonly categoryId: number;
+    readonly categoryName?: string;
 }
 
 /** One account's titles of one type, keyed both ways. */
@@ -65,7 +68,8 @@ export function buildPwaTitleIndex(
     playlistId: string,
     playlistName: string,
     type: 'movie' | 'series',
-    items: readonly PwaListedTitle[]
+    items: readonly PwaListedTitle[],
+    categories: readonly LanguageCategory[] = []
 ): PwaTitleIndexDraft {
     const index: PwaTitleIndexDraft = {
         playlistId,
@@ -74,14 +78,22 @@ export function buildPwaTitleIndex(
         exact: new Map(),
         base: new Map(),
     };
-    addPwaTitles(index, items);
+    addPwaTitles(index, items, categories);
     return index;
 }
 
+/** `categories`, the PC's or the provider's: they may say a row's language. */
 export function addPwaTitles(
     { exact, base }: PwaTitleIndexDraft,
-    items: readonly PwaListedTitle[]
+    items: readonly PwaListedTitle[],
+    categories: readonly LanguageCategory[] = []
 ): void {
+    const names = new Map(
+        categories.map((category) => [
+            Number(category.category_id ?? category.id),
+            category.category_name ?? category.name,
+        ])
+    );
     for (const item of items) {
         const xtreamId = Number(item.xtream_id);
         const categoryId = Number(item.category_id);
@@ -93,7 +105,12 @@ export function addPwaTitles(
             continue;
         const keys = normalizeTitleKeys(item.title);
         if (!keys.exact) continue;
-        const row: PwaTitleRow = { title: item.title, xtreamId, categoryId };
+        const row: PwaTitleRow = {
+            title: item.title,
+            xtreamId,
+            categoryId,
+            categoryName: names.get(categoryId),
+        };
         push(exact, keys.exact, row);
         if (keys.base && keys.base !== keys.exact) push(base, keys.base, row);
     }
@@ -103,7 +120,8 @@ export function addPwaTitles(
  * Every row of every index that answers each title: exact ones first (the
  * stronger evidence), then year-stripped ones with their year, at most
  * PWA_TITLE_MATCH_PER_TITLE per title, in the indexes' and the catalogs'
- * order within a tier. A title that normalizes to nothing answers nothing:
+ * order within a tier; the copies marked « HQ » last, as on the PC
+ * (`isMarkedCopy`). A title that normalizes to nothing answers nothing:
  * no row is indexed under an empty key.
  */
 export function matchPwaTitles(
@@ -121,10 +139,11 @@ export function matchPwaTitles(
     for (const queryTitle of unique) {
         const wanted = normalizeTitleKeys(queryTitle).exact;
         const found: CatalogTitleMatch[] = [];
+        const marked: CatalogTitleMatch[] = [];
         for (const tier of ['exact', 'base'] as const) {
             for (const index of indexes) {
                 for (const row of index[tier].get(wanted) ?? []) {
-                    found.push({
+                    (isMarkedCopy(row.title) ? marked : found).push({
                         queryTitle,
                         playlistId: index.playlistId,
                         playlistName: index.playlistName,
@@ -136,11 +155,14 @@ export function matchPwaTitles(
                                 ? null
                                 : normalizeTitleKeys(row.title).trailingYear,
                         catalogTitle: row.title,
+                        catalogCategoryName: row.categoryName,
                     });
                 }
             }
         }
-        matches.push(...found.slice(0, PWA_TITLE_MATCH_PER_TITLE));
+        matches.push(
+            ...[...found, ...marked].slice(0, PWA_TITLE_MATCH_PER_TITLE)
+        );
     }
     return matches;
 }

@@ -1,5 +1,4 @@
 import {
-    computed,
     DestroyRef,
     effect,
     ElementRef,
@@ -24,21 +23,9 @@ export function createLiveCatalogShowcase(page: {
     shown: Signal<boolean>;
     /** The header: the column starts under it. */
     lead: Signal<ElementRef<HTMLElement> | undefined>;
-    /**
-     * The grid shows, its column folded or not (`shown` without the fold);
-     * `shown` when absent.
-     */
-    tiles?: Signal<boolean>;
 }) {
     const layout = inject(CatalogShowcaseLayoutService);
-    // The account's warning strip stays in view, IPTVnator's layout kept.
-    const mode = computed(() => page.shown() && !layout.noticeAbove());
-    // The old toolbar heads the grid whenever it shows (direct.md § 6): the
-    // old app never folded its column, so a folded one keeps the sort,
-    // « Rafraîchir », « Catégories » and the count (20 Nov 2026). Under an
-    // account's notice the field alone heads it (C70 A).
-    const tiles = page.tiles ?? page.shown;
-    const toolbar = computed(() => tiles() && !layout.noticeAbove());
+    const mode = page.shown;
     const tell = (active: boolean) => {
         layout.fixedLead.set(active);
         layout.active.set(active);
@@ -71,5 +58,5 @@ export function createLiveCatalogShowcase(page: {
         layout.leadHeight.set(0);
     });
 
-    return { mode, toolbar };
+    return { mode };
 }

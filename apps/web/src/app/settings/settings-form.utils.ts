@@ -3,6 +3,7 @@ import {
     FormArray,
     FormBuilder,
     FormControl,
+    FormGroup,
     Validators,
 } from '@angular/forms';
 import {
@@ -29,6 +30,7 @@ import {
     StreamFormat,
     validateEpgSourceReferenceControl,
     VideoPlayer,
+    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -96,8 +98,10 @@ export function createSettingsForm(
         startupWindowMode: 'normal' as StartupWindowMode,
         stripCountryPrefix: false,
         showLiveSectionTitles: false,
+        oneLinePerChannel: true,
         showStalkerPortals: false,
         portalConnectivityGuard: true,
+        waitDuringGames: true,
         showFrenchContentOnly: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
@@ -145,6 +149,21 @@ export function createSettingsForm(
 }
 
 export type SettingsForm = ReturnType<typeof createSettingsForm>;
+
+/**
+ * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
+ * `createSettingsForm`'s controls: staged, discarded, counted and saved like
+ * them (`save`). Outside that form's type, which the page and its sections
+ * share: read by its name.
+ */
+export function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
+    (form as FormGroup).addControl(
+        'xtreamUpdatePeriod',
+        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
+        { emitEvent: false }
+    );
+    return form;
+}
 
 export function applyEpgUrlsToFormArray(
     epgUrl: FormArray,
@@ -210,8 +229,10 @@ export function createSettingsFromFormValue(
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
         stripCountryPrefix: value.stripCountryPrefix ?? false,
         showLiveSectionTitles: value.showLiveSectionTitles === true,
+        oneLinePerChannel: value.oneLinePerChannel !== false,
         showStalkerPortals: value.showStalkerPortals === true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
+        waitDuringGames: value.waitDuringGames !== false,
         showFrenchContentOnly: value.showFrenchContentOnly !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,

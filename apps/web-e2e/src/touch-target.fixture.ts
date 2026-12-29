@@ -9,7 +9,7 @@ export async function tropPetits(page: Page): Promise<string[]> {
         const BOUTON =
             'button, a[href], summary, select, [role="button"], [role="tab"], ' +
             '[role="radio"], [role="switch"], [role="checkbox"], [role="menuitem"], ' +
-            '.grid-card-fav';
+            '[role="menuitemradio"], .grid-card-fav';
         const deuxImages = () =>
             new Promise((fini) =>
                 requestAnimationFrame(() => requestAnimationFrame(fini))

@@ -88,6 +88,26 @@ describe('EpgListViewComponent', () => {
         return row as EpgListRow;
     }
 
+    /** A list of 400 px that scrolls, each row of 60 px at `rowTop()` in it. */
+    function layRowsAt(rowTop: () => number): void {
+        jest.spyOn(
+            Element.prototype,
+            'getBoundingClientRect'
+        ).mockImplementation(function (this: Element) {
+            const top = this.matches('.g-row') ? rowTop() : 0;
+            const height = this.matches('.g-row') ? 60 : 400;
+            return { top, bottom: top + height, height } as DOMRect;
+        });
+        jest.spyOn(
+            HTMLElement.prototype,
+            'clientHeight',
+            'get'
+        ).mockReturnValue(400);
+        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(
+            2000
+        );
+    }
+
     it('renders the list when programmes exist for the current day', () => {
         setInputs({ programs: [programAt(0, 120, 'Now')] });
         expect(component.renderState()).toBe('list');
@@ -195,22 +215,7 @@ describe('EpgListViewComponent', () => {
     // the scroll checked the guide and every component above it.
     it('checks nothing while its list scrolls, until the strip changes', async () => {
         let rowTop = 0;
-        jest.spyOn(
-            Element.prototype,
-            'getBoundingClientRect'
-        ).mockImplementation(function (this: Element) {
-            const top = this.matches('.g-row') ? rowTop : 0;
-            const height = this.matches('.g-row') ? 60 : 400;
-            return { top, bottom: top + height, height } as DOMRect;
-        });
-        jest.spyOn(
-            HTMLElement.prototype,
-            'clientHeight',
-            'get'
-        ).mockReturnValue(400);
-        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(
-            2000
-        );
+        layRowsAt(() => rowTop);
         try {
             setInputs({ programs: [programAt(-1, 120, 'Now')] });
             fixture.detectChanges();
@@ -243,6 +248,81 @@ describe('EpgListViewComponent', () => {
             ).toBeTruthy();
             expect(checks).toBeGreaterThan(0);
         } finally {
+            jest.restoreAllMocks();
+        }
+    });
+
+    // DEFAUT-GUIDE-RESTE-SUR-LA-VEILLE-F8: left open past midnight, the list
+    // kept the day before, and did not offer « Now » either.
+    it('goes on to the new day at midnight when left on now, and stays where it was moved', () => {
+        let rowTop = 0;
+        layRowsAt(() => rowTop);
+        jest.useFakeTimers();
+        const pass = (minutes: number) => {
+            jest.advanceTimersByTime(minutes * 60_000);
+            fixture.detectChanges();
+        };
+        const moveTo = (top: number) => {
+            rowTop = top;
+            fixture.nativeElement
+                .querySelector('.g-list')
+                .dispatchEvent(new Event('scroll'));
+        };
+        /** From 23:00 to 1:30: the days said, what is on air, « Now » offered. */
+        const throughTheNight = (move: () => void, tomorrowToo = true) => {
+            jest.setSystemTime(new Date(2026, 8, 6, 23, 0));
+            rowTop = 0;
+            fixture.destroy();
+            fixture = TestBed.createComponent(EpgListViewComponent);
+            component = fixture.componentInstance;
+            const days: string[] = [];
+            component.selectedDateChange.subscribe((day) => days.push(day));
+            const programs = [
+                programAt(-120, 130, 'Evening'),
+                programAt(10, 110, 'Film'),
+                programAt(120, 60, 'Night'),
+            ];
+            setInputs({ programs: programs.slice(0, tomorrowToo ? 3 : 1) });
+            fixture.detectChanges();
+            move();
+            pass(59);
+            pass(1);
+            pass(90);
+            return [
+                days,
+                component.nowRow()?.program.title,
+                component.showJump(),
+            ];
+        };
+        try {
+            // Left on now, whose row went off screen by itself.
+            expect(throughTheNight(() => (rowTop = -200))).toEqual([
+                ['2026-09-07'],
+                'Night',
+                false,
+            ]);
+            // Moved ahead of now, which came there by itself.
+            expect(
+                throughTheNight(() => {
+                    moveTo(-200);
+                    rowTop = 100;
+                })
+            ).toEqual([['2026-09-07'], 'Night', false]);
+            // Moved elsewhere.
+            expect(throughTheNight(() => moveTo(-200))).toEqual([
+                [],
+                undefined,
+                true,
+            ]);
+            // Nothing to show on the new day.
+            expect(throughTheNight(() => undefined, false)).toEqual([
+                [],
+                undefined,
+                true,
+            ]);
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
             jest.restoreAllMocks();
         }
     });

@@ -9,6 +9,7 @@ import {
     SHAKA_ERROR_CODE,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
+import type { StreamRefusal } from '@iptvnator/services';
 import type { PlaybackCut } from '@iptvnator/shared/interfaces';
 import { getDiagnosticEvidence } from './playback-diagnostic-summary.util';
 import {
@@ -33,6 +34,8 @@ export interface DiagnosticProviderFacts {
     readonly silent?: boolean;
     /** Somebody else on the account (C179). */
     readonly accountInUse?: boolean;
+    /** Why it refused this title, as its account says (4.29). */
+    readonly refusal?: StreamRefusal | null;
     /**
      * 4-27: the device said it was offline, and nothing answered since —
      * the cause the panel tells first.
@@ -267,6 +270,12 @@ export function createDiagnosticReport(
                     : undefined,
             providerSilent: onlyTrue(provider?.silent),
             accountInUse: onlyTrue(provider?.accountInUse),
+            providerRefusal: allowed(provider?.refusal, [
+                'expired',
+                'closed',
+                'full',
+                'network',
+            ]),
             // 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1: absent, nothing was cut.
             accountPlace: allowed(provider?.cut?.place, [
                 'free',

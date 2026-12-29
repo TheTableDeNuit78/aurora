@@ -70,6 +70,27 @@ describe('createGridChannelTiles — what Direct’s tiles and rows read', () =>
         );
     });
 
+    // Idea 44: « FHD » goes to the button that opens the versions.
+    it('leaves a name’s quality to its version’s button, in the words too', () => {
+        const version = signal<string | null>('FHD');
+        const tiles = createGridChannelTiles(
+            signal(null),
+            signal('fr'),
+            () => null,
+            () => () => version()
+        );
+        const item = { xtream_id: 1, title: 'FR: TF1 FHD', num: 1 };
+        const shown = () => tiles.tile(item, item.title);
+
+        expect([shown().name, shown().version]).toEqual(['TF1', 'FHD']);
+        expect(tiles.tileLabel(item, item.title, null)).toBe('FR 1 TF1 FHD');
+        expect(tiles.rowLabel(item, item.title, null)).toBe('1 FR TF1 FHD');
+
+        // Its other versions gone: the whole name again.
+        version.set(null);
+        expect([shown().name, shown().version]).toEqual(['TF1 FHD', null]);
+    });
+
     // The 4K badge of Direct (Hugo, 27 Nov 2026 at 12:45: « le badge 4K sur
     // les films, séries ou directs qui sont vraiment en 4K »; 12:52: « j'ai
     // pas envie de voir chaque flux »): the category's name, as Films' cards.

@@ -4,6 +4,7 @@ import type {
     APIRequestContext,
     Browser,
     BrowserContextOptions,
+    Locator,
     Page,
 } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -153,6 +154,23 @@ async function telephone(
         }
     );
     return { page, questions: () => questions };
+}
+
+/** Les comptes où le téléphone dit à son PC avoir vu quelqu'un, au dernier rapport. */
+function ditesAuPc(page: Page): () => string[] {
+    let vus: string[] = [];
+    page.on('request', (demande) => {
+        if (
+            demande.method() !== 'PUT' ||
+            !demande.url().endsWith('/v1/aurora/playing')
+        )
+            return;
+        const { seen = [] } = demande.postDataJSON() as {
+            seen?: { username: string }[];
+        };
+        vus = seen.map(({ username }) => username);
+    });
+    return () => vus;
 }
 
 /** Le téléphone joint au PC, comme par son QR. */
@@ -349,6 +367,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         const pc = [flux];
         const { page, questions } = await telephone(browser, pc);
         try {
+            const vus = ditesAuPc(page);
             await joindreLePc(page);
             await lireLaFiche(page, fiche);
             // La capture d'abord : sur l'ancien code aussi (la fausse), pour
@@ -403,8 +422,12 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             );
 
             // Le PC lit un autre compte : la feuille garde « un autre appareil ».
+            // Quelqu'un est donc là : le téléphone le dit à son PC, qui
+            // demandera aussi ce soir (DEFAUT-PARENT-COUPE-SIX-MINUTES).
             pc.splice(0, pc.length, `${MOCK_SERVER}/movie/autre/autre/1.mkv`);
+            expect(vus()).toEqual([]);
             await lireLaFiche(page, fiche);
+            await expect.poll(vus).toEqual([COMPTE.username]);
             await expect(feuille(page)).toContainText(
                 'Ce compte est déjà utilisé sur un autre appareil.'
             );
@@ -666,7 +689,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         browser,
         request,
     }, testInfo) => {
-        test.setTimeout(90_000);
+        test.setTimeout(120_000);
         const { fiche, flux } = await premierFilm(request);
         const [categoryId, xtreamId] = fiche.split('/').slice(-2).map(Number);
         const clip = makeSoundClip();
@@ -691,9 +714,27 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             films: [] as object[],
             enRoute: [] as object[],
             demandes: [] as object[],
+            /** « Mes fichiers » : ce que ses disques ont, où un film est laissé. */
+            disque: [] as object[],
+            places: [] as { positionSeconds: number }[],
         };
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}`, (route) =>
             route.fulfill({ json: lePc.films })
+        );
+        const mesFichiers = '/v1/aurora/pc-library';
+        const jaquette = `${mesFichiers}/picture/AbCdEfGhIjKlMnOpQrStUvWx/dune`;
+        await page.route(
+            `${AURORA_STORAGE_BACKEND_URL}${mesFichiers}`,
+            (route) =>
+                route.fulfill({
+                    json: { files: lePc.disque, folders: [], reading: false },
+                })
+        );
+        await page.route(`${AURORA_STORAGE_BACKEND_URL}${jaquette}`, (route) =>
+            route.fulfill({
+                contentType: 'image/svg+xml',
+                body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#c96"/></svg>',
+            })
         );
         await page.route(
             `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/pc-downloads`,
@@ -702,16 +743,25 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                     return route.fulfill({ json: lePc.enRoute });
                 const demande = route.request().postDataJSON();
                 lePc.demandes.push(demande);
-                lePc.enRoute = [
-                    {
-                        id: 18,
-                        playlistId: PORTAIL.id,
-                        contentType: demande.order.contentType,
-                        xtreamId: demande.order.xtreamId,
-                        status: 'downloading',
-                        percent: 43,
-                    },
-                ];
+                lePc.enRoute =
+                    demande.action === 'start'
+                        ? [
+                              {
+                                  id: 18,
+                                  playlistId: PORTAIL.id,
+                                  contentType: demande.order.contentType,
+                                  xtreamId: demande.order.xtreamId,
+                                  status: 'downloading',
+                                  percent: 43,
+                              },
+                          ]
+                        : lePc.enRoute.map((un) => ({
+                              ...un,
+                              status:
+                                  demande.action === 'pause'
+                                      ? 'paused'
+                                      : 'downloading',
+                          }));
                 return route.fulfill({ json: { success: true } });
             }
         );
@@ -721,27 +771,51 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 animations: 'disabled',
                 path: testInfo.outputPath(nom),
             });
+        /** Its name under its round, never cut (« Télécharger su… »). */
+        const nomEntier = (bouton: Locator) =>
+            expect
+                .poll(() =>
+                    bouton
+                        .locator('.play-btn__label')
+                        .evaluate((nom) => nom.scrollWidth - nom.clientWidth)
+                )
+                .toBe(0);
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}/17`, (route) =>
             route.fulfill({ json: { path: film } })
         );
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${film}`, (route) =>
             fulfillBytes(route, clip)
         );
+        const duDisque = film.replace('AbCd', 'DuDi');
+        await page.route(`${AURORA_STORAGE_BACKEND_URL}${duDisque}`, (route) =>
+            fulfillBytes(route, clip)
+        );
+        await page.route(
+            `${AURORA_STORAGE_BACKEND_URL}${mesFichiers}/dune/open`,
+            (route) => route.fulfill({ json: { path: duDisque } })
+        );
+        await page.route(
+            `${AURORA_STORAGE_BACKEND_URL}${mesFichiers}/dune/place`,
+            (route) => {
+                lePc.places.push(route.request().postDataJSON());
+                return route.fulfill({ json: null });
+            }
+        );
         try {
             await joindreLePc(page);
-            await test.step('le film : « Télécharger sur le PC », où il en est, puis « Sur ton PC »', async () => {
+            await test.step('le film : « Vers le PC », où il en est, puis « Sur ton PC »', async () => {
                 await page.goto(fiche);
                 const bouton = page.locator(
                     '[data-testid="vod-download-start"]'
                 );
-                await expect(bouton).toContainText('Télécharger sur le PC', {
+                await expect(bouton).toHaveText(/^\s*Vers le PC\s*$/, {
                     timeout: 30_000,
                 });
+                await nomEntier(bouton);
                 await image('telecharger-sur-le-pc.png');
                 await bouton.tap();
-                await expect(
-                    page.locator('[data-test-id="detail-to-pc"]')
-                ).toHaveText(/^\s*Vers ton PC\s: 43\s%\s*$/);
+                const puce = page.locator('[data-test-id="detail-to-pc"]');
+                await expect(puce).toHaveText(/^\s*Vers ton PC\s: 43\s%\s*$/);
                 expect(lePc.demandes).toEqual([
                     {
                         action: 'start',
@@ -753,16 +827,30 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                         }),
                     },
                 ]);
+                const enRoute = page.locator(
+                    '[data-testid="vod-download-progress"]'
+                );
+                await expect(enRoute).toHaveText(/^\s*Pause\s*$/);
+                await nomEntier(enRoute);
                 await image('vers-ton-pc-fiche.png');
+                await enRoute.tap();
+                await expect(puce).toHaveText('En pause sur ton PC');
+                // Jamais « Reprendre » : le grand bouton le dit déjà d'un film commencé.
+                await expect(enRoute).toHaveText(/^\s*Vers le PC\s*$/);
+                await image('vers-ton-pc-pause.png');
+                await enRoute.tap();
+                await expect(puce).toHaveText(/^\s*Vers ton PC\s: 43\s%\s*$/);
+                expect(lePc.demandes.slice(1)).toEqual([
+                    { action: 'pause', id: 18 },
+                    { action: 'resume', id: 18 },
+                ]);
                 lePc.films = [leFilm];
                 lePc.enRoute = [];
                 await expect(surLePc).toHaveText('Sur ton PC', {
                     timeout: 10_000,
                 });
                 await expect(bouton).toHaveCount(0);
-                await expect(
-                    page.locator('[data-testid="vod-download-progress"]')
-                ).toHaveCount(0);
+                await expect(enRoute).toHaveCount(0);
             });
 
             await test.step('un épisode : par son « ⋯ », et où il en est sur sa ligne', async () => {
@@ -781,15 +869,76 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 lePc.enRoute = [];
             });
 
+            // L'Accueil est déjà ouvert quand le film finit sur le PC : la
+            // rangée vient d'elle-même (Hugo, 25 déc. 2026, #2950).
+            lePc.films = [];
+            const luAOuverture = page.waitForResponse(
+                `${AURORA_STORAGE_BACKEND_URL}${duPc}`,
+                { timeout: 30_000 }
+            );
             await page.goto('/');
+            await luAOuverture;
             const rangee = page.locator(
                 '[data-test-id="dashboard-pc-films-rail"]'
             );
+            await expect(
+                page.locator('[data-test-id="dashboard-page"]')
+            ).toBeVisible();
+            await expect(rangee).toHaveCount(0);
+            // « Mes fichiers » (Hugo, 25 déc. 2026, #2956) : les films et les
+            // séries des disques du PC, qu'aucun compte ne donne.
+            const surSesDisques = page.locator(
+                '[data-test-id="dashboard-pc-library-rail"]'
+            );
+            await expect(surSesDisques).toHaveCount(0);
+            lePc.films = [leFilm];
+            const unFichier = { sizeBytes: 1, modifiedAt: 1, playsHere: true };
+            lePc.disque = [
+                {
+                    ...unFichier,
+                    id: 'dune',
+                    kind: 'film',
+                    title: 'Dune',
+                    year: 2021,
+                    posterUrl: jaquette,
+                    place: { at: 2, durationSeconds: 30, positionSeconds: 12 },
+                },
+                {
+                    ...unFichier,
+                    id: 'dark-1',
+                    kind: 'episode',
+                    title: '',
+                    seriesTitle: 'Dark',
+                    season: 1,
+                    episode: 1,
+                },
+            ];
             await expect(rangee).toContainText('Sur ton PC', {
                 timeout: 30_000,
             });
             await rangee.scrollIntoViewIfNeeded();
             await image('sur-ton-pc-accueil.png');
+            await expect(surSesDisques).toContainText('Mes fichiers', {
+                timeout: 30_000,
+            });
+            const dune = surSesDisques.getByRole('link', { name: /Dune/ });
+            await expect(dune).toHaveAttribute(
+                'href',
+                '/workspace/downloads/files/dune'
+            );
+            await expect(
+                surSesDisques.getByRole('link', { name: /Dark/ })
+            ).toHaveAttribute('href', '/workspace/downloads/files/serie-dark');
+            await surSesDisques.scrollIntoViewIfNeeded();
+            // La jaquette posée à côté du film, passée par le PC.
+            await expect
+                .poll(() =>
+                    dune
+                        .locator('img')
+                        .evaluate((img: HTMLImageElement) => img.naturalWidth)
+                )
+                .toBeGreaterThan(0);
+            await image('mes-fichiers-accueil.png');
 
             await rangee.getByRole('link', { name: 'Film téléchargé' }).tap();
             await expect(page).toHaveURL(new RegExp(`${fiche}$`));
@@ -798,16 +947,177 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
 
             await page.locator('[data-testid="vod-primary-action"]').tap();
             const video = page.locator('app-web-player-view video');
-            await expect
-                .poll(
-                    () =>
-                        video.evaluate((v: HTMLVideoElement) =>
-                            v.currentTime > 1 ? v.currentSrc : ''
-                        ),
-                    { timeout: 20_000 }
-                )
-                .toBe(`${AURORA_STORAGE_BACKEND_URL}${film}`);
+            /** Ce film du PC joue, cette seconde passée. */
+            const joue = (lequel: string, seconde: number) =>
+                expect
+                    .poll(
+                        () =>
+                            video.evaluate(
+                                (v: HTMLVideoElement, apres) =>
+                                    v.currentTime > apres ? v.currentSrc : '',
+                                seconde
+                            ),
+                        { timeout: 20_000 }
+                    )
+                    .toBe(`${AURORA_STORAGE_BACKEND_URL}${lequel}`);
+            await joue(film, 1);
             await expect(feuille(page)).toHaveCount(0);
+
+            await test.step('un film du disque : « Reprendre » le lit au PC, où il en était, et sa place y retourne', async () => {
+                await page.goto('/');
+                await surSesDisques
+                    .getByRole('link', { name: 'Tout voir' })
+                    .tap({ timeout: 30_000 });
+                const liste = page.locator('[data-test-id="downloads-files"]');
+                await expect(liste).toContainText('Dune');
+                await image('mes-fichiers-liste.png');
+                await page.goBack();
+                await dune.tap({ timeout: 30_000 });
+                await expect(page).toHaveURL(/\/downloads\/files\/dune$/);
+                const lire = page.locator('[data-testid="pc-library-play"]');
+                await expect(lire).toContainText('Reprendre');
+                await image('mes-fichiers-fiche.png');
+                await lire.tap();
+                await joue(duDisque, 12);
+                await expect
+                    .poll(() => lePc.places.at(-1)?.positionSeconds ?? 0)
+                    .toBeGreaterThanOrEqual(12);
+                await expect(feuille(page)).toHaveCount(0);
+
+                // Tout l'écran ; le geste Retour le réduit, puis celui de la
+                // fiche le ferme d'abord, et la fiche reste.
+                const lecteur = page.locator(
+                    'app-portal-inline-player section.player-shell'
+                );
+                await expect
+                    .poll(async () => {
+                        const b = await lecteur.boundingBox();
+                        return b && [b.x, b.y, b.width, b.height].join(' ');
+                    })
+                    .toBe('0 0 390 844');
+                await image('mes-fichiers-lecteur.png');
+                await page.goBack();
+                await expect(
+                    page.locator('[data-testid="mini-player"]')
+                ).toBeVisible();
+                await image('mes-fichiers-petit-lecteur.png');
+                await page
+                    .locator('[data-test-id="workspace-header-back"]')
+                    .tap();
+                await expect(page.locator('app-web-player-view')).toHaveCount(
+                    0
+                );
+                await expect(page).toHaveURL(/\/downloads\/files\/dune$/);
+                await expect(lire).toContainText('Reprendre');
+            });
+
+            await test.step('un film du disque, mieux chez son fournisseur : son bouton, sur une ligne, ouvre la fiche du fournisseur', async () => {
+                // Hugo, 25 déc. 2026, #2998 : « me proposer sur ceux quej'ai
+                // dl si meilleurs qualite dans l'app ».
+                await page.route(
+                    (url) =>
+                        url.origin === AURORA_STORAGE_BACKEND_URL &&
+                        url.searchParams.get('action') === 'get_vod_info',
+                    async (route) => {
+                        const response = await route.fetch();
+                        const body = await response.json();
+                        const { info } = body?.payload ?? body;
+                        info.video = { width: 3840, height: 1600 };
+                        await route.fulfill({ response, json: body });
+                    }
+                );
+                // Il ne cherche que dans le catalogue que son PC lui a envoyé.
+                await page.evaluate(
+                    (garde) =>
+                        new Promise<void>((resolve, reject) => {
+                            const ouvre = indexedDB.open('aurora-catalog', 1);
+                            ouvre.onupgradeneeded = () =>
+                                ouvre.result.createObjectStore('catalogs');
+                            ouvre.onerror = () => reject(ouvre.error);
+                            ouvre.onsuccess = () => {
+                                const ecrit = ouvre.result.transaction(
+                                    'catalogs',
+                                    'readwrite'
+                                );
+                                ecrit.onerror = () => reject(ecrit.error);
+                                ecrit.oncomplete = () => {
+                                    ouvre.result.close();
+                                    resolve();
+                                };
+                                ecrit.objectStore('catalogs').put(
+                                    {
+                                        version: 'v-mieux',
+                                        type: 'movie',
+                                        categories: [
+                                            {
+                                                id: 1,
+                                                name: 'Films',
+                                                xtream_id: garde.categoryId,
+                                                fr: 1,
+                                            },
+                                        ],
+                                        items: [
+                                            {
+                                                id: 11,
+                                                category_id: 1,
+                                                title: 'FR - Le Phare du bout (2019)',
+                                                xtream_id: garde.xtreamId,
+                                                fr: 1,
+                                            },
+                                        ],
+                                    },
+                                    `${garde.compte}:movie`
+                                );
+                            };
+                        }),
+                    { categoryId, compte: PORTAIL.id, xtreamId }
+                );
+                lePc.disque = [
+                    {
+                        ...unFichier,
+                        id: 'hd',
+                        kind: 'film',
+                        // Commencé : son « ⋯ » a une ligne, donc sa place.
+                        place: {
+                            at: 1,
+                            durationSeconds: 6000,
+                            positionSeconds: 1200,
+                        },
+                        title: 'Le Phare du bout',
+                        videoSize: { height: 536, width: 1280 },
+                        year: 2019,
+                    },
+                ];
+                await page.goto('/workspace/downloads/files/hd');
+                const mieux = page.locator('[data-testid="pc-library-better"]');
+                await expect(mieux).toHaveText(
+                    /^\s*En 4K chez ton fournisseur\s*$/,
+                    { timeout: 30_000 }
+                );
+                await nomEntier(mieux);
+                await expect(
+                    page.locator('[data-testid="pc-library-quality"]')
+                ).toHaveText('720p');
+                // Une seule rangée : « Vu », « ⋯ », lui, sur une ligne (16 px).
+                const hauts: number[] = [];
+                for (const bouton of ['watched', 'more', 'better']) {
+                    const place = await page
+                        .locator(`[data-testid="pc-library-${bouton}"]`)
+                        .boundingBox();
+                    hauts.push(place?.y ?? NaN);
+                }
+                expect(Math.max(...hauts) - Math.min(...hauts)).toBeLessThan(5);
+                expect(
+                    (await mieux.locator('.play-btn__label').boundingBox())
+                        ?.height
+                ).toBe(16);
+                await image('mes-fichiers-fiche-mieux.png');
+                await mieux.tap();
+                await expect(page).toHaveURL(new RegExp(`${fiche}$`));
+                await expect(
+                    page.locator('[data-testid="vod-primary-action"]')
+                ).toBeVisible({ timeout: 20_000 });
+            });
             expect(auFournisseur).toEqual([]);
         } finally {
             await page.context().close();
