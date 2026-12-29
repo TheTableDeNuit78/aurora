@@ -22,9 +22,10 @@ import type { PlayerControlsCommands } from './player-controls.model';
 const PATIENCE_MS = 400;
 /**
  * For the photo of a film Android plays. Android always answers, with it or
- * with nothing: a slow phone gets the right cut late, not a wrong one at once.
+ * with nothing: a slow phone gets the right cut late, not a wrong one that
+ * nothing puts right afterwards (its photo came after 1.6 to 2.7 s).
  */
-const ANDROID_PATIENCE_MS = 1500;
+const ANDROID_PATIENCE_MS = 5000;
 /** The size of a still: a 1080p picture, one pixel in two. */
 const STILL = { width: 960, height: 540 };
 /** The shapes films and series are made in; another one was misread. */

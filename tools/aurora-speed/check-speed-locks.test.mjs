@@ -524,6 +524,53 @@ test('the launch has no step: its measures are read from each pass’s demarrage
     }
 });
 
+test('the launch judged alone: the very ceilings of the four screens, each one falls 1 ms over, and nothing is judged without its witness', () => {
+    const read = (f) => JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8'));
+    const limits = ({ nom, ecran, mesure, depuis, reduitMax, calme }) => ({
+        nom,
+        ecran,
+        mesure,
+        depuis,
+        reduitMax,
+        calme,
+    });
+    const own = read('lancement-ceilings-f1.json');
+    assert.deepEqual(
+        own.verrous.map(limits),
+        fs
+            .readdirSync(HERE)
+            .filter((f) => /^ceilings-.+\.json$/.test(f))
+            .sort()
+            .flatMap((f) => read(f).verrous)
+            .filter((v) => v.ecran === 'demarrage')
+            .map(limits),
+        'a launch ceiling moved in ceilings-*.json moves in lancement-ceilings-f1.json too'
+    );
+    const [home, intro, page] = own.verrous.map((v) => v.reduitMax);
+    const { reduitMax: witness } = own.temoin;
+    const judged = (over = {}, contenu = witness) => {
+        const at = { home, intro, page, ...over };
+        const passes = [0, 1, 2].map(() => ({
+            demarrage: {
+                duProgramme: at.page,
+                accueilContenu: at.home - page,
+                introPartie: at.intro - page,
+            },
+            etapes: contenu ? [{ ecran: 'direct', tour: 2, contenu }] : [],
+        }));
+        const r = judge(passes, passes, own);
+        return [r.witness.loaded, ...r.rows.map((x) => x.faults.length)];
+    };
+    assert.deepEqual(judged(), [false, 0, 0, 0]);
+    assert.deepEqual(judged({ home: home + 1 }), [false, 1, 0, 0]);
+    assert.deepEqual(judged({ intro: intro + 1 }), [false, 0, 1, 0]);
+    // The program's own time counts in the two others
+    assert.deepEqual(judged({ page: page + 1 }), [false, 1, 1, 1]);
+    const slow = { home: 2 * home, intro: 2 * intro };
+    assert.deepEqual(judged(slow, witness + 1), [true, 0, 0, 0]);
+    assert.deepEqual(judged(slow, null), [true, 0, 0, 0]);
+});
+
 test('a calm ceiling is judged only when the witness is at or under its temoinMax', () => {
     const passes = (launch, witness) =>
         [0, 1, 2].map(() => ({

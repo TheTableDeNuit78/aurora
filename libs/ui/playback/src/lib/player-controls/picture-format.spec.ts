@@ -576,7 +576,7 @@ describe('the bars of the picture that shows (idea 3)', () => {
         expect(await asked).toBe('keep');
     });
 
-    it('waits 400 ms for a photo, 1.5 s for one of a film Android plays, no longer', async () => {
+    it('waits 400 ms for a photo, 5 s for one of a film Android plays, no longer', async () => {
         jest.useFakeTimers();
         photograph.mockReturnValue(new Promise(() => undefined));
         const page = globalThis as { AuroraPhone?: unknown };
@@ -586,7 +586,7 @@ describe('the bars of the picture that shows (idea 3)', () => {
         try {
             for (const [video, patience] of [
                 [shownFilm(), 400],
-                [byAndroid, 1500],
+                [byAndroid, 5000],
             ] as const) {
                 const heard = jest.fn();
                 const asked = readPictureBars(video).then(heard);
