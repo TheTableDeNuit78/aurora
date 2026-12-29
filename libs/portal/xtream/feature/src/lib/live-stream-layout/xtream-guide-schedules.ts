@@ -371,7 +371,8 @@ export function injectXtreamGuideSchedules(
             window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
         ): EpgProgram[] | undefined {
             const item = scopedRows().get(id);
-            if (!item || !memory.isFrom(revision().origin)) return undefined;
+            if (!item || !session() || !memory.isFrom(revision().origin))
+                return undefined;
             return known(item, window);
         },
         open: () => memory.open(),

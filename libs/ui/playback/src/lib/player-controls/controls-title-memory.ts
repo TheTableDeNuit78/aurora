@@ -266,10 +266,7 @@ export class ControlsTitleMemory {
                 raw.chooseFilmSubtitle?.(index);
             },
             setPlaybackSpeed: (speed) => {
-                // APK-MOBILE.md, 4.24: a channel opens at the pace it comes
-                // in. Faster, it would run dry each time.
-                const kept = source.state().isLive ? undefined : speed;
-                this.remember('speed', kept);
+                this.remember('speed', speed);
                 raw.setPlaybackSpeed(speed);
             },
             setAspectRatio: (value) => {
@@ -418,10 +415,7 @@ export class ControlsTitleMemory {
             if (!capabilities.playbackSpeed || !running) {
                 return false;
             }
-            // Nor one kept for a channel before that. A programme of its
-            // past plays under the same key, and has its speed.
             if (
-                !state.isLive &&
                 title?.speed !== undefined &&
                 state.playbackSpeed !== title.speed
             ) {
