@@ -16,11 +16,11 @@ import { type AudioRelaySource, normalizeRelayStart } from './audio-relay-args';
 import {
     MP4_HEADERS,
     type RelayElementRunner,
-    type RelayElementSession,
     serveRelayElement,
 } from './audio-relay-element';
 import { type AudioRelayFilms, RelayFilmMemory } from './audio-relay-films';
 import { AudioRelayHls } from './audio-relay-hls';
+import type { KeptRelayRun } from './audio-relay-kept';
 import { serveRelayLive } from './audio-relay-live';
 import {
     type AudioRelayInspection,
@@ -153,22 +153,24 @@ export interface AudioRelayOpened {
     readonly hlsUrl?: string;
 }
 
-interface RelaySession extends RelayElementSession {
+interface RelaySession {
+    readonly source: AudioRelaySource;
     readonly owner: number;
     readonly allowFrom: string | null;
     readonly transportStream: RelayTsPlan | null;
     readonly hlsDuration: number | null;
     readonly live: boolean;
+    /** Null without `filmSubtitles`: then nothing changes. */
+    readonly subtitles: AudioRelaySessionSubtitles | null;
+    process: RelayProcess | null;
+    /** Once its last ffmpeg is over (`processOver`). */
+    over: Promise<void>;
+    /** Null without `keepConverted`. */
+    kept: KeptRelayRun | null;
 }
 
-/**
- * One ffmpeg per film: a provider may allow one connection. That one closes
- * first: ffmpeg may take its time to go, and the next asks for its place at
- * once (5-ESSAI-RELAIS-TS-UNE-PLACE-828-INSTABLE-F2).
- */
+/** One ffmpeg per film: a provider may allow one connection. */
 function endRun(session: RelaySession): void {
-    session.way?.close();
-    session.way = null;
     session.process?.kill();
     session.process = null;
     session.kept?.stop();
@@ -347,7 +349,6 @@ export class AudioRelayServer {
                       )
                     : null,
             process: null,
-            way: null,
             over: Promise.resolve(),
             kept: null,
         });

@@ -74,6 +74,5 @@ final class CalmMode extends PhonePart {
         if (now == calm) return;
         calm = now;
         app.tell("calm", now);
-        app.onCalm(now);
     }
 }

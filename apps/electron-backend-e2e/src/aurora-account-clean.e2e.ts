@@ -50,14 +50,6 @@ test.describe('« Comptes » with accounts only (C188 b)', () => {
                         username: 'expired',
                         password: 'expired',
                     });
-                    // The same date gone by, but its provider accepts it.
-                    await window.electron.dbUpsertAppPlaylist({
-                        ...common,
-                        _id: 'garage',
-                        title: 'Garage',
-                        username: 'overdue',
-                        password: 'overdue',
-                    });
                 },
                 {
                     serverUrl: xtreamMockServer,
@@ -107,12 +99,13 @@ test.describe('« Comptes » with accounts only (C188 b)', () => {
                 dialog.getByRole('checkbox', { name: 'Chalet', exact: true })
             ).toBeChecked({ timeout: 20_000 });
             // IPTVnator's dialog lists only the inactive ones: the working
-            // accounts are not offered at all.
-            for (const name of ['Mon abonnement', 'Garage']) {
-                await expect(
-                    dialog.getByRole('checkbox', { name, exact: true })
-                ).toHaveCount(0);
-            }
+            // account is not offered at all.
+            await expect(
+                dialog.getByRole('checkbox', {
+                    name: 'Mon abonnement',
+                    exact: true,
+                })
+            ).toHaveCount(0);
             await page.keyboard.press('Escape');
             await expect(dialog).toHaveCount(0);
             // Nothing removed by opening it.
@@ -120,7 +113,7 @@ test.describe('« Comptes » with accounts only (C188 b)', () => {
                 (await page.evaluate(() => window.electron.dbGetAppPlaylists()))
                     .map((p) => p._id)
                     .sort()
-            ).toEqual(['chalet', 'garage', 'mine']);
+            ).toEqual(['chalet', 'mine']);
         } finally {
             await closeElectronApp(app);
         }

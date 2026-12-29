@@ -1,15 +1,15 @@
 {
- "source": "07a038083e3aea33d9648ea818f85412e6e4b38b",
+ "source": "71145913c93d61e55273d5ca64531dc877910049",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "19db1e2a373c86ae2b14ff1a93b66cec4a3ea13b",
+ "base": "aa1bd8b1e96c07223458d8725de7e639f7868b8d",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
@@ -19,7 +19,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
@@ -29,7 +29,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
@@ -39,7 +39,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
@@ -49,7 +49,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
@@ -59,7 +59,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,

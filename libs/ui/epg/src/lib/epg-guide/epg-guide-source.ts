@@ -145,11 +145,6 @@ export interface EpgGuideSource {
     readonly deferredCoverage?: boolean;
     /** Source changes that don't change the channel catalogue. */
     readonly revision?: Signal<unknown>;
-    /**
-     * Moves each time the host set `channels` and `activeChannelId` for a
-     * closed guide to wait with: it draws them then, while nobody waits.
-     */
-    readonly held?: Signal<unknown>;
     /** Whether a copy is still available anywhere in the catalogue. */
     isChannelVisible?(epgKey: string): boolean;
     readonly activeChannelId: Signal<string | null>;

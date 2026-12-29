@@ -4,7 +4,6 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -96,33 +95,6 @@ final class Utf8Sink implements Appendable {
         return this;
     }
 
-    /** Bytes that are UTF-8 already, from {@code from} to {@code to}. */
-    Utf8Sink write(byte[] bytes, int from, int to) {
-        finish();
-        for (int at = from; at < to; ) {
-            if (count == buf.length) nextChunk();
-            int part = Math.min(to - at, buf.length - count);
-            System.arraycopy(bytes, at, buf, count, part);
-            count += part;
-            at += part;
-        }
-        return this;
-    }
-
-    /** All that {@code other} holds: its full chunks are shared, only its last one is copied. */
-    Utf8Sink append(Utf8Sink other) {
-        finish();
-        other.finish();
-        if (count > 0) {
-            full.add(Arrays.copyOf(buf, count));
-            fullBytes += count;
-            count = 0;
-        }
-        full.addAll(other.full);
-        fullBytes += other.fullBytes;
-        return write(other.buf, 0, other.count);
-    }
-
     /** Number of bytes written (a trailing unpaired high surrogate counts as its '?'). */
     long length() {
         finish();
@@ -160,16 +132,14 @@ final class Utf8Sink implements Appendable {
     }
 
     private void put(int b) {
-        if (count == buf.length) nextChunk();
-        buf[count++] = (byte) b;
-    }
-
-    private void nextChunk() {
-        if (count > 0) {
-            full.add(buf);
-            fullBytes += count;
+        if (count == buf.length) {
+            if (count > 0) {
+                full.add(buf);
+                fullBytes += count;
+            }
+            buf = new byte[Math.min(maxChunk, Math.max(FIRST_CHUNK, buf.length * 2))];
+            count = 0;
         }
-        buf = new byte[Math.min(maxChunk, Math.max(FIRST_CHUNK, buf.length * 2))];
-        count = 0;
+        buf[count++] = (byte) b;
     }
 }

@@ -22,29 +22,16 @@ const T = (id) => `[data-test-id="${id}"]`;
 //   Aucune n'attendait, ou aucune n'a d'émission : plus loin, « places » fois au plus.
 // duPC : en plus, « duPC », le dernier bloc d'émission arrivé ou parti dans une ligne que ce PC connaît ; « complet » attend aussi le fournisseur (37 à 58 ms contre 178 à 790,
 //   26 déc. 2026) : aucune limite du Guide TV ne se pose sur lui, sauf la recherche d'une émission, faite dans la base de ce PC.
-// retardDuPC : « duPC » moins « contenu » ; 0, ces lignes sont pleines dès la 1re image de la page, rien n'y saute.
-// cle : la ligne se nomme elle-même par cet attribut, son id dans la base de ce PC (une tuile) ; sinon, le numéro de chaîne d'un bouton qu'elle porte.
 // attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
-// auTour : le geste ne se joue qu'à ce tour-là ; à l'autre, son « va » y va, pas mesuré.
 const LIGNES_DU_PC = {
     duPC: true,
     lignes: 'app-epg-guide-row',
     plein: '.epg-guide-row__block',
 };
 const SUITE = [
-    // Direct, its very first opening: with his guide nothing moves once it is there (5-DIRECT-1RE-OUVERTURE-BOUGE-ENCORE-A-2S-F4).
     {
-        geste: 'direct-ouvrir-1re',
-        ligne: 67,
-        auTour: 1,
-        sur: '[data-test-id="bar-tab-live"]',
-        vu: '[data-test-id="live-view-toggle"]',
         va: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
         jusqua: '[data-test-id="live-view-toggle"]',
-        duPC: true,
-        lignes: 'app-grid-list mat-card',
-        plein: '.channel-tile-now-title',
-        cle: 'data-catalog-focus-key',
     },
     {
         va: '[data-test-id="context-show-all"]',
@@ -443,7 +430,6 @@ function gesteDansLaPage({
     plein,
     connues,
     duPC,
-    cle,
     rang,
 }) {
     const place = (e) => {
@@ -498,11 +484,9 @@ function gesteDansLaPage({
             .join('|');
     const avantListe = montre && luListe();
     const chaine = (l) =>
-        cle
-            ? l.getAttribute(cle)
-            : l
-                  .querySelector('[data-live-channel]')
-                  ?.getAttribute('data-live-channel');
+        l
+            .querySelector('[data-live-channel]')
+            ?.getAttribute('data-live-channel');
     /** Les lignes entières à l'écran, une fois qu'il en est plein. */
     const ecranPlein = () => {
         const cadre = element.getBoundingClientRect();
@@ -635,19 +619,6 @@ function gesteDansLaPage({
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
-                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
-                if (
-                    m.target === document.body &&
-                    !m.addedNodes.length &&
-                    m.removedNodes.length &&
-                    [...m.removedNodes].every(
-                        (n) =>
-                            n.hasAttribute?.('inert') ||
-                            (n.getAttribute?.('aria-hidden') === 'true' &&
-                                n.style.left === '-9999px')
-                    )
-                )
-                    continue;
                 if (m.type !== 'childList')
                     noter(m.target, m.attributeName ?? 'texte', [], m.target);
                 for (const n of m.addedNodes)
@@ -701,10 +672,7 @@ function gesteDansLaPage({
                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
                 if (r.contenu === null)
                     r.erreur = 'l’effet attendu n’est jamais venu';
-                else if (duPC) {
-                    r.duPC = dernierDuPC();
-                    r.retardDuPC = r.duPC === null ? null : r.duPC - r.contenu;
-                }
+                else if (duPC) r.duPC = dernierDuPC();
                 r.derniers = derniers();
                 fin(r);
             } else requestAnimationFrame(tour);
@@ -792,7 +760,7 @@ function gesteDansLaPage({
  * Les chaînes du Direct qui ont une émission en ce moment dans la base de ce passage. Un numéro que deux comptes se partagent : chez les deux, le
  * guide n'en montre qu'un et la mesure ne sait pas lequel.
  */
-function connuesDuPC(profil, nom = 'xtream_id') {
+function connuesDuPC(profil) {
     const { DatabaseSync } = require('node:sqlite');
     const db = new DatabaseSync(
         path.join(profil, 'databases', 'iptvnator.db'),
@@ -801,7 +769,7 @@ function connuesDuPC(profil, nom = 'xtream_id') {
     try {
         return db
             .prepare(
-                `SELECT c.${nom} AS x FROM content c WHERE c.type = 'live' GROUP BY c.${nom}
+                `SELECT c.xtream_id AS x FROM content c WHERE c.type = 'live' GROUP BY c.xtream_id
          HAVING min(EXISTS (SELECT 1 FROM epg_programs p WHERE p.channel_id = trim(c.epg_channel_id)
              AND datetime(p.start) <= datetime('now') AND datetime(p.stop) > datetime('now', '+1 minute'))) = 1`
             )
@@ -943,12 +911,7 @@ async function jouer(page, e, profil) {
         ? require('./measure-listes.cjs').glisser(page, e)
         : page.evaluate(
               gesteDansLaPage,
-              e.duPC
-                  ? {
-                        ...e,
-                        connues: connuesDuPC(profil, e.cle ? 'id' : undefined),
-                    }
-                  : e
+              e.duPC ? { ...e, connues: connuesDuPC(profil) } : e
           );
 }
 
@@ -1093,11 +1056,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     } = require('./direct-guide-flux.cjs');
     const flux = await arreterLesFlux(page);
     const voulu = process.env.GUIDE_IMPORTE === '1';
-    if (voulu) {
-        await require('./guide-importe.cjs').allumerGuideImporte(page);
-        // Ce réglage enregistré vide les programmes gardés, que l'app relit au repos : cliquer aussitôt jugerait cette course-là, jamais la sienne.
-        await pause(4000);
-    }
+    if (voulu) await require('./guide-importe.cjs').allumerGuideImporte(page);
     const guideImporte = await page
         .evaluate(
             () =>
@@ -1162,7 +1121,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     };
     for (const tour of [1, 2])
         for (const e of SUITE) {
-            if (e.va && e.auTour !== tour) {
+            if (e.va) {
                 const rate = await aller(page, e).catch((x) =>
                     String(x.message).split('\n')[0].slice(0, 200)
                 );

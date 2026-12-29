@@ -31,7 +31,7 @@ import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import {
     castMembersFromNames,
     splitPeopleNames,
-    type SheetTrailer,
+    type TrailerDialogData,
     TrailerDialogService,
     type DetailActionButtonState,
     type SimilarRailItem,
@@ -433,20 +433,19 @@ export class VodDetailsHeroPresenter {
      * Pressed at once, nothing is prepared: the modal's own player starts by itself.
      */
     prepareTrailer(): void {
-        this.trailerDialog.prepare(this.trailer());
+        const trailer = this.trailer();
+        if (trailer) this.trailerDialog.prepare(trailer);
     }
 
-    /** The trailer, or YouTube's search for it, by the sheet's own heading. */
-    openTrailer(title?: string | null, year?: string | null): void {
-        this.trailerDialog.show(this.trailer(title, year));
+    openTrailer(): void {
+        const trailer = this.trailer();
+        if (trailer) this.trailerDialog.open(trailer);
     }
 
-    private trailer(title?: string | null, year?: string | null): SheetTrailer {
-        return {
-            embedUrl: this.trailerEmbedUrl(),
-            title: title ?? this.info()?.name ?? '',
-            year,
-        };
+    private trailer(): TrailerDialogData | null {
+        const embedUrl = this.trailerEmbedUrl();
+        if (!embedUrl) return null;
+        return { embedUrl, title: this.info()?.name ?? '' };
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

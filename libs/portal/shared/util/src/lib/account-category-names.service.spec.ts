@@ -2,7 +2,6 @@ import {
     AccountCategoryNamesService,
     categoryNamesListing,
 } from './account-category-names.service';
-import { noteKeptTitlesChanged, setKeptTitles } from './kept-titles';
 
 type Row = { id: number; name: string; xtream_id: number };
 
@@ -51,46 +50,6 @@ describe('AccountCategoryNamesService', () => {
         expect(
             new AccountCategoryNamesService().names('p1', 'a', 'movie')
         ).toBeNull();
-    });
-
-    // 4.35: the phone's Home, « Le Samouraï » of « FR - Policier ».
-    it('on a phone, reads the categories it keeps, again once they change and while none is kept', async () => {
-        Object.defineProperty(window, 'electron', {
-            configurable: true,
-            value: undefined,
-        });
-        let kept: { id: string; name: string }[] | null = null;
-        const categories = jest.fn(
-            async (_account: string, _kind: 'movie' | 'series') => kept
-        );
-        setKeptTitles({
-            available: () => true,
-            shownUnder: () => 'true',
-            countries: async () => null,
-            categories,
-        });
-        try {
-            const names = new AccountCategoryNamesService();
-            const policier = () => names.names('p1', 'a', 'movie')?.get('216');
-            expect(policier()).toBeUndefined();
-            await flush();
-            kept = [{ id: '216', name: 'FR - Policier' }];
-            policier();
-            await flush();
-            expect(policier()).toBe('FR - Policier');
-            expect(categories.mock.calls).toEqual([
-                ['p1', 'movie'],
-                ['p1', 'movie'],
-            ]);
-
-            kept = [{ id: '216', name: 'NL - Politie' }];
-            noteKeptTitlesChanged();
-            expect(policier()).toBe('FR - Policier');
-            await flush();
-            expect(policier()).toBe('NL - Politie');
-        } finally {
-            setKeptTitles(null);
-        }
     });
 
     it("names nothing until the account is read, then each category by its row's id, asked once per kind", async () => {

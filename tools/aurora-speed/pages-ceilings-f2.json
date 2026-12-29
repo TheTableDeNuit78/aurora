@@ -115,10 +115,10 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 61,
-            "normalMax": 63,
-            "mesure_du": "exe e3c6f3e34f, 29 déc. 2026 à 06:11 : normal 43 (41–51), sans animations 41 (36–45), 5 passages, en alternance avec l'autre app",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 175,
+            "normalMax": 103,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 83 (78–85), sans animations 150 (148–153)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; plus lent sans animations (150 contre 83) : sans normalMax, le geste avec elles pourrait doubler sans rien faire tomber"
         },
         {
             "nom": "Recherche, d’un mot tapé à son premier résultat",

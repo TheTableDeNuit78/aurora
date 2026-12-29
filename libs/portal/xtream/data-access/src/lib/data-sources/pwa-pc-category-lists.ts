@@ -1,8 +1,4 @@
 import type { AuroraCatalogType } from '@iptvnator/shared/interfaces';
-import {
-    providerCategoryList,
-    saveProviderCategories,
-} from './provider-category-lists';
 import { pwaCatalogListsOf } from './pwa-catalog-cache';
 import { sendPcCategoryChange } from './pwa-pc-categories';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
@@ -19,8 +15,7 @@ const catalogTypeOf = (type: DbCategoryType): AuroraCatalogType =>
  * 2026: « je ne peux pas coche ce que je veux dans les categories comme sur
  * le pc » ; 19:17, « B »: one list, the PC's). Loaded with the dialog, never
  * at startup: the startup bytes' ratchet allowed 148 more, the two methods
- * weighed 1,175 there. The phone app without a PC: its own choices, on the
- * provider's categories (the mobile app, 4.5, `provider-category-lists`).
+ * weighed 1,175 there.
  */
 export function pcCategoryLists(
     source: PwaXtreamDataSource
@@ -36,14 +31,13 @@ export function pcCategoryLists(
     return {
         /**
          * Every category of the type, hidden ones too, from the PC's catalog;
-         * null on a plain web page, or when the account's lists came from
-         * the provider beside a PC's server.
+         * null without the PC's server, or when the account's lists came
+         * from the provider.
          */
         async read(playlistId, type) {
             const catalogType = catalogTypeOf(type);
             const url = source.auroraCatalogUrl(playlistId, catalogType);
-            if (!url)
-                return providerCategoryList(source, playlistId, catalogType);
+            if (!url) return null;
             // Shared with the screens: opened once, until the session forgets.
             await source.openAuroraCatalog(playlistId, catalogType, url);
             return listed(playlistId, catalogType)?.pcCategories ?? null;
@@ -57,7 +51,7 @@ export function pcCategoryLists(
         async save(playlistId, type, change) {
             const catalogType = catalogTypeOf(type);
             const url = source.auroraCatalogUrl(playlistId, catalogType);
-            if (!url) return saveProviderCategories(playlistId, type, change);
+            if (!url) return false;
             if (!(await sendPcCategoryChange(playlistId, type, change)))
                 return false;
             // Its own GET, never one in flight from before the PC wrote.

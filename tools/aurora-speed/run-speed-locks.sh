@@ -13,7 +13,7 @@
 # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, vu, telechargement, direct, direct-abord, hors-accueil, chaine, defile, ts, premier-clic, programmes, chargement, noms, moteur, base, petite-image, ouverture, lancement-serveur, cachee; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, vu, telechargement, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture, lancement-serveur, cachee; a part not asked for counts as held. Without it: all of them, as before.
 # Each part tells its passes the ceilings it will be judged on (SPEED_CEILINGS): the third pass is played only when it can still change what a
 # lock says (passes-enough.mjs; window 6, 25 Dec 2026). TROIS_PASSAGES=1: always, to read in a replay the time a ceiling will be set on.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
@@ -26,7 +26,7 @@
 # (the same codes), or 4 when a pass failed or parts were left out; 5 or 6 only when he plays and no part at all was measured, else 4; 64: an unknown
 # or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,vu,telechargement,direct,direct-abord,hors-accueil,chaine,defile,ts,premier-clic,programmes,chargement,noms,moteur,base,petite-image,ouverture,lancement-serveur,cachee
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,vu,telechargement,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture,lancement-serveur,cachee
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -87,23 +87,8 @@ mkdir -p "$OUT"
 export PASS_MALGRE=1
 export SPEED_SUITE=$OUT/lancements.txt
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
-# These parts play this copy's own code, never the exe given: said at the start, with a warning when the exe is another code. On 28 Dec 2026 at 10:26
-# « the app before », asked for by its exe from the new code's copy, was the new code once more (window 2, 5-VERROUS-LISTE-DIT-UN-EXE-PAS-JOUE-F2).
-COPY_PARTS=son,liste,import,telephone,fond,actualiser,guide,noms,moteur,base,petite-image
-here=""
-for part in ${PARTS//,/ }; do
-    case ",$COPY_PARTS," in *",$part,"*) here=${here:+$here,}$part ;; esac
-done
-if [ -n "$here" ]; then
-    own=$(git -C "$ROOT" rev-parse --short=10 HEAD 2>/dev/null)
-    given=$(tr -d '\r\n ' 2>/dev/null < "$EXE/resources/aurora-commit.txt")
-    echo "jouées sur le code de cette copie (${own:-commit inconnu}, $ROOT), jamais sur l'exe donné : $here"
-    if [ -n "$given" ] && ! git -C "$ROOT" diff --quiet "$given" HEAD -- apps libs patches package.json pnpm-lock.yaml ':!apps/*-e2e' ':!*.spec.ts' 2>/dev/null; then
-        echo "ATTENTION : l'exe donné est $given, un autre code : ces parties ne disent rien de lui"
-    fi
-fi
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 vu=0 telechargement=0 direct=0 abord=0 hors=0 chaine=0 defile=0 ts=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 petiteimage=0 ouverture=0 serveur=0 cachee=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 vu=0 telechargement=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0 serveur=0 cachee=0
 if wanted ecrans; then
     for n in 1 2 3; do
         SPEED_CEILINGS=all bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -438,17 +423,6 @@ elif wanted defile; then
         tee "$OUT/defile.txt"
     defile=${PIPESTATUS[0]}
 fi
-# A `.ts` channel opened, from the click to its first picture (window 3's 5-CHAINES-TS-DEPART-PLAFOND-F3, 29 Dec 2026): the first one, then from one to
-# the next, its pieces prepared in a worker of their own. The channels are this PC's (ts-serveur.cjs). Without its ceilings (set on the first
-# measure) the part says so and measures nothing.
-if wanted ts && [ ! -f "$HERE/ts-ceilings-f3.json" ]; then
-    echo "partie ts : pas encore de plafonds (ts-ceilings-f3.json) — rien mesuré"
-elif wanted ts; then
-    SPEED_CEILINGS=ts-ceilings-f3.json bash "$HERE/ts-passages.sh" "$OUT" "$EXE" || failed=1
-    node "$HERE/check-speed-locks.mjs" "$OUT/ts-normal" "$OUT/ts-reduit" "$HERE/ts-ceilings-f3.json" |
-        tee "$OUT/ts.txt"
-    ts=${PIPESTATUS[0]}
-fi
 # The first click on Movies, the pointer on its tab first, then Movies open while its lists are read again (window 3's
 # 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3, 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3 and 5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3, 24 Dec 2026). No stream.
 if wanted premier-clic; then
@@ -510,16 +484,6 @@ elif wanted base; then
     base=${PIPESTATUS[0]}
     banc base "$base"
 fi
-# The small picture above the bar of a film kept on the PC (window 2, 29 Dec 2026, 5-PETITE-IMAGE-1RE-FOIS-FILM-FIGE-300MS-F6): the first one froze the
-# film 256 to 321 ms — the longest time the film stands still after each, a real 4K film of the disk in this copy's Electron, on the hidden desktop. No
-# Aurora.exe, no provider. About a minute. Without its ceilings the part says so and measures nothing.
-if wanted petite-image && [ ! -f "$HERE/film-picture-ceilings-f2.json" ]; then
-    echo "partie petite-image : pas encore de plafonds (film-picture-ceilings-f2.json) — rien mesuré"
-elif wanted petite-image; then
-    bash "$HERE/film-picture-speed.sh" "$OUT/petite-image" | tee "$OUT/petite-image-verrou.txt"
-    petiteimage=${PIPESTATUS[0]}
-    banc petite-image "$petiteimage"
-fi
 # The page the PC serves to a phone (window 4's 5-TELEPHONE-PAGE-COMPRESSEE-GARDEE-F4, 23 Dec 2026): the exe's page, this copy's server, a
 # browser with no window — the time to the first screen and what the PC sends, at the first opening and after Aurora started again.
 # About 40 s. No Aurora.exe, no account. Without its ceilings (set on the first measure) the part says so and measures nothing.
@@ -577,14 +541,12 @@ fi
 [ "$code" = 0 ] && code=$hors
 [ "$code" = 0 ] && code=$chaine
 [ "$code" = 0 ] && code=$defile
-[ "$code" = 0 ] && code=$ts
 [ "$code" = 0 ] && code=$premierclic
 [ "$code" = 0 ] && code=$programmes
 [ "$code" = 0 ] && code=$chargement
 [ "$code" = 0 ] && code=$noms
 [ "$code" = 0 ] && code=$moteur
 [ "$code" = 0 ] && code=$base
-[ "$code" = 0 ] && code=$petiteimage
 [ "$code" = 0 ] && code=$ouverture
 [ "$code" = 0 ] && code=$serveur
 [ "$code" = 0 ] && code=$cachee

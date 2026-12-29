@@ -147,14 +147,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                 { provide: TvCastService, useValue: tvCast },
                 {
                     provide: FilmAhead,
-                    useValue: {
-                        prepare: jest.fn(),
-                        start: (
-                            _: unknown,
-                            _stands: unknown,
-                            draw: () => void
-                        ) => draw(),
-                    },
+                    useValue: { prepare: jest.fn(), ask: jest.fn() },
                 },
                 {
                     provide: XtreamStore,

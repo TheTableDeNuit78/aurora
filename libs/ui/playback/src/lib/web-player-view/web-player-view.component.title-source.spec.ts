@@ -1,6 +1,6 @@
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -25,6 +25,7 @@ async function createView(settings: Record<string, unknown>) {
     const { WebPlayerViewComponent } =
         await import('./web-player-view.component');
     await TestBed.configureTestingModule({
+        deferBlockBehavior: DeferBlockBehavior.Playthrough,
         imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
         providers: [
             {

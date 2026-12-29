@@ -25,7 +25,6 @@ const STATE = {
     mobileBytes: 0,
     smallWindow: true,
     otherPlayer: true,
-    wifiOnly: true,
     webDebug: false,
     player: '',
     players: [{ id: 'org.videolan.vlc', label: 'VLC' }],
@@ -100,18 +99,16 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
     it('has no line for what Android did not tell', () => {
         const { version, openedAt, memory, diagnostics } = STATE;
-        const { smallWindow, otherPlayer, wifiOnly, webDebug } = STATE;
+        const { smallWindow, otherPlayer, webDebug } = STATE;
         say('appState', {
             ...{ version, openedAt, memory, diagnostics },
-            ...{ smallWindow, otherPlayer, wifiOnly, webDebug },
-            ...{ player: '', players: [] },
+            ...{ smallWindow, otherPlayer, webDebug, player: '', players: [] },
         });
 
         expect(lines('phone-space')).toEqual([]);
         expect(find('phone-clear-images')).not.toBeNull();
         expect(lines('phone-log')).toHaveLength(3);
         expect(find('phone-page-before')).toBeNull();
-        expect(find('phone-whole-lock')).toBeNull();
         expect(find('phone-players')).toBeNull();
         expect(words(host)).toContain('Aucun autre lecteur installé.');
     });
@@ -122,7 +119,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
         flip('phone-small-window');
         flip('phone-other-player');
-        flip('phone-wifi-only');
         flip('phone-web-debug');
         const [ask, vlc] = [
             ...(find('phone-players')?.querySelectorAll('button') ?? []),
@@ -134,7 +130,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
         expect(told).toEqual([
             ['smallWindowAuto', false],
             ['setApp', 'otherPlayer', false],
-            ['wifiOnly', false],
             ['setApp', 'webDebug', true],
             ['setApp', 'player', 'org.videolan.vlc'],
         ]);
@@ -142,17 +137,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
         expect(vlc.getAttribute('aria-checked')).toBe('true');
         ask.click();
         expect(told.at(-1)).toEqual(['setApp', 'player', '']);
-    });
-
-    it('says whether the lock holds the whole phone, and leads to Android’s setting', () => {
-        say('appState', { ...STATE, wholeLock: false });
-        expect(words(find('phone-whole-lock'))).toMatch(/ Éteint/);
-        told.length = 0;
-        find('phone-whole-lock')?.click();
-        expect(told).toEqual([['lockSettings']]);
-
-        say('appState', { ...STATE, wholeLock: true });
-        expect(words(find('phone-whole-lock'))).toMatch(/ Allumé/);
     });
 
     it('hands the report and the erasing over, and counts again once the images are gone', () => {

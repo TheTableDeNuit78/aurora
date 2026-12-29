@@ -15,7 +15,7 @@ import {
     phoneApp,
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
-import { pcCatalogueUrl } from './pc-catalogue-url';
+import { pcCatalogueUrl } from './pc-catalogue-counts';
 
 /**
  * `XTREAM_CATALOG_SORT_STATE` of `@iptvnator/portal/xtream/feature`, kept equal
@@ -34,9 +34,8 @@ export const phonePrepares = (
     !!account.serverUrl && phoneApp() !== null && !pcCatalogueUrl(account);
 
 /**
- * « Préparer » in the phone app (4.15), and « Rafraîchir » of its Films, Séries
- * and Direct (#3070): the provider's lists asked again at once
- * (`provider-catalog-now`), then said as on the PC (`sayXtreamUpdated`).
+ * « Préparer » in the phone app (4.15): the provider's lists asked again at
+ * once (`provider-catalog-now`), then said as on the PC (`sayXtreamUpdated`).
  * It goes on when he leaves the page, which shows it still busy on his return.
  */
 @Injectable({ providedIn: 'root' })
@@ -70,10 +69,7 @@ export class PhonePrepareService {
             const lists = await this.injector
                 .get(PwaXtreamDataSource)
                 .prepareKeptLists(id, types);
-            if (lists?.shorter) this.say('SHRUNK', account, 6000);
-            // « Gardé tel quel » is said only when no list came (#3070).
-            else if (lists?.partly) this.say('NOT_READ_PARTLY', account, 8000);
-            else if (!lists?.whole) this.say('NOT_READ', account, 6000);
+            if (!lists?.whole) this.say('NOT_READ', account, 6000);
             else this.sayUpdated(account, lists.movies, lists.series);
         } finally {
             this.preparing.update(

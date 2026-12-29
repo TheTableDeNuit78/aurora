@@ -1,6 +1,5 @@
 import type { Injector, NgZone } from '@angular/core';
 import { NavigationEnd, type Router } from '@angular/router';
-import { oncePhoneRests } from '@iptvnator/services';
 import { filter, take } from 'rxjs';
 import { BLACK_PICTURE } from './black-picture';
 
@@ -153,8 +152,7 @@ type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
  * Then the code of the bar's other pages, which the first click on each read
  * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
  * then, takes them one by one. Then their grid, drawn once (`drawGridAhead`),
- * the player, once too (`drawPlayerAhead`), and the titles of « Nouveautés »
- * (`keepNewTitlesReady`).
+ * and the titles of « Nouveautés » (`keepNewTitlesReady`).
  */
 export function warmBarPages(
     router: Pick<Router, 'config' | 'events' | 'navigated'>,
@@ -164,35 +162,25 @@ export function warmBarPages(
             XtreamFeature,
             | 'barPageLoaders'
             | 'drawGridAhead'
-            | 'drawPlayerAhead'
             | 'keepNewTitlesReady'
             | 'loadBarPages'
         >
     > = () => import('@iptvnator/portal/xtream/feature'),
-    schedule: (run: () => void) => void = afterPhoneRests
+    schedule?: (run: () => void) => void
 ): void {
     const load = async () => {
         const {
             barPageLoaders,
             drawGridAhead,
-            drawPlayerAhead,
             keepNewTitlesReady,
             loadBarPages,
         } = await feature();
         await loadBarPages(barPageLoaders(router.config));
         await drawGridAhead(injector);
-        await drawPlayerAhead(injector);
         keepNewTitlesReady(injector);
     };
+    // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
     warmPlayerChunk(router, load, schedule);
-}
-
-/**
- * The same rest, on a phone neither hot nor short of battery (4.76): for what
- * only saves time at a click, never for what the page would jump without.
- */
-export function afterPhoneRests(run: () => void): void {
-    oncePhoneRests(() => afterSettling(run));
 }
 
 function afterSettling(run: () => void): void {

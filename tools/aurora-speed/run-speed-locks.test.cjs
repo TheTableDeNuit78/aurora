@@ -24,7 +24,6 @@ const BENCHES = {
     'fiches-rouvertes-passages.sh': 'passages-rouvertes',
     'chaine-passages.sh': 'passages-chaine',
     'defile-passages.sh': 'passages-defile',
-    'ts-passages.sh': 'passages-ts',
     'f4-passages.sh': 'passages-f4',
     'programmes-passages.sh': 'passages-programmes',
     'chargement-passages.sh': 'passages-chargement',
@@ -40,7 +39,6 @@ const BENCHES = {
     'phone-page-speed.sh': 'ouverture',
     'engine-speed.sh': 'moteur',
     'base-speed.sh': 'base',
-    'film-picture-speed.sh': 'petite-image',
 };
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
@@ -50,7 +48,6 @@ const REOPENED = ['passages-rouvertes', 'juge-rouvertes'];
 const DIRECT = [...Array(6).fill('passage-direct'), 'juge-direct'];
 const CHANNEL = ['passages-chaine', 'juge-chaine'];
 const SCROLLED = ['passages-defile', 'juge-defile'];
-const OPENED = ['passages-ts', 'juge-ts'];
 const CLICKED = [
     ...Array(3)
         .fill(['normal', 'reduit'])
@@ -79,14 +76,12 @@ const EVERYTHING = [
     ...DIRECT,
     ...CHANNEL,
     ...SCROLLED,
-    ...OPENED,
     ...CLICKED,
     ...PROGRAMMES,
     ...LOADED,
     'noms',
     'moteur',
     'base',
-    'petite-image',
     'ouverture',
 ];
 
@@ -100,9 +95,7 @@ const CEILINGS = [
     'chaine-ceilings-f5.json',
     'engine-ceilings-f5.json',
     'base-ceilings-f6.json',
-    'film-picture-ceilings-f2.json',
     'defile-ceilings-f3.json',
-    'ts-ceilings-f3.json',
     'premier-clic-ceilings-f3.json',
     'programmes-ceilings-f2.json',
     'chargement-ceilings-f1.json',
@@ -172,7 +165,7 @@ function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('/ts-ceilings-f3.json') ? 'juge-ts' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p.endsWith('cachee-ceilings-f3.json') ? 'juge-cachee' : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p.endsWith('cachee-ceilings-f3.json') ? 'juge-cachee' : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `fs.appendFileSync(process.env.TRACE + '.ceilings', 'juge ' + (process.argv.slice(4).map((f) => f.split(/[\\\\/]/).pop()).join(',') || 'all') + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
@@ -242,66 +235,12 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(chaine.ran, CHANNEL, chaine.out);
     const defile = run(['--parties=defile']);
     assert.deepEqual(defile.ran, SCROLLED, defile.out);
-    const ts = run(['--parties=ts']);
-    assert.deepEqual(ts.ran, OPENED, ts.out);
     const clic = run(['--parties=premier-clic']);
     assert.deepEqual(clic.ran, CLICKED, clic.out);
     const programmes = run(['--parties=programmes']);
     assert.deepEqual(programmes.ran, PROGRAMMES, programmes.out);
     const chargement = run(['--parties=chargement']);
     assert.deepEqual(chargement.ran, LOADED, chargement.out);
-});
-
-// Window 2, 28 Dec 2026: « the app before », asked for by its exe from the new code's copy, was the new code once more, and nothing said so.
-test("the parts that play this copy's code, never the exe given, are named, and an exe of another code is told", () => {
-    const sh = fs.readFileSync(SOURCE, 'utf8');
-    const list = (name) =>
-        new RegExp(`^${name}=(.+)$`, 'm').exec(sh)[1].split(',');
-    const withoutExe = list('ALL_PARTS').filter((part) => {
-        const block = new RegExp(
-            `^(?:el)?if wanted ${part}; then\\r?\\n([\\s\\S]*?)^fi`,
-            'm'
-        ).exec(sh);
-        assert.ok(block, part);
-        return !/"\$EXE"|probe_part /.test(block[1]);
-    });
-    assert.deepEqual(list('COPY_PARTS').sort(), withoutExe.sort());
-
-    const git = (...args) =>
-        spawnSync('git', ['-C', __dirname, 'rev-parse', ...args], {
-            encoding: 'utf8',
-        }).stdout.trim();
-    const exe = fs.mkdtempSync(path.join(os.tmpdir(), 'exe-donne-'));
-    const told = (parts, commit) => {
-        fs.mkdirSync(path.join(exe, 'resources'), { recursive: true });
-        fs.writeFileSync(
-            path.join(exe, 'resources/aurora-commit.txt'),
-            `${commit}\n`
-        );
-        const r = run([`--parties=${parts}`, slash(exe)], {}, CEILINGS, {
-            GIT_DIR: git('--absolute-git-dir'),
-        });
-        assert.equal(r.code, 0, r.out);
-        return r.out;
-    };
-    const head = git('--short=10', 'HEAD');
-    const named = `(${head}, `;
-    try {
-        const same = told('ecrans,liste,guide', head);
-        assert.ok(same.includes(named), same);
-        assert.match(same, /jamais sur l'exe donné : liste,guide\r?\n/);
-        assert.doesNotMatch(same, /ATTENTION/);
-        assert.match(
-            told('liste', '0000000000'),
-            /ATTENTION : l'exe donné est 0000000000, un autre code/
-        );
-        assert.doesNotMatch(
-            told('ecrans', '0000000000'),
-            /jamais sur l'exe donné|ATTENTION/
-        );
-    } finally {
-        fs.rmSync(exe, { recursive: true, force: true });
-    }
 });
 
 // Window 6, 25 Dec 2026: told the ceilings of another part, a third pass would be left out on locks it does not hold (« rien mesuré » everywhere: all
@@ -327,7 +266,7 @@ test('every part tells its passes the ceilings it is judged on, so that a third 
     // Every part of the list but those without a pass.
     const benches = [
         ...['son', 'liste', 'import', 'telephone', 'fond', 'actualiser'],
-        ...['guide', 'noms', 'moteur', 'base', 'petite-image', 'ouverture'],
+        ...['guide', 'noms', 'moteur', 'base', 'ouverture'],
     ];
     const all = /^ALL_PARTS=(.+)$/m.exec(sh)[1].split(',');
     assert.equal(parts, all.length - benches.length, r.ceilings.join(' | '));
@@ -354,8 +293,6 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run(['--parties=chaine'], { 'passages-chaine': 1 }).code, 4);
     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
-    assert.equal(run([], { 'juge-ts': 1 }).code, 1);
-    assert.equal(run(['--parties=ts'], { 'passages-ts': 1 }).code, 4);
     assert.equal(run([], { 'juge-premier-clic': 1 }).code, 1);
     assert.equal(run(['--parties=premier-clic'], { passage: 1 }).code, 4);
     assert.equal(run([], { 'juge-programmes': 1 }).code, 1);
@@ -461,9 +398,7 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'lecteur',
         'moteur',
         'base',
-        'petite-image',
         'defile',
-        'ts',
         'premier-clic',
         'programmes',
         'chargement',
@@ -741,21 +676,6 @@ test("the wheel's part: six screens, each one down then back up, and what its fr
             (e) => e.glisse || e.semer || /brand|live/.test(e.va)
         ),
         'the wheel, Nouveautés, Home and Live only when asked for'
-    );
-    // Two ways in a row before a gesture (Films at its very top, then Series): both are kept. The first one lost, Films came back scrolled down and
-    // its showcase was said « absent » (window 3's trace, 26 Dec 2026, 13:04); a way whose own gestures are not asked for is still left out.
-    assert.deepEqual(
-        garder(TOUT, '^films-vitrine-images$|^recherche-recente-relancer$').map(
-            (e) => e.geste ?? e.mot ?? (e.haut ? 'top of Films' : 'a way')
-        ),
-        [
-            'star',
-            '',
-            'recherche-recente-relancer',
-            'top of Films',
-            'a way',
-            'films-vitrine-images',
-        ]
     );
     const wheel = (name) => ({
         ...TOUT.find((e) => e.geste === name),
