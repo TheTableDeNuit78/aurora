@@ -21,6 +21,9 @@ interface EpgGuideKeptContext {
  * Angular, only its elements leave the page: it goes on rendering, or its list
  * would come back at the wrong place, and it goes with the page it was on.
  * Kept as long as `for` keeps its value; null, or another, throws it away.
+ *
+ * 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: once `ready`, one never opened yet is built off the
+ * page too, so its first opening only puts it there.
  */
 @Directive({ selector: '[appEpgGuideKept]' })
 export class EpgGuideKeptDirective {
@@ -28,6 +31,7 @@ export class EpgGuideKeptDirective {
     readonly owner = input<string | null>(null, {
         alias: 'appEpgGuideKeptFor',
     });
+    readonly ready = input(false, { alias: 'appEpgGuideKeptReady' });
 
     private readonly place = inject(ViewContainerRef);
     private readonly template =
@@ -41,7 +45,8 @@ export class EpgGuideKeptDirective {
         effect(() => {
             const open = this.open();
             const owner = this.owner();
-            untracked(() => this.follow(open, owner));
+            const ready = this.ready();
+            untracked(() => this.follow(open, owner, ready));
         });
     }
 
@@ -52,7 +57,7 @@ export class EpgGuideKeptDirective {
         return true;
     }
 
-    private follow(open: boolean, owner: string | null): void {
+    private follow(open: boolean, owner: string | null, ready: boolean): void {
         const isSameOwner = owner !== null && owner === this.lastOwner;
         this.lastOwner = owner;
         if (this.isAway && !isSameOwner) this.throwAway();
@@ -61,7 +66,16 @@ export class EpgGuideKeptDirective {
             if (isSameOwner && !this.isUnderAnOverlay())
                 this.putAway(this.view);
             else this.throwAway();
-        }
+        } else if (!this.view && ready && owner !== null) this.buildAhead();
+    }
+
+    /** Never drawn: its elements leave the page in the task that makes them. */
+    private buildAhead(): void {
+        this.view = this.place.createEmbeddedView(this.template, {
+            $implicit: false,
+        });
+        this.isAway = true;
+        for (const root of this.roots()) root.remove();
     }
 
     private show(): void {
