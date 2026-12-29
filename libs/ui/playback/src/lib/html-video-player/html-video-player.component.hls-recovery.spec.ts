@@ -740,21 +740,14 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
 
     // DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: hls.js leaves Dolby out.
     describe('a channel whose first piece names its sound', () => {
-        /** Who plays what hls.js leaves out: the PC's relay, or Android. */
-        type Heard = 'relay' | 'phone' | 'nobody';
-        const page = globalThis as { AuroraPhone?: unknown };
         const bridge = Object.getOwnPropertyDescriptor(window, 'electron');
 
         afterEach(() => {
             if (bridge) Object.defineProperty(window, 'electron', bridge);
             else Reflect.deleteProperty(window, 'electron');
-            delete page.AuroraPhone;
         });
 
-        function plays(by: Heard = 'relay') {
-            const relay = by === 'relay';
-            if (by === 'phone')
-                page.AuroraPhone = { tell: jest.fn(), player: true };
+        function plays(relay = true) {
             Object.defineProperty(window, 'electron', {
                 configurable: true,
                 value: relay
@@ -766,8 +759,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
                     : undefined,
             });
             const played = playLive();
-            // The only box Android's picture shows through (4.19).
-            played.fixture.nativeElement.classList.add('player-shell--phone');
             const playTs = jest.fn();
             played.fixture.componentRef.setInput('playTs', playTs);
             return { ...played, playTs };
@@ -798,21 +789,22 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             expect(onProgress).toHaveBeenCalledTimes(1);
         }
 
-        it.each<[string, Heard, TableStream, boolean]>([
-            ['a European E-AC-3', 'relay', DVB_EAC3, true],
-            // The phone app has no relay, but Android's player (4.24).
-            ['a European E-AC-3', 'phone', DVB_EAC3, true],
-            ['a European E-AC-3', 'nobody', DVB_EAC3, false],
+        it.each([
+            ['a European E-AC-3', DVB_EAC3, true, true],
+            ['a European E-AC-3', DVB_EAC3, false, false],
             // Black by its list: its TS shows its picture at least.
-            ['E-AC-3', 'nobody', EAC3, true],
+            ['E-AC-3', EAC3, false, true],
             // mpegts.js plays it: no relay needed.
-            ['LATM', 'nobody', LATM, true],
-            ['AAC', 'relay', AAC, false],
-        ])('%s asks for its TS (heard by: %s)', (_, by, sound, asked) => {
-            const { hls, playTs } = plays(by);
-            comes(hls, sound);
-            expect(playTs).toHaveBeenCalledTimes(asked ? 1 : 0);
-        });
+            ['LATM', LATM, false, true],
+            ['AAC', AAC, true, false],
+        ])(
+            '%s asks for its TS (a relay here: %#)',
+            (_, sound, relay, asked) => {
+                const { hls, playTs } = plays(relay);
+                comes(hls, sound);
+                expect(playTs).toHaveBeenCalledTimes(asked ? 1 : 0);
+            }
+        );
 
         // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: hls.js leaves an MPEG-2 picture
         // out without a word: black for ever, its sound alone.

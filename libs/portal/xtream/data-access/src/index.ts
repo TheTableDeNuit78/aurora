@@ -4,7 +4,6 @@
 export * from './lib/account-info/account-info.interface';
 export * from './lib/account-info/account-connections';
 export * from './lib/data-sources';
-export * from './lib/data-sources/provider-catalog-quiet';
 export * from './lib/services';
 export * from './lib/services/xtream-server-mirrors.service';
 export * from './lib/stores';

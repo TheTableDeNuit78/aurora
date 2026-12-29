@@ -1,13 +1,8 @@
 import { inject } from '@angular/core';
 import mpegts from 'mpegts.js';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
-import type { PhoneFilms } from '../phone-player/phone-films';
 import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
-import {
-    CLOSED_FOR_GOOD,
-    MpegTsLiveRecovery,
-    NOTHING_RECEIVED,
-} from '../web-video-support/mpegts-live-recovery';
+import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
 import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
@@ -62,17 +57,26 @@ export interface HtmlVideoMpegTsConfig {
      * its picture. False: it stays on its list.
      */
     readonly playTs?: (sound: ListedSound) => boolean | undefined;
-    /** The phone app's own player, asked first for what plays mute here. */
-    readonly phone?: () => Pick<
-        PhoneFilms,
-        'isThere' | 'mayTake' | 'playWhole' | 'changedHands' | 'takesBack'
-    >;
     /**
      * A programme watched again, or a film, plays without its sound or its
      * picture. False: no relay takes it.
      */
     readonly relayFile?: (url: string) => boolean;
 }
+
+/** What a stream the provider closed for good tells the panel. */
+const CLOSED_FOR_GOOD = {
+    type: 'NetworkError',
+    details: 'UnrecoverableEarlyEof',
+    info: { code: -1, msg: 'The provider closed the stream' },
+};
+
+/** What mpegts.js never says of a stream open and silent. */
+const NOTHING_RECEIVED = {
+    type: 'NetworkError',
+    details: 'ConnectingTimeout',
+    info: { code: -1, msg: 'Nothing received' },
+};
 
 /**
  * 5-TS-DEMANDE-DES-LE-DEPART-F5: how long the element has to say an empty
@@ -139,9 +143,6 @@ export class HtmlVideoMpegTs {
             askPlace: this.config.askPlace?.(),
             pausedCut: new PausedCut(this.config),
         });
-        // Back from Android's player, whose place may count a moment yet:
-        // refused or cut, it played here before.
-        if (this.config.phone?.().changedHands()) this.recovery.markPlaying();
         this.longPause = new LongPause(this.config.video(), () =>
             this.recovery?.rest(
                 () => this.player?.unload(),
@@ -214,7 +215,7 @@ export class HtmlVideoMpegTs {
      */
     private convert(url: string): void {
         const { recovery } = this;
-        const { liveSound, phone, relayFile } = this.config;
+        const { liveSound, relayFile } = this.config;
         const live = this.config.isLive();
         const relays = this.converted ? this.canRelay() : liveSound?.reachable;
         this.converted = true;
@@ -230,8 +231,6 @@ export class HtmlVideoMpegTs {
         // Never inside the engine's own reading.
         setTimeout(() => {
             if (this.recovery !== recovery) return;
-            // As a mute one (`watchSound`): Android's player first (4.19).
-            if (!live && phone?.().playWhole('picture')) return;
             if (live || !relayFile?.(url)) this.sayNoPicture(url);
         });
     }
@@ -245,14 +244,12 @@ export class HtmlVideoMpegTs {
     /**
      * A channel whose picture plays without the sound it has goes to its
      * relay. The relay is not watched, nor a channel it gave nothing. What is
-     * no channel goes to the films' (`FileSound`). In the phone app, both go
-     * to Android's player (4.19, 4.24).
+     * no channel goes to the films' (`FileSound`).
      */
     private watchSound(engine: mpegts.Player, url: string): void {
-        const { liveSound, phone, relayFile } = this.config;
+        const { liveSound, relayFile } = this.config;
         const live = this.config.isLive();
-        const heard = this.canRelay() || phone?.().mayTake();
-        if (live ? liveSound?.address || !heard : !relayFile) return;
+        if (live ? liveSound?.address || !this.canRelay() : !relayFile) return;
         const told: ToldSound = {};
         engine.on(mpegts.Events.MEDIA_INFO, (info: ToldSound['info']) => {
             told.info = info;
@@ -268,7 +265,6 @@ export class HtmlVideoMpegTs {
             // refused the place just given back is asked again.
             this.recovery?.markPlaying();
             rememberSoundlessFilm(url);
-            if (phone?.().playWhole('sound')) return;
             if (live) this.relay(url);
             else relayFile?.(url);
         });

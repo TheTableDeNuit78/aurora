@@ -104,7 +104,7 @@ export function verifier(d) {
     if (image !== undefined) throw new Error(`nom d'image refusé : ${JSON.stringify(image)}`);
     const cap = [...d.verts, ...d.fausses].find((x) => x.captures !== undefined && !/^(avant|apres)$/.test(x.captures));
     if (cap) throw new Error(`captures refusées : ${JSON.stringify(cap.captures)}`);
-    const seul = [...d.verts, ...d.fausses].find((x) => x.machine !== undefined && ![1, 2, 3, 4, 5, 6].includes(x.machine));
+    const seul = [...d.verts, ...d.fausses].find((x) => x.machine !== undefined && !(Number.isInteger(x.machine) && x.machine >= 1 && x.machine <= 18));
     if (seul) throw new Error(`machine refusée : ${JSON.stringify(seul.machine)}`);
     const entier = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
     const tour = (d.tours ?? []).find((x) => !bon(x) || !entier(x.ligne, 1e5) || !entier(x.fois, 100) || !entier(x.workers, 8));

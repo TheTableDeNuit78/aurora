@@ -1,0 +1,27 @@
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts
+index 991cd0b226..38b0577527 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts
+@@ -305,16 +305,20 @@ describe('EpgTimelineComponent ribbon windowing', () => {
+         // The ribbon looks at the time each half-minute (`onWallClock`), and
+         // that checks it too: the clock stands on one, the next 30 s away.
+         const halfMinute = Date.now() - (Date.now() % 30_000);
+-        jest.spyOn(Date, 'now').mockReturnValue(halfMinute);
++        const real = Date.now.bind(Date);
++        const shift = halfMinute + 28_500 - real();
++        jest.spyOn(Date, 'now').mockImplementation(() => real() + shift);
+         render(mockSchedule());
+         await fixture.whenStable();
+         let checks = 0;
+         afterEveryRender(() => checks++, {
+             injector: TestBed.inject(Injector),
+         });
+-        const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
++        const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+         // The counter asks for a first check itself.
+         await settle();
++        while (Date.now() < halfMinute + 29_980)
++            await new Promise((resolve) => setTimeout(resolve, 1));
+         checks = 0;
+ 
+         ribbon().scrollLeft += 1;

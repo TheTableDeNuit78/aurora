@@ -7,7 +7,6 @@ import {
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
-import { noteKeptTitlesChanged } from '@iptvnator/portal/shared/util/tokens';
 import { firstValueFrom, timeout } from 'rxjs';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
@@ -81,13 +80,9 @@ export function pwaCatalogGeneration(): number {
     return keptGeneration;
 }
 
-/**
- * Films or series were kept or removed, the PC's or the provider's own
- * (`provider-catalog-kept`): the Home tells their countries apart again.
- */
+/** The provider's own films or series moved too (`provider-catalog-kept`). */
 export function notePwaCatalogWritten(): void {
     keptGeneration++;
-    noteKeptTitlesChanged();
 }
 
 export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
@@ -135,9 +130,7 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
                     'readwrite'
                 );
                 transaction.oncomplete = () => {
-                    // Channels answer no film or series title.
-                    if (catalog.type === 'live') keptGeneration++;
-                    else notePwaCatalogWritten();
+                    keptGeneration++;
                     resolve(true);
                 };
                 transaction.onerror = () => resolve(false);
@@ -174,7 +167,7 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
                     'readwrite'
                 );
                 transaction.oncomplete = () => {
-                    notePwaCatalogWritten();
+                    keptGeneration++;
                     resolve();
                 };
                 transaction.onerror = () => resolve();

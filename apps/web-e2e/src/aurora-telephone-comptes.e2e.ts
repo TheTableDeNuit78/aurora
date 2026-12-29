@@ -32,7 +32,6 @@ import {
 const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const TELEPHONE = { width: 390, height: 844 };
-const AUTRE_COMPTE = 'Compte du salon';
 
 async function boite(locator: Locator) {
     const b = await locator.boundingBox();
@@ -120,115 +119,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
         'Touch-screen emulation (isMobile) targets Chromium'
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
-
-    // 4.18 (Hugo, 23 déc. 2026 à 03:22 : « Je ne veux plus du tout que
-    // l'application mobile passe par le PC ») : dans l'app, l'écran de
-    // chargement d'un compte est celui de sa maquette
-    // (`maquettes-appareils/maquettes/chargement.html`), mis de côté le
-    // 8 déc. « tant que le téléphone passe par le PC ».
-    test('dans l’app, un autre compte touché, puis Films : l’écran de chargement de la maquette, qui s’arrête et se reprend', async ({
-        page,
-    }, info) => {
-        test.setTimeout(120_000);
-        await preparer(page);
-        await addXtreamPortal(page, { name: AUTRE_COMPTE });
-        await importFini(page);
-
-        // L'app, que son petit serveur dit par `AuroraPhone` : elle n'a encore
-        // gardé les listes d'aucun des deux comptes. Les films du fournisseur
-        // attendent qu'on les laisse venir.
-        await page.addInitScript(() => {
-            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
-        });
-        let laisserVenir: () => void = () => undefined;
-        const films = new Promise<void>((resolve) => (laisserVenir = resolve));
-        await page.route('**/localhost:3000/xtream**', async (route) => {
-            if (route.request().url().includes('action=get_vod_streams')) {
-                await films;
-            }
-            // Une demande arrêtée n'a plus personne à qui répondre.
-            await route.fallback().catch(() => undefined);
-        });
-        await page.goto('/workspace/sources');
-        const nom = page.locator('.poster__name');
-        await expect(nom).toHaveText(AUTRE_COMPTE);
-
-        await test.step('la carte touchée devient le compte ouvert, sans rien charger', async () => {
-            await page
-                .getByTestId('account-card')
-                .filter({ hasNotText: AUTRE_COMPTE })
-                .tap();
-            await expect(nom).not.toHaveText(AUTRE_COMPTE);
-        });
-
-        const ecran = page.getByTestId('aurora-loading-screen');
-        const continuer = page.getByTestId('aurora-loading-continue');
-        await test.step('Films ouvre l’écran de chargement : 16 px de marge, le bouton sur toute la largeur', async () => {
-            await page.getByTestId('bottom-tab-movies').tap();
-            await expect(
-                ecran.locator('[data-step="vod:current"]')
-            ).toBeVisible({ timeout: 20_000 });
-            for (const largeur of [360, TELEPHONE.width]) {
-                await page.setViewportSize({
-                    width: largeur,
-                    height: TELEPHONE.height,
-                });
-                for (const bloc of [
-                    continuer,
-                    ecran.locator('.aurora-loading__bar'),
-                ]) {
-                    const b = await boite(bloc);
-                    expect(Math.round(b.x)).toBe(16);
-                    expect(Math.round(b.width)).toBe(largeur - 32);
-                }
-                expect(Math.round((await boite(continuer)).height)).toBe(50);
-                await sansDebordement(page, largeur);
-            }
-            // La phrase est grise comme « 1 étape sur 3 », pas blanche.
-            const [phrase, etapes] = await Promise.all(
-                ['phrase', 'where'].map((nom) =>
-                    ecran
-                        .locator(`.aurora-loading__${nom}`)
-                        .evaluate((e) => getComputedStyle(e).color)
-                )
-            );
-            expect(phrase).toBe(etapes);
-            await page.screenshot({
-                path: info.outputPath('tel-chargement-compte.png'),
-            });
-        });
-
-        await test.step('trop haut pour le téléphone (un grand texte), il glisse au lieu d’être coupé', async () => {
-            await page.setViewportSize({ width: 360, height: 420 });
-            expect(
-                await ecran.evaluate((e) => [
-                    getComputedStyle(e).overflowY,
-                    e.scrollHeight > e.clientHeight,
-                ])
-            ).toEqual(['auto', true]);
-            await page.setViewportSize(TELEPHONE);
-        });
-
-        await test.step('« Arrêter la synchronisation » l’arrête ; « Réessayer » fait venir les films', async () => {
-            const arreter = ecran.getByRole('button', {
-                name: 'Arrêter la synchronisation',
-            });
-            await arreter.tap();
-            await expect(ecran).toHaveCount(0);
-            await expect(page.getByText('Importation annulée')).toBeVisible();
-            laisserVenir();
-            await page
-                .getByRole('button', { name: 'Réessayer', exact: true })
-                .tap();
-            await expect(page.getByText('Importation annulée')).toHaveCount(0);
-            await importFini(page);
-            await expect(
-                page
-                    .locator('app-grid-list .grid-list__grid > mat-card')
-                    .first()
-            ).toBeVisible({ timeout: 20_000 });
-        });
-    });
 
     test('le compte dans sa carte à 16 px ; tourné puis redressé ; « Ajouter un compte » ouvre notre écran', async ({
         page,

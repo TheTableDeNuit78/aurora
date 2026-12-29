@@ -1,0 +1,190 @@
+diff --git a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+index 4dc77e443..8c577704f 100644
+--- a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
++++ b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+@@ -871,15 +871,7 @@ async function firstVisibleGridTitle(page: Page): Promise<string> {
+         .locator('.category-content-layout mat-card .title')
+         .first();
+     await expect(title).toBeVisible({ timeout: 20000 });
+-    // Its box may be there before its words: read once, they were empty one
+-    // night, and the test searched for nothing.
+-    let words = '';
+-    await expect
+-        .poll(async () => (words = (await title.innerText()).trim()), {
+-            timeout: 20000,
+-        })
+-        .not.toBe('');
+-    return words;
++    return (await title.innerText()).trim();
+ }
+ 
+ async function goBackFromDetail(page: Page): Promise<void> {
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts
+index 2c3949cbc..2720c7c80 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts
+@@ -44,8 +44,6 @@ export interface RelayElementSession {
+     /** Null without `filmSubtitles`: then nothing changes. */
+     readonly subtitles: AudioRelaySessionSubtitles | null;
+     process: RelayProcess | null;
+-    /** That ffmpeg's way to the film; null: straight to it. */
+-    way: RelayWay | null;
+     /** {@link processOver} of its last ffmpeg. */
+     over: Promise<void>;
+     /** What its ffmpeg converted, with `keepConverted`; else null. */
+@@ -82,12 +80,6 @@ export function serveRelayElement(
+         fail();
+     };
+     const way = runner.through?.(source, lost) ?? null;
+-    session.way = way;
+-    // Its connection first, as in the server's `endRun`.
+-    const stop = () => {
+-        way?.close();
+-        child.kill();
+-    };
+     const args = buildAudioRelayArgs(
+         way?.source ?? source,
+         start,
+@@ -110,7 +102,7 @@ export function serveRelayElement(
+               readFrom,
+               sounds,
+               MP4_HEADERS,
+-              stop,
++              () => child.kill(),
+               RELAY_KEPT_LIMITS,
+               fromKeyframe ? start : null
+           )
+@@ -151,7 +143,7 @@ export function serveRelayElement(
+         response.once('close', () => {
+             // The element let go (a jump, a new film, the player closed).
+             if (session.process === child) session.process = null;
+-            stop();
++            child.kill();
+         });
+     // 3R-SAUT-BLOQUE-RELAIS-F4: a server that lets no connection in is
+     // known in milliseconds; the element hears it at once, not 5.5 s on.
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts
+index 51292694d..bf6729116 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts
+@@ -4,7 +4,7 @@
+  * bundled ffmpeg; and what the provider and ffmpeg see of the way between
+  * them, which must be what they saw without it.
+  */
+-import { spawn, spawnSync } from 'node:child_process';
++import { spawnSync } from 'node:child_process';
+ import {
+     existsSync,
+     mkdtempSync,
+@@ -26,7 +26,7 @@ import type { AddressInfo } from 'node:net';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import ffmpegPath from 'ffmpeg-static';
+-import { AudioRelayServer, type SpawnRelayProcess } from './audio-relay.server';
++import { AudioRelayServer } from './audio-relay.server';
+ import { KeptEnds, RELAY_SOURCE_END_BYTES } from './audio-relay-ends';
+ import { AudioRelayFilms } from './audio-relay-films';
+ import {
+@@ -805,29 +805,12 @@ describe('what a relayed film keeps of its two ends', () => {
+                 'film.mkv',
+                 'timeshift/u/p/1/2026-12-26:15-57/7.ts'
+             );
+-            // 5-ESSAI-RELAIS-TS-UNE-PLACE-828-INSTABLE-F2: an ffmpeg long to
+-            // go, as on a busy machine; the next one asks for its place then.
+-            const longToGo: SpawnRelayProcess = (binary, args, extra = 0) => {
+-                const child = spawn(binary, args, {
+-                    windowsHide: true,
+-                    stdio: [
+-                        'ignore',
+-                        'pipe',
+-                        'pipe',
+-                        ...Array(extra).fill('pipe'),
+-                    ],
+-                });
+-                const kill = child.kill.bind(child);
+-                child.kill = () => !!setTimeout(kill, 1000);
+-                return child;
+-            };
+             const relayed = (kept: boolean) =>
+                 new AudioRelayServer({
+                     binary: () => FFMPEG,
+                     endsWhenCut: true,
+                     ...(kept
+                         ? {
+-                              spawnProcess: longToGo,
+                               sources: unhurried(),
+                               films: new AudioRelayFilms(() =>
+                                   join(folder, 'raw')
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+index 84c48456b..35a4a14fc 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+@@ -16,11 +16,11 @@ import { type AudioRelaySource, normalizeRelayStart } from './audio-relay-args';
+ import {
+     MP4_HEADERS,
+     type RelayElementRunner,
+-    type RelayElementSession,
+     serveRelayElement,
+ } from './audio-relay-element';
+ import { type AudioRelayFilms, RelayFilmMemory } from './audio-relay-films';
+ import { AudioRelayHls } from './audio-relay-hls';
++import type { KeptRelayRun } from './audio-relay-kept';
+ import { serveRelayLive } from './audio-relay-live';
+ import {
+     type AudioRelayInspection,
+@@ -153,22 +153,24 @@ export interface AudioRelayOpened {
+     readonly hlsUrl?: string;
+ }
+ 
+-interface RelaySession extends RelayElementSession {
++interface RelaySession {
++    readonly source: AudioRelaySource;
+     readonly owner: number;
+     readonly allowFrom: string | null;
+     readonly transportStream: RelayTsPlan | null;
+     readonly hlsDuration: number | null;
+     readonly live: boolean;
++    /** Null without `filmSubtitles`: then nothing changes. */
++    readonly subtitles: AudioRelaySessionSubtitles | null;
++    process: RelayProcess | null;
++    /** Once its last ffmpeg is over (`processOver`). */
++    over: Promise<void>;
++    /** Null without `keepConverted`. */
++    kept: KeptRelayRun | null;
+ }
+ 
+-/**
+- * One ffmpeg per film: a provider may allow one connection. That one closes
+- * first: ffmpeg may take its time to go, and the next asks for its place at
+- * once (5-ESSAI-RELAIS-TS-UNE-PLACE-828-INSTABLE-F2).
+- */
++/** One ffmpeg per film: a provider may allow one connection. */
+ function endRun(session: RelaySession): void {
+-    session.way?.close();
+-    session.way = null;
+     session.process?.kill();
+     session.process = null;
+     session.kept?.stop();
+@@ -347,7 +349,6 @@ export class AudioRelayServer {
+                       )
+                     : null,
+             process: null,
+-            way: null,
+             over: Promise.resolve(),
+             kept: null,
+         });
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts
+index 991cd0b22..d26640130 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts
+@@ -302,10 +302,6 @@ describe('EpgTimelineComponent ribbon windowing', () => {
+     // 5-GUIDE-DEFILE-SANS-REVERIFIER-F7: heard in the template, each step of
+     // the scroll, or of the wheel, checked every component above the ribbon.
+     it('checks nothing while the ribbon scrolls inside its window', async () => {
+-        // The ribbon looks at the time each half-minute (`onWallClock`), and
+-        // that checks it too: the clock stands on one, the next 30 s away.
+-        const halfMinute = Date.now() - (Date.now() % 30_000);
+-        jest.spyOn(Date, 'now').mockReturnValue(halfMinute);
+         render(mockSchedule());
+         await fixture.whenStable();
+         let checks = 0;

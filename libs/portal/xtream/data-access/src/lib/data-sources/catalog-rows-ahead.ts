@@ -1,4 +1,3 @@
-import { oncePhoneRests } from '@iptvnator/services';
 import { prepareAccountTitlesToldApart } from '@iptvnator/shared/interfaces';
 import { mergeDuplicatesSaved } from '../merge-duplicates-saved.util';
 import type { StreamType } from '../services/xtream-api.service';
@@ -9,11 +8,6 @@ import { readChannelNamesAhead, whenIdle } from '../streaming-platforms.util';
 /** Titles read between two looks at the time left. */
 const STEP = 64;
 
-type Screen = 'vod' | 'series';
-
-/** What a phone hot or short of battery leaves for later: each last list. */
-const left = new Map<Screen, readonly object[]>();
-
 /**
  * What the first image of Films or Séries works out of each of its titles:
  * the key « Sans doublons » merges them by, when that screen has it on, and
@@ -22,9 +16,6 @@ const left = new Map<Screen, readonly object[]>();
  * home rests, a few titles at a time. Both are kept with the rows themselves,
  * so the page finds them made, and works out what is missing as before.
  * Direct's channels have their names read, as when the page shows them.
- *
- * A phone hot or short of battery does the films and the series once that is
- * over (4.76); never the channels: Direct shows what their names say.
  */
 export function workOutRowsAhead(
     type: StreamType,
@@ -36,15 +27,6 @@ export function workOutRowsAhead(
         return;
     }
     const screen = type === 'movie' ? 'vod' : 'series';
-    left.set(screen, rows);
-    oncePhoneRests(() => {
-        const last = left.get(screen);
-        left.delete(screen);
-        if (last) workOut(screen, last);
-    });
-}
-
-function workOut(screen: Screen, rows: readonly object[]): void {
     const countriesMade = prepareAccountTitlesToldApart(rows);
     let row = mergeDuplicatesSaved(screen) ? 0 : rows.length;
     const slice = (idle: { timeRemaining(): number }): void => {

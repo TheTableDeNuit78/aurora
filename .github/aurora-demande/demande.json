@@ -1,0 +1,96 @@
+{
+ "source": "1732bee8143c8e2b942b2d4a9bf9b325504cabf8",
+ "lots": [
+  "commit",
+  "petits.json",
+  "ecrans.json"
+ ],
+ "base": "acd27b91bf3737e4a6dcb2643ffd87a0779212d7",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  }
+ ],
+ "fausses": [
+  {
+   "id": "tris-titre-tardif",
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "nom": "le titre écrit 15 s après sa carte, lu une seule fois comme avant : une recherche vide",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+    "de": 862,
+    "a": 865
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "libs/portal/shared/util/src/lib/portal-sheet-prefetch.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "relais-avant",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
+    ],
+    "tombe": "reads a raw .ts on an account of one place",
+    "dit": "le code d'avant : l'ancienne connexion ne se ferme qu'à la mort de son ffmpeg, le saut est refusé (502)"
+   },
+   {
+    "id": "ruban-demi-minute",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts"
+    ],
+    "tombe": "checks nothing while the ribbon scrolls inside its window",
+    "dit": "l'horloge 20 ms avant une demi-minute : la vérification de l'heure est comptée"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts"
+  ]
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 216,
+   "fois": 20,
+   "workers": 1,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 196,
+   "fois": 20,
+   "workers": 2,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 196,
+   "fois": 20,
+   "workers": 3,
+   "machine": 4
+  }
+ ]
+}

@@ -10,7 +10,6 @@ import {
     POSTERS_STILL_MS,
 } from './poster-places';
 import {
-    afterPhoneRests,
     warmBarPages,
     warmPlayerChunk,
     warmPlayerPicture,
@@ -687,56 +686,5 @@ describe('warmPlayerChunk', () => {
         expect(shell).toMatch(
             /\n {8}warmBarPages\(router, inject\(Injector\)\);/
         );
-    });
-
-    // The mobile app, 4.76. Without its showcase there, Films would push its
-    // title and its cards down.
-    it('gets nothing ready on a phone hot or short of battery, but the showcase', () => {
-        const phone = globalThis as { AuroraPhone?: unknown };
-        const say = (calm: boolean) => {
-            phone.AuroraPhone = { tell: jest.fn(), calm };
-            window.dispatchEvent(
-                new CustomEvent('aurora:app', { detail: { order: 'calm' } })
-            );
-        };
-        const router = {
-            config: [],
-            events: new Subject<unknown>(),
-            navigated: true,
-        } as unknown as Router;
-        const players = jest.fn(async () => undefined);
-        const showcase = jest.fn(async () => undefined);
-        const feature = jest.fn(() => new Promise<never>(() => undefined));
-        jest.useFakeTimers();
-        try {
-            say(true);
-            warmPlayerChunk(router, players, afterPhoneRests);
-            warmPlayerChunk(router, showcase);
-            warmBarPages(router, {} as Injector, feature);
-            jest.advanceTimersByTime(10_000);
-            expect(showcase).toHaveBeenCalledTimes(1);
-            expect(players).not.toHaveBeenCalled();
-            expect(feature).not.toHaveBeenCalled();
-
-            // Then as after a first screen: a second later.
-            say(false);
-            jest.advanceTimersByTime(999);
-            expect(feature).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(1);
-            expect(players).toHaveBeenCalledTimes(1);
-            expect(feature).toHaveBeenCalledTimes(1);
-        } finally {
-            jest.useRealTimers();
-            delete phone.AuroraPhone;
-        }
-
-        const shell = readFileSync(
-            join(__dirname, 'workspace-shell.component.ts'),
-            'utf8'
-        );
-        expect(shell).toMatch(
-            /\n {8}warmPlayerChunk\(router, undefined, afterPhoneRests\);/
-        );
-        expect(shell).toMatch(/\n {12}warmPlayerChunk\(router, showcase\);/);
     });
 });
