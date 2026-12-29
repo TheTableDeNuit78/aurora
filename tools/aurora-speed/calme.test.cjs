@@ -118,6 +118,9 @@ test('off: the fixed wait, and the gesture keeps its 800 ms', async () => {
 test('on: a gesture whose effect is still there from the last one is asked again', async () => {
     process.env.SPEED_CALME = '1';
     try {
+        assert.deepEqual(calme.silenceDuGeste({}), { silence: calme.SILENCE });
+        // A ceiling reads its last change: this one waits its 800 ms out.
+        assert.deepEqual(calme.silenceDuGeste({ jusquAuBout: true }), {});
         const said = [
             { erreur: 'l’effet attendu est déjà là avant le geste' },
             { contenu: 30 },

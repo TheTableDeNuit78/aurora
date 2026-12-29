@@ -49,9 +49,9 @@
             "tour": 1,
             "mesure": "perdu1000",
             "coutMax": 20,
-            "reduitMax": 88,
-            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 55 (51–98), sans animations 68 (53–68)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 48,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 28, plafond 88 → 48. Avant : l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 55 (51–98), sans animations 68 (53–68)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Séries, remonter à la molette, temps perdu pour 1 000 px",
@@ -93,9 +93,9 @@
             "tour": 1,
             "mesure": "perdu1000",
             "coutMax": 30,
-            "reduitMax": 78,
-            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 68 (53–115), sans animations 58 (53–74)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 46,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 26, plafond 78 → 46. Avant : l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 68 (53–115), sans animations 58 (53–74)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Accueil, remonter à la molette, temps perdu pour 1 000 px",
@@ -115,9 +115,9 @@
             "tour": 1,
             "mesure": "perdu1000",
             "coutMax": 37,
-            "reduitMax": 96,
-            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 93 (75–99), sans animations 76 (76–78)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 70,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 50, plafond 96 → 70. Avant : l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 93 (75–99), sans animations 76 (76–78)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Direct, remonter dans les tuiles à la molette, temps perdu pour 1 000 px",
@@ -126,9 +126,9 @@
             "tour": 1,
             "mesure": "perdu1000",
             "coutMax": 22,
-            "reduitMax": 42,
-            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 24 (15–25), sans animations 22 (22–33)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 36,
+            "mesure_du": "exe 913a82213a, 29 déc. 2026, 10:13 : normal 9 (8–16), sans animations 16 (8–19), plafond 42 → 36. Avant : l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 24 (15–25), sans animations 22 (22–33)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Direct, descendre dans la fenêtre des catégories à la molette, temps perdu pour 1 000 px",

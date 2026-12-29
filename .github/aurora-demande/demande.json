@@ -1,71 +1,71 @@
 {
- "source": "674036912dcaf5d613d0dc1f261520df92997606",
+ "source": "0b5bfa57e7695309e39027b5fa19a7516b2293a5",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "a62c43969e3426dd7225fd0b83f533153d48aeab",
+ "base": "d31c0e8e3ecbbb6d9c4aba209758b97f47a99e19",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "premier-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-premier-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "premier-planche.png"
    ]
   }
  ],

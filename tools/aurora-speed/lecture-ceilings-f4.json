@@ -157,11 +157,11 @@
             "ligne": 109,
             "ecran": "panneau-saison",
             "tour": 2,
-            "mesure": "contenu",
-            "normalMax": 79,
-            "reduitMax": 79,
-            "mesure_du": "exe 913a82213a, 2026-12-29 07:06 : normal 63 (48–77), sans animations 13 (12–17) ; exe e5d5e6ea6d, 2026-12-28 12:09 : normal 40 (13–45), sans animations 46 (46–57)",
-            "raison": "ce geste prend 11 à 17 ms ou 40 à 77, avec comme sans animations : l’écart des deux milieux n’y dit rien, et sa limite (20) tombait sans raison ; le même plafond des deux côtés, 79, celui posé le 26 déc. 2026 (la mesure au calme plus un sixième) : avec les animations, il en était permis 99 (29 déc. 2026)"
+            "mesure": "apresImage",
+            "normalMax": 94,
+            "reduitMax": 71,
+            "mesure_du": "l’image dessinée ; exe 913a82213a, 2026-12-29 07:06 : normal 74 (58–89), sans animations 51 (51–82) ; exe e5d5e6ea6d, 2026-12-28 12:09 : normal 51 (46–70), sans animations 53 (53–70)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; passé du texte à l’image le 29 déc. 2026 (5-SONDE-LECTURE-DEUX-GESTES-AU-HASARD-F3) : le texte change avant ou après le dessin, au hasard (12 à 17 ms ou 40 à 77, avec comme sans animations), l’image vient toujours après ; une app plus lente de 40 ms se lisait souvent avant le dessin, vers 53, sous les 79 permis : sur quatre séries du 26 au 29 déc. 2026, l’image les voit quatre fois ; le texte, lu avant le dessin, aucune. L’écart des deux côtés n’y dit rien (d14fe3a82b) : un plafond de chaque côté"
         },
         {
             "nom": "Plein écran, choisir un épisode",
