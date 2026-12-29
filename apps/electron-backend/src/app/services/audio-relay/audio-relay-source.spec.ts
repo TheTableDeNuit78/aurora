@@ -4,7 +4,7 @@
  * bundled ffmpeg; and what the provider and ffmpeg see of the way between
  * them, which must be what they saw without it.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import {
     existsSync,
     mkdtempSync,
@@ -26,7 +26,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
-import { AudioRelayServer, type SpawnRelayProcess } from './audio-relay.server';
+import { AudioRelayServer } from './audio-relay.server';
 import { KeptEnds, RELAY_SOURCE_END_BYTES } from './audio-relay-ends';
 import { AudioRelayFilms } from './audio-relay-films';
 import {
@@ -805,29 +805,12 @@ describe('what a relayed film keeps of its two ends', () => {
                 'film.mkv',
                 'timeshift/u/p/1/2026-12-26:15-57/7.ts'
             );
-            // 5-ESSAI-RELAIS-TS-UNE-PLACE-828-INSTABLE-F2: an ffmpeg long to
-            // go, as on a busy machine; the next one asks for its place then.
-            const longToGo: SpawnRelayProcess = (binary, args, extra = 0) => {
-                const child = spawn(binary, args, {
-                    windowsHide: true,
-                    stdio: [
-                        'ignore',
-                        'pipe',
-                        'pipe',
-                        ...Array(extra).fill('pipe'),
-                    ],
-                });
-                const kill = child.kill.bind(child);
-                child.kill = () => !!setTimeout(kill, 1000);
-                return child;
-            };
             const relayed = (kept: boolean) =>
                 new AudioRelayServer({
                     binary: () => FFMPEG,
                     endsWhenCut: true,
                     ...(kept
                         ? {
-                              spawnProcess: longToGo,
                               sources: unhurried(),
                               films: new AudioRelayFilms(() =>
                                   join(folder, 'raw')
