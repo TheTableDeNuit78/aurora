@@ -1,143 +1,128 @@
 {
- "source": "1d20c3c8952a1f1fa5471b7e43c135dabb0db084",
+ "source": "65d9169ad3ffe8c1859528f88ec3b8a73f2aaf27",
  "lots": [
   "commit",
-  "live-list-speed.test.cjs",
-  "avant-913a82213a.json",
-  "liste-913a82213a.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
  "base": "d31c0e8e3ecbbb6d9c4aba209758b97f47a99e19",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-liste.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": []
+   "machine": 1,
+   "images": [
+    "sonde-mesures.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 2
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 3
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-reduit-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 7,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 8,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 9,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 10,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 11,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-pages-normal-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 12,
+   "images": [
+    "sonde-mesures.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/live-list-speed.test.cjs"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
   "fausses": [],
-  "formes": [],
-  "mesures": [
-   {
-    "id": "import",
-    "banc": "tools/aurora-speed/import-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 7,
-    "dit": "contre 913a82213a"
-   },
-   {
-    "id": "guide",
-    "banc": "tools/aurora-speed/epg-refresh-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 913a82213a"
-   },
-   {
-    "id": "actualiser",
-    "banc": "tools/aurora-speed/refresh-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 913a82213a"
-   },
-   {
-    "id": "clic-actualiser",
-    "banc": "tools/aurora-speed/refresh-click-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 913a82213a"
-   },
-   {
-    "id": "fond",
-    "banc": "tools/aurora-speed/backdrop-fill-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 7,
-    "dit": "contre 913a82213a"
-   },
-   {
-    "id": "clic-fond",
-    "banc": "tools/aurora-speed/background-click-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 913a82213a"
-   },
-   {
-    "id": "noms",
-    "banc": "tools/aurora-speed/card-titles-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 9,
-    "dit": "contre 913a82213a"
-   },
-   {
-    "id": "moteur",
-    "banc": "tools/aurora-speed/engine-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 913a82213a"
-   },
-   {
-    "id": "demandes",
-    "banc": "tools/aurora-speed/base-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 7,
-    "dit": "contre 913a82213a"
-   },
-   {
-    "id": "son",
-    "banc": "tools/aurora-speed/audio-relay-speed.mts",
-    "cle": "*",
-    "avant": "patch",
-    "attendu": null,
-    "fois": 7,
-    "tours": 5,
-    "dit": "contre 913a82213a"
-   }
-  ]
+  "formes": []
  }
 }
