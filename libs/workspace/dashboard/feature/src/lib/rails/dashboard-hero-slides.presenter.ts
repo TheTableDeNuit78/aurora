@@ -47,6 +47,7 @@ import {
     DASHBOARD_HERO_IMAGE_DECODER,
     DASHBOARD_HERO_SCREEN_PIXELS,
 } from './dashboard-hero-image-decoder';
+import { DashboardHeroImages } from './dashboard-hero-images';
 import {
     dashboardHeroActionsFor,
     dashboardHeroDownloadFor,
@@ -69,6 +70,14 @@ import {
 } from './dashboard-hero-slide-fields';
 import { DashboardHeroDraw } from './dashboard-hero-draw';
 import { dashboardHeroSecondImages } from './dashboard-hero-second-image';
+import {
+    dashboardHeroSlidesDrawn,
+    injectDashboardHeroStills,
+} from './dashboard-hero-still';
+import {
+    dashboardHeroWideCandidates,
+    dashboardHeroWideImages,
+} from './dashboard-hero-wide-images';
 import { injectDashboardTitleCountries } from './dashboard-rail-countries';
 import {
     dashboardHeroBackdropUrl,
@@ -107,23 +116,29 @@ export class DashboardHeroSlidesPresenter {
         this.translate.instant(key, params);
     private readonly languageTick = injectTranslationTick();
 
-    private readonly decodeImage = inject(DASHBOARD_HERO_IMAGE_DECODER);
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     /** Films and Series: every wide image decoded apart before it shows (#11). */
     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
+    /** And the first title's kept drawn: the next visit decodes nothing for it. */
+    private readonly stills = injectDashboardHeroStills(this.decodeFirst, () =>
+        this.postersOnly() || this.slides().length < this.sources().length
+            ? null
+            : (this.slides()[0]?.backdropUrl ?? null)
+    );
+    private readonly images = new DashboardHeroImages(
+        inject(DASHBOARD_HERO_IMAGE_DECODER),
+        this.stills.keys()
+    );
     /** Films' own titles, when the hero is the old Aurora's Films showcase. */
     private readonly ownSources = inject(DASHBOARD_HERO_SOURCES, {
         optional: true,
     });
     private readonly shownTitles = inject(DashboardHeroShownTitles);
-    private readonly failedImages = signal<Record<string, true>>({});
-    /** Patched-in images, loaded and decoded: a slide may switch to them. */
-    private readonly readyImages = signal<Record<string, true>>({});
-    /** Decodes on their way: each image decodes once, however often asked. */
-    private readonly decodingImages = new Set<string>();
+    private readonly failedImages = this.images.failed;
+    private readonly readyImages = this.images.ready;
     private readonly tmdbExtras = signal<
         ReadonlyMap<string, DashboardHeroTmdbExtras | null>
-    >(new Map());
+    >(new Map(this.heroTmdb.answers));
     private readonly requestedTmdbKeys = new Set<string>();
 
     /**
@@ -242,7 +257,7 @@ export class DashboardHeroSlidesPresenter {
               )
     );
 
-    readonly slides = computed<DashboardHeroSlide[]>(() => {
+    readonly slides = dashboardHeroSlidesDrawn(this.stills, () => {
         this.languageTick();
         return this.shownSources().map((source) => this.toSlide(source));
     });
@@ -310,27 +325,29 @@ export class DashboardHeroSlidesPresenter {
         });
 
         if (this.decodeFirst) {
-            // Each place's first wide image that has not failed, decoded
-            // apart; a failed one hands the decode to the next (#11).
+            // Each place's best wide image that has not failed, decoded
+            // apart, and that one only; a failed one hands the decode to the
+            // next (#11). Each title decoded two, and showed one of them.
             effect(() => {
                 const failed = this.failedImages();
                 const urls = this.sources()
                     .map((source) =>
-                        this.wideCandidates(
+                        dashboardHeroWideImages(
                             source.item,
-                            this.extrasFor(source.item)
+                            this.extrasFor(source.item),
+                            this.screenPixels
                         ).find((url) => !failed[url])
                     )
                     .filter((url): url is string => !!url);
-                untracked(() => urls.forEach((url) => this.prepareImage(url)));
+                untracked(() =>
+                    urls.forEach((url) => this.images.prepare(url))
+                );
             });
         }
     }
 
     markImageFailed(url: string): void {
-        this.failedImages.update((state) =>
-            state[url] ? state : { ...state, [url]: true }
-        );
+        this.images.markFailed(url);
     }
 
     private loadTmdbExtras(item: PortalActivityItem, key: string): void {
@@ -338,13 +355,27 @@ export class DashboardHeroSlidesPresenter {
             return;
         }
         this.requestedTmdbKeys.add(key);
+        const known = this.tmdbExtras().get(key);
+        if (known !== undefined) {
+            this.prepareTextless(known);
+            return;
+        }
         void this.heroTmdb.getExtras(item).then((extras) => {
             this.tmdbExtras.update((state) => new Map(state).set(key, extras));
-            const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-            if (textless) {
-                this.prepareImage(textless);
-            }
+            this.prepareTextless(extras);
         });
+    }
+
+    /**
+     * The home page shows a wide image at once, and switches to the one with
+     * no text when it is decoded. Films and Series ask for it in the order
+     * of their places (the constructor's effect).
+     */
+    private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
+        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
+        if (textless && !this.decodeFirst) {
+            this.images.prepare(textless);
+        }
     }
 
     /** A backdrop address at the size the screen needs to keep it sharp. */
@@ -381,7 +412,11 @@ export class DashboardHeroSlidesPresenter {
             {
                 backdropUrls: [
                     textless && ready[textless] ? textless : null,
-                    ...this.wideCandidates(item, extras).map(drawable),
+                    ...dashboardHeroWideCandidates(
+                        item,
+                        extras,
+                        this.screenPixels
+                    ).map(drawable),
                 ],
                 posterUrl: dashboardPosterUrl(item.poster_url),
             },
@@ -414,7 +449,7 @@ export class DashboardHeroSlidesPresenter {
             return 'ready';
         }
         const failed = this.failedImages();
-        const urls = this.wideCandidates(item, extras);
+        const urls = dashboardHeroWideImages(item, extras, this.screenPixels);
         // Its wide image still decoding apart, or TMDB yet to answer: it
         // keeps its place, off screen.
         if (
@@ -424,40 +459,9 @@ export class DashboardHeroSlidesPresenter {
         ) {
             return 'pending';
         }
-        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        const known = textless ? [textless, ...urls] : urls;
-        return known.length > 0 && known.every((url) => failed[url])
+        return urls.length > 0 && urls.every((url) => failed[url])
             ? 'broken'
             : 'none';
-    }
-
-    /** The wide images that may carry text, in Hugo's order: the provider's, then TMDB's. */
-    private wideCandidates(
-        item: PortalActivityItem,
-        extras: DashboardHeroTmdbExtras | null
-    ): string[] {
-        return [
-            this.sharpBackdrop(item.backdrop_url),
-            this.sharpBackdrop(extras?.backdropUrl),
-        ].filter((url): url is string => !!url);
-    }
-
-    private prepareImage(url: string): void {
-        if (
-            this.readyImages()[url] ||
-            this.failedImages()[url] ||
-            this.decodingImages.has(url)
-        ) {
-            return;
-        }
-        this.decodingImages.add(url);
-        this.decodeImage(url).then(
-            () =>
-                this.readyImages.update((state) =>
-                    state[url] ? state : { ...state, [url]: true }
-                ),
-            () => this.markImageFailed(url)
-        );
     }
 
     private toSlide(source: DashboardHeroSource): DashboardHeroSlide {

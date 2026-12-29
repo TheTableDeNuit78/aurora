@@ -1,3 +1,4 @@
+import { FocusMonitor } from '@angular/cdk/a11y';
 import {
     afterNextRender,
     computed,
@@ -7,11 +8,13 @@ import {
     inject,
     Injectable,
     Injector,
+    RendererFactory2,
     Signal,
     signal,
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { afterTheImage } from '@iptvnator/pipes';
 import {
     EpgPreferencesService,
     RuntimeCapabilitiesService,
@@ -22,15 +25,20 @@ import {
     WorkspaceHeaderAction,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
+import { whenIdle } from '@iptvnator/portal/xtream/data-access';
+import { phoneUpright } from '@iptvnator/ui/components';
 import {
     type EpgGuideSearchHit,
     EpgProgrammeDialogService,
+    holdEpgGuideStyles,
     persistEpgGuideDockCollapsed,
     restoreEpgGuideDockCollapsed,
 } from '@iptvnator/ui/epg';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 
 const ACTION = 'xtream-epg-guide';
+/** Well after the click on a channel: its first image comes first. */
+const STYLES_AFTER_MS = 2000;
 
 @Injectable()
 export class XtreamLiveGuideService {
@@ -42,11 +50,14 @@ export class XtreamLiveGuideService {
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly focusMonitor = inject(FocusMonitor);
     private readonly headerSlot = this.header.openActionSlot(this.destroyRef);
     private readonly playing = signal<Signal<boolean> | null>(null);
     private returnFocus: HTMLElement | null = null;
 
     readonly isOpen = signal(false);
+    /** Until its first image is there: the player's unseen controls wait. */
+    readonly opening = signal(false);
     /** Idea 57: the programme it opened on; none when opened by hand. */
     readonly arrival = signal<EpgGuideSearchHit | null>(null);
     private readonly awaited = signal<{
@@ -101,6 +112,7 @@ export class XtreamLiveGuideService {
             });
         });
         this.destroyRef.onDestroy(() => this.source.close());
+        this.holdStyles();
     }
 
     bind(playing: Signal<boolean>): void {
@@ -121,6 +133,8 @@ export class XtreamLiveGuideService {
                 ? focused
                 : null;
         this.source.open();
+        this.opening.set(true);
+        afterTheImage(window, () => this.opening.set(false));
         this.isOpen.set(true);
         afterNextRender(
             () =>
@@ -160,13 +174,14 @@ export class XtreamLiveGuideService {
             );
             const handoff = () => {
                 if (this.destroyRef.destroyed || this.isOpen()) return;
-                focusIfFocusLost(previous);
+                focusIfFocusLost(previous, this.focusMonitor);
                 focusIfFocusLost(
                     document.querySelector<HTMLElement>(
                         `[data-test-id="${ACTION}"]`
-                    )
+                    ),
+                    this.focusMonitor
                 );
-                focusIfFocusLost(workspace);
+                focusIfFocusLost(workspace, this.focusMonitor);
             };
             if (dialogClosed)
                 dialogClosed
@@ -218,6 +233,32 @@ export class XtreamLiveGuideService {
 
     closeOnFullscreen(): void {
         if (document.fullscreenElement) this.close();
+    }
+
+    /**
+     * 5-GUIDE-FEUILLES-DE-DIRECT-F7: its style sheets come in while nobody
+     * waits and stay as long as Direct does, so neither its opening nor its
+     * closing restyles the page for them. No guide on a phone.
+     */
+    private holdStyles(): void {
+        const phone = phoneUpright();
+        const renderers = inject(RendererFactory2);
+        let held = false;
+        effect((onCleanup) => {
+            if (held || phone() || !this.available()) return;
+            const wait = setTimeout(
+                () =>
+                    whenIdle(() => {
+                        if (held || this.destroyRef.destroyed) return;
+                        held = true;
+                        this.destroyRef.onDestroy(
+                            holdEpgGuideStyles(renderers)
+                        );
+                    }),
+                STYLES_AFTER_MS
+            );
+            onCleanup(() => clearTimeout(wait));
+        });
     }
 
     private blocked(): boolean {

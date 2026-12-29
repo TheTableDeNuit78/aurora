@@ -20,8 +20,13 @@ import {
  * « the », « ing »…
  */
 const FEW_TITLES = 2_500;
-/** Beyond (« 202 », 76 578 titles), gathering them costs more than it saves. */
-const MANY_TITLES = 25_000;
+/** Beyond (« the », 23 466 titles), gathering them costs more than it saves … */
+const MANY_TITLES = 10_000;
+/**
+ * … but later when only the French ones are shown (24 Dec 2026): fewer titles
+ * fill the places, so reading every title goes further before it stops.
+ */
+const MANY_TITLES_FRENCH_ONLY = 25_000;
 /** Sorts after every title that starts with what stands before it. */
 const LAST_CHARACTER = '\u{10FFFF}';
 
@@ -105,8 +110,12 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
     );
 }
 
+/** `ids`: a JSON list. */
+const isInList = (ids: string): SQL =>
+    sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`;
+
 export const isOneOf = (ids: readonly number[]): SQL =>
-    sql`${schema.content.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+    isInList(JSON.stringify(ids));
 
 /**
  * The titles to ask a search's conditions of, instead of every title of the
@@ -115,10 +124,15 @@ export const isOneOf = (ids: readonly number[]): SQL =>
  * every title has to be read: nothing holds them all, too many, or an index
  * that is not whole. A term of two letters: all of them, uncounted, for
  * `searchContent` to rank.
+ *
+ * Read once, counted and given in one answer (24 Dec 2026): looked at, counted,
+ * then read again by the search, a very common start (« the l », « fr r »)
+ * cost more than reading every title.
  */
 export async function readHeldTitles(
     db: AppDatabase,
-    searchTerm: string
+    searchTerm: string,
+    frenchOnly: boolean
 ): Promise<{ few: boolean; count?: number; condition: SQL } | null> {
     try {
         const titles = titlesHeldByIndexes(searchTerm);
@@ -131,19 +145,17 @@ export async function readHeldTitles(
         if (createShortTermRank(searchTerm)) {
             return { few: true, condition: all };
         }
-        const found = (await db.all(
-            sql`${titles} LIMIT ${FEW_TITLES + 1}`
-        )) as { id: number }[];
-        if (found.length <= FEW_TITLES) {
-            const ids = found.map(({ id }) => id);
-            return { few: true, count: ids.length, condition: isOneOf(ids) };
-        }
+        const most = frenchOnly ? MANY_TITLES_FRENCH_ONLY : MANY_TITLES;
         const [held] = (await db.all(
-            sql`SELECT count(*) AS count FROM (${titles} LIMIT ${MANY_TITLES + 1})`
-        )) as { count: number }[];
-        return held.count > MANY_TITLES
+            sql`SELECT count(*) AS count, json_group_array(id) AS ids FROM (${titles} LIMIT ${most + 1})`
+        )) as { count: number; ids: string }[];
+        return held.count > most
             ? null
-            : { few: false, count: held.count, condition: all };
+            : {
+                  few: held.count <= FEW_TITLES,
+                  count: held.count,
+                  condition: isInList(held.ids),
+              };
     } catch {
         return null;
     }

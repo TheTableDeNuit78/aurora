@@ -39,6 +39,7 @@ import {
     SeasonContainerPlaybackToggleRequest,
     SeasonContainerSeasonPlaybackToggleRequest,
     SeasonContainerSeriesPlaybackToggleRequest,
+    SheetPrefetchDirective,
     SimilarRailComponent,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
@@ -147,6 +148,7 @@ interface StalkerSeriesPlaybackRequestContext {
         MetaChipComponent,
         NextEpisodeLineComponent,
         PortalDetailShellComponent,
+        SheetPrefetchDirective,
         SimilarRailComponent,
         VodMoreMenuComponent,
         PortalInlinePlayerComponent,
@@ -1060,12 +1062,13 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         this.startingEpisodeId.set(null);
     }
 
-    handleInlineTimeUpdate(event: {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly handleInlineTimeUpdate = (event: {
         currentTime: number;
         duration: number;
-    }): void {
+    }): void => {
         this.positionWriter.handleTimeUpdate(event);
-    }
+    };
 
     showCopyNotification(): void {
         if (phoneSaysCopied()) return;

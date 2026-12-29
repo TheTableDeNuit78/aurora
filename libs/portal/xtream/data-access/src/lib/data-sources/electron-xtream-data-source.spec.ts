@@ -404,6 +404,84 @@ describe('ElectronXtreamDataSource (DB-first strategy)', () => {
             expect(harness.apiService.getStreams).toHaveBeenCalledTimes(2);
         });
 
+        // 5-PREMIER-CHARGEMENT-LISTES-A-LA-SUITE-F6: the provider is asked for
+        // the next list while this one is written, never for two at once.
+        it('downloads the next list of a first import while this one is written, once', async () => {
+            const { signal } = new AbortController();
+            const load = (
+                type: 'live' | 'movie' | 'series',
+                nextType?: 'movie' | 'series'
+            ) =>
+                harness.dataSource.getContent(
+                    playlistId,
+                    credentials,
+                    type,
+                    undefined,
+                    undefined,
+                    { signal, sessionId: 'session-1', nextType }
+                );
+            const settle = () => new Promise((done) => setTimeout(done));
+            const { getStreams } = harness.apiService;
+            const asked = () => getStreams.mock.calls.map((call) => call[1]);
+            const lists = {
+                live: [{ stream_id: 101 }],
+                movie: [{ stream_id: 201 }],
+                series: [{ series_id: 301 }],
+            };
+            let receiveLive!: () => void;
+            getStreams
+                .mockImplementationOnce(
+                    () =>
+                        new Promise((done) => {
+                            receiveLive = () => done(lists.live);
+                        })
+                )
+                .mockResolvedValueOnce(lists.movie)
+                .mockRejectedValueOnce(new Error('series list lost'))
+                .mockResolvedValueOnce(lists.series);
+            let endWriting!: () => void;
+            harness.dbService.saveXtreamContent.mockImplementationOnce(
+                () =>
+                    new Promise((done) => {
+                        endWriting = () => done(1);
+                    })
+            );
+
+            const live = load('live', 'movie');
+            await settle();
+            expect(asked()).toEqual(['live']);
+
+            receiveLive();
+            await settle();
+            expect(harness.dbService.saveXtreamContent).toHaveBeenCalledTimes(
+                1
+            );
+            expect(asked()).toEqual(['live', 'movie']);
+            expect(getStreams).toHaveBeenLastCalledWith(credentials, 'movie', {
+                sessionId: 'session-1',
+            });
+
+            endWriting();
+            await live;
+            await load('movie', 'series');
+            expect(asked()).toEqual(['live', 'movie', 'series']);
+            expect(
+                harness.dbService.saveXtreamContent.mock.calls.map((call) => [
+                    call[2],
+                    call[1],
+                ])
+            ).toEqual([
+                ['live', lists.live],
+                ['movie', lists.movie],
+            ]);
+
+            // Lost while the films were written: said at its turn, then asked
+            // for anew.
+            await expect(load('series')).rejects.toThrow('series list lost');
+            await load('series');
+            expect(asked()).toEqual(['live', 'movie', 'series', 'series']);
+        });
+
         it('propagates DB errors from the import status check', async () => {
             harness.dbService.getXtreamImportStatus.mockRejectedValue(
                 new Error('db locked')

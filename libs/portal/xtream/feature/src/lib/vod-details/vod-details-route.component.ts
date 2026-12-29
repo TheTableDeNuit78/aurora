@@ -45,7 +45,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     registerContentMetadataBackfill,
-    xtreamDetailContentMetadata,
+    xtreamSheetIdentity,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -83,6 +83,7 @@ import { createSheetFavoriteTeller } from './sheet-favorite-told';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { VodDetailsSimilarService } from './vod-details-similar.service';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
+import { createSheetTitleLists } from '../xtream-title-lists';
 
 @Component({
     templateUrl: './vod-details-route.component.html',
@@ -157,6 +158,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     private readonly logger = createLogger('VodDetailsRoute');
     /** `playlistId:vodId` of the last initialized detail view */
     private readonly lastInitKey = signal<string | null>(null);
+    private lastSelectionResets = 0;
     /**
      * The home showcase's "Play" (the old Aurora's showcase played the film
      * at once — Hugo's choice C51 A, 17 Nov 2026), read once on arrival: from
@@ -201,6 +203,31 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly selectedCatalogItem = this.selection.selectedCatalogItem;
     private readonly multiSourceMovie = this.selection.multiSourceMovie;
     readonly selectedVodInfo = this.selection.selectedVodInfo;
+    /** Idea 122: « Liste », by the name and the poster of the film's card. */
+    readonly titleLists = createSheetTitleLists('movie', () => {
+        const row = this.selectedCatalogItem();
+        // The head on screen: the detail's, or what the list and the base
+        // know of a film whose detail is late or never came.
+        const info = this.shownVodInfo();
+        const fallback = this.fallbackView();
+        return {
+            id: this.selectedVodId(),
+            names: [
+                row?.title,
+                row?.name,
+                xtreamVodListTitle(this.selectedItem()),
+                info?.name,
+                fallback?.title,
+            ],
+            posters: [
+                row?.poster_url,
+                row?.stream_icon,
+                info?.movie_image,
+                info?.cover_big,
+                fallback?.posterUrl,
+            ],
+        };
+    });
     /** C139 a: « Réessayer » on the line of a film sent without its detail. */
     readonly detailRetry = createVodDetailRetry({
         store: this.xtreamStore,
@@ -277,6 +304,9 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         () => !this.providerOnly() && this.downloadedFromLibrary()
     );
     readonly isDownloading = this.downloads.isDownloading;
+    /** Idea 143: the phone's « Télécharger » is its PC's. */
+    readonly toPc = this.downloads.toPc;
+    readonly onPc = this.downloads.onPc;
     readonly isPausedDownload = this.downloads.isPausedDownload;
     /** The old « Dans la file » and « Ajout… » (4.3, MovieDetailPage.tsx:534-537). */
     readonly isQueuedDownload = this.downloads.isQueued;
@@ -394,10 +424,19 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         effect(() => {
             const playlistId = this.xtreamStore.currentPlaylist()?.id;
             const vodId = this.selectedVodId();
+            const resets = this.xtreamStore.selectionResets();
             if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) return;
 
+            const emptied = resets !== this.lastSelectionResets;
+            this.lastSelectionResets = resets;
             const initKey = `${playlistId}:${vodId}`;
-            if (this.lastInitKey() === initKey) return;
+            if (this.lastInitKey() === initKey) {
+                // The account emptied under the sheet: its detail and the
+                // request for it went too. The detail alone is asked again,
+                // what plays goes on (DEFAUT-FICHE-CHARGE-SANS-FIN).
+                if (emptied) untracked(() => this.askVodDetails(vodId));
+                return;
+            }
             // The request was for the film the page opened on, never for one
             // a Similar card opens in its place.
             if (this.lastInitKey() !== null) this.playOnArrival = false;
@@ -479,6 +518,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             playlistId: () => this.xtreamStore.currentPlaylist()?.id,
             xtreamId: () => this.selectedVodId(),
             info: () => this.selectedVodInfo(),
+            listTitle: () => xtreamVodListTitle(this.selectedItem()),
         });
     }
 
@@ -492,6 +532,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     openSimilarRailItem(item: SimilarRailItem): void {
         this.hero.openSimilarRailItem(item);
+    }
+
+    prepareTrailer(): void {
+        this.hero.prepareTrailer();
     }
 
     openTrailer(): void {
@@ -672,7 +716,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                 playlist.id,
                 'movie',
                 this.selectedVodInfo()?.backdrop_path?.[0],
-                xtreamDetailContentMetadata(this.selectedVodInfo()) ?? undefined
+                xtreamSheetIdentity(
+                    this.selectedVodInfo(),
+                    xtreamVodListTitle(this.selectedItem())
+                )
             )
         );
 
@@ -728,10 +775,11 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly handleInlineTimeUpdate = (event: InlinePlaybackTime): void => {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
-    }
+    };
 
     handleInlinePlaybackEnded(): void {
         this.playback.flushInlinePosition();
@@ -802,12 +850,16 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         return true;
     }
 
-    private initializeVodDetails(playlistId: string, vodId: number): void {
+    private askVodDetails(vodId: number): void {
         const { categoryId } = this.route.snapshot.params;
         this.xtreamStore.fetchVodDetailsWithMetadata({
             vodId: String(vodId),
             categoryId,
         });
+    }
+
+    private initializeVodDetails(playlistId: string, vodId: number): void {
+        this.askVodDetails(vodId);
         this.xtreamStore.checkFavoriteStatus(vodId, playlistId, 'movie');
         void this.playback.loadPosition(playlistId, vodId);
         // Idée 22, C106 A: its « NOUVEAU » leaves once the sheet is open.

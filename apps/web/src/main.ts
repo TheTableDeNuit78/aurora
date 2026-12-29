@@ -119,18 +119,18 @@ Promise.all([
             void import('./app/services/page-errors-in-words').then(
                 ({ putErrorsInWords }) => putErrorsInWords(console)
             );
-        // C277 b1: « Retirer de ton accueil », shared with the PC's server.
+        // C277 b1, idea 122: « Retirer de ton accueil » and his lists of
+        // titles, shared with the PC's server.
         if (!window.electron)
             void Promise.all([
-                import('./app/services/aurora-home-hidden-sync'),
+                import('./app/services/aurora-lists-sync'),
                 import('./app/services/source-sync.lazy'),
-            ]).then(
-                ([{ startAuroraHomeHiddenSync }, { requestSourceServer }]) =>
-                    startAuroraHomeHiddenSync(window, {
-                        storage: localStorage,
-                        request: requestSourceServer,
-                        instanceId: () => sourceConnection()?.instanceId,
-                    })
+            ]).then(([{ startAuroraListsSync }, { requestSourceServer }]) =>
+                startAuroraListsSync(window, {
+                    storage: localStorage,
+                    request: requestSourceServer,
+                    instanceId: () => sourceConnection()?.instanceId,
+                })
             );
         // What the phone reads, told to the PC's server, so the PC's
         // downloads wait while it reads (T3, step 5); and the films cut
@@ -159,6 +159,8 @@ Promise.all([
                         ...pc,
                         playingNow: streams.playingNow,
                         withoutPlaceNow: streams.withoutPlaceNow,
+                        seenHere: streams.othersSeen.seenHere,
+                        filmNow: streams.filmNow,
                         injector: appRef.injector,
                     });
                 }

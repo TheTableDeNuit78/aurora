@@ -11,6 +11,7 @@ import {
     type BackupKindModule,
     type BackupModuleItem,
 } from './backup-kind';
+import { preparedOnce } from './prepared-once';
 
 /**
  * 3R-FIREBASE-TOUT-PETIT (Hugo, 2 Dec 2026 at 21:25 and 21:43: « tout ce qui
@@ -59,12 +60,15 @@ function categoryRef(key: unknown): CategoryRef | null {
     };
 }
 
+const HIDDEN_SQL = `SELECT hidden FROM categories ${WHERE}`;
+
 /** 1 or 0; `null` when the category is not on this PC. */
 function hiddenHere(db: Database.Database, ref: CategoryRef): number | null {
-    const row = db
-        .prepare(`SELECT hidden FROM categories ${WHERE}`)
-        .get(ref.playlistId, ref.type, ref.xtreamId) as
-        { hidden: unknown } | undefined;
+    const row = preparedOnce(db, HIDDEN_SQL).get(
+        ref.playlistId,
+        ref.type,
+        ref.xtreamId
+    ) as { hidden: unknown } | undefined;
     if (row === undefined) return null;
     return typeof row.hidden === 'number' && row.hidden !== 0 ? 1 : 0;
 }

@@ -1,6 +1,7 @@
-import type {
-    AudioRelayOpenResult,
-    AudioRelaySubtitlesUpdate,
+import {
+    type AudioRelayOpenResult,
+    type AudioRelaySubtitlesUpdate,
+    relayStartName,
 } from '@iptvnator/shared/interfaces';
 import {
     FILM_SUBTITLES_READ_INTERVAL_MS,
@@ -13,6 +14,7 @@ import {
     HtmlVideoAudioRelay,
     readAudioRelayBridge,
 } from './html-video-audio-relay';
+import { AUDIO_RELAY_JUMP_SETTLE_MS } from './html-video-audio-relay-jumps';
 import {
     announcedSoundIsDropped,
     forgetSoundlessFilms,
@@ -1027,6 +1029,53 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
             [601, 603],
             [640, 642],
         ]);
+        relay.destroy();
+    });
+
+    // 5-REPRISE-RELAYEE-IMAGE-CLE-F3 (C658 B). The phone's bridge does not say
+    // `startsNear`: exact, as every other test here.
+    it('a resume and a far place on the bar start on the keyframe before; the clock and the lines follow the second the stream says', async () => {
+        const bridge = { ...createSubtitleBridge(FRENCH), startsNear: true };
+        const { relay, video, onChange, addTextTrack } = await relayFilm(
+            bridge,
+            600
+        );
+        const french = addTextTrack.mock.results[0]?.value as FakeTextTrack;
+        french.mode = 'showing';
+        /** Its metadata, the picture's track named so. */
+        const startsAt = (second: number) => {
+            Object.defineProperty(video, 'videoTracks', {
+                configurable: true,
+                value: [{ label: relayStartName(second) }],
+            });
+            video.dispatchEvent(new Event('loadedmetadata'));
+        };
+        const seek = (second: number, pointed?: boolean) => {
+            // No burst: the jump before is settled.
+            jest.advanceTimersByTime(AUDIO_RELAY_JUMP_SETTLE_MS);
+            relay.seek(second, true, pointed);
+            return sourceOf(video);
+        };
+
+        expect(sourceOf(video)).toBe(`${RELAY}?start=600&near=1`);
+        onChange.mockClear();
+        startsAt(596);
+        expect(relay.timeline()?.offsetSeconds).toBe(596);
+        expect(onChange).toHaveBeenCalled();
+        expect(cueTimes(french)).toEqual([
+            [5, 7],
+            [44, 46],
+        ]);
+
+        expect(seek(640, true)).toBe(`${RELAY}?start=640&near=1`);
+        startsAt(638);
+        expect(relay.timeline()?.offsetSeconds).toBe(638);
+
+        // Closer, the viewer looks for a scene; or a step, a cut's restart.
+        expect(seek(660, true)).toBe(`${RELAY}?start=660`);
+        startsAt(656);
+        expect(relay.timeline()?.offsetSeconds).toBe(660);
+        expect(seek(1800)).toBe(`${RELAY}?start=1800`);
         relay.destroy();
     });
 

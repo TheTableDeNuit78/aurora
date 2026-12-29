@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PcFilmsService } from '@iptvnator/services';
+import { PcFilmsService } from '@iptvnator/services/pc-films';
 import type { AuroraPcFilm } from '@iptvnator/shared/interfaces';
 import { injectPcFilmCards } from './dashboard-pc-film-cards';
 
@@ -25,6 +25,8 @@ const episode = (id: number, series: number) =>
 describe('« Sur ton PC » (idea 137)', () => {
     const films = signal<readonly AuroraPcFilm[]>([]);
     const refresh = jest.fn(() => Promise.resolve());
+
+    beforeEach(() => refresh.mockClear());
 
     function cards() {
         TestBed.configureTestingModule({

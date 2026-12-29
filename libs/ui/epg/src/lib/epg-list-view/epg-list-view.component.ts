@@ -236,6 +236,7 @@ export class EpgListViewComponent {
             programs: () => this.programs(),
             isViewToday: () => this.isViewToday(),
             channelName: () => this.channelName(),
+            channelKey: () => this.archiveContextKey(),
             scroll: this.scroll,
         });
     }
@@ -327,10 +328,6 @@ export class EpgListViewComponent {
                     });
                 }
             });
-    }
-
-    onListScroll(): void {
-        this.scroll.updateNowStrip();
     }
 
     private commitDay(dayKey: string): void {

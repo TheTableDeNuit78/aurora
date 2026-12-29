@@ -52,6 +52,7 @@ describe('EpisodeItemComponent', () => {
                     provide: SeasonDownloadPresenter,
                     useValue: {
                         presentationVisible: () => downloadsShown,
+                        pc: { of: () => null },
                         sizeText: (bytes: number | null) =>
                             bytes === null ? null : `about ${bytes}`,
                         rowFor: () => ({
@@ -390,6 +391,27 @@ describe('EpisodeItemComponent', () => {
                 'series-poster.jpg'
             );
             expect(q('.episode-item__still-number')).toBeNull();
+        });
+
+        // 5-AFFICHES-TAILLE-A-PROPOS-F8: at the address the sheet's head asks,
+        // not the 600x900 one the provider gives.
+        it('asks for the series’ poster at the size the cards ask, then as given', () => {
+            const tmdb = (size: string) =>
+                `https://image.tmdb.org/t/p/${size}/serie.jpg`;
+            const given = tmdb('w600_and_h900_bestv2');
+            const shown = () =>
+                q('.episode-item__thumb img')?.getAttribute('src');
+            fixture.componentRef.setInput(
+                'episode',
+                episode({ movie_image: '' })
+            );
+            fixture.componentRef.setInput('posterUrl', given);
+            fixture.detectChanges();
+            expect(shown()).toBe(tmdb('w342'));
+
+            q('.episode-item__thumb img')?.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+            expect(shown()).toBe(given);
         });
 
         it('falls back from a broken still to the poster, then to « 03 »', () => {

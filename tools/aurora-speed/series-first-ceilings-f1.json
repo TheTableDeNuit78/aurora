@@ -14,11 +14,11 @@
             "ecran": "series",
             "tour": 1,
             "mesure": "contenu",
-            "reduitMax": 1100,
-            "calme": { "temoinMax": 33, "reduitMax": 500 },
+            "reduitMax": 230,
+            "calme": { "temoinMax": 33, "reduitMax": 230 },
             "commit": "A e52bfc674 ; le verrou de sa cause : with-content.feature.warm-reads.spec.ts (Séries lit series, puis live, puis movie)",
-            "mesure_du": "27 nov. 2026, 08:03-08:06, sans animations (3 passages chacun, en alternance) : avant A (B seul) 588 (544–628), après 424 (400–443). La sonde de la 1re carte (films-t1/creneau-1e-b.txt, 6 tours) : 568 → 425",
-            "raison": "posé le 27 nov. 2026 à 08:07. Deux paliers, comme la 1re visite de Films : 1100 toujours (pas encore mesuré sous la charge : le plafond de Films, dont la plus haute médiane vue est 975), et 500 au calme (424 plus 76). L'avant de A (588) tombe au calme"
+            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:17, sans animations : 197 ms (205 à la série d'avant). Avant : 27 nov. 2026, 08:03-08:06, sans animations (3 passages chacun, en alternance) : avant A (B seul) 588 (544–628), après 424 (400–443). La sonde de la 1re carte (films-t1/creneau-1e-b.txt, 6 tours) : 568 → 425",
+            "raison": "baissé le 24 déc. 2026, 414 → 230, aux deux paliers : 197 plus un sixième (Hugo, 24 déc. 2026 à 15:40). Avant : posé le 27 nov. 2026 à 08:07. Deux paliers, comme la 1re visite de Films : 1100 toujours (pas encore mesuré sous la charge : le plafond de Films, dont la plus haute médiane vue est 975), et 500 au calme (424 plus 76). L'avant de A (588) tombe au calme ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : sans animations 1100 → 414 (mesuré 355), au calme 500 → 414, exe 587633726"
         }
     ]
 }

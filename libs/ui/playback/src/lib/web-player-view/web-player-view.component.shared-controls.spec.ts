@@ -358,6 +358,8 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         const RootHostComponent = createOnPushHostTree(WebPlayerViewComponent, {
             streamUrl: 'https://example.com/episode-1.mp4',
             title: 'Episode 1',
+            // Without a header, there is no answer to wait for.
+            userAgent: 'Provider/1.0',
             contentInfo: createVodContentInfo(),
         });
         const hostFixture = TestBed.createComponent(RootHostComponent);

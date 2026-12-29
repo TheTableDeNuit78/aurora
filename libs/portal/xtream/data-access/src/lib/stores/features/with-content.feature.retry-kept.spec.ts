@@ -50,6 +50,7 @@ describe('withContent retry of a load that failed after some types', () => {
         getCachedContent: jest.Mock;
         hasCategories: jest.Mock;
         hasContent: jest.Mock;
+        forgetMissingLists: jest.Mock;
         restoreUserData: jest.Mock;
     };
     let pendingRestoreService: ReturnType<
@@ -106,6 +107,7 @@ describe('withContent retry of a load that failed after some types', () => {
             getCachedContent: jest.fn().mockResolvedValue([]),
             hasCategories: jest.fn().mockResolvedValue(false),
             hasContent: jest.fn().mockResolvedValue(false),
+            forgetMissingLists: jest.fn(),
             restoreUserData: jest.fn().mockResolvedValue(undefined),
         };
         pendingRestoreService = createPendingRestoreServiceMock();
@@ -291,6 +293,73 @@ describe('withContent retry of a load that failed after some types', () => {
         expect(askedContent()).toEqual(['live', 'movie', 'series']);
     });
 
+    // DEFAUT-FILMS-VIDE-AU-RETOUR-D-INTERNET-F3 (24 Dec 2026).
+    it('loads the sections never read once the provider answers, beside the one shown', async () => {
+        // Opened without the network: Direct's saved lists alone were read.
+        dataSource.getCachedContent.mockImplementation(
+            (_playlistId: string, type: StreamType) =>
+                Promise.resolve(ROWS[type])
+        );
+        await store.hydrateCachedContent('live');
+        expect(store.isContentInitialized()).toBe(true);
+        expect(store.contentLoadStateByType().vod).toBe('idle');
+        seriesFails = false;
+        const films = createDeferred<unknown[]>();
+        dataSource.getContent.mockImplementation(
+            (_playlistId: string, _credentials: unknown, type: StreamType) =>
+                type === 'movie' ? films.promise : Promise.resolve(ROWS[type])
+        );
+
+        // The provider is back and Films opens (the route's own call).
+        const load = store.initializeContent();
+        await waitForCondition(() => askedContent().includes('movie'));
+        expect(store.contentLoadStateByType()).toEqual({
+            live: 'ready',
+            vod: 'loading',
+            series: 'loading',
+        });
+        expect(store.liveStreams()).toEqual(LIVE);
+        expect(store.isContentInitialized()).toBe(false);
+        films.resolve(MOVIES);
+        await load;
+
+        expect(store.vodStreams()).toEqual(MOVIES);
+        expect(store.serialStreams()).toEqual(SERIES);
+        expect(store.isContentInitialized()).toBe(true);
+        expect(askedContent()).toEqual(['movie', 'series']);
+
+        // Every section has its lists: opening another asks nothing.
+        await store.initializeContent();
+        expect(askedContent()).toEqual(['movie', 'series']);
+    });
+
+    // DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3: the provider still down, the
+    // PC's lists come since the error: the button takes them.
+    it('looks again for the lists not found, the provider still out of reach', async () => {
+        checkPortalStatusMock.mockResolvedValue('unavailable');
+        store.setContentInitBlockReason('unavailable');
+        await store.retryContentInitialization();
+        expect(store.contentInitBlockReason()).toBe('unavailable');
+
+        dataSource.forgetMissingLists.mockClear();
+        dataSource.forgetMissingLists.mockImplementation(() => {
+            dataSource.hasContent.mockResolvedValue(true);
+            dataSource.hasCategories.mockResolvedValue(true);
+            dataSource.getCachedContent.mockImplementation(
+                (_playlistId: string, type: StreamType) =>
+                    Promise.resolve(ROWS[type])
+            );
+        });
+        await store.retryContentInitialization();
+
+        expect(dataSource.forgetMissingLists.mock.calls).toEqual([
+            ['playlist-1'],
+        ]);
+        expect(store.contentInitBlockReason()).toBeNull();
+        expect(store.vodStreams()).toEqual(MOVIES);
+        expect(askedContent()).toEqual([]);
+    });
+
     it('asks again for every type after a load that read a parked restore', async () => {
         pendingRestoreService.getOrThrow.mockReturnValue(PENDING_RESTORE_STATE);
         await store.initializeContent();
@@ -349,6 +418,36 @@ describe('withContent retry of a load that failed after some types', () => {
                 expect(dataSource.getContent).not.toHaveBeenCalled();
             }
         );
+
+        // DEFAUT-FILMS-VIDE-AU-RETOUR-D-INTERNET-F3: no click either.
+        it('beside saved lists, asks the provider, then loads what is missing', async () => {
+            dataSource.getCachedContent.mockResolvedValue(LIVE);
+            await store.hydrateCachedContent('live');
+            checkPortalStatusMock.mockResolvedValue('unavailable');
+            await store.checkPortalStatus();
+            seriesFails = false;
+
+            // Still out of reach: the lists shown stay, nothing is blocked.
+            online();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(checkPortalStatusMock).toHaveBeenCalledTimes(2);
+            expect(store.contentInitBlockReason()).toBeNull();
+            expect(store.contentLoadStateByType().live).toBe('ready');
+            expect(askedContent()).toEqual([]);
+
+            checkPortalStatusMock.mockResolvedValue('active');
+            online();
+            await waitForCondition(
+                () => store.contentLoadStateByType().series === 'ready'
+            );
+            expect(askedContent()).toEqual(['movie', 'series']);
+            expect(store.vodStreams()).toEqual(MOVIES);
+
+            // It answers: the next time the network blinks asks nothing.
+            online();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(checkPortalStatusMock).toHaveBeenCalledTimes(3);
+        });
 
         it('asks nothing while nothing failed', async () => {
             online();

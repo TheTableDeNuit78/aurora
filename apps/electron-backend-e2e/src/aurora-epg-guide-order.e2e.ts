@@ -33,6 +33,23 @@ async function showAllChannels(page: Page, guide: Locator): Promise<void> {
     await expect(page.locator('.guide-toolbar__display-menu')).toHaveCount(0);
 }
 
+/** Our components' style sheets on the page, by their first class. */
+function sheets(page: Page): Promise<string[]> {
+    return page.evaluate(() =>
+        Array.from(
+            document.head.querySelectorAll('style'),
+            ({ textContent }) => textContent ?? ''
+        )
+            .filter((css) => /\[_ng(?:content|host)-/.test(css))
+            .map((css) =>
+                [/\.[a-z][\w-]*/, /ng-c\d+/]
+                    .map((part) => part.exec(css)?.[0])
+                    .join(' ')
+            )
+            .sort()
+    );
+}
+
 async function labels(cells: Locator, attribute: string): Promise<string[]> {
     const all = await cells.evaluateAll(
         (elements, name) =>
@@ -94,6 +111,22 @@ test.describe("Aurora: the TV guide's All channels in Direct's order (C87 A)", (
             const shortcut = page.getByTestId('xtream-epg-guide');
             await expect(shortcut).toBeEnabled({ timeout: 30_000 });
             const guide = page.locator('app-epg-guide');
+            // 5-GUIDE-FEUILLES-DE-DIRECT-F7: its style sheets are there before
+            // the click; opening then closing it adds none and takes none off.
+            await expect
+                .poll(async () => (await sheets(page)).join('\n'), {
+                    timeout: 15_000,
+                })
+                .toContain('.epg-guide__head ');
+            const ready = await sheets(page);
+            await shortcut.click();
+            await expect(
+                guide.locator('app-epg-guide-row').first()
+            ).toBeVisible();
+            expect(await sheets(page)).toEqual(ready);
+            await shortcut.click();
+            await expect(guide).toHaveCount(0);
+            expect(await sheets(page)).toEqual(ready);
             await shortcut.click();
             await showAllChannels(page, guide);
             await guide
@@ -133,7 +166,9 @@ test.describe("Aurora: the TV guide's All channels in Direct's order (C87 A)", (
             ).toBeInViewport();
             await page.mouse.move(8, 990);
             await page.screenshot({
-                path: test.info().outputPath('guide-portee-chaine-qui-joue.png'),
+                path: test
+                    .info()
+                    .outputPath('guide-portee-chaine-qui-joue.png'),
             });
             await expect.poll(() => topRows(guide)).toEqual(descending);
             await page.mouse.move(8, 990);

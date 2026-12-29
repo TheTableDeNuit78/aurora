@@ -1,4 +1,7 @@
-import { XtreamVodDetails, XtreamVodStream } from '@iptvnator/shared/interfaces';
+import {
+    XtreamVodDetails,
+    XtreamVodStream,
+} from '@iptvnator/shared/interfaces';
 import {
     buildXtreamVodFallbackViewModel,
     hasUsableXtreamVodMetadata,
@@ -212,13 +215,13 @@ describe('vod-details-fallback.util', () => {
                 vodId: 31,
             })?.rating;
 
-        it('skips stand-ins and unrated zeros to the next usable rating', () => {
+        it('skips stand-ins and unrated zeros to the next usable rating, one decimal', () => {
             expect(
                 ratingOf(
                     { rating_imdb: 'N/A', rating: 0 },
-                    { rating_imdb: '-', rating: '7.25' }
+                    { rating_imdb: '-', rating: '5.538' }
                 )
-            ).toBe('7.25');
+            ).toBe('5.5');
         });
 
         it('states no rating when every candidate is a stand-in', () => {

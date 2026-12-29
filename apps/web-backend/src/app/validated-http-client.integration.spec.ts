@@ -206,8 +206,11 @@ describe('real axios validated transport', () => {
                 if (kind === 'truncated') setTimeout(() => res.destroy(), 10);
             });
             await withServer(provider, async (url) => {
+                // 500 ms: the provider shares this process, and a stall longer
+                // than the timeout expires it before any response is sent
+                // (100 ms did on a loaded runner, 24 Dec 2026).
                 const error = await new ValidatedHttpClient(lan)
-                    .get(url, { timeout: 100 })
+                    .get(url, { timeout: 500 })
                     .catch((error: unknown) => error);
                 expect(error).toBeInstanceOf(ProviderRequestError);
                 const failure = error as ProviderRequestError;

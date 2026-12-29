@@ -2,17 +2,14 @@
 // même banc : ici les flux de CE PC passent, et un flux demandé ailleurs compte dans « partis », qui arrête la mesure. Aucune adresse n'est écrite.
 'use strict';
 const DEHORS = /\/(live|movie|series|timeshift)\/|\/streaming\/timeshift\.php/;
-/** Une fiche de TMDB (« /3/movie/550 ») et ses tendances portent « /movie/ » sans être un flux ; l'app en demande à tout moment (les noms français des cartes). */
-const TMDB = /(^|\.)(themoviedb|tmdb)\.org$/;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const VIDEO = 'app-web-player-view video';
 
 /** Vrai pour un flux demandé ailleurs que sur ce PC. */
-const sortDeCePc = (adresse) => {
-    if (!DEHORS.test(adresse) || !/^https?:/.test(adresse)) return false;
-    const { hostname } = new URL(adresse);
-    return hostname !== '127.0.0.1' && !TMDB.test(hostname);
-};
+const sortDeCePc = (adresse) =>
+    DEHORS.test(adresse) &&
+    /^https?:/.test(adresse) &&
+    new URL(adresse).hostname !== '127.0.0.1';
 
 async function arreterLesFlux(page) {
     const flux = { arretes: 0, partis: 0, dernier: 0 };

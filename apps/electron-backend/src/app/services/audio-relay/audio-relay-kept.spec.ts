@@ -404,6 +404,20 @@ describe('AudioRelayServer — a jump inside what is converted (keepConverted)',
         }
     );
 
+    // C658 B: its header must say which keyframe it starts on.
+    it('asked near a second, it holds its header until its first picture; ffmpeg ended before it, the answer ends too', async () => {
+        const asked = ask('100&near=1');
+        await until(() => processes.length === 1);
+        const read = once(processes[0].stdout, 'data');
+        processes[0].stdout.write(HEADER);
+        await read;
+        expect(asked.status).toBe(0);
+
+        processes[0].end(0);
+        await until(() => asked.ended);
+        expect(asked.bytes).toEqual(HEADER);
+    });
+
     it('what is no MP4 is handed over as it comes, and never served twice', async () => {
         const asked = ask('100');
         await until(() => processes.length === 1);

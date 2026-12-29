@@ -40,6 +40,27 @@ export interface EpgGuideKeyboardHost {
 }
 
 /**
+ * Whether a key aimed at `target` belongs to the guide. The listener is on
+ * the document, so anything focused elsewhere — the docked player, the
+ * header — keeps its own keys; only the guide's own subtree and an
+ * unfocused page are ours. `document.body` is the target right after the
+ * `G` shortcut opened the guide, and a synthetic event carries no target
+ * at all.
+ */
+export function guideOwnsTarget(
+    guide: HTMLElement,
+    target: EventTarget | null
+): boolean {
+    if (target === null) return true;
+    if (!(target instanceof Node)) return false;
+    return (
+        target === document.body ||
+        target === document.documentElement ||
+        guide.contains(target)
+    );
+}
+
+/**
  * Controls the guide must not steal keys from: form fields, buttons, menu and
  * listbox items, links and editable content — anywhere the browser or a
  * Material overlay already gives the key a meaning.

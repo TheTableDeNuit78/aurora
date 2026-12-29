@@ -85,13 +85,22 @@ async function startGatedPortal(): Promise<GatedPortal> {
     const asked: string[] = [];
     let holding = false;
     let held: (() => void)[] = [];
+    // A silent provider is asked again (askAgainWhileSilent): while one is on
+    // its way, the same detail counts once — what the page asked.
+    const onTheWay = new Map<string, number>();
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
         const action = url.searchParams.get('action');
         const film = action === 'get_vod_info';
         const detail = film || action === 'get_series_info';
         if (detail && !film) {
-            asked.push(`get_series_info:${url.searchParams.get('series_id')}`);
+            const key = `get_series_info:${url.searchParams.get('series_id')}`;
+            const already = onTheWay.get(key) ?? 0;
+            onTheWay.set(key, already + 1);
+            response.once('close', () =>
+                onTheWay.set(key, (onTheWay.get(key) ?? 1) - 1)
+            );
+            if (!already) asked.push(key);
         }
         const headers = { ...request.headers, host: upstream.host };
         if (detail) delete headers['accept-encoding'];

@@ -38,6 +38,12 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", () 
             fixture.componentInstance.seenQualityText
         );
 
+        // A scroll's tiles go straight to it: an output would have this page
+        // checked at each row.
+        expect(grid.tilesPassing()).toBe(
+            fixture.componentInstance.liveTileEpg.onPassing
+        );
+
         grid.visibleItemsChange.emit([channel]);
         const start = Math.floor(Date.now() / 1000) - 600;
         TestBed.inject(EpgQueueService).epgResult$.next({

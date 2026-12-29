@@ -267,7 +267,8 @@ services:
     turns. The day's update at launch stays silent. Such an import starts with
     the open page's type, looked up again at each turn
     (`with-content.feature.ts`), where a first import keeps the order its
-    screen lists. A full refresh sends the import statuses back to `idle`
+    screen lists, each next list downloaded while the one before is written.
+    A full refresh sends the import statuses back to `idle`
     before it imports again: `SourceActivityService.markCatalogEmptied()`
     remembers for the session that the account had a catalog.
 

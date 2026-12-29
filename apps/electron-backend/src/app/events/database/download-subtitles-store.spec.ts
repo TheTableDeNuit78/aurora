@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { onDownloadUpdate } from './download-broadcast';
 import { writeSubtitlesAfterFilm } from './download-subtitles-store';
 import type { DownloadSubtitleDeps } from './download-subtitles';
 import type { DownloadsDatabase, DownloadTask } from './download-task';
@@ -70,7 +71,13 @@ const task = {
     headers: { 'User-Agent': 'Aurora' },
 };
 
+/** What the list of downloads is told. */
+const told = jest.fn();
+onDownloadUpdate(told);
+
 describe('writeSubtitlesAfterFilm (4-14)', () => {
+    beforeEach(() => told.mockClear());
+
     it('writes the subtitles asked for beside the film and keeps them on the row', async () => {
         const { db, updates } = fakeDb(
             JSON.stringify({
@@ -82,14 +89,19 @@ describe('writeSubtitlesAfterFilm (4-14)', () => {
             })
         );
         const disk = fakeDisk({ [FR]: 'un', [EN]: 'deux!' });
+        const fetchBytes = jest.fn(disk.deps.fetchBytes);
 
-        const written = await writeSubtitlesAfterFilm(
-            db,
-            task,
-            VIDEO,
-            disk.deps
+        const written = await writeSubtitlesAfterFilm(db, task, VIDEO, {
+            ...disk.deps,
+            fetchBytes,
+        });
+
+        // 5-TELECHARGEMENT-FINI-DIT-TARD-F8: the list says the film is done
+        // before its subtitles are fetched, up to 30 s sooner.
+        expect(told).toHaveBeenCalledTimes(1);
+        expect(told.mock.invocationCallOrder[0]).toBeLessThan(
+            fetchBytes.mock.invocationCallOrder[0]
         );
-
         expect(written).toEqual([
             { path: at('Film.fr.srt'), bytes: 2 },
             { path: at('Film.en.vtt'), bytes: 5 },
@@ -113,6 +125,7 @@ describe('writeSubtitlesAfterFilm (4-14)', () => {
         ).resolves.toEqual([]);
         expect(empty.raw.update).not.toHaveBeenCalled();
         expect(disk.files.size).toBe(0);
+        expect(told).not.toHaveBeenCalled();
     });
 
     it('never reads the row for a TV archive: it has no subtitles', async () => {

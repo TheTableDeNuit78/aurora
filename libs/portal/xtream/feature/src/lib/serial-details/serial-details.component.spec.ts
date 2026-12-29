@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { afterEveryRender, Injector, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
@@ -29,7 +29,10 @@ import { SerialDetailsSeasonsService } from './serial-details-seasons.service';
 import { SerialDetailsTvCastService } from './serial-details-tv-cast.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { OpenedSheetsService } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    XtreamPositionsAhead,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     configureSerialDetailsTestBed,
     createSerialDetailsStubs,
@@ -106,11 +109,22 @@ describe('SerialDetailsComponent', () => {
             store.toggleFavorite.mockResolvedValueOnce(false);
             fixture.componentInstance.toggleFavorite();
             await fixture.whenStable();
-            expect(store.toggleFavorite.mock.calls[0].slice(0, 3)).toEqual([
+            // DEFAUT-ETOILE-ANNEE: with its name in the list, a series'
+            // `info.name`.
+            const identity = { tmdbId: 901, listTitle: 'Series One' };
+            expect(store.toggleFavorite.mock.calls[0]).toEqual([
                 '103',
                 'xtream-1',
                 'series',
+                undefined,
+                identity,
             ]);
+            expect(checkFavoriteStatus).toHaveBeenLastCalledWith(
+                103,
+                'xtream-1',
+                'series',
+                identity
+            );
             expect(heard).not.toHaveBeenCalled();
 
             fixture.destroy();
@@ -615,6 +629,28 @@ describe('SerialDetailsComponent', () => {
         player.playbackStarted.emit(playback);
         fixture.detectChanges();
         expect(container().startingEpisodeId()).toBeNull();
+
+        // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
+        // its episode, and is not checked for it.
+        const hears = jest.spyOn(
+            fixture.debugElement.injector.get(SerialDetailsPlaybackService),
+            'handleInlineTimeUpdate'
+        );
+        const plays = async (currentTime: number) => {
+            player.hearTime()?.({ currentTime, duration: 1_500 });
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        };
+        await plays(8);
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        // The counter asks for a first check itself.
+        await plays(9);
+        checks = 0;
+        await plays(10);
+        expect(hears).toHaveBeenCalledTimes(3);
+        expect(checks).toBe(0);
     });
 
     it('resumes quick start from the stored episode position', async () => {
@@ -658,6 +694,62 @@ describe('SerialDetailsComponent', () => {
             })
         );
     });
+
+    // 5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4: it opened as never
+    // watched, on « Lire S01E01 », then changed once storage answered.
+    it.each(['the catalog', 'its card’s hover'])(
+        'opens a series begun on its « Reprendre » and its rows at once, from what %s knows, and storage keeps the last word',
+        async (source) => {
+            const row = (id: number, season: number) =>
+                ({
+                    contentXtreamId: id,
+                    contentType: 'episode',
+                    seriesXtreamId: 103,
+                    seasonNumber: season,
+                    episodeNumber: 1,
+                    positionSeconds: 42,
+                    durationSeconds: 120,
+                    playlistId: 'xtream-1',
+                    updatedAt: `2026-05-1${season}T12:00:00.000Z`,
+                }) as PlaybackPositionData;
+            if (source === 'the catalog')
+                stubs.seriesRowsKnown.mockReturnValue([row(1001, 1)]);
+            else
+                TestBed.inject(XtreamPositionsAhead).keepSeries(
+                    'xtream-1',
+                    103,
+                    [row(1001, 1)]
+                );
+            let answer!: (rows: PlaybackPositionData[]) => void;
+            getSeriesPlaybackPositions.mockReturnValue(
+                new Promise((resolve) => (answer = resolve))
+            );
+            const container = () =>
+                fixture.debugElement.query(
+                    By.directive(StubSeasonContainerComponent)
+                ).componentInstance as StubSeasonContainerComponent;
+            const shown = () => [
+                quickStartTooltip(fixture)?.slice(0, 6),
+                [...(container().playbackPositions() as Map<number, unknown>)]
+                    .length,
+                container().positionsRead(),
+            ];
+
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-testid="series-quick-start"]'
+                )?.textContent
+            ).toContain('PORTALS.DETAIL.RESUME_EPISODE_CODE');
+            expect(shown()).toEqual(['S01E01', 1, false]);
+
+            // The player writes to storage alone: an episode later there.
+            answer([row(1001, 1), row(2001, 2)]);
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(shown()).toEqual(['S02E01', 2, true]);
+        }
+    );
 
     it('plays an episode from the beginning despite a stored position', async () => {
         getSeriesPlaybackPositions.mockResolvedValue([
@@ -1221,7 +1313,7 @@ describe('SerialDetailsComponent', () => {
         expect(keep.state()).toBeNull();
     });
 
-    it('owns the parent identity from the route and ignores replacement playback payloads', async () => {
+    it('owns the parent identity from the route, ignores replacement playback payloads, and asks for its series again once the store is emptied under it', async () => {
         fixture.detectChanges();
         await fixture.whenStable();
         const item = fixture.componentInstance.selectedItem();
@@ -1255,6 +1347,18 @@ describe('SerialDetailsComponent', () => {
             },
         });
         expect(fixture.componentInstance.playbackSessionKey()).toBe(expected);
+
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(1);
+        selectedItem.set(null);
+        stubs.selectionResets.set(1);
+        currentPlaylist.set({ ...currentPlaylist() });
+        fixture.detectChanges();
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(2);
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenLastCalledWith({
+            serialId: '103',
+            categoryId: 3,
+        });
+        expect(playing()).not.toBeNull();
 
         selectedItem.set({ ...item, series_id: 999 });
         routeParams.next({ categoryId: '3', serialId: '104' });

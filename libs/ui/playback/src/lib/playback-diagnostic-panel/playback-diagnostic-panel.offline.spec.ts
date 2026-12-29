@@ -248,6 +248,37 @@ describe('PlaybackDiagnosticPanelComponent offline (4-27)', () => {
         expect(report()).toMatchObject({ deviceOffline: true });
     });
 
+    // APK-MOBILE.md, 4.37: what Android alone knows.
+    it('in the phone app: a Wi-Fi to sign in to first, then a provider silent though the Internet works', () => {
+        const says = (state: string) => {
+            Object.assign(window, {
+                AuroraPhone: { tell: jest.fn(), network: { state } },
+            });
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', { detail: { order: 'network' } })
+            );
+            fixture.detectChanges();
+        };
+        const description = () => text('.web-player-diagnostic__description');
+        probes.heard = { httpStatus: 0, unreachable: true, at: Date.now() };
+        try {
+            says('unproven');
+            expect(description().trim()).toBe(
+                'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE.DESCRIPTION'
+            );
+            says('signIn');
+            expect(text('.web-player-diagnostic__headline').trim()).toBe(
+                'PLAYBACK_DIAGNOSTICS.OFFLINE.HEADLINE_SIGN_IN'
+            );
+            says('internet');
+            expect(description().trim()).toBe(
+                'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE.DESCRIPTION_ONLY'
+            );
+        } finally {
+            Reflect.deleteProperty(window, 'AuroraPhone');
+        }
+    });
+
     it('a server that answered since the device went offline proves the connection: not offline', () => {
         fixture.detectChanges();
         goOffline();

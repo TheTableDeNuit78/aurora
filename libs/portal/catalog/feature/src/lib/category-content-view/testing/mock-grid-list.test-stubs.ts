@@ -75,6 +75,8 @@ export class MockGridListComponent {
     readonly listRows = input(false);
     /** The cards' stars (C68 A). */
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
+    /** The titles in one of his lists, their bookmark lit (idea 122). */
+    readonly listedIds = input<ReadonlySet<string> | null>(null);
     /** The account the cards' closing country is compared with (D798). */
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');

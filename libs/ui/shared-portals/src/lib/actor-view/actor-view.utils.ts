@@ -162,12 +162,12 @@ export function filmographyCounts(items: readonly ActorFilmographyEntry[]): {
     return { all: items.length, movie, tv: items.length - movie, inIptv };
 }
 
+/** Nothing of that kind: the row shows no pill, and all it has. */
 export function filterByKind<
     T extends Pick<ActorFilmographyEntry, 'mediaType'>,
 >(items: readonly T[], kind: ActorKindFilter): T[] {
-    return kind === 'all'
-        ? [...items]
-        : items.filter((item) => item.mediaType === kind);
+    const kept = items.filter((item) => item.mediaType === kind);
+    return kept.length > 0 ? kept : [...items];
 }
 
 /**

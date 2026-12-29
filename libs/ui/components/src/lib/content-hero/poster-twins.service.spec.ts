@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PHONE_UPRIGHT_MEDIA } from '../season-container/phone-upright';
-import { phonePosterWidth } from './phone-picture';
+import { PC_POSTER_WIDTH, phonePosterWidth } from './phone-picture';
 import { PosterTwins, tmdbPosterTwin } from './poster-twins.service';
 
 const DEAD =
@@ -62,7 +62,7 @@ describe('tmdbPosterTwin (C160 b)', () => {
 
 // 3.23: a phone keeps 100 MB of posters. At the size its cards draw, they are
 // 3 128; at the size the provider gives, 1 297.
-describe('PosterTwins.cardAddresses, on a phone (3.23)', () => {
+describe('PosterTwins.cardAddresses (3.23)', () => {
     const tmdb = (size: string) =>
         `https://image.tmdb.org/t/p/${size}/4eovOD3B1W4EpPGFdLezjYesVfz.jpg`;
     const GIVEN = tmdb('w600_and_h900_bestv2');
@@ -96,10 +96,8 @@ describe('PosterTwins.cardAddresses, on a phone (3.23)', () => {
     it('asks TMDB for the size of the card first, then as given', () => {
         const twins = a55();
         expect(twins.cardAddresses(GIVEN)).toEqual([tmdb('w342'), GIVEN]);
-        expect(twins.cardAddresses(tmdb('w500'))).toEqual([
-            tmdb('w342'),
-            tmdb('w500'),
-        ]);
+        // The app's own size: one try, at the card's.
+        expect(twins.cardAddresses(tmdb('w500'))).toEqual([tmdb('w342')]);
         expect(twins.cardAddresses(tmdb('original'))).toEqual([
             tmdb('w342'),
             tmdb('original'),
@@ -122,9 +120,9 @@ describe('PosterTwins.cardAddresses, on a phone (3.23)', () => {
 
     it('sizes the twin of a dead site too', () => {
         const twins = a55();
-        expect(twins.cardAddresses(DEAD)).toEqual([DEAD, tmdb('w342'), TWIN]);
+        expect(twins.cardAddresses(DEAD)).toEqual([DEAD, tmdb('w342')]);
         for (const dead of [DEAD, DEAD_2, DEAD_3]) twins.broke(dead);
-        expect(twins.cardAddresses(DEAD)).toEqual([tmdb('w342'), TWIN, DEAD]);
+        expect(twins.cardAddresses(DEAD)).toEqual([tmdb('w342'), DEAD]);
     });
 
     it('stays sharp on a phone with wider cards, and on a wide card', () => {
@@ -142,12 +140,66 @@ describe('PosterTwins.cardAddresses, on a phone (3.23)', () => {
         ]);
     });
 
-    it('changes nothing on a PC', () => {
-        expect(device(1920, 1, false).cardAddresses(GIVEN)).toEqual([GIVEN]);
-        expect(device(1920, 1, false).cardAddresses(DEAD)).toEqual([
-            DEAD,
-            TWIN,
+    // 5-AFFICHES-TAILLE-CARTE-PC-F8: a PC drew 600x900 posters on cards of
+    // 112 to 220 px.
+    it('asks for one size for all the cards of a PC, then as given', () => {
+        const pc = device(1920, 1, false);
+        expect(pc.cardAddresses(GIVEN)).toEqual([tmdb('w342'), GIVEN]);
+        expect(pc.cardAddresses(tmdb('w154'))).toEqual([
+            tmdb('w342'),
+            tmdb('w154'),
         ]);
+        expect(pc.cardAddresses(DEAD)).toEqual([DEAD, tmdb('w342')]);
+        // « Reprendre », whose width is a phone's: the same picture.
+        expect(pc.cardAddresses(tmdb('w1280'), 252)).toEqual([
+            tmdb('w342'),
+            tmdb('w1280'),
+        ]);
+        const other = 'http://example.org/t/p/w500/poster.jpg';
+        expect(pc.cardAddresses(other)).toEqual([other]);
+    });
+
+    it('stays sharp on a PC whose screen is scaled, never above the given size', () => {
+        const at = (dots: number) =>
+            device(1920, dots, false).cardAddresses(GIVEN);
+        expect(at(1.25)).toEqual([tmdb('w500'), GIVEN]);
+        expect(at(1.5)).toEqual([tmdb('w500'), GIVEN]);
+        expect(at(2)).toEqual([GIVEN]);
+    });
+
+    it('knows the widest card the sheets of a PC draw', () => {
+        const sheet = (path: string) =>
+            readFileSync(resolve(process.cwd(), path), 'utf8');
+        const sizes = [
+            ...sheet('apps/web/src/_cover-size.scss').matchAll(
+                /--cover-rail-width: (\d+)px;/g
+            ),
+        ].map(([, px]) => Number(px));
+        expect(sizes.length).toBeGreaterThan(3);
+        const widest = Math.max(...sizes);
+        const grid = sheet(
+            'libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss'
+        );
+        const gap = 16;
+        expect(grid).toMatch(
+            /minmax\(var\(--cover-rail-width, 172px\), 1fr\)[\s\S]{0,200}?gap: 16px;/
+        );
+        // Three columns, a hair short of a fourth.
+        expect(PC_POSTER_WIDTH).toBeCloseTo(((widest + gap) * 4) / 3 - gap);
+        for (const [path, width] of [
+            [
+                'libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss',
+                /\.rail--resume \{\s*--rail-card-width: (\d+)px;/,
+            ],
+            [
+                'libs/ui/components/src/lib/content-hero/content-hero.component.scss',
+                /--poster-width: (\d+)px;/,
+            ],
+        ] as const) {
+            const px = Number(width.exec(sheet(path))?.[1]);
+            expect(px).toBeGreaterThan(0);
+            expect(px).toBeLessThanOrEqual(PC_POSTER_WIDTH);
+        }
     });
 
     it('counts the columns as the sheets draw them', () => {

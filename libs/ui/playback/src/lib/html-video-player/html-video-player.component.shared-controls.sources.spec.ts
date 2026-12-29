@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
     PlaybackDiagnosticCode,
@@ -128,11 +129,16 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
                 isLive,
             });
 
-            expect(mpegTsCreatePlayer).toHaveBeenCalledWith({
-                type: 'mpegts',
-                isLive,
-                url: 'https://example.test/raw.ts',
-            });
+            expect(mpegTsCreatePlayer).toHaveBeenCalledWith(
+                {
+                    type: 'mpegts',
+                    isLive,
+                    url: 'https://example.test/raw.ts',
+                },
+                // 5-TS-DEMANDE-DES-LE-DEPART-F5: asked for at once, not once
+                // the page is drawn and the element's media source open.
+                { deferLoadAfterSourceOpen: false }
+            );
         }
     );
 
@@ -438,6 +444,193 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             expect(hlsInstances[0].config).not.toHaveProperty('workerPath');
             expect(ended()).toEqual([1, 0]);
             expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
+        });
+
+        it('takes the list asked as the button went down, asked only while a channel plays (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
+            const { HlsListAhead } =
+                await import('../web-video-support/hls-list-ahead');
+            const asked: string[] = [];
+            class UsualLoader {
+                load = ({ url }: { url: string }) => asked.push(url);
+                destroy = () => undefined;
+            }
+            jest.replaceProperty(MockHls, 'DefaultConfig', {
+                loader: UsualLoader,
+                manifestLoadPolicy: { default: { maxLoadTimeMs: 1 } },
+            } as never);
+            const next = other('second');
+            const press = () => {
+                TestBed.inject(HlsListAhead).ask(next.url);
+                return asked.splice(0);
+            };
+
+            expect(press()).toEqual([]);
+            watch();
+            expect(press()).toEqual([next.url]);
+
+            watch(next);
+            const { pLoader } = hlsInstances[1].config as {
+                pLoader: new (config: object) => UsualLoader;
+            };
+            new pLoader(MockHls.DefaultConfig).load(next);
+            expect(asked).toEqual([]);
+
+            close();
+            expect(press()).toEqual([]);
+        });
+    });
+
+    describe('the first piece of a channel', () => {
+        const start = (isLive = true) => {
+            const { fixture } = renderSharedControls(
+                HtmlVideoPlayerComponent,
+                fixtures,
+                { channel: TEST_CHANNEL, isLive }
+            );
+            const video: HTMLVideoElement =
+                fixture.nativeElement.querySelector('video');
+            const held: [number, number][] = [];
+            Object.defineProperties(video, {
+                buffered: {
+                    get: () => ({
+                        length: held.length,
+                        start: (range: number) => held[range][0],
+                        end: (range: number) => held[range][1],
+                    }),
+                },
+                currentTime: { value: 0, writable: true },
+            });
+            return { hls: hlsInstances[hlsInstances.length - 1], video, held };
+        };
+        const loaded = (sn: number | 'initSegment', type = 'main') => ({
+            frag: { sn, type },
+        });
+        /** The list of a channel, hls.js at `place` in it. */
+        const listed = (
+            hls: MockHls,
+            place: number,
+            details: { edge: number; targetduration: number; starts: number[] },
+            kind: object = {}
+        ) => {
+            hls.liveSyncPosition = place;
+            hls.targetLatency = details.edge - place;
+            const list = {
+                details: {
+                    ...details,
+                    live: true,
+                    partList: null,
+                    holdBack: 0,
+                    fragments: details.starts.map((start) => ({ start })),
+                    ...kind,
+                },
+            };
+            hls.emit(MockHls.Events.LEVEL_UPDATED, list);
+            return list;
+        };
+
+        it('shows from its first bytes, where the channel starts, once', () => {
+            const { hls, video, held } = start();
+            // The picture came, not its sound yet: nothing can play.
+            hls.emit(MockHls.Events.BUFFER_APPENDED);
+            expect(video.currentTime).toBe(0);
+
+            held.push([12, 12.4]);
+            hls.emit(MockHls.Events.BUFFER_APPENDED);
+            expect(video.currentTime).toBe(12);
+
+            // He goes back in what is held: nothing moves him again.
+            video.currentTime = 11;
+            hls.emit(MockHls.Events.BUFFER_APPENDED);
+            expect(video.currentTime).toBe(11);
+        });
+
+        // Six channels of Hugo's, 23 Dec 2026: pieces of 8 to 17 s.
+        it.each([
+            ['0.9 s back', 9, [0, 8.1, 24.8, 33.1, 41.4, 49.7], 60, 17, 8.1],
+            ['3.1 s ahead', 26.5, [0, 9.6, 19.2, 29.6, 40.3], 59.5, 11, 29.6],
+            ['its only one', -0.5, [0], 11.5, 12, 0],
+            ['never too near the end', 25, [0, 40], 55, 10, 0],
+        ])(
+            'starts on the nearest piece (%s)',
+            (_, place, starts, edge, targetduration, nearest) => {
+                const { hls } = start();
+                const list = listed(hls, place, {
+                    edge,
+                    targetduration,
+                    starts,
+                });
+                expect(edge - Number(hls.targetLatency)).toBeCloseTo(nearest);
+                // Or its player of adverts may start the channel before.
+                expect(hls.config).toMatchObject({
+                    enableInterstitialPlayback: false,
+                });
+
+                // Once: the list comes again every few seconds.
+                hls.targetLatency = 1;
+                hls.emit(MockHls.Events.LEVEL_UPDATED, list);
+                expect(hls.targetLatency).toBe(1);
+            }
+        );
+
+        it.each([
+            ['a low latency channel', { partList: [{}] }],
+            ['a list that ends', { live: false }],
+        ])('changes nothing to where %s starts', (_, kind) => {
+            const { hls } = start();
+            const details = { edge: 60, targetduration: 10, starts: [0, 30] };
+            listed(hls, 59, details, kind);
+            expect(hls.targetLatency).toBe(1);
+        });
+
+        it('is the only one cut up as it comes', () => {
+            const { hls } = start();
+            const firstPiece = {
+                progressive: true,
+                startOnSegmentBoundary: true,
+                startFragPrefetch: true,
+            };
+            expect(hls.config).toMatchObject(firstPiece);
+
+            hls.emit(MockHls.Events.FRAG_LOADED, loaded('initSegment'));
+            hls.emit(MockHls.Events.FRAG_LOADED, loaded(4, 'audio'));
+            expect(hls.config).toMatchObject(firstPiece);
+
+            hls.emit(MockHls.Events.FRAG_LOADED, loaded(4));
+            expect(hls.config).toMatchObject({
+                progressive: false,
+                startFragPrefetch: false,
+                loader: MockHls.DefaultConfig.loader,
+            });
+        });
+
+        it.each([
+            ['three pieces, its default', 0, undefined],
+            ['what its list asks for', 40, 40],
+        ])('comes back after a cut at %s', (_, holdBack, delay) => {
+            const { hls } = start();
+            const details = { edge: 60, targetduration: 10, starts: [0, 24] };
+            listed(hls, 20, details, { holdBack });
+            // What hls.js does of `targetLatency`.
+            const started = { startOnSegmentBoundary: true };
+            Object.assign(hls.config as object, { liveSyncDuration: 36 });
+            hls.emit(MockHls.Events.FRAG_BUFFERED);
+            expect(hls.config).toMatchObject(started);
+
+            hls.hasEnoughToStart = true;
+            hls.emit(MockHls.Events.FRAG_BUFFERED);
+            expect(hls.config).toMatchObject({
+                startOnSegmentBoundary: false,
+                liveSyncDuration: delay,
+            });
+        });
+
+        it('is for a channel, not for a film', () => {
+            const { hls, video, held } = start(false);
+            held.push([12, 12.4]);
+            hls.emit(MockHls.Events.BUFFER_APPENDED);
+
+            expect(hls.config).not.toHaveProperty('progressive');
+            expect(video.currentTime).toBe(0);
         });
     });
 

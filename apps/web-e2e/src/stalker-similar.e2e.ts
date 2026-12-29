@@ -215,12 +215,20 @@ test('@stalker shows a trailer and opens a similar title, from a paged catalog (
             },
         });
     });
-    await page.route('https://www.youtube-nocookie.com/**', (route) =>
-        route.fulfill({
+    // A player that says, on its page, that it was asked to play.
+    let trailerLoads = 0;
+    await page.route('https://www.youtube-nocookie.com/**', (route) => {
+        trailerLoads++;
+        return route.fulfill({
             contentType: 'text/html',
-            body: '<title>Fictional trailer</title>',
-        })
-    );
+            body: `<title>Fictional trailer</title><script>
+                addEventListener('message', ({ data }) => {
+                    if (String(data).includes('playVideo'))
+                        document.documentElement.dataset.asked = 'play';
+                });
+            </script>`,
+        });
+    });
 
     await page.goto('/workspace/settings/tmdb');
     await setSwitch(
@@ -286,6 +294,25 @@ test('@stalker shows a trailer and opens a similar title, from a paged catalog (
             const trailer = page.getByTestId(
                 media === 'movie' ? 'vod-trailer' : 'series-trailer'
             );
+            // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the player loads
+            // while the pointer rests on the button; the modal takes it as it
+            // is, never loaded again, and asks it to play.
+            trailerLoads = 0;
+            await trailer.hover();
+            await expect.poll(() => trailerLoads).toBe(1);
+            await expect(page.getByRole('dialog')).toBeHidden();
+            await trailer.click();
+            await expect(
+                page
+                    .getByRole('dialog')
+                    .locator('iframe')
+                    .contentFrame()
+                    .locator('html')
+            ).toHaveAttribute('data-asked', 'play');
+            expect(trailerLoads).toBe(1);
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('dialog')).toBeHidden();
+
             // WebKit does not give a button keyboard focus on pointer click.
             await trailer.focus();
             await trailer.press('Enter');

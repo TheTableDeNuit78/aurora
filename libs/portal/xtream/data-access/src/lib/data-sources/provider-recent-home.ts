@@ -2,6 +2,7 @@ import { PlaylistsService } from '@iptvnator/services';
 import {
     AURORA_RECENT_LIMIT,
     normalizeXtreamContentTypes,
+    onCountedNetwork,
     type AuroraRecentLists,
     type AuroraRecentRow,
 } from '@iptvnator/shared/interfaces';
@@ -12,7 +13,7 @@ import {
     sourceOf,
     type ProviderListsOwner,
 } from './provider-catalog-kept';
-import { onMobileData, untouched } from './provider-catalog-quiet';
+import { untouched } from './provider-catalog-quiet';
 import {
     PROVIDER_RECENT_TYPES,
     keepProviderRecent,
@@ -106,12 +107,12 @@ async function askBehind(
     asked.set(owner, tried);
     for (const { playlist, type } of wanted) {
         const key = `${playlist.id}:${type}`;
-        if (tried.has(key) || onMobileData()) continue;
+        if (tried.has(key) || onCountedNetwork()) continue;
         tried.add(key);
         try {
             await untouched(owner.catalogReloadGate);
             // The Wi-Fi may have gone during a whole film: asked once back.
-            if (onMobileData()) {
+            if (onCountedNetwork()) {
                 tried.delete(key);
                 continue;
             }

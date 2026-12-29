@@ -26,6 +26,9 @@ export interface EpgListScrollDeps {
 export class EpgListScrollController {
     private autoScrollKey: string | null = null;
     private lastList: HTMLElement | null = null;
+    private lastChannelKey: string | null = null;
+    /** Where the last focus left the list; null once it glides elsewhere. */
+    private placedTop: number | null = null;
 
     constructor(private readonly deps: EpgListScrollDeps) {}
 
@@ -42,12 +45,18 @@ export class EpgListScrollController {
      * When a NEW programme set arrives while the user is parked on another day
      * (a channel switch), commit today first — otherwise the new channel opens
      * on the stale day, possibly with nothing to show (timeline parity).
+     *
+     * `channelKey` names the channel, when the host can: another set for the
+     * same one is its provider's guide taking over from this PC's
+     * (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5). A list the user moved stays
+     * where it is, and a day they chose stays too.
      */
     maybeAutoScroll(
         list: HTMLElement | undefined,
         programs: readonly EpgProgram[],
         today: boolean,
-        channel: string
+        channel: string,
+        channelKey: string | null = null
     ): void {
         const setKey = programsFocusKey(programs);
         if (!setKey) {
@@ -60,12 +69,26 @@ export class EpgListScrollController {
             }
             if (list !== this.lastList) {
                 this.lastList = list;
+                // Another copy of the channel can carry the same programmes.
+                this.lastChannelKey = channelKey;
                 this.focusNowAfterRender();
             } else {
                 // No scroll — but keep the now-strip honest: layout can change
                 // without scroll events (panel resize, rows re-render), and a
                 // non-scrollable list never fires scroll to self-correct.
                 this.updateNowStrip();
+            }
+            return;
+        }
+        const sameChannel = !!channelKey && channelKey === this.lastChannelKey;
+        if (sameChannel && list && list === this.lastList) {
+            this.autoScrollKey = key;
+            if (today && list.scrollTop === this.placedTop) {
+                // Untouched: back on the on-air row, however many rows the
+                // other guide has above it.
+                this.focusNowAfterRender();
+            } else {
+                this.deps.afterRender(() => this.updateNowStrip());
             }
             return;
         }
@@ -77,7 +100,8 @@ export class EpgListScrollController {
         }
         this.autoScrollKey = key;
         this.lastList = list ?? null;
-        if (!today) {
+        this.lastChannelKey = channelKey;
+        if (!today && !sameChannel) {
             this.deps.commitToday();
         }
         this.focusNowAfterRender();
@@ -117,6 +141,9 @@ export class EpgListScrollController {
     focusNowAfterRender(animate = false): void {
         this.deps.afterRender(() => {
             this.scrollNowIntoView(animate);
+            this.placedTop = animate
+                ? null
+                : (this.deps.list()?.scrollTop ?? null);
             this.updateNowStrip();
         });
     }

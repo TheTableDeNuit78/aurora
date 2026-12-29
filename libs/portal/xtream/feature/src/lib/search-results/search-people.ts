@@ -2,6 +2,7 @@ import {
     computed,
     effect,
     inject,
+    Injectable,
     Injector,
     linkedSignal,
     signal,
@@ -20,9 +21,8 @@ import {
     injectActorPageLink,
 } from '../actor/actor-page-link';
 import { bestKnownTitle, peopleToShow } from './people-to-show';
+import { SEARCH_PAUSE_MS } from './search-held-answer';
 
-/** The typing pauses this long before TMDB is asked: never at each letter. */
-export const PEOPLE_PAUSE_MS = 300;
 /** Two letters are a channel's (« M6 »), never a name. */
 const MIN_LETTERS = 3;
 
@@ -55,6 +55,15 @@ interface Judged {
     readonly people: readonly TmdbPersonSearchResult[];
 }
 
+/** The last answer, for the page opened again on its term. */
+@Injectable({ providedIn: 'root' })
+class PeopleLastFound {
+    found: {
+        readonly term: string;
+        readonly people: readonly TmdbPersonSearchResult[];
+    } | null = null;
+}
+
 function asMember(person: TmdbPersonSearchResult): TmdbEnrichedCastMember {
     return {
         name: person.name,
@@ -73,7 +82,7 @@ function asMember(person: TmdbPersonSearchResult): TmdbEnrichedCastMember {
  */
 export function injectSearchPeople(page: SearchedPage): SearchPeople {
     const injector = inject(Injector);
-    const answer = signal<readonly TmdbPersonSearchResult[]>([]);
+    const answer = signal<readonly TmdbPersonSearchResult[] | null>(null);
     /** Films and series both left out: nobody plays in a channel. */
     const term = computed(() => {
         const { movie, series } = page.filters();
@@ -95,6 +104,21 @@ export function injectSearchPeople(page: SearchedPage): SearchPeople {
         }
     };
 
+    /**
+     * 5-RECHERCHE-REVENUE-TELE-ET-PHOTO-TARD-F3: until TMDB answers this
+     * page, whom it found for the same name the last time. Come after the
+     * list, the photo pushed it down.
+     */
+    const memory = inject(PeopleLastFound);
+    const before = memory.found;
+    const people = computed(
+        () =>
+            answer() ??
+            (before && before.term === term() && isTmdbReady()
+                ? before.people
+                : [])
+    );
+
     // The page's first name is asked at once: Back from a person's page
     // finds them where they were.
     let pause = 0;
@@ -103,13 +127,15 @@ export function injectSearchPeople(page: SearchedPage): SearchPeople {
         if (!wanted || !isTmdbReady()) return;
         let current = true;
         const timer = setTimeout(async () => {
-            pause = PEOPLE_PAUSE_MS;
+            pause = SEARCH_PAUSE_MS;
             try {
-                const people = await injector
+                const found = await injector
                     .get(TmdbEnrichmentService)
                     .findPeople(wanted);
+                if (!current) return;
+                memory.found = { term: wanted, people: found };
                 // Above a list already read, they would push it.
-                if (current && !page.isScrolled()) answer.set(people);
+                if (!page.isScrolled()) answer.set(found);
             } catch {
                 /* The titles found are there without them. */
             }
@@ -125,7 +151,7 @@ export function injectSearchPeople(page: SearchedPage): SearchPeople {
             term: term(),
             answered: page.answeredTerm(),
             found: page.found(),
-            people: answer(),
+            people: people(),
         }),
         computation: (search, previous) => {
             if (!search.term) return NOBODY;

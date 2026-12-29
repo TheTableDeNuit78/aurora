@@ -279,7 +279,7 @@
                                         ><span
                                             class="mat-icon notranslate mat-icon-no-color"
                                             aria-hidden="true"
-                                            [innerHTML]="seenIcon"
+                                            libAuroraIcon="check"
                                         ></span
                                         >{{
                                             'XTREAM.WATCHED' | translate
@@ -405,10 +405,8 @@
                                     <span
                                         class="mat-icon notranslate mat-icon-no-color"
                                         aria-hidden="true"
-                                        [innerHTML]="
-                                            starOn
-                                                ? starIcons.on
-                                                : starIcons.off
+                                        [libAuroraIcon]="
+                                            starOn ? 'star' : 'star_border'
                                         "
                                     ></span></button
                             ></span>

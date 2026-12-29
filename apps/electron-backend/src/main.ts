@@ -41,12 +41,6 @@ import {
     extractPlaylistOpenRequestsFromArgv,
     playlistOpenRequests,
 } from './app/services/playlist-open-request';
-import { HOSTED_SERVER_ENABLED, store } from './app/services/store.service';
-import {
-    registerHostedServerEvents,
-    restoreHostedServer,
-    stopHostedServerOnQuit,
-} from './app/services/hosted-server.service';
 
 app.setName('iptvnator');
 // Before the first window: Windows drops a notification from an app id it
@@ -116,9 +110,6 @@ export default class Main {
         redirectMovedPictures(keptMovedSites());
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
-        registerHostedServerEvents(() => App.mainWindow);
-        if (store.get(HOSTED_SERVER_ENABLED, false))
-            await restoreHostedServer();
 
         const deferred = createDeferredBootstrap<DeferredEventsModule, void>({
             load: () =>
@@ -241,7 +232,6 @@ function startApp(): void {
             deferredEvents?.module?.beforeQuitDeferredServices() ?? null,
         tearDown: () => {
             // Nothing to tear down when the deferred group never loaded.
-            stopHostedServerOnQuit();
             deferredEvents?.module?.shutdownDeferredServices();
         },
         onWindowCreated: (listener) =>

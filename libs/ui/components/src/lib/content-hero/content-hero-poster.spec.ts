@@ -436,7 +436,7 @@ describe('ContentHeroComponent — the poster and its avatar', () => {
     const DEAD =
         'http://dino.proxytx.cloud:80/images/movies//4eovOD3B1W4EpPGFdLezjYesVfz.jpg';
     const TWIN =
-        'https://image.tmdb.org/t/p/w500/4eovOD3B1W4EpPGFdLezjYesVfz.jpg';
+        'https://image.tmdb.org/t/p/w342/4eovOD3B1W4EpPGFdLezjYesVfz.jpg';
 
     it('tries the TMDB twin of a broken poster right after it, then the others (C160 b)', () => {
         fixture.componentRef.setInput('title', 'Black Harbor');

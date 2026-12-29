@@ -451,10 +451,13 @@ export async function runXtreamDailyUpdate(
 /**
  * Resolves once nothing has played for {@link XTREAM_UPDATE_IDLE_SETTLE_MS} —
  * at once when nothing has played since —; a playback that starts meanwhile
- * starts the wait again. Never, once the injector is destroyed.
+ * starts the wait again. Never, once the injector is destroyed. Nor while he
+ * plays a game (idea 148): a film may start before its end.
  */
-export function whenNothingPlays(injector: Injector): Promise<void> {
-    return followPlayback(injector).then((follower) => follower.whenQuiet());
+export async function whenNothingPlays(injector: Injector): Promise<void> {
+    const follower = await followPlayback(injector);
+    do await follower.whenQuiet();
+    while (await window.electron?.whenGameOver?.());
 }
 
 /** Resolves once something plays — at once if something does. */

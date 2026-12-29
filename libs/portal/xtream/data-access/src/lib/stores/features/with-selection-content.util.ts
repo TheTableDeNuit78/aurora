@@ -9,7 +9,6 @@ import {
     searchedTitleText,
     titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
-import { groupLiveTwins } from '../../live-twin-channels.util';
 import { ContentType } from '../../xtream-state';
 import {
     CATALOG_INITIAL_WINDOW,
@@ -280,17 +279,17 @@ export const visibleStreamsOfType = (
 };
 
 /**
- * One list a type, kept until its titles or its categories change
+ * One list (or count) a type, kept until its titles or its categories change
  * (5-FILMS-F3): each sort and each category opened went through the whole
  * account again, and the showcase tells a changed catalogue by its array.
  */
-export const keptByType = (
-    listOf: (type: ContentType) => XtreamSelectionItem[]
-): ((type: ContentType) => XtreamSelectionItem[]) => {
+export const keptByType = <T>(
+    read: (type: ContentType) => T
+): ((type: ContentType) => T) => {
     const kept = {
-        live: computed(() => listOf('live')),
-        vod: computed(() => listOf('vod')),
-        series: computed(() => listOf('series')),
+        live: computed(() => read('live')),
+        vod: computed(() => read('vod')),
+        series: computed(() => read('series')),
     };
     return (type) => kept[type]();
 };
@@ -350,24 +349,17 @@ export const mergeOn = (
 
 /**
  * « Sans doublons » (C61 2 B): each title's first copy, in the list's order,
- * when it is on for the screen shown; the list itself otherwise. Direct
- * always shows a channel its provider sends twice under the same name once
- * (idea 3, as the old Direct did without a switch): its first row, in the
- * list's order.
+ * when it is on for the screen shown; the list itself otherwise, Direct's
+ * always: its own lines are `injectLiveLines`' (ideas 3 and 44).
  */
 export const mergeWhenOn = (
     type: ContentType,
     merge: XtreamMergeDuplicates,
     items: XtreamSelectionItem[]
 ): XtreamSelectionItem[] =>
-    type === 'live'
-        ? (groupLiveTwins(items) as XtreamSelectionItem[])
-        : mergeOn(type, merge)
-          ? (mergeDuplicateTitles(
-                items,
-                duplicateKeyOf
-            ) as XtreamSelectionItem[])
-          : items;
+    mergeOn(type, merge)
+        ? (mergeDuplicateTitles(items, duplicateKeyOf) as XtreamSelectionItem[])
+        : items;
 
 export const buildCountMap = (
     streams: XtreamSelectionItem[]

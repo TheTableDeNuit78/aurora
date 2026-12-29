@@ -536,7 +536,7 @@ test('@downloads @epg @xtream @electron downloads a completed archive into the l
         await app.mainWindow.screenshot({
             path: test.info().outputPath('archive-download-library.png'),
         });
-        await installDownloadPlayCapture(app);
+        await installDownloadPlayCapture(app, 'DOWNLOADS_PLAY_FILE');
         await card
             .getByRole('button', { name: `Play: ${PAST_PROGRAM}`, exact: true })
             .click();

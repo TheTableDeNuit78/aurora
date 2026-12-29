@@ -130,7 +130,8 @@
 }
 
 // Idea 65, with no showcase: the platforms stand clear of the header's line.
-.category-content-layout > app-catalog-platforms {
+// Without a single one (no TMDB), its tag is there but takes no room.
+.category-content-layout > app-catalog-platforms:not(:empty) {
     margin-top: 12px;
 }
 

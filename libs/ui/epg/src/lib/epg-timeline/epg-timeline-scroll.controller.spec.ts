@@ -188,8 +188,12 @@ describe('TimelineScrollController', () => {
         let scrollSpy: jest.SpyInstance;
         let commitDaySpy: jest.Mock;
         let dateNowSpy: jest.SpyInstance;
+        let channelKey: string | null;
+        let viewDay: string;
 
         beforeEach(() => {
+            channelKey = null;
+            viewDay = 'today';
             programs = [];
             const nowMs = Date.now();
             dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(nowMs);
@@ -205,8 +209,9 @@ describe('TimelineScrollController', () => {
                         nowMs
                     ),
                 nowMs: () => nowMs,
-                viewDayKey: () => 'today',
+                viewDayKey: () => viewDay,
                 commitDay: commitDaySpy,
+                channelKey: () => channelKey,
                 hasProgramsForDay: (dayKey) =>
                     hasProgramsForDateKey(programs, dayKey),
                 afterRender: (run) => run(),
@@ -260,6 +265,76 @@ describe('TimelineScrollController', () => {
             focus(scroller, [{ ...programAt(0, 120, 'A'), channel: 'a' }]);
             focus(scroller, [{ ...programAt(0, 120, 'B'), channel: 'b' }]);
             expect(scrollSpy).toHaveBeenCalledTimes(2);
+        });
+
+        // 5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5: the guide of this PC first, then
+        // the provider's, in the same ribbon.
+        describe('another guide for the same channel', () => {
+            const onThisPc = () => [programAt(0, 120, 'Now')];
+            const atProvider = () => [
+                programAt(-2 * 1440, 60),
+                programAt(0, 120, 'Now'),
+            ];
+            const startOf = (p: EpgProgram[]) =>
+                buildTimelineAxis(p, Date.now()).startMs / TIMELINE_MINUTE_MS;
+
+            it('keeps the hour in view, wherever its track starts', () => {
+                const scrollTo = jest.fn();
+                const scroller = {
+                    scrollLeft: 500,
+                    scrollTo,
+                } as unknown as HTMLElement;
+                channelKey = 'one';
+                focus(scroller, onThisPc());
+                viewDay = 'tomorrow';
+
+                focus(scroller, atProvider());
+                expect(scrollTo).toHaveBeenCalledTimes(1);
+                expect(scrollTo).toHaveBeenCalledWith({
+                    left: 500 + startOf(onThisPc()) - startOf(atProvider()),
+                    behavior: 'auto',
+                });
+                // The same start: nothing to follow.
+                focus(scroller, [...atProvider(), programAt(120, 60)]);
+                expect(scrollTo).toHaveBeenCalledTimes(1);
+                expect(scrollSpy).toHaveBeenCalledTimes(1);
+                expect(commitDaySpy).toHaveBeenCalledTimes(1);
+
+                channelKey = 'two';
+                focus(scroller, onThisPc());
+                expect(scrollSpy).toHaveBeenCalledTimes(2);
+                expect(commitDaySpy).toHaveBeenCalledTimes(2);
+            });
+
+            it('keeps the day chosen when its guide is read again', () => {
+                channelKey = 'one';
+                focus({} as HTMLElement, atProvider());
+                viewDay = '2099-01-02';
+                focus({} as HTMLElement, onThisPc());
+                expect(scrollSpy).toHaveBeenCalledTimes(2);
+                expect(commitDaySpy).toHaveBeenCalledTimes(1);
+
+                // Left on the day it opened on: today again, now again.
+                viewDay = getTodayEpgDateKey();
+                focus({} as HTMLElement, atProvider());
+                expect(commitDaySpy).toHaveBeenCalledTimes(2);
+            });
+
+            it('knows a copy of the channel by its own name, its programmes the same', () => {
+                channelKey = 'HD';
+                focus({} as HTMLElement, onThisPc());
+                channelKey = '4K';
+                const scroller = {
+                    scrollLeft: 0,
+                    scrollTo: jest.fn(),
+                } as unknown as HTMLElement;
+                focus(scroller, onThisPc());
+                expect(scrollSpy).toHaveBeenCalledTimes(2);
+
+                focus(scroller, atProvider());
+                expect(scrollSpy).toHaveBeenCalledTimes(2);
+                expect(scroller.scrollTo).toHaveBeenCalledTimes(1);
+            });
         });
 
         it('does not focus or snap to today when today has no programmes', () => {

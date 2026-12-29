@@ -1,0 +1,78 @@
+import {
+    DestroyRef,
+    ElementRef,
+    inject,
+    NgZone,
+    untracked,
+} from '@angular/core';
+import {
+    PlaybackSourceKind,
+    resolvePlaybackUrlSourceKind,
+} from '@iptvnator/playback/util';
+import {
+    XtreamStore,
+    XtreamUrlService,
+} from '@iptvnator/portal/xtream/data-access';
+import { HlsListAhead } from '@iptvnator/ui/playback';
+import { AccountFullCheckService } from '../account-full/account-full-check.service';
+
+/** What Direct plays when the button goes down. */
+export interface DirectNow {
+    /** The channel playing live; `null` on a past programme, or on nothing. */
+    readonly playing: () => number | null;
+    /** A channel that just failed: another version may start in its place. */
+    readonly failed: (id: number) => boolean;
+}
+
+/**
+ * 5-CHAINE-LISTE-DES-L-APPUI-F5: another channel's list is asked as the
+ * mouse's button goes down on it, in the column, over the picture, in the
+ * guide or on the player's « previous channel »; the click, told once the
+ * button is released, finds it on its way
+ * ({@link HlsListAhead}). Only when that click starts it at once: a channel
+ * plays, so its account is this app's and nothing is asked first (« Compte
+ * plein », whose count this list would change); no header is set for it
+ * before. A finger that lands may only be about to scroll. Call it in
+ * Direct's constructor.
+ */
+export function askListAhead(direct: DirectNow): void {
+    const ahead = inject(HlsListAhead);
+    const store = inject(XtreamStore);
+    const urls = inject(XtreamUrlService);
+    const accountFull = inject(AccountFullCheckService);
+    const page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+    const urlOf = (id: number): string | null => {
+        const playlist = store.currentPlaylist();
+        const playing = direct.playing();
+        if (!playlist || playing === null || playing === id) return null;
+        if (playlist.userAgent || playlist.referrer || playlist.origin)
+            return null;
+        if (direct.failed(id)) return null;
+        if (!accountFull.holds({ ...playlist, _id: playlist.id })) return null;
+        const url = urls.constructLiveUrl(playlist, id);
+        return resolvePlaybackUrlSourceKind(url) === PlaybackSourceKind.Hls
+            ? url
+            : null;
+    };
+    const pressed = (event: PointerEvent): void => {
+        if (event.button !== 0 || event.pointerType !== 'mouse') return;
+        if (!(event.target instanceof Element)) return;
+        // The row's star, its version and its programme are buttons too; the
+        // player's « previous channel » names its own.
+        const button = event.target.closest('button');
+        if (button && !button.matches('.channel-content, [data-live-channel]'))
+            return;
+        const id = event.target
+            .closest('[data-live-channel]')
+            ?.getAttribute('data-live-channel');
+        const url = id ? untracked(() => urlOf(Number(id))) : null;
+        if (url) ahead.ask(url);
+    };
+    inject(NgZone).runOutsideAngular(() =>
+        page.addEventListener('pointerdown', pressed, { passive: true })
+    );
+    inject(DestroyRef).onDestroy(() =>
+        page.removeEventListener('pointerdown', pressed)
+    );
+}

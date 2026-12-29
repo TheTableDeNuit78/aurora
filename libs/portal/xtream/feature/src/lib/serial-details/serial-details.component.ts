@@ -30,13 +30,14 @@ import {
     SeasonContainerPlaybackToggleRequest,
     SeasonContainerSeasonPlaybackToggleRequest,
     SeasonContainerSeriesPlaybackToggleRequest,
+    SheetPrefetchDirective,
     SimilarRailComponent,
     VodMoreMenuComponent,
     openingEpisodeViewMode,
 } from '@iptvnator/ui/components';
 import {
     registerContentMetadataBackfill,
-    xtreamDetailContentMetadata,
+    xtreamSheetIdentity,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { detailYearLabel } from '@iptvnator/portal/shared/util';
@@ -76,6 +77,7 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
 import { injectTitleFailureCheck } from '../xtream-failed-title-check';
 import { EPISODE_PLAYER_DISK } from './episode-player-disk';
 import { ownSeriesSelection } from './serial-own-selection';
+import { createSheetTitleLists } from '../xtream-title-lists';
 import { providerEpisodes } from '@iptvnator/shared/tmdb';
 
 @Component({
@@ -116,6 +118,7 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
         PortalInlinePlayerComponent,
         SeasonContainerComponent,
         SheetCategoryLineComponent,
+        SheetPrefetchDirective,
         SimilarRailComponent,
         TranslatePipe,
         VodMoreMenuComponent,
@@ -173,6 +176,12 @@ export class SerialDetailsComponent implements OnDestroy {
     readonly episodeDownloadAdapter = this.downloadAdapter.adapter;
     private readonly routeState = inject(SerialDetailsRouteService);
     private readonly routeParams = this.routeState.params;
+    /** Idea 122: « Liste ». */
+    readonly titleLists = createSheetTitleLists('series', () => ({
+        id: this.routeParams()['serialId'],
+        names: [this.selectedItem()?.info?.name],
+        posters: [this.selectedItem()?.info?.cover],
+    }));
     /** C487 C: « Réessayer » of a series whose detail did not come. */
     readonly detailRetry = createSerialDetailRetry({
         store: this.xtreamStore,
@@ -199,6 +208,7 @@ export class SerialDetailsComponent implements OnDestroy {
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: the episode whose start waits, spinning on its row. */
     readonly startingEpisodeId = this.playback.startingEpisodeId;
     readonly episodePlaybackPositions = this.playback.episodePlaybackPositions;
+    readonly episodePositionsRead = this.playback.episodePositionsRead;
     readonly seasonWatchBatchRunning = this.playback.seasonWatchBatchRunning;
     readonly quickStartAction = this.playback.quickStartAction;
     readonly inlineEpisodeMetadata = this.playback.inlineEpisodeMetadata;
@@ -304,6 +314,7 @@ export class SerialDetailsComponent implements OnDestroy {
             playlistId: () => this.currentPlaylistId(),
             xtreamId: () => Number(this.selectedItem()?.series_id ?? 0),
             info: () => this.selectedItem()?.info,
+            listTitle: () => this.selectedItem()?.info?.name,
         });
     }
 
@@ -376,13 +387,14 @@ export class SerialDetailsComponent implements OnDestroy {
         this.playback.closeInlinePlayer();
     }
 
-    handleInlineTimeUpdate(event: {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly handleInlineTimeUpdate = (event: {
         currentTime: number;
         duration: number;
-    }): void {
+    }): void => {
         this.titleFailure.playing(event);
         this.playback.handleInlineTimeUpdate(event);
-    }
+    };
 
     /** Its first picture ends the start shown on its row. */
     handleInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
@@ -427,8 +439,10 @@ export class SerialDetailsComponent implements OnDestroy {
                 playlist.id,
                 'series',
                 this.selectedItem()?.info?.backdrop_path?.[0],
-                xtreamDetailContentMetadata(this.selectedItem()?.info) ??
-                    undefined
+                xtreamSheetIdentity(
+                    this.selectedItem()?.info,
+                    this.selectedItem()?.info?.name
+                )
             )
         );
     }

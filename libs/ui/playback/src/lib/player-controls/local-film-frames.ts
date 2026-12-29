@@ -31,6 +31,10 @@ export class LocalFilmFrames {
     private wanted: number | null = null;
     /** The second the video is going to; null when it goes nowhere. */
     private asked: number | null = null;
+    /** Its first frame is there to draw. */
+    private framed = false;
+    /** It is where it was sent, and that first frame is not. */
+    private frameless = false;
     /** It is long to get there: another second is asked for at once. */
     private late = false;
     private lateTimer: ReturnType<typeof setTimeout> | null = null;
@@ -108,6 +112,11 @@ export class LocalFilmFrames {
             heard(() => this.refuse()),
             true
         );
+        this.frameless = false;
+        this.framed = typeof video.requestVideoFrameCallback !== 'function';
+        if (!this.framed) {
+            video.requestVideoFrameCallback(heard(() => this.drawable(video)));
+        }
         this.url = url;
         this.video = video;
         setNativeVideoSource(video, url, resolveNativeSourceMimeType(url));
@@ -115,11 +124,17 @@ export class LocalFilmFrames {
     }
 
     private ask(): void {
-        if (!this.video || this.wanted === null) {
+        const video = this.video;
+        if (!video || this.wanted === null) {
             return;
         }
         this.stopWaiting();
         this.lateTimer = setTimeout(() => {
+            // The first frame never said it was there: drawn as it is.
+            if (this.frameless) {
+                this.drawable(video);
+                return;
+            }
             this.late = true;
             this.setPicture(null);
             // The pointer went on meanwhile: that picture is no longer its.
@@ -128,16 +143,30 @@ export class LocalFilmFrames {
             }
         }, LOCAL_FRAME_LATE_MS);
         // Before its length is known the video goes nowhere: `loadedmetadata`.
-        if (this.video.readyState < HTMLMediaElement.HAVE_METADATA) {
+        if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
             return;
         }
         this.asked = this.wanted;
-        this.video.currentTime = this.asked;
+        video.currentTime = this.asked;
+    }
+
+    private drawable(video: HTMLVideoElement): void {
+        this.framed = true;
+        if (this.frameless) {
+            this.frameless = false;
+            this.arrived(video);
+        }
     }
 
     private arrived(video: HTMLVideoElement): void {
         // The end of a seek another one replaced: its own is still to come.
         if (video.seeking) {
+            return;
+        }
+        // Chromium can say it is there before its first frame can be drawn:
+        // the picture was an empty square, black as long as the pointer stayed.
+        if (!this.framed) {
+            this.frameless = true;
             return;
         }
         const asked = this.asked;

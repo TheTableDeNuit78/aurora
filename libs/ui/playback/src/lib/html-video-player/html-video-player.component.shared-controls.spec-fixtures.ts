@@ -56,7 +56,11 @@ export class MockHls {
         MANIFEST_LOADING: 'manifestLoading',
         FRAG_BUFFERED: 'hlsFragBuffered',
         FRAG_PARSED: 'hlsFragParsed',
+        FRAG_LOADED: 'hlsFragLoaded',
+        BUFFER_APPENDED: 'hlsBufferAppended',
+        LEVEL_UPDATED: 'hlsLevelUpdated',
     };
+    static readonly DefaultConfig = { loader: class UsualLoader {} };
     static readonly isSupported = jest.fn(() => true);
 
     readonly audioTracks = [{ name: 'English' }, { name: 'Deutsch' }];
@@ -95,6 +99,9 @@ export class MockHls {
     readonly recoverMediaError = jest.fn();
     readonly swapAudioCodec = jest.fn();
     media: HTMLMediaElement | null = null;
+    hasEnoughToStart = false;
+    liveSyncPosition: number | null = null;
+    targetLatency: number | null = null;
 
     constructor(readonly config: unknown = {}) {
         hlsInstances.push(this);

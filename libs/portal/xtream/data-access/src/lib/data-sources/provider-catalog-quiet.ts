@@ -1,6 +1,7 @@
 /**
  * When the phone app may ask the provider for its lists again (3.39, 3.42):
- * not on his mobile data, nor under his finger, nor twice at once (4.15).
+ * not under his finger, nor twice at once (4.15); nor on his mobile data
+ * (`onCountedNetwork`, 4.38).
  */
 
 /**
@@ -9,14 +10,6 @@
  */
 export const UNTOUCHED_MS = 5_000;
 const TOUCHES = ['pointerdown', 'touchmove', 'scroll', 'keydown'] as const;
-
-/** Or data saved on purpose; a page that cannot tell counts as Wi-Fi. */
-export function onMobileData(): boolean {
-    const { connection } = navigator as Navigator & {
-        connection?: { type?: string; saveData?: boolean };
-    };
-    return connection?.type === 'cellular' || connection?.saveData === true;
-}
 
 /**
  * Both at the same moment: no finger on the page for {@link UNTOUCHED_MS}, and

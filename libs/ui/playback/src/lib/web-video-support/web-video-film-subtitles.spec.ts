@@ -81,7 +81,7 @@ const flush = async () => {
 
 describe('WebVideoFilmSubtitles', () => {
     const lang = document.documentElement.lang;
-    let video: {
+    let video: EventTarget & {
         addTextTrack: jest.Mock<FakeTextTrack, [string, string, string]>;
         ownerDocument: Document;
     };
@@ -92,13 +92,13 @@ describe('WebVideoFilmSubtitles', () => {
         jest.useFakeTimers();
         document.documentElement.lang = 'fr';
         (globalThis as { VTTCue?: unknown }).VTTCue = FakeVTTCue;
-        video = {
+        video = Object.assign(new EventTarget(), {
             addTextTrack: jest.fn(
                 (_kind: string, label: string, language: string) =>
                     new FakeTextTrack(label, language)
             ),
             ownerDocument: document,
-        };
+        });
         warn = jest.fn();
         subtitles = new WebVideoFilmSubtitles({
             video: video as unknown as HTMLVideoElement,
@@ -363,6 +363,59 @@ describe('WebVideoFilmSubtitles', () => {
         expect(read).toHaveBeenCalledTimes(2);
         jest.advanceTimersByTime(1);
         expect(read).toHaveBeenCalledTimes(3);
+    });
+
+    it('reads again as the relay picture comes, then every 250 ms for 5 s while a film subtitle shows', async () => {
+        const tracks = [{ index: 0, language: 'fre', title: '' }];
+        const read = readMock().mockResolvedValue({
+            tracks,
+            cues: [],
+            next: 0,
+        });
+        subtitles.start('tok', 600, read);
+        await flush();
+        const [french] = createdTracks();
+        jest.advanceTimersByTime(300);
+        expect(read).toHaveBeenCalledTimes(1);
+
+        // The line under way is there with the picture, not a read later.
+        read.mockResolvedValueOnce({
+            tracks,
+            cues: [{ track: 0, startSeconds: 599, endSeconds: 602, text: 'A' }],
+            next: 1,
+        });
+        video.dispatchEvent(new Event('loadeddata'));
+        await flush();
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(cueTimes(french)).toEqual([[0, 2]]);
+
+        // No subtitle shows: a second apart, as before.
+        jest.advanceTimersByTime(FILM_SUBTITLES_READ_INTERVAL_MS - 1);
+        expect(read).toHaveBeenCalledTimes(2);
+        jest.advanceTimersByTime(1);
+        await flush();
+        expect(read).toHaveBeenCalledTimes(3);
+
+        // A jump with the French shown: 20 quick reads, then a second apart.
+        french.mode = 'showing';
+        subtitles.setOffset(900);
+        video.dispatchEvent(new Event('loadeddata'));
+        await flush();
+        expect(read).toHaveBeenCalledTimes(4);
+        for (let i = 0; i < 20; i += 1) {
+            jest.advanceTimersByTime(250);
+            await flush();
+        }
+        expect(read).toHaveBeenCalledTimes(24);
+        jest.advanceTimersByTime(FILM_SUBTITLES_READ_INTERVAL_MS - 1);
+        expect(read).toHaveBeenCalledTimes(24);
+        jest.advanceTimersByTime(1);
+        await flush();
+        expect(read).toHaveBeenCalledTimes(25);
+
+        subtitles.stop();
+        video.dispatchEvent(new Event('loadeddata'));
+        expect(read).toHaveBeenCalledTimes(25);
     });
 
     it('starts a line already playing at the relay start from 0', async () => {

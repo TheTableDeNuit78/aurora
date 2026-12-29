@@ -41,8 +41,14 @@ describe('GridListComponent — the star on each card (favoriteIds)', () => {
     ];
     const render = (
         favoriteIds: ReadonlySet<string> | null,
-        { tiles = false, rows = false, items = films() } = {}
+        {
+            tiles = false,
+            rows = false,
+            items = films(),
+            listed = null as ReadonlySet<string> | null,
+        } = {}
     ) => {
+        fixture.componentRef.setInput('listedIds', listed);
         fixture.componentRef.setInput('items', items);
         fixture.componentRef.setInput('type', tiles ? 'live' : 'vod');
         if (tiles) {
@@ -58,6 +64,8 @@ describe('GridListComponent — the star on each card (favoriteIds)', () => {
     };
     const star = (card: HTMLElement) =>
         card.querySelector<HTMLElement>('[data-test-id="grid-card-fav"]');
+    const bookmark = (card: HTMLElement) =>
+        card.querySelector<HTMLElement>('[data-test-id="grid-card-list"]');
 
     it('draws no star until the favourites are read, nor on another grid', () => {
         const cards = render(null);
@@ -130,6 +138,54 @@ describe('GridListComponent — the star on each card (favoriteIds)', () => {
         expect(opened).toHaveBeenCalledTimes(1);
     });
 
+    // Idea 122 (Hugo, 22 Dec 2026): « un bouton marque-page sur l'affiche ».
+    it('draws the bookmark right after the star, filled on a title of his lists', () => {
+        // Never before the star, nor where the page has no lists.
+        expect(render(null, { listed: new Set(['12']) }).map(bookmark)).toEqual(
+            [null, null, null]
+        );
+        expect(render(new Set()).map(bookmark)).toEqual([null, null, null]);
+
+        const cards = render(new Set(['11']), { listed: new Set(['12']) });
+        const [dune, hope, nameless] = cards.map(bookmark);
+        expect(star(cards[0])?.nextElementSibling).toBe(dune);
+        expect(dune?.classList).not.toContain('is-on');
+        expect(dune?.getAttribute('aria-pressed')).toBe('false');
+        expect(dune?.getAttribute('aria-label')).toBe('TITLE_LISTS.ADD');
+        expect(drawnIcon(dune)).toEqual(iconDrawing('bookmark_border'));
+        expect(hope?.classList).toContain('is-on');
+        expect(hope?.getAttribute('aria-pressed')).toBe('true');
+        expect(hope?.getAttribute('aria-label')).toBe('TITLE_LISTS.LISTED');
+        expect(drawnIcon(hope)).toEqual(iconDrawing('bookmark'));
+        // The two marks are apart: a listed title need not be a favourite.
+        expect(star(cards[1])?.classList).not.toContain('is-on');
+        expect(nameless).toBeNull();
+    });
+
+    it('asks for the lists of the title without opening the card nor touching its star', () => {
+        const cards = render(new Set(), { listed: new Set() });
+        const opened = jest.fn();
+        const toggled = jest.fn();
+        const asked = jest.fn();
+        fixture.componentInstance.itemClicked.subscribe(opened);
+        fixture.componentInstance.favoriteToggled.subscribe(toggled);
+        fixture.componentInstance.listRequested.subscribe(asked);
+
+        const dune = bookmark(cards[0]) as HTMLElement;
+        dune.click();
+        dune.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        for (const key of ['Enter', ' ']) {
+            dune.dispatchEvent(
+                new KeyboardEvent('keydown', { key, bubbles: true })
+            );
+        }
+
+        expect(asked).toHaveBeenCalledTimes(1);
+        expect(asked).toHaveBeenCalledWith(films()[0]);
+        expect(opened).not.toHaveBeenCalled();
+        expect(toggled).not.toHaveBeenCalled();
+    });
+
     it('puts the star on the live tile itself, the catch-up badge kept', () => {
         const cards = render(new Set(['30']), {
             tiles: true,
@@ -159,7 +215,7 @@ describe('GridListComponent — the star on each card (favoriteIds)', () => {
     // a click target, never a focusable one, on all three faces of the grid.
     it.each([
         ['the live tiles', { tiles: true }],
-        ['the Films cards', {}],
+        ['the Films cards', { listed: new Set(['11']) }],
         ['the list rows', { rows: true }],
     ])(
         'nests no focusable control in the card, on %s (axe)',

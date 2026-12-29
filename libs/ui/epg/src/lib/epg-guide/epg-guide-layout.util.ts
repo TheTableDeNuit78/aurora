@@ -205,6 +205,35 @@ export function buildGuideRowBlocks(
         }));
 }
 
+/** A programme drawn, and its place among those of the row's day. */
+export interface GuideDrawnBlock {
+    readonly item: TimelineRenderBlock;
+    readonly index: number;
+}
+
+/**
+ * 5-GUIDE-ROUVERT-LIGNES-VIDES-F5 — the programmes worth drawing: those of the
+ * visible lane and of half a lane on each side, so that a scroll finds them
+ * there, and the one that holds the keyboard. A whole day is five times as
+ * many at 2 h 30, on every row, in the one image that opens the guide. All of
+ * them while the lane is not measured (`endPx` 0).
+ */
+export function guideBlocksNear(
+    blocks: readonly TimelineRenderBlock[],
+    startPx: number,
+    endPx: number,
+    focusedIndex: number | null
+): readonly GuideDrawnBlock[] {
+    const day = blocks.map((item, index) => ({ item, index }));
+    if (endPx <= 0) return day;
+    const reach = (endPx - startPx) / 2;
+    return day.filter(
+        ({ item: { leftPx, widthPx }, index }) =>
+            index === focusedIndex ||
+            (leftPx < endPx + reach && leftPx + widthPx > startPx - reach)
+    );
+}
+
 /**
  * The maquette's « 22:40 – 23:05 › » (`guide-tv.html:292`): the programmes
  * drawn across the visible lane's right edge, by key. None while the lane is

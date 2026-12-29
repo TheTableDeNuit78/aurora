@@ -22,6 +22,7 @@ import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 type TestDownloadsService = {
     downloads: WritableSignal<DownloadItem[]>;
+    firstList: DownloadsService['firstList'];
     isPaused: DownloadsService['isPaused'];
     downloadFolder: WritableSignal<string>;
     isAvailable: () => boolean;
@@ -144,8 +145,10 @@ describe('DownloadsService', () => {
 
         Object.assign(service, {
             downloads,
+            settledDownloads: downloads,
             downloadFolder,
             resumingIds: signal<readonly number[]>([]),
+            firstList: null,
             isAvailable: () => true,
             downloadListLoadState,
             isLoadingDownloads: downloadListLoadState.isLoading,
@@ -199,7 +202,8 @@ describe('DownloadsService', () => {
         expect(item.metadataSnapshot).toBe(metadataSnapshot);
     });
 
-    it('reports availability through the runtime capability', () => {
+    /** The service the app builds, where it cannot download. */
+    function withRealService(check: (service: DownloadsService) => void) {
         const injector = createEnvironmentInjector(
             [
                 DownloadsService,
@@ -212,15 +216,61 @@ describe('DownloadsService', () => {
         );
 
         try {
-            const service = runInInjectionContext(
-                injector,
-                () => new DownloadsService()
+            check(
+                runInInjectionContext(injector, () => new DownloadsService())
             );
-
-            expect(service.isAvailable()).toBe(false);
         } finally {
             injector.destroy();
         }
+    }
+
+    it('reports availability through the runtime capability', () => {
+        withRealService((service) => expect(service.isAvailable()).toBe(false));
+    });
+
+    // The main process tells of a running download twice a second: a page
+    // that shows no progress must not be worked out again each time.
+    it('leaves the settled list as it is while a download advances, and tells all the rest', () => {
+        const done: DownloadItem = {
+            ...createDownload(1),
+            filePath: 'C:/films/1.mp4',
+            keptImages: { 'https://example.com/1.jpg': 'file:///1.jpg' },
+        };
+        const running: DownloadItem = {
+            ...createDownload(2),
+            status: 'downloading',
+            bytesDownloaded: 0,
+        };
+        const told: DownloadItem[][] = [
+            [done, { ...running, status: 'paused' }],
+            [done, { ...running, status: 'completed', filePath: 'C:/2.mp4' }],
+            [{ ...done, fileAvailability: 'missing' }, running],
+            [{ ...done, keptImages: {} }, running],
+            [done, running, createDownload(3)],
+            [running],
+        ];
+        withRealService((service) => {
+            // Each list read from the main process brings new objects.
+            const read = (rows: DownloadItem[]) => {
+                service.downloads.set(JSON.parse(JSON.stringify(rows)));
+                return service.settledDownloads();
+            };
+            const settled = read([done, running]);
+            for (const bytesDownloaded of [1_000, 2_000, 9_000]) {
+                const advanced = {
+                    ...running,
+                    bytesDownloaded,
+                    totalBytes: 9_000,
+                    updatedAt: `2026-12-23 13:00:0${bytesDownloaded / 1_000}`,
+                };
+                expect(read([done, advanced])).toBe(settled);
+                expect(service.downloads()).toEqual([done, advanced]);
+            }
+            for (const rows of told) {
+                read([done, running]);
+                expect(read(rows)).toEqual(rows);
+            }
+        });
     });
 
     it('loads the global download list without a playlist filter and tracks request state', async () => {
@@ -237,6 +287,7 @@ describe('DownloadsService', () => {
         expect(service.isLoadingDownloads()).toBe(true);
         expect(service.hasAuthoritativeDownloadList()).toBe(false);
         expect(service.hasLoadedDownloads()).toBe(false);
+        expect(service.firstList).toBeNull();
         expect(electron.downloadsGetList).toHaveBeenCalledWith();
 
         pending.resolve([item]);
@@ -246,6 +297,11 @@ describe('DownloadsService', () => {
         expect(service.isLoadingDownloads()).toBe(false);
         expect(service.hasAuthoritativeDownloadList()).toBe(true);
         expect(service.hasLoadedDownloads()).toBe(true);
+
+        electron.downloadsGetList.mockResolvedValue([]);
+        await service.loadDownloads();
+        expect(service.downloads()).toEqual([]);
+        expect(service.firstList).toEqual([item]);
     });
 
     it('uses the main-process authorized download folder instead of renderer storage', async () => {

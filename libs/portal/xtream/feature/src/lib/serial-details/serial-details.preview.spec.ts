@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { PcFilmsService } from '@iptvnator/services';
+import { PcFilmsService } from '@iptvnator/services/pc-films';
 import { ContentHeroComponent } from '@iptvnator/ui/components';
 import { SerialDetailsComponent } from './serial-details.component';
 import {

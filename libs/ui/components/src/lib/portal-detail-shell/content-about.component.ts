@@ -3,11 +3,13 @@ import {
     Component,
     TemplateRef,
     computed,
+    inject,
     input,
     signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { PosterTwins } from '../content-hero/poster-twins.service';
 
 /**
  * Watch-state metadata block ("About the show / movie"). Rendered by
@@ -32,7 +34,7 @@ import { TranslateModule } from '@ngx-translate/core';
                         [src]="poster"
                         [alt]="title() ?? ''"
                         loading="lazy"
-                        (error)="failedPosterUrl.set(poster)"
+                        (error)="posterFailed(poster)"
                     />
                 }
                 <div class="about__info">
@@ -81,10 +83,21 @@ export class ContentAboutComponent {
     readonly creditsTemplate = input<TemplateRef<unknown> | null>(null);
     readonly metaTemplate = input<TemplateRef<unknown> | null>(null);
 
+    private readonly twins = inject(PosterTwins);
     // Keyed by URL so a different poster gets its own load attempt.
-    protected readonly failedPosterUrl = signal<string | undefined>(undefined);
+    private readonly failedPosters = signal<ReadonlySet<string>>(new Set());
+    /**
+     * Asked as the sheet's head asked it (5-AFFICHES-TAILLE-A-PROPOS-F8): the
+     * same picture, already there while the film starts.
+     */
     protected readonly visiblePosterUrl = computed(() => {
-        const url = this.posterUrl();
-        return url && url !== this.failedPosterUrl() ? url : undefined;
+        const failed = this.failedPosters();
+        return this.twins
+            .cardAddresses(this.posterUrl())
+            .find((url) => !failed.has(url));
     });
+
+    protected posterFailed(url: string): void {
+        this.failedPosters.update((failed) => new Set(failed).add(url));
+    }
 }

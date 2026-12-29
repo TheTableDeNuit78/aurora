@@ -1,3 +1,4 @@
+import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
 import {
     ElectronXtreamDataSourceHarness,
     setupElectronXtreamDataSource,
@@ -180,6 +181,113 @@ describe('ElectronXtreamDataSource (delegation)', () => {
                 true,
                 true
             );
+        });
+    });
+
+    // 5-FILMS-F3: the click on Films waited for these two reads (about
+    // 200 ms of 500); the home page makes them while it rests.
+    describe('the lists read ahead by the home page', () => {
+        const films = [{ id: 1, title: 'Synthetic film', xtream_id: 202 }];
+        const categories = [{ id: 1, name: 'Synthetic category' }];
+
+        beforeEach(() => {
+            harness.dbService.getXtreamCategories.mockResolvedValue(categories);
+            harness.dbService.getXtreamContent.mockResolvedValue(films);
+        });
+
+        /** What a visit asks, and how many times it read the database. */
+        const visit = async (type: 'movie' | 'series' | 'live') => {
+            const { getXtreamCategories, getXtreamContent } = harness.dbService;
+            getXtreamCategories.mockClear();
+            getXtreamContent.mockClear();
+            const shown = [
+                await harness.dataSource.getCachedCategories(
+                    playlistId,
+                    type === 'movie' ? 'vod' : type
+                ),
+                await harness.dataSource.getCachedContent(playlistId, type),
+            ];
+            const reads =
+                getXtreamCategories.mock.calls.length +
+                getXtreamContent.mock.calls.length;
+            return { shown, reads };
+        };
+
+        it.each(['movie', 'series', 'live'] as const)(
+            'opens %s without a read, once',
+            async (type) => {
+                await harness.dataSource.readAhead(playlistId, type);
+                expect(await visit(type)).toEqual({
+                    shown: [categories, films],
+                    reads: 0,
+                });
+                expect((await visit(type)).reads).toBe(2);
+            }
+        );
+
+        it('hands the visit its titles already worked out (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3)', async () => {
+            let reads = 0;
+            const row = {
+                get title() {
+                    reads++;
+                    return 'FR - Synthetic film (US)';
+                },
+            };
+            harness.dbService.getXtreamContent.mockResolvedValue([row]);
+            await harness.dataSource.readAhead(playlistId, 'movie');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            expect(reads).toBeGreaterThan(0);
+            reads = 0;
+            accountTitlesToldApart(
+                (await harness.dataSource.getCachedContent(
+                    playlistId,
+                    'movie'
+                )) as object[]
+            );
+            expect(reads).toBe(0);
+        });
+
+        it('opens on the answer asked at the tab, checked after (5-FILMS-1ER-CLIC-DESSIN-VIDE-F3)', async () => {
+            const { getCatalogRevision } = harness.dbService;
+            await harness.dataSource.readAhead(playlistId, 'movie');
+            await harness.dataSource.askAhead();
+            getCatalogRevision.mockClear();
+            expect((await visit('movie')).reads).toBe(0);
+            expect(getCatalogRevision).not.toHaveBeenCalled();
+            getCatalogRevision.mockResolvedValue(2);
+            expect(await harness.dataSource.aheadStillTrue()).toBe(false);
+        });
+
+        it('reads nothing the store already holds, until it leaves', async () => {
+            const { getXtreamContent } = harness.dbService;
+            await visit('movie');
+            getXtreamContent.mockClear();
+            await harness.dataSource.readAhead(playlistId, 'movie');
+            expect(getXtreamContent).not.toHaveBeenCalled();
+            harness.dataSource.clearSessionCache(playlistId);
+            await harness.dataSource.readAhead(playlistId, 'movie');
+            expect(getXtreamContent).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads again what changed since the home page', async () => {
+            await harness.dataSource.readAhead(playlistId, 'movie');
+            harness.dbService.getCatalogRevision.mockResolvedValue(2);
+            harness.dbService.getXtreamContent.mockResolvedValue([]);
+            expect(await visit('movie')).toEqual({
+                shown: [categories, []],
+                reads: 2,
+            });
+        });
+
+        it('neither reads nor shows a type the account left unticked', async () => {
+            await harness.dataSource.readAhead(playlistId, 'movie');
+            harness.dbService.getPlaylistById.mockResolvedValue({
+                id: playlistId,
+                xtreamContentTypes: ['live'],
+            });
+            expect(await visit('movie')).toEqual({ shown: [[], []], reads: 0 });
+            await harness.dataSource.readAhead(playlistId, 'series');
+            expect(harness.dbService.getXtreamContent).not.toHaveBeenCalled();
         });
     });
 });

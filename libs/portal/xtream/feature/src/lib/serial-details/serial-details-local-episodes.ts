@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
-import { DownloadsService, PcFilmsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services';
+import { PcFilmsService } from '@iptvnator/services/pc-films';
 import {
     comingFilePath,
     type LocalFilmCopy,

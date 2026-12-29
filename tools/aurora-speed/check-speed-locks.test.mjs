@@ -14,20 +14,29 @@ import {
     windows,
 } from './check-speed-locks.mjs';
 
+import { stillOpen } from './passes-enough.mjs';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(HERE, 'fixtures');
-const CEILINGS = path.join(HERE, 'ceilings-f1.json');
+/**
+ * The ceilings the frozen series below were posed with. Those of the exe came down on 23 Dec 2026 (Hugo: « Pas mettre des verrous
+ * trop hauts »), under what an exe of November took: a frozen series keeps the ceilings of its day, and « today's ceilings are the
+ * ones posed then, or lower » ties the two.
+ */
+const POSED = path.join(FIX, 'ceilings-posed');
+const CEILINGS = path.join(POSED, 'ceilings-f1.json');
 const series = (name) => readPasses(path.join(FIX, name));
 const live = JSON.parse(
-    (await import('node:fs')).readFileSync(CEILINGS, 'utf8')
+    fs.readFileSync(path.join(HERE, 'ceilings-f1.json'), 'utf8')
 );
+const posedF1 = JSON.parse(fs.readFileSync(CEILINGS, 'utf8'));
 /**
- * The live ceilings, plus the locks retired since (`retires`): Nouveautés (e) left with its page (R3b; Hugo, 29 Nov 2026 at 20:42
+ * The posed ceilings, plus the locks retired since (`retires`): Nouveautés (e) left with its page (R3b; Hugo, 29 Nov 2026 at 20:42
  * and 20:48, C215 a). The frozen series of 27 and 28 Nov measured it, and these tests keep judging them as they were.
  */
 const ceilings = {
-    ...live,
-    verrous: [...live.verrous, ...(live.retires ?? [])],
+    ...posedF1,
+    verrous: [...posedF1.verrous, ...posedF1.retires],
 };
 /** The same ceilings, with only the locks of one screen or more. */
 const only = (...screens) => ({
@@ -198,10 +207,7 @@ test('every lock of the 1 passes on the exe with B and A (Films’ 1st visit 421
 // before A (B alone) and the exe with it, alternated, without animations. Judged on series-first-ceilings-f1.json, the same
 // directory given twice, as run-speed-locks.sh does.
 const SERIES_FIRST = JSON.parse(
-    (await import('node:fs')).readFileSync(
-        path.join(HERE, 'series-first-ceilings-f1.json'),
-        'utf8'
-    )
+    fs.readFileSync(path.join(POSED, 'series-first-ceilings-f1.json'), 'utf8')
 );
 
 test('the lock of Series visited first falls on a quiet machine on the exe before A (588 > 500)', () => {
@@ -276,6 +282,57 @@ test('a pass that saw nothing makes its lock fall', () => {
     const r = judge(normal, series('1-a/after-reduced'), home);
     assert.equal(r.fell, true);
     assert.deepEqual(r.rows[0].faults, ['rien mesuré']);
+});
+
+test('a button drawn only with the animations is judged on them alone, and only when its lock says so', () => {
+    const pass = (pause, witness = 30) => ({
+        etapes: [
+            { ecran: 'temoin', tour: 2, contenu: witness },
+            { ecran: 'pause', tour: 2, ...pause },
+        ],
+    });
+    const three = (p) => [p, p, p];
+    const absent = three(pass({ absent: true, passe: 'absent' }));
+    const lock = {
+        nom: 'pause',
+        ecran: 'pause',
+        tour: 2,
+        mesure: 'contenu',
+        normalMax: 26,
+        seulAvecAnimations: true,
+    };
+    const faults = (normal, plus = {}, reduced = absent) =>
+        judge(normal, reduced, {
+            temoin: {
+                ecran: 'temoin',
+                tour: 2,
+                mesure: 'contenu',
+                reduitMax: 53,
+            },
+            verrous: [{ ...lock, ...plus }],
+        }).rows[0].faults;
+    assert.deepEqual(faults(three(pass({ contenu: 26 }))), []);
+    assert.deepEqual(faults(three(pass({ contenu: 27 }))), ['normal 27 > 26']);
+    // Gone with the animations too: the button is lost, not spared
+    assert.deepEqual(faults(absent), ['rien mesuré']);
+    // The word is what spares the other side, and it needs its ceiling
+    assert.deepEqual(
+        faults(three(pass({ contenu: 5 })), { seulAvecAnimations: undefined }),
+        ['rien mesuré']
+    );
+    assert.deepEqual(
+        faults(three(pass({ contenu: 5 })), { normalMax: undefined }),
+        ['aucun plafond à juger']
+    );
+    // Under load, no absolute ceiling is judged, this one neither
+    assert.deepEqual(
+        faults(
+            three(pass({ contenu: 90 })),
+            {},
+            three(pass({ absent: true }, 80))
+        ),
+        []
+    );
 });
 
 test('the launch has no step: its measures are read from each pass’s demarrage', () => {
@@ -556,7 +613,7 @@ test('the Nouveautés lock reads the finished image: 66 on a quiet machine, fall
 // The locks of the 4 (ceilings-f4.json), on the series measured on 27 Nov 2026, 06:00-06:12 (the 4, H26 4-11, hidden desktop, 12
 // passes in turns): the exe before 4-11 (the poster flew from its card for 380 ms while the sheet's own poster stayed hidden) and the
 // exe with it, 3 passes each, with and without animations.
-const CEILINGS_F4 = path.join(HERE, 'ceilings-f4.json');
+const CEILINGS_F4 = path.join(POSED, 'ceilings-f4.json');
 const allCeilingsF4 = JSON.parse(
     (await import('node:fs')).readFileSync(CEILINGS_F4, 'utf8')
 );
@@ -744,6 +801,43 @@ test('60 ms more on the hovered series first image (a longer wait, a slower shee
     assert.deepEqual(judged.rows[0].faults, ['sans animations 231 > 230']);
 });
 
+test('the C156 b lock of today reads the drawing alone: a later answer never moves it, a slower drawing makes it fall', () => {
+    const today = JSON.parse(
+        fs.readFileSync(path.join(HERE, 'ceilings-f4.json'), 'utf8')
+    ).verrous.find((v) => v.ecran === 'fiche-survol-serie');
+    // Its own ceiling goes down with the app: 80 ms here, only to see what it reads.
+    const lock = { ...today, normalMax: 80, reduitMax: 80 };
+    const ceilings80 = { ...ceilingsF4, verrous: [lock] };
+    const [n, r] = hover49('after');
+    const meds = (j) => [j.rows[0].normal.med, j.rows[0].reduced.med];
+    const seen = judge(n, r, ceilings80);
+    assert.deepEqual(meds(seen), [59, 54]);
+    const drawn = (passes, ms) => slower(passes, lock.ecran, 1, ms);
+    const answered = (passes, ms) =>
+        drawn(passes, ms).map((p) => ({
+            ...p,
+            etapes: p.etapes.map((e) =>
+                e.ecran === lock.ecran ? { ...e, adresse: e.adresse + ms } : e
+            ),
+        }));
+    const late = judge(answered(n, 100), answered(r, 100), ceilings80);
+    assert.deepEqual(meds(late), [59, 54]);
+    assert.equal(late.fell, false);
+    const slow = judge(drawn(n, 30), drawn(r, 30), ceilings80);
+    assert.deepEqual(slow.rows[0].faults, [
+        'sans animations 84 > 80',
+        'normal 89 > 80',
+    ]);
+    // No address read: nothing measured, and that is a fault.
+    const noAddress = n.map((p) => ({
+        ...p,
+        etapes: p.etapes.map((e) => ({ ...e, adresse: null })),
+    }));
+    assert.deepEqual(judge(noAddress, r, ceilings80).rows[0].faults, [
+        'rien mesuré',
+    ]);
+});
+
 test('every lock of the 4 passes on the exe of C156 b (16:00), witness quiet', () => {
     const r = judge(...hover49('after'), ceilingsF4);
     assert.equal(r.witness.loaded, false);
@@ -802,6 +896,74 @@ test('measure.cjs reads the window once after the launch: the page in CSS px, it
     };
     assert.deepEqual(new Function('window', `return (${fn[0]})();`)(fake), VUE);
     assert.match(src, /vue: await page\.evaluate\(vueDansLaPage\)/);
+});
+
+// 5-LANCEMENT-INTRO-PART-TARD-F1 (window 1, 24 Dec 2026): the probe may plug in before the intro is on the page, and read its end there
+// (270 and 324 ms in two series of 23 Dec, where the others say 3.4 to 3.7 s). Its end counts only once it was seen.
+test('measure.cjs reads when the intro moves, and its end only once it saw it; never seen, it says nothing and ends', async () => {
+    const src = fs.readFileSync(path.join(HERE, 'measure.cjs'), 'utf8');
+    const fn = src.match(/^function demarrageDansLaPage\(\) \{[\s\S]*?^\}/m);
+    assert.ok(fn, 'demarrageDansLaPage in measure.cjs');
+    /**
+     * A page of five posters already there, whose intro is up from `de` to `a` ms, its scene drawn frozen 200 ms after and moving from
+     * `part` ms; one frame every 100 ms from 200 ms.
+     */
+    const launch = async (de, a, part) => {
+        let now = 200;
+        const frames = [];
+        const intro = {
+            classList: {
+                contains: (c) =>
+                    now >= de + 200 &&
+                    (c === 'is-ready' || (c === 'is-warming' && now < part)),
+            },
+        };
+        const poster = {
+            isConnected: true,
+            complete: true,
+            naturalWidth: 300,
+            getBoundingClientRect: () => ({
+                width: 200,
+                height: 300,
+                top: 10,
+                bottom: 310,
+            }),
+        };
+        const read = new Function(
+            'document',
+            'performance',
+            'requestAnimationFrame',
+            'innerHeight',
+            'location',
+            `return (${fn[0]})();`
+        )(
+            {
+                querySelector: () => (now >= de && now < a ? intro : null),
+                querySelectorAll: () => Array(5).fill(poster),
+            },
+            { now: () => now },
+            (cb) => frames.push(cb),
+            681,
+            { href: 'file:///index.html#/home' }
+        );
+        while (frames.length && now < 60000) {
+            now += 100;
+            frames.splice(0).forEach((cb) => cb(now));
+        }
+        return { ...(await read), lue: now };
+    };
+    const seen = await launch(400, 3500, 900);
+    assert.equal(seen.introPartie, 900);
+    assert.equal(seen.introFinie, 3500);
+    assert.equal(seen.accueilContenu, 300);
+    // Already moving when the probe plugs in: its first look, and the same end.
+    const late = await launch(0, 3500, 100);
+    assert.equal(late.introPartie, 300);
+    assert.equal(late.introFinie, 3500);
+    const never = await launch(Infinity, Infinity, Infinity);
+    assert.equal(never.introPartie, null);
+    assert.equal(never.introFinie, null);
+    assert.ok(never.lue < 6000, `read at ${never.lue}`);
 });
 
 test('windows(): one window over every pass, its screen listed once', () => {
@@ -933,7 +1095,7 @@ test('the same directory given twice (Series first) counts its passes once', (t)
 
 // The locks of the 3 (ceilings-f3.json: Movies and Series shown again), on two series of 22 Dec 2026 (window 2, hidden desktop, 3 passes
 // each, with and without animations): the exe of 09:32, before 5-SERIES-F3, and the exe with it (23:18).
-const CEILINGS_F3 = path.join(HERE, 'ceilings-f3.json');
+const CEILINGS_F3 = path.join(POSED, 'ceilings-f3.json');
 const ceilingsF3 = JSON.parse(fs.readFileSync(CEILINGS_F3, 'utf8'));
 const series5 = (side) => [
     series(`5-series/${side}-normal`),
@@ -992,8 +1154,14 @@ test('the command exits 1 before it and 0 with it, on the ceilings of the 3', ()
 // 5-SONDE-FICHE-TETE-OU-ENTIERE-F4 (the 4, 22 Dec 2026): on 28 Nov at 19:48 the film of the « fiche » tour was opened in the profile's
 // copy, which keeps its detail since. The probe then measured the whole sheet, drawn at once, against ceilings posed on the head alone,
 // and read a slowdown the app never had. The pass now says which sheet it saw, and a lock which one its ceiling was measured on.
-/** measure.cjs's step run in a page of fakes, one state per frame: `shell` (the sheet and its title), `chip` (still pending), `image`. */
-function stepInFakePage(ecran, cible, frames) {
+/** measure.cjs's step run in a page of fakes, one state per frame: `shell` (the sheet and its title), `chip` (still pending), `image`;
+ *  `top`, where the grid's cards and their posters stand (0 without it). */
+function stepInFakePage(
+    ecran,
+    cible,
+    frames,
+    { href = 'file:///index.html#/vod' } = {}
+) {
     const src = fs.readFileSync(path.join(HERE, 'measure.cjs'), 'utf8');
     const fn = src.match(/^function etapeDansLaPage\([\s\S]*?^\}/m);
     assert.ok(fn, 'etapeDansLaPage in measure.cjs');
@@ -1016,6 +1184,13 @@ function stepInFakePage(ecran, cible, frames) {
             right: 100,
         }),
     };
+    const card = {
+        ...seen,
+        getBoundingClientRect: () => {
+            const top = now().top ?? 0;
+            return { ...seen.getBoundingClientRect(), top, bottom: top + 100 };
+        },
+    };
     const shell = { querySelectorAll: () => [seen] };
     const page = {
         document: {
@@ -1031,9 +1206,11 @@ function stepInFakePage(ecran, cible, frames) {
             querySelectorAll: (s) =>
                 s === 'app-portal-detail-shell img' && !now().image
                     ? []
-                    : Array(5).fill(seen),
+                    : Array(5).fill(
+                          s.startsWith('app-grid-list') ? card : seen
+                      ),
         },
-        location: { href: 'file:///index.html#/vod', pathname: '/vod' },
+        location: { href, pathname: '/vod' },
         history: { pushState: () => undefined },
         innerWidth: 1264,
         innerHeight: 681,
@@ -1072,6 +1249,29 @@ test('measure.cjs says which sheet its « fiche » tour saw, on the very frame t
     const films = await stepInFakePage('films', '/vod$', [none]);
     assert.equal(typeof films.contenu, 'number');
     assert.equal('pending' in films, false);
+});
+
+// 5-SONDE-FILMS-AFFICHES-SOUS-LE-BORD-F5 (the 5, 23 Dec 2026): the showcase and the row of platforms push Films' cards under the edge of
+// the hidden desktop's window. The probe waited 15 s for a card inside it, then found none to open: a red the app never earned.
+test('measure.cjs counts a card drawn under the window’s edge, and opens it; one above the page never counts', async () => {
+    for (const [ecran, cible] of [
+        ['films', '/vod$'],
+        ['series', '/vod$'],
+    ]) {
+        const under = await stepInFakePage(ecran, cible, [{ top: 700 }], {
+            href: `file:///index.html#/${ecran === 'films' ? 'vod' : 'series'}`,
+        });
+        assert.equal(typeof under.contenu, 'number', ecran);
+        assert.equal(typeof under.complet, 'number', ecran);
+    }
+    const sheet = await stepInFakePage('fiche', 'carte', [
+        { top: 700 },
+        { top: 700, shell: true, image: true },
+    ]);
+    assert.equal(sheet.erreur, undefined);
+    assert.equal(typeof sheet.complet, 'number');
+    const above = await stepInFakePage('fiche', 'carte', [{ top: -200 }]);
+    assert.match(above.erreur, /rien à cliquer/);
 });
 
 /** The same passes, the « fiche » tour's 1st visit saying its card, and that it saw the head alone (true), the whole sheet (false), or not. */
@@ -1349,4 +1549,137 @@ test('every ceilings file: a lock says its sheet only on a « fiche » tour, by 
             [1, 'contenu', 'entiere', 25, 96],
         ]
     );
+});
+
+test("today's ceilings are the ones posed then, or lower: what fell on a frozen series still falls", () => {
+    const read = (dir, f) =>
+        JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    const limits = (v) => ({
+        coutMax: v.coutMax,
+        normalMax: v.normalMax,
+        reduitMax: v.reduitMax,
+        calme: v.calme && Math.min(v.calme.reduitMax, v.reduitMax ?? Infinity),
+    });
+    const files = fs.readdirSync(POSED);
+    assert.equal(files.length, 4);
+    for (const f of files) {
+        const now = read(HERE, f).verrous;
+        for (const then of read(POSED, f).verrous) {
+            const lock = now.find((v) => v.nom === then.nom);
+            assert.ok(lock, `${f}: no lock « ${then.nom} » any more`);
+            const today = limits(lock);
+            for (const [limit, max] of Object.entries(limits(then)))
+                if (max !== undefined)
+                    assert.ok(
+                        today[limit] <= max,
+                        `${f}, ${then.nom}: ${limit} ${today[limit]} > ${max}`
+                    );
+        }
+    }
+});
+
+// passes-enough.mjs (window 6, 25 Dec 2026): two passes there, can a third one still change what a lock says?
+const lap = (witness, ms) => ({
+    etapes: [
+        { ecran: 'temoin', tour: 1, contenu: witness },
+        { ecran: 'geste', tour: 1, contenu: ms },
+    ],
+});
+const lockedBy = (max, reduitMax = 30) => ({
+    temoin: { ecran: 'temoin', tour: 1, mesure: 'contenu', reduitMax },
+    verrous: [{ ecran: 'geste', tour: 1, mesure: 'contenu', ...max }],
+});
+
+test('a third pass counts only when it can still tip a lock, and the normal one only when the lock reads it', () => {
+    const open = (normal, reduced, max, witness = [20, 22]) =>
+        stillOpen(
+            normal.map((ms) => lap(20, ms)),
+            reduced.map((ms, i) => lap(witness[i] ?? 21, ms)),
+            lockedBy(max)
+        );
+    const settled = { normal: false, reduced: false };
+    const reducedOnly = { normal: false, reduced: true };
+    const both = { normal: true, reduced: true };
+    const max = { coutMax: 20, reduitMax: 100 };
+    assert.deepEqual(open([90, 95], [85, 88], max), settled, 'it holds');
+    assert.deepEqual(open([118, 120], [105, 110], max), settled, 'it falls');
+    assert.deepEqual(open([90, null], [85, 88], max), settled, 'not measured');
+    assert.deepEqual(open([100, 104], [95, 103], max), reducedOnly);
+    assert.deepEqual(open([100, 112], [90, 95], max), both, 'the cost');
+    assert.deepEqual(open([100, 112, 103], [90, 95], max), settled);
+    assert.deepEqual(open([98, 104], [90, 95], { normalMax: 100 }), both);
+    assert.deepEqual(
+        open([90, 95], [85, 88], max, [28, 33]),
+        reducedOnly,
+        'the witness says whether anything absolute is judged'
+    );
+    const calme = { temoinMax: 21, reduitMax: 86 };
+    assert.deepEqual(open([90, 95], [87, 88], { ...max, calme }), reducedOnly);
+    // 95 falls on its cost, 101 and 106 on the ceiling: at 99, it holds.
+    assert.deepEqual(
+        open([108, 108], [95, 106], { coutMax: 10, reduitMax: 100 }),
+        both
+    );
+    const button = { normalMax: 100, seulAvecAnimations: true };
+    assert.deepEqual(open([90, 95], [null, null], button), settled);
+    assert.deepEqual(open([90, 105], [null, null], button), both);
+});
+
+test('a third pass left out never changes what the judge says, whatever it would have read (4000 series drawn)', () => {
+    let seed = 20261225;
+    const draw = () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const between = (a, b) => a + Math.floor(draw() * (b - a + 1));
+    const maybe = (make) => (draw() < 0.6 ? make() : undefined);
+    const time = (a, b) => between(a, b) + (draw() < 0.3 ? 0.4 : 0);
+    const drawn = () => lap(time(15, 36), time(85, 120));
+    const left = { normal: 0, reduced: 0 };
+    const total = 4000;
+    for (let i = 0; i < total; i++) {
+        const ceilings = lockedBy(
+            {
+                coutMax: maybe(() => between(0, 20)),
+                reduitMax: maybe(() => between(85, 120)),
+                normalMax: maybe(() => between(85, 120)),
+                calme: maybe(() => ({
+                    temoinMax: between(15, 30),
+                    reduitMax: between(85, 120),
+                })),
+            },
+            between(20, 36)
+        );
+        const normal = [drawn(), drawn()];
+        const reduced = [drawn(), drawn()];
+        const all = {
+            normal: [...normal, lap(time(0, 60), time(0, 200))],
+            reduced: [...reduced, lap(time(0, 60), time(0, 200))],
+        };
+        // The order of the bench: the normal pass, then the one without animations, asked again with what is known then.
+        const n = stillOpen(normal, reduced, ceilings).normal
+            ? all.normal
+            : normal;
+        const r = stillOpen(n, reduced, ceilings).reduced
+            ? all.reduced
+            : reduced;
+        if (n === normal) left.normal++;
+        if (r === reduced) left.reduced++;
+        const says = (a, b) => {
+            const { fell, witness } = judge(a, b, ceilings);
+            return { fell, loaded: witness.loaded };
+        };
+        assert.deepEqual(
+            says(n, r),
+            says(all.normal, all.reduced),
+            JSON.stringify({ ceilings, all })
+        );
+    }
+    for (const side of ['normal', 'reduced'])
+        assert.ok(
+            left[side] > total / 10 && left[side] < total * 0.9,
+            `${side}: ${left[side]} left out of ${total}, the draw proves nothing`
+        );
 });

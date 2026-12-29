@@ -31,7 +31,10 @@ import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import type { PlayerMediaTitle, PlayerUpNextItem } from '../player-controls';
-import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import type {
+    HearPlayerTime,
+    PlayerTimeUpdate,
+} from '../playback-history/player-time-update';
 import {
     FULLSCREEN_CHANNEL_PANEL,
     type FullscreenChannelPanelContext,
@@ -61,6 +64,7 @@ import {
 } from './portal-inline-player-aspect';
 import { inlinePlayerHeading } from './inline-player-heading';
 import { inlinePauseDetails } from './inline-player-pause';
+import { tellPcFilm } from './inline-player-pc-film';
 import { UpNextRailComponent } from './up-next-rail.component';
 import type { UpNextRailItem } from './up-next-rail.util';
 import { IdleControlsVisibility } from './idle-controls-visibility';
@@ -71,6 +75,7 @@ import { InlinePlayerFullscreen } from './inline-player-fullscreen';
 import { InlinePlayerMiniComponent } from './inline-player-mini.component';
 import { InlinePlayerMiniDesktopComponent } from './inline-player-mini-desktop.component';
 import { InlinePlayerMiniLink } from './inline-player-mini-link';
+import { QuietMoveDirective } from '../player-controls/quiet-move.directive';
 
 @Component({
     selector: 'app-portal-inline-player',
@@ -89,6 +94,7 @@ import { InlinePlayerMiniLink } from './inline-player-mini-link';
         InlinePlayerMiniComponent,
         InlinePlayerMiniDesktopComponent,
         NgTemplateOutlet,
+        QuietMoveDirective,
         FullscreenEpisodePanelComponent,
         MatButtonModule,
         MatIconModule,
@@ -355,7 +361,7 @@ export class PortalInlinePlayerComponent {
     /** The now-playing bar's Close button: back to browse, no navigation.
      * Leaving the page is the detail shell's sticky Back, not this bar's. */
     readonly closed = output<void>();
-    readonly timeUpdate = output<PlayerTimeUpdate>();
+    readonly hearTime = input<HearPlayerTime | null>(null);
     readonly streamUrlCopied = output<void>();
     /** A TV is reachable: « Sur la télé » in the bar (C228 d). */
     readonly castAvailable = input(false);
@@ -418,13 +424,12 @@ export class PortalInlinePlayerComponent {
         });
         effect((onCleanup) => {
             const element = this.stageViewport()?.nativeElement;
-            if (element) {
-                onCleanup(
-                    observeVideoAspect(element, (aspect) =>
-                        this.videoAspect.set(aspect)
-                    )
-                );
-            }
+            if (!element) return;
+            onCleanup(
+                observeVideoAspect(element, (aspect) =>
+                    this.videoAspect.set(aspect)
+                )
+            );
         });
         effect((onCleanup) => {
             const element = this.stageViewport()?.nativeElement;
@@ -452,6 +457,8 @@ export class PortalInlinePlayerComponent {
                 this.miniLink.holdBack(locked ? () => this.lock.touch() : null)
             );
         });
+        // Idea 174: on the PC, what plays is its phone's to go on with.
+        tellPcFilm(this.playback, this.heading);
         inject(DestroyRef).onDestroy(() => {
             this.headerControls.dispose();
             this.phone.dispose();
@@ -470,14 +477,15 @@ export class PortalInlinePlayerComponent {
         }
     }
 
-    onViewportActivity(): void {
+    /** A function of its own: `appQuietMove` is handed it. */
+    readonly onViewportActivity = (): void =>
         this.headerControls.notifyActivity();
-    }
 
-    onTimeUpdate(event: PlayerTimeUpdate): void {
-        this.timeUpdate.emit(event);
+    /** A function of its own: the view's `hearTime` is handed it. */
+    readonly onTimeUpdate = (event: PlayerTimeUpdate): void => {
+        this.hearTime()?.(event);
         this.miniLink.noteTime(event);
-    }
+    };
 
     onCopied(): void {
         this.streamUrlCopied.emit();

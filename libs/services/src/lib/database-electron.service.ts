@@ -486,6 +486,9 @@ export class DatabaseService {
         return await window.electron.dbGetAllCategories(playlistId, type);
     }
 
+    /** Raised once categories were hidden or shown: what was read before is old. */
+    visibilityWrites = 0;
+
     /**
      * Update category visibility (show/hide categories)
      */
@@ -507,6 +510,8 @@ export class DatabaseService {
         } catch (error) {
             console.error('Error updating category visibility:', error);
             return false;
+        } finally {
+            this.visibilityWrites += 1;
         }
     }
 
@@ -537,6 +542,11 @@ export class DatabaseService {
             console.error('Error counting content:', error);
             return null;
         }
+    }
+
+    /** The saved catalogs' revision; null: nothing sure, read them again. */
+    async getCatalogRevision(): Promise<number | null> {
+        return (await window.electron?.dbGetCatalogRevision?.()) ?? null;
     }
 
     /**
@@ -1082,6 +1092,35 @@ export class DatabaseService {
             console.error('Error getting content by xtream ID:', error);
             return null;
         }
+    }
+
+    /**
+     * Several titles of one kind in one request, in the order asked: null for
+     * one that is gone. The request refused, each title is read on its own, so
+     * that one unreadable title never takes the others away. Never rejects.
+     */
+    async getContentByXtreamIds(
+        xtreamIds: readonly number[],
+        playlistId: string,
+        contentType: 'live' | 'movie' | 'series'
+    ): Promise<(XtreamContent | null)[]> {
+        if (xtreamIds.length === 0) return [];
+        if (typeof window.electron?.dbGetContentByXtreamIds === 'function') {
+            try {
+                return await window.electron.dbGetContentByXtreamIds(
+                    [...xtreamIds],
+                    playlistId,
+                    contentType
+                );
+            } catch (error) {
+                console.error('Error getting content by xtream IDs:', error);
+            }
+        }
+        return Promise.all(
+            xtreamIds.map((xtreamId) =>
+                this.getContentByXtreamId(xtreamId, playlistId, contentType)
+            )
+        );
     }
 }
 

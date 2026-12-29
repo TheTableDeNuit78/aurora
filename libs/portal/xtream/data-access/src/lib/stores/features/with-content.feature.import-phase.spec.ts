@@ -219,7 +219,7 @@ describe('withContent loading-cached phase', () => {
 
     // Idea 111: only an account's first import covers the app, in the order
     // its loading screen lists; any other leaves the pages free and starts
-    // with the open one (Films, in this store).
+    // with the open one, told by the route (Films, here).
     it.each<{
         account: string;
         finished: ContentType[];
@@ -262,6 +262,7 @@ describe('withContent loading-cached phase', () => {
             const gate = createDeferred<unknown[]>();
             dataSource.getContent.mockImplementation(() => gate.promise);
 
+            store.setOpenScope('vod');
             const initialization = store.initializeContent();
             await waitForCondition(
                 () => dataSource.getContent.mock.calls.length === 1
@@ -272,6 +273,14 @@ describe('withContent loading-cached phase', () => {
             gate.resolve([]);
             await initialization;
             expect(store.isFirstImport()).toBe(false);
+            // Each list of a first import names the one after it, downloaded
+            // while it is written; any other may follow the page opened.
+            const asked = dataSource.getContent.mock.calls;
+            expect(asked.map((call) => call[5].nextType)).toEqual(
+                isFirst
+                    ? ['movie', 'series', undefined]
+                    : asked.map(() => undefined)
+            );
         }
     );
 

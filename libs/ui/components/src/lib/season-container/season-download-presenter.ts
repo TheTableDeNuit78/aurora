@@ -31,6 +31,7 @@ import {
     type EpisodeDownloadPresentation,
 } from './episode-download-presentation';
 import { SeasonDiskActions } from './season-disk-actions';
+import { SeasonPcDownloads } from './season-pc-downloads';
 import { SeriesDownload, type SeriesDownloadSources } from './series-download';
 
 export { EPISODE_DOWNLOAD_ACTIONS };
@@ -136,6 +137,13 @@ export class SeasonDownloadPresenter {
                     (row) => [row.episode, row] as const
                 )
             )
+    );
+
+    /** Idea 143: on the phone, these episodes on its PC. */
+    readonly pc = new SeasonPcDownloads((episode) =>
+        this.sources()?.downloadsEnabled()
+            ? (this.rowByEpisode().get(episode)?.candidate ?? null)
+            : null
     );
 
     private buildRow(

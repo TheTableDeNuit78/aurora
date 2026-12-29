@@ -746,7 +746,7 @@
                     [type]="contentType() ?? ''"
                     [class.category-content-grid--showcase]="headerInGrid"
                     [auroraCards]="headerInGrid"
-                    [nearRows]="headerInGrid && nearRows"
+                    [nearRows]="headerInGrid"
                     [listRows]="
                         headerInGrid && showcase.catalogView.view() === 'list'
                     "
@@ -756,6 +756,12 @@
                             : null
                     "
                     (favoriteToggled)="showcase.favorites?.toggle($event)"
+                    [listedIds]="
+                        headerInGrid
+                            ? (showcase.titleLists?.ids() ?? null)
+                            : null
+                    "
+                    (listRequested)="showcase.titleLists?.mark($event)"
                     (cardMenuRequested)="cardMenu.open($event)"
                     [seenHintKey]="
                         cardActions?.supported() && !phone()
@@ -805,6 +811,7 @@
                     #cardMenu
                     [hiddenTitles]="catalog.hiddenTitles"
                     [favorites]="headerInGrid ? showcase.favorites : null"
+                    [titleLists]="headerInGrid ? showcase.titleLists : null"
                     [actions]="cardActions"
                     (opened)="onItemClick($event)"
                     (downloadRequested)="onCardDownload($event)"

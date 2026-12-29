@@ -1,4 +1,6 @@
+import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
+import { keepScrollThroughDetour } from './detour-scroll';
 
 const HIDDEN_PANE = '[inert], .sidebar-collapsed, .context-panel--collapsed';
 
@@ -67,7 +69,10 @@ export function focusLiveChannels(event: KeyboardEvent): void {
     target.focus({ preventScroll: true });
 }
 
-/** Native scroll ownership survives CDK row recycling; row actions remain buttons. */
+/**
+ * Native scroll ownership survives CDK row recycling, and its page's detour
+ * (`detour-scroll.ts`); row actions remain buttons.
+ */
 @Directive({
     selector: '[appChannelScrollFocus]',
     host: {
@@ -87,6 +92,18 @@ export class ChannelScrollFocusDirective {
         index: number;
         main: HTMLElement | null;
     } | null = null;
+    /** Null for the lists that draw every row (Favorites, Stalker). */
+    private readonly rows = inject(CdkVirtualScrollViewport, {
+        optional: true,
+        self: true,
+    });
+    /**
+     * Told no scroll, the CDK left its rows drawn far below the top: an empty
+     * list. Its height is read again too: a window resized meanwhile had none.
+     */
+    readonly detour = keepScrollThroughDetour(this.host.nativeElement, () =>
+        this.rows?.checkViewportSize()
+    );
 
     constructor() {
         const observer = new MutationObserver((changes) =>

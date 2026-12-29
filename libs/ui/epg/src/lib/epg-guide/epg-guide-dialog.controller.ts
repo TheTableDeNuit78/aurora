@@ -114,18 +114,23 @@ export class EpgGuideDialogController {
             ?.watch(channel, item.block.program, this.host.rows());
     }
 
+    /** The row of the hit's channel; -1 when the guide does not show it. */
+    rowOf(hit?: EpgGuideSearchHit | null): number {
+        return !hit || hit.channelId === null
+            ? -1
+            : this.host
+                  .rows()
+                  .findIndex((row) => searchHitMatchesRow(hit, row));
+    }
+
     /**
      * Open a search hit. When the host resolved the hit's row, focus and reveal
      * it and label the dialog with that channel; an unresolved hit still opens,
      * just without a channel.
      */
     openSearchResult(hit: EpgGuideSearchHit): void {
-        const rows = this.host.rows();
-        const rowIndex =
-            hit.channelId === null
-                ? -1
-                : rows.findIndex((row) => searchHitMatchesRow(hit, row));
-        const channel = rowIndex < 0 ? null : rows[rowIndex];
+        const rowIndex = this.rowOf(hit);
+        const channel = rowIndex < 0 ? null : this.host.rows()[rowIndex];
         if (channel) {
             this.host.focusRow(rowIndex);
         }

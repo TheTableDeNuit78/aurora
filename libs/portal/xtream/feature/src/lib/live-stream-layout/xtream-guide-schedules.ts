@@ -1,6 +1,6 @@
 import { inject, Injector, type Signal } from '@angular/core';
 import {
-    XtreamApiService,
+    type LiveLineRow,
     XtreamFullEpgService,
     type XtreamCredentials,
 } from '@iptvnator/portal/xtream/data-access';
@@ -13,23 +13,27 @@ import {
 import type { EpgGuideSearchHit, EpgGuideWindow } from '@iptvnator/ui/epg';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
 import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
-import { XtreamGuideScheduleCache } from './xtream-guide-schedule-cache';
+import {
+    XtreamGuideScheduleMemory,
+    type XtreamGuideOrigin,
+    type XtreamGuideSchedule,
+} from './xtream-guide-schedule-memory';
 
-export type XtreamGuideSchedule = { items: EpgItem[]; programs: EpgProgram[] };
 type ScheduleRevision = {
     playlist?: (XtreamCredentials & { id?: string }) | null;
+    /** The same: what was read still serves. */
+    origin: XtreamGuideOrigin;
 };
 const EMPTY: XtreamGuideSchedule = { items: [], programs: [] };
 
 /** `rows`, the channels this PC answers for ahead of those the provider is asked for. */
 function thisPcFirst<T>(
     rows: readonly T[],
-    itemOf: (row: T) => XtreamLiveChannelItem | undefined,
+    guideIdOf: (row: T) => string | null | undefined,
     here: ReadonlySet<string> | null
 ): readonly T[] {
     if (!here?.size) return rows;
-    const isHere = (row: T) =>
-        here.has(itemOf(row)?.epg_channel_id?.trim() ?? '');
+    const isHere = (row: T) => here.has(guideIdOf(row)?.trim() ?? '');
     return [...rows.filter(isHere), ...rows.filter((row) => !isHere(row))];
 }
 
@@ -113,28 +117,22 @@ export function injectXtreamGuideSchedules(
         key: string,
         revision: unknown,
         schedule: XtreamGuideSchedule
-    ) => void
+    ) => void,
+    /** The version whose guide a row without one shows (idea 44). */
+    lenderOf: (item: XtreamLiveChannelItem) => LiveLineRow | null
 ) {
     const injector = inject(Injector);
-    let api: XtreamApiService | undefined;
-    let cachedRevision: ScheduleRevision | undefined;
-    // A channel left empty weighs nothing: it stays known beyond the schedules
-    // kept, and is asked again when the guide opens next.
-    const cache = new XtreamGuideScheduleCache<XtreamGuideSchedule>(
-        (sessionId) => void api?.cancelSession(sessionId),
-        ({ programs }) => programs.length > 0
-    );
+    const guideIdOf = (item: XtreamLiveChannelItem | undefined) =>
+        item && (lenderOf(item) ?? item).epg_channel_id;
+    const memory = inject(XtreamGuideScheduleMemory);
+    const { cache } = memory;
 
     function reader(signal?: AbortSignal) {
         const current = revision();
         const owner = session()?.signal;
         if (!owner) throw new DOMException('EPG guide closed', 'AbortError');
         const fullEpg = injector.get(XtreamFullEpgService);
-        api ??= injector.get(XtreamApiService);
-        if (cachedRevision !== current) {
-            cachedRevision = current;
-            cache.clear();
-        }
+        memory.readFrom(current.origin);
         const checkCurrent = () => {
             signal?.throwIfAborted();
             owner.throwIfAborted();
@@ -151,11 +149,14 @@ export function injectXtreamGuideSchedules(
                 key,
                 checkCurrent,
                 async (options) => {
+                    const lender = lenderOf(item);
                     const items = await fullEpg.load(
                         playlist,
                         item.xtream_id,
-                        item.epg_channel_id ?? null,
-                        options
+                        (lender ?? item).epg_channel_id ?? null,
+                        lender
+                            ? { ...options, guideStreamId: lender.xtream_id }
+                            : options
                     );
                     return { items, programs: items.map(toSharedEpgProgram) };
                 },
@@ -176,7 +177,7 @@ export function injectXtreamGuideSchedules(
         ) => {
             const here = await asked;
             checkCurrent();
-            return thisPcFirst(rows, itemOf, here);
+            return thisPcFirst(rows, (row) => guideIdOf(itemOf(row)), here);
         };
         return {
             /** `null`: the rows are read as they come, the provider first. */
@@ -185,7 +186,7 @@ export function injectXtreamGuideSchedules(
                 itemOf: (row: T) => XtreamLiveChannelItem | undefined
             ): Promise<readonly T[]> | null {
                 const asked = fullEpg.answeredHere(
-                    rows.map((row) => itemOf(row)?.epg_channel_id)
+                    rows.map((row) => guideIdOf(itemOf(row)))
                 );
                 return asked && inReadingOrder(rows, itemOf, asked);
             },
@@ -245,8 +246,31 @@ export function injectXtreamGuideSchedules(
             }
             return covered;
         },
-        clear: () => cache.clear(),
+        /**
+         * What was already read of a row, there at once; `rowExpiresAt` says
+         * whether it is asked again. An old answer with nothing at these hours
+         * is not shown, unless the channel had no programme at all.
+         */
+        knownWindow(
+            id: string,
+            window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+        ): EpgProgram[] | undefined {
+            const item = scopedRows().get(id);
+            if (!item || !session() || !memory.isFrom(revision().origin))
+                return undefined;
+            const last = cache.last(scheduleKey(item))?.programs;
+            const shown = last?.filter((program) =>
+                programmeOverlapsGuideWindow(program, window)
+            );
+            return shown?.length ||
+                !last?.length ||
+                expiresAt(item) > Date.now()
+                ? shown
+                : undefined;
+        },
+        open: () => memory.open(),
         stop: () => cache.stop(),
+        leave: () => memory.leave(),
         expiresAt,
         rowExpiresAt: (id: string) => expiresAt(scopedRows().get(id)),
         async forPlayback(
@@ -257,7 +281,8 @@ export function injectXtreamGuideSchedules(
             const owner = session();
             if (!owner) return null;
             const cached =
-                cachedRevision === revision() && cache.peek(scheduleKey(item));
+                memory.isFrom(revision().origin) &&
+                cache.peek(scheduleKey(item));
             if (cached) return cached.items;
             try {
                 return (await reader(signal).readSchedule(item)).items;

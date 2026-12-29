@@ -2,7 +2,7 @@ import {
     Component,
     DestroyRef,
     ElementRef,
-    effect,
+    afterRenderEffect,
     inject,
     input,
     signal,
@@ -112,18 +112,24 @@ export class ExpandableTextComponent {
     private resizeObserver?: ResizeObserver;
 
     constructor() {
-        effect(() => {
-            this.text();
-            const el = this.textEl()?.nativeElement;
-            if (!el) return;
+        // After the render, never a plain `effect`: that one runs before the
+        // template draws the new text, so it measured the one before (none,
+        // the first time) and the toggle came one image late, pushing what
+        // follows (5-FICHES-LIRE-LA-SUITE-1RE-IMAGE-F4).
+        afterRenderEffect({
+            read: () => {
+                this.text();
+                const el = this.textEl()?.nativeElement;
+                if (!el) return;
 
-            // untracked: measureOverflow reads isExpanded(); tracking it
-            // would re-run this effect (and rebuild the ResizeObserver) on
-            // every toggle click.
-            untracked(() => {
-                this.measureOverflow(el);
-                this.observeOverflow(el);
-            });
+                // untracked: measureOverflow reads isExpanded(); tracking it
+                // would re-run this effect (and rebuild the ResizeObserver)
+                // on every toggle click.
+                untracked(() => {
+                    this.measureOverflow(el);
+                    this.observeOverflow(el);
+                });
+            },
         });
 
         this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());

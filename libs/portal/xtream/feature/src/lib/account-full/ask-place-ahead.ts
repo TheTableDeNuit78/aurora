@@ -11,11 +11,13 @@ import {
     type AccountFullPlaylist,
 } from './account-full-check.service';
 
-/** What a click on the fiche would start, and on which account. */
-export interface FichePlace {
+/** What a click on the page would start, and on which account. */
+export interface PagePlace {
     readonly playlist: () => AccountFullPlaylist | null | undefined;
-    /** The fiche can start something from the provider (never a file on this PC). */
+    /** The page can start something from the provider (never a file on this PC). */
     readonly startable: Signal<boolean>;
+    /** Direct: its channels start, where a fiche has its buttons. */
+    readonly channels?: boolean;
 }
 
 /**
@@ -23,26 +25,37 @@ export interface FichePlace {
  * click (`AccountFullCheckService.askAhead`) — once when what it can start is
  * there, then again, when that answer is too old, as the pointer or the
  * keyboard reaches one of its buttons. Never on a timer: a fiche left open
- * asks its provider nothing. Call it in the fiche component's constructor.
+ * asks its provider nothing. Call it in the page component's constructor.
+ *
+ * Direct does the same with its tiles, and with its column's rows once the
+ * provider cut the channel (5-DIRECT-1RE-CHAINE-PLACE-AVANT-F4): its first
+ * channel waited for that answer after the click, 2 s at most.
  */
-export function askPlaceAhead(fiche: FichePlace): void {
+export function askPlaceAhead(place: PagePlace): void {
     const check = inject(AccountFullCheckService);
     const page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const starts = place.channels
+        ? '[data-catalog-focus-key], app-channel-list-item'
+        : 'button';
+    const ask = (playlist: ReturnType<PagePlace['playlist']>) => {
+        if (place.channels) check.askChannelAhead(playlist);
+        else check.askAhead(playlist);
+    };
 
     effect(() => {
-        const playlist = fiche.playlist();
-        if (playlist && fiche.startable()) {
-            untracked(() => check.askAhead(playlist));
+        const playlist = place.playlist();
+        if (playlist && place.startable()) {
+            untracked(() => ask(playlist));
         }
     });
 
     const reached = (event: Event) => {
         if (
             event.target instanceof Element &&
-            event.target.closest('button') &&
-            untracked(fiche.startable)
+            event.target.closest(starts) &&
+            untracked(place.startable)
         ) {
-            check.askAhead(untracked(fiche.playlist));
+            ask(untracked(place.playlist));
         }
     };
     page.addEventListener('pointerover', reached, { passive: true });

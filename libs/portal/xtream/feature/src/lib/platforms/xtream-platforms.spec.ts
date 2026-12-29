@@ -1,11 +1,16 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { LISTED_PLATFORMS } from './known-platforms';
 import {
     type PlatformTitle,
     type PlatformTitles,
     PlatformTitlesService,
 } from './platform-titles.service';
-import { createXtreamPlatforms, rankPlatformTitles } from './xtream-platforms';
+import {
+    CATALOG_PLATFORMS_STORAGE_PREFIX,
+    createXtreamPlatforms,
+    rankPlatformTitles,
+} from './xtream-platforms';
 
 const film = (xtream_id: number, title: string, category_id = '1') => ({
     xtream_id,
@@ -105,6 +110,8 @@ describe('createXtreamPlatforms', () => {
         refuse(): void;
     }[];
     let enabled: boolean;
+    /** The platforms TMDB lists in France, when it answers. */
+    let listed: () => Promise<(typeof NETFLIX)[]>;
     let platforms: ReturnType<typeof createXtreamPlatforms>;
 
     /** Lets the promises land, then the effects they wake. */
@@ -125,6 +132,8 @@ describe('createXtreamPlatforms', () => {
     beforeEach(async () => {
         asks = [];
         enabled = true;
+        listed = async () => [NETFLIX, DISNEY];
+        localStorage.clear();
         type.set('vod');
         filter.set(null);
         visibleCount.set(2);
@@ -136,7 +145,7 @@ describe('createXtreamPlatforms', () => {
                     provide: PlatformTitlesService,
                     useValue: {
                         available: () => enabled,
-                        platforms: async () => [NETFLIX, DISNEY],
+                        platforms: () => listed(),
                         titles: (
                             _kind: string,
                             platform: typeof NETFLIX,
@@ -170,6 +179,65 @@ describe('createXtreamPlatforms', () => {
         type.set('vod');
         await settle();
         expect(platforms.options()).toEqual([NETFLIX, DISNEY]);
+    });
+
+    // The row came after the cards and pushed them down (23 Dec 2026).
+    it('shows the last visit’s platforms at once, then TMDB’s', async () => {
+        await create();
+        let answer: (platforms: (typeof NETFLIX)[]) => void = () => undefined;
+        listed = () => new Promise((give) => (answer = give));
+        await create();
+        expect(platforms.options()).toEqual([NETFLIX, DISNEY]);
+        platforms.choose('disney');
+        expect(platforms.chosen()).toEqual(DISNEY);
+        platforms.choose(null);
+
+        answer([NETFLIX]);
+        await settle();
+        expect(platforms.options()).toEqual([NETFLIX]);
+
+        listed = () => Promise.reject(new Error('offline'));
+        await create();
+        expect(platforms.options()).toEqual([NETFLIX]);
+
+        // A list kept empty was TMDB's answer: nothing stands for it.
+        localStorage.setItem(CATALOG_PLATFORMS_STORAGE_PREFIX + 'movie', '[]');
+        await create();
+        expect(platforms.options()).toEqual([]);
+    });
+
+    // No row kept yet: it came after the cards all the same (24 Dec 2026).
+    it('shows the usual platforms on a first visit, then TMDB’s', async () => {
+        let answer: (platforms: (typeof NETFLIX)[]) => void = () => undefined;
+        listed = () => new Promise((give) => (answer = give));
+        await create();
+        expect(platforms.options()).toBe(LISTED_PLATFORMS);
+        expect(platforms.options().map(({ label }) => label)).toEqual([
+            'Netflix',
+            'Prime Video',
+            'Disney+',
+            'HBO Max',
+            'Canal+',
+            'Apple TV+',
+            'Paramount+',
+            'Crunchyroll',
+            'ADN',
+            'Arte',
+        ]);
+        platforms.choose('arte');
+        expect(asks.map(({ key }) => key)).toEqual(['arte']);
+        answer([NETFLIX, DISNEY]);
+        await settle();
+        expect(platforms.options()).toEqual([NETFLIX, DISNEY]);
+
+        // Series have their own first visit, and a damaged list is one again.
+        type.set('series');
+        TestBed.tick();
+        expect(platforms.options()).toBe(LISTED_PLATFORMS);
+        localStorage.setItem(CATALOG_PLATFORMS_STORAGE_PREFIX + 'movie', '{');
+        type.set('vod');
+        await create();
+        expect(platforms.options()).toBe(LISTED_PLATFORMS);
     });
 
     it('shows the platform’s titles, and asks for more only while the list is short', async () => {

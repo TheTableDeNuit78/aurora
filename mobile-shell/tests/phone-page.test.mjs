@@ -482,6 +482,45 @@ test('hot or short of battery: kept for the page’s code, and said to its sheet
     ]);
 });
 
+test('the phone’s network: kept for the page’s code before it hears of it', () => {
+    const page = open('');
+    const heard = [];
+    page.window.addEventListener('aurora:app', ({ detail }) =>
+        heard.push([detail.order, page.window.AuroraPhone.network])
+    );
+    // Not said yet: the page's own guess holds (phone-network.ts).
+    assert.equal(page.window.AuroraPhone.network, undefined);
+    const hotel = { state: 'signIn', counted: false };
+    page.app('network', hotel);
+    assert.deepEqual(heard, [['network', hotel]]);
+
+    // 4.37: the browser was « online » all along; who waits for the network hears it once, the word already kept.
+    const back = [];
+    page.window.addEventListener('online', () =>
+        back.push(page.window.AuroraPhone.network.state)
+    );
+    page.app('network', { state: 'signIn', counted: true });
+    page.app('network', { state: 'unproven' });
+    page.app('network', { state: 'internet' });
+    // No network at all: the browser says that one itself.
+    page.app('network', { state: 'none' });
+    page.app('network', { state: 'internet' });
+    assert.deepEqual(back, ['unproven']);
+});
+
+test('the wait of a start never speaks of a PC: the page is the phone’s own', () => {
+    const waits =
+        '<div id="initial-splash"><form><p>Vérifie que ton PC est allumé.</p></form></div>';
+    assert.equal(
+        open(waits).find('#initial-splash p').textContent,
+        'C’est plus long que d’habitude.'
+    );
+    assert.match(
+        open(waits, { inApp: false }).find('#initial-splash p').textContent,
+        /ton PC/
+    );
+});
+
 test('offers another player what ours cannot read, never a lost connection', () => {
     const page = open('<app-panel></app-panel>');
     page.told.length = 0;

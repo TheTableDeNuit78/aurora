@@ -378,7 +378,7 @@ describe('HostedAudioRelay (C329 a, the phone asks the PC)', () => {
         expect(worker.postMessage).toHaveBeenCalledTimes(1);
     });
 
-    it("attach: tells its phone the PC's downloads, and opens one (idea 137)", async () => {
+    it('attach: tells its phone what the PC has and what comes down, opens one and hands its press on (ideas 137 and 143)', async () => {
         const { hosted } = setUp();
         const film = {
             id: 17,
@@ -389,9 +389,20 @@ describe('HostedAudioRelay (C329 a, the phone asks the PC)', () => {
             title: 'Synthetic Film',
         };
         const url = 'http://127.0.0.1:5000/film/tok/film.mkv';
+        const coming = {
+            id: 18,
+            playlistId: 'remote-1',
+            contentType: 'vod' as const,
+            xtreamId: 12,
+            status: 'downloading' as const,
+            percent: 43,
+        };
+        const asked = { action: 'pause' as const, id: 18 };
         const pcFilms = {
             list: jest.fn().mockResolvedValue([film]),
             open: jest.fn().mockResolvedValue(url),
+            downloads: jest.fn().mockResolvedValue([coming]),
+            download: jest.fn().mockResolvedValue({ success: true }),
         };
         const worker = Object.assign(new EventEmitter(), {
             postMessage: jest.fn(),
@@ -402,13 +413,38 @@ describe('HostedAudioRelay (C329 a, the phone asks the PC)', () => {
         worker.emit('message', {
             audioRelayRequest: { id: 2, kind: 'film', film: 17 },
         });
+        worker.emit('message', {
+            audioRelayRequest: { id: 3, kind: 'downloads' },
+        });
+        worker.emit('message', {
+            audioRelayRequest: { id: 4, kind: 'download', asked },
+        });
         await flush();
 
         expect(worker.postMessage.mock.calls).toEqual([
             [{ audioRelayAnswer: { id: 1, kind: 'films', films: [film] } }],
             [{ audioRelayAnswer: { id: 2, kind: 'film', url } }],
+            [
+                {
+                    audioRelayAnswer: {
+                        id: 3,
+                        kind: 'downloads',
+                        downloads: [coming],
+                    },
+                },
+            ],
+            [
+                {
+                    audioRelayAnswer: {
+                        id: 4,
+                        kind: 'download',
+                        result: { success: true },
+                    },
+                },
+            ],
         ]);
         expect(pcFilms.open.mock.calls).toEqual([[17]]);
+        expect(pcFilms.download.mock.calls).toEqual([[asked]]);
     });
 
     it.each([
@@ -417,11 +453,14 @@ describe('HostedAudioRelay (C329 a, the phone asks the PC)', () => {
             {
                 list: () => Promise.reject(new Error('database is locked')),
                 open: () => Promise.reject(new Error('disk taken out')),
+                downloads: () =>
+                    Promise.reject(new Error('database is locked')),
+                download: () => Promise.reject(new Error('disk taken out')),
             },
         ],
         ['it has none to give', undefined],
     ])(
-        'tells its phone of no download when %s, and never throws (idea 137)',
+        'tells its phone of no download when %s, and never throws (ideas 137 and 143)',
         async (_said, pcFilms) => {
             const { hosted } = setUp();
 
@@ -434,6 +473,28 @@ describe('HostedAudioRelay (C329 a, the phone asks the PC)', () => {
             for (const film of ['17', 1.5, undefined])
                 expect(
                     parseHostedAudioRelayRequest({ id: 3, kind: 'film', film })
+                ).toBeNull();
+            // Not « none »: the phone keeps the list it had.
+            expect(
+                await hosted.answer({ id: 4, kind: 'downloads' }, pcFilms)
+            ).toEqual({ id: 4, kind: 'downloads', downloads: null });
+            expect(
+                await hosted.answer(
+                    {
+                        id: 5,
+                        kind: 'download',
+                        asked: { action: 'resume', id: 18 },
+                    },
+                    pcFilms
+                )
+            ).toEqual({ id: 5, kind: 'download', result: { success: false } });
+            for (const asked of [undefined, { action: 'pause' }])
+                expect(
+                    parseHostedAudioRelayRequest({
+                        id: 6,
+                        kind: 'download',
+                        asked,
+                    })
                 ).toBeNull();
         }
     );

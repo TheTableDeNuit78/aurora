@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import type {
     EpgProgram,
     ProgrammeSearchHit,
 } from '@iptvnator/shared/interfaces';
+import { eachRowItsLine } from './live-lines.test-fixture';
 import {
     searchXtreamGuide,
     type XtreamGuideSearch,
@@ -63,6 +65,7 @@ describe('the programme search of an account guide', () => {
     const read = jest.fn<Promise<EpgProgram[]>, [XtreamLiveChannelItem]>();
     const checkCurrent = jest.fn();
     const report = jest.fn();
+    let turn: XtreamGuideSearch['turn'];
 
     const search = (more: Partial<XtreamGuideSearch> = {}) =>
         searchXtreamGuide({
@@ -72,6 +75,7 @@ describe('the programme search of an account guide', () => {
             scoped: looked,
             looksAtAll: false,
             items: [...looked, ...others],
+            lines: eachRowItsLine(),
             reader: {
                 order: () => null,
                 read,
@@ -82,6 +86,7 @@ describe('the programme search of an account guide', () => {
                 program: hit,
             }),
             report,
+            turn,
             ...more,
         });
     /** « 1 @ 20 »: the channel, the hour. */
@@ -93,6 +98,7 @@ describe('the programme search of an account guide', () => {
     const readChannels = () => read.mock.calls.map(([row]) => row.xtream_id);
 
     beforeEach(() => {
+        turn = { reading: null };
         dbSearchProgrammes.mockReset().mockResolvedValue([]);
         read.mockReset().mockResolvedValue([]);
         checkCurrent.mockReset();
@@ -112,7 +118,8 @@ describe('the programme search of an account guide', () => {
                 answer(20 + index, [looked[0]])
             )
         );
-        const hits = await search();
+        // Full: the pause in the typing is not waited for.
+        const hits = await search({ typed: new Promise(() => undefined) });
 
         expect(dbSearchProgrammes.mock.calls).toEqual([
             [
@@ -170,6 +177,79 @@ describe('the programme search of an account guide', () => {
         });
     });
 
+    // The lock of the cause (5-GUIDE-RECHERCHE-CHAQUE-LETTRE-F1).
+    it('answers from this PC while the letters are typed, and reads the channels once they pause', async () => {
+        dbSearchProgrammes.mockResolvedValue([answer(21, [others[0]])]);
+        const order = jest.fn(() => null);
+        let pause!: () => void;
+        const typed = new Promise<void>((resolve) => (pause = resolve));
+        const found = search({
+            typed,
+            reader: { order, read, checkCurrent } as never,
+        });
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(report).toHaveBeenCalledTimes(1);
+        expect(lines(report.mock.calls[0][0].matches)).toEqual(['3 @ 21']);
+        expect(order).not.toHaveBeenCalled();
+        expect(read).not.toHaveBeenCalled();
+
+        pause();
+        await found;
+        expect(readChannels()).toEqual([1, 2, 3, 4]);
+
+        // Another letter came with the pause: nothing is read for this one.
+        read.mockClear();
+        checkCurrent.mockReturnValueOnce(undefined).mockImplementation(() => {
+            throw new DOMException('Given up', 'AbortError');
+        });
+        await expect(
+            search({ typed: Promise.resolve() })
+        ).rejects.toMatchObject({ name: 'AbortError' });
+        expect(read).not.toHaveBeenCalled();
+    });
+
+    // Seen by the sixth window: the database answers in line and drops nothing.
+    it('asks this PC one search at a time, and of the letters typed meanwhile only the last', async () => {
+        let answered!: (hits: ProgrammeSearchHit[]) => void;
+        dbSearchProgrammes.mockReturnValueOnce(
+            new Promise((resolve) => (answered = resolve))
+        );
+        let typed = '';
+        /** One letter more gives up the search of the one before. */
+        const type = (query: string) => {
+            typed = query;
+            return search({
+                query,
+                reader: {
+                    order: () => null,
+                    read,
+                    checkCurrent: () => {
+                        if (query !== typed)
+                            throw new DOMException('Given up', 'AbortError');
+                    },
+                } as never,
+            });
+        };
+        const asked = () =>
+            dbSearchProgrammes.mock.calls.map(([{ term }]) => term);
+
+        const givenUp = ['ko', 'koh', 'koh l'].map((query) =>
+            expect(type(query)).rejects.toMatchObject({ name: 'AbortError' })
+        );
+        const kept = type('koh la');
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(asked()).toEqual(['ko']);
+        answered([]);
+        await Promise.all([...givenUp, kept]);
+        expect(asked()).toEqual(['ko', 'koh la']);
+
+        // One that fails leaves its place too.
+        dbSearchProgrammes.mockRejectedValueOnce(new Error('locked'));
+        await type('koh lan');
+        await type('koh lant');
+        expect(asked().slice(2)).toEqual(['koh lan', 'koh lant']);
+    });
+
     it('never lets what is found elsewhere hide what is looked at', async () => {
         dbSearchProgrammes.mockResolvedValue(
             Array.from({ length: 20 }, (_, index) =>
@@ -213,6 +293,61 @@ describe('the programme search of an account guide', () => {
         expect(
             lines(await search({ scoped: looked, items: [hevc, elsewhere] }))
         ).toEqual(['7 @ 20']);
+    });
+
+    // The guide on this PC knows every version of a channel; Direct and its
+    // guide show one, which may have no guide of its own.
+    it('opens the version a line shows, says a programme once and reads a channel once, one line per channel (idea 44)', async () => {
+        const fhd = channel(10, 7, 'FR - CANAL+ FHD');
+        const fourK = channel(11, 7, 'FR - CANAL+ 4K');
+        const hevc = channel(12, 9, 'FR - CANAL+ HEVC');
+        const arte = channel(20, 8, 'FR - ARTE FHD');
+        const arteHd = channel(21, 8, 'FR - ARTE HD');
+        const versions = [
+            [fhd, fourK, hevc],
+            [arte, arteHd],
+        ];
+        const rowsOf = <T>(row: T) =>
+            versions.find((own) => own.includes(row as never)) as T[];
+        const oneLine = {
+            items: [fhd, fourK, hevc, arte, arteHd],
+            lines: eachRowItsLine({
+                oneLine: signal(true),
+                linesOf: <T>() => [fhd, arte] as T[],
+                rowsOf,
+                lineOf: (row) => rowsOf(row)[0],
+            }),
+        };
+        dbSearchProgrammes.mockResolvedValue([
+            answer(20, [hevc, fourK]),
+            // The same one, in the guide of another version.
+            answer(20, [hevc], 'In other words.'),
+            answer(21, [arteHd]),
+        ]);
+        read.mockResolvedValue([program(20, null), program(21, null)]);
+
+        const inCategory = await search({ ...oneLine, scoped: [fhd] });
+        expect(dbSearchProgrammes).toHaveBeenLastCalledWith(
+            expect.objectContaining({ ahead: [10, 11, 12] })
+        );
+        expect(lines(inCategory)).toEqual([
+            '10 @ 20',
+            '20 @ 21',
+            '10 @ 21',
+            '20 @ 20',
+        ]);
+        expect(readChannels()).toEqual([10, 20]);
+        expect(report.mock.calls[0][0]).toMatchObject({ total: 2 });
+
+        // A favorite is the exact version starred, not the one its line shows.
+        read.mockClear().mockResolvedValue([]);
+        const favorite = await search({ ...oneLine, scoped: [fourK] });
+        expect(lines(favorite)).toEqual(['11 @ 20', '20 @ 21']);
+        expect(readChannels()).toEqual([11, 20]);
+        // Two of them starred: the one whose guide has it.
+        expect(
+            lines(await search({ ...oneLine, scoped: [fhd, fourK] }))
+        ).toEqual(['11 @ 20', '20 @ 21']);
     });
 
     it('says once a programme the channels give again', async () => {

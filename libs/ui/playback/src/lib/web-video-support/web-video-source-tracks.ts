@@ -111,9 +111,12 @@ export class WebVideoSourceTracks {
             // element; `loadstart` comes after it, nothing active yet (no
             // line drawn), and while a burst of jumps waits, the stream
             // still shown keeps the start its lines were placed for.
+            // `loadeddata`: a stream started on a keyframe said its second
+            // with its metadata just before (C658 B).
             const listener = () => this.externalSubtitles.syncTimeline();
             this.loadStartListener = listener;
             config.video.addEventListener('loadstart', listener);
+            config.video.addEventListener('loadeddata', listener);
         }
         if (typeof config.video.addEventListener === 'function') {
             // Every reload of a played element (an engine bringing a cut
@@ -220,6 +223,10 @@ export class WebVideoSourceTracks {
         if (this.loadStartListener) {
             this.config.video.removeEventListener(
                 'loadstart',
+                this.loadStartListener
+            );
+            this.config.video.removeEventListener(
+                'loadeddata',
                 this.loadStartListener
             );
             this.loadStartListener = null;

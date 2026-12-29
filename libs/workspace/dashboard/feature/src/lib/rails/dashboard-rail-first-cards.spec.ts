@@ -1,16 +1,29 @@
-import { signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
 import {
+    type CoverSize,
     DASHBOARD_RAIL_DEFAULT_ORDER,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
 } from '@iptvnator/shared/interfaces';
-import { PosterTwins } from '@iptvnator/ui/components';
-import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
+import { DialogService, PosterTwins } from '@iptvnator/ui/components';
+import {
+    DashboardDataService,
+    DashboardRecommendationsService,
+    DashboardTrendingService,
+    DashboardUpcomingService,
+} from '@iptvnator/workspace/dashboard/data-access';
+import {
+    WORKSPACE_SHELL_ACTIONS,
+    WorkspaceScrollMemoryService,
+} from '@iptvnator/workspace/shell/util';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import {
     DASHBOARD_RAIL_COVERS,
     DASHBOARD_RAIL_STEPS,
@@ -20,6 +33,8 @@ import {
     DashboardRailCard,
     DashboardRailComponent,
 } from './dashboard-rail.component';
+import { DASHBOARD_RAIL_ROWS } from './dashboard-rails-below';
+import { WorkspaceDashboardRailsComponent } from './workspace-dashboard-rails.component';
 
 const film = (id: number, more: Partial<DashboardRailCard> = {}) =>
     ({
@@ -40,6 +55,8 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
     let frames: FrameRequestCallback[];
     const rowOrder = signal([...DASHBOARD_RAIL_DEFAULT_ORDER]);
     const rowSwitches = signal({ ...DEFAULT_DASHBOARD_RAILS_SETTINGS });
+    const covers = signal<CoverSize>('medium');
+    const favorites = signal<object[]>([]);
     const width = window.innerWidth;
     const observers = globalThis as unknown as { ResizeObserver: unknown };
     const resizeObserver = observers.ResizeObserver;
@@ -58,6 +75,9 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
             disconnect = jest.fn();
         };
         setWidth(1024);
+        rowOrder.set([...DASHBOARD_RAIL_DEFAULT_ORDER]);
+        rowSwitches.set({ ...DEFAULT_DASHBOARD_RAILS_SETTINGS });
+        covers.set('medium');
         await TestBed.configureTestingModule({
             imports: [DashboardRailComponent, TranslateModule.forRoot()],
             providers: [
@@ -66,13 +86,22 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
                     provide: SettingsStore,
                     useValue: {
                         stripCountryPrefix: signal(false),
-                        coverSize: signal('medium'),
+                        coverSize: covers,
                         dashboardRailOrder: rowOrder,
                         dashboardRails: rowSwitches,
                     },
                 },
+                ...homeProviders(),
             ],
-        }).compileComponents();
+        })
+            .overrideComponent(WorkspaceDashboardRailsComponent, {
+                set: {
+                    imports: [NgTemplateOutlet, TranslateModule],
+                    providers: [],
+                    schemas: [NO_ERRORS_SCHEMA],
+                },
+            })
+            .compileComponents();
     });
 
     afterEach(() => {
@@ -83,6 +112,58 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         Element.prototype.scrollTo = scrollTo;
         setWidth(width);
     });
+
+    /** What the page itself reads: one saved film, one new, one new series. */
+    function homeProviders() {
+        const title = (id: number, type: 'movie' | 'series') => ({
+            id,
+            xtream_id: id,
+            title: `Title ${id}`,
+            type,
+            playlist_id: 'p1',
+            playlist_name: 'Portal',
+            category_id: '1',
+            added_at: '2026-12-01',
+            source: 'xtream',
+        });
+        favorites.set([title(1, 'movie')]);
+        const known: Record<string, unknown> = {
+            globalFavoriteItems: favorites,
+            xtreamRecentlyAddedMovies: signal([title(2, 'movie')]),
+            xtreamRecentlyAddedSeries: signal([title(3, 'series')]),
+            playlists: signal([{}]),
+            xtreamPlaylistCount: signal(1),
+            globalFavoritesLoading: signal(false),
+            globalRecentLoading: signal(false),
+            xtreamRecentlyAddedLoading: signal(false),
+        };
+        // Whatever else it asks: an empty list, and what it loads is loaded.
+        const data = new Proxy(known, {
+            get: (from, name) => from[name as string] ?? (() => []),
+        });
+        const none = {
+            isAvailable: false,
+            loading: () => false,
+            items: () => [],
+            answers: [],
+        };
+        return [
+            { provide: DashboardDataService, useValue: data },
+            { provide: DashboardTrendingService, useValue: none },
+            { provide: DashboardRecommendationsService, useValue: none },
+            { provide: DashboardUpcomingService, useValue: none },
+            {
+                provide: DashboardLiveEpgPresenter,
+                useValue: {
+                    connect: jest.fn(),
+                    enrich: (items: unknown) => items,
+                },
+            },
+            ...[MatSnackBar, DialogService, WORKSPACE_SHELL_ACTIONS].map(
+                (provide) => ({ provide, useValue: {} })
+            ),
+        ];
+    }
 
     function setWidth(value: number): void {
         Object.defineProperty(window, 'innerWidth', {
@@ -263,7 +344,12 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         }
 
         /** A visit: the row stood `top` px down the page, itself scrolled. */
-        function visit(testId: string, top: number, scrolled = 0): void {
+        function visit(
+            testId: string,
+            top: number,
+            scrolled = 0,
+            tall = 300
+        ): void {
             const fixture = TestBed.createComponent(DashboardRailComponent);
             page.append(host(fixture));
             fixture.componentRef.setInput('label', 'Films');
@@ -279,7 +365,10 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
                 [
                     {
                         target: host(fixture),
-                        boundingClientRect: { top: pageTop + top },
+                        boundingClientRect: {
+                            top: pageTop + top,
+                            bottom: pageTop + top + tall,
+                        },
                     } as unknown as IntersectionObserverEntry,
                 ],
                 {} as IntersectionObserver
@@ -352,6 +441,101 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         it('builds « Reprendre » whole on a PC, wherever it stood', () => {
             visit('resume', 2000);
             expect(cards(row(FILMS, 'resume', true))).toHaveLength(24);
+        });
+
+        // The lock of the cause: with one card, a row under the window still
+        // built its title, its buttons and its menu before the first image.
+        describe('on the page itself (5-ACCUEIL-RANGEES-SOUS-L-ECRAN-PAS-BATIES-F5)', () => {
+            const SAVED = 'dashboard-favorite-vod-rail';
+            const NEW_FILMS = 'dashboard-xtream-recently-added-rail';
+            const NEW_SERIES = 'dashboard-xtream-recent-series-rail';
+            const ALL = [SAVED, NEW_FILMS, NEW_SERIES];
+
+            /** Home, whose rows only tell their name; what each holds first. */
+            function home() {
+                const fixture = TestBed.createComponent(
+                    WorkspaceDashboardRailsComponent
+                );
+                fixture.detectChanges();
+                return fixture;
+            }
+            /** From the top: the name of a row, the height of an empty room. */
+            const held = (fixture: ComponentFixture<unknown>) =>
+                Array.from(
+                    host(fixture).querySelectorAll<
+                        HTMLElement & { testId?: string }
+                    >('lib-dashboard-rail, .rails-room')
+                ).map((part) => part.testId ?? part.style.height);
+
+            it('builds no row under the window before the first image, the room of each kept', () => {
+                visit(SAVED, 400);
+                visit(NEW_FILMS, 728);
+                visit(NEW_SERIES, 1056, 0, 340);
+                const fixture = home();
+                // Both rows of new titles hold one place: 728 to 1,396 px.
+                expect(held(fixture)).toEqual([SAVED, '668px']);
+
+                runFrame(fixture);
+                expect(held(fixture)).toEqual([SAVED, '668px']);
+
+                drawFirstImage(fixture);
+                expect(held(fixture)).toEqual(ALL);
+            });
+
+            it('builds a place at once when the window may show one of its rows', () => {
+                visit(NEW_FILMS, 699);
+                visit(NEW_SERIES, 1027);
+                expect(held(home())).toEqual(ALL);
+            });
+
+            it('counts from where a Back opens the page', () => {
+                visit(NEW_FILMS, 1500);
+                expect(held(home())).toEqual([SAVED, '300px']);
+                openingTop.mockReturnValue(900);
+                expect(held(home())).toEqual(ALL);
+            });
+
+            it('forgets the rooms once the covers are of another size', () => {
+                visit(NEW_FILMS, 728);
+                covers.set('small');
+                expect(held(home())).toEqual(ALL);
+            });
+
+            it('never takes away a row already built, seen under the window for the first time', () => {
+                const fixture = home();
+                const built = host(fixture).querySelector('lib-dashboard-rail');
+                visit(SAVED, 728);
+                favorites.update((items) => [...items]);
+                fixture.detectChanges();
+                expect(held(fixture)).toEqual(ALL);
+                expect(host(fixture).contains(built)).toBe(true);
+            });
+
+            it('knows every row of the page, each in its place', () => {
+                const page = readFileSync(
+                    resolve(
+                        __dirname,
+                        'workspace-dashboard-rails.component.html'
+                    ),
+                    'utf8'
+                );
+                const places = page.matchAll(
+                    /<ng-template #(\w+)>([\s\S]*?)<\/ng-template>/g
+                );
+                expect(
+                    Object.fromEntries(
+                        [...places].map(([, place, rows]) => [
+                            place,
+                            Array.from(
+                                rows.matchAll(
+                                    /testId\]?="'?(dashboard-[\w-]+-rail)'?"/g
+                                ),
+                                ([, id]) => id
+                            ),
+                        ])
+                    )
+                ).toEqual(DASHBOARD_RAIL_ROWS);
+            });
         });
     });
 

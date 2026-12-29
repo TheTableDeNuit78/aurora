@@ -1,6 +1,11 @@
 import type { TranslateService } from '@ngx-translate/core';
 import type { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { isHostConnectivityFastFailMessage } from '@iptvnator/shared/interfaces';
+import {
+    internetWorks,
+    isHostConnectivityFastFailMessage,
+    lacksInternet,
+    phoneApp,
+} from '@iptvnator/shared/interfaces';
 import {
     isHostUnreachableMessage,
     isProxyHostUnreachable,
@@ -125,19 +130,20 @@ function sourceSyncKey(failure: unknown): string | null {
  *   3R-TEL-BANDEAU-SOURCE-OFFLINE-CLE-F4): for whoever holds the phone, the
  *   same outage, the same advice (Aurora open on a PC that is on), and the
  *   sheet says the same (`detailFailureCause`);
- * - a portal that let no connection in or ran out of time.
+ * - a portal that let no connection in or ran out of time — in the phone
+ *   app, which has no PC (4.37), any answer that never came. Where Android
+ *   proved the Internet works, the provider alone is to blame.
  */
 function passingFailureKey(failure: unknown): string | null {
-    if (globalThis.navigator?.onLine === false)
-        return 'PORTALS.REQUEST_ERRORS.OFFLINE';
-    if (
+    if (lacksInternet()) return 'PORTALS.REQUEST_ERRORS.OFFLINE';
+    const noAnswer =
         isPcNoAnswer(failure) ||
-        sourceSyncKey(failure) === 'SOURCE_SYNC.OFFLINE'
-    )
-        return 'PORTALS.REQUEST_ERRORS.PC_UNREACHABLE';
-    return isProviderNotAnswering(failure)
-        ? 'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE'
-        : null;
+        sourceSyncKey(failure) === 'SOURCE_SYNC.OFFLINE';
+    if (noAnswer && !phoneApp()) return 'PORTALS.REQUEST_ERRORS.PC_UNREACHABLE';
+    if (!noAnswer && !isProviderNotAnswering(failure)) return null;
+    return internetWorks()
+        ? 'PORTALS.REQUEST_ERRORS.PROVIDER_ONLY'
+        : 'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE';
 }
 
 type ShownToast = NonNullable<Awaited<ReturnType<Toasts['open']>>>;

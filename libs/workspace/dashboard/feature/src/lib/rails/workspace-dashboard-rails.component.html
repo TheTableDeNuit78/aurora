@@ -18,9 +18,14 @@
              the first history load runs, and nothing when there is nothing
              to feature. Each block below renders as soon as ITS data is
              ready — no longer pinned on the slowest rail's I/O. -->
-        @if (dashboardRails().hero && network.online()) {
+        @if (dashboardRails().hero && (network.online() || inPhoneApp)) {
             <lib-dashboard-hero />
         }
+
+        <!-- Idea 174: the film the PC plays, on its phone; the one the phone
+             plays, on its PC. A phone held upright shows it above the showcase
+             (its .scss). -->
+        <lib-dashboard-pc-film />
 
         <!-- 4-2: an Xtream account's provider that does not answer, or says
              the subscription is over, as Films says it — under the
@@ -341,20 +346,24 @@
         </ng-template>
 
         @for (rail of railOrder(); track rail) {
-            <ng-container
-                [ngTemplateOutlet]="
-                    {
-                        continueWatching,
-                        recentlyWatchedLive,
-                        upcomingEpisodes,
-                        liveFavorites,
-                        favoriteMoviesAndSeries,
-                        xtreamRecentlyAdded,
-                        tmdbRecommendations,
-                        tmdbTrending,
-                    }[rail]
-                "
-            />
+            @if (roomBelow(rail); as room) {
+                <div class="rails-room" [style.height.px]="room"></div>
+            } @else {
+                <ng-container
+                    [ngTemplateOutlet]="
+                        {
+                            continueWatching,
+                            recentlyWatchedLive,
+                            upcomingEpisodes,
+                            liveFavorites,
+                            favoriteMoviesAndSeries,
+                            xtreamRecentlyAdded,
+                            tmdbRecommendations,
+                            tmdbTrending,
+                        }[rail]
+                    "
+                />
+            }
         }
     }
 </section>

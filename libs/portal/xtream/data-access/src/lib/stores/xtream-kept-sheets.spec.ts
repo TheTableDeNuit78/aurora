@@ -245,11 +245,13 @@ describe('XtreamKeptSheets.answerJustAhead', () => {
 // button went down only.
 describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
     const later = () => performance.now() + 1;
+    /** The most the route waits (`XTREAM_SERIES_OPENING_WAIT_MS`). */
+    const WITHIN_MS = 150;
 
     it('nothing to wait for until a sheet is asked ahead; asked before the press: waits for its answer then its merge, and no more once both are here', async () => {
         const kept = setUp({});
         expect(
-            kept.askedAheadWait('series', 'p', '7', later())
+            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
         ).toBeUndefined();
         const key = xtreamDetailsAnswerKey('series', 'p', '7');
         const answered = deferred<void>();
@@ -258,7 +260,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
 
         let done = false;
         void kept
-            .askedAheadWait('series', 'p', '7', later())
+            .askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
             ?.then(() => (done = true));
         answered.resolve();
         await new Promise((tick) => setTimeout(tick, 0));
@@ -267,7 +269,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
         await new Promise((tick) => setTimeout(tick, 0));
         expect(done).toBe(true);
         expect(
-            kept.askedAheadWait('series', 'p', '7', later())
+            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
         ).toBeUndefined();
     });
 
@@ -281,10 +283,10 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
             pending
         );
         expect(
-            kept.askedAheadWait('series', 'p', '7', pressedAt)
+            kept.askedAheadWait('series', 'p', '7', pressedAt, WITHIN_MS)
         ).toBeUndefined();
         expect(
-            kept.askedAheadWait('series', 'p', '7', -Infinity)
+            kept.askedAheadWait('series', 'p', '7', -Infinity, WITHIN_MS)
         ).toBeUndefined();
     });
 
@@ -297,7 +299,111 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
             pending
         );
         expect(
-            kept.askedAheadWait('series', 'p', '7', later())
+            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
         ).toBeUndefined();
+    });
+
+    // 5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3: the user's provider tells a series
+    // in 576 to 663 ms (25 Dec 2026). Clicked 400 ms after the pointer came,
+    // each one kept the grid 150 ms, then opened with its head first anyway.
+    describe('once the account has told how long its sheets take', () => {
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => jest.useRealTimers());
+
+        const after = (ms: number, then: () => void = () => undefined) =>
+            new Promise<void>((done) =>
+                setTimeout(() => {
+                    then();
+                    done();
+                }, ms)
+            );
+        /** A sheet asked ahead: answered, then whole, after so many ms. */
+        const ask = (
+            kept: XtreamKeptSheets,
+            id: string,
+            answeredMs: number,
+            wholeMs = answeredMs,
+            playlistId = 'p'
+        ) => {
+            const key = xtreamDetailsAnswerKey('series', playlistId, id);
+            const answered = after(answeredMs, () =>
+                kept.keepAnswerAhead(key, '{}')
+            );
+            kept.askingAhead(key, answered, after(wholeMs));
+        };
+        /** Sheets asked one after the other, whole after so many ms each. */
+        const known = async (
+            kept: XtreamKeptSheets,
+            times: readonly number[],
+            playlistId = 'p'
+        ) => {
+            for (const [index, ms] of times.entries()) {
+                ask(kept, `known-${index}`, ms, ms, playlistId);
+                await jest.advanceTimersByTimeAsync(ms);
+            }
+        };
+        /** Clicked `ms` later: does the grid stay for it? */
+        const waitsAfter = async (
+            kept: XtreamKeptSheets,
+            ms: number,
+            playlistId = 'p'
+        ) => {
+            await jest.advanceTimersByTimeAsync(ms);
+            return !!kept.askedAheadWait(
+                'series',
+                playlistId,
+                '7',
+                later(),
+                WITHIN_MS
+            );
+        };
+
+        it('a sheet none of the last ones would be in time for: opens at once; one that may just be: waits', async () => {
+            const kept = setUp({});
+            await known(kept, [620, 600, 640]);
+            ask(kept, '7', 620);
+            // 449 + 150: a millisecond before the quickest of the three.
+            expect(await waitsAfter(kept, 449)).toBe(false);
+            expect(await waitsAfter(kept, 1)).toBe(true);
+        });
+
+        it.each([
+            ['two sheets known only', [620, 600], true],
+            ['one of the last came that soon', [620, 240, 640], true],
+            [
+                'the one that came that soon is twenty sheets old',
+                [240, ...Array<number>(20).fill(620)],
+                false,
+            ],
+        ])('%s', async (_what, times, waits) => {
+            const kept = setUp({});
+            await known(kept, times);
+            ask(kept, '7', 620);
+            expect(await waitsAfter(kept, 100)).toBe(waits);
+        });
+
+        it('answered, its merge alone on its way: waits; such a merge, a failure and another account tell nothing of this one', async () => {
+            const kept = setUp({});
+            await known(kept, [620, 600, 640]);
+            // Its answer kept already: its merge alone, whole after 30 ms.
+            ask(kept, 'known-0', 10, 30);
+            await jest.advanceTimersByTimeAsync(30);
+            const failed = after(20).then(() => {
+                throw new Error('provider');
+            });
+            kept.askingAhead(
+                xtreamDetailsAnswerKey('series', 'p', '8'),
+                failed,
+                failed
+            );
+            await jest.advanceTimersByTimeAsync(20);
+            await known(kept, [40, 40, 40], 'q');
+
+            ask(kept, '7', 300, 900);
+            expect(await waitsAfter(kept, 100)).toBe(false);
+            expect(await waitsAfter(kept, 200)).toBe(true);
+            ask(kept, '7', 620, 620, 'q');
+            expect(await waitsAfter(kept, 100, 'q')).toBe(true);
+        });
     });
 });

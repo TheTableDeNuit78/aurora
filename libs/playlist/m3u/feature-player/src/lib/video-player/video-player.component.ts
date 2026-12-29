@@ -62,7 +62,6 @@ import {
     selectActivePlaylist,
     selectChannels,
     selectChannelsLoading,
-    selectCurrentEpgProgram,
     selectFavorites,
 } from '@iptvnator/m3u-state';
 import {
@@ -73,6 +72,7 @@ import {
     filter,
     map,
     of,
+    startWith,
     switchMap,
     take,
 } from 'rxjs';
@@ -126,6 +126,7 @@ import {
     PlaylistMeta,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { onWallClock } from '@iptvnator/shared/epg';
 import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
 import { M3uLiveTilesComponent } from '../live-tiles/m3u-live-tiles.component';
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
@@ -387,6 +388,17 @@ export class VideoPlayerComponent
     readonly epgPrograms = toSignal(this.epgService.currentEpgPrograms$, {
         initialValue: [] as EpgProgram[],
     });
+    private readonly epgAnswerAwaited = toSignal(
+        this.epgService.currentEpgProgramsAwaited$,
+        { initialValue: false }
+    );
+    /**
+     * They are on their way: the panels wait, they do not say « none ».
+     * Without any guide to wait for, they say so at once.
+     */
+    readonly epgProgramsAwaited = computed(
+        () => this.epgAnswerAwaited() && this.liveEpgEmptyReason() === 'none'
+    );
     /** Catch-up programmes from `utc` up to `lutc` as seek-bar segments. */
     readonly catchupTimelineSegments = computed(() => {
         const playbackUrl = this.activePlaybackUrl();
@@ -417,7 +429,12 @@ export class VideoPlayerComponent
             this.settingsStore.stripCountryPrefix?.()
         )
     );
-    /** Channel logo from the EPG feed (M3U playlists often lack tvg-logo). */
+    /**
+     * Channel logo from the EPG feed (M3U playlists often lack tvg-logo): the
+     * one its tile or its row just showed, until the guide answers. It came
+     * late, the previous channel's in its place meanwhile
+     * (5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4).
+     */
     private readonly epgChannelLogo = toSignal(
         toObservable(this.activeChannel).pipe(
             switchMap((channel) => {
@@ -425,14 +442,19 @@ export class VideoPlayerComponent
                 if (!key) {
                     return of('');
                 }
+                const sourceUrls = this.activePlaylistMeta()?.epgUrls ?? [];
+                const last =
+                    this.epgService.lastChannelLogos({ sourceUrls }).get(key) ??
+                    '';
                 return this.epgService
                     .getChannelMetadataForChannels([key])
                     .pipe(
                         map(
                             (metadata) =>
-                                metadata.get(key)?.iconUrl?.trim() || ''
+                                metadata.get(key)?.iconUrl?.trim() || last
                         ),
-                        catchError(() => of(''))
+                        catchError(() => of(last)),
+                        startWith(last)
                     );
             })
         ),
@@ -541,11 +563,8 @@ export class VideoPlayerComponent
     ) as Observable<Channel[]>;
 
     /** Current epg program */
-    readonly epgProgram = this.store.selectSignal(selectCurrentEpgProgram);
     readonly liveEpgPanelSummary = computed(() =>
-        this.toLiveEpgPanelSummary(
-            this.activeEpgProgramOrNull() ?? this.epgProgram()
-        )
+        this.toLiveEpgPanelSummary(this.guideNowPlayingProgram())
     );
     readonly liveEpgPanelSummaryLabelKey = computed(() =>
         this.activeEpgProgramOrNull()
@@ -713,11 +732,10 @@ export class VideoPlayerComponent
 
         // Keep "now" fresh so EPG state re-evaluates over time.
         effect((onCleanup) => {
-            const intervalId = window.setInterval(
-                () => this.epgNowMs.set(Date.now()),
-                30_000
+            const stopTicks = onWallClock(30_000, () =>
+                this.epgNowMs.set(Date.now())
             );
-            onCleanup(() => clearInterval(intervalId));
+            onCleanup(stopTicks);
         });
 
         // Mirror the legacy uncontrolled epg-list store side effects so the

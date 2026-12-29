@@ -451,12 +451,13 @@ export class StalkerSearchComponent {
         }
     }
 
-    handleInlineTimeUpdate(event: {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly handleInlineTimeUpdate = (event: {
         currentTime: number;
         duration: number;
-    }): void {
+    }): void => {
         this.vodPlayback.handleInlineTimeUpdate(event);
-    }
+    };
 
     closeInlinePlayer(): void {
         this.vodPlayback.closeInlinePlayer();

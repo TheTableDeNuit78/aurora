@@ -33,7 +33,8 @@ it('offers in the sources the copies of the open film the lists or the search le
         // Every statement asked, for the plans at the end.
         const asked = new Set();
         const prepare = sqlite.prepare.bind(sqlite);
-        sqlite.prepare = (text) => { asked.add(text); return prepare(text); };
+        const said = [];
+        sqlite.prepare = (text) => { asked.add(text); said.push(text); return prepare(text); };
         filter.registerContentLanguageFunctions(sqlite);
         const db = drizzle(sqlite, { schema });
         db.insert(schema.playlists).values([
@@ -152,6 +153,16 @@ it('offers in the sources the copies of the open film the lists or the search le
             54: await twice('فيلم العائلة الكريمة', 54),
             57: await twice('킹덤: 아신전 (2021) FHD', 57),
         };
+        // One Xtream account alone, then beside others: how often the library is searched.
+        const searches = async () => {
+            said.length = 0;
+            const copies = await twice('Synthetic Dune (2021) FHD', 41);
+            return { copies, searched: said.filter((text) => text.includes('AS category_names')).length };
+        };
+        sqlite.exec("UPDATE playlists SET type = 'm3u-url' WHERE id <> 'synthetic-z'");
+        out.alone = await searches();
+        sqlite.exec("UPDATE playlists SET type = 'xtream' WHERE id <> 'synthetic-z'");
+        out.beside = await searches();
         // His copy goes first: a favorite, the place kept in a film, the last played.
         sqlite.exec("INSERT INTO favorites (content_id, playlist_id, xtream_id, type, title) VALUES (48, 'synthetic-z', 48, 'movie', 'Synthetic DUNE 4K')");
         sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('synthetic-z', 42, 'vod', 600, '2026-12-01 20:00:00')");
@@ -260,6 +271,10 @@ it('offers in the sources the copies of the open film the lists or the search le
             'synthetic-z:56 exact [VOD | Films]',
         ],
     });
+    // 5-FICHES-AUTRES-VERSIONS-POUR-RIEN-F4: alone, the account's own copies
+    // are still offered, and nothing is searched in accounts that do not exist.
+    expect(out.alone).toEqual({ copies: out.copies[41], searched: 0 });
+    expect(out.beside).toEqual({ copies: out.copies[41], searched: 1 });
     // The copy he keeps or played takes the place of the first.
     expect(out.his).toEqual([42, 43, 44, 45, 48, 49, 51, 53]);
     expect(out.hisLast).toEqual([41, 43, 44, 45, 48, 49, 51, 53]);
