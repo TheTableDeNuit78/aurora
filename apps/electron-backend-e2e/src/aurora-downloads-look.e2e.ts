@@ -404,7 +404,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                 .toEqual([1, 2, 3]);
         });
 
-        // 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: somebody reads from
+        // DEFAUT-TELECHARGEMENT-ATTEND-LE-COMPTE: he watches something on
         // the account, so the download waits: it has not failed.
         await test.step('a download that waits for the account’s place says so, in the color of a wait', async () => {
             await app.electronApp.evaluate(
@@ -421,7 +421,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                               ...item,
                               status: 'queued' as const,
                               errorMessage:
-                                  'DOWNLOAD_WAITS_FOR_PLACE: The account is in use, it then starts on its own',
+                                  'DOWNLOAD_WAITS_FOR_PLACE: Something plays on the account, it then starts on its own',
                           }
                         : item
                 )
@@ -431,14 +431,15 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                 waiting.locator('.download-queue__status')
             ).toContainText('En file');
             const said = waiting.locator('.download-queue__error');
-            await expect(said).toHaveText(
-                'Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.'
-            );
-            await expect(said).toHaveCSS('color', 'rgb(242, 179, 74)');
+            await expect(said).toBeVisible();
             await page.screenshot({
                 animations: 'disabled',
                 path: test.info().outputPath('telechargements-attente.png'),
             });
+            await expect(said).toHaveText(
+                'Tu regardes quelque chose sur ton compte : il partira tout seul après.'
+            );
+            await expect(said).toHaveCSS('color', 'rgb(242, 179, 74)');
         });
 
         // 3R-TELECHARGEMENTS-DISQUE-SERIES-JAMAIS-CAPTURE-F1 (Hugo #2251, 8 Dec 2026

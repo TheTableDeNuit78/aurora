@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
 import {
+    LISTENED_STREAMS,
     startFakeFirebaseStream,
     type FakeFirebaseStream,
 } from './testing/fake-firebase-stream';
@@ -180,9 +181,9 @@ describe('B hears what A changes, without a restart (3R-FIREBASE-ECOUTE-DIRECT)'
             );
             await Promise.race([listening.ready, listening.done]);
             // Said below, after what B holds (the essay's first proof).
-            await waitFor(() => relays.b.openStreams === 8).catch(
-                () => undefined
-            );
+            await waitFor(
+                () => relays.b.openStreams === LISTENED_STREAMS
+            ).catch(() => undefined);
             const openAtReady = relays.b.openStreams;
             const readsAtReady = relays.b.plainReads.length;
             const streamsAtReady = relays.b.streamPaths.length;
@@ -216,7 +217,7 @@ describe('B hears what A changes, without a restart (3R-FIREBASE-ECOUTE-DIRECT)'
             expect(b.theme).toBe('b-theme');
             // One stream per useful branch; neither a read-back nor a stream
             // opened again on B meanwhile.
-            expect(openAtReady).toBe(9);
+            expect(openAtReady).toBe(LISTENED_STREAMS);
             expect(relays.b.plainReads.slice(readsAtReady)).toEqual([]);
             expect(relays.b.streamPaths).toHaveLength(streamsAtReady);
             expect(relays.b.streamPaths.join(' ')).not.toMatch(

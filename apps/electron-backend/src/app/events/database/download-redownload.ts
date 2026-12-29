@@ -13,6 +13,7 @@ import { assertRemoteUrlAllowed } from '../url-safety';
 import { askDiskOfDownload } from './download-disk-asleep';
 import { isAvailableDownloadFile } from './download-file-availability';
 import { removePartialDownloadFile } from './download-file-path';
+import { isPartialClaimed } from './download-path-claimed';
 import { resolveStoredDownloadHeaders } from './download-request-headers';
 import { assertDownloadMediaFile } from './download-media-file';
 import { enqueueDownload } from './download-runtime';
@@ -66,6 +67,11 @@ export async function redownloadMissingRequest(
     const catchup = catchupForDownload(item);
     await assertRemoteUrlAllowed(item.url, { allowPrivateNetworks: true });
     const headers = await resolveStoredDownloadHeaders(db, item);
+    // Its film erased, its name was free: a download on its way may have taken
+    // it. That `.part` stays the other's, and this one gets a free name.
+    const nameTaken =
+        !catchup && (await isPartialClaimed(item.filePath, [item.id]));
+    const keptPath = catchup || nameTaken ? null : item.filePath;
 
     try {
         if (catchup) {
@@ -75,7 +81,7 @@ export async function redownloadMissingRequest(
             removeJournaledCatchupPartial(item.filePath, proof, (path) => {
                 if (proof) recordArchiveCleanupPath(db, item.id, proof, path);
             });
-        } else removePartialDownloadFile(item.filePath);
+        } else if (!nameTaken) removePartialDownloadFile(item.filePath);
     } catch (error) {
         console.error(
             '[Downloads] Failed to delete partial before missing-file recovery:',
@@ -91,7 +97,7 @@ export async function redownloadMissingRequest(
         .update(schema.downloads)
         .set({
             bytesDownloaded: 0,
-            ...(catchup ? { filePath: null } : {}),
+            filePath: keptPath,
             errorMessage: null,
             // 4-22: fetched again, it goes to the end of the queue.
             queuePosition: NEXT_QUEUE_POSITION,
@@ -117,7 +123,7 @@ export async function redownloadMissingRequest(
         catchup,
         directory: dirname(item.filePath),
         fileName: basename(item.filePath),
-        filePath: catchup ? null : item.filePath,
+        filePath: keptPath,
         headers,
         id: item.id,
         resumeValidator: null,

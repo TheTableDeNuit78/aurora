@@ -13,6 +13,12 @@ import type {
     PlayerControlsState,
     PlayerTrack,
 } from './player-controls.model';
+import type {
+    PlayerLiveVersion,
+    PlayerLiveVersionsHost,
+} from './player-live-versions';
+
+const NO_VERSIONS: readonly PlayerLiveVersion[] = [];
 
 export interface ControlsSettingsDeps {
     state: Signal<PlayerControlsState>;
@@ -23,6 +29,8 @@ export interface ControlsSettingsDeps {
     reveal: (options?: { scheduleHide?: boolean }) => void;
     /** The format of the settings for what plays (idea 4). */
     startFormat?: Signal<string>;
+    /** A live channel's other versions (idea 44), when its host gives them. */
+    liveVersions?: PlayerLiveVersionsHost | null;
 }
 
 /**
@@ -36,10 +44,15 @@ export class ControlsSettings {
 
     constructor(private readonly deps: ControlsSettingsDeps) {}
 
+    readonly versions = computed(
+        () => this.deps.liveVersions?.playerVersions() ?? NO_VERSIONS
+    );
+
     readonly groups = computed(() =>
         getSettingsGroupAvailability(
             this.deps.capabilities(),
-            this.deps.state()
+            this.deps.state(),
+            this.versions().length
         )
     );
 
@@ -138,6 +151,11 @@ export class ControlsSettings {
         this.deps.reveal();
         this.deps.menus.toggle('settings');
         if (this.deps.menus.settingsOpen()) this.listTracks();
+    }
+
+    chooseVersion(id: number): void {
+        this.deps.reveal({ scheduleHide: false });
+        this.deps.liveVersions?.playVersion(id);
     }
 
     close(): void {

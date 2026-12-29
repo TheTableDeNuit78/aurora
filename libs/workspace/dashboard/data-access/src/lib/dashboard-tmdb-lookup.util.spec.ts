@@ -1,4 +1,10 @@
 import {
+    tellTmdbTitleChoice,
+    tmdbMatchTitleKey,
+    type TmdbMatchChoice,
+} from '@iptvnator/services';
+import {
+    askDashboardTmdb,
     buildDashboardTmdbAttempts,
     dashboardTmdbLookupKey,
     type DashboardTmdbLookupItem,
@@ -134,6 +140,82 @@ describe('buildDashboardTmdbAttempts', () => {
                 year: 2019,
             });
             expect(attempts[0].tmdbId).toBeUndefined();
+        });
+    });
+
+    // DEFAUT-VITRINE-CHOIX-TMDB-F2: the showcase and « Recommandations pour
+    // toi » kept the wrong film once he had put it right on its sheet.
+    describe('with his own choice on the sheet', () => {
+        const choose = (choice: TmdbMatchChoice | null) => {
+            const key = tmdbMatchTitleKey('movie', 'Inside Out') as string;
+            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+            else localStorage.removeItem(key);
+            tellTmdbTitleChoice({
+                mediaType: 'movie',
+                title: 'Inside Out',
+                choice,
+            });
+        };
+
+        afterEach(() => choose(null));
+
+        it('asks the chosen number alone, whatever the row says', () => {
+            const unconfirmed = xtreamItem({ source: undefined });
+            const known = xtreamItem({ tmdb_id: 150540 });
+            const automatic = dashboardTmdbLookupKey(known);
+            choose({ mode: 'manual', tmdbId: 150540, title: 'Vice-versa' });
+
+            const attempts = [
+                {
+                    mediaType: 'movie',
+                    title: 'Inside Out',
+                    tmdbId: 150540,
+                    year: null,
+                    chosen: true,
+                },
+            ];
+            expect(buildDashboardTmdbAttempts(unconfirmed)).toEqual(attempts);
+            expect(buildDashboardTmdbAttempts(known)).toEqual(attempts);
+            // The same number, but no longer checked: another lookup.
+            expect(dashboardTmdbLookupKey(known)).not.toBe(automatic);
+        });
+
+        it('asks nothing for a title kept to the provider, until « Automatique »', () => {
+            const row = xtreamItem({ tmdb_id: 150540 });
+            const automatic = dashboardTmdbLookupKey(row);
+            choose({ mode: 'provider' });
+
+            expect(buildDashboardTmdbAttempts(row)).toEqual([]);
+            expect(dashboardTmdbLookupKey(row)).not.toBe(automatic);
+            // Neither another film nor the series of the same name.
+            const others = [{ title: 'Heat' }, { type: 'series' as const }];
+            for (const other of others) {
+                expect(
+                    buildDashboardTmdbAttempts(xtreamItem(other))
+                ).toHaveLength(1);
+            }
+
+            choose(null);
+            expect(dashboardTmdbLookupKey(row)).toBe(automatic);
+        });
+
+        it('takes the chosen number as it is, never checked by its title', async () => {
+            const details = { id: 2, title: 'Vice-versa' };
+            const enrichment = {
+                enrichMovie: jest.fn(),
+                enrichTv: jest.fn(),
+                getDetailsForMatch: jest.fn().mockResolvedValue(details),
+            };
+            choose({ mode: 'manual', tmdbId: 2, title: 'Vice-versa' });
+            const [attempt] = buildDashboardTmdbAttempts(xtreamItem());
+
+            const page = await askDashboardTmdb(enrichment, attempt);
+            expect(page).toBe(details);
+            expect(enrichment.getDetailsForMatch).toHaveBeenCalledWith(
+                'movie',
+                2
+            );
+            expect(enrichment.enrichMovie).not.toHaveBeenCalled();
         });
     });
 

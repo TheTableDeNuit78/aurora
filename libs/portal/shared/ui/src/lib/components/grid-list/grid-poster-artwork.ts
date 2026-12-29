@@ -1,15 +1,23 @@
-import { signal } from '@angular/core';
-import type { TmdbCardPostersService } from '@iptvnator/services';
+import {
+    FailedUntilBack,
+    type TmdbCardPostersService,
+} from '@iptvnator/services';
 import type { PosterTwins } from '@iptvnator/ui/components';
 
 /**
  * C161 c: a film's or a series' TMDB poster, by its provider's name; none in
- * a channels' grid. Out of the component, whose lines are counted (eslint
+ * a channels' grid, nor for a card that asks TMDB itself (`ownPosterOnly`,
+ * « Mes fichiers »). Out of the component, whose lines are counted (eslint
  * max-lines, 400).
  */
 export function tmdbPosterOf(
     posters: Pick<TmdbCardPostersService, 'posterOf'>,
-    item: { title?: string; o_name?: string; name?: string },
+    item: {
+        title?: string;
+        o_name?: string;
+        name?: string;
+        ownPosterOnly?: boolean;
+    },
     type: string
 ): string | undefined {
     const kind =
@@ -18,7 +26,7 @@ export function tmdbPosterOf(
             : type === 'vod' || type === 'movie'
               ? 'movie'
               : undefined;
-    return kind
+    return kind && !item.ownPosterOnly
         ? posters.posterOf(item.title ?? item.o_name ?? item.name, kind)
         : undefined;
 }
@@ -39,8 +47,9 @@ export function tmdbPosterOf(
  * gave its name (`last`), before its letters — asked only then.
  */
 export class GridPosterArtwork {
-    private readonly failedUrls = signal<ReadonlySet<string>>(new Set());
+    private readonly failedUrls = new FailedUntilBack();
 
+    /** Made in an injection context (`FailedUntilBack`). */
     constructor(private readonly twins: PosterTwins) {}
 
     /**
@@ -53,7 +62,7 @@ export class GridPosterArtwork {
         ownOnly: boolean,
         last?: () => string | undefined
     ): string | undefined {
-        const failed = this.failedUrls();
+        const failed = this.failedUrls.now();
         if (ownOnly) return poster && !failed.has(poster) ? poster : undefined;
         const alive = (url: string | undefined) =>
             this.twins
@@ -63,17 +72,12 @@ export class GridPosterArtwork {
     }
 
     hasFailed(address: string): boolean {
-        return this.failedUrls().has(address);
+        return this.failedUrls.has(address);
     }
 
     /** An image's `error`: its address is remembered, told, and hidden. */
     broke(event: Event, address: string): void {
-        this.failedUrls.update((failedUrls) => {
-            const nextFailedUrls = new Set(failedUrls);
-            nextFailedUrls.add(address);
-
-            return nextFailedUrls;
-        });
+        this.failedUrls.add(address);
         this.twins.broke(address);
         (event.target as HTMLImageElement | null)?.style.setProperty(
             'display',

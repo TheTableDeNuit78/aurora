@@ -125,7 +125,7 @@ function launch({ lines = three(), codes = {}, plays = '' } = {}) {
         );
         fs.writeFileSync(
             path.join(speed, 'hugo-joue.sh'),
-            'joue() { [ -f "$MAIN/il-joue" ]; }\n'
+            'joue() { [ -f "$MAIN/il-joue" ]; }\njoue_dit() { echo "Hugo $1"; }\n'
         );
         if (plays === 'avant') fs.writeFileSync(path.join(root, 'il-joue'), '');
         fs.writeFileSync(

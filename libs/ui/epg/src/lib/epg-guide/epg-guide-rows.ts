@@ -22,6 +22,17 @@ export function hasEpgKey(channel: EpgGuideChannel): boolean {
     );
 }
 
+/** `rows` in requests of `size` at most. */
+export function guideChunks(
+    rows: readonly EpgGuideChannel[],
+    size: number
+): EpgGuideChannel[][] {
+    const chunks: EpgGuideChannel[][] = [];
+    for (let start = 0; start < rows.length; start += size)
+        chunks.push(rows.slice(start, start + size));
+    return chunks;
+}
+
 /** What the guide's rows show, and when each of them is read again. */
 export class EpgGuideRows {
     private readonly programs = signal<
@@ -88,6 +99,24 @@ export class EpgGuideRows {
         }
         this.programs.set(next);
         this.statuses.set(statuses);
+    }
+
+    /** Nothing is read any more: a row still empty is asked for again. */
+    interrupt(): void {
+        const statuses = new Map(this.statuses());
+        for (const [id, status] of this.statuses()) {
+            if (status === 'loading' || status === 'error') statuses.delete(id);
+            else if (status !== 'none') statuses.set(id, 'loaded');
+        }
+        this.statuses.set(statuses);
+    }
+
+    /** Another guide may have come meanwhile: the host says what is still good. */
+    refreshExpiry(): void {
+        for (const id of this.statuses().keys()) {
+            const expiresAt = this.expiresAt(id);
+            if (expiresAt !== undefined) this.expiry.set(id, expiresAt);
+        }
     }
 
     /** Rows out of the rendered range. */

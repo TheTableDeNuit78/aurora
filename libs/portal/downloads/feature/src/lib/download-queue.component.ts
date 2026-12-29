@@ -412,7 +412,9 @@ export class DownloadQueueComponent {
 
     /**
      * « 1,2 Go sur 3,1 Go » (mock-up Telechargements-B) in the language, in
-     * place of IPTVnator's « 1.2 GB / 3.1 GB »; the same 1024 steps.
+     * place of IPTVnator's « 1.2 GB / 3.1 GB »; the same 1024 steps. Not
+     * started, its size is unknown (`null` in the database): what it holds
+     * alone, never « 0 o sur 0 o ».
      */
     sizesText(item: DownloadItem): string {
         const language = this.language();
@@ -422,7 +424,7 @@ export class DownloadQueueComponent {
             );
             return `${value}${NO_BREAK_SPACE}${name}`;
         };
-        if (item.totalBytes === undefined) {
+        if (!this.hasKnownTotal(item)) {
             return write(formatByteAmount(item.bytesDownloaded, language));
         }
         const total = formatByteAmount(item.totalBytes, language);

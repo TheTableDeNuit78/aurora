@@ -93,6 +93,13 @@ export const DB_WORKER_OPERATIONS = [
 export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
 
 /**
+ * How long a write of the database worker waits for another worker's to end
+ * (its `busy_timeout`) before it fails; the quit waits past it for what is his
+ * (`held-writes.ts`).
+ */
+export const DB_WRITE_LOCK_WAIT_MS = 5_000;
+
+/**
  * Worker operations only the main process asks for, with no renderer channel:
  * the French-sound listening's candidates carry each source's credentials,
  * which never travel to the renderer (C142 a); so do the titles whose sound
@@ -182,7 +189,6 @@ export const DB_OPERATION_PHASES = {
     DELETING_FAVORITES: 'deleting-favorites',
     DELETING_RECENTLY_VIEWED: 'deleting-recently-viewed',
     DELETING_PLAYBACK_POSITIONS: 'deleting-playback-positions',
-    DELETING_DOWNLOADS: 'deleting-downloads',
     DELETING_CONTENT: 'deleting-content',
     DELETING_CATEGORIES: 'deleting-categories',
     DELETING_PLAYLIST: 'deleting-playlist',

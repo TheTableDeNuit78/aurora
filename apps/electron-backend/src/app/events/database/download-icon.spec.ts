@@ -3,6 +3,7 @@
  * real SQLite base in `download-queue-order.sqlite.spec.ts`.
  */
 import { getDatabase } from '../../database/connection';
+import { showDownloadsNearClock } from '../../services/close-to-tray.service';
 import { broadcastDownloadUpdate } from './download-broadcast';
 import {
     DownloadIcon,
@@ -12,6 +13,9 @@ import {
 import type { IconDownload } from './download-icon-progress';
 
 jest.mock('../../database/connection', () => ({ getDatabase: jest.fn() }));
+jest.mock('../../services/close-to-tray.service', () => ({
+    showDownloadsNearClock: jest.fn(),
+}));
 
 const row = (
     id: number,
@@ -36,11 +40,13 @@ function fakeWindow() {
 function setUp() {
     let rows: IconDownload[] = [];
     const read = jest.fn(async (_ids: readonly number[]) => rows);
-    const icon = new DownloadIcon(read);
+    const nearClock = jest.fn();
+    const icon = new DownloadIcon(read, nearClock);
     const win = fakeWindow();
     icon.attachToWindow(win);
     return {
         icon,
+        nearClock,
         read,
         win,
         /** The rows change; returns what the icon shows then. */
@@ -57,7 +63,7 @@ const RED = [1, { mode: 'error' }];
 
 describe('the downloads on the taskbar icon', () => {
     it('fills once for those asked for together, each for the same share', async () => {
-        const { now, read, win } = setUp();
+        const { nearClock, now, read, win } = setUp();
 
         expect(
             await now(row(1, 'downloading', 50, 100), row(2, 'queued'))
@@ -89,10 +95,22 @@ describe('the downloads on the taskbar icon', () => {
             0.08,
             { mode: 'normal' },
         ]);
-        // The same bar is not drawn again.
+        // The same bar is not drawn again; near the clock, where the icon
+        // also says it in figures, the true share is given each time.
+        expect(nearClock).toHaveBeenLastCalledWith({
+            value: 0,
+            mode: 'normal',
+        });
         win.setProgressBar.mockClear();
+        nearClock.mockClear();
+        await now(row(4, 'downloading', 1, 100));
         await now(row(4, 'downloading', 1, 100));
         expect(win.setProgressBar).not.toHaveBeenCalled();
+        expect(nearClock.mock.calls).toEqual([
+            [{ value: 0.01, mode: 'normal' }],
+        ]);
+        await now(row(4, 'completed', 100, 100));
+        expect(nearClock).toHaveBeenLastCalledWith(null);
     });
 
     it('only says that it works while no size is known', async () => {
@@ -182,7 +200,7 @@ describe('the downloads on the taskbar icon', () => {
             () =>
                 new Promise<IconDownload[]>((resolve) => answers.push(resolve))
         );
-        const icon = new DownloadIcon(read);
+        const icon = new DownloadIcon(read, jest.fn());
         const win = fakeWindow();
         icon.attachToWindow(win);
 
@@ -221,6 +239,10 @@ describe('the downloads on the taskbar icon', () => {
         broadcastDownloadUpdate();
         await new Promise(setImmediate);
         expect(win.setProgressBar).toHaveBeenLastCalledWith(0.3, {
+            mode: 'normal',
+        });
+        expect(showDownloadsNearClock).toHaveBeenLastCalledWith({
+            value: 0.3,
             mode: 'normal',
         });
         failed.mockRestore();

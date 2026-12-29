@@ -168,4 +168,31 @@ describe('The first import of a never imported Xtream catalog (3B-COMPTE-NEUF-PR
         expect(seen.idle.added).toBe(3);
         expect(seen.p4.status).toBe('completed');
     }, 35_000);
+
+    it('fills a catalog completed empty once the provider lists titles: « à jour » is never said over an empty page (Hugo #3070)', () => {
+        const seen = run<{
+            stillEmpty: XtreamCatalogSyncResult;
+            nowhere: XtreamCatalogSyncResult;
+            before: Written;
+            filled: XtreamCatalogSyncResult;
+            after: Written;
+        }>('completedEmpty');
+        // Empty on both sides: up to date.
+        expect(seen.stillEmpty.applied).toBe(true);
+        expect(seen.stillEmpty.skipped).toBeUndefined();
+        expect(seen.nowhere.skipped).toBe('empty');
+        expect(seen.before).toEqual({
+            rows: 0,
+            categories: 0,
+            status: 'completed',
+        });
+        expect(seen.filled.skipped).toBeUndefined();
+        expect(seen.filled.added).toBe(3);
+        expect(seen.filled.categoriesAdded).toBe(2);
+        expect(seen.after).toEqual({
+            rows: 3,
+            categories: 2,
+            status: 'completed',
+        });
+    }, 35_000);
 });

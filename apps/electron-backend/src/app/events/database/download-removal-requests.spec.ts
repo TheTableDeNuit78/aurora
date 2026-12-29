@@ -1,8 +1,14 @@
+import Database from 'better-sqlite3';
+import { getTableColumns } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import * as schema from '../../database/schema';
 import {
     createDownloadRow,
     getHandler,
     mockBroadcastDownloadUpdate,
     mockDownloadRow,
+    mockGetDatabase,
+    mockIsPartialClaimed,
     mockLstat,
     mockLstatSync,
     mockRemoveDownloadFromRuntime,
@@ -140,4 +146,75 @@ describe('downloads events: « Effacer les échoués » never takes a file on th
             );
         }
     );
+});
+
+// DEFAUT-TELECHARGER-MORCEAU-D-UN-AUTRE: a film erased by hand frees its name,
+// and the download that takes it fills the `.part` of that name.
+describe('downloads events: a piece leaves only with the download filling it', () => {
+    let sqlite: Database.Database;
+
+    function addDownload(id: number, status: string, filePath: string): void {
+        sqlite
+            .prepare(
+                'INSERT INTO downloads (id, status, file_path, content_type) VALUES (?, ?, ?, ?)'
+            )
+            .run(id, status, filePath, 'vod');
+    }
+
+    function rowIds(): unknown[] {
+        return sqlite
+            .prepare('SELECT id FROM downloads ORDER BY id')
+            .pluck()
+            .all();
+    }
+
+    beforeEach(async () => {
+        await setupDownloadsEventsHarness();
+        sqlite = new Database(':memory:');
+        const columns = Object.values(getTableColumns(schema.downloads)).map(
+            (column) =>
+                `"${column.name}" ${column.getSQLType()}${column.primary ? ' PRIMARY KEY' : ''}`
+        );
+        sqlite.exec(`CREATE TABLE downloads (${columns.join(', ')});`);
+        mockGetDatabase.mockResolvedValue(drizzle(sqlite, { schema }));
+        mockIsPartialClaimed.mockImplementation(
+            jest.requireActual<typeof import('./download-path-claimed')>(
+                './download-path-claimed'
+            ).isPartialClaimed
+        );
+        filesOnDisk();
+    });
+
+    afterEach(() => sqlite.close());
+
+    it('« Retirer de la liste » leaves the piece of the one that took the name', async () => {
+        addDownload(1, 'completed', '/downloads/Film.mp4');
+        // The same file under other capitals: Windows sees one file.
+        addDownload(2, 'paused', '/downloads/film.mp4');
+
+        await getHandler('DOWNLOADS_REMOVE')(null, 1);
+        expect(mockRemovePartialDownloadFile).not.toHaveBeenCalled();
+        expect(rowIds()).toEqual([2]);
+
+        // The other way round, the piece is its own: a finished film has none.
+        addDownload(3, 'completed', '/downloads/film.mp4');
+        await getHandler('DOWNLOADS_REMOVE')(null, 2);
+        expect(mockRemovePartialDownloadFile.mock.calls).toEqual([
+            ['/downloads/film.mp4'],
+        ]);
+        expect(rowIds()).toEqual([3]);
+    });
+
+    it('« Effacer les échoués » leaves the pieces of those that stay only', async () => {
+        addDownload(1, 'completed', '/downloads/on-its-way.mp4');
+        addDownload(2, 'downloading', '/downloads/on-its-way.mp4');
+        addDownload(3, 'failed', '/downloads/both-leave.mp4');
+        addDownload(4, 'canceled', '/downloads/both-leave.mp4');
+
+        await getHandler('DOWNLOADS_CLEAR_COMPLETED')(null);
+        expect(
+            new Set(mockRemovePartialDownloadFile.mock.calls.flat())
+        ).toEqual(new Set(['/downloads/both-leave.mp4']));
+        expect(rowIds()).toEqual([2]);
+    });
 });

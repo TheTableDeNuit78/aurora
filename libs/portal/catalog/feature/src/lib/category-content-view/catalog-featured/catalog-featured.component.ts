@@ -8,6 +8,7 @@ import {
     output,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
+import { NetworkAbsences } from '@iptvnator/services';
 import { PosterTwins, SheetPrefetchDirective } from '@iptvnator/ui/components';
 import { TranslatePipe } from '@ngx-translate/core';
 import type {
@@ -50,12 +51,15 @@ export class CatalogFeaturedComponent {
 
     private readonly twins = inject(PosterTwins);
 
-    /** The addresses that failed to load, until another title is featured. */
-    private readonly failedPosters = linkedSignal<
-        string | null,
-        ReadonlySet<string>
-    >({
-        source: () => this.featured()?.poster ?? null,
+    private readonly absences = inject(NetworkAbsences);
+
+    /**
+     * The addresses that failed to load, until another title is featured or a
+     * missing network is back.
+     */
+    private readonly failedPosters = linkedSignal<string, ReadonlySet<string>>({
+        source: () =>
+            `${this.absences.rounds()} ${this.featured()?.poster ?? ''}`,
         computation: () => new Set<string>(),
     });
 

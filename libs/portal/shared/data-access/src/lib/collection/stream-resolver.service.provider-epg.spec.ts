@@ -179,6 +179,7 @@ describe('StreamResolverService provider EPG', () => {
                         constructLiveUrl: jest.fn(
                             () => 'https://xtream.example.com/live/1'
                         ),
+                        constructAutoLiveTsUrl: jest.fn(),
                     },
                 },
                 { provide: DataService, useValue: dataService },

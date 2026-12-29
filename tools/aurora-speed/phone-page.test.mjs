@@ -116,10 +116,23 @@ test(
     () => {
         const shipped = JSON.parse(readFileSync(SHIPPED, 'utf8'));
         assert.match(shipped.temoin.mesure_du, /\d+ déc\. 2026/);
-        assert.equal(
-            judgePhonePage(shipped.comme_avant, shipped).verdict,
-            'tombé'
+        const { medianes, verdict } = judgePhonePage(
+            shipped.comme_avant,
+            shipped
         );
+        assert.equal(verdict, 'tombé');
+        // Each ceiling on its own: one set too high would hide behind the others.
+        for (const [visit, field, ceiling] of [
+            ['ouverture', 'ms', 'maxMs'],
+            ['ouverture', 'ko', 'maxKo'],
+            ['redemarrage', 'ms', 'maxMs'],
+            ['redemarrage', 'ko', 'maxKo'],
+            ['redemarrage', 'demandes', 'maxDemandes'],
+        ])
+            assert.ok(
+                medianes[visit][field] > shipped[visit][ceiling],
+                `${visit}.${ceiling} lets the old page through`
+            );
     }
 );
 

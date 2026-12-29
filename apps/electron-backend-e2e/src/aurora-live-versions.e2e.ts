@@ -24,7 +24,8 @@ import {
 // byte; « FR - FRANCE 2 HD » (10003) and « BE - BOOMERANG HD » loop a real
 // clip. Nothing is asked before the first click
 // (3R-ENLEVER-NE-REPONDENT-PAS-F4). Switzerland, not the Netherlands: the
-// French-only list hides a Dutch channel.
+// French-only list hides a Dutch channel. Idea 44: France 2 is one line, its
+// FHD version first, « FHD » on its own button after the name.
 // ---------------------------------------------------------------------------
 
 const tile = (page: Page, ...words: string[]) =>
@@ -79,9 +80,7 @@ test.describe('Aurora: the versions of a channel that sends nothing (C235 b, C23
                     if (
                         rows.some(
                             (row) =>
-                                (row.textContent ?? '').includes(
-                                    'FRANCE 2 FHD'
-                                ) &&
+                                (row.textContent ?? '').includes('FRANCE 2') &&
                                 !!row.querySelector(
                                     '[data-test-id="channel-list-starting"]'
                                 ) &&
@@ -208,7 +207,7 @@ test.describe('Aurora: the versions of a channel that sends nothing (C235 b, C23
             expect(silent).toBeGreaterThan(0);
             await page
                 .locator('app-channel-list-item')
-                .filter({ hasText: 'FR - FRANCE 2 FHD' })
+                .filter({ hasText: 'FR - FRANCE 2' })
                 .click();
             await expect
                 .poll(() => askedOf(10003), { timeout: 30_000 })

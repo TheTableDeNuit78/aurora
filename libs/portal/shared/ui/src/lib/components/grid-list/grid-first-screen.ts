@@ -95,25 +95,13 @@ export function createGridFirstScreen<T>(
     );
     const filling = computed(() => items().length > shown());
 
-    let frame: number | null = null;
-    let cancelIdle: (() => void) | null = null;
-    const fill = (): void => {
-        cancelIdle = null;
-        whole.set(true);
-    };
-    inject(DestroyRef).onDestroy(() => {
-        if (frame !== null) view.cancelAnimationFrame(frame);
-        cancelIdle?.();
-    });
+    let cancel: (() => void) | null = null;
+    inject(DestroyRef).onDestroy(() => cancel?.());
     afterRenderEffect({
         read: () => {
             const drawn = options.active() && items().length > 0;
-            if (!drawn || whole() || frame !== null) return;
-            // The callback comes before this picture's paint; the quiet time
-            // it asks for, after it.
-            frame = view.requestAnimationFrame(() => {
-                cancelIdle = whenIdle(fill);
-            });
+            if (!drawn || whole() || cancel) return;
+            cancel = oncePainted(view, () => whole.set(true));
         },
     });
 
@@ -122,6 +110,23 @@ export function createGridFirstScreen<T>(
             filling() ? items().slice(0, shown()) : items()
         ),
         filling,
+    };
+}
+
+/**
+ * Runs `task` once the next picture is painted and the page has a quiet
+ * moment, {@link FILL_AT_MOST_MS} later at most; gives what calls it off.
+ */
+export function oncePainted(view: Window, task: () => void): () => void {
+    let cancelIdle: (() => void) | null = null;
+    // The callback comes before this picture's paint; the quiet time it asks
+    // for, after it.
+    const frame = view.requestAnimationFrame(() => {
+        cancelIdle = whenIdle(task);
+    });
+    return () => {
+        view.cancelAnimationFrame(frame);
+        cancelIdle?.();
     };
 }
 

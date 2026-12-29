@@ -10,6 +10,7 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService } from '@iptvnator/services';
 import {
+    DownloadsJustEndedService,
     PlayingAnywhereService,
     PlayingStreamsService,
 } from '@iptvnator/ui/playback';
@@ -23,9 +24,11 @@ import {
     accountFullDialogConfig,
     AccountFullSheetComponent,
 } from './account-full-sheet.component';
+import { AccountOthersService } from './account-others.service';
 import { AccountPlaceAhead } from './account-place-ahead';
 import { readAccountUserInfo } from './account-user-info';
 import { ConnectionAhead } from './connection-ahead';
+import { JUST_STOPPED_MS, OthersSeenService } from './others-seen.service';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 export { ACCOUNT_FULL_CHECK_TIMEOUT_MS } from './account-user-info';
@@ -68,10 +71,10 @@ export type AccountFullPlaylist = Omit<AccountFullTarget, '_id'> & {
  * « Compte plein » before a start (the mock-up Hugo validated on 17 Nov 2026
  * at 13:22; the check of `account-connections.ts`, 17 Nov). Asks the provider
  * how many places the account uses, takes out what this app holds — its
- * player, its downloads, the streams it stopped or its probes opened a moment
- * ago and the provider still counts —, and opens the sheet when someone else
- * holds a place and the
- * new title would go over the plan.
+ * player, its downloads, the streams it stopped, the downloads that ended or
+ * the streams its probes opened a moment ago and the provider still counts —,
+ * and opens the sheet when someone else holds a place and the new title would
+ * go over the plan.
  */
 @Injectable({ providedIn: 'root' })
 export class AccountFullCheckService {
@@ -81,6 +84,10 @@ export class AccountFullCheckService {
     private readonly streams = inject(PlayingStreamsService);
     private readonly anywhere = inject(PlayingAnywhereService);
     private readonly pauses = inject(PlaybackDownloadPauseService);
+    private readonly downloadEnds = inject(DownloadsJustEndedService);
+    /** Who else was on the account this evening (C655 = 3). */
+    private readonly othersSeen = inject(OthersSeenService);
+    private readonly others = inject(AccountOthersService);
     /** The account read before the click (5-LECTEUR-F5). */
     private readonly ahead = new AccountPlaceAhead();
     /** The connection its film starts on, opened then too (idea 172). */
@@ -123,10 +130,15 @@ export class AccountFullCheckService {
      */
     private async read(account: AccountFullTarget) {
         const reading = readAccountUserInfo(this.api, account);
-        if (!this.letGo(account)) return reading;
-        const pc = this.anywhere.refreshElsewhereStops();
+        const pc = this.letGo(account)
+            ? this.anywhere.refreshElsewhereStops()
+            : null;
         const userInfo = await reading;
-        if (untracked(() => this.weigh(account, userInfo, 0).sheet)) {
+        this.others.read(account, userInfo);
+        // The PC knows its phone's stops by itself; the phone asks for its
+        // PC's once the sheet would show ({@link askPlace}).
+        if (window.electron) this.watch(account, userInfo);
+        if (pc && untracked(() => this.weigh(account, userInfo, 0).sheet)) {
             const enough = new Promise<void>((resolve) =>
                 setTimeout(resolve, PC_LOSSES_WAIT_MS)
             );
@@ -259,6 +271,7 @@ export class AccountFullCheckService {
         if (sheet) {
             await this.anywhere.refreshElsewhereStops();
             if (!stillWanted()) return false;
+            this.watch(account, userInfo);
             ({ sheet, others } = this.weigh(account, userInfo));
         }
         if (!sheet) return this.goes(account, userInfo, others);
@@ -285,11 +298,17 @@ export class AccountFullCheckService {
      * players, so they are taken out of its `others`.
      *
      * `recentlyReleased`: 0 to weigh as if nothing had just been let go.
+     * On an evening somebody else was there, only what stopped seconds ago:
+     * the provider never says more than the plan's places, so a parent who
+     * came after his film passed for it, and his next start cut them
+     * (DEFAUT-PARENT-COUPE-SIX-MINUTES, C655 = 3).
      */
     private weigh(
         account: AccountFullTarget,
         userInfo: Awaited<ReturnType<typeof readAccountUserInfo>>,
-        recentlyReleased = this.held(account).released.length
+        recentlyReleased = this.othersSeen.lately(account)
+            ? this.held(account).justStopped.length
+            : this.held(account).released.length
     ): { sheet: AccountFullSheet | null; others: number } {
         const { pulling, phone, pc } = this.held(account);
         const sheet = accountFullSheet(userInfo, {
@@ -308,6 +327,21 @@ export class AccountFullCheckService {
         return { sheet, others: Math.max(0, others - phone.length) };
     }
 
+    /**
+     * Somebody else has a place there now, whatever of his the provider may
+     * still count taken out: kept for the starts of the evening.
+     */
+    private watch(
+        account: AccountFullTarget,
+        userInfo: Awaited<ReturnType<typeof readAccountUserInfo>>
+    ): void {
+        untracked(() => {
+            const { released, pc } = this.held(account);
+            const { others } = this.weigh(account, userInfo, released.length);
+            if (others > pc.length) this.others.note(account);
+        });
+    }
+
     /** What this app, Hugo's phone and his PC hold or just left on the account. */
     private held(account: AccountFullTarget) {
         const ours = (url: string) => isXtreamAccountStreamUrl(url, account);
@@ -321,10 +355,23 @@ export class AccountFullCheckService {
         const said = this.anywhere
             .elsewhereStoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs)
             .filter(ours);
+        const ended = (withinMs: number) =>
+            this.downloadEnds
+                .within(withinMs, nowMs)
+                .filter((end) => this.streams.losses.mayCount(end))
+                .map(({ url }) => url)
+                .filter(ours);
         return {
             stopped,
             said,
-            released: [...stopped, ...said],
+            released: [...stopped, ...said, ...ended(RELEASED_STREAM_GRACE_MS)],
+            justStopped: [
+                ...this.streams
+                    .stopsWithin(JUST_STOPPED_MS, nowMs)
+                    .map(({ url }) => url),
+                ...this.anywhere.elsewhereStoppedWithin(JUST_STOPPED_MS, nowMs),
+                ...ended(JUST_STOPPED_MS),
+            ].filter(ours),
             pulling: downloadsPulling(this.downloads.downloads(), account._id),
             // What Hugo's phone reads on the account now: the sheet names it
             // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1). Not a film cut

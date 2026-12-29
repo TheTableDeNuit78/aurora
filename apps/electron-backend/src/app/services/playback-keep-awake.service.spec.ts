@@ -8,6 +8,7 @@ jest.mock('electron', () => ({
 
 import { powerSaveBlocker, WebContents } from 'electron';
 import {
+    isPlaybackKeptAwake,
     resetPlaybackKeepAwakeForTesting,
     setPlaybackKeepAwake,
 } from './playback-keep-awake.service';
@@ -67,9 +68,11 @@ describe('playback keep-awake service', () => {
         expect(mockedBlocker.start).toHaveBeenCalledWith(
             'prevent-display-sleep'
         );
+        expect(isPlaybackKeptAwake()).toBe(true);
 
         setPlaybackKeepAwake(sender, false);
         expect(mockedBlocker.stop).toHaveBeenCalledWith(7);
+        expect(isPlaybackKeptAwake()).toBe(false);
     });
 
     it('does not stop a blocker that was never started', () => {

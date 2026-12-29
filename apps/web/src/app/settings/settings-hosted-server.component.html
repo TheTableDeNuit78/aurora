@@ -206,6 +206,9 @@
                             mat-flat-button
                             type="button"
                             [disabled]="shareLan() && !address()"
+                            (pointerenter)="prepare()"
+                            (focus)="prepare()"
+                            (pointerdown)="prepare()"
                             (click)="start()"
                             class="settings-primary-button"
                             data-test-id="hosted-server-start"
