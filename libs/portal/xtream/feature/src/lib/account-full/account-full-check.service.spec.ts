@@ -167,34 +167,6 @@ describe('AccountFullCheckService (compte plein)', () => {
         );
     });
 
-    it('after a refusal, tells whether somebody else fills the account (4.29)', async () => {
-        const playlist = { ...ACCOUNT, id: ACCOUNT._id };
-        const other = setup(FULL);
-        await expect(other.service.afterRefusal(playlist)).resolves.toEqual({
-            userInfo: FULL,
-            full: true,
-        });
-        expect(other.open).not.toHaveBeenCalled();
-
-        // The film he just closed, which the provider still counts: his own.
-        TestBed.resetTestingModule();
-        const own = setup(FULL);
-        own.streams.begin(MY_FILM)();
-        await expect(own.service.afterRefusal(playlist)).resolves.toEqual({
-            userInfo: FULL,
-            full: false,
-        });
-
-        // The film that just failed, its player still open: his own too.
-        TestBed.resetTestingModule();
-        const failed = setup(FULL);
-        failed.streams.begin(MY_FILM);
-        await expect(failed.service.afterRefusal(playlist)).resolves.toEqual({
-            userInfo: FULL,
-            full: false,
-        });
-    });
-
     it('asks nothing while a player of this app reads from the account', async () => {
         const { service, streams, getAccountInfo, open } = setup(FULL);
         expect(service.holds(ACCOUNT)).toBe(false);

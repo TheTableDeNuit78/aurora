@@ -45,27 +45,6 @@ const NOT_RECOVERABLE_DETAILS: ReadonlySet<string> = new Set([
     'FormatUnsupported',
 ]);
 
-/** A failure, as mpegts.js says it. */
-export interface MpegTsFailure {
-    readonly type: string;
-    readonly details: string;
-    readonly info: { readonly code: number; readonly msg: string };
-}
-
-/** What a stream the provider closed for good tells the panel. */
-export const CLOSED_FOR_GOOD: MpegTsFailure = {
-    type: NETWORK_ERROR,
-    details: 'UnrecoverableEarlyEof',
-    info: { code: -1, msg: 'The provider closed the stream' },
-};
-
-/** What no engine says of a stream open and silent. */
-export const NOTHING_RECEIVED: MpegTsFailure = {
-    type: NETWORK_ERROR,
-    details: 'ConnectingTimeout',
-    info: { code: -1, msg: 'Nothing received' },
-};
-
 /** How long a restarted stream must hold before its tries count from zero:
  * a provider that sends a few seconds (an « unavailable » clip) and closes
  * again must not be asked again and again without waiting. */

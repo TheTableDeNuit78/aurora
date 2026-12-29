@@ -1,15 +1,10 @@
-import { Injectable, Injector, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import {
-    NetworkStatusService,
-    StreamProbeService,
-    StreamRefusalService,
-} from '@iptvnator/services';
+import { NetworkStatusService, StreamProbeService } from '@iptvnator/services';
 import {
     missesConnection,
     PlayingStreamsService,
 } from '@iptvnator/ui/playback';
-import { askRefusalReason, isRefusal } from '../xtream-refusal-reason';
 import {
     injectLiveRefusalCheck,
     REFUSED_STREAM_HTTP_STATUS,
@@ -80,8 +75,6 @@ export function injectLiveSessionFailures() {
     const streams = inject(PlayingStreamsService);
     const network = inject(NetworkStatusService);
     const probes = inject(StreamProbeService);
-    const refusals = inject(StreamRefusalService);
-    const injector = inject(Injector);
     // C179 (Hugo, 29 Nov 2026 at 02:27): the address refused while somebody
     // else is on the account, for the player's message; null once one plays.
     const accountInUse = signal<string | null>(null);
@@ -97,29 +90,6 @@ export function injectLiveSessionFailures() {
         missesConnection(streamUrl, network.offlineSince(), probes);
     const justNow = (at: number | undefined): boolean =>
         at !== undefined && Date.now() - at < LIVE_FAILED_ANSWER_MS;
-    const titleOf = (channel: PlayedChannel) => `live:${channel.xtream_id}`;
-    /**
-     * 4.29: on a network paid by the gigabyte, the provider may refuse them
-     * all: its account is asked, and the player says it. Anywhere else, a
-     * channel refused is the channel's own, and nothing is read.
-     */
-    const tellWhy = async (
-        channel: PlayedChannel,
-        streamUrl: string,
-        status: number | null | undefined
-    ): Promise<void> => {
-        const account = store.currentPlaylist();
-        if (!account || !refusals.onCountedNetwork()) return;
-        const reason = await askRefusalReason(
-            injector,
-            account,
-            titleOf(channel),
-            status
-        );
-        // He went to another channel meanwhile: its own words stay.
-        if (streams.refusalStatus(streamUrl) !== undefined)
-            refusals.tell(streamUrl, reason);
-    };
     return {
         /** It failed on its own account less than 30 min ago. */
         failed: (channelId: number): boolean => lastOf(channelId) === false,
@@ -142,9 +112,6 @@ export function injectLiveSessionFailures() {
             streamUrl: string
         ): void {
             const status = streams.refusalStatus(streamUrl);
-            refusals.tell(streamUrl, null);
-            if (isRefusal(status) && status !== REFUSED_STREAM_HTTP_STATUS)
-                void tellWhy(channel, streamUrl, status);
             if (status === 404 || status === 410)
                 return starts.note(account.id, channel.xtream_id, false);
             if (status !== null && status !== REFUSED_STREAM_HTTP_STATUS)
@@ -181,7 +148,6 @@ export function injectLiveSessionFailures() {
             channel: PlayedChannel
         ): void {
             accountInUse.set(null);
-            refusals.played(account.id, titleOf(channel));
             starts.note(account.id, channel.xtream_id, true);
         },
     };

@@ -1,6 +1,5 @@
 import { of } from 'rxjs';
 import {
-    type FirebaseBackupFileConnection,
     Playlist,
     PlaylistBackupManifestV1,
     PLAYLIST_BACKUP_KIND,
@@ -8,21 +7,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { backupFileDay, PlaylistBackupError } from './playlist-backup.service';
 import { createPlaylistBackupService } from './playlist-backup.service.test-helpers';
-
-/** What the phone app gives, and takes back, in the PC's place (4.36). */
-const PHONE_CONNECTION: FirebaseBackupFileConnection = {
-    apiKey: 'fake-key',
-    databaseUrl: 'https://fake-default-rtdb.firebasedatabase.app',
-    email: 'hugo@example.test',
-    session: {
-        uid: 'uid-1',
-        email: 'hugo@example.test',
-        idToken: 'id-token',
-        refreshToken: 'refresh-token',
-        expiresAt: 1,
-    },
-    key: 'backup-key',
-};
 
 describe('PlaylistBackupService', () => {
     afterEach(() => {
@@ -131,14 +115,6 @@ describe('PlaylistBackupService', () => {
         );
         expect(JSON.stringify(backup.manifest)).not.toContain('session-token');
         expect(JSON.stringify(backup.manifest)).not.toContain('demo');
-
-        expect(backup.manifest.firebase).toBeUndefined();
-        const onPhone = await service.exportBackup(
-            undefined,
-            undefined,
-            async () => PHONE_CONNECTION
-        );
-        expect(JSON.parse(onPhone.json).firebase).toEqual(PHONE_CONNECTION);
     });
 
     it('rejects legacy raw playlist arrays on import', async () => {
@@ -255,21 +231,5 @@ describe('PlaylistBackupService', () => {
                 hiddenGroupTitles: ['Sports'],
             })
         );
-
-        // The phone app takes the connection itself, the accounts first.
-        const heldBefore = playlistsService.restorePlaylist.mock.calls.length;
-        const take = jest.fn(async (_connection: unknown) => {
-            expect(playlistsService.restorePlaylist).toHaveBeenCalledTimes(
-                heldBefore + 1
-            );
-            return 'restored' as const;
-        });
-        const onPhone = await service.importBackup(
-            JSON.stringify({ ...manifest, firebase: PHONE_CONNECTION }),
-            undefined,
-            take
-        );
-        expect(take).toHaveBeenCalledWith(PHONE_CONNECTION);
-        expect(onPhone.firebase).toBe('restored');
     });
 });

@@ -235,8 +235,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
             };
             harness.dbService.getXtreamContent.mockResolvedValue([row]);
             await harness.dataSource.readAhead(playlistId, 'movie');
-            // Its code comes first, never at startup, then a rest of the page.
-            await import('./catalog-rows-ahead');
             await new Promise((resolve) => setTimeout(resolve, 20));
             expect(reads).toBeGreaterThan(0);
             reads = 0;

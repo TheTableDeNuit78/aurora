@@ -10,7 +10,6 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { channelTunedAgain } from './channel-tuned-again';
 import {
     PLAYER_PREFERRED_LANGUAGES,
     type PlayerPreferredLanguages,
@@ -209,10 +208,8 @@ export class ControlsTitleMemory {
             const key = this.sessionKey();
             return key ? titleMemoryKeys(key) : null;
         });
-        const tunedAgain = channelTunedAgain(this.sessionKey);
         effect(() => {
             const keys = this.keys();
-            const anew = tunedAgain();
             if (keys?.file !== this.appliedFor) {
                 // A new title: each of its choices may be applied once.
                 this.appliedFor = keys?.file ?? null;
@@ -221,11 +218,6 @@ export class ControlsTitleMemory {
                 this.memory = keys
                     ? untracked(() => this.readMemory(keys))
                     : NO_MEMORY;
-            } else if (keys && anew) {
-                // Its engine starts by the settings, its tracks not listed yet.
-                this.applied.delete('audio');
-                this.applied.delete('subtitles');
-                this.memory = untracked(() => this.readMemory(keys));
             }
             // Nothing left to apply: the effect stops following the engine
             // (it reads no state) until the next title.
@@ -398,9 +390,9 @@ export class ControlsTitleMemory {
                 return false;
             }
             if (title?.subtitles === '') {
-                // Even with none on: the settings' own may be on its way, and
-                // told on a moment later (Android's player).
-                commands.setSubtitleTrack(-1);
+                if (state.subtitlesEnabled) {
+                    commands.setSubtitleTrack(-1);
+                }
                 return true;
             }
             const kept = trackByLabel(state.subtitleTracks, title?.subtitles);

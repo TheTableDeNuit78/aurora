@@ -16,24 +16,6 @@
             >{{ 'EMBEDDED_MPV.PLAYER.JUMPS_REFUSED' | translate }}</span
         >
     }
-    @case ('sound-unread') {
-        <span
-            class="player-resume-offer__text"
-            data-test-id="player-sound-unread"
-            >{{
-                'EMBEDDED_MPV.PLAYER.SOUND_UNREAD'
-                    | translate: { sound: resume().sound() }
-            }}</span
-        >
-        <button
-            type="button"
-            class="player-resume-offer__restart"
-            data-test-id="player-open-elsewhere"
-            (click)="resume().openElsewhere()"
-        >
-            {{ 'EMBEDDED_MPV.PLAYER.OPEN_ELSEWHERE' | translate }}
-        </button>
-    }
     @case ('offer') {
         <span class="player-resume-offer__text">
             {{ 'EMBEDDED_MPV.PLAYER.RESUMED_AT' | translate }}

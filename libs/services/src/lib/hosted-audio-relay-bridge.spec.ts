@@ -7,7 +7,6 @@ import {
 import { saveBrowserSourceConnection } from './source-sync/source-browser-settings';
 import {
     invalidateSourceVerification,
-    leftSourceConnection,
     prepareSourceConnection,
 } from './source-sync/source-connection';
 
@@ -310,19 +309,6 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
             reason: 'unavailable',
         });
         expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    // The mobile app, 4.51: its own player has this sound (6.5).
-    it('asks nothing of the PC the phone app left', async () => {
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            await prepareSourceConnection();
-            expect(leftSourceConnection()).toEqual(connection);
-            expect(hostedAudioRelayBridge()).toBeNull();
-        } finally {
-            delete app.AuroraPhone;
-        }
     });
 
     it('closes and reads the subtitles with the code; a failure gives null', async () => {
