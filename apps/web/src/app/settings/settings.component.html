@@ -122,13 +122,21 @@
                         />
                     }
                     @case ('dashboard') {
-                        <app-settings-dashboard-section [form]="settingsForm" />
+                        <app-settings-dashboard-section
+                            [form]="settingsForm"
+                            (railOrderChange)="
+                                form.selectDashboardRailOrder($event)
+                            "
+                        />
                     }
                     @case ('tmdb') {
                         <app-settings-tmdb-section [form]="settingsForm" />
                     }
                     @case ('server') {
                         <app-settings-server-section />
+                    }
+                    @case ('phone-app') {
+                        <app-settings-phone-app-section />
                     }
                     @case ('backup') {
                         <!-- Backup & data: the former Reset page is this
@@ -189,6 +197,7 @@
                                 supportsStartupWindowMode
                             "
                             [supportsXtreamUpdatePeriod]="isDesktop"
+                            [supportsErrorReport]="isDesktop"
                         />
                     }
                 }

@@ -86,6 +86,7 @@ class MockXtreamStore {
         this.searchResultsTerm.set(null);
     });
     searchContent = jest.fn();
+    prepareSearch = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
@@ -535,13 +536,17 @@ describe('SearchResultsComponent search trigger', () => {
         store.searchResults.set([createSearchItem({ title: 'System' })]);
         store.clearSearchResults.mockClear();
 
+        // Two letters still search (idea 117: « M6 »), one does not.
         store.setSearchTerm('sy');
         TestBed.flushEffects();
+        expect(store.clearSearchResults).not.toHaveBeenCalled();
+        store.setSearchTerm('s');
+        TestBed.flushEffects();
 
-        expect(searchedTerms()).toEqual(['system']);
+        expect(searchedTerms()).toEqual(['system', 'sy']);
         expect(store.clearSearchResults).toHaveBeenCalledTimes(1);
         expect(store.searchResults()).toEqual([]);
-        expect(store.searchTerm()).toBe('sy');
+        expect(store.searchTerm()).toBe('s');
     });
 });
 
@@ -584,6 +589,8 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
         );
         TestBed.flushEffects();
         expect(searchedTerms(store)).toEqual(['matrix']);
+        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: nothing to ready before the lists.
+        expect(store.prepareSearch).not.toHaveBeenCalled();
 
         // Nothing found yet, and nothing said of it: the page waits, never
         // « Aucun résultat » for a title about to come.
@@ -601,6 +608,21 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
 
         expect(searchedTerms(store)).toEqual(['matrix', 'matrix']);
         expect(component.isWaitShown()).toBe(true);
+        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
+
+        // Two letters keep the start of the page all along (idea 117): no
+        // spinner between it and itself.
+        store.isLoadingContent.set(true);
+        store.setSearchTerm('m6');
+        TestBed.flushEffects();
+        store.isSearching.set(false);
+        store.searchResultsTerm.set('m6');
+        expect(component.isWaitShown()).toBe(false);
+        store.isLoadingContent.set(false);
+        TestBed.flushEffects();
+
+        expect(searchedTerms(store).slice(2)).toEqual(['m6', 'm6']);
+        expect(component.isWaitShown()).toBe(false);
     });
 
     it('searches once when a new term and the loaded catalog arrive together', () => {
@@ -623,6 +645,7 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
         TestBed.flushEffects();
 
         expect(searchedTerms(store)).toEqual(['matrix']);
+        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
     });
 });
 

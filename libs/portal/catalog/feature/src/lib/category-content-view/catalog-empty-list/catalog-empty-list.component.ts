@@ -34,6 +34,8 @@ export class CatalogEmptyListComponent {
     private readonly listSearch = inject(CATALOG_LIST_SEARCH);
 
     readonly term = input('');
+    /** Idea 65: a platform with nothing here, and the way back. */
+    protected readonly platforms = this.catalog.platforms;
 
     /** The categories that have it; null: nothing to say about them. */
     protected readonly elsewhere = computed(() =>

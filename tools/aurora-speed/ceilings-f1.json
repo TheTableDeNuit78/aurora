@@ -14,55 +14,55 @@
             "ecran": "accueil",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 30,
+            "coutMax": 21,
             "reduitMax": 85,
             "commit": "1-a (fondu 16 ms en dedans)",
             "mesure_du": "27 nov. 2026, 00:32-00:39 : coût 34 avant, 3 après ; sans animations 57 (54–73) avant, 69 (57–75) après. 01:04-01:10, le même code de l'Accueil (1-a, dans les deux exe de 1-h) : coût 8 et 25",
-            "raison": "posé à 25 le 27 nov. 2026 à 00:55 ; relevé à 30 à 01:12 : le même code a coûté 25 ms dans la série de 1-h (bruit de 3 passages, 3 à 25 ms) ; à 30, l'avant de 1-a (34, 37) tombe encore"
+            "raison": "posé à 25 le 27 nov. 2026 à 00:55 ; relevé à 30 à 01:12 : le même code a coûté 25 ms dans la série de 1-h (bruit de 3 passages, 3 à 25 ms) ; à 30, l'avant de 1-a (34, 37) tombe encore ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : coût des fondus 30 → 21 (mesuré 2 et 0), exe 8f19aeffb"
         },
         {
             "nom": "1-a l'Accueil, 2e tour : le fondu de la vitrine et des rangées",
             "ecran": "accueil",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 25,
+            "coutMax": 20,
             "reduitMax": 72,
             "commit": "1-a (fondu 16 ms en dedans)",
             "mesure_du": "27 nov. 2026, 00:32-00:39 : coût 37 avant, 13 après ; sans animations 55 (50–74) avant, 57 (46–78) après",
-            "raison": "posé le 27 nov. 2026 ; le coût d'avant (37) tombe, celui d'après passe avec 12 ms de marge"
+            "raison": "posé le 27 nov. 2026 ; le coût d'avant (37) tombe, celui d'après passe avec 12 ms de marge ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : coût des fondus 25 → 20 (mesuré 0 et 0), exe 8f19aeffb"
         },
         {
             "nom": "1-h Films, 2e tour : les 5 affiches de la grille (leur fondu)",
             "ecran": "films",
             "tour": 2,
             "mesure": "complet",
-            "coutMax": 45,
-            "reduitMax": 90,
+            "coutMax": 20,
+            "reduitMax": 82,
             "commit": "1-h (fondu des affiches 16 ms en dedans)",
             "mesure_du": "27 nov. 2026, 01:04-01:10 : normal 103 (89–109) avant, 87 (75–120) après ; coût 22 avant, 21 après ; sans animations 81 (64–124) avant, 66 (66–71) après. Avant 1-a : 167 et 73, coût 94",
-            "raison": "posé le 27 nov. 2026 à 01:13. Le bruit : le même code (l'exe avec 1-a, sans 1-h) a coûté 38 à 00:32 et 22 à 01:04, soit 16 ms d'écart, plus que le gain de 1-h (une image, 16 ms). Le plafond tient donc le coût d'après (21) plus le plus grand écart vu sur un même code (22 ms, Séries 2e tour) ; un retour au fondu d'avant 1-a (coût 94) tombe. La 1re image vide, elle, est gardée par grid-list-poster-fade.spec.ts"
+            "raison": "posé le 27 nov. 2026 à 01:13. Le bruit : le même code (l'exe avec 1-a, sans 1-h) a coûté 38 à 00:32 et 22 à 01:04, soit 16 ms d'écart, plus que le gain de 1-h (une image, 16 ms). Le plafond tient donc le coût d'après (21) plus le plus grand écart vu sur un même code (22 ms, Séries 2e tour) ; un retour au fondu d'avant 1-a (coût 94) tombe. La 1re image vide, elle, est gardée par grid-list-poster-fade.spec.ts ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : sans animations 90 → 82 (mesuré 63 et 61), coût des fondus 45 → 20 (mesuré 0 et 0), exe 8f19aeffb"
         },
         {
             "nom": "1-h Séries, 1er tour : les 5 affiches de la grille (leur fondu)",
             "ecran": "series",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 45,
-            "reduitMax": 100,
+            "coutMax": 20,
+            "reduitMax": 92,
             "commit": "1-h (fondu des affiches 16 ms en dedans)",
             "mesure_du": "27 nov. 2026, 01:04-01:10 : normal 112 (106–130) avant, 90 (86–122) après ; coût 36 avant, 21 après ; sans animations 76 (65–134) avant, 69 (67–95) après",
-            "raison": "posé le 27 nov. 2026 à 01:13 : le coût d'après (21) plus le bruit de 3 passages (le même code : 28 à 00:32, 36 à 01:04) ; un retour au fondu d'avant 1-a (coût 104) tombe ; la 1re image vide : grid-list-poster-fade.spec.ts"
+            "raison": "posé le 27 nov. 2026 à 01:13 : le coût d'après (21) plus le bruit de 3 passages (le même code : 28 à 00:32, 36 à 01:04) ; un retour au fondu d'avant 1-a (coût 104) tombe ; la 1re image vide : grid-list-poster-fade.spec.ts ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : sans animations 100 → 92 (mesuré 70 et 74), coût des fondus 45 → 20 (mesuré 0 et 0), exe 8f19aeffb"
         },
         {
             "nom": "1-h Séries, 2e tour : les 5 affiches de la grille (leur fondu)",
             "ecran": "series",
             "tour": 2,
             "mesure": "complet",
-            "coutMax": 35,
-            "reduitMax": 80,
+            "coutMax": 27,
+            "reduitMax": 51,
             "commit": "1-h (fondu des affiches 16 ms en dedans)",
             "mesure_du": "27 nov. 2026, 01:04-01:10 : normal 88 (76–105) avant, 65 (53–73) après ; coût 20 avant, 11 après ; sans animations 68 (60–86) avant, 54 (52–64) après",
-            "raison": "posé le 27 nov. 2026 à 01:13 : le coût d'après (11) plus le bruit de 3 passages (le même code : 42 à 00:32, 20 à 01:04, 22 ms d'écart) ; la 1re image vide : grid-list-poster-fade.spec.ts"
+            "raison": "posé le 27 nov. 2026 à 01:13 : le coût d'après (11) plus le bruit de 3 passages (le même code : 42 à 00:32, 20 à 01:04, 22 ms d'écart) ; la 1re image vide : grid-list-poster-fade.spec.ts ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : sans animations 80 → 51 (mesuré 25 et 36), coût des fondus 35 → 27 (mesuré 13 et 0), exe 8f19aeffb"
         },
         {
             "nom": "Le démarrage : du lancement de l'exe au contenu de l'Accueil",
@@ -79,11 +79,11 @@
             "ecran": "films",
             "tour": 1,
             "mesure": "contenu",
-            "reduitMax": 1100,
+            "reduitMax": 537,
             "calme": { "temoinMax": 27, "reduitMax": 490 },
             "commit": "B 51eed4ccb, A e52bfc674 ; les verrous de leur cause : with-content.feature.warm-status.spec.ts (B) et with-content.feature.warm-reads.spec.ts (A)",
             "mesure_du": "27 nov. 2026, médianes sans animations (3 passages) : avant B et A, au calme (témoin 23), 515 (05:30), normal 567 ; sous la charge (témoin 30-34), 670, 697, 762, 975 (00:33-01:05). Avec B et A, au calme (témoin 23), 421 (421–428), normal 446 (410–455) (07:39). La sonde de la 1re carte (films-t1/creneau-1e-b.txt, 6 tours alternés) : Films 462 → 418, Séries 568 → 425",
-            "raison": "posé le 27 nov. 2026 à 07:49. Pas de coutMax : ce tour charge des données et n'a pas de fondu à lui (les affiches de Films sont au verrou 1-h), et normal − sans animations y va de −207 à +150 sous la charge. Deux paliers, comme le démarrage : 1100 toujours (la plus haute médiane vue, 975, avant B et A, plus 13 %), 490 au calme (421 plus 69) — l'avant de B et A au calme (515) tombe"
+            "raison": "posé le 27 nov. 2026 à 07:49. Pas de coutMax : ce tour charge des données et n'a pas de fondu à lui (les affiches de Films sont au verrou 1-h), et normal − sans animations y va de −207 à +150 sous la charge. Deux paliers, comme le démarrage : 1100 toujours (la plus haute médiane vue, 975, avant B et A, plus 13 %), 490 au calme (421 plus 69) — l'avant de B et A au calme (515) tombe ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : sans animations 1100 → 537 (mesuré 427 et 493), exe 8f19aeffb"
         },
         {
             "nom": "1-m Direct, 1er tour : « Tout », avec les chaînes 4K et les chaînes multipliées en bas (le tri ne coûte rien)",
@@ -100,16 +100,16 @@
             "ecran": "fiche",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 25,
+            "coutMax": 20,
             "reduitMax": 55,
             "calme": { "temoinMax": 27, "reduitMax": 38 },
             "commit": "une baisse d'avant le 27 nov. (C148 a) : 0bbc56f70, la 1re image 41 ms plus tôt (normalizeTitleKeys, 40,8 ms à chaque fiche) ; le verrou de sa cause : tmdb-similar.util.spec.ts et xtream-workspace-route-session.service.spec.ts (2 et 1 rouges sur ses mutants, au commit)",
             "mesure_du": "27 nov. 2026, sans animations : 22 (08:06, un passage, exe sur e52bfc674) ; 23 (23–24) sur 3 passages à 11:10 (exe sur 10309b2d8, témoin 24) ; normal 24 (24–24), coût 1. La 1re ouverture de la même carte : 46",
-            "raison": "posé le 27 nov. 2026 à 11:23. Un retour de la cause rajoute environ 41 ms (23 + 41 = 64) : il tombe au calme (38 = 23 plus 15) comme sous la charge (55 = 23 plus 32, la place d'une machine chargée jusqu'au plafond du témoin, 45). coutMax 25, celui de la 4 sur la même fiche au 1er tour (4-11, ceilings-f4.json) : la fiche n'a pas de fondu à elle"
+            "raison": "posé le 27 nov. 2026 à 11:23. Un retour de la cause rajoute environ 41 ms (23 + 41 = 64) : il tombe au calme (38 = 23 plus 15) comme sous la charge (55 = 23 plus 32, la place d'une machine chargée jusqu'au plafond du témoin, 45). coutMax 25, celui de la 4 sur la même fiche au 1er tour (4-11, ceilings-f4.json) : la fiche n'a pas de fondu à elle ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : coût des fondus 25 → 20 (mesuré 0 et 0), exe 8f19aeffb"
         }
     ],
     "retires": [
-                {
+        {
             "nom": "e Nouveautés, 1er tour : les premières cartes des films et des séries",
             "ecran": "nouveautes",
             "tour": 1,

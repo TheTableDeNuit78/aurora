@@ -22,7 +22,7 @@ import type Database from 'better-sqlite3';
  * never newer. The tests follow SCHEMA_GENERATION (a newer base is
  * SCHEMA_GENERATION + 1): a raise is this constant and its line, nothing else.
  */
-export const SCHEMA_GENERATION = 6;
+export const SCHEMA_GENERATION = 7;
 
 /**
  * The schema of each generation, as `schemaFingerprint`
@@ -44,6 +44,9 @@ export const SCHEMA_FINGERPRINTS: Readonly<Record<number, string>> = {
     5: '79ca6d6a989e45111d7980446707fa3535ac3c7d6763a22b96f9de354e92d54f',
     // 5-LANCEMENT-F4: the cards' names have an index of their own.
     6: 'b2e7145adce8144a44c5e514074e6e8ca4891c6c8dfa723e1106d177aeaf9848',
+    // 5-FILM-SON-RETENU-APRES-FERMETURE-F5: the sound the relay read in a
+    // film, with its resume point.
+    7: 'f03f435a7f62c621af8914444b405ba6aaa31674e43e427ec7ae2d166fe2c460',
 };
 
 /** 4-24 d: a copy taken before an update that this version can take back. */

@@ -173,6 +173,7 @@
             [rowFocused]="focus()?.row === index"
             [focusedBlock]="focusedBlockFor(index)"
             [tabbable]="tabbableRow() === index"
+            [visibleStart]="view.scrollLeft"
             [visibleEnd]="view.visibleEndPx"
             [style.height.px]="rowHeightPx()"
             (focusRequested)="focusCell(index, $event)"

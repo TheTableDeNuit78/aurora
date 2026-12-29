@@ -140,6 +140,12 @@
     }
 }
 
+// The room of the rows to come (`checkListFirstRows`). Scrolled down to it,
+// the list stays there while they take its place.
+@mixin rows-to-come {
+    overflow-anchor: none;
+}
+
 // IPTVnator's count of titles, after the name: quieter than it.
 @mixin count {
     flex: none;

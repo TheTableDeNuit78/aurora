@@ -124,6 +124,34 @@ describe('XtreamFullEpgService', () => {
         expect(unpaced).toHaveBeenCalledTimes(1);
     });
 
+    it('gives the mapped guide of this PC in the meantime, and tells the provider nothing of it', async () => {
+        importedFirst = false;
+        const here = [{ title: 'On This PC' }];
+        const theirs = [{ title: 'From The Provider' }];
+        let answer!: (items: never) => void;
+        getFullEpg.mockImplementationOnce(
+            () => new Promise((resolve) => (answer = resolve))
+        );
+        getProgramsForChannel.mockResolvedValueOnce(here as never);
+        const meanwhile = jest.fn();
+
+        const result = TestBed.inject(XtreamFullEpgService).load(
+            credentials,
+            101,
+            'synthetic.original',
+            { meanwhile }
+        );
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(getProgramsForChannel).toHaveBeenCalledWith('synthetic.mapped');
+        expect(meanwhile).toHaveBeenCalledWith(here);
+        expect(getFullEpg).toHaveBeenCalledWith(expect.anything(), 101, {
+            suppressErrorLog: true,
+        });
+        answer(theirs as never);
+        expect(await result).toBe(theirs);
+    });
+
     it('does not start a schedule lookup if the consumer leaves before the mapping returns', async () => {
         let finish!: (mapping: { epgChannelId: string }) => void;
         getEpgMapping.mockImplementation(

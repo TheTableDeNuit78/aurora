@@ -16,7 +16,11 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { phoneUpright, SheetPrefetchDirective } from '@iptvnator/ui/components';
+import {
+    phoneUpright,
+    PosterTwins,
+    SheetPrefetchDirective,
+} from '@iptvnator/ui/components';
 import { map } from 'rxjs';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
 import { SheetUnderBarService } from '@iptvnator/portal/shared/util';
@@ -62,6 +66,8 @@ export interface ActorCard {
     mediaType: ActorViewItem['mediaType'];
     key: string;
     subline: ActorViewText[];
+    /** Its poster at the size the grids' cards ask (`PosterTwins`), or null */
+    poster: string | null;
     /** Which of the mock-up's drawn posters stands in for a missing one */
     tone: number;
     /** « Sur le disque » or « Nouveau » on the poster */
@@ -94,6 +100,7 @@ const POSTER_TONES = 6;
 })
 export class ActorViewComponent {
     private readonly translate = inject(TranslateService);
+    private readonly twins = inject(PosterTwins);
 
     readonly profile = input<ActorProfile | null>(null);
     readonly items = input<ActorViewItem[]>([]);
@@ -185,6 +192,7 @@ export class ActorViewComponent {
             mediaType: item.mediaType,
             key: `${item.mediaType}-${item.tmdbId}`,
             subline: cardSubline(item),
+            poster: this.twins.cardAddresses(item.posterUrl)[0] ?? null,
             tone: Math.abs(item.tmdbId) % POSTER_TONES,
             badge: cardBadge(item, isActorOrigin(item, origin)),
             progress: cardProgress(item),

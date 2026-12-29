@@ -122,12 +122,7 @@ export function closeWorkerDatabase(): void {
         return;
     }
 
-    try {
-        sqlite.pragma('optimize');
-    } catch {
-        // Optimize is advisory; never block close on it.
-    }
-
+    // No `PRAGMA optimize`: `closeDatabase` (shared/database) says why.
     sqlite.close();
 
     if (isSqlTraceEnabled()) {

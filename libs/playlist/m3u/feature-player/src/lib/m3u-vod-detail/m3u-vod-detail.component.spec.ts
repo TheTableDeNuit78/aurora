@@ -1,5 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { TmdbEnrichmentService } from '@iptvnator/services';
 import { Channel, ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
@@ -48,6 +49,7 @@ class StubPortalInlinePlayerComponent {
     readonly overview = input<string | null>(null);
     readonly year = input<string | null>(null);
     readonly closed = output<void>();
+    readonly streamUrlCopied = output<void>();
 }
 
 const channel = (overrides: Partial<Channel> = {}): Channel =>
@@ -207,6 +209,18 @@ describe('M3uVodDetailComponent', () => {
         expect(inline?.isLive).toBe(false);
         expect(inline?.streamUrl).toBe('http://host/movie/user/pass/1.mkv');
         expect(inline?.title).toBe('Dune (2021) 1080p');
+    });
+
+    it('says the link is copied, as the other sheets do', async () => {
+        const said = jest
+            .spyOn(TestBed.inject(MatSnackBar), 'open')
+            .mockReturnValue(undefined as never);
+        await create({ channel: channel(), playback: playback() });
+
+        inlinePlayerStub()?.streamUrlCopied.emit();
+
+        expect(said).toHaveBeenCalledTimes(1);
+        expect(said.mock.calls[0][0]).toBe('PORTALS.STREAM_URL_COPIED');
     });
 
     it("forwards the host's persisted volume to the player", async () => {

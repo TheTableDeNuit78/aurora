@@ -91,10 +91,12 @@ async function runAgainstRefusingPortal(
         const outcomes = await app.mainWindow.evaluate(
             async ({ origin, macAddress, username, password }) => {
                 // A probe whose deadline already passed is aborted before the
-                // request leaves the main process: a deterministic cancel.
+                // request leaves the main process: a deterministic cancel. One
+                // second back, because the main process reads its own clock: a
+                // page a millisecond ahead of it let the request out (401).
                 const expired = (requestId: string): Probe => ({
                     requestId,
-                    deadlineAt: Date.now(),
+                    deadlineAt: Date.now() - 1000,
                 });
                 const stalker = (probe?: Probe) =>
                     window.electron.stalkerRequest({

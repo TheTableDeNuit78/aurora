@@ -160,6 +160,7 @@ describe('Xtream live playback in the app', () => {
         it('tunes the next channel of the list and the one before, round at its ends', () => {
             const { component } = playingInList();
 
+            expect(component.canZap()).toBe(true);
             expect(component.zapChannel('next')).toBe(true);
             expect(tuned()).toBe(102);
             expect(component.zapChannel('next')).toBe(true);
@@ -179,6 +180,7 @@ describe('Xtream live playback in the app', () => {
             ).componentInstance as StubWebPlayerViewComponent;
             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
 
+            expect(component.canZap()).toBe(false);
             expect(component.zapChannel('next')).toBe(false);
             expect(component.zapChannel('previous')).toBe(false);
             expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(calls);
@@ -201,6 +203,7 @@ describe('Xtream live playback in the app', () => {
                 },
             });
             expect(component.activePlayback()?.isLive).toBe(false);
+            expect(component.canZap()).toBe(false);
             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
 
             expect(component.zapChannel('next')).toBe(false);

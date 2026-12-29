@@ -24,6 +24,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { filter } from 'rxjs';
 import { PortalRailLink } from '@iptvnator/portal/shared/util';
+import { BACKUP_STOPPED } from '@iptvnator/workspace/shell/util';
 import {
     isRailLinkActive,
     railLinkKey,
@@ -36,6 +37,7 @@ import type {
 import { touchPhone } from '../../services/helpers/touch-phone';
 import { BOTTOM_TAB_KEYS } from '../workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';
 import { moveMoreFocus } from './rail-more-keys';
+import { RailTabAheadDirective } from './rail-tab-ahead.directive';
 
 /**
  * The screens behind the star of a phone held upright (M1, the phone's
@@ -59,6 +61,7 @@ export const STAR_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
         MatIcon,
         MatTooltip,
         NgTemplateOutlet,
+        RailTabAheadDirective,
         RouterLink,
         RouterLinkActive,
         TranslatePipe,
@@ -91,6 +94,11 @@ export class WorkspaceShellRailComponent {
      * them).
      */
     readonly pageTitled = input(false);
+    /**
+     * Idea 166: the Firebase backup no longer runs. The cog wears a dot, says
+     * it, and opens the Backup page, until the backup runs again.
+     */
+    protected readonly backupStopped = inject(BACKUP_STOPPED);
 
     /**
      * A phone held upright: Accueil, Direct, Films and Séries are in the

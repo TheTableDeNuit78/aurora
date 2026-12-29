@@ -25,7 +25,7 @@
     cursor: pointer;
     // The old `.favBtn` fades its opacity only (styles.css:3097): the hover
     // grey and the text ink come at once.
-    transition: opacity 130ms ease;
+    transition: opacity 130ms ease -16ms;
 
     mat-icon {
         width: 16px;

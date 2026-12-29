@@ -43,6 +43,7 @@ describe('Electron catalog selection metadata reads', () => {
             'p',
             'query',
             ['live'],
+            undefined,
             undefined
         );
         expect(dbService.getPlaylistById).not.toHaveBeenCalled();

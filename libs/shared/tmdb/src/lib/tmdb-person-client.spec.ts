@@ -1,7 +1,11 @@
 import { TmdbApiClient } from './tmdb-api-client';
 import { TmdbMemoryCache } from './tmdb-memory-cache';
 import { TmdbPersonClient } from './tmdb-person-client';
-import { mapPersonFilmography, mapPersonProfile } from './tmdb-person';
+import {
+    mapPersonFilmography,
+    mapPersonProfile,
+    pickCreators,
+} from './tmdb-person';
 const runtime = {
     isEnabled: () => true,
     apiKey: () => 'fixture',
@@ -305,6 +309,24 @@ describe('a biography TMDB has not in the app language (Hugo, TESTS.md, 20 Nov 2
         });
         expect((await client.getPersonDetails(10))?.biography).toBe('Born.');
         expect(fetch).toHaveBeenCalledTimes(3);
+    });
+});
+describe('pickCreators', () => {
+    it('keeps the first two with a person id and a name, each once', () => {
+        expect(
+            pickCreators([
+                { name: 'Sans Id' },
+                { name: 'A', tmdbPersonId: 1 },
+                { name: 'A encore', tmdbPersonId: 1 },
+                { name: ' ', tmdbPersonId: 5 },
+                { name: 'B', tmdbPersonId: 2 },
+                { name: 'C', tmdbPersonId: 3 },
+            ] as unknown as Parameters<typeof pickCreators>[0])
+        ).toEqual([
+            { id: 1, name: 'A' },
+            { id: 2, name: 'B' },
+        ]);
+        expect(pickCreators(undefined)).toEqual([]);
     });
 });
 it('TV can display all deduplicated acting/directing credits while Angular keeps its existing default limit', () => {

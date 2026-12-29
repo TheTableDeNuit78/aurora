@@ -421,6 +421,7 @@ const CREATE_TABLE_STATEMENTS = [
       episode_number INTEGER,
       position_seconds INTEGER NOT NULL DEFAULT 0,
       duration_seconds INTEGER,
+      audio_codec TEXT,
       updated_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (playlist_id) REFERENCES playlists (id) ON DELETE CASCADE
   )`,
@@ -501,6 +502,8 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE downloads ADD COLUMN episode_identity_scope TEXT`,
     // 4-22: the queue's order, kept across a restart
     `ALTER TABLE downloads ADD COLUMN queue_position INTEGER`,
+    // 5-FILM-SON-RETENU: the sound the relay read in a film already started
+    `ALTER TABLE playback_positions ADD COLUMN audio_codec TEXT`,
 ];
 
 const INDEX_MIGRATION_STATEMENTS = [
@@ -1595,16 +1598,15 @@ export async function getDatabase(
 }
 
 /**
- * Close the database connection
+ * Close the database connection.
+ *
+ * Without `PRAGMA optimize`, here and in the worker (23 Dec 2026): the
+ * statistics it writes make SQLite read Home's newest titles another way. On
+ * a copy of Hugo's base, 154,898 titles: 11 → 188 ms for the films, 8 → 68
+ * for the series.
  */
 export function closeDatabase(): void {
     if (sqlite) {
-        try {
-            sqlite.pragma('optimize');
-        } catch {
-            // Optimize is advisory; never block close on it.
-        }
-
         sqlite.close();
 
         if (isSqlTraceEnabled()) {

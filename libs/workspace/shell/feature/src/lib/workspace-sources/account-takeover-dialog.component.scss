@@ -1,0 +1,185 @@
+@use '../../../../../../ui/styles/catalog-toolbar' as toolbar;
+@use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
+
+// Idea 159, dressed as « Choisir la bonne fiche » (`tmdb-match-dialog`): a
+// grey sentence, the accounts in a pill, then the titles.
+
+:host {
+    display: block;
+    color: var(--app-on-surface);
+}
+
+.takeover__intro,
+.takeover__from,
+.takeover__hint {
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.takeover__from {
+    margin-top: 12px;
+    color: var(--app-on-surface);
+    font-weight: 600;
+}
+
+.takeover__accounts {
+    @include toolbar.pill;
+
+    max-width: 100%;
+    margin-top: 12px;
+    overflow-x: auto;
+
+    // As wide as its bold name from the start: none moves when chosen.
+    button {
+        flex: none;
+        flex-direction: column;
+
+        &::after {
+            content: attr(data-label);
+            height: 0;
+            overflow: hidden;
+            visibility: hidden;
+            font-weight: 600;
+        }
+    }
+
+    button:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+}
+
+// As tall while it searches as once it found: the buttons stay in place.
+.takeover__lists {
+    box-sizing: border-box;
+    height: clamp(180px, 100vh - 400px, 420px);
+    margin-top: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    @include scrollbar.page;
+}
+
+.takeover__state {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--app-separator);
+    border-radius: 9px;
+    color: var(--app-muted-color);
+    font-size: 13px;
+}
+
+.takeover__group {
+    margin: 0 0 2px;
+    color: var(--app-on-surface);
+    font-size: 14px;
+    font-weight: 600;
+
+    section + section & {
+        margin-top: 20px;
+    }
+}
+
+.takeover__titles {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+// Hundreds of names at times: those out of sight are not laid out.
+.takeover__titles > li {
+    padding: 6px 2px;
+    border-top: 1px solid var(--app-separator);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 32px;
+}
+
+.takeover__title {
+    color: var(--app-on-surface);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.takeover__doubt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: center;
+    gap: 12px;
+}
+
+.takeover__choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--app-separator);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--app-on-surface);
+    font: inherit;
+    font-size: 13px;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        border-color: var(--app-line-strong);
+        background: var(--app-widget-bg);
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: default;
+    }
+
+    // Inside: the list clips what goes past it.
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations(-2px);
+    }
+
+    mat-icon {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        color: var(--app-muted-color);
+    }
+}
+
+.takeover__choice--none {
+    color: var(--app-muted-color);
+}
+
+.takeover__choice-text {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+}
+
+.takeover__category {
+    color: var(--app-muted-color);
+    font-size: 12px;
+}
+
+.takeover__error {
+    margin: 12px 0 0;
+    color: var(--app-danger-text);
+    font-size: 13px;
+}
+
+// A narrow window: his title, then the one it becomes, under it.
+@media (max-width: 640px) {
+    .takeover__doubt {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+    }
+}

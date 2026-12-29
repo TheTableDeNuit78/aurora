@@ -127,22 +127,29 @@ jest.mock('../database/connection', () => ({
 let mockOnSettings: ((settings: Record<string, unknown>) => void) | undefined;
 /** And of titles heard read back (3R-ECOUTE-TOUT). */
 let mockOnHeard: (() => void) | undefined;
+/** Where the titles heard are read back (5-RELECTURE-TITRES-ECOUTES-F3). */
+let mockReadHeard: ((request: unknown) => Promise<unknown>) | undefined;
 
 jest.mock('../services/firebase-backup/backup-base', () => ({
     backupBaseOfDrizzle: (
         _db: unknown,
         onSettings?: (settings: Record<string, unknown>) => void,
-        onHeard?: () => void
+        onHeard?: () => void,
+        _onApplied?: unknown,
+        readHeard?: (request: unknown) => Promise<unknown>
     ) => {
         mockBaseOpened++;
         mockOnSettings = onSettings;
         mockOnHeard = onHeard;
+        mockReadHeard = readHeard;
         return mockBase;
     },
 }));
 
 /** The base's worker, as the main process asks it. */
 const mockWorkerRequest = jest.fn();
+/** A worker of its own: what it is asked, then its end. */
+const mockOwnWorker = jest.fn();
 
 /** C426 B: what the base would hand back at the window's start. */
 const mockAtStart = jest.fn(async (..._args: unknown[]) => ({
@@ -156,6 +163,10 @@ jest.mock('../services/firebase-backup/backup-settings-mirror', () => ({
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
         request: (...args: unknown[]) => mockWorkerRequest(...args),
+    },
+    DatabaseWorkerClient: class {
+        request = async (...args: unknown[]) => mockOwnWorker(...args);
+        shutdown = async () => mockOwnWorker('gone');
     },
 }));
 
@@ -575,6 +586,22 @@ describe('firebase-backup.events', () => {
         expect(heardSent()).toEqual([]);
         expect(warn).toHaveBeenCalled();
         warn.mockRestore();
+    });
+
+    it('reads the titles heard back in a worker of its own, never the one the clicks wait for (5-RELECTURE-TITRES-ECOUTES-F3)', async () => {
+        mockReadHeard = undefined;
+        mockWorkerRequest.mockReset();
+        mockOwnWorker.mockReset();
+        mockOwnWorker.mockReturnValue('read back');
+        await signIn(true);
+        await waitForState('ready');
+        const request = { json: new Uint8Array([123, 125]) };
+        await expect(mockReadHeard?.(request)).resolves.toBe('read back');
+        expect(mockOwnWorker.mock.calls).toEqual([
+            ['DB_READ_BACK_HEARD', request],
+            ['gone'],
+        ]);
+        expect(mockWorkerRequest).not.toHaveBeenCalled();
     });
 
     it('a wrong password: its code, and nothing written on this PC', async () => {

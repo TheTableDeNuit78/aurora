@@ -1,4 +1,5 @@
 @use '../../../../styles/detail-view-actions' as actions;
+@use '../../../../styles/touch-zone';
 
 :host {
     display: inline-flex;
@@ -222,6 +223,8 @@
 // leaves `:hover` on: the fills below are said for it too.
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     .play-btn:not(.play-btn--secondary) {
+        @include touch-zone.zone(100%);
+        position: relative;
         width: 100%;
         height: 46px;
         justify-content: center;

@@ -31,6 +31,7 @@ export interface DownloadsOpeningState {
         readonly hasAuthoritativeDownloadList: WritableSignal<boolean>;
         readonly pauseDownload: jest.Mock;
         readonly playDownload: jest.Mock;
+        readonly revealFile: jest.Mock;
     };
     readonly navigation: {
         readonly canOpen: jest.Mock;
@@ -225,10 +226,15 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         playButton.click();
         await fixture.whenStable();
 
-        expect(downloadsService.playDownload).toHaveBeenCalledWith(
-            item.filePath
-        );
-        expect(router.navigate).not.toHaveBeenCalled();
+        // Idea 130: the sheet, which has the app's own player, plays at once.
+        expect(router.navigate).toHaveBeenCalledWith(['17'], {
+            relativeTo: activatedRoute,
+            state: {
+                playOnArrival: true,
+                returnUrl: '/workspace/downloads?q=signal',
+            },
+        });
+        expect(downloadsService.playDownload).not.toHaveBeenCalled();
         expect(navigation.open).not.toHaveBeenCalled();
 
         document
@@ -321,6 +327,23 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         await action;
     });
 
+    it('reports a missing file path as a typed file-missing result', async () => {
+        const { component, downloadsService, snackBar } = state();
+        await expect(
+            component.runAction({
+                type: 'reveal',
+                item: download(18, { filePath: undefined }),
+            })
+        ).resolves.toBe('file-missing');
+
+        expect(downloadsService.revealFile).not.toHaveBeenCalled();
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'File not found',
+            undefined,
+            expect.objectContaining({ duration: 3000 })
+        );
+    });
+
     it('does not navigate an item whose source playlist is missing', async () => {
         const { component, navigation, snackBar } = state();
         const item = download(13, { playlistId: 'removed-playlist' });
@@ -385,7 +408,11 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         const { downloads, downloadsService, fixture, router } = state();
         // « Sur le disque », in its list: the row's round « Lire ».
         localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, 'list');
-        const item = download(25, { title: 'Signal' });
+        // A format the app does not read (idea 130): Windows, as before.
+        const item = download(25, {
+            title: 'Signal',
+            filePath: '/downloads/25.avi',
+        });
         downloads.set([item]);
         await fixture.whenStable();
         fixture.detectChanges();

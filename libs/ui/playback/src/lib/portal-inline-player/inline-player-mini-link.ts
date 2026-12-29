@@ -8,6 +8,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { wantFilm } from '../player-controls/film-wanted';
 import { miniHeight } from './mini-player-box';
 import { miniDesktopHeight } from './mini-player-desktop-box';
 import {
@@ -159,7 +160,9 @@ export class InlinePlayerMiniLink implements MiniPlayerClient {
         }
         const video = this.video();
         if (video) {
-            video.currentTime = Math.max(0, video.currentTime + seconds);
+            wantFilm(video, () => {
+                video.currentTime = Math.max(0, video.currentTime + seconds);
+            });
         }
     }
 
@@ -174,7 +177,7 @@ export class InlinePlayerMiniLink implements MiniPlayerClient {
             return;
         }
         if (video.paused) {
-            void video.play()?.catch(() => undefined);
+            wantFilm(video, () => void video.play()?.catch(() => undefined));
         } else {
             video.pause();
         }

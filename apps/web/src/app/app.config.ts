@@ -45,7 +45,9 @@ import {
     provideXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
 import {
+    ASK_PLACE_AFTER_CUT,
     DataService,
+    NOTE_PLAYBACK_CUT,
     provideHeardFrenchLabels,
     provideLazySnackBarDefaults,
     provideTmdbCardTitles,
@@ -75,6 +77,10 @@ import {
     waitedSearchesAfterUpdate,
 } from './xtream-daily-update';
 import { providePhoneDownloadPause } from './phone-download-pause';
+import {
+    notePlaybackCutFactory,
+    placeAfterCutFactory,
+} from './place-after-cut';
 import { provideBackupLists } from './backup-lists.provider';
 import { provideRemovedIntroSkipCleanup } from './removed-intro-skip';
 import { provideFirebaseRestoreReload } from './firebase-restore-reload';
@@ -201,6 +207,11 @@ export const appConfig: ApplicationConfig = {
             provide: PLAYBACK_ACTIVITY_EVENTS,
             useFactory: activityEventsFactory,
         },
+        // 3R-FILM-COUPE-REPART-SEUL-F1: the account asked before a cut film
+        // starts again by itself (loaded at the first cut)
+        { provide: ASK_PLACE_AFTER_CUT, useFactory: placeAfterCutFactory },
+        // 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1: each cut kept on the PC
+        { provide: NOTE_PLAYBACK_CUT, useFactory: notePlaybackCutFactory },
         ...provideSourceSync(),
         // « FR » on a title of another language heard in French
         provideHeardFrenchLabels(),

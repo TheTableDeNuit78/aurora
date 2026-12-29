@@ -12,7 +12,13 @@ import {
  * episode (`season-download-coordinator.service.ts`, « Skipped »).
  */
 export type MovieQueueOutcome =
-    'queued' | 'alreadyQueued' | 'alreadyDownloaded' | 'failed';
+    | 'queued'
+    | 'alreadyQueued'
+    | 'alreadyDownloaded'
+    | 'failed'
+    /** Idea 143, on the phone: in its PC's queue, or no answer from it. */
+    | 'queuedOnPc'
+    | 'pcSilent';
 
 /** The toast of each outcome; the old sheet's words (MDP:362, :535-539). */
 export const MOVIE_QUEUE_TOAST_KEYS: Readonly<
@@ -22,6 +28,8 @@ export const MOVIE_QUEUE_TOAST_KEYS: Readonly<
     alreadyQueued: 'DOWNLOADS.MOVIE_ALREADY_QUEUED',
     alreadyDownloaded: 'DOWNLOADS.MOVIE_ALREADY_DOWNLOADED',
     failed: 'DOWNLOADS.MOVIE_QUEUE_FAILED',
+    queuedOnPc: 'DOWNLOADS.PC_ADDED',
+    pcSilent: 'DOWNLOADS.PC_SILENT',
 };
 
 export function movieQueueOutcome(

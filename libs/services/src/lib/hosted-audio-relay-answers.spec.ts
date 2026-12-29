@@ -221,10 +221,18 @@ describe('hosted audio relay answers', () => {
                 ENG_SUB,
             ]);
             expect(readSubtitleTracks([])).toStrictEqual([]);
-            // Only its three fields are kept.
+            // Only its own fields are kept; idea 17: a picture's two kinds.
             expect(
-                readSubtitleTracks([{ ...FRE_SUB, codec: 'subrip' }])
-            ).toStrictEqual([FRE_SUB]);
+                readSubtitleTracks([
+                    { ...FRE_SUB, codec: 'subrip', picture: 'xsub' },
+                    { ...FRE_SUB, picture: 'bluray' },
+                    { ...FRE_SUB, picture: 'dvd' },
+                ])
+            ).toStrictEqual([
+                FRE_SUB,
+                { ...FRE_SUB, picture: 'bluray' },
+                { ...FRE_SUB, picture: 'dvd' },
+            ]);
         });
 
         it('keeps sixteen tracks, and trusts none past them', () => {

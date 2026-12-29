@@ -16,6 +16,7 @@ import {
 } from './xtream-catalog-sync-fixtures';
 import { deleted } from './xtream-catalog-sync-deletion-scenario';
 import { history } from './xtream-catalog-sync-history-scenario';
+import { replaced } from './xtream-catalog-sync-replaced-scenario';
 import {
     importPrepares,
     prepares,
@@ -395,6 +396,7 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
     returns,
     answers,
     history,
+    replaced,
     deleted,
     prepares,
     importPrepares,

@@ -46,6 +46,7 @@
                 "
                 [showEpg]="supportsProviderEpg"
                 [starting]="isStarting(item)"
+                [seenQuality]="seenQualityText(item.xtream_id)"
                 [catchupAvailable]="isCatchupAvailable(item)"
                 [catchupDays]="catchupDays(item)"
                 [showFavoriteButton]="true"

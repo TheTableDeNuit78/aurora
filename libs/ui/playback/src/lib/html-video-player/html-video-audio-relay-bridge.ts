@@ -11,6 +11,12 @@ export interface AudioRelayBridge {
         payload: AudioRelayOpenPayload
     ): Promise<AudioRelayOpenResult>;
     closeAudioRelay(token: string): Promise<void>;
+    /**
+     * C658 B: its streams may start on the keyframe before the second asked,
+     * and say which (`relay-start-name`). The PC's own only: the phone's
+     * browser does not read that name.
+     */
+    readonly startsNear?: boolean;
     /** The film's subtitle lines since `after`; missing in older preloads. */
     readAudioRelaySubtitles?: (
         token: string,
@@ -39,6 +45,7 @@ export function readAudioRelayBridge(): AudioRelayBridge | null {
     const bridge: AudioRelayBridge = {
         openAudioRelay: (payload) => open.call(api, payload),
         closeAudioRelay: (token) => close.call(api, token),
+        startsNear: true,
     };
     const read = api?.readAudioRelaySubtitles;
     if (typeof read === 'function') {

@@ -382,10 +382,10 @@
             (click)="itemClicked.emit(card.item)"
         >
             <span class="actor-card__poster" [attr.data-tone]="card.tone">
-                @if (card.item.posterUrl) {
+                @if (card.poster) {
                     <img
                         class="actor-card__image"
-                        [src]="card.item.posterUrl"
+                        [src]="card.poster"
                         alt=""
                         loading="lazy"
                     />

@@ -16,6 +16,7 @@ import {
 } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import { SettingsErrorReportComponent } from './settings-error-report.component';
 import { SettingsHiddenTitlesComponent } from './settings-hidden-titles.component';
 import { SettingChangedDirective } from './setting-changed.directive';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
@@ -70,6 +71,7 @@ export function offeredAppLanguages(
         MatSelectModule,
         MatSlideToggleModule,
         ReactiveFormsModule,
+        SettingsErrorReportComponent,
         SettingsHiddenTitlesComponent,
         TranslateModule,
     ],
@@ -112,5 +114,7 @@ export class SettingsGeneralSectionComponent {
      * change nothing (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
      */
     readonly supportsXtreamUpdatePeriod = input(false);
+    /** The app on the PC only: the journal of errors is a file of its own. */
+    readonly supportsErrorReport = input(false);
     readonly xtreamUpdatePeriodOptions = XTREAM_UPDATE_PERIOD_OPTIONS;
 }

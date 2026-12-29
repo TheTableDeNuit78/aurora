@@ -116,6 +116,21 @@ export function contentTitleIndexFoldIsCurrent(
     );
 }
 
+/**
+ * 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): whether the live index holds every
+ * title folded as a search folds its words, for a search that reads the titles
+ * it gives and no other. An open that could not upgrade it (a full disk)
+ * leaves it empty, with « Noël » under its accent only, with « Cœur » under
+ * its « œ » (it reads the raw titles), or behind the view of an older table of
+ * letters. The index that folds accents and its view are created and filled in
+ * one transaction (connection.ts, `upgradeContentTitleFtsTokenizer`).
+ */
+const WHOLE_INDEX_PARTS = ['remove_diacritics', CONTENT_TITLE_FOLDED_SOURCE]
+    .map((part) => `instr(sql, ${sqlString(part)})`)
+    .join(' AND ');
+const WHOLE_VIEW_PART = `instr(sql, ${sqlString(contentTitleFoldSql('title'))})`;
+export const CONTENT_TITLE_INDEX_IS_WHOLE_SQL = `SELECT count(*) = 2 AS whole FROM sqlite_master WHERE (name = 'content_title_fts' AND ${WHOLE_INDEX_PARTS}) OR (name = 'content_title_folded' AND ${WHOLE_VIEW_PART})`;
+
 /** Whether the live index reads the folded titles (its triggers must too). */
 export function contentTitleFtsReadsFoldedTitles(
     sqliteDb: Database.Database

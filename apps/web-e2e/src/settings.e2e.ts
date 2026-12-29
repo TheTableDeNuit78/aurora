@@ -550,6 +550,10 @@ test.describe('Settings', () => {
             page.locator('[data-setting-id="video-player"]')
         ).toHaveCount(0);
         await shot('playback');
+        // Idea 16: the subtitles that come by themselves, each its switch.
+        await expect(
+            page.locator('#playback [data-setting-id^="subtitles-"]')
+        ).toHaveCount(2);
 
         // A phone takes one card a row.
         await openSettingsSection(page, 'dashboard');
@@ -1004,10 +1008,11 @@ test.describe('Settings', () => {
         await expect(page.locator('app-settings-general-section')).toHaveCount(
             0
         );
-        // « Show subtitles » and the preferred subtitle language (idea 36).
+        // « Show subtitles », the preferred subtitle language (idea 36) and
+        // the two that come by themselves (idea 16).
         await expect(
             page.locator('[data-test-id="settings-section-matches-playback"]')
-        ).toHaveText('2');
+        ).toHaveText('4');
         await expect(
             page.locator(
                 '[data-test-id="settings-search-result-preferred-subtitle-language"]'

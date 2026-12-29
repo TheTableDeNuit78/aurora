@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import type { EpgProgram } from '@iptvnator/shared/interfaces';
 
 @Injectable()
 export class LiveStreamAutoOpenStateService {
@@ -10,6 +11,8 @@ export class LiveStreamAutoOpenStateService {
      * serves this playlist; `null` for legacy state without the key.
      */
     readonly pendingPlaylistId = signal<string | null>(null);
+    /** Idea 57: its programme to come the guide opens on, once it plays. */
+    readonly pendingProgramme = signal<EpgProgram | null>(null);
 
     captureFromHistoryState(): void {
         const state = window.history.state as Record<string, unknown> | null;
@@ -21,6 +24,9 @@ export class LiveStreamAutoOpenStateService {
                     ? playlistId.trim()
                     : null
             );
+            const programme = state?.['openXtreamLiveProgramme'] as
+                EpgProgram | undefined;
+            this.pendingProgramme.set(programme?.start ? programme : null);
             this.pendingItemId.set(requestedItemId);
             return;
         }
@@ -31,6 +37,7 @@ export class LiveStreamAutoOpenStateService {
     clearPendingItem(): void {
         this.pendingItemId.set(null);
         this.pendingPlaylistId.set(null);
+        this.pendingProgramme.set(null);
     }
 
     clearHistoryState(): void {
@@ -48,6 +55,7 @@ export class LiveStreamAutoOpenStateService {
             delete nextState['openXtreamLivePlaylistId'];
             delete nextState['openXtreamLiveTitle'];
             delete nextState['openXtreamLivePoster'];
+            delete nextState['openXtreamLiveProgramme'];
             window.history.replaceState(nextState, document.title);
         } catch {
             // Browser history state can be unavailable in restricted contexts.

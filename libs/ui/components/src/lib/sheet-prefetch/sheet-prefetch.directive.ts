@@ -79,6 +79,10 @@ export interface SheetPrefetchEvent {
  * click that opens the sheet comes only when the button is released — or when Enter or
  * Space is pressed on it, which opens the sheet in the same keydown.
  *
+ * A finger that lands on a card may only be about to scroll: the card is chosen
+ * when it lifts, just before its click. A scroll takes the finger over
+ * (`pointercancel`) and asks nothing, unless it had rested 0.15 s first.
+ *
  * The listeners are the element's own, not Angular's: an Angular listener
  * marks its view dirty, so every card the pointer crosses would cost the app a
  * change detection; here nothing runs in Angular until a card is chosen.
@@ -109,6 +113,7 @@ export class SheetPrefetchDirective {
             ],
             ['blur', () => this.leave('framed')],
             ['pointerdown', (event) => this.press(event as PointerEvent)],
+            ['pointerup', (event) => this.lift(event as PointerEvent)],
             // Added here, before the template's own (keydown.enter) on the
             // same element: the press is noted before the card opens.
             ['keydown', (event) => this.key(event as KeyboardEvent, card)],
@@ -146,7 +151,13 @@ export class SheetPrefetchDirective {
 
     private press(event: PointerEvent): void {
         if (event.button !== 0 || !event.isPrimary) return;
-        this.choose();
+        if (event.pointerType !== 'touch') this.choose();
+        else if (!this.sheetPrefetchOff()) this.wait.pressed();
+    }
+
+    /** A finger lifted without having scrolled: its click comes next. */
+    private lift(event: PointerEvent): void {
+        if (event.pointerType === 'touch' && event.isPrimary) this.ask();
     }
 
     /**
@@ -170,6 +181,11 @@ export class SheetPrefetchDirective {
     private choose(): void {
         if (this.sheetPrefetchOff()) return;
         this.wait.pressed();
+        this.ask();
+    }
+
+    private ask(): void {
+        if (this.sheetPrefetchOff()) return;
         this.wait.cancel(this);
         this.sent = true;
         this.sheetPrefetch.emit({ urgent: true });

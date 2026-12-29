@@ -43,6 +43,8 @@ export interface AudioRelayStreamTarget {
      * relay's own choice. Read when a stream leaves, as the second.
      */
     readonly audioTrack?: number;
+    /** C658 B: from the keyframe before that second, not from it exactly. */
+    readonly near?: boolean;
 }
 
 /** The relay's stream address from `start`, with the sound chosen. */
@@ -52,7 +54,24 @@ export function relayStreamUrl(
 ): string {
     const audio =
         relay.audioTrack === undefined ? '' : `&audio=${relay.audioTrack}`;
-    return `${relay.url}?start=${encodeURIComponent(String(start))}${audio}`;
+    const near = relay.near === true && start > 0 ? '&near=1' : '';
+    return `${relay.url}?start=${encodeURIComponent(String(start))}${audio}${near}`;
+}
+
+/**
+ * 5-LECTEUR-GESTES-F5: the main process keeps what its ffmpeg converted, and
+ * the provider's connection with it, for the jump to come. A burst says where
+ * it is, starting nothing: past what is kept, that connection is let go at
+ * once, not at the last restart (B). True when that second is kept (204): its
+ * restart asks the provider for nothing.
+ */
+async function isKept(url: string): Promise<boolean> {
+    try {
+        const answer = await globalThis.fetch?.(url, { method: 'HEAD' });
+        return answer?.status === 204;
+    } catch {
+        return false;
+    }
 }
 
 export class AudioRelayStream {
@@ -112,7 +131,8 @@ export class AudioRelayStream {
      * older jump is dropped. The first jump of a burst restarts at once; a
      * jump closer than {@link AUDIO_RELAY_JUMP_SETTLE_MS} to the one before
      * lets go of the stream, and a single restart leaves that long after the
-     * last one — two connections to the provider, not one per key. That wait
+     * last one — two connections to the provider, not one per key — or at
+     * once when the main process kept that second ({@link isKept}). That wait
      * counts from the last jump: a jump just after a burst's last restart
      * restarts at once, and a refusal then gets its new tries (A). The
      * burst's second jump still finds the first one's restart: a Play/Pause
@@ -130,13 +150,23 @@ export class AudioRelayStream {
             if (this.dueRelay === null) this.burstResume = resume;
             this.dueRelay = relay;
             this.letGo();
+            const { loadId } = this;
+            void isKept(relayStreamUrl(relay, relay.offsetSeconds)).then(
+                (kept) => {
+                    if (kept && loadId === this.loadId) this.restartDue();
+                }
+            );
         }
         this.settleTimer = setTimeout(() => {
-            const due = this.dueRelay;
             this.settleTimer = null;
-            this.dueRelay = null;
-            if (due) this.load(due, due.offsetSeconds, this.burstResume, 0);
+            this.restartDue();
         }, AUDIO_RELAY_JUMP_SETTLE_MS);
+    }
+
+    private restartDue(): void {
+        const due = this.dueRelay;
+        this.dueRelay = null;
+        if (due) this.load(due, due.offsetSeconds, this.burstResume, 0);
     }
 
     /** The relay closed: no restart nor new try leaves after it. */
@@ -204,8 +234,9 @@ export class AudioRelayStream {
 
     /**
      * B: the element lets go of its stream at once — the main process stops
-     * its ffmpeg with it, freeing the provider's connection — and its time
-     * falls back to 0: the time shown and the next jump count from the
+     * its ffmpeg, freeing the provider's connection, unless what it kept
+     * holds the second reached ({@link isKept}) — and its time falls back
+     * to 0: the time shown and the next jump count from the
      * relay's new second. load() also pauses it and leaves it empty until the
      * last restart, which plays as the burst's second jump found the film
      * (`burstResume`); each Play/Pause pressed meanwhile flips `burstResume`

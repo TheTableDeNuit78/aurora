@@ -510,22 +510,34 @@ function catalogCardCount(page: Page): Promise<number> {
 }
 
 /**
+ * How tall the list is. Xtream's Films and Series keep in the page only the
+ * rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3): their cards do not
+ * count the titles loaded, their height does.
+ */
+function catalogListHeight(page: Page): Promise<number> {
+    return catalogGrid(page).evaluate(
+        (element: HTMLElement) => element.scrollHeight
+    );
+}
+
+/**
  * Scrolls the catalog grid to its bottom and expects the infinite-scroll
- * window to append more cards. Returns the grown card count.
+ * window to append more titles: the list grows by a row at least, more than
+ * the wheel at its foot. Returns its grown height.
  */
 async function expectCatalogGrowsOnScroll(page: Page): Promise<number> {
     const grid = catalogGrid(page);
 
     await expect(grid).toBeVisible({ timeout: 20000 });
-    const countBefore = await catalogCardCount(page);
+    const heightBefore = await catalogListHeight(page);
     await grid.evaluate((element: HTMLElement) => {
         element.scrollTo({ top: element.scrollHeight });
     });
     await expect
-        .poll(() => catalogCardCount(page), { timeout: 20000 })
-        .toBeGreaterThan(countBefore);
+        .poll(() => catalogListHeight(page), { timeout: 20000 })
+        .toBeGreaterThan(heightBefore + 100);
 
-    return catalogCardCount(page);
+    return catalogListHeight(page);
 }
 
 /** The category's item total, as the catalog header's subtitle states it. */
@@ -544,7 +556,7 @@ async function catalogTotalItems(page: Page): Promise<number> {
  * mock's 40 items) can already be complete after its first scroll: then every
  * item must be rendered and there is nothing left to append. `expectedTotal`,
  * the size the portal itself reports, keeps the app's own subtitle honest (it
- * drops to the loaded count when an append stalls). Returns the card count.
+ * drops to the loaded count when an append stalls). Returns the list's height.
  */
 async function scrollCatalogToEnd(
     page: Page,
@@ -565,7 +577,7 @@ async function scrollCatalogToEnd(
     await grid.evaluate((element: HTMLElement) => {
         element.scrollTo({ top: element.scrollHeight });
     });
-    return countBefore;
+    return catalogListHeight(page);
 }
 
 /**
@@ -578,7 +590,7 @@ async function expectDetailRoundTripRestoresScroll(
     detailPathname?: RegExp,
     expectedTotal?: number
 ): Promise<void> {
-    const grownCount = await scrollCatalogToEnd(page, expectedTotal);
+    const grownHeight = await scrollCatalogToEnd(page, expectedTotal);
     await expect.poll(() => getCatalogGridScrollTop(page)).toBeGreaterThan(100);
 
     // The last card is already in view at the bottom — clicking it does not
@@ -593,9 +605,11 @@ async function expectDetailRoundTripRestoresScroll(
 
     await expectCatalogGridReady(page);
     await expectCatalogPageQuery(page, null);
+    // As many titles as before: with a page of them less, the list would be
+    // a third shorter. Rows not drawn again yet count for a guess.
     await expect
-        .poll(() => catalogCardCount(page), { timeout: 20000 })
-        .toBeGreaterThanOrEqual(grownCount);
+        .poll(() => catalogListHeight(page), { timeout: 20000 })
+        .toBeGreaterThanOrEqual(grownHeight * 0.9);
     await expect
         .poll(() => getCatalogGridScrollTop(page), { timeout: 20000 })
         .toBeGreaterThan(100);

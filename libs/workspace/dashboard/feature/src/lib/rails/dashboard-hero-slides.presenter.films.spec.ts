@@ -8,10 +8,8 @@ import {
 import { DashboardHeroShownTitles } from './dashboard-hero-sources';
 import {
     addedItems,
-    apart,
     beta,
     create,
-    dashboardReady,
     decodeImage,
     favoriteFilm,
     favoritesLoading,
@@ -24,6 +22,7 @@ import {
     series,
     setDecodeImage,
     show,
+    tmdbAnswers,
     tmdbEnabled,
 } from './dashboard-hero-slides.presenter.spec-helpers';
 
@@ -56,22 +55,6 @@ describe('DashboardHeroSlidesPresenter', () => {
             expect(
                 presenter.slides().map((slide) => [slide.kind, slide.title])
             ).toEqual([['added', 'Parallel Stories']]);
-        });
-
-        // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: only the home page holds its
-        // countries until its own rows are in; Films never waits for them.
-        it('asks for the countries at once, whatever the home page has read', () => {
-            dashboardReady.set(false);
-            const presenter = create(
-                1024,
-                filmsOwn([{ kind: 'added', item: import1 }])
-            );
-
-            presenter.slides();
-            expect(apart).toHaveBeenCalled();
-            expect(apart.mock.calls.every((call) => call[3] === true)).toBe(
-                true
-            );
         });
 
         // The old Films showcase's third round (`.heroRond`): it opens the
@@ -373,6 +356,48 @@ describe('DashboardHeroSlidesPresenter', () => {
                     backdropUrl: 'https://tmdb/titled.jpg',
                     backdropSource: 'backdrop',
                 });
+            });
+
+            // 5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4: TMDB's
+            // answers were asked for again at each visit.
+            it('opened again, decodes at once what TMDB already answered, asking nothing', async () => {
+                const { done } = pending();
+                tmdbEnabled.set(true);
+                const answer = {
+                    backdropUrl: 'https://tmdb/titled.jpg',
+                    textlessBackdropUrl: 'https://tmdb/textless.jpg',
+                    rating: null,
+                    genres: [],
+                    overview: null,
+                    year: null,
+                };
+                tmdbAnswers.set('en-US//Film 1', answer);
+                tmdbAnswers.set('en-US//Film 2', null);
+                // Wide images of their own: the showcase keeps to them.
+                const presenter = create(
+                    1024,
+                    filmsOwn(added([noWide(1), wide(2), wide(3)])),
+                    true
+                );
+                TestBed.tick();
+
+                expect(
+                    getExtras.mock.calls.map(([item]) => item.title)
+                ).toEqual(['Film 3']);
+                expect(
+                    decodeImage.mock.calls.map(([url]) => url).sort()
+                ).toEqual([
+                    'https://images.example.test/wide-2.jpg',
+                    'https://images.example.test/wide-3.jpg',
+                    'https://tmdb/textless.jpg',
+                    'https://tmdb/titled.jpg',
+                ]);
+
+                done['https://tmdb/textless.jpg']();
+                await settle();
+                expect(presenter.slides()[0].backdropUrl).toBe(
+                    'https://tmdb/textless.jpg'
+                );
             });
 
             it('leaves the home page showing its wide images at once', () => {

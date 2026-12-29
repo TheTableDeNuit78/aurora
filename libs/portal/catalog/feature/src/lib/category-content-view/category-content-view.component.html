@@ -27,8 +27,15 @@
                     <ng-container *ngTemplateOutlet="catalogLead" />
                 } @else {
                     <ng-container *ngTemplateOutlet="catalogHeader" />
+                    <ng-container *ngTemplateOutlet="platformRow" />
                 }
             }
+            <!-- Idea 65: « Netflix », « Disney+ »… under the page's title. -->
+            <ng-template #platformRow>
+                @if (catalog.platforms; as platforms) {
+                    <app-catalog-platforms [platforms]="platforms" />
+                }
+            </ng-template>
             <!-- The old Films page, top to bottom: the showcase (gone during
                  a search, D558), the page title, then the header beside the
                  categories. -->
@@ -86,6 +93,7 @@
                     <h1 class="catalog-page-title">
                         {{ showcase.titleKey() | translate }}
                     </h1>
+                    <ng-container *ngTemplateOutlet="platformRow" />
                 </div>
                 <div class="catalog-showcase-header">
                     <ng-container *ngTemplateOutlet="catalogHeader" />
@@ -266,6 +274,26 @@
                                         svgIcon="visibility"
                                     />
                                     <span>{{ watchKey | translate }}</span>
+                                    <mat-icon
+                                        class="catalog-phone-menu__chevron"
+                                        aria-hidden="true"
+                                        svgIcon="expand_more"
+                                    />
+                                </button>
+                            }
+                            @if (phoneSheets.platformLabelKey(); as nameKey) {
+                                <button
+                                    type="button"
+                                    class="catalog-toolbar__button catalog-phone-menu"
+                                    data-test-id="catalog-platform-pill"
+                                    aria-haspopup="dialog"
+                                    [class.is-on]="
+                                        catalog.platforms?.chosen() !== null
+                                    "
+                                    (click)="phoneSheets.openPlatform()"
+                                >
+                                    <mat-icon aria-hidden="true" svgIcon="tv" />
+                                    <span>{{ nameKey | translate }}</span>
                                     <mat-icon
                                         class="catalog-phone-menu__chevron"
                                         aria-hidden="true"
@@ -619,9 +647,17 @@
             @if (contentError()) {
                 <section class="catalog-load-error" role="alert">
                     <app-playlist-error-view
-                        [title]="'PORTALS.CATALOG_LOAD_ERROR.TITLE' | translate"
+                        [title]="
+                            (catalog.platforms?.failed()
+                                ? 'WORKSPACE.PLATFORMS.ERROR_TITLE'
+                                : 'PORTALS.CATALOG_LOAD_ERROR.TITLE'
+                            ) | translate
+                        "
                         [description]="
-                            'PORTALS.CATALOG_LOAD_ERROR.DESCRIPTION' | translate
+                            (catalog.platforms?.failed()
+                                ? 'WORKSPACE.PLATFORMS.ERROR_DESCRIPTION'
+                                : 'PORTALS.CATALOG_LOAD_ERROR.DESCRIPTION'
+                            ) | translate
                         "
                         [showActionButtons]="false"
                     >
@@ -710,6 +746,7 @@
                     [type]="contentType() ?? ''"
                     [class.category-content-grid--showcase]="headerInGrid"
                     [auroraCards]="headerInGrid"
+                    [nearRows]="headerInGrid && nearRows"
                     [listRows]="
                         headerInGrid && showcase.catalogView.view() === 'list'
                     "
@@ -731,7 +768,11 @@
                     [countryLanguage]="showcase.country.language()"
                     [categoryNames]="catalog.categoryNames?.() ?? null"
                     [openedIds]="catalog.openedIds?.() ?? null"
-                    [emptyTemplate]="headerInGrid ? emptyList : null"
+                    [emptyTemplate]="
+                        headerInGrid || catalog.platforms?.chosen()
+                            ? emptyList
+                            : null
+                    "
                 >
                     @if (headerInGrid) {
                         <!-- One projected root that adds no element: the

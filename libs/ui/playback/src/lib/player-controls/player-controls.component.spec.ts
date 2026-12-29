@@ -1,4 +1,11 @@
-import { WritableSignal, signal } from '@angular/core';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+    afterEveryRender,
+    Injector,
+    WritableSignal,
+    signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DEFAULT_PLAYER_CAPABILITIES } from './player-controls-defaults';
@@ -997,6 +1004,67 @@ describe('PlayerControlsComponent', () => {
 
             bar()?.dispatchEvent(new MouseEvent('pointerleave'));
             expect(fixture.componentInstance.chrome.hovered()).toBe(false);
+        });
+
+        // 5-LECTEUR-SOURIS-SANS-REVERIFIER-F7: heard in the template, each
+        // step of the mouse checked the player and all that holds it.
+        it('checks nothing while the mouse moves over the bar, until the controls come back', async () => {
+            setCapabilities({ volume: true });
+            setState({ status: 'playing' });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            let checks = 0;
+            afterEveryRender(() => checks++, {
+                injector: TestBed.inject(Injector),
+            });
+            const settle = () =>
+                new Promise((resolve) => setTimeout(resolve, 30));
+            const moveOver = async (selector: string) => {
+                query(selector)?.dispatchEvent(
+                    new MouseEvent('pointermove', { bubbles: true })
+                );
+                await settle();
+            };
+            bar()?.dispatchEvent(new MouseEvent('pointerenter'));
+            query('.player-controls__volume')?.dispatchEvent(
+                new MouseEvent('pointerenter')
+            );
+            // The counter asks for a first check itself.
+            await settle();
+            checks = 0;
+
+            await moveOver('.player-controls__bar');
+            await moveOver('.player-controls__volume');
+            expect(checks).toBe(0);
+
+            const component = fixture.componentInstance;
+            component.menus.close('volume');
+            component.chrome.onPointerLeave();
+            component['visibility'].hide();
+            await settle();
+            expect(bar()?.classList).not.toContain(
+                'player-controls__bar--visible'
+            );
+            checks = 0;
+
+            await moveOver('.player-controls__bar');
+            expect(checks).toBeGreaterThan(0);
+            expect(component.chrome.hovered()).toBe(true);
+            expect(bar()?.classList).toContain('player-controls__bar--visible');
+
+            // The corner, the settings, the two cards and the time bar hear it
+            // the same way.
+            const templates = ['player-controls', 'player-timeline'].map(
+                (name) =>
+                    readFileSync(
+                        resolve(
+                            process.cwd(),
+                            `libs/ui/playback/src/lib/player-controls/${name}.component.html`
+                        ),
+                        'utf8'
+                    )
+            );
+            expect(templates.join()).not.toMatch(/\((pointer|mouse)move\)/);
         });
     });
 

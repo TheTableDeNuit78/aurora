@@ -1,0 +1,28 @@
+// The player's trial (step 2): what the phone decodes, then a film or a channel played by Media3.
+// A module of its own: the app only names it in settings.gradle and app/build.gradle.
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'fr.aurora.telephone.decodertest'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+
+    defaultConfig {
+        minSdk 34
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    // Strictly the version our decoder was built for: it links against the inside of Media3, and
+    // another one could stop it while a film plays. Both change together (../decoders/README.md).
+    implementation('androidx.media3:media3-exoplayer') { version { strictly '1.11.0' } }
+    implementation('androidx.media3:media3-exoplayer-hls') { version { strictly '1.11.0' } }
+    implementation 'io.github.vertualstars:media3-ffmpeg-lgpl:1.11.0-1@aar'
+}

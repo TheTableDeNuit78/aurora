@@ -22,6 +22,7 @@ import {
     handleDownloadFailure,
     removePartialFile,
 } from './download-finalize';
+import { leavePlace, waitForPlaceToStart } from './download-place';
 import { transferWithReconnects } from './download-reconnect';
 import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
 import {
@@ -175,6 +176,11 @@ export function hasRuntimeDownload(downloadId: number): boolean {
     );
 }
 
+/** Idea 131: the download writing `filePath` right now. */
+export function runningDownloadOf(filePath: string): DownloadTask | null {
+    return activeDownload?.filePath === filePath ? activeDownload : null;
+}
+
 export function isDownloadCommitting(downloadId: number): boolean {
     return (
         activeDownload?.id === downloadId &&
@@ -297,6 +303,17 @@ async function settlePause(
     });
 }
 
+/** `true` once a pause or a cancel asked meanwhile is written. */
+async function settleStop(
+    db: DownloadsDatabase,
+    task: DownloadTask
+): Promise<boolean> {
+    if (task.cancelRequested) await persistCancellation(db, task);
+    else if (task.pauseRequested) await settlePause(db, task);
+    else return false;
+    return true;
+}
+
 function finishTask(task: DownloadTask): void {
     if (activeDownload === task) {
         activeDownload = null;
@@ -323,14 +340,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
 
     let reservation: ReservedPartialDownloadFile | undefined;
     try {
-        if (task.cancelRequested) {
-            await persistCancellation(db, task);
-            return;
-        }
-        if (task.pauseRequested) {
-            await settlePause(db, task);
-            return;
-        }
+        if (await settleStop(db, task)) return;
 
         if (task.catchup) {
             if (task.filePath) {
@@ -361,14 +371,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
             })
             .where(eq(schema.downloads.id, task.id));
 
-        if (task.cancelRequested) {
-            await persistCancellation(db, task);
-            return;
-        }
-        if (task.pauseRequested) {
-            await settlePause(db, task);
-            return;
-        }
+        if (await settleStop(db, task)) return;
 
         const completedPartialProgress = getCompletedPartialProgress(task);
         if (completedPartialProgress) {
@@ -381,31 +384,22 @@ async function startDownload(task: DownloadTask): Promise<void> {
             return;
         }
 
+        await waitForPlaceToStart(db, task);
+        if (await settleStop(db, task)) return;
+
         const progress = await (task.catchup
             ? transferCatchupToPartialFile(db, task, reservation)
             : transferWithReconnects(db, task, reservation));
-        if (task.cancelRequested) {
-            await persistCancellation(db, task);
-            return;
-        }
-        if (task.pauseRequested) {
-            await settlePause(db, task);
-            return;
-        }
+        leavePlace(task);
+        if (await settleStop(db, task)) return;
 
         await completeDownloadFromPartial(db, task, reservation, progress);
     } catch (error) {
-        if (task.cancelRequested) {
-            await persistCancellation(db, task);
-            return;
-        }
-        if (task.pauseRequested) {
-            await settlePause(db, task);
-            return;
-        }
+        if (await settleStop(db, task)) return;
 
         await handleDownloadFailure(db, task, reservation, error);
     } finally {
+        leavePlace(task);
         task.abortController = undefined;
         finishTask(task);
     }

@@ -2,7 +2,7 @@ import type {
     PlayerController,
     PlayerSubtitleStyle,
 } from './player-controls.model';
-import { clampSubtitleDelay } from './subtitle-style';
+import { type SubtitleFrameRate, clampSubtitleDelay } from './subtitle-style';
 
 export interface ControlsSubtitleSettingsDeps {
     controller: () => PlayerController;
@@ -21,13 +21,21 @@ export class ControlsSubtitleSettings {
 
     adjustDelay(deltaSeconds: number): void {
         const controller = this.deps.controller();
-        this.applyDelay(
-            controller.state().subtitleDelaySeconds + deltaSeconds
-        );
+        this.applyDelay(controller.state().subtitleDelaySeconds + deltaSeconds);
     }
 
     resetDelay(): void {
         this.applyDelay(0);
+    }
+
+    /** Idea 19: only while a loaded file is the subtitle shown. */
+    setFrameRate(rate: SubtitleFrameRate): void {
+        const controller = this.deps.controller();
+        if (!controller.state().subtitleFrameRate) {
+            return;
+        }
+        this.deps.revealSticky();
+        controller.commands.setSubtitleFrameRate?.(rate);
     }
 
     setSize(sizePercent: number): void {
@@ -38,6 +46,15 @@ export class ControlsSubtitleSettings {
     setColor(color: string | null): void {
         const controller = this.deps.controller();
         this.applyStyle({ ...controller.state().subtitleStyle, color });
+    }
+
+    /** Idea 18: offered beside the delay, for the same lines. */
+    toggleDialogueOnly(): void {
+        const style = this.deps.controller().state().subtitleStyle;
+        this.applyStyle({
+            ...style,
+            dialogueOnly: style.dialogueOnly ? undefined : true,
+        });
     }
 
     private applyDelay(seconds: number): void {

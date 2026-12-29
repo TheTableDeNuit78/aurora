@@ -502,18 +502,21 @@ Current contract:
   present. Movies, live streams, radio streams, and non-series VOD must not show
   those buttons.
 - The shared navigation payload contains `canPrevious`, `canNext`, and
-  `autoplayEnabled`. Player controls disable previous on the first episode and
-  next on the last episode of the current season.
+  `autoplayEnabled`. Player controls disable previous on the first episode of
+  the series and next on its last one.
 - Settings → Playback → Automatically play the next episode controls inline
   series autoplay for Xtream and Stalker. The setting defaults to on for new
   and existing profiles. On `playbackEnded`, the portal detail host advances
-  when autoplay is enabled and `canNext` is true for the current season.
+  when autoplay is enabled and `canNext` is true.
   The manual Previous and Next actions are available with either setting.
-- Autoplay and Next never cross season boundaries or lazy-load another season.
-  Quick start remains the flow that may choose an episode from another loaded or
-  newly loaded season before playback begins.
-- Previous switches directly to the previous episode in the current season. It
-  does not implement a restart-threshold behavior.
+- Autoplay and Next go from a season's last episode to the first one of the next
+  loaded season that has any; Previous goes back the same way
+  (`episodesAround`). When the season in between is missing (1, then 3), only
+  Next goes there: the end of the episode starts nothing. Extras (season 0) stand apart: they neither follow a
+  season nor lead to one. Autoplay and Next never lazy-load a season
+  themselves: the Up Next rail's prefetch, above, has the next one ready.
+- Previous switches directly to the previous episode. It does not implement a
+  restart-threshold behavior.
 
 ## Codec And Container Diagnostics
 

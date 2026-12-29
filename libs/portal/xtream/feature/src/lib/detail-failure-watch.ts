@@ -7,6 +7,7 @@ import {
     signal,
     type Signal,
 } from '@angular/core';
+import { internetWorks, lacksInternet } from '@iptvnator/shared/interfaces';
 import {
     DETAIL_FAILURE_KEY,
     detailFailureCause,
@@ -80,7 +81,7 @@ export function watchDetailFailure(
         computation: (failure, previous) => {
             if (failure.message === null) return null;
             if (failure.asking && previous?.value) return previous.value;
-            return detailFailureCause(failure, navigator.onLine);
+            return detailFailureCause(failure, !lacksInternet());
         },
     });
 
@@ -104,7 +105,10 @@ export function watchDetailFailure(
         cause,
         key: computed(() => {
             const now = cause();
-            return now === null ? null : DETAIL_FAILURE_KEY[now];
+            if (now === null) return null;
+            return now === 'provider' && internetWorks()
+                ? 'PORTALS.DETAIL.FAILED_PROVIDER_ONLY'
+                : DETAIL_FAILURE_KEY[now];
         }),
     };
 }

@@ -150,7 +150,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
                 playlistId,
                 'movies'
             );
-
         });
 
         it('delegates content reads and search to the DB', async () => {
@@ -170,6 +169,7 @@ describe('ElectronXtreamDataSource (delegation)', () => {
                     playlistId,
                     'movie one',
                     ['movie', 'series'],
+                    true,
                     true
                 )
             ).resolves.toEqual(items);
@@ -177,6 +177,7 @@ describe('ElectronXtreamDataSource (delegation)', () => {
                 playlistId,
                 'movie one',
                 ['movie', 'series'],
+                true,
                 true
             );
         });

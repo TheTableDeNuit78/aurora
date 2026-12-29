@@ -1,3 +1,4 @@
+import { onWallClock } from '@iptvnator/shared/epg';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
     ChangeDetectionStrategy,
@@ -41,6 +42,8 @@ import {
     type FullscreenChannelPanelHost,
     LivePlayerPhoneChromeComponent,
     LivePlayerPhoneDirective,
+    PLAYER_CHANNEL_ZAP,
+    type PlayerChannelZapHost,
     playerPhoneMedia,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
@@ -55,6 +58,7 @@ import {
     UnifiedLiveTimeshift,
 } from './unified-live-catchup';
 import { createUnifiedLiveChannelRows } from './unified-live-channel-rows';
+import { createUnifiedLiveChannelZap } from './unified-live-channel-zap';
 import {
     createUnifiedLiveEpgMap,
     createUnifiedLiveEpgVisibility,
@@ -93,9 +97,17 @@ import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => UnifiedLiveTabComponent),
         },
+        // The phone player's two channel buttons and the media keys walk
+        // this collection's list.
+        {
+            provide: PLAYER_CHANNEL_ZAP,
+            useExisting: forwardRef(() => UnifiedLiveTabComponent),
+        },
     ],
 })
-export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
+export class UnifiedLiveTabComponent
+    implements FullscreenChannelPanelHost, PlayerChannelZapHost
+{
     readonly items = input.required<UnifiedCollectionItem[]>();
     readonly mode = input<'favorites' | 'recent'>('favorites');
     readonly searchTerm = input('');
@@ -247,6 +259,15 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     });
     readonly channelsForList = this.channelRows.all;
     readonly fullscreenPanelChannels = this.channelRows.fullscreenPanel;
+    /** PLAYER_CHANNEL_ZAP: the channel after or before, in the list on screen. */
+    readonly zapChannel = createUnifiedLiveChannelZap({
+        rows: this.channelRows.visible,
+        activeUid: this.activeUid,
+        mode: this.mode,
+        isReplay: () => this.activeTimeshift() !== null,
+        generation: this.generation,
+        play: (row) => void this.onChannelSelected(row),
+    });
 
     constructor() {
         effect(() => {
@@ -301,12 +322,12 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
             void this.selection.activate(matchedItem, true);
         });
 
-        const tickInterval = setInterval(
-            () => this.progressTick.update((tick) => tick + 1),
-            30_000
-        );
+        const stopTicks = onWallClock(30_000, () => {
+            this.progressTick.update((tick) => tick + 1);
+            this.epgPrograms.refreshEnded();
+        });
         this.destroyRef.onDestroy(() => {
-            clearInterval(tickInterval);
+            stopTicks();
             this.selection.dispose();
         });
     }

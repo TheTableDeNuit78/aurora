@@ -138,6 +138,30 @@ describe('PhoneTurnBackComponent — a turned phone asked to stand up again', ()
         );
     });
 
+    it('never shows in the phone app, which keeps the phone upright itself', async () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        await TestBed.configureTestingModule({
+            imports: [
+                PhoneTurnBackComponent,
+                TranslateModule.forRoot(),
+                MatIconTestingModule,
+            ],
+        }).compileComponents();
+        const display = () => {
+            const fixture = TestBed.createComponent(PhoneTurnBackComponent);
+            fixture.detectChanges();
+            return (fixture.nativeElement as HTMLElement).style.display;
+        };
+        // A browser: the sheet alone decides, above.
+        expect(display()).toBe('');
+        page.AuroraPhone = { tell: jest.fn() };
+        try {
+            expect(display()).toBe('none');
+        } finally {
+            delete page.AuroraPhone;
+        }
+    });
+
     it('says its two lines under the phone icon, hidden from screen readers', async () => {
         // The real `mat-icon` over Material's fake registry (no request for
         // the SVG): a stand-in `mat-icon` broke the app's selector prefix

@@ -11,6 +11,8 @@
 // them (the card on `--app-widget-bg`, its line `--app-separator`, the boxes
 // one step from the card), so a light theme stays readable: in Aurora they
 // are within a breath of `--surface`, `--trait` and `--surface-2`.
+@use '../../../../../../ui/styles/touch-zone';
+
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     // `.defile`: the page's 16 px margin at each side (`--marge`).
     .poster {
@@ -47,11 +49,25 @@
         font-weight: 700;
     }
 
-    // `.bouton.principal.petit`: 36 px high, `0 14px`, 14 px.
+    // `.bouton.principal.petit`: 36 px high (48 under the finger), `0 14px`,
+    // 14 px.
     .poster__prepare {
+        @include touch-zone.zone;
+        position: relative;
         height: 36px;
         padding: 0 14px;
         font-size: 14px;
+    }
+
+    // The others, drawn as on the PC, 48 px under the finger too (the mobile
+    // app, 3.31): 8 px or more between two, 20 px over the bottom row.
+    .poster__edit,
+    .poster__delete,
+    .poster__stop,
+    .add-row__add,
+    .add-row__clean {
+        @include touch-zone.zone;
+        position: relative;
     }
 
     // `.mois` 16 px under the head; `.fin` 15 px, 8 px under it.

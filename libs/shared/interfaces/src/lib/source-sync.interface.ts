@@ -76,6 +76,8 @@ export interface SourceServerRequest {
         | 'home-hidden-apply'
         // T3, step 5: what the phone reads now, for the PC's downloads.
         | 'playing-report'
+        // C647 B: a film cut on the phone, for the PC to keep.
+        | 'cut-report'
         // C249 b: the TV from the phone (asked, its answer, its state).
         | 'tv-request'
         | 'tv-answer'
@@ -91,6 +93,7 @@ export interface SourceServerRequest {
     cursor?: string;
     homeHidden?: import('./aurora-home-hidden-sync').AuroraHomeHiddenRequest;
     playing?: import('./aurora-playing').AuroraPlayingReport;
+    cut?: import('./playback-cut').PlaybackCut;
     tv?: import('./aurora-tv').AuroraTvRequest;
     activity?: {
         address: import('./activity-sync/activity-sync.contract').ActivityAddress;

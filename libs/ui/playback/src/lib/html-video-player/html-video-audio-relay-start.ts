@@ -1,10 +1,20 @@
-import type { AudioRelayAudioTrack } from '@iptvnator/shared/interfaces';
+import type {
+    AudioRelayAudioTrack,
+    AudioRelayOpenResult,
+} from '@iptvnator/shared/interfaces';
+import type { AudioRelayBridge } from './html-video-audio-relay-bridge';
+import * as relayElement from './html-video-audio-relay-element';
 import {
     announcedSoundIsDropped,
     isSoundlessFilm,
+    soundToKeep,
 } from './html-video-audio-relay-sound';
 import { listsOwnAudioTracks } from './html-video-audio-relay-tracks';
-import type { AudioRelaySourceRequest } from './html-video-audio-relay.types';
+import type {
+    ActiveRelay,
+    AudioRelaySourceRequest,
+    EmptiedStart,
+} from './html-video-audio-relay.types';
 import * as noPicture from './html-video-no-picture';
 import { type WantedSound, wantedRelayTrack } from './html-video-wanted-sound';
 
@@ -69,4 +79,41 @@ export function relaySoundTrack(
     if (choice > 0) return choice;
     if (listsOwnAudioTracks(video)) return 0;
     return wantedRelayTrack(listed, wanted);
+}
+
+/**
+ * The relay the bridge opened, where it takes the film over: at the second
+ * the element was emptied at (`emptied`), else at the one it reached.
+ */
+export function openedRelay(
+    source: AudioRelaySourceRequest,
+    video: HTMLVideoElement,
+    bridge: AudioRelayBridge,
+    result: Extract<AudioRelayOpenResult, { ok: true }>,
+    how: {
+        readonly emptied?: EmptiedStart;
+        readonly rewrapVideo: boolean;
+        readonly track: number;
+    }
+): ActiveRelay {
+    const { emptied, rewrapVideo, track } = how;
+    const place = emptied ?? relayElement.elementPlace(video);
+    return {
+        token: result.token,
+        url: result.url,
+        bridge,
+        durationSeconds: relayElement.relayLength(
+            place.durationSeconds,
+            result.durationSeconds,
+            source.knownDurationSeconds
+        ),
+        offsetSeconds: place.start,
+        near: !!emptied?.near && relayElement.canStartNear(video, bridge),
+        convertVideo: emptied?.convertVideo,
+        ...(rewrapVideo ? { rewrapVideo: true } : {}),
+        // C416 A: the sound chosen on the phone, alone; C423 B: else the
+        // one wanted for the film, from its first frame.
+        ...(track > 0 ? { audioTrack: track } : {}),
+        ...soundToKeep(source, video, result.audioCodecs),
+    };
 }

@@ -314,6 +314,35 @@ describe('what floats above the dock of the fiches’ player on a phone', () => 
         expect(pauseText(412 - 64 - 166, false).lines).toEqual([2, 1, 4]);
     });
 
+    // The mobile app, 3.31: 48 px under the finger, the drawing untouched.
+    it('answers over 48 px: « Épisode suivant », « Recommencer » and their ✕', () => {
+        const zone = (file: string, selector: string) =>
+            sheet(file)
+                .filter((rule) => rule.selectors.includes(`${selector}::after`))
+                .map((rule) => rule.body)
+                .join(' ');
+        const [[next], [offer]] = FLOATING;
+        expect(
+            zone(next, ':host(.player-up-next--phone) .player-up-next__button')
+        ).toContain('height: max(100%, 48px);');
+        // 18 px drawn, 16 inside its frame: 16 + 28 + 4.
+        expect(
+            zone(next, ':host(.player-up-next--phone) .player-up-next__close')
+        ).toContain('inset: -28px -12px -4px -12px;');
+        for (const part of ['restart', 'close']) {
+            expect(zone(offer, `.player-resume-offer__${part}`)).toContain(
+                'height: max(100%, 48px);'
+            );
+        }
+        // They share the 12 px between them.
+        expect(zone(offer, '.player-resume-offer__restart')).toContain(
+            'width: max(100%, calc(100% + 12px));'
+        );
+        expect(zone(offer, '.player-resume-offer__close')).toContain(
+            'left: -6px;'
+        );
+    });
+
     it('leaves the PC’s places and the other players’ of the phone', () => {
         for (const [file, name] of FLOATING) {
             const rules = sheet(file);

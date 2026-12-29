@@ -192,6 +192,21 @@ export function withEpg() {
 
                     patchState(store, { epgItems: [], isLoadingEpg: true });
 
+                    // This PC's guide until the provider's comes, which has
+                    // the last word. Only with a programme on air: an old
+                    // import would open the channel on an empty day.
+                    const showMeanwhile = (epgItems: EpgItem[]): void => {
+                        const now = epgProviderClockMs(
+                            Date.now(),
+                            settingsStore.resolvedEpgOffsetMinutes()
+                        );
+                        if (isCurrent() && findCurrentEpgItem(epgItems, now))
+                            patchState(store, {
+                                epgItems,
+                                isLoadingEpg: false,
+                            });
+                    };
+
                     try {
                         const guideItems =
                             readGuide && signal
@@ -206,7 +221,10 @@ export function withEpg() {
                                     id: storeAny.currentPlaylist?.()?.id,
                                 },
                                 xtreamId,
-                                selectedItem?.epg_channel_id ?? null
+                                selectedItem?.epg_channel_id ?? null,
+                                runtime.supportsEpgProgramLookup
+                                    ? { meanwhile: showMeanwhile }
+                                    : {}
                             ));
 
                         if (!isCurrent()) return [];

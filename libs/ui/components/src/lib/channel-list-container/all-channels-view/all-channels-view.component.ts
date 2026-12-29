@@ -9,7 +9,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    DestroyRef,
     inject,
     Injector,
     input,
@@ -17,7 +16,6 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -25,7 +23,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { OnTouchPipe } from '@iptvnator/pipes';
-import { take } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
@@ -35,6 +32,7 @@ import {
     epgProviderClockMs,
 } from '@iptvnator/shared/interfaces';
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
+import { openChannelListOnPlaying } from '../channel-list-opening';
 import { AllChannelsSortService } from './all-channels-sort.service';
 import {
     PlaylistChannelSortMode,
@@ -54,9 +52,6 @@ import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
 } from '../../menu-item-radio/menu-item-radio.directive';
-
-/** The rows kept above the playing one as the list opens on it. */
-const ROWS_ABOVE_PLAYING = 3;
 
 @Component({
     selector: 'app-all-channels-view',
@@ -193,24 +188,19 @@ export class AllChannelsViewComponent {
 
     constructor() {
         this.sort.restore();
-        // The list opens on the channel that plays: chosen among the tiles,
-        // it may stand thousands of rows down.
         const injector = inject(Injector);
-        const destroyRef = inject(DestroyRef);
         afterNextRender(() => {
             const viewport = this.viewport();
-            const first = this.playingIndex() - ROWS_ABOVE_PLAYING;
-            if (!viewport || first <= 0) return;
-            // The CDK measures the list a microtask after this render, and its
-            // whole height is drawn by the next one: a scroll asked for
-            // earlier goes nowhere.
-            viewport.renderedRangeStream
-                .pipe(take(1), takeUntilDestroyed(destroyRef))
-                .subscribe(() =>
-                    afterNextRender(() => viewport.scrollToIndex(first), {
-                        injector,
-                    })
-                );
+            if (!viewport) return;
+            openChannelListOnPlaying(
+                viewport,
+                {
+                    playing: this.playingIndex(),
+                    rows: this.filteredChannels().length,
+                    rowHeight: this.itemSize(),
+                },
+                injector
+            );
         });
     }
 

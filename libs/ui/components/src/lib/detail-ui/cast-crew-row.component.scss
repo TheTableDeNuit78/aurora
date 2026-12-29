@@ -117,4 +117,24 @@
         font-size: 12px;
         line-height: 1.35;
     }
+
+    // Names alone, nobody to open (the mobile app, 3.41): words in a line, no
+    // round to touch, as wide as they are.
+    :host(.cast-crew--names-only) {
+        .person {
+            flex: 0 0 auto;
+            max-width: 160px;
+            justify-items: start;
+            text-align: start;
+        }
+
+        .person__avatar--initials {
+            display: none;
+        }
+
+        .person__name {
+            color: #a3a3b3;
+            font-weight: 400;
+        }
+    }
 }

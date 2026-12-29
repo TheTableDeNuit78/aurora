@@ -599,6 +599,59 @@ describe('EpgGuideComponent', () => {
         }
     );
 
+    // Idea 57: a programme to come, clicked on « À la télé ».
+    it('opens on the programme it is asked for: its day, its hour, its sheet', async () => {
+        const controller = EpgGuideViewportController.prototype;
+        const follow = jest.spyOn(controller, 'follow');
+        const scroll = jest.spyOn(controller, 'scrollToNow');
+        const reveal = jest.spyOn(controller, 'revealFocus');
+        try {
+            scroll.mockImplementation(() => undefined);
+            reveal.mockImplementation(() => undefined);
+            const opened = TestBed.createComponent(EpgGuideComponent);
+            const guide = opened.componentInstance;
+            guide.view.stepDay('next');
+            const { dayKey, startMs } = guide.view.axis();
+            guide.view.goToToday();
+            const program = {
+                ...nowProgram('c'),
+                start: new Date(startMs + 10 * 3_600_000).toISOString(),
+                stop: new Date(startMs + 11 * 3_600_000).toISOString(),
+            };
+            opened.componentRef.setInput('arrival', {
+                channelId: 'c',
+                program,
+            });
+            await settle(opened);
+            const arrive = follow.mock.calls[0][1];
+            arrive();
+            expect(guide.view.dayKey()).toBe(dayKey);
+            expect(scroll).toHaveBeenLastCalledWith(10 * guide.zoom(), false);
+            expect(dialogOpen).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    start: program.start,
+                    channelName: 'Channel c',
+                }),
+                expect.any(AbortSignal)
+            );
+            expect(guide.focus()).toEqual({ row: 2, block: null });
+
+            // Opened by hand: now, and no sheet.
+            dialogOpen.mockClear();
+            opened.componentRef.setInput('arrival', null);
+            arrive();
+            expect(guide.view.isToday()).toBe(true);
+            expect(scroll).toHaveBeenLastCalledWith(
+                guide.view.nowLeftPx(),
+                false
+            );
+            expect(dialogOpen).not.toHaveBeenCalled();
+            opened.destroy();
+        } finally {
+            for (const spy of [follow, scroll, reveal]) spy.mockRestore();
+        }
+    });
+
     it('places the new list once when the scope changes, not the offset of the old one', () => {
         // Found on 19 Nov 2026 at 20:36: from « News » to « All channels »,
         // the guide kept the old list's vertical offset and showed channels
@@ -1097,9 +1150,9 @@ describe('EpgGuideComponent', () => {
             Date.parse(program.start) + 60 * 60_000
         );
 
+        // The host is asked at each letter: no pause is waited for.
         component.onSearchQueryChange('now');
-        // The controller debounces for 300ms before it asks the host.
-        await new Promise((resolve) => setTimeout(resolve, 400));
+        await new Promise((resolve) => setTimeout(resolve));
         await settle(fixture);
 
         const shifted = new Date(Date.parse(program.start) + 60 * 60_000);

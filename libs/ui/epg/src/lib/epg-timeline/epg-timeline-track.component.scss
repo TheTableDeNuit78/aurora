@@ -92,7 +92,7 @@ $group-gap: 2px;
     transition:
         transform 0.18s ease,
         box-shadow 0.18s ease,
-        opacity 0.18s ease;
+        opacity 0.18s cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 
     &:hover {
         z-index: 5;
@@ -464,7 +464,7 @@ $group-gap: 2px;
     cursor: pointer;
     opacity: 0;
     transition:
-        opacity 120ms,
+        opacity 120ms -16ms,
         color 120ms;
 
     mat-icon {

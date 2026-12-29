@@ -7,6 +7,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { epgSourceGeneration } from './epg-source-generation';
 import type { EpgWorkerRuntime } from './epg-worker-runtime';
+import type { EpgFetchedSources } from './epg-fetched-sources';
 import type { EpgProgressStats, EpgWorkerService } from './epg-worker.service';
 
 interface EpgWorkerMessage {
@@ -21,7 +22,7 @@ interface EpgWorkerMessage {
 interface FetchContext {
     runtime: EpgWorkerRuntime;
     workers: Map<string, Worker>;
-    fetchedUrls: Set<string>;
+    fetchedUrls: Pick<EpgFetchedSources, 'add'>;
     loggerLabel: string;
     fetchTimeoutMs: number;
     sendProgressToRenderer: EpgWorkerService['sendProgressToRenderer'];

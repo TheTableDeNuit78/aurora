@@ -1,0 +1,26 @@
+:host {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+}
+
+// Under the shared controls' round, where « Reconnexion… » stands too.
+.slow-playback-notice__text {
+    position: absolute;
+    top: calc(50% + 40px);
+    left: 50%;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    margin: 0;
+    padding: 6px 14px;
+    border-radius: 16px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: center;
+    text-wrap: balance;
+    transform: translateX(-50%);
+}

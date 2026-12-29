@@ -64,6 +64,10 @@ describe('The address a failed playback names', () => {
         expect(failedTitleAddress(film(), 'p2')).toBeNull();
         expect(failedTitleAddress(film(), undefined)).toBeNull();
         expect(failedTitleAddress(film({ streamUrl: '' }), 'p1')).toBeNull();
+        // Idea 130: a downloaded file says nothing of the provider.
+        expect(
+            failedTitleAddress(film({ localFile: 'C:/Films/7.mkv' }), 'p1')
+        ).toBeNull();
         expect(
             failedTitleAddress({ streamUrl: FILM, title: 'x' }, 'p1')
         ).toBeNull();

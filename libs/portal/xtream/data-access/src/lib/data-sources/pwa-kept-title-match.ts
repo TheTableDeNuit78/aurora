@@ -1,4 +1,9 @@
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
+import { frenchOnlyStreams } from './french-only-rows';
+import {
+    readProviderLists,
+    type ProviderListsOwner,
+} from './provider-catalog-kept';
 import {
     pwaCatalogGeneration,
     pwaCatalogKey,
@@ -6,6 +11,7 @@ import {
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
 import {
+    addPwaTitles,
     buildPwaTitleIndex,
     matchPwaTitles,
     type PwaTitleIndex,
@@ -27,6 +33,9 @@ export { frenchOnlyBox } from './pc-catalog-language';
  * nothing was written to the device and the box is the same — reading a
  * kept catalog again costs about 140 ms (12.6 MB, measured on 1 Dec 2026).
  * Loaded with its first call, never at startup.
+ *
+ * The phone app has no PC: it matches the provider's own lists it keeps
+ * (3.51), read and indexed a part at a time, so the Home never holds still.
  */
 
 /** One of the phone's Xtream accounts. */
@@ -49,12 +58,16 @@ interface KeptIndex {
 /** Per store, `<account>:<type>` → its index. */
 const keptIndexes = new WeakMap<PwaCatalogStore, Map<string, KeptIndex>>();
 
+/** Lent by the data source in the phone app only: whose lists are kept. */
+type ProviderAccounts = Pick<ProviderListsOwner, 'getPlaylist'>;
+
 /** Every row of the accounts' kept films and series that answers a title. */
 export async function matchKeptCatalogTitles(
     store: PwaCatalogStore,
     titles: readonly string[],
     accounts: readonly KeptTitleAccount[],
-    box: boolean
+    box: boolean,
+    provider?: ProviderAccounts
 ): Promise<CatalogTitleMatch[]> {
     let cache = keptIndexes.get(store);
     if (!cache) {
@@ -64,7 +77,7 @@ export async function matchKeptCatalogTitles(
     const reads: Promise<PwaTitleIndex | null>[] = [];
     for (const account of accounts) {
         for (const type of MATCHED_TYPES) {
-            reads.push(keptIndex(store, cache, account, type, box));
+            reads.push(keptIndex(store, cache, account, type, box, provider));
         }
     }
     const indexes = await Promise.all(reads);
@@ -79,7 +92,8 @@ async function keptIndex(
     cache: Map<string, KeptIndex>,
     account: KeptTitleAccount,
     type: (typeof MATCHED_TYPES)[number],
-    box: boolean
+    box: boolean,
+    provider: ProviderAccounts | undefined
 ): Promise<PwaTitleIndex | null> {
     const key = pwaCatalogKey(account.id, type);
     const generation = pwaCatalogGeneration();
@@ -88,7 +102,7 @@ async function keptIndex(
         kept = {
             generation,
             box,
-            index: readIndex(store, account, type, box),
+            index: readIndex(store, account, type, box, provider),
         };
         cache.set(key, kept);
     }
@@ -108,13 +122,30 @@ async function readIndex(
     store: PwaCatalogStore,
     account: KeptTitleAccount,
     type: (typeof MATCHED_TYPES)[number],
-    box: boolean
+    box: boolean,
+    provider: ProviderAccounts | undefined
 ): Promise<PwaTitleIndex | null> {
     try {
         const catalog = await store.read(account.id, type);
-        if (!catalog) return null;
-        const { items } = toPwaCatalogLists(catalog, undefined, undefined, box);
-        return buildPwaTitleIndex(account.id, account.name, type, items);
+        const items = catalog
+            ? toPwaCatalogLists(catalog, undefined, undefined, box).items
+            : [];
+        const index = buildPwaTitleIndex(account.id, account.name, type, items);
+        if (catalog) return index;
+        const kept =
+            provider &&
+            (await readProviderLists(
+                provider,
+                store,
+                account.id,
+                type,
+                (rows, categories) =>
+                    addPwaTitles(
+                        index,
+                        frenchOnlyStreams(rows, categories, box)
+                    )
+            ));
+        return kept ? index : null;
     } catch {
         return null;
     }

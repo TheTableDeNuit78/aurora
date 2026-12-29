@@ -98,6 +98,8 @@
                             [disabled]="item.disabled"
                             [attr.data-test-id]="item.testId ?? null"
                             [attr.data-menu-item]="item.id"
+                            (pointerenter)="rowReached(item)"
+                            (focus)="rowReached(item)"
                             (click)="select(item)"
                         >
                             @if (item.icon; as icon) {

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatMenuTrigger } from '@angular/material/menu';
@@ -295,6 +297,28 @@ describe('CatalogCardMenuComponent', () => {
         expect(
             document.querySelectorAll('.catalog-card-menu-panel')
         ).toHaveLength(1);
+    });
+
+    // The mobile app, 3.31. Read in the sheets: jest drops a component's own
+    // styles. The rows are those of every right-click menu (idea 34).
+    it('gives each row 48px under a finger, the old 35.5px under a mouse', () => {
+        const sheet = (path: string) =>
+            readFileSync(resolve(process.cwd(), path), 'utf8').replace(
+                /\s+/g,
+                ' '
+            );
+        const row = (minHeight: string) =>
+            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.#{$name} .mat-mdc-menu-item { min-height: ${minHeight};`;
+        expect(
+            sheet(
+                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss'
+            )
+        ).toContain("@include context-menu.panel('catalog-card-menu-panel');");
+        const [mouse, finger] = sheet(
+            'libs/ui/styles/_context-menu-panel.scss'
+        ).split('@media (hover: none) and (pointer: coarse) { ');
+        expect(mouse).toContain(row('0'));
+        expect(finger.startsWith(row('48px'))).toBe(true);
     });
 
     // The toast also says where the list is (C73 B 3/3): the old one said

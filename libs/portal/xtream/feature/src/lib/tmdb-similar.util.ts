@@ -68,6 +68,13 @@ function streamPoster(stream: CatalogStream): string | null {
  */
 interface CatalogTitleKeys {
     readonly keys: (NormalizedTitleKeys | undefined)[];
+    /**
+     * Each key, exact or base → its rows among the first `warmed`, in the
+     * catalog's order. Kept too (23 Dec 2026): walking Hugo's 106,174 films
+     * for the Similar rail took 14 ms of a kept sheet's first image, and each
+     * actor's page built an index of them all, 50 to 70 ms.
+     */
+    readonly rows: Map<string, number | number[]>;
     warmed: number;
 }
 
@@ -79,7 +86,11 @@ const catalogTitleKeys = new WeakMap<
 function titleKeysOf(streams: readonly CatalogStream[]): CatalogTitleKeys {
     let kept = catalogTitleKeys.get(streams);
     if (!kept) {
-        kept = { keys: new Array(streams.length), warmed: 0 };
+        kept = {
+            keys: new Array(streams.length),
+            rows: new Map(),
+            warmed: 0,
+        };
         catalogTitleKeys.set(streams, kept);
     }
     return kept;
@@ -95,12 +106,65 @@ function titleKeysAt(
     ));
 }
 
+function fileRow(kept: CatalogTitleKeys, key: string, row: number): void {
+    const rows = kept.rows.get(key);
+    if (rows === undefined) {
+        kept.rows.set(key, row);
+    } else if (typeof rows === 'number') {
+        kept.rows.set(key, [rows, row]);
+    } else {
+        rows.push(row);
+    }
+}
+
+/** Normalizes and files the rows from `warmed` to `end`. */
+function fileRows(
+    streams: readonly CatalogStream[],
+    kept: CatalogTitleKeys,
+    end: number
+): void {
+    for (let index = kept.warmed; index < end; index += 1) {
+        const keys = titleKeysAt(streams, kept, index);
+        if (!keys.exact) {
+            continue;
+        }
+        fileRow(kept, keys.exact, index);
+        // The base tier only exists for titles that carried a year tag
+        if (keys.base !== keys.exact) {
+            fileRow(kept, keys.base, index);
+        }
+    }
+    kept.warmed = end;
+}
+
+function filedRows(kept: CatalogTitleKeys, key: string): readonly number[] {
+    const rows = kept.rows.get(key);
+    if (rows === undefined) {
+        return [];
+    }
+    return typeof rows === 'number' ? [rows] : rows;
+}
+
+/** The rows filed under one of `wanted`, in the catalog's order. */
+function rowsFiledUnder(
+    kept: CatalogTitleKeys,
+    wanted: Iterable<string>
+): number[] {
+    const filed = new Set<number>();
+    for (const key of wanted) {
+        for (const row of filedRows(kept, key)) {
+            filed.add(row);
+        }
+    }
+    return [...filed].sort((a, b) => a - b);
+}
+
 /** Titles normalized between two looks at the time left. */
 const WARM_STEP = 64;
 
 /**
- * Normalizes the catalog's titles ahead while `timeLeft()` (ms) leaves more
- * than 1 ms; true once every title is.
+ * Normalizes and files the catalog's titles ahead while `timeLeft()` (ms)
+ * leaves more than 1 ms; true once every title is.
  */
 export function warmCatalogTitleKeys(
     streams: readonly CatalogStream[],
@@ -109,11 +173,11 @@ export function warmCatalogTitleKeys(
     const kept = titleKeysOf(streams);
     while (kept.warmed < streams.length) {
         if (timeLeft() <= 1) return false;
-        const end = Math.min(streams.length, kept.warmed + WARM_STEP);
-        for (let index = kept.warmed; index < end; index += 1) {
-            titleKeysAt(streams, kept, index);
-        }
-        kept.warmed = end;
+        fileRows(
+            streams,
+            kept,
+            Math.min(streams.length, kept.warmed + WARM_STEP)
+        );
     }
     return true;
 }
@@ -188,105 +252,101 @@ function exactTierTagYear(
 export interface CatalogMatch {
     id: number;
     categoryId: string;
-}
-
-interface IndexedCatalogEntry extends CatalogMatch {
-    /** The provider title as written — its release tag is read on a hit only */
-    title: string;
-    /** Year tag stripped from the provider title, null without one */
-    trailingYear: number | null;
+    /** When the provider added the row, as it writes it. */
+    added?: string | number;
 }
 
 /**
  * Two-tier catalog index for per-title availability checks (actor page
- * filmography). EVERY row is kept per key, in catalog order: the
- * year that decides between "Dune (1984)" and "Dune (2021)" belongs to the
- * lookup, which the index cannot see (`catalog-title-match.service.ts`
- * keeps them all for the same reason).
+ * filmography): the catalog and its filed rows. EVERY row is kept per key, in
+ * catalog order: the year that decides between "Dune (1984)" and "Dune
+ * (2021)" belongs to the lookup, which the index cannot see
+ * (`catalog-title-match.service.ts` keeps them all for the same reason).
  */
 export interface CatalogTitleIndex {
-    exact: Map<string, IndexedCatalogEntry[]>;
-    base: Map<string, IndexedCatalogEntry[]>;
+    readonly streams: readonly CatalogStream[];
+    readonly kept: CatalogTitleKeys;
 }
 
-function addEntry(
-    tier: Map<string, IndexedCatalogEntry[]>,
-    key: string,
-    entry: IndexedCatalogEntry
-): void {
-    const rows = tier.get(key);
-    if (rows) {
-        rows.push(entry);
-    } else {
-        tier.set(key, [entry]);
-    }
-}
-
+/** Files what the idle warm-up has not reached yet: nothing, most often. */
 export function buildCatalogTitleIndex(
     streams: readonly CatalogStream[]
 ): CatalogTitleIndex {
-    const exact = new Map<string, IndexedCatalogEntry[]>();
-    const base = new Map<string, IndexedCatalogEntry[]>();
     const kept = titleKeysOf(streams);
-    for (let index = 0; index < streams.length; index += 1) {
-        const stream = streams[index];
-        const title = streamTitle(stream);
-        const keys = titleKeysAt(streams, kept, index);
-        if (!keys.exact) {
-            continue;
-        }
-        const id = streamId(stream);
-        const categoryId =
-            field(stream, 'category_id') ?? field(stream, 'categoryId');
-        if (id === null || categoryId === undefined || categoryId === null) {
-            continue;
-        }
-        const entry: IndexedCatalogEntry = {
-            id,
-            categoryId: String(categoryId),
-            title,
-            trailingYear: keys.trailingYear,
-        };
-        addEntry(exact, keys.exact, entry);
-        // The base tier only exists for titles that carried a year tag
-        if (keys.base !== keys.exact) {
-            addEntry(base, keys.base, entry);
-        }
+    fileRows(streams, kept, streams.length);
+    return { streams, kept };
+}
+
+/** Null without an id or a category: no sheet to open. */
+function catalogMatch(stream: CatalogStream): CatalogMatch | null {
+    const id = streamId(stream);
+    const categoryId =
+        field(stream, 'category_id') ?? field(stream, 'categoryId');
+    if (id === null || categoryId === undefined || categoryId === null) {
+        return null;
     }
-    return { exact, base };
+    const added = field(stream, 'added');
+    return {
+        id,
+        categoryId: String(categoryId),
+        ...(typeof added === 'string' || typeof added === 'number'
+            ? { added }
+            : {}),
+    };
 }
 
 /**
- * Looks up a TMDB title (canonical — never year-stripped) in the catalog
- * index: the first row whose year does not contradict the TMDB year, exact
- * tier first. An exact hit is judged by its bracketed release tag, so
- * "Le temps des secrets (2022)" never claims the 2007 TV film; a base hit
- * by the year tag it lost, so "Blade Runner" (1982) never claims the
- * catalog's "Blade Runner 2049".
+ * The rows a TMDB title (canonical — never year-stripped) names, those whose
+ * year does not contradict the TMDB year, exact tier first. An exact hit is
+ * judged by its bracketed release tag, so "Le temps des secrets (2022)" never
+ * claims the 2007 TV film; a base hit by the year tag it lost, so "Blade
+ * Runner" (1982) never claims the catalog's "Blade Runner 2049".
  */
+function* rowsOfTitle(
+    { streams, kept }: CatalogTitleIndex,
+    title: string,
+    year?: number | null
+): Generator<CatalogStream> {
+    const wanted = normalizeTitleKeys(title).exact;
+    const rows = wanted ? filedRows(kept, wanted) : [];
+    for (const exactTier of [true, false]) {
+        for (const row of rows) {
+            const keys = titleKeysAt(streams, kept, row);
+            if ((keys.exact === wanted) !== exactTier) {
+                continue;
+            }
+            const rowYear = exactTier
+                ? exactTierTagYear(streamTitle(streams[row]), keys.trailingYear)
+                : keys.trailingYear;
+            if (titleYearsCompatible(year, rowYear)) {
+                yield streams[row];
+            }
+        }
+    }
+}
+
+/** The first row of a TMDB title that opens a sheet (`rowsOfTitle`). */
 export function lookupCatalogTitle(
     index: CatalogTitleIndex,
     title: string,
     year?: number | null
 ): CatalogMatch | null {
-    const wanted = normalizeTitleKeys(title).exact;
-    if (!wanted) {
-        return null;
+    for (const stream of rowsOfTitle(index, title, year)) {
+        const match = catalogMatch(stream);
+        if (match) return match;
     }
-    return (
-        index.exact
-            .get(wanted)
-            ?.find((entry) =>
-                titleYearsCompatible(
-                    year,
-                    exactTierTagYear(entry.title, entry.trailingYear)
-                )
-            ) ??
-        index.base
-            .get(wanted)
-            ?.find((entry) => titleYearsCompatible(year, entry.trailingYear)) ??
-        null
-    );
+    return null;
+}
+
+/** The ids of every copy of a TMDB title (« 4K », « VOSTFR »…), idea 65. */
+export function lookupCatalogRows(
+    index: CatalogTitleIndex,
+    title: string,
+    year?: number | null
+): number[] {
+    return [...rowsOfTitle(index, title, year)]
+        .map(streamId)
+        .filter((id) => id !== null);
 }
 
 /**
@@ -395,15 +455,24 @@ export function matchRecommendationsToCatalog(
     }
     const originals = originalTitleKeys(wanted);
 
-    // Single pass over the catalog; stop as soon as every wanted title has
-    // a candidate — catalogs can hold tens of thousands of rows. Their
-    // keys are normalized once per catalog (`catalogTitleKeys`). An
-    // original title never delays the stop: it only serves a French title
-    // that found no row.
+    // Single pass over the rows that can answer: those filed under a wanted
+    // title, then each row the warm-up has not reached — a catalog can hold
+    // a hundred thousand. Stop as soon as every wanted title has a
+    // candidate. An original title never delays the stop: it only serves a
+    // French title that found no row.
     const catalogHits = new Map<string, CatalogStream>();
     const originalHits = new Map<string, CatalogStream>();
     const kept = titleKeysOf(streams);
-    for (let index = 0; index < streams.length; index += 1) {
+    const filed = rowsFiledUnder(kept, [
+        ...wanted.keys(),
+        ...originals.byKey.keys(),
+    ]);
+    const left = streams.length - kept.warmed;
+    for (let turn = 0; turn < filed.length + left; turn += 1) {
+        const index =
+            turn < filed.length
+                ? filed[turn]
+                : kept.warmed + turn - filed.length;
         if (catalogHits.size >= wanted.size) {
             break;
         }

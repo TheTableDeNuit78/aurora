@@ -5,6 +5,7 @@ import type { SoundTracksAccount } from '../database/operations/sound-tracks.ope
 import { hasDownloadsUnderWay } from '../events/database/download-runtime';
 import { resolveBundledFfmpeg } from './audio-relay/audio-relay-binary';
 import { databaseWorkerClient } from './database-worker-client';
+import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
 import { readSheet } from './french-audio-listening.instance';
 import { getFrenchContentOnlySetting } from './french-content-only-setting';
 import { readSoundTracks, remoteSoundTracksFile } from './sound-tracks-file';
@@ -17,8 +18,10 @@ function soundTracksReading(): SoundTracksReading {
     if (reading) return reading;
     const ffmpeg = resolveBundledFfmpeg();
     reading = new SoundTracksReading({
+        // Asked while nothing plays, so while he looks for a film: every
+        // verdict is weighed, out of the way of his clicks.
         toRead: (limit, except) =>
-            databaseWorkerClient.request<SoundTracksAccount[]>(
+            askAWorkerOfItsOwn<SoundTracksAccount[]>(
                 'DB_SOUND_TRACKS_TO_READ',
                 { limit, except }
             ),

@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import {
+    PORTAL_CATALOG_FACADE,
     PortalCatalogSortMode,
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
@@ -179,6 +180,43 @@ describe('createCatalogPhoneSheets', () => {
         closed.next({ value: null });
         closed.complete();
         expect(setWatch).toHaveBeenCalledWith(null);
+    });
+
+    // Idea 65: « Netflix » by a pill too, its sheet naming JustWatch.
+    it('opens the platforms, « Toutes » first, and applies the one touched', () => {
+        const NETFLIX = { key: 'netflix', label: 'Netflix' };
+        const options = signal<(typeof NETFLIX)[]>([]);
+        const chosen = signal<typeof NETFLIX | null>(null);
+        const choose = jest.fn();
+        expect(create().platformLabelKey()).toBeNull();
+        TestBed.resetTestingModule().configureTestingModule({
+            providers: [
+                { provide: MatDialog, useValue: { open } },
+                {
+                    provide: PORTAL_CATALOG_FACADE,
+                    useValue: { platforms: { options, chosen, choose } },
+                },
+            ],
+        });
+        const sheets = create();
+        // TMDB off, or not answering yet: no pill.
+        expect(sheets.platformLabelKey()).toBeNull();
+        options.set([NETFLIX]);
+        expect(sheets.platformLabelKey()).toBe('WORKSPACE.PLATFORMS.PILL');
+
+        sheets.openPlatform();
+        const { sheet } = opened();
+        expect(sheet?.titleKey).toBe('WORKSPACE.PLATFORMS.SHEET');
+        expect(sheet?.chosen).toBeNull();
+        expect(sheet?.options).toEqual([
+            { value: null, labelKey: 'WORKSPACE.PLATFORMS.ALL' },
+            { value: 'netflix', labelKey: 'Netflix' },
+        ]);
+        closed.next({ value: 'netflix' });
+        closed.complete();
+        expect(choose).toHaveBeenCalledWith('netflix');
+        chosen.set(NETFLIX);
+        expect(sheets.platformLabelKey()).toBe('Netflix');
     });
 
     it('opens one sheet at a time: a second touch while it is up opens nothing', () => {

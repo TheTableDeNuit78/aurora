@@ -15,6 +15,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { TmdbCollection } from '@iptvnator/shared/tmdb';
 import { PORTAL_SHEET_PREFETCH } from '@iptvnator/portal/shared/util';
+import { provideXtreamAccounts } from '../other-accounts-similar.testing';
 import {
     VodDetailsSagaService,
     sagaNameShown,
@@ -84,7 +85,10 @@ describe('VodDetailsSagaService', () => {
     afterEach(() => localStorage.clear());
 
     const setUp = (
-        options: { crossPortal?: CrossPortalSimilarItem[] } = {}
+        options: {
+            crossPortal?: CrossPortalSimilarItem[];
+            accounts?: string[];
+        } = {}
     ) => {
         const getCollection = jest.fn().mockResolvedValue(SAGA);
         const matchRecommendations = jest
@@ -94,6 +98,9 @@ describe('VodDetailsSagaService', () => {
         TestBed.configureTestingModule({
             providers: [
                 VodDetailsSagaService,
+                provideXtreamAccounts(
+                    ...(options.accounts ?? ['pl-1', 'pl-2'])
+                ),
                 { provide: PORTAL_SHEET_PREFETCH, useValue: { prefetch } },
                 {
                     provide: XtreamStore,
@@ -190,6 +197,13 @@ describe('VodDetailsSagaService', () => {
             'movie',
             { excludePlaylistId: 'pl-1' }
         );
+    });
+
+    it('asks no other account when this one is the only one', async () => {
+        const { service, matchRecommendations } = setUp({ accounts: ['pl-1'] });
+        await settle();
+        expect(matchRecommendations).not.toHaveBeenCalled();
+        expect(service.railItems().map((item) => item.key)).toEqual(['c2']);
     });
 
     // 3R-SIMILAIRES-TITRE-MASQUE-F3, as the old sheet's rows (D1204).

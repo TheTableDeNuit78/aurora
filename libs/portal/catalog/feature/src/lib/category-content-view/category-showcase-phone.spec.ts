@@ -189,6 +189,19 @@ describe('CategoryContentViewComponent — Films on a phone held upright', () =>
         ).toContain('border-radius: 999px;');
     });
 
+    // The mobile app, 3.31: each is drawn 41 × 28, 2px from the other.
+    it('gives the grid and the list 48px under the finger, neither over the other', () => {
+        const view = '.catalog-toolbar__tools .catalog-toolbar__views button';
+        expect(phone(view)).toContain('position: relative;');
+        expect(phone(view)).toContain('height: 28px;');
+        expect(phone(`${view}:first-child::after`)).toContain(
+            'inset: -10px -1px -10px -6px;'
+        );
+        expect(phone(`${view}:last-child::after`)).toContain(
+            'inset: -10px -6px -10px -1px;'
+        );
+    });
+
     it('hides what a phone cannot use: Refresh and the cover sizes', () => {
         // Sass writes the attribute's value without its quotes.
         expect(phone('[data-test-id=catalog-refresh]')).toContain(

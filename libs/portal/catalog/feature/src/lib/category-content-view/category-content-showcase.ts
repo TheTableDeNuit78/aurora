@@ -53,6 +53,7 @@ export function createCategoryContentShowcase(
         | 'countryScope'
         | 'catalogTitles'
         | 'isPaginatedContentLoading'
+        | 'platforms'
     > & {
         contentType: Signal<string | null | undefined>;
     },
@@ -198,7 +199,10 @@ export function createCategoryContentShowcase(
             revision: catalogChanges(),
             // An account being imported has no title yet: the showcase
             // waits for its titles with its skeleton (no 400 px jump).
-            importing: catalog.isPaginatedContentLoading(),
+            // A platform's titles on their way (idea 65) are no import.
+            importing:
+                catalog.isPaginatedContentLoading() &&
+                !catalog.platforms?.searching(),
         })),
     };
 }

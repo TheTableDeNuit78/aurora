@@ -1,6 +1,7 @@
 import { Signal, computed } from '@angular/core';
 import { speedLabel } from './controls-format.utils';
 import type { ControlsMenuState } from './controls-menu-state';
+import { drawnPictureFormat } from './picture-format';
 import {
     anySettingsGroupAvailable,
     getSettingsGroupAvailability,
@@ -10,6 +11,7 @@ import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
     PlayerControlsState,
+    PlayerTrack,
 } from './player-controls.model';
 
 export interface ControlsSettingsDeps {
@@ -19,6 +21,8 @@ export interface ControlsSettingsDeps {
     menus: ControlsMenuState;
     commands: () => PlayerControlsCommands;
     reveal: (options?: { scheduleHide?: boolean }) => void;
+    /** The format of the settings for what plays (idea 4). */
+    startFormat?: Signal<string>;
 }
 
 /**
@@ -27,6 +31,9 @@ export interface ControlsSettingsDeps {
  * open/close/toggle transitions. The panel itself only renders.
  */
 export class ControlsSettings {
+    /** The subtitles last turned off here: turned on again, the same ones. */
+    private lastSubtitles: PlayerTrack | null = null;
+
     constructor(private readonly deps: ControlsSettingsDeps) {}
 
     readonly groups = computed(() =>
@@ -84,9 +91,15 @@ export class ControlsSettings {
         speedLabel(this.deps.state().playbackSpeed)
     );
 
-    readonly defaultAspect = computed(
-        () => this.deps.state().aspectPresets[0]?.value ?? 'no'
-    );
+    /** The format the title starts in: the settings', else the first one. */
+    readonly defaultAspect = computed(() => {
+        const presets = this.deps.state().aspectPresets;
+        return (
+            drawnPictureFormat(this.deps.startFormat?.(), presets) ??
+            presets[0]?.value ??
+            'no'
+        );
+    });
 
     readonly aspectModified = computed(
         () =>
@@ -110,6 +123,11 @@ export class ControlsSettings {
         }
         this.deps.reveal({ scheduleHide: false });
         this.deps.menus.openSettings(group);
+        this.listTracks();
+    }
+
+    /** C416 A: the film's languages, read once, when the choices open. */
+    listTracks(): void {
         this.deps.commands().listFilmTracks?.();
     }
 
@@ -119,9 +137,7 @@ export class ControlsSettings {
         }
         this.deps.reveal();
         this.deps.menus.toggle('settings');
-        // C416 A: the film's languages, read once, when ⚙ opens.
-        if (this.deps.menus.settingsOpen())
-            this.deps.commands().listFilmTracks?.();
+        if (this.deps.menus.settingsOpen()) this.listTracks();
     }
 
     close(): void {
@@ -144,17 +160,24 @@ export class ControlsSettings {
             return;
         }
         const state = this.deps.state();
+        const tracks = state.subtitleTracks;
         if (state.subtitlesEnabled) {
+            this.lastSubtitles = tracks.find((track) => track.selected) ?? null;
             this.deps.reveal();
             this.deps.commands().setSubtitleTrack(-1);
             return;
         }
-        const first = state.subtitleTracks[0];
-        if (!first) {
+        // Its name too: another film gives the same number to another one.
+        const last = this.lastSubtitles;
+        const track =
+            tracks.find(
+                ({ id, label }) => id === last?.id && label === last.label
+            ) ?? tracks[0];
+        if (!track) {
             this.open('subtitles');
             return;
         }
         this.deps.reveal();
-        this.deps.commands().setSubtitleTrack(first.id);
+        this.deps.commands().setSubtitleTrack(track.id);
     }
 }

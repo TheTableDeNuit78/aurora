@@ -19,9 +19,11 @@ import {
 import {
     type BarScreenKey,
     CoverSize,
+    type DashboardRailKey,
     DEFAULT_APP_LANGUAGE,
     EpgViewMode,
     normalizeBarOrder,
+    normalizeDashboardRailOrder,
     normalizeXtreamUpdatePeriod,
     type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
@@ -35,6 +37,7 @@ import { SettingsStore } from '../services/settings-store.service';
 import { AppDateLocaleService } from '../app-date-locales';
 import {
     diffSettingsValues,
+    sameOrder,
     SETTINGS_RESTART_CONTROLS,
 } from './settings-change-tracking';
 import { SettingsLaunchValuesService } from './settings-launch-values.service';
@@ -214,6 +217,9 @@ export class SettingsFormFacade {
                 currentSettings.ageRatingCountry
             ),
             barOrder: normalizeBarOrder(currentSettings.barOrder),
+            dashboardRailOrder: normalizeDashboardRailOrder(
+                currentSettings.dashboardRailOrder
+            ),
         });
         this.syncDashboardControlsEnabledState(
             currentSettings.showDashboard ?? true
@@ -261,14 +267,21 @@ export class SettingsFormFacade {
      */
     selectBarOrder(order: readonly BarScreenKey[]): void {
         const barOrder = normalizeBarOrder(order);
-        if (
-            JSON.stringify(barOrder) ===
-            JSON.stringify(normalizeBarOrder(this.form.value.barOrder))
-        ) {
+        if (!sameOrder(barOrder, normalizeBarOrder(this.form.value.barOrder)))
+            this.patchAndMarkDirty({ barOrder }, 'barOrder');
+    }
+
+    /** The order of Home's rails (idea 195), staged the same way. */
+    selectDashboardRailOrder(order: readonly DashboardRailKey[]): void {
+        const dashboardRailOrder = normalizeDashboardRailOrder(order);
+        const staged = normalizeDashboardRailOrder(
+            this.form.value.dashboardRailOrder
+        );
+        if (sameOrder(dashboardRailOrder, staged)) {
             return;
         }
 
-        this.patchAndMarkDirty({ barOrder }, 'barOrder');
+        this.patchAndMarkDirty({ dashboardRailOrder }, 'dashboardRailOrder');
     }
 
     selectEpgViewMode(epgViewMode: EpgViewMode): void {

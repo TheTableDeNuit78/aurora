@@ -4,6 +4,7 @@ import {
     selectActive,
     selectActiveEpgProgram,
     selectActivePlaybackUrl,
+    selectActivePlaylist,
     selectChannels,
     selectChannelsLoading,
     selectCurrentEpgProgram,
@@ -21,6 +22,7 @@ import { BehaviorSubject, EMPTY, of } from 'rxjs';
 export const playlistId = signal('playlist-1');
 export const activeChannel = signal<Channel | null>(null);
 export const activePlaybackUrl = signal<string | null>(null);
+export const activePlaylist = signal<{ epgUrls: string[] } | null>(null);
 export const channels = signal<Channel[]>([]);
 export const channelsLoading = signal(false);
 export const currentEpgProgram = signal<EpgProgram | null>(null);
@@ -31,9 +33,13 @@ export const channels$ = new BehaviorSubject<Channel[]>([]);
 export const activeChannel$ = new BehaviorSubject<Channel | null>(null);
 export const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
 export const epgPrograms$ = new BehaviorSubject<EpgProgram[]>([]);
+export const epgProgramsAwaited$ = new BehaviorSubject(false);
 export const epgServiceMock = {
     currentEpgPrograms$: epgPrograms$.asObservable(),
+    currentEpgProgramsAwaited$: epgProgramsAwaited$.asObservable(),
     getChannelMetadataForChannels: () => of(new Map()),
+    lastChannelLogos: (_options?: { sourceUrls: string[] }) =>
+        new Map<string, string>(),
 };
 
 export const player = signal<VideoPlayer>(VideoPlayer.Html5Player);
@@ -49,6 +55,8 @@ export const storeMock = {
                 return activeChannel;
             case selectActivePlaybackUrl:
                 return activePlaybackUrl;
+            case selectActivePlaylist:
+                return activePlaylist;
             case selectChannels:
                 return channels;
             case selectChannelsLoading:

@@ -29,6 +29,8 @@ export interface AuroraPlayingReportDeps {
     instanceId(): string | null | undefined;
     /** What this page's players read (`PlayingStreamsService.playingNow`). */
     playingNow: Signal<readonly string[]>;
+    /** Of those, what holds no place (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1). */
+    withoutPlaceNow: Signal<readonly string[]>;
     injector: Injector;
 }
 
@@ -68,17 +70,21 @@ export function startAuroraPlayingReport(
     deps: AuroraPlayingReportDeps
 ): () => void {
     const device = auroraPlayingDevice(deps.storage);
-    let told: string[] | null = null;
+    let told: { urls: string[]; lost: string[] } | null = null;
     let stopped = false;
     // One request at a time, in order: a stop never overtakes its start.
     let queue = Promise.resolve();
-    const tell = (urls: string[]) => {
+    const tell = ({ urls, lost }: { urls: string[]; lost: string[] }) => {
         queue = queue.then(async () => {
             if (stopped || !deps.instanceId()) return;
             try {
                 const response = await deps.request({
                     operation: 'playing-report',
-                    playing: { device, urls },
+                    playing: {
+                        device,
+                        urls,
+                        ...(lost.length > 0 ? { lost } : {}),
+                    },
                 });
                 if (response.status === 404) stop();
             } catch {
@@ -92,16 +98,19 @@ export function startAuroraPlayingReport(
                 0,
                 AURORA_PLAYING_MAX_STREAMS
             );
+            const without = deps.withoutPlaceNow();
+            const lost = urls.filter((url) => without.includes(url));
             untracked(() => {
-                if (told && same(told, urls)) return;
-                told = urls;
-                tell(urls);
+                if (told && same(told.urls, urls) && same(told.lost, lost))
+                    return;
+                told = { urls, lost };
+                tell(told);
             });
         },
         { injector: deps.injector, manualCleanup: true }
     );
     const timer = win.setInterval(() => {
-        if (told?.length) tell(told);
+        if (told?.urls.length) tell(told);
     }, AURORA_PLAYING_RENEW_MS);
     function stop(): void {
         if (stopped) return;

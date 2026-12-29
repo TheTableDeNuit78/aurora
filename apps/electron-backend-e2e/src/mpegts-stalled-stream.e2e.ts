@@ -107,13 +107,32 @@ test('@playback @electron switching away from a stalled MPEG-TS channel closes i
 
             const video = page.locator('app-web-player-view video');
             await expect(video).toHaveCount(1);
+            // Stuck at 0 once (24 Dec 2026), « Received: 0 » alone: it now says
+            // whether the player waits for data, for « play », or failed.
             await expect
-                .poll(() =>
-                    video.evaluate(
-                        (element: HTMLVideoElement) => element.currentTime
-                    )
-                )
-                .toBeGreaterThan(0.5);
+                .poll(async () => {
+                    const state = await video.evaluate(
+                        (element: HTMLVideoElement) => ({
+                            time: element.currentTime,
+                            paused: element.paused,
+                            ready: element.readyState,
+                            network: element.networkState,
+                            held: element.buffered.length
+                                ? element.buffered.end(0)
+                                : 0,
+                            error: element.error?.message ?? null,
+                        })
+                    );
+                    return state.time > 0.5
+                        ? 'playing'
+                        : JSON.stringify({
+                              ...state,
+                              asked: fixture.requestCount(),
+                              open: fixture.activeRequests.size,
+                              rendererErrors,
+                          });
+                })
+                .toBe('playing');
             // The server has stopped sending, playback has exhausted its buffer,
             // and the HTTP response is still open when we switch channels.
             await expect

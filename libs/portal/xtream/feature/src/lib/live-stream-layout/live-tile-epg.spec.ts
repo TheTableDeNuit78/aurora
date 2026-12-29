@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TILE_PASSING_GAP_MS } from '@iptvnator/portal/shared/ui';
 import {
     EpgQueueService,
     XtreamStore,
@@ -56,9 +57,15 @@ class TilesHostComponent {
 
 describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88 A)', () => {
     let cache: Map<number, EpgItem[]>;
+    /** The answers too old to be one. */
+    let old: Map<number, EpgItem[]>;
     let results: Subject<{ streamId: number; items: EpgItem[] }>;
     let queue: {
+        enterAccount: jest.Mock;
         getCached: jest.Mock;
+        recall: jest.Mock;
+        showFromThisPc: jest.Mock;
+        awaitsProvider: jest.Mock;
         enqueue: jest.Mock;
         invalidate: jest.Mock;
         forgetVisible: jest.Mock;
@@ -125,8 +132,13 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         jest.spyOn(Date, 'now').mockImplementation(() => now);
         cache = new Map();
         results = new Subject();
+        old = new Map();
         queue = {
+            enterAccount: jest.fn(),
             getCached: jest.fn((id: number) => cache.get(id) ?? null),
+            recall: jest.fn((id: number) => old.get(id) ?? null),
+            showFromThisPc: jest.fn().mockResolvedValue(new Map()),
+            awaitsProvider: jest.fn().mockReturnValue(false),
             enqueue: jest.fn().mockResolvedValue(undefined),
             invalidate: jest.fn((id: number) => cache.delete(id)),
             forgetVisible: jest.fn(),
@@ -161,6 +173,34 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
             entries.map((entry: { streamId: number }) => entry.streamId)
         ).toEqual([102]);
         expect([...onScreen]).toEqual([101, 102]);
+    });
+
+    // The lock of the cause (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4):
+    // Direct opened again after a film began empty, then filled.
+    it('opens on what was heard last, however old, and asks for it all the same', () => {
+        old.set(101, [JOURNAL, FILM]);
+        const { epg } = create();
+        epg.onVisible([tile(101), tile(102)]);
+        expect(titles(epg)).toEqual({ '101': 'Le Journal' });
+        expect(
+            queue.enqueue.mock.calls[0][0].map(
+                (entry: { streamId: number }) => entry.streamId
+            )
+        ).toEqual([101, 102]);
+
+        // Its programme still on: neither read nor asked for again.
+        queue.recall.mockClear();
+        epg.onVisible([tile(101)]);
+        expect(queue.recall).not.toHaveBeenCalled();
+        expect(queue.enqueue).toHaveBeenCalledTimes(1);
+
+        // 20:45: the next one is there on the minute, and is asked for.
+        now = BASE + 45 * 60_000;
+        const contribution = collect?.();
+        expect(titles(epg)).toEqual({ '101': 'Le Film' });
+        expect(
+            contribution?.staleEntries.map((entry) => entry.streamId)
+        ).toEqual([101]);
     });
 
     it('puts the answer on its tile, and never walks a tile back to a finished programme', () => {
@@ -248,9 +288,11 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         cache.set(101, [FILM]);
         epg.onVisible([tile(101)]);
         expect(titles(epg)).toEqual({ '101': 'Le Film' });
+        // The queue drops the first account's answers (its own spec).
+        queue.enterAccount.mockImplementation(() => cache.clear());
         playlist.set({ ...playlist(), id: 'compte-2' });
-        cache.clear();
         TestBed.tick();
+        expect(queue.enterAccount).toHaveBeenLastCalledWith('compte-2');
         expect(titles(epg)).toEqual({});
     });
 
@@ -258,10 +300,12 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         enabled.set(false);
         cache.set(101, [JOURNAL]);
         const { epg } = create();
+        epg.onPassing([tile(101), tile(102)]);
         epg.onVisible([tile(101), tile(102)]);
         results.next({ streamId: 102, items: [FILM] });
 
         expect(epg.programs()).toBeNull();
+        expect(queue.showFromThisPc).not.toHaveBeenCalled();
         expect(queue.getCached).not.toHaveBeenCalled();
         expect(queue.enqueue).not.toHaveBeenCalled();
         expect(collect?.()).toBeNull();
@@ -273,6 +317,127 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         epg.onVisible([tile(101)]);
         expect(queue.enqueue).not.toHaveBeenCalled();
         expect(epg.programs()).toBeNull();
+    });
+
+    // The lock of the cause (5-DIRECT-TUILES-PROGRAMME-300-MS-F6): a
+    // programme this PC knew waited 300 ms, like the request to the provider.
+    describe('the tiles a scroll is passing over', () => {
+        /** Each read of this PC's guide: its tiles, and its answer. */
+        let reads: {
+            ids: number[];
+            answer: (ids: number[]) => Promise<void>;
+        }[];
+
+        beforeEach(() => {
+            // The date stays the one this file moves by hand.
+            jest.useFakeTimers({ doNotFake: ['Date'] });
+            reads = [];
+            queue.showFromThisPc.mockImplementation(
+                (rows: { streamId: number }[]) =>
+                    new Promise((resolve) =>
+                        reads.push({
+                            ids: rows.map((row) => row.streamId),
+                            answer: async (ids) => {
+                                resolve(
+                                    new Map(
+                                        ids.map((id) => [
+                                            id,
+                                            [item(`${id} on PC`, 0, 40)],
+                                        ])
+                                    )
+                                );
+                                for (let turn = 0; turn < 5; turn += 1) {
+                                    await Promise.resolve();
+                                }
+                            },
+                        })
+                    )
+            );
+        });
+
+        afterEach(() => jest.useRealTimers());
+
+        const asked = () =>
+            queue.enqueue.mock.calls.map(([rows, onScreen]) => [
+                rows.map((row: { streamId: number }) => row.streamId),
+                [...onScreen],
+            ]);
+
+        it('show at once what this PC knows, one read at a time, the provider asked at rest only', async () => {
+            cache.set(101, [JOURNAL]);
+            const { epg } = create();
+            epg.onPassing([tile(101), tile(102), tile(103)]);
+            expect(queue.enterAccount).toHaveBeenCalledWith('compte-1');
+            expect(titles(epg)).toEqual({ '101': 'Le Journal' });
+            expect(reads.map(({ ids }) => ids)).toEqual([[102, 103]]);
+
+            // The scroll goes on while that read runs: the tiles that only
+            // went past are not read, and the grid is drawn again 100 ms
+            // later at the soonest.
+            epg.onPassing([tile(104)]);
+            epg.onPassing([tile(105), tile(106)]);
+            await reads[0].answer([102, 103]);
+            expect(titles(epg)).toEqual({
+                '101': 'Le Journal',
+                '102': '102 on PC',
+                '103': '103 on PC',
+            });
+            jest.advanceTimersByTime(TILE_PASSING_GAP_MS - 1);
+            expect(reads).toHaveLength(1);
+            jest.advanceTimersByTime(1);
+            expect(reads.map(({ ids }) => ids).slice(1)).toEqual([[105, 106]]);
+            await reads[1].answer([105]);
+            expect(titles(epg)['105']).toBe('105 on PC');
+            jest.advanceTimersByTime(1000);
+            expect(reads).toHaveLength(2);
+            expect(asked()).toEqual([]);
+
+            epg.onVisible([tile(105), tile(106)]);
+            expect(asked()).toEqual([[[106], [105, 106]]]);
+
+            // Read in vain, it may be read again once the grid has rested.
+            epg.onPassing([tile(106)]);
+            expect(reads[2].ids).toEqual([106]);
+        });
+
+        it('are asked of their provider at rest, even when this PC serves them all, until it has answered', async () => {
+            const { epg } = create();
+            epg.onPassing([tile(101)]);
+            await reads[0].answer([101]);
+            queue.awaitsProvider.mockImplementation((id) => id === 101);
+            epg.onVisible([tile(101)]);
+            expect(asked()).toEqual([[[], [101]]]);
+            queue.awaitsProvider.mockReturnValue(false);
+            epg.onVisible([tile(101)]);
+            expect(asked()).toHaveLength(1);
+        });
+
+        it('replace a programme that is over, and never show the one of another account', async () => {
+            cache.set(101, [JOURNAL, FILM]);
+            const { epg } = create();
+            epg.onPassing([tile(101)]);
+            expect(titles(epg)).toEqual({ '101': 'Le Journal' });
+            now = BASE + 45 * 60_000;
+            jest.advanceTimersByTime(TILE_PASSING_GAP_MS);
+            epg.onPassing([tile(101), tile(102)]);
+            expect(titles(epg)).toEqual({ '101': 'Le Film' });
+
+            playlist.set({ ...playlist(), id: 'compte-2' });
+            await reads[0].answer([102]);
+            expect(titles(epg)).toEqual({ '101': 'Le Film' });
+        });
+
+        it('are forgotten when Direct closes', async () => {
+            cache.set(101, [JOURNAL]);
+            const { fixture, epg } = create();
+            epg.onPassing([tile(101), tile(102)]);
+            epg.onPassing([tile(103)]);
+            fixture.destroy();
+            await reads[0].answer([102]);
+            jest.advanceTimersByTime(1000);
+            expect(reads).toHaveLength(1);
+            expect(titles(epg)).toEqual({ '101': 'Le Journal' });
+        });
     });
 
     it('leaves the minute tick with the grid', () => {
