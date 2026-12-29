@@ -269,7 +269,14 @@ describe('SearchResultsComponent in-portal result window', () => {
         component.onResultsNearEnd();
         expect(component.visibleInPortalResults()).toHaveLength(130);
 
-        // A replaced result set resets the window to the first chunk.
+        // The same question answered again (Back, the catalog refreshed)
+        // keeps the window: the list never shortens under the reader
+        // (DEFAUT-RECHERCHE-PLACE).
+        store.searchResults.set([...items]);
+        expect(component.visibleInPortalResults()).toHaveLength(130);
+
+        // Another question's answer resets it to the first chunk.
+        store.searchTerm.set('item');
         store.searchResults.set(items.slice(0, 90));
         expect(component.visibleInPortalResults()).toHaveLength(60);
         expect(component.hasMoreSearchResults()).toBe(true);
@@ -320,7 +327,7 @@ describe('SearchResultsComponent in-portal result window', () => {
         expect(shown()).toEqual([]);
     });
 
-    it('leaves out the films and series hidden by hand where « Sans ce que tu as caché » is ticked (C637)', () => {
+    it('leaves out what he hid by hand where « Sans ce que tu as caché » is ticked (C637, C704 A)', () => {
         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
         const hidden = TestBed.inject(XtreamHiddenTitlesService);
         const component = TestBed.runInInjectionContext(
@@ -334,6 +341,9 @@ describe('SearchResultsComponent in-portal result window', () => {
                 ['movie', 'Amélie 2'],
                 ['series', 'Wild Cards'],
                 ['movie', 'Wild Cards'],
+                ['live', 'FR - TF1 HD'],
+                ['live', 'FR - TF1 HEVC'],
+                ['live', 'BE - TF1 HD'],
             ] as const
         ).map(([type, title], index) =>
             createSearchItem({
@@ -352,7 +362,10 @@ describe('SearchResultsComponent in-portal result window', () => {
 
             hidden.hide('vod', 'Amelie');
             hidden.hide('series', 'Wild Cards');
-            expect(shown()).toEqual([2, 3, 4, 6]);
+            expect(shown()).toEqual([2, 3, 4, 6, 7, 8, 9]);
+            // A channel, with all its versions.
+            hidden.hide('live', 'FR - TF1 FHD');
+            expect(shown()).toEqual([2, 3, 4, 6, 9]);
             // Found all the same: no « Me prévenir quand il arrive ».
             expect(component.foundSearchResults()).toBe(rows);
 

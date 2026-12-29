@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.ts
+index 43b07f87c..fdd4e4cd4 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.ts
+@@ -73,7 +73,7 @@ export class XtreamApiService {
+ 
+     /** Says a quiet request's failure now that a sheet waited for it. */
+     readonly sayFailure = (failure: unknown) =>
+-        this.dataService.sayXtreamFailure(failure);
++        Promise.resolve(void failure);
+ 
+     async cancelSession(sessionId: string): Promise<boolean> {
+         if (

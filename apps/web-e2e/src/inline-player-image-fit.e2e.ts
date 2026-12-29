@@ -457,7 +457,7 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         const bar = page.locator('.player-controls__timeline-bar');
         const label = page.getByTestId('player-controls-timeline-label');
         await pointAt(bar, 0.09);
-        await expect(label).toHaveText('0:02');
+        await expect(label).toHaveText('0:03');
         await pictureForCase(page, 'IDEE-36-image-au-dessus-de-la-barre');
         const picture = page.getByTestId('player-controls-timeline-picture');
         await expect(picture).toBeVisible();
@@ -476,5 +476,66 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await pointAt(bar, 0.915);
         await expect(label).toHaveText('0:27');
         await expect(picture).toHaveCount(0);
+
+        // A click leaves for the second the label says, near both ends too:
+        // 2.55 s and 27.45 s, which the slider's thumb made 2 and 28.
+        const position = page.locator('.player-controls__time--current');
+        for (const [share, second] of [
+            [0.085, '0:03'],
+            [0.915, '0:27'],
+        ] as const) {
+            await pointAt(bar, share);
+            await expect(label).toHaveText(second);
+            const before = (await position.textContent()) ?? '';
+            await page.mouse.down();
+            await page.mouse.up();
+            await expect(position).not.toHaveText(before);
+            await page.screenshot({
+                path: testInfo.outputPath(`clicked-${second.slice(2)}.png`),
+            });
+            await expect(position).toHaveText(second);
+            await expect
+                .poll(() =>
+                    video.evaluate((element: HTMLVideoElement) =>
+                        Math.floor(element.currentTime)
+                    )
+                )
+                .toBe(Number(second.slice(2)));
+        }
+
+        // 6. DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC: a film of two hours, dragged to
+        // its end. Its times gain and lose digits, « ends at » has nothing
+        // left to say; the bar stays where it was pressed.
+        await video.evaluate((element: HTMLVideoElement) => {
+            Object.defineProperty(element, 'duration', { value: 7200 });
+            element.dispatchEvent(new Event('durationchange'));
+        });
+        const left = page.getByTestId('player-controls-remaining-time');
+        await pointAt(bar, 0.05);
+        const pressed = await placeOf(bar);
+        const moves: number[] = [];
+        await page.mouse.down();
+        for (const [step, share, now, rest] of [
+            [1, 0.05, /^\d:\d\d$/, /^−1:\d\d:\d\d$/],
+            [2, 0.6, /^1:\d\d:\d\d$/, /^−\d\d:\d\d$/],
+            [3, 1.01, /^2:00:00$/, /^−0:00$/],
+        ] as const) {
+            await page.mouse.move(
+                pressed.x + pressed.width * share,
+                pressed.y + pressed.height / 2
+            );
+            await expect(position).toHaveText(now);
+            await expect(left).toHaveText(rest);
+            await pictureForCase(
+                page.locator('.player-controls__bar'),
+                `DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-${step}`
+            );
+            const place = await placeOf(bar);
+            moves.push(
+                Math.abs(place.x - pressed.x),
+                Math.abs(place.width - pressed.width)
+            );
+        }
+        expect(Math.max(...moves)).toBeLessThan(1);
     });
 });

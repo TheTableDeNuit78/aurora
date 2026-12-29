@@ -7,11 +7,8 @@ import { MockComponent, MockPipe } from 'ng-mocks';
 import { SettingsStore } from '@iptvnator/services';
 import { PicturesKept } from '@iptvnator/ui/components';
 import { drawnIcon, iconDrawing } from '@iptvnator/ui/icons/testing';
-import {
-    formatGridRating,
-    GridListComponent,
-    resolveGridRating,
-} from './grid-list.component';
+import { formatGridRating, resolveGridRating } from './grid-card-rating';
+import { GridListComponent } from './grid-list.component';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
 
 describe('grid list rating helpers', () => {
@@ -119,16 +116,17 @@ describe('GridListComponent', () => {
         expect(activate).toHaveBeenCalledTimes(2);
     });
 
+    // Hugo, 28 Dec 2026 (#3070): a rating never names the site it comes from.
     it.each([
-        [{ rating: '7.5', rating_imdb: '8.2' }, 'XTREAM.IMDB_RATING'],
-        [{ rating: '7.5' }, 'XTREAM.RATING'],
-        [{ rating: '7.5', rating_imdb: '  ' }, 'XTREAM.RATING'],
-    ])('labels a rating according to its available source: %j', (item, key) => {
+        { rating: '7.5', rating_imdb: '8.2' },
+        { rating: '7.5' },
+        { rating: '7.5', rating_imdb: '  ' },
+    ])('labels a rating without naming its source: %j', (item) => {
         fixture.componentRef.setInput('items', [{ name: 'Movie', ...item }]);
         fixture.detectChanges();
 
         const rating = fixture.debugElement.query(By.css('.rating'));
-        expect(rating.injector.get(MatTooltip).message).toBe(key);
+        expect(rating.injector.get(MatTooltip).message).toBe('XTREAM.RATING');
     });
 
     // #5 (20 Nov 2026): the rating star is a plain span, as the veil chevron

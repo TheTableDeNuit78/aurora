@@ -13,6 +13,8 @@ export interface EpgGuideKeyboardHost {
     blockCount(row: number): number;
     /** Index of the playing channel's row, or -1. */
     activeRow(): number;
+    /** The block ← or → enters the row on, none of it being focused. */
+    entryBlock(row: number): number;
     /** True while a dialog owns the keyboard. */
     isBlocked(): boolean;
     /**
@@ -37,6 +39,27 @@ export interface EpgGuideKeyboardHost {
      * one; Escape then leaves the guide open.
      */
     dismiss?(): boolean;
+}
+
+/**
+ * Whether a key aimed at `target` belongs to the guide. The listener is on
+ * the document, so anything focused elsewhere — the docked player, the
+ * header — keeps its own keys; only the guide's own subtree and an
+ * unfocused page are ours. `document.body` is the target right after the
+ * `G` shortcut opened the guide, and a synthetic event carries no target
+ * at all.
+ */
+export function guideOwnsTarget(
+    guide: HTMLElement,
+    target: EventTarget | null
+): boolean {
+    if (target === null) return true;
+    if (!(target instanceof Node)) return false;
+    return (
+        target === document.body ||
+        target === document.documentElement ||
+        guide.contains(target)
+    );
 }
 
 /**
@@ -219,10 +242,11 @@ export class EpgGuideKeyboardController {
         const blocks = this.host.blockCount(row);
         const current =
             this.focus()?.row === row ? (this.focus()?.block ?? null) : null;
-        const start = current ?? (delta > 0 ? -1 : blocks);
+        const next =
+            current === null ? this.host.entryBlock(row) : current + delta;
         this.focus.set({
             row,
-            block: blocks === 0 ? null : clamp(start + delta, 0, blocks - 1),
+            block: blocks === 0 ? null : clamp(next, 0, blocks - 1),
         });
         this.host.revealFocus();
         return true;
@@ -232,10 +256,14 @@ export class EpgGuideKeyboardController {
      * The jump scrolls to the playing row, so the focus follows it there. Left
      * on a far row it would be recycled during the scroll, dropping the DOM
      * focus to the page, and the next arrow key would scroll all the way back.
+     * Nothing playing, it keeps its row, not its programme: → would go back to
+     * the hour just left.
      */
     private jumpNow(): boolean {
-        const row = this.host.activeRow();
-        if (row >= 0 && row < this.host.rowCount()) {
+        const active = this.host.activeRow();
+        const listed = active >= 0 && active < this.host.rowCount();
+        const row = listed ? active : this.focus()?.row;
+        if (row !== undefined) {
             this.focus.set({ row, block: null });
         }
         this.host.jumpNow();

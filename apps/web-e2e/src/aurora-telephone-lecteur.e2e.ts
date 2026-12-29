@@ -1,7 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
-import { importFini } from './telephone-import.fixture';
+import { importFini, importRetenu } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -102,6 +103,75 @@ async function reduire(page: Page): Promise<void> {
         }
         await retour(page).click({ timeout: 1_500 });
     }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * 4.49 : les boutons partis, le film avance de 3 s sans que la page change ni
+ * refasse un style ou une mise en page ; avant, la barre cachée la redessinait
+ * 4 fois par seconde. Ce qui a bougé est nommé dans l'échec.
+ */
+async function pageImmobile(page: Page): Promise<void> {
+    await expect(page.locator('.player-controls__bar--visible')).toHaveCount(
+        0,
+        { timeout: 10_000 }
+    );
+    // Le fondu des boutons (220 ms), fini.
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () =>
+                    document
+                        .getAnimations()
+                        .filter((a) => a instanceof CSSTransition).length
+            )
+        )
+        .toBe(0);
+    const film = page.locator('video').first();
+    const temps = () =>
+        film.evaluate((video: HTMLVideoElement) => video.currentTime);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const compter = async () => {
+        const { metrics } = await cdp.send('Performance.getMetrics');
+        const de = (nom: string) =>
+            metrics.find((mesure) => mesure.name === nom)?.value ?? NaN;
+        return [de('RecalcStyleCount'), de('LayoutCount')];
+    };
+    const guet = await page.evaluateHandle(() => {
+        const vus: string[] = [];
+        const observateur = new MutationObserver((changements) => {
+            for (const { target, attributeName } of changements) {
+                const element =
+                    target instanceof Element ? target : target.parentElement;
+                vus.push(
+                    `${element?.tagName} .${element?.getAttribute('class')} ${attributeName ?? 'contenu'}`
+                );
+            }
+        });
+        observateur.observe(document, {
+            attributes: true,
+            characterData: true,
+            childList: true,
+            subtree: true,
+        });
+        return { observateur, vus };
+    });
+    const debut = await temps();
+    const [styles, pages] = await compter();
+    // eslint-disable-next-line playwright/no-wait-for-timeout -- on compte ce que la page refait pendant ce temps-là
+    await page.waitForTimeout(3_000);
+    const [stylesApres, pagesApres] = await compter();
+    const changes = await guet.evaluate(({ observateur, vus }) => {
+        observateur.disconnect();
+        return vus;
+    });
+    expect((await temps()) - debut).toBeGreaterThan(2);
+    expect({
+        changes,
+        styles: stylesApres - styles,
+        pages: pagesApres - pages,
+    }).toEqual({ changes: [], styles: 0, pages: 0 });
+    await cdp.detach();
 }
 
 /** Le lecteur couvre tout l'écran, à (0, 0), en noir. */
@@ -447,8 +517,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         expect((await boite(titre)).y).toBeGreaterThanOrEqual(52);
 
         // Les boutons des commandes à 44 px, la lecture à 64 px. Les commandes
-        // arrivent après l'en-tête du lecteur (`@defer` de web-player-view) :
-        // attendues d'abord, sinon la liste se lit vide sous la charge.
+        // sont attendues d'abord : sinon la liste se lit vide sous la charge.
         const lecture = page.locator('.player-controls__play').first();
         await expect(lecture).toBeVisible();
         const tailles = await page
@@ -514,6 +583,10 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await tempsTourne(page);
         // Le lecteur n'a jamais été fermé en route.
         await expect(lecteur(page)).toBeVisible();
+
+        await page.setViewportSize(DEBOUT);
+        await reprendreAuDebut(page);
+        await pageImmobile(page);
 
         // T-TEL-MINI-LECTEUR : le ‹ laisse le film jouer, en petit.
         // 3R-TEL-VERTICAL-F5 (Hugo, 8 déc. 2026 à 13:04 : « verrouiller qu'il
@@ -683,7 +756,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await fluxIllisible(page, 'movie');
         await page.reload();
         await expect(lire).toBeVisible({ timeout: 20_000 });
-        // Le compte relu : son écran de chargement s'ouvrirait par-dessus.
+        // Le compte relu : son écran de chargement couvrirait « Lire ».
         await importFini(page);
         await lire.click();
         await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
@@ -697,6 +770,38 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await erreurSousLaBarre(page, TOURNE);
         await page.setViewportSize(DEBOUT);
         await erreurSousLaBarre(page, DEBOUT);
+
+        // 4.50 : dans l'app du téléphone, ni navigateur ni adresse à copier
+        // (elle porte le mot de passe) : la vidéo part à un autre lecteur.
+        await page.addInitScript(() => {
+            const dits: unknown[][] = [];
+            const tell = (...dit: unknown[]) => void dits.push(dit);
+            Object.assign(window, { AuroraPhone: { tell }, dits });
+        });
+        await page.reload();
+        await expect(lire).toBeVisible({ timeout: 20_000 });
+        await lire.click();
+        const erreur = page.getByTestId('playback-diagnostic-banner');
+        await expect(erreur).toBeVisible({ timeout: 20_000 });
+        await erreurSousLaBarre(page, DEBOUT);
+        await pictureForCase(page, 'tel-lecteur-refus');
+        await expect(erreur).toContainText('Ton téléphone n’a pas pu l’ouvrir');
+        await expect(erreur).not.toContainText(/navigateur|CORS|URL/);
+        await expect(page.getByTestId('playback-copy-url')).toHaveCount(0);
+        await page.getByTestId('playback-other-player').tap();
+        const partis = await page.evaluate(() =>
+            (window as unknown as { dits: unknown[][] }).dits.filter(
+                ([ordre]) => ordre === 'openExternal'
+            )
+        );
+        expect(partis).toEqual([
+            [
+                'openExternal',
+                expect.stringContaining('/movie/'),
+                expect.any(String),
+                expect.any(Number),
+            ],
+        ]);
     });
 
     // La 5, 8 déc. 2026 à 06:36 : la liste des épisodes de la fiche passait
@@ -704,7 +809,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
     // gardait un contexte d'empilement autour du lecteur).
     // 3R-TEL-VERTICAL-F5 : l'épisode se trouve debout (couché, l'app demande
     // de redresser le téléphone) ; seul le film qui joue se couche.
-    test('un épisode, tourné puis debout : la liste des épisodes reste sous le lecteur ; illisible (le titre sur deux lignes) : la barre au-dessus de l’écran d’erreur', async ({
+    test('un épisode, tourné puis debout : la liste des épisodes reste sous le lecteur ; le compte relu ne le couvre pas de son écran de chargement ; illisible (le titre sur deux lignes) : la barre au-dessus de l’écran d’erreur', async ({
         page,
     }) => {
         test.setTimeout(90_000);
@@ -737,17 +842,30 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
             expect(await dansLeLecteur(page, x, y)).toBe(true);
         }
 
+        // DEFAUT-TEL-CHARGEMENT-SUR-LECTEUR (24 déc. 2026 à 07:03) : la page
+        // rechargée relit le compte ; un épisode lancé aussitôt, l'écran de
+        // chargement s'ouvrait par-dessus le lecteur (3 tours sur 10, son logo
+        // devant Retour). Ici le compte ne répond qu'une fois l'épisode ouvert.
+        const compte = await importRetenu(page);
+        await page.reload();
+        const premier = page.locator('.episode-item').first();
+        await expect(premier).toBeVisible({ timeout: 20_000 });
+        await premier.click();
+        await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
+        await compte.lacher();
+        await page.screenshot({
+            path: test.info().outputPath('compte-relu-sous-le-lecteur.png'),
+        });
+        await importFini(page);
+        expect(await compte.vus()).toBe(0);
+        await toutLEcran(page, DEBOUT);
+
         // La page rechargée, et l'épisode qui ne se lit plus. En anglais
         // (l'ajout du compte lit ses mots anglais) : le bandeau en deux lignes,
         // c'est l'essai du film, en français.
         await fluxIllisible(page, 'series');
         await page.reload();
-        const premier = page.locator('.episode-item').first();
         await expect(premier).toBeVisible({ timeout: 20_000 });
-        // 5-SUITE-ENTIERE-DOUZE-ROUGES-F2 : la page rechargée relit le compte ;
-        // plus long que 450 ms, son écran de chargement s'ouvrait par-dessus le
-        // lecteur (3 tours sur 10, son logo devant Retour).
-        await importFini(page);
         await premier.click();
         await expect(
             page.getByTestId('playback-diagnostic-banner')

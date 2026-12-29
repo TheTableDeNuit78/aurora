@@ -60,6 +60,11 @@ export class ActorPeopleKept {
     private readonly kept = new Map<string, ActorPerson>();
     private readonly found = new Map<string, CatalogTitleMatch[]>();
 
+    /** Whether TMDB is asked at all: off, no person ever comes. */
+    canAsk(): boolean {
+        return this.tmdb.isEnabled();
+    }
+
     /** Null without TMDB, in another language, or once its rows were cleared. */
     last(personId: number): ActorPerson | null {
         if (!this.tmdb.isEnabled()) return null;

@@ -25,11 +25,9 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
-    DatabaseService,
     injectTranslationTick,
     readXtreamNewTitlesList,
     XTREAM_NEW_TITLES_KEYS,
-    XtreamNewTitlesLanguage,
     type XtreamNewTitlesList,
 } from '@iptvnator/services';
 import {
@@ -40,10 +38,9 @@ import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
 import { newTitlesFirstCards } from './new-titles-first-cards';
 import { NewTitlesKept } from './new-titles-kept';
 import { createNewTitlesReturn, type NewTitlesKind } from './new-titles-place';
-import {
-    loadXtreamNewTitles,
-    type XtreamNewTitleCard,
-    type XtreamNewTitlesShown,
+import type {
+    XtreamNewTitleCard,
+    XtreamNewTitlesShown,
 } from './xtream-new-titles-load';
 
 const KEYS = 'WORKSPACE.NEW_TITLES';
@@ -68,7 +65,6 @@ const KEYS = 'WORKSPACE.NEW_TITLES';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class XtreamNewTitlesPageComponent {
-    private readonly db = inject(DatabaseService);
     private readonly router = inject(Router);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH);
@@ -107,10 +103,11 @@ export class XtreamNewTitlesPageComponent {
         () => this.kind(),
         () => this.shown() !== null
     );
-    /** The cards of the chosen chip built so far: the window's first. */
+    /** The cards built so far, the window's first; a chip only hides them. */
     protected readonly built = newTitlesFirstCards(
-        computed(() => (this.kind() === 'series' ? [] : this.movies())),
-        computed(() => (this.kind() === 'movies' ? [] : this.series())),
+        this.movies,
+        this.series,
+        this.kind,
         this.left.place && this.left.place.scrollTop > 0
             ? this.left.place.before
             : null
@@ -166,21 +163,11 @@ export class XtreamNewTitlesPageComponent {
         registerWorkspaceBack({
             run: () => this.backNavigation.back(() => '/workspace/dashboard'),
         });
-        const language = inject(XtreamNewTitlesLanguage);
         const kept = inject(NewTitlesKept);
-        // The list still names an account deleted since.
-        const there = new Set(this.playlists().map(({ _id }) => _id));
-        const accounts = this.list?.accounts.filter(({ playlistId }) =>
-            there.has(playlistId)
-        ).length;
-        const list = `${this.list?.at}|${language.follows()}|${accounts}`;
-        const last = kept.last(list);
+        const last = kept.last(this.list);
         if (last) this.show(last);
-        void loadXtreamNewTitles(this.db, this.list, (playlistId, titles) =>
-            language.rule(playlistId, titles)
-        ).then(
-            (answer) => {
-                const shown = kept.keep(list, answer);
+        void kept.read(this.list).then(
+            (shown) => {
                 if (!last) this.show(shown);
                 else {
                     this.shown.set(shown);

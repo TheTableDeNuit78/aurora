@@ -183,11 +183,7 @@ function deriveM3uImportPhaseMetricsStrict(
             request.playlistId === playlistId &&
             request.success
     );
-    if (
-        gets.length !== 1 ||
-        !gets[0] ||
-        databaseWorker.requests.length !== 2
-    ) {
+    if (gets.length !== 1 || !gets[0] || databaseWorker.requests.length !== 2) {
         throw new Error('database-get-correlation');
     }
     const get = gets[0];
@@ -235,10 +231,11 @@ function deriveM3uImportPhaseMetricsStrict(
         APP_PLAYLIST_GET_PERFORMANCE_PHASE.DESERIALIZE_PLAYLIST
     );
     requireMetadataCount(sqliteRead, 'itemCount', 1, 'sqlite-read-row-count');
+    // The page decodes the channels (5-M3U-OUVRIR-LISTE-RECOPIEE-F1).
     requireMetadataCount(
         deserializePlaylist,
         'itemCount',
-        input.channelCount,
+        0,
         'deserialization-items'
     );
 

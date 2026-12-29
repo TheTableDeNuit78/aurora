@@ -28,7 +28,7 @@ import {
     MINI_FLOAT_HEIGHT,
     MINI_FLOAT_WIDTH,
     WINDOW_MINI_FLOAT_POINTER,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/ipc-commands';
 import type {
     BrowserWindowConstructorOptions,
     Rectangle,

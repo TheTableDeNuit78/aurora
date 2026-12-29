@@ -31,6 +31,7 @@ import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import {
     castMembersFromNames,
     splitPeopleNames,
+    type SheetTrailer,
     TrailerDialogService,
     type DetailActionButtonState,
     type SimilarRailItem,
@@ -205,6 +206,11 @@ export class VodDetailsHeroPresenter {
             readProviderRating(info?.rating_imdb) ?? info?.rating
         );
     });
+
+    /** Kinopoisk's own, written as the « ★ » is: never « 7.455 ». */
+    readonly kinopoiskRating = computed(() =>
+        ratingChipLabel(this.info()?.rating_kinopoisk)
+    );
 
     /**
      * Idea 5: the file's real quality, from the provider's scan — « 4K »,
@@ -422,12 +428,25 @@ export class VodDetailsHeroPresenter {
             : null
     );
 
-    openTrailer(): void {
-        const embedUrl = this.trailerEmbedUrl();
-        const title = this.info()?.name;
-        if (embedUrl) {
-            this.trailerDialog.open({ embedUrl, title: title ?? '' });
-        }
+    /**
+     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
+     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
+     */
+    prepareTrailer(): void {
+        this.trailerDialog.prepare(this.trailer());
+    }
+
+    /** The trailer, or YouTube's search for it, by the sheet's own heading. */
+    openTrailer(title?: string | null, year?: string | null): void {
+        this.trailerDialog.show(this.trailer(title, year));
+    }
+
+    private trailer(title?: string | null, year?: string | null): SheetTrailer {
+        return {
+            embedUrl: this.trailerEmbedUrl(),
+            title: title ?? this.info()?.name ?? '',
+            year,
+        };
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

@@ -4,18 +4,20 @@ import {
     HOSTED_MIRROR_WATCHED_CHANGED,
     HOSTED_SERVER_ACCESS_CODE,
     HOSTED_SERVER_CONTROL,
+    HOSTED_SERVER_PC_FILM,
     HOSTED_SERVER_PC_STOPS,
+    HOSTED_SERVER_TAKE_PHONE_FILM,
     HOSTED_SERVER_TMDB_KEY,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
-    type ProgrammeSearchRequest,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/hosted-server';
 import { createAppMenuListener } from './app-menu-listener';
 import { firebaseBackupPasswordPorts } from './firebase-backup-password.preload';
 import { firebaseBackupCancelPorts } from './firebase-backup-cancel.preload';
 import { firebaseBackupFilePorts } from './firebase-backup-file.preload';
 import { firebaseBackupAppliedPorts } from './firebase-backup-applied.preload';
 import type {
+    ProgrammeSearchRequest,
     AccountTakeoverChoice,
     FirebaseBackupSignIn,
     FirebaseBackupStatus,
@@ -35,10 +37,12 @@ import {
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
     DATABASE_CHECK_RUNNING,
+    GAME_WHEN_OVER,
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
     WINDOW_MINI_FLOAT_POINTER,
+    WINDOW_PHOTOGRAPH_PICTURE,
     WINDOW_SET_NATIVE_THEME,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
@@ -77,6 +81,7 @@ import type {
     ElectronBridgeEpgProgress,
     ElectronBridgePlaybackPositionInput,
     ElectronBridgePlaylistInput,
+    ElectronBridgePicturePlace,
     ElectronBridgePlaylistOpenRequest,
     ElectronBridgePlaylistUpsertInput,
     ElectronBridgeTrustOptions,
@@ -340,6 +345,12 @@ const electronApi: ElectronBridgeApi = {
     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
     hostedServerPcStops: (...said) =>
         ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, ...said),
+    // Idea 174: the film the PC plays, for its phone's « Sur ton PC ».
+    hostedServerPcFilm: (film) =>
+        ipcRenderer.invoke(HOSTED_SERVER_PC_FILM, film),
+    // The other way: « Continuer ici », the film its phone plays.
+    hostedServerTakePhoneFilm: (device) =>
+        ipcRenderer.invoke(HOSTED_SERVER_TAKE_PHONE_FILM, device),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (
@@ -515,8 +526,12 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on(WINDOW_MINI_FLOAT_POINTER, handler);
         return () => ipcRenderer.off(WINDOW_MINI_FLOAT_POINTER, handler);
     },
+    // Idea 3 — the picture that shows, for the black bars of its film.
+    photographPicture: (place: ElectronBridgePicturePlace) =>
+        ipcRenderer.invoke(WINDOW_PHOTOGRAPH_PICTURE, place),
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
+    whenGameOver: () => ipcRenderer.invoke(GAME_WHEN_OVER),
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => {
@@ -754,7 +769,11 @@ const electronApi: ElectronBridgeApi = {
             referer: payload.referer,
             origin: payload.origin,
             ...(payload.convertVideo === true ? { convertVideo: true } : {}),
+            ...(payload.startSeconds
+                ? { startSeconds: payload.startSeconds }
+                : {}),
             ...(payload.rewrapVideo === true ? { rewrapVideo: true } : {}),
+            ...(payload.live === true ? { live: true } : {}),
         }),
     closeAudioRelay: (token: string) =>
         ipcRenderer.invoke('AUDIO_RELAY_CLOSE', token),
@@ -809,8 +828,14 @@ const electronApi: ElectronBridgeApi = {
     dbGetAppPlaylists: () => ipcRenderer.invoke('DB_GET_APP_PLAYLISTS'),
     dbGetAppPlaylistMetas: () =>
         ipcRenderer.invoke('DB_GET_APP_PLAYLIST_METAS'),
-    dbGetAppPlaylist: (playlistId: string, _operationId?: string) =>
-        ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
+    dbGetAppPlaylist: (
+        playlistId: string,
+        _operationId?: string,
+        asStored?: boolean
+    ) =>
+        asStored
+            ? ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId, true)
+            : ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
     dbGetAppPlaylistFavoriteChannels: (playlistId: string) =>
         ipcRenderer.invoke('DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS', playlistId),
     dbUpdatePlaylist: (
@@ -888,6 +913,7 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_HAS_CONTENT', playlistId, type),
     dbCountContentByType: (playlistId: string) =>
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
+    dbGetCatalogRevision: () => ipcRenderer.invoke('DB_GET_CATALOG_REVISION'),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
     dbSearchProgrammes: (request: ProgrammeSearchRequest) =>
@@ -1321,12 +1347,34 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_PLAY_FILE', filePath),
     downloadsOpenFileHere: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_OPEN_FILE_HERE', filePath),
+    downloadsVideoSize: (filePath: string) =>
+        ipcRenderer.invoke('DOWNLOADS_VIDEO_SIZE', filePath),
     downloadsClearCompleted: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_CLEAR_COMPLETED', playlistId),
     onDownloadsUpdate: (callback: () => void) => {
         const handler = () => callback();
         ipcRenderer.on('DOWNLOADS_UPDATE_EVENT', handler);
         return () => ipcRenderer.off('DOWNLOADS_UPDATE_EVENT', handler);
+    },
+    // « Mes fichiers »: the films and series of his disks (pc-library.ts).
+    pcLibraryGet: () => ipcRenderer.invoke('PC_LIBRARY_GET'),
+    pcLibraryRescan: () => ipcRenderer.invoke('PC_LIBRARY_RESCAN'),
+    pcLibraryAddFolder: () => ipcRenderer.invoke('PC_LIBRARY_ADD_FOLDER'),
+    pcLibraryRemoveFolder: (path: string) =>
+        ipcRenderer.invoke('PC_LIBRARY_REMOVE_FOLDER', path),
+    pcLibraryOpen: (id: string) => ipcRenderer.invoke('PC_LIBRARY_OPEN', id),
+    pcLibraryOpenOutside: (id: string) =>
+        ipcRenderer.invoke('PC_LIBRARY_OPEN_OUTSIDE', id),
+    pcLibraryReveal: (id: string) =>
+        ipcRenderer.invoke('PC_LIBRARY_REVEAL', id),
+    pcLibrarySavePlace: (
+        id: string,
+        place: { durationSeconds: number; positionSeconds: number }
+    ) => ipcRenderer.invoke('PC_LIBRARY_SAVE_PLACE', id, place),
+    onPcLibraryChanged: (callback: () => void) => {
+        const handler = () => callback();
+        ipcRenderer.on('PC_LIBRARY_CHANGED', handler);
+        return () => ipcRenderer.off('PC_LIBRARY_CHANGED', handler);
     },
     // No recordings bridge: they left Aurora (C125). Without `recordingsGetList`
     // and `recordingsSchedule`, the renderer's capabilities hide their tab and

@@ -8,6 +8,23 @@ import path from 'node:path';
 export const PAGE_FOLDER = 'hosted-pwa';
 
 /**
+ * What the phone's browser runs before the page: `window.firstScreen`, the time of the first image that shows Aurora, its splash gone.
+ * Text, never a function: tsx wraps a named function in a helper of its own (`__name`) that a browser does not have, the script died
+ * without a word and the page was waited for 30 s (24 Dec 2026).
+ */
+export const FIRST_SCREEN = `new MutationObserver(() => {
+    if (
+        window.firstScreen ||
+        !document.querySelector('app-root *') ||
+        document.getElementById('initial-splash')
+    )
+        return;
+    requestAnimationFrame(() => {
+        window.firstScreen ??= performance.now();
+    });
+}).observe(document, { childList: true, subtree: true });`;
+
+/**
  * Writes the phone's page of an exe into `to`, and says how many files it has.
  * An archive starts with four numbers: the 2nd is the size of what comes before the files (8 bytes aside), the 4th the length of
  * its table, in JSON; each file of the table has its size and its place after that.

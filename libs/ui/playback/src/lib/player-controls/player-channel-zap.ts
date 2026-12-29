@@ -22,8 +22,11 @@ export interface PlayerChannelZapHost {
      * channel playing in it, or a single one — or on a replay, which keeps
      * its 15 s as a film does: nothing is tuned then, and the key does what
      * it did before.
+     *
+     * `quick`: right after another press. The channel it leaves was only
+     * walked past, never watched (`WebPlayerZapBurst`).
      */
-    zapChannel(direction: PlayerChannelZapDirection): boolean;
+    zapChannel(direction: PlayerChannelZapDirection, quick?: boolean): boolean;
     /**
      * Whether `zapChannel('next')` has a channel to tune: the little window
      * over Windows draws its button only then (idea 2). Signals only, read at

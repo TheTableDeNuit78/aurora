@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
+index 68dd28fdb..ed2d16fbd 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
+@@ -265,7 +265,7 @@ export class XtreamSheetPrefetch {
+         await this.ask<XtreamVodDetails>(
+             key,
+             source,
+-            () => this.api.getVodInfo(source.credentials, id, QUIET),
++            () => this.api.getVodInfo(source.credentials, id),
+             (answer) => this.filmPass(key, helpers, source, id, answer)
+         );
+     }

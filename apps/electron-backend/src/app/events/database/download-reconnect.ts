@@ -3,7 +3,8 @@ import { bringFilmEnd } from './download-film-end';
 import {
     failedWithPlace,
     isStopped,
-    waitForPlaceAfterCut,
+    tellPlaceLost,
+    waitForHisFilm,
     waitUnlessStopped,
 } from './download-place';
 import type {
@@ -37,8 +38,13 @@ const MAX_STALLED_RECONNECTS = 3;
  */
 const MAX_TOLERATED_RESTARTS = 2;
 const RECONNECT_DELAY_MS = 1000;
-/** After a refusal: the time for the provider to free the connection cut. */
-const REFUSED_DELAY_MS = 5000;
+/**
+ * After a cut by the provider, or its refusal: the time for it to free the
+ * connection cut, and for Hugo's phone to say it reads — its film may be what
+ * cut the download. Two devices that take the place back from each other do
+ * not hammer the provider either.
+ */
+const TAKEN_DELAY_MS = 5000;
 
 export interface ReconnectDeps {
     delayMs?: number;
@@ -53,8 +59,8 @@ export interface ReconnectDeps {
  * times per movie. Reconnects continue as long as attempts make real
  * progress; the stall budget surfaces the last interruption once they stop.
  *
- * Cut in the middle, somebody may just have taken the account's place: it is
- * asked before each reconnect, and the download waits while it is taken.
+ * Cut in the middle, somebody may just have taken the account's place: it takes
+ * it back, unless that is what Hugo watches (`waitForHisFilm`).
  */
 export async function transferWithReconnects(
     db: DownloadsDatabase,
@@ -118,31 +124,18 @@ export async function transferWithReconnects(
             console.warn(
                 `[Downloads] ${describeError(interruption)}; reconnecting ${task.fileName} at ${attemptBytes} bytes`
             );
-            const delayMs =
-                deps.delayMs ??
-                (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS);
-            await waitUnlessStopped(task, delayMs);
-            // Closed by this app: without an answer nobody is known there, it
-            // goes on.
-            const letGo =
-                interruption instanceof InterruptedTransferError &&
-                interruption.letGo;
-            // A clean short answer is the server's own cap: nobody came.
-            while (
-                !isStopped(task) &&
-                !(interruption instanceof TruncatedTransferError) &&
-                (await waitForPlaceAfterCut(db, task, letGo)) ===
-                    'unreachable' &&
-                !letGo
-            ) {
-                // Opened without an answer, it could cut somebody: an attempt
-                // spent, as one that finds no network.
-                stalledAttempts += 1;
-                if (stalledAttempts >= MAX_STALLED_RECONNECTS) {
-                    throw interruption;
-                }
-                await waitUnlessStopped(task, delayMs);
-            }
+            // A clean short answer is the server's own cap, and this app
+            // relaunches what is slow itself: nobody took the place.
+            const taken =
+                refused ||
+                (interruption instanceof InterruptedTransferError &&
+                    !interruption.letGo);
+            if (taken) await tellPlaceLost(db, task);
+            await waitUnlessStopped(
+                task,
+                deps.delayMs ?? (taken ? TAKEN_DELAY_MS : RECONNECT_DELAY_MS)
+            );
+            await waitForHisFilm(db, task);
             if (isStopped(task)) {
                 throw interruption;
             }

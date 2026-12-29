@@ -90,9 +90,15 @@ test('it says « tu », and every text it asks for exists', () => {
         [...texts.matchAll(/<string name="(\w+)"/g)].map((match) => match[1])
     );
     const java = 'decodertest/src/main/java/fr/aurora/telephone/decodertest/';
-    const asked = ['DecoderTestActivity', 'PhoneDecoders', 'Trial'].flatMap(
-        (name) => [...read(`${java}${name}.java`).matchAll(/R\.string\.(\w+)/g)]
-    );
+    const classes = [
+        'DecoderTestActivity',
+        'PhoneDecoders',
+        'SkipLines',
+        'Trial',
+    ];
+    const asked = classes.flatMap((name) => [
+        ...read(`${java}${name}.java`).matchAll(/R\.string\.(\w+)/g),
+    ]);
     const layout = read('decodertest/src/main/res/layout/decodertest.xml');
     asked.push(
         ...layout.matchAll(/@string\/(\w+)/g),

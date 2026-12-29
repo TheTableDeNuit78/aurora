@@ -248,7 +248,7 @@ export async function forwardPwaXtreamRequest(
  *   for the logs and the callers.
  */
 function openXtreamFailureToast(
-    transport: XtreamTransport,
+    transport: Pick<XtreamTransport, 'snackBar' | 'translate'>,
     failure: unknown,
     normalizedMessage: string
 ): void {
@@ -260,6 +260,26 @@ function openXtreamFailureToast(
             transport.translate.instant('PORTALS.REQUEST_ERRORS.XTREAM', {
                 message: normalizedMessage,
             })
+    );
+}
+
+/**
+ * Says a quiet request's failure, as the request itself would have
+ * (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3): here, not in the service, which
+ * the first load carries.
+ */
+export function sayPwaXtreamFailure(
+    snackBar: XtreamTransport['snackBar'],
+    translate: XtreamTransport['translate'],
+    failure: unknown
+): void {
+    openXtreamFailureToast(
+        { snackBar, translate },
+        failure,
+        getReadableXtreamErrorMessage(
+            failure,
+            translate.instant('PORTALS.REQUEST_ERRORS.XTREAM_CONNECTION')
+        )
     );
 }
 

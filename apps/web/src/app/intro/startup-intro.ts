@@ -1,5 +1,5 @@
 import { cubicBezier } from './intro-trace';
-import { MASKS, scene, STYLES, whenFramesFlow, WITNESS } from './intro-scene';
+import { MASKS, scene, STYLES, whenSceneShown, WITNESS } from './intro-scene';
 
 /**
  * **The startup intro, « Allumage »** (Hugo, 17 Nov 2026: « l'intro
@@ -26,9 +26,9 @@ import { MASKS, scene, STYLES, whenFramesFlow, WITNESS } from './intro-scene';
  *
  * Kept from the old Aurora's measurements: the frame is uncovered on the
  * compositor (D781, `intro-trace.ts`); the scene is shown frozen and fully
- * drawn first, nearly transparent, and starts only once frames come at their
- * cadence, so GPU programs are compiled before it moves (D764), counted only
- * once Element Timing says the scene reached the screen (D767); the app grows
+ * drawn first, nearly transparent, and starts only once Element Timing says it
+ * reached the screen (D767), so GPU programs are compiled before it moves
+ * (D764, `whenSceneShown`); the app grows
  * in `composite: 'add'` so it stays on the compositor's thread with the frame
  * (D698), under `will-change: transform` so it is not re-rastered at every
  * scale (D768); the intro follows a window resized mid-way (D563); finished,
@@ -351,7 +351,7 @@ export function playStartupIntro(
         build(elapsed);
     };
 
-    /** D764: starts from zero once frames flow; rebuilt if the window changed meanwhile. */
+    /** D764: starts from zero once the scene is shown; rebuilt if the window changed meanwhile. */
     const go = (): void => {
         if (cancelled || done) return;
         if (size !== `${win.innerWidth}×${win.innerHeight}`) {
@@ -389,7 +389,7 @@ export function playStartupIntro(
             WITNESS
         );
         root.classList.add('is-ready', 'is-warming');
-        stopWarm = whenFramesFlow(win, go);
+        stopWarm = whenSceneShown(win, go);
     };
 
     /** D563: the window changes size during the intro: the intro follows, at most once a frame. */

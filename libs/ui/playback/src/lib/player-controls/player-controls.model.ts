@@ -1,5 +1,6 @@
 import type { Signal } from '@angular/core';
 import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
+import type { PictureBarsAnswer } from './picture-bars';
 import type { SubtitleFrameRate } from './subtitle-style';
 
 export type PlayerStatus =
@@ -110,6 +111,8 @@ export interface PlayerUpNextItem {
     showCountdown?: boolean;
     /** Watch progress in percent (0–100); null when never started. */
     progressPercent: number | null;
+    /** The least the PLAYING episode lasts, when something tells it. */
+    playingTitleSeconds?: number;
 }
 
 /**
@@ -128,6 +131,17 @@ export interface PlayerPreset<T> {
     label: string;
 }
 
+/**
+ * APK-MOBILE.md, 4.19: how the phone decodes a film Android plays. Missing:
+ * nothing to say of it.
+ */
+export interface PlayerDecoding {
+    /** The film's sound nothing here reads (« MP2 »): it plays without it. */
+    unheardSound?: string;
+    /** The phone's processor decodes the picture: more battery. */
+    pictureOnProcessor?: boolean;
+}
+
 /** Idea 43: the seconds of a live channel the player holds. */
 export interface PlayerLiveHeld {
     /** Behind the picture, as far back as one can go. */
@@ -136,7 +150,7 @@ export interface PlayerLiveHeld {
     readonly aheadSeconds: number;
 }
 
-export interface PlayerControlsState {
+export interface PlayerControlsState extends PlayerDecoding {
     status: PlayerStatus;
     /** Loading/error text for the player surface; '' when nothing to show. */
     statusMessage: string;
@@ -153,6 +167,12 @@ export interface PlayerControlsState {
      * Missing: false.
      */
     jumpsBlocked?: boolean;
+    /**
+     * DEFAUT-REPRISE-BARRE-TROIS-SECONDES-AVANT-F4: the second a resume really
+     * started at, the keyframe before the one asked (C658 B), as the bar
+     * shows it. Missing: it started where it was asked.
+     */
+    resumedSeconds?: number;
     /** Idea 43: missing on a film, and while nothing is held. */
     liveHeld?: PlayerLiveHeld;
     volume: number; // 0..1
@@ -226,6 +246,11 @@ export interface PlayerControlsCommands {
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
     setPlaybackSpeed(speed: number): void;
     setAspectRatio(value: string): void;
+    /**
+     * Idea 3: the black bars drawn inside the picture that shows now, for the
+     * enlarged format. An engine without it cuts those of the widest film.
+     */
+    measurePictureBars?(): Promise<PictureBarsAnswer>;
     togglePictureInPicture(): void;
     /**
      * Live only: jumps ahead by the delay the controls measured, as far as

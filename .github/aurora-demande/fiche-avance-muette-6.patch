@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+index 40c3804f4..f8dc37c11 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+@@ -224,7 +224,7 @@ export function createXtreamCardActions(
+             const now = {
+                 id,
+                 playlistId,
+-                details: detailsOf(id, account, { suppressErrorLog: true }),
++                details: detailsOf(id, account),
+             };
+             prepared = now;
+             // Failed before the click: forgotten, the click asks again.

@@ -11,7 +11,9 @@ import {
     PortalCatalogGridFavorites,
     PortalCatalogItemProgress,
     PortalCatalogPlaylistMeta,
+    PortalCatalogRefinements,
     PortalCatalogSortMode,
+    PortalCatalogTitleLists,
     PortalWatchStateFilter,
     OpenedSheetsService,
     PORTAL_CATALOG_FACADE,
@@ -33,6 +35,7 @@ import {
 } from './xtream-grid-favorites';
 import { createXtreamHiddenTitles } from './xtream-hidden-titles';
 import { createXtreamMergeDuplicates } from './xtream-merge-duplicates';
+import { injectXtreamGridTitleLists } from './xtream-title-lists';
 import { createXtreamPlatforms } from './platforms/xtream-platforms';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
@@ -88,6 +91,11 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         return injectXtreamGridFavorites(() =>
             xtreamGridFavoriteType(this.contentType())
         );
+    }
+
+    /** The bookmark on each of those cards (idea 122), the same way. */
+    createTitleLists(): PortalCatalogTitleLists {
+        return injectXtreamGridTitleLists(this.contentType);
     }
 
     /** The film rows of the card menu (C75 A), in the page's context. */
@@ -183,6 +191,11 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
             ? this.xtreamStore.watchStateFilter()
             : null
     );
+    readonly refinements = computed<PortalCatalogRefinements>(() => ({
+        sort: this.xtreamStore.contentSortMode(),
+        watch: this.watchStateFilter(),
+        platform: this.platforms.wanted(),
+    }));
     readonly watchFilterLoadState = computed(() => {
         if (
             !this.supportsWatchStateFilter ||
@@ -274,6 +287,14 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     setWatchStateFilter(value: PortalWatchStateFilter): void {
         if (!this.supportsWatchStateFilter) return;
         this.xtreamStore.setWatchStateFilter(value);
+    }
+
+    restoreRefinements(kept: PortalCatalogRefinements): void {
+        if (isValidSortMode(kept.sort)) {
+            this.xtreamStore.setContentSortMode(kept.sort);
+        }
+        this.setWatchStateFilter(kept.watch);
+        if (kept.platform) this.platforms.chooseOnceListed(kept.platform);
     }
 
     retryWatchFilterPositions(): void {

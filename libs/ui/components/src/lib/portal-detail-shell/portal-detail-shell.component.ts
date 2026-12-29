@@ -1,3 +1,4 @@
+import { InputModalityDetector } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     afterNextRender,
@@ -86,6 +87,8 @@ const scrollLeftByWaitingShell = new WeakMap<Element, number>();
 export class PortalDetailShellComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
+    /** The top bar's tooltips start it: it heard the key that opens a sheet. */
+    private readonly inputModality = inject(InputModalityDetector);
 
     readonly title = input<string>();
     /** The title's hover hint (`ContentHeroComponent.titleHint`). */
@@ -191,6 +194,12 @@ export class PortalDetailShellComponent {
                     active === element.closest('main'))
             ) {
                 element.focus({ preventScroll: true });
+                // A page opened or reloaded on its sheet: Chromium shows this
+                // focus as the keyboard's, even once a finger has touched the
+                // waiting sheet. Only a sheet opened by a key keeps its ring.
+                if (this.inputModality.mostRecentModality !== 'keyboard') {
+                    this.pointerFocus.set(true);
+                }
             }
         });
         let wasWatch = false;
@@ -350,6 +359,9 @@ export class PortalDetailShellComponent {
                         element.ownerDocument.body
                 ) {
                     element.focus({ preventScroll: true });
+                    // Handed back, not tabbed to: after an Escape, Chromium
+                    // would ring the whole sheet until the next click.
+                    this.pointerFocus.set(true);
                 }
             },
             { injector: this.injector }
@@ -426,10 +438,9 @@ export class PortalDetailShellComponent {
 
     private scrollToTop(): void {
         const element = this.host.nativeElement;
-        // Instant jump: a smooth scroll would run concurrently with the
-        // 300ms hero-collapse morph (a layout animation) and the two
-        // animations fight for frame budget. The morph visually covers the
-        // jump anyway.
+        // Instant jump: the head's room goes in one frame, so the player
+        // stands at the top at once; a smooth scroll would only bring it
+        // there later. The head's fade covers the jump.
         if (typeof element.scrollTo !== 'function') {
             element.scrollTop = 0;
             return;

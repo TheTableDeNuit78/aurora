@@ -1,3 +1,4 @@
+import { liveChannelKey, type LiveLineRow } from './live-version-lines.util';
 import {
     channelNamesRead,
     isStreamingPlatformCategoryName,
@@ -325,6 +326,12 @@ describe('the names read ahead (1-m, the lock of « Tout »)', () => {
         const sorted = sinkStreamingPlatformChannels(channels, NEWS);
         expect(channelNamesRead()).toBe(read);
         expect(sorted).toHaveLength(3000);
+        // Nor does « Tout » as it joins a channel's versions (idea 44): a
+        // name changed since is not reread.
+        channels[1].title = 'CHANGED SINCE';
+        expect(liveChannelKey(channels[1] as unknown as LiveLineRow)).toBe(
+            '#2|ahead-a sport 1'
+        );
     });
 
     it('reads 250 names per idle moment, and a newer list stops the older one', () => {

@@ -1,3 +1,4 @@
+import { WARM_MAX_MS, WITNESS } from './intro-scene';
 import {
     GROW_S,
     OPEN_AT_S,
@@ -62,8 +63,29 @@ const MARK = { left: 394, top: 200, size: 236 };
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** Runs the frames queued so far at time `t`. */
 const frame = (t: number) => frameQueue.splice(0).forEach((cb) => cb(t));
-/** Frames come at their cadence: the intro starts. */
+/** Frames come at their cadence: the intro starts (jsdom has no Element Timing). */
 const framesFlow = () => [0, 16, 32, 48].forEach(frame);
+/** Element Timing, as Chromium has it: returns what reports an element shown. */
+const withElementTiming = () => {
+    let tell: (list: { getEntries(): unknown[] }) => void = () => undefined;
+    const observer = { observe: jest.fn(), disconnect: jest.fn() };
+    const Observer = Object.assign(
+        jest.fn((callback: typeof tell) => {
+            tell = callback;
+            return observer;
+        }),
+        { supportedEntryTypes: ['element'] }
+    );
+    Object.defineProperty(window, 'PerformanceObserver', {
+        configurable: true,
+        value: Observer,
+    });
+    return {
+        observer,
+        shown: (identifier: string) =>
+            tell({ getEntries: () => [{ identifier }] }),
+    };
+};
 const intro = () =>
     document.querySelector<HTMLElement>('[data-test-id="startup-intro"]');
 const app = () => document.getElementById('app') as HTMLElement;
@@ -109,6 +131,7 @@ afterEach(() => {
     delete proto['animate'];
     delete proto['getAnimations'];
     delete (globalThis as { CSS?: unknown }).CSS;
+    Reflect.deleteProperty(window, 'PerformanceObserver');
     jest.restoreAllMocks();
     document.head.querySelectorAll('style').forEach((s) => s.remove());
     document.body.innerHTML = '';
@@ -145,6 +168,41 @@ describe('startup intro « Allumage »', () => {
         const live = animations.filter((a) => !a.cancelled);
         expect(live.every((a) => a.playing && a.currentTime === 0)).toBe(true);
     });
+
+    // 5-LANCEMENT-INTRO-PART-TARD-F1 (24 Dec 2026): it also waited for three
+    // frames at their cadence, which Angular's boot kept breaking.
+    it('starts at the first frame after its scene is shown, however late the frames come', async () => {
+        const timing = withElementTiming();
+        playStartupIntro(window);
+        await flush();
+        const root = intro() as HTMLElement;
+
+        // Frames at their cadence say nothing of the scene: it is not drawn yet.
+        framesFlow();
+        timing.shown('another element');
+        frame(64);
+        expect(root.classList).toContain('is-warming');
+
+        timing.shown(WITNESS);
+        frame(264);
+        expect(root.classList).not.toContain('is-warming');
+        expect(timing.observer.disconnect).toHaveBeenCalled();
+    });
+
+    it.each([true, false])(
+        'starts 700 ms after at most, frames late and its scene never shown (Element Timing: %s)',
+        async (timed) => {
+            if (timed) withElementTiming();
+            playStartupIntro(window);
+            await flush();
+            const root = intro() as HTMLElement;
+
+            for (let t = 0; t < WARM_MAX_MS; t += 100) frame(t);
+            expect(root.classList).toContain('is-warming');
+            frame(WARM_MAX_MS);
+            expect(root.classList).not.toContain('is-warming');
+        }
+    );
 
     it('grows the app from the logo screen to the window on the compositor, then gives it back untouched', async () => {
         app().style.transformOrigin = '10px 20px';

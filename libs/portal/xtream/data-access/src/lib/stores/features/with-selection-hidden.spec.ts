@@ -1,15 +1,17 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { signalStore, withState } from '@ngrx/signals';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     type HiddenTitle,
     XtreamHiddenTitlesService,
 } from '../../services/xtream-hidden-titles.service';
 import {
+    hiddenTitleKeysOf,
     hiddenTitleNameOf,
     withHiddenTitles,
     withoutHiddenTitles,
+    withoutTitlesHiddenByHand,
 } from './with-hidden-titles.feature';
 import { PlaybackPositionsState } from './with-playback-positions.feature';
 import { withSelection } from './with-selection.feature';
@@ -37,6 +39,22 @@ const series = [
     { xtream_id: 1, category_id: '1', title: 'Film 1 (2020) 4K', added: '2' },
     { xtream_id: 900, category_id: '1', title: 'Dark', added: '1' },
 ];
+const channels = [
+    { xtream_id: 1, category_id: '1', title: 'FR - FRANCE 2 HD' },
+    {
+        xtream_id: 2,
+        category_id: '2',
+        title: 'FR - FRANCE 2 HEVC ◉',
+        epg_channel_id: 'france2.fr',
+    },
+    { xtream_id: 3, category_id: '1', title: 'BE - FRANCE 2 HD' },
+    { xtream_id: 4, category_id: '1', title: 'FR - FRANCE 2 +1' },
+    { xtream_id: 5, category_id: '1', title: 'TF1 FHD' },
+    { xtream_id: 6, category_id: '2', title: 'TF1' },
+    { xtream_id: 7, category_id: '1', title: '' },
+];
+/** « Une seule ligne par chaîne » (idea 44). */
+const oneLinePerChannel = signal(true);
 const createTestStore = () =>
     signalStore(
         { protectedState: false },
@@ -45,6 +63,8 @@ const createTestStore = () =>
             vodCategories: [{ category_id: '1' }],
             serialStreams: series,
             serialCategories: [{ category_id: '1' }],
+            liveStreams: channels,
+            liveCategories: [{ category_id: '1' }, { category_id: '2' }],
         }),
         withState<
             PlaybackPositionsState & { currentPlaylist: { id: string } | null }
@@ -71,6 +91,7 @@ describe('catalog « Masquer ce titre » (C73 B)', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        oneLinePerChannel.set(true);
         TestBed.configureTestingModule({
             providers: [
                 TestStore,
@@ -78,6 +99,7 @@ describe('catalog « Masquer ce titre » (C73 B)', () => {
                     provide: RuntimeCapabilitiesService,
                     useValue: { supportsXtreamSqliteDataSource: true },
                 },
+                { provide: SettingsStore, useValue: { oneLinePerChannel } },
             ],
         });
         store = TestBed.inject(TestStore);
@@ -108,14 +130,14 @@ describe('catalog « Masquer ce titre » (C73 B)', () => {
         expect(ids()).toHaveLength(122);
     });
 
-    it('keeps Films and Series apart, and never filters Live', () => {
+    it('keeps Films, Series and Direct apart', () => {
         hidden.hide('series', 'Film 1 (2020) 4K');
         expect(ids()).toHaveLength(122);
 
         store.setSelectedContentType('series');
         expect(ids()).toEqual([900]);
 
-        const channels = [{ title: 'Dark' }];
+        const rows = [{ title: 'Dark' }];
         expect(
             withoutHiddenTitles(
                 {
@@ -125,9 +147,92 @@ describe('catalog « Masquer ce titre » (C73 B)', () => {
                         series: new Set(['dark']),
                     }),
                 },
-                channels
+                rows
             )
-        ).toBe(channels);
+        ).toBe(rows);
+    });
+
+    it('hides a channel from Direct with all its versions (C704 A)', () => {
+        store.setSelectedContentType('live');
+        const header = () =>
+            store.liveRootContent().map((row) => row.xtream_id);
+        const everything = [ids(), header()];
+        expect(everything).toEqual([
+            [1, 3, 4, 5, 6, 7],
+            [1, 3, 4, 5, 6, 7],
+        ]);
+        expect([...store.getCategoryItemCounts()]).toEqual([
+            [1, 5],
+            [2, 2],
+        ]);
+
+        // From its HD tile: the HEVC one, filed elsewhere, leaves with it.
+        const france2 = hidden.hide('live', 'FR - FRANCE 2 HD');
+        expect([ids(), header()]).toEqual([
+            [3, 4, 5, 6, 7],
+            [3, 4, 5, 6, 7],
+        ]);
+        expect([...store.getCategoryItemCounts()]).toEqual([
+            [1, 4],
+            [2, 1],
+        ]);
+        store.setSelectedCategory(2);
+        expect(ids()).toEqual([6]);
+        store.setSelectedCategory(null);
+        store.setCategorySearchTerm('france 2');
+        expect(ids()).toEqual([3, 4]);
+        store.setCategorySearchTerm('');
+
+        // The versions on their own lines: they leave together all the same.
+        oneLinePerChannel.set(false);
+        expect(ids()).toEqual([3, 4, 5, 6, 7]);
+        oneLinePerChannel.set(true);
+
+        hidden.unhide(france2 as HiddenTitle);
+        expect([ids(), header()]).toEqual(everything);
+    });
+
+    it('leaves the hidden channel that plays its versions and its sister’s guide (C704 A)', () => {
+        store.setSelectedContentType('live');
+        const [hd, hevc] = channels;
+        const lines = store.liveLines();
+        const said = () => [
+            lines.optionsOf(hd).map(({ quality }) => quality),
+            lines.qualityOf(hd),
+            lines.rowsOf(hd),
+            lines.guideLenderOf(hd),
+        ];
+        const before = said();
+        expect(before).toEqual([['HD', 'HEVC'], 'HD', [hd, hevc], hevc]);
+        hidden.hide('live', 'FR - FRANCE 2 HD');
+        expect(said()).toEqual(before);
+        expect(ids()).not.toContain(1);
+    });
+
+    it('does not filter the channels again when a film is hidden (C704 A)', () => {
+        hidden.hide('live', 'FR - FRANCE 2 HD');
+        const live = store.getVisibleContentByType()('live');
+        hidden.hide('vod', 'Amélie');
+        expect(store.getVisibleContentByType()('live')).toBe(live);
+        expect(ids()).toHaveLength(120);
+    });
+
+    it('takes them out of a mixed list, the search’s own (C637, C704 A)', () => {
+        const rows = [
+            { type: 'live', title: 'FR - FRANCE 2 FHD' },
+            { type: 'live', title: 'BE - FRANCE 2 FHD' },
+            // A film of that name, a title over a block of channels.
+            { type: 'movie', title: 'FR - FRANCE 2' },
+            { type: 'live', title: '##### SPORT #####' },
+        ];
+        const shown = (...names: string[]) =>
+            withoutTitlesHiddenByHand(
+                rows,
+                hiddenTitleKeysOf(names.map((name) => ({ type: 'live', name })))
+            );
+        expect(shown()).toBe(rows);
+        expect(shown('FR - M6')).toBe(rows);
+        expect(shown('FR - FRANCE 2', 'SPORT')).toEqual(rows.slice(1));
     });
 
     it('reads the name of a row once, whatever is hidden next (5-FILMS-F3)', () => {

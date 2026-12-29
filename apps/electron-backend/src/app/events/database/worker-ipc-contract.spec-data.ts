@@ -116,6 +116,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
+        operation: 'DB_GET_APP_PLAYLIST',
+        args: [playlistId, true],
+        payload: { playlistId, asStored: true },
+    },
+    {
         operation: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
         args: [playlistId],
         payload: { playlistId },
@@ -245,6 +250,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_COUNT_CONTENT_BY_TYPE',
         args: [playlistId],
         payload: { playlistId },
+    },
+    {
+        operation: 'DB_GET_CATALOG_REVISION',
+        args: [],
+        payload: {},
     },
     {
         operation: 'DB_TITLES_TOLD_APART_BY_COUNTRY',

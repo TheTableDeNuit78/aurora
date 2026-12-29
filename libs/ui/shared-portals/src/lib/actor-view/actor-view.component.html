@@ -242,27 +242,16 @@
                         kind: allKind,
                     }"
                 />
-                @if (showSplit() || sortedByFame()) {
-                    <span class="actor-view__split">
-                        @if (showSplit()) {
-                            {{
-                                'XTREAM.ACTOR_SPLIT'
-                                    | translate
-                                        : {
-                                              inIptv: allCounts().inIptv,
-                                              rest:
-                                                  allCounts().all -
-                                                  allCounts().inIptv,
-                                          }
-                            }}
-                        }
-                        @if (showSplit() && sortedByFame()) {
-                            ·
-                        }
-                        @if (sortedByFame()) {
-                            {{ 'XTREAM.ACTOR_BY_FAME' | translate }}
-                        }
-                    </span>
+                @if (showSplit()) {
+                    <span class="actor-view__split">{{
+                        'XTREAM.ACTOR_SPLIT'
+                            | translate
+                                : {
+                                      inIptv: allCounts().inIptv,
+                                      rest:
+                                          allCounts().all - allCounts().inIptv,
+                                  }
+                    }}</span>
                 }
                 @if (showScopeToggle()) {
                     <span class="actor-view__scopes">
@@ -313,6 +302,10 @@
                 </div>
             }
         </section>
+    } @else if (failed()) {
+        <p class="actor-view__loading actor-view__failed" role="status">
+            {{ 'XTREAM.ACTOR_LOAD_FAILED' | translate }}
+        </p>
     }
 </div>
 

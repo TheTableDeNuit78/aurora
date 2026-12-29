@@ -1,0 +1,112 @@
+{
+    "_lire": "Les plafonds en ms de « Vu », « Retirer » et « Copier le lien » (5-VU-AU-CLIC-F4, 5-ACCUEIL-VU-AU-CLIC-F4, 5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4, 5-FILMS-COPIER-LIEN-DEJA-SU-F4) ; la fenêtre 4 seule écrit ce fichier. Médiane de 3 passages avec les animations, tous sous 80 ms (Hugo #2910), du geste à ce qu'il change à l'écran (gestures-f4). Jugés par run-speed-locks.sh, partie « vu » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. normalMax : avec les animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Réglages, ouvrir la page Général, sans animations, que cette série ne touche pas",
+        "ecran": "reglages-page",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 53,
+        "mesure_du": "le milieu de ses 8 plafonds déjà posés, sans animations ; ici exe 73f97395e9, 2026-12-26 02:06 : normal 22 (19–28), 3 passages normaux seuls, sous 80 ms (#2910)"
+    },
+    "verrous": [
+        {
+            "nom": "Accueil, marquer vu un titre de « Reprendre »",
+            "ecran": "accueil-carte-vu",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 35,
+            "ligne": 24,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:06 : normal 15 (12–16), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Accueil, retirer un titre de « Reprendre »",
+            "ecran": "accueil-carte-retirer",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 33,
+            "ligne": 24,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:06 : normal 13 (12–16), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Films, copier le lien d’un film",
+            "ecran": "films-copier-lien",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 28,
+            "ligne": 42,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:06 : normal 8 (6–9), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une longue série, marquer un épisode vu",
+            "ecran": "episode-vu",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 25,
+            "ligne": 56,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:06 : normal 5 (5–6), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une longue série, marquer un épisode pas vu",
+            "ecran": "episode-pas-vu",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 24,
+            "ligne": 56,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:06 : normal 4 (4–5), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une longue série, marquer une saison vue",
+            "ecran": "saison-vue",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 28,
+            "ligne": 56,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:06 : normal 8 (8–9), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une longue série, marquer une saison pas vue",
+            "ecran": "saison-pas-vue",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 27,
+            "ligne": 56,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:06 : normal 7 (6–7), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une longue série, marquer toute la série vue",
+            "ecran": "serie-vue",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 27,
+            "ligne": 58,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:06 : normal 7 (5–8), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une longue série, marquer toute la série pas vue",
+            "ecran": "serie-pas-vue",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 24,
+            "ligne": 58,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:06 : normal 4 (4–5), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        }
+    ]
+}

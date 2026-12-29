@@ -216,7 +216,10 @@ export class DashboardProviderNoticeComponent {
         return notices;
     });
 
-    /** The accounts that serve and whose end is a week away or less, or past. */
+    /**
+     * The accounts that serve and whose end is less than a week away, before
+     * or after: a date the provider left as it is does not come back daily.
+     */
     private readonly ending = computed(() => {
         const verdicts = this.status.verdicts();
         const ending: { account: PlaylistMeta; at: number; days: number }[] =
@@ -227,7 +230,7 @@ export class DashboardProviderNoticeComponent {
             const at = verdict.expiresAtSeconds;
             if (at === null) continue;
             const days = accountDaysLeft(at, Math.max(this.now(), verdict.at));
-            if (days <= ACCOUNT_WARNING_DAYS)
+            if (days <= ACCOUNT_WARNING_DAYS && days > -ACCOUNT_WARNING_DAYS)
                 ending.push({ account, at, days });
         }
         return ending.sort((a, b) => a.at - b.at);
@@ -240,35 +243,32 @@ export class DashboardProviderNoticeComponent {
             this.translate.currentLang || this.translate.defaultLang || 'fr';
         const named =
             this.data.playlists().filter(isXtreamAccountPlaylist).length > 1;
-        return (
-            this.ending()
-                // Past while the page stayed open: the next read says « expiré ».
-                .filter(({ days }) => days > 0)
-                .map(({ account, at, days }) => {
-                    const title: string = this.translate.instant(
-                        'PORTALS.STATUS_NOTICE.ENDS',
-                        {
-                            date: accountDate(
-                                new Date(at * 1000),
-                                language,
-                                false
-                            ),
-                        }
-                    );
-                    const name = named ? accountName(account) : '';
-                    return {
-                        key: `${account._id}|${at}|${days}`,
-                        title: name ? `${title} · ${name}` : title,
-                        left: this.translate.instant(
-                            days === 1
-                                ? 'PORTALS.STATUS_NOTICE.ENDS_LEFT_ONE'
-                                : 'PORTALS.STATUS_NOTICE.ENDS_LEFT_OTHER',
-                            { count: days }
-                        ) as string,
-                    };
-                })
-                .filter(({ key }) => !hidden.has(key))
-        );
+        return this.ending()
+            .map(({ account, at, days }) => {
+                const title: string = this.translate.instant(
+                    // Past its date, and the provider still accepts it.
+                    days > 0
+                        ? 'PORTALS.STATUS_NOTICE.ENDS'
+                        : 'PORTALS.STATUS_NOTICE.ENDED',
+                    {
+                        date: accountDate(new Date(at * 1000), language, false),
+                    }
+                );
+                const name = named ? accountName(account) : '';
+                return {
+                    key: `${account._id}|${at}|${days}`,
+                    title: name ? `${title} · ${name}` : title,
+                    left: this.translate.instant(
+                        days <= 0
+                            ? 'PORTALS.STATUS_NOTICE.ENDED_LEFT'
+                            : days === 1
+                              ? 'PORTALS.STATUS_NOTICE.ENDS_LEFT_ONE'
+                              : 'PORTALS.STATUS_NOTICE.ENDS_LEFT_OTHER',
+                        { count: days }
+                    ) as string,
+                };
+            })
+            .filter(({ key }) => !hidden.has(key));
     });
 
     constructor() {

@@ -110,6 +110,8 @@ export class ActorViewComponent {
     readonly profile = input<ActorProfile | null>(null);
     readonly items = input<ActorViewItem[]>([]);
     readonly isLoading = input(false);
+    /** The person did not come; the page asks again by itself */
+    readonly failed = input(false);
     /** Cross-playlist matching in flight (All-portals scope) */
     readonly isMatching = input(false);
     /**
@@ -236,14 +238,6 @@ export class ActorViewComponent {
     /** « 7 dans ton IPTV, 41 non » under the whole filmography. */
     readonly showSplit = computed(
         () => this.showAvailabilityFilter() && !this.matchingVisible()
-    );
-    /** « les plus connus d'abord (popularité TMDB) » — only when it is so. */
-    readonly sortedByFame = computed(() =>
-        this.items().some(
-            (item) =>
-                typeof item.popularity === 'number' &&
-                Number.isFinite(item.popularity)
-        )
     );
 
     /** The biography is cut at three lines until it is opened. */

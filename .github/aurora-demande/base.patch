@@ -1,0 +1,551 @@
+diff --git a/apps/web/src/app/services/electron.service.portal-timeout.spec.ts b/apps/web/src/app/services/electron.service.portal-timeout.spec.ts
+index b00b147df..686eb3c32 100644
+--- a/apps/web/src/app/services/electron.service.portal-timeout.spec.ts
++++ b/apps/web/src/app/services/electron.service.portal-timeout.spec.ts
+@@ -143,22 +143,6 @@ describe('ElectronService — a portal that ran out of time', () => {
+                 status: 500,
+                 message: timeout,
+             });
+-
+-            // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3: a sheet asked ahead
+-            // fails without a word; opened meanwhile, it says the same.
+-            snackBar.open.mockClear();
+-            const ahead = (await service.sendIpcEvent(XTREAM_REQUEST, {
+-                ...xtreamPayload,
+-                suppressErrorLog: true,
+-            })) as { message: string };
+-            expect(snackBar.open).not.toHaveBeenCalled();
+-            await service.sayXtreamFailure(ahead);
+-            expect(snackBar.open).toHaveBeenCalledTimes(1);
+-            expect(snackBar.open).toHaveBeenCalledWith(
+-                'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE',
+-                'CLOSE',
+-                { duration: 5000 }
+-            );
+         }
+     );
+ 
+diff --git a/apps/web/src/app/services/electron.service.ts b/apps/web/src/app/services/electron.service.ts
+index 58a32b41a..fafb6c2d1 100644
+--- a/apps/web/src/app/services/electron.service.ts
++++ b/apps/web/src/app/services/electron.service.ts
+@@ -723,7 +723,12 @@ export class ElectronService extends DataService {
+ 
+             // Only show snackbar for user-triggered Xtream requests
+             if (!isSilentAction) {
+-                await this.sayXtreamFailure(error);
++                await this.openRequestFailureToast(normalizedMessage, () =>
++                    this.translateService.instant(
++                        'PORTALS.REQUEST_ERRORS.XTREAM',
++                        { message: normalizedMessage }
++                    )
++                );
+             }
+ 
+             return {
+@@ -736,15 +741,6 @@ export class ElectronService extends DataService {
+         }
+     }
+ 
+-    override sayXtreamFailure(failure: unknown): Promise<void> {
+-        const message = this.getReadableXtreamErrorMessage(failure);
+-        return this.openRequestFailureToast(message, () =>
+-            this.translateService.instant('PORTALS.REQUEST_ERRORS.XTREAM', {
+-                message,
+-            })
+-        );
+-    }
+-
+     /**
+      * Opens a user-triggered portal request's failure toast, once while the
+      * same sentence shows (request-failure-toast.ts). Settles once the toast
+diff --git a/apps/web/src/app/services/pwa-xtream-request.ts b/apps/web/src/app/services/pwa-xtream-request.ts
+index 0cce2eba6..a0d697752 100644
+--- a/apps/web/src/app/services/pwa-xtream-request.ts
++++ b/apps/web/src/app/services/pwa-xtream-request.ts
+@@ -248,7 +248,7 @@ export async function forwardPwaXtreamRequest(
+  *   for the logs and the callers.
+  */
+ function openXtreamFailureToast(
+-    transport: Pick<XtreamTransport, 'snackBar' | 'translate'>,
++    transport: XtreamTransport,
+     failure: unknown,
+     normalizedMessage: string
+ ): void {
+@@ -263,26 +263,6 @@ function openXtreamFailureToast(
+     );
+ }
+ 
+-/**
+- * Says a quiet request's failure, as the request itself would have
+- * (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3): here, not in the service, which
+- * the first load carries.
+- */
+-export function sayPwaXtreamFailure(
+-    snackBar: XtreamTransport['snackBar'],
+-    translate: XtreamTransport['translate'],
+-    failure: unknown
+-): void {
+-    openXtreamFailureToast(
+-        { snackBar, translate },
+-        failure,
+-        getReadableXtreamErrorMessage(
+-            failure,
+-            translate.instant('PORTALS.REQUEST_ERRORS.XTREAM_CONNECTION')
+-        )
+-    );
+-}
+-
+ function getReadableXtreamErrorMessage(
+     error: unknown,
+     fallback: string
+diff --git a/apps/web/src/app/services/pwa.service.pc-no-answer.spec.ts b/apps/web/src/app/services/pwa.service.pc-no-answer.spec.ts
+index 58a98df06..b3fd335b3 100644
+--- a/apps/web/src/app/services/pwa.service.pc-no-answer.spec.ts
++++ b/apps/web/src/app/services/pwa.service.pc-no-answer.spec.ts
+@@ -104,24 +104,6 @@ describe('PwaService — the PC serving the phone does not answer', () => {
+         );
+     });
+ 
+-    // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3: a sheet asked ahead failed
+-    // without a word; opened meanwhile, it says what its request would have.
+-    it.each([
+-        ['PC_UNREACHABLE', { message: 'Unknown Error', status: 0 }],
+-        [
+-            'PROVIDER_UNREACHABLE',
+-            { message: 'timeout of 30000ms exceeded', status: 500 },
+-        ],
+-    ])('says a quiet Xtream failure once asked to: %s', async (key, error) => {
+-        await service.sayXtreamFailure(error);
+-        expect(toast()).toHaveBeenCalledTimes(1);
+-        expect(toast()).toHaveBeenCalledWith(
+-            `PORTALS.REQUEST_ERRORS.${key}`,
+-            'CLOSE',
+-            { duration: 5000 }
+-        );
+-    });
+-
+     // Stryker, 11 Dec 2026 at 04:42 (pwa.service.ts:684, `instanceof Object`
+     // → `true` survived): a rejection that is no object cannot carry the
+     // mark — setting it would throw a TypeError in its place. It goes on as
+diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
+index 6e5cd755b..4e11e9c25 100644
+--- a/apps/web/src/app/services/pwa.service.ts
++++ b/apps/web/src/app/services/pwa.service.ts
+@@ -414,11 +414,6 @@ export class PwaService extends DataService {
+         );
+     }
+ 
+-    override async sayXtreamFailure(failure: unknown): Promise<void> {
+-        const { sayPwaXtreamFailure } = await import('./pwa-xtream-request');
+-        sayPwaXtreamFailure(this.snackBar, this.translateService, failure);
+-    }
+-
+     private getErrorDetails(error: unknown): ErrorStatus | null {
+         if (error && typeof error === 'object') {
+             return error as ErrorStatus;
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts
+index da8134025..ccb336a9d 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts
+@@ -7,7 +7,6 @@ describe('XtreamApiService', () => {
+     let service: XtreamApiService;
+     let dataService: {
+         sendIpcEvent: jest.Mock<Promise<unknown>, [string, unknown]>;
+-        sayXtreamFailure: jest.Mock;
+     };
+ 
+     const credentials: XtreamCredentials = {
+@@ -19,7 +18,6 @@ describe('XtreamApiService', () => {
+     beforeEach(() => {
+         dataService = {
+             sendIpcEvent: jest.fn(),
+-            sayXtreamFailure: jest.fn(),
+         };
+ 
+         TestBed.configureTestingModule({
+@@ -107,15 +105,6 @@ describe('XtreamApiService', () => {
+         });
+     });
+ 
+-    // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3 (29 Dec 2026): a sheet asked
+-    // ahead fails quietly; opened meanwhile, its failure goes to the toast.
+-    it('says a quiet request’s failure once asked to', () => {
+-        const failure = new Error('timeout of 30000ms exceeded');
+-        service.sayFailure(failure);
+-        expect(dataService.sayXtreamFailure).toHaveBeenCalledTimes(1);
+-        expect(dataService.sayXtreamFailure.mock.calls[0][0]).toBe(failure);
+-    });
+-
+     it('skips every EPG endpoint while disabled but keeps catalog requests working', async () => {
+         await TestBed.inject(EpgPreferencesService).apply(false);
+         expect(await service.getShortEpg(credentials, 101)).toEqual([]);
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.ts
+index 43b07f87c..a41c67881 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.ts
+@@ -71,10 +71,6 @@ export class XtreamApiService {
+     private readonly mirrors = inject(XtreamServerMirrorsService);
+     private readonly logger = createLogger('XtreamApiService');
+ 
+-    /** Says a quiet request's failure now that a sheet waited for it. */
+-    readonly sayFailure = (failure: unknown) =>
+-        this.dataService.sayXtreamFailure(failure);
+-
+     async cancelSession(sessionId: string): Promise<boolean> {
+         if (
+             !sessionId ||
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-detail-ask.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-detail-ask.ts
+index 93110ebba..5f347d10f 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-detail-ask.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-detail-ask.ts
+@@ -6,14 +6,12 @@ import type {
+ /**
+  * 3R-FICHE-HORS-LIGNE-F5: a sheet's own retry, by itself (offline, the PC or
+  * the provider silent) — its failure has no toast; the sheet's line says why.
+- * DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3: and a sheet asked ahead — a card
+- * hovered, or pressed by a finger that only scrolls: nobody opened it.
+  */
+ export const QUIET_DETAIL_REQUEST = { suppressErrorLog: true } as const;
+ 
+ type DetailApi = Pick<XtreamApiService, 'getVodInfo' | 'getSeriesInfo'>;
+ 
+-/** A film's detail: asked quietly for a retry or ahead, else as always. */
++/** A film's detail: asked quietly for the sheet's own retry, else as always. */
+ export function askVodInfo(
+     api: DetailApi,
+     credentials: XtreamCredentials,
+@@ -24,7 +22,7 @@ export function askVodInfo(
+         : api.getVodInfo(credentials, params.vodId);
+ }
+ 
+-/** A series' detail: asked quietly for a retry or ahead, else as always. */
++/** A series' detail: asked quietly for the sheet's own retry, else as always. */
+ export function askSeriesInfo(
+     api: DetailApi,
+     credentials: XtreamCredentials,
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.ts
+index 1b04545c1..339ad6889 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.ts
+@@ -141,12 +141,6 @@ export interface XtreamDetailsRequest<T> {
+     readonly setLoading: (loading: boolean) => void;
+     readonly clear: () => void;
+     readonly fail: (error: unknown) => void;
+-    /**
+-     * Says the failure of a sheet asked ahead, asked quietly, once its opening
+-     * takes it as its own — a request of the opening's own says it itself
+-     * (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3).
+-     */
+-    readonly sayAhead?: (error: unknown) => void;
+     readonly warn: (message: string, error: unknown) => void;
+     /**
+      * C139 a, « Réessayer »: the sheet is on screen already — ask again
+@@ -221,7 +215,6 @@ function askXtreamDetails<T>(
+     if (!refresh && shown !== undefined && cache.fresh?.(key))
+         return Promise.resolve();
+ 
+-    if (failedAhead) options.sayAhead?.(failedAhead.error);
+     const asked = failedAhead
+         ? Promise.reject<T>(failedAhead.error)
+         : options.request();
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts
+index 563f54bf5..b4ab3d134 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts
+@@ -20,8 +20,10 @@ import {
+ import { XtreamCategoryRowsAhead } from './xtream-category-rows-ahead';
+ import { XtreamKeptSheets } from './xtream-kept-sheets';
+ import { XtreamPositionsAhead } from './xtream-positions-ahead';
+-import { XtreamSheetPrefetch } from './xtream-sheet-prefetch';
+-import { createSheetPrefetchQueue } from './xtream-sheet-prefetch-queue';
++import {
++    createSheetPrefetchQueue,
++    XtreamSheetPrefetch,
++} from './xtream-sheet-prefetch';
+ import { vodInfoForEnrichment } from './xtream-tmdb-kept-merges';
+ import { XtreamWorkspaceSheetPrefetch } from './xtream-workspace-sheet-prefetch';
+ import { XtreamStore } from './xtream.store';
+@@ -178,16 +180,12 @@ function opening<T>(key: string, request: () => Promise<T>) {
+         },
+         setLoading: (loading: boolean) => steps.push(`loading:${loading}`),
+         clear: () => steps.push('clear'),
+-        sayAhead: jest.fn(),
+         fail: jest.fn(),
+         warn: jest.fn(),
+     };
+     return { drawn, steps, options };
+ }
+ 
+-/** How a sheet asked ahead is asked: nobody opened it, no toast. */
+-const QUIET = { suppressErrorLog: true };
+-
+ const filmSelection = (
+     api: unknown,
+     dataSource: unknown,
+@@ -471,13 +469,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
+             prefetch.prefetch({ kind, id: 42 }, true);
+             await jest.advanceTimersByTimeAsync(100);
+             expect(api[ask]).toHaveBeenCalledTimes(1);
+-            // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3: a card pressed or
+-            // hovered opens nothing — its sheet's failure has no toast.
+-            expect(api[ask]).toHaveBeenCalledWith(
+-                expect.anything(),
+-                '42',
+-                QUIET
+-            );
+             const open = () => {
+                 const sheet = opening<unknown>(key, () => api[ask](null, '42'));
+                 void requestXtreamDetails(kept.answers, sheet.options);
+@@ -493,7 +484,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
+             await jest.advanceTimersByTimeAsync(1);
+ 
+             expect(sheet.options.fail.mock.calls).toEqual([[silent]]);
+-            expect(sheet.options.sayAhead.mock.calls).toEqual([[silent]]);
+             expect(sheet.options.request).not.toHaveBeenCalled();
+             expect(api[ask]).toHaveBeenCalledTimes(1);
+             expect(sheet.steps[sheet.steps.length - 1]).toBe('loading:false');
+@@ -511,7 +501,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
+             sheet.options.isCurrent = () => false;
+             await jest.advanceTimersByTimeAsync(30_000);
+             expect(sheet.options.fail).not.toHaveBeenCalled();
+-            expect(sheet.options.sayAhead).not.toHaveBeenCalled();
+ 
+             const next = open();
+             await jest.advanceTimersByTimeAsync(0);
+@@ -526,7 +515,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
+             );
+             await jest.advanceTimersByTimeAsync(1_000);
+             expect(sheet.options.request).toHaveBeenCalledTimes(1);
+-            expect(sheet.options.sayAhead).not.toHaveBeenCalled();
+             expect(sheet.options.fail).not.toHaveBeenCalled();
+             expect(sheet.drawn).toHaveLength(1);
+         });
+@@ -928,8 +916,7 @@ describe('XtreamWorkspaceSheetPrefetch (C145 d2, the home page and the global pa
+                 password: 'w2',
+                 userAgent: 'Aurora-UA',
+             },
+-            '42',
+-            QUIET
++            '42'
+         );
+         expect(tmdb.enrichMovie).toHaveBeenCalledTimes(1);
+         expect(
+@@ -951,8 +938,8 @@ describe('XtreamWorkspaceSheetPrefetch (C145 d2, the home page and the global pa
+             password: 'w',
+             userAgent: undefined,
+         };
+-        expect(api.getSeriesInfo).toHaveBeenCalledWith(account, '7', QUIET);
+-        expect(api.getVodInfo).toHaveBeenCalledWith(account, '9', QUIET);
++        expect(api.getSeriesInfo).toHaveBeenCalledWith(account, '7');
++        expect(api.getVodInfo).toHaveBeenCalledWith(account, '9');
+         expect(
+             kept.answersAhead.peek(xtreamDetailsAnswerKey('vod', 'p', '9'))
+         ).toBeDefined();
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
+index 68dd28fdb..a3d93599c 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
+@@ -14,7 +14,6 @@ import {
+ import { pickCreators } from '@iptvnator/shared/tmdb';
+ import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
+ import { XtreamApiService } from '../services/xtream-api.service';
+-import { QUIET_DETAIL_REQUEST as QUIET } from './xtream-detail-ask';
+ import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
+ import { XtreamCategoryRowsAhead } from './xtream-category-rows-ahead';
+ import { xtreamDetailsAnswerKey } from './xtream-details-request-guard';
+@@ -28,6 +27,8 @@ import { createSheetPrefetchQueue } from './xtream-sheet-prefetch-queue';
+ import { vodInfoForEnrichment } from './xtream-tmdb-kept-merges';
+ import { XtreamStore } from './xtream.store';
+ 
++export { createSheetPrefetchQueue } from './xtream-sheet-prefetch-queue';
++
+ type Kind = 'vod' | 'series';
+ type Item = { [key: string]: unknown };
+ type VodHelpers = typeof import('./xtream-details-request');
+@@ -89,7 +90,6 @@ type TmdbPass = (() => Promise<void>) | null;
+ @Injectable({ providedIn: 'root' })
+ export class XtreamSheetPrefetch {
+     private readonly store = inject(XtreamStore);
+-    /** Asked with `QUIET`: nobody opened the sheet, no toast if it fails. */
+     private readonly api = inject(XtreamApiService);
+     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
+     private readonly tmdb = inject(TmdbEnrichmentService);
+@@ -265,7 +265,7 @@ export class XtreamSheetPrefetch {
+         await this.ask<XtreamVodDetails>(
+             key,
+             source,
+-            () => this.api.getVodInfo(source.credentials, id, QUIET),
++            () => this.api.getVodInfo(source.credentials, id),
+             (answer) => this.filmPass(key, helpers, source, id, answer)
+         );
+     }
+@@ -377,7 +377,7 @@ export class XtreamSheetPrefetch {
+         await this.ask<XtreamSerieDetails>(
+             key,
+             source,
+-            () => this.api.getSeriesInfo(source.credentials, id, QUIET),
++            () => this.api.getSeriesInfo(source.credentials, id),
+             (answer) => this.seriesPass(key, source, id, answer, rows, askLine)
+         );
+         if (!lineAsked) this.askAiring(key, source, id);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts
+index 142cc744a..053ecb498 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts
+@@ -1,14 +1,5 @@
+ import { TestBed } from '@angular/core/testing';
+-import { xtreamDetailsAnswerKey } from './xtream-details-request-guard';
+-import {
+-    XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS,
+-    XtreamKeptSheets,
+-} from './xtream-kept-sheets';
+-import {
+-    configureStore,
+-    createDeferred,
+-    PLAYLIST,
+-} from './xtream.store.spec-helpers';
++import { configureStore, createDeferred } from './xtream.store.spec-helpers';
+ 
+ // 3R-FICHE-HORS-LIGNE-F5 (C487 C; Hugo, 10 Dec 2026 at 20:54: « impossible de
+ // charger cette fiche. C'est quand je n'ai pas de connexion »): the store keeps
+@@ -138,41 +129,6 @@ describe('XtreamStore keeps why a sheet did not come', () => {
+         ).toBe('Series A');
+     });
+ 
+-    // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3 (29 Dec 2026): a sheet is asked
+-    // ahead quietly; the one opened meanwhile says why it did not come, on
+-    // its line and in the toast its own request would have shown.
+-    it('says the failure of a sheet asked ahead once its opening waited for it', async () => {
+-        const xtreamApiService = {
+-            getVodInfo: jest.fn(),
+-            getVodStream: jest.fn().mockResolvedValue(null),
+-            sayFailure: jest.fn(),
+-        };
+-        const store = configureStore(xtreamApiService);
+-        const silent = failure('timeout of 30000ms exceeded', 500);
+-        const ahead = createDeferred<never>();
+-        const now = jest.spyOn(performance, 'now').mockReturnValue(1_000);
+-        try {
+-            TestBed.inject(XtreamKeptSheets).askingAhead(
+-                xtreamDetailsAnswerKey('vod', PLAYLIST.id, '42'),
+-                ahead.promise,
+-                ahead.promise
+-            );
+-            const opened = store.fetchVodDetailsWithMetadata({
+-                categoryId: 7,
+-                vodId: '42',
+-            });
+-            now.mockReturnValue(1_000 + XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS);
+-            expect(xtreamApiService.sayFailure).not.toHaveBeenCalled();
+-            ahead.reject(silent);
+-            await opened;
+-        } finally {
+-            now.mockRestore();
+-        }
+-        expect(xtreamApiService.sayFailure.mock.calls).toEqual([[silent]]);
+-        expect(store.detailsError()).toBe('timeout of 30000ms exceeded');
+-        expect(xtreamApiService.getVodInfo).not.toHaveBeenCalled();
+-    });
+-
+     it('asks quietly — no toast at its failure — only for the sheet’s own retry', async () => {
+         const xtreamApiService = {
+             getVodInfo: jest
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts
+index 816a09487..85b4fe203 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts
+@@ -84,7 +84,6 @@ export const XtreamStore = signalStore(
+             setLoading: (loading: boolean) =>
+                 store.setIsLoadingDetails(loading),
+             clear: () => store.setSelectedItem(null),
+-            sayAhead: (error: unknown) => xtreamApiService.sayFailure(error),
+             warn: (message: string, error: unknown) =>
+                 logger.warn(message, error),
+             fail: (error: unknown) => {
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts
+index 836b7fa7c..d37a68669 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts
+@@ -395,11 +395,6 @@ describe('createXtreamCardActions', () => {
+         actions.prepareLink?.(heat);
+         await settle();
+         expect(getVodInfo).toHaveBeenCalledTimes(1);
+-        // Nobody asked for the link yet: its failure has no toast
+-        // (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3).
+-        expect(getVodInfo).toHaveBeenLastCalledWith(expect.anything(), 12, {
+-            suppressErrorLog: true,
+-        });
+         await expect(actions.copyLink(heat)).resolves.toBe(true);
+         expect(getVodInfo).toHaveBeenCalledTimes(1);
+         expect(writeText).toHaveBeenLastCalledWith(
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+index 40c3804f4..44c169c1f 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+@@ -12,7 +12,6 @@ import {
+ import {
+     XtreamApiService,
+     type XtreamCredentials,
+-    type XtreamRequestOptions,
+     XtreamKeptSheets,
+     XtreamStore,
+     XtreamUrlService,
+@@ -145,23 +144,18 @@ export function createXtreamCardActions(
+     };
+     /**
+      * The film's sheet: the answer its hovered card brought
+-     * (5-FILMS-COPIER-LIEN-DEJA-SU-F4), else asked of the provider — quietly
+-     * as the menu opens: nobody asked for the link yet, and its click says
+-     * itself that the copy failed (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3).
++     * (5-FILMS-COPIER-LIEN-DEJA-SU-F4), else asked of the provider.
+      */
+     const detailsOf = async (
+         id: number,
+-        account: XtreamCredentials,
+-        options?: XtreamRequestOptions
++        account: XtreamCredentials
+     ): Promise<XtreamVodDetails> => {
+         const playlistId = store.currentPlaylist()?.id;
+         const known =
+             playlistId && (await kept.answerJustAhead('vod', playlistId, id));
+         return known
+             ? (JSON.parse(known) as XtreamVodDetails)
+-            : options
+-              ? api.getVodInfo(account, id, options)
+-              : api.getVodInfo(account, id);
++            : api.getVodInfo(account, id);
+     };
+     /** The open menu's film: its link is ready by the click. */
+     let prepared: PreparedSheet | null = null;
+@@ -221,11 +215,7 @@ export function createXtreamCardActions(
+             const playlistId = store.currentPlaylist()?.id;
+             if (!supported() || id === null || !account || !playlistId) return;
+             if (ownLinkOf(item, account)) return;
+-            const now = {
+-                id,
+-                playlistId,
+-                details: detailsOf(id, account, { suppressErrorLog: true }),
+-            };
++            const now = { id, playlistId, details: detailsOf(id, account) };
+             prepared = now;
+             // Failed before the click: forgotten, the click asks again.
+             void now.details.catch(() => {
+diff --git a/libs/services/src/lib/data.service.ts b/libs/services/src/lib/data.service.ts
+index a86006b1c..6bc4bd7cd 100644
+--- a/libs/services/src/lib/data.service.ts
++++ b/libs/services/src/lib/data.service.ts
+@@ -43,13 +43,6 @@ export abstract class DataService {
+         void _userAgent;
+         return Promise.resolve(null);
+     }
+-    /**
+-     * Says the failure of an Xtream request sent quietly (`suppressErrorLog`)
+-     * as the request itself would have: nobody waited for it then, a sheet
+-     * does now (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3). `failure`: the error
+-     * that request threw, its message, status and code.
+-     */
+-    abstract sayXtreamFailure(failure: unknown): Promise<void>;
+     abstract sendIpcEvent<T = unknown>(
+         type: string,
+         payload?: unknown,

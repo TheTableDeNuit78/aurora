@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
+index 68dd28fdb..fdeed8d49 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
+@@ -377,7 +377,7 @@ export class XtreamSheetPrefetch {
+         await this.ask<XtreamSerieDetails>(
+             key,
+             source,
+-            () => this.api.getSeriesInfo(source.credentials, id, QUIET),
++            () => this.api.getSeriesInfo(source.credentials, id),
+             (answer) => this.seriesPass(key, source, id, answer, rows, askLine)
+         );
+         if (!lineAsked) this.askAiring(key, source, id);

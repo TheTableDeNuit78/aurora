@@ -1,4 +1,5 @@
 @use '../../../../../styles/focus-ring';
+@use '../../../../../styles/touch-zone';
 
 :host {
     display: block;
@@ -315,6 +316,54 @@
     opacity: 0.52;
 }
 
+// Idea 44: « FHD » and a small triangle, the menu of the channel's versions,
+// as on Direct's tiles (`grid-list-tiles.scss`).
+.channel-version {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    box-sizing: border-box;
+    height: 22px;
+    min-width: 24px;
+    padding: 0 6px;
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &::before {
+        content: '';
+        order: 1;
+        border: 3.5px solid transparent;
+        border-top-color: currentColor;
+        border-bottom-width: 0;
+    }
+
+    &:hover {
+        background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+        min-width: 38px;
+
+        @include touch-zone.sides(-14px -6px);
+    }
+}
+
 .action-buttons {
     flex-shrink: 0;
     display: flex;
@@ -465,6 +514,40 @@
 .favorite-button,
 .program-info-button {
     padding: 0;
+}
+
+// The list over a full-screen channel, on a phone (4.57): the star and the
+// « i » answer 10px around them, their drawing untouched. One under the other,
+// they never meet; the row cut what stuck out of it.
+@media (hover: none) and (pointer: coarse) {
+    .channel-list-item {
+        overflow: visible;
+    }
+
+    .action-buttons button {
+        @include touch-zone.sides(0 -10px);
+
+        &:first-child::after {
+            top: -10px;
+        }
+
+        &:last-child::after {
+            bottom: -10px;
+        }
+    }
+
+    // The guide off: side by side, 2px apart.
+    .channel-list-item.compact .action-buttons button {
+        @include touch-zone.sides(-10px -1px);
+
+        &:first-child::after {
+            left: -10px;
+        }
+
+        &:last-child::after {
+            right: -10px;
+        }
+    }
 }
 
 // Aurora's live cards ("Direct — A. Cartes vivantes", chosen by Hugo on

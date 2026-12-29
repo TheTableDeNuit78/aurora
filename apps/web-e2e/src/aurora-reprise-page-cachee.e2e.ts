@@ -88,12 +88,24 @@ test('la page passe cachée (une autre appli) : la place retenue du film s’éc
     await video.evaluate((element) => (element as HTMLVideoElement).pause());
     await page.clock.install();
 
-    /** Le lecteur à `seconds`, ce que la vidéo dit à l'app 4 fois par seconde. */
+    /**
+     * Le film joue, à `seconds` : ce que la vidéo dit à l'app 4 fois par
+     * seconde. Dit sans déplacer la vraie vidéo, en pause ici : une pause ou un
+     * saut s'écrit aussitôt (DEFAUT-PLACE-PAUSE-PAS-ECRITE-F7), et la fin d'un
+     * vrai saut se dirait encore une fois, en pause.
+     */
     const lireA = (seconds: number) =>
         video.evaluate((element, at) => {
-            const media = element as HTMLVideoElement;
-            media.currentTime = at;
-            media.dispatchEvent(new Event('timeupdate'));
+            const dit = { currentTime: at, paused: false, seeking: false };
+            for (const [nom, value] of Object.entries(dit))
+                Object.defineProperty(element, nom, {
+                    configurable: true,
+                    writable: true,
+                    value,
+                });
+            element.dispatchEvent(new Event('timeupdate'));
+            for (const nom of Object.keys(dit))
+                Reflect.deleteProperty(element, nom);
         }, seconds);
 
     // Plus de 15 s après la dernière écriture : celle-ci part tout de suite.
