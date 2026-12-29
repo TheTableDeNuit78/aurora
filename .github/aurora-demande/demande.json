@@ -1,0 +1,22 @@
+{
+ "source": "a62c43969e3426dd7225fd0b83f533153d48aeab",
+ "lots": [
+  "commit",
+  "portal-detail-shell.bar-mark.spec.ts",
+  "picture-format.spec.ts",
+  "check-speed-locks.test.mjs"
+ ],
+ "base": "8f7c4381d3de36f2ff0aa7d54deb15ebfb08d2fc",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "tools/aurora-speed/check-speed-locks.test.mjs"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}
