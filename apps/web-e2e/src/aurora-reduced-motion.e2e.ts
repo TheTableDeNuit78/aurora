@@ -100,8 +100,31 @@ async function settled(page: Page): Promise<void> {
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
     } catch {
         const urls = [...(waiting.get(page) ?? [])].map((r) => r.url());
-        throw new Error(`still waited for: ${urls.join(' ') || 'nothing'}`);
+        const silent = urls.length ? await unanswered(page, urls) : ['nothing'];
+        if (silent.length) {
+            throw new Error(`still waited for: ${silent.join(' ')}`);
+        }
     }
+}
+
+/**
+ * Those the server leaves without an answer when the page asks again. Twice
+ * (29 Dec 2026) the browser counted as never over a request the server and the
+ * page answered at once: that count alone is no reason to fall.
+ */
+async function unanswered(page: Page, urls: string[]): Promise<string[]> {
+    return page.evaluate(async (asked) => {
+        const answers = await Promise.allSettled(
+            asked.map((url) =>
+                fetch(url, {
+                    cache: 'no-store',
+                    mode: 'no-cors',
+                    signal: AbortSignal.timeout(5_000),
+                })
+            )
+        );
+        return asked.filter((_, i) => answers[i].status === 'rejected');
+    }, urls);
 }
 
 /** What each page asked and has not had yet. */
