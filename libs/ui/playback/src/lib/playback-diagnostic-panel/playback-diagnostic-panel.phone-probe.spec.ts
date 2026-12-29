@@ -1,15 +1,20 @@
 import { CdkCopyToClipboard } from '@angular/cdk/clipboard';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
+    PlaybackRecommendationReason,
+    PlaybackRuntimeSupport,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
     StreamProbeService,
+    StreamRefusalService,
     type StreamProbeAnswer,
 } from '@iptvnator/services';
 import { PlaybackDiagnosticPanelComponent } from './playback-diagnostic-panel.component';
@@ -36,6 +41,22 @@ const FAILED: PlaybackDiagnostic = {
     audioCodecs: [],
     videoCodecs: [],
 };
+
+/** Why the provider refused it, as its account says (4.29). */
+const REFUSALS = {
+    fr: {
+        expired: 'Abonnement fini',
+        closed: 'Compte refusé',
+        full: 'Compte plein',
+        network: 'Ton fournisseur refuse ce réseau',
+    },
+    en: {
+        expired: 'Subscription over',
+        closed: 'Account refused',
+        full: 'Account full',
+        network: 'Your provider refuses this network',
+    },
+} as const;
 
 interface PhoneProbes {
     /** The phone has no probe of its own, ever. */
@@ -128,5 +149,142 @@ describe('PlaybackDiagnosticPanelComponent on the phone (C510 B)', () => {
 
         expect(report()).toMatchObject({ providerProbe: 'unavailable' });
         expect(report()).not.toHaveProperty('providerHttpStatus');
+    });
+
+    describe('in the phone app (4.50)', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const tell = jest.fn();
+        const button = (name: string) =>
+            (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+                `[data-test-id="${name}"]`
+            );
+        /** The panel as the app has it: `inApp` is read once, at its birth. */
+        const openPanel = (inputs: Record<string, unknown> = {}) => {
+            fixture = TestBed.createComponent(PlaybackDiagnosticPanelComponent);
+            const all = {
+                diagnostic: FAILED,
+                recommendations: [
+                    {
+                        action: 'retry',
+                        reason: PlaybackRecommendationReason.RetryUnknownFailure,
+                        priority: 'primary',
+                    },
+                ],
+                playback: PLAYBACK,
+                startTime: 754.2,
+                isDesktop: false,
+                playbackExternallyTransferable: true,
+                ...inputs,
+            };
+            for (const [name, value] of Object.entries(all))
+                fixture.componentRef.setInput(name, value);
+            fixture.detectChanges();
+        };
+
+        beforeEach(() => {
+            tell.mockClear();
+            page.AuroraPhone = { tell };
+        });
+        afterEach(() => delete page.AuroraPhone);
+
+        it.each(['fr', 'en'] as const)(
+            '%s: says every refusal without a browser, its rules, or an address',
+            (language) => {
+                const translate = TestBed.inject(TranslateService);
+                translate.setTranslation(
+                    language,
+                    JSON.parse(
+                        readFileSync(
+                            resolve(
+                                process.cwd(),
+                                `apps/web/src/assets/i18n/${language}.json`
+                            ),
+                            'utf8'
+                        )
+                    )
+                );
+                translate.use(language);
+                const said = () =>
+                    (fixture.nativeElement as HTMLElement).textContent?.replace(
+                        /\s+/g,
+                        ' '
+                    ) ?? '';
+                const OF_A_BROWSER =
+                    /navigateur|browser|chromium|\bCORS\b|proxy|\bURLs?\b|en-têtes|headers|lecteur externe|external player|pipeline/i;
+
+                for (const code of Object.values(PlaybackDiagnosticCode)) {
+                    for (const more of [
+                        {},
+                        { videoCodecs: ['hvc1'], audioCodecs: ['ec-3'] },
+                        {
+                            runtimeSupport:
+                                PlaybackRuntimeSupport.DrmConfigurationUnsupported,
+                        },
+                    ])
+                        for (const transferable of [true, false]) {
+                            openPanel({
+                                diagnostic: {
+                                    ...FAILED,
+                                    ...more,
+                                    code,
+                                    source: PlaybackDiagnosticSource.Native,
+                                },
+                                playbackExternallyTransferable: transferable,
+                            });
+                            // Its raw code stays, in the technical details.
+                            expect(said().replace(code, '')).not.toMatch(
+                                OF_A_BROWSER
+                            );
+                            // Every key has its sentence.
+                            expect(said()).not.toMatch(/PLAYBACK_DIAGNOSTICS/);
+                        }
+                }
+
+                // 4.29: the true reason, in the place of « Rien reçu ».
+                const refusals = TestBed.inject(StreamRefusalService);
+                for (const reason of [
+                    'expired',
+                    'closed',
+                    'full',
+                    'network',
+                ] as const) {
+                    refusals.tell(PLAYBACK.streamUrl, reason);
+                    openPanel({ providerSilent: true });
+                    expect(badge()).toContain(REFUSALS[language][reason]);
+                    expect(said()).not.toMatch(OF_A_BROWSER);
+                    // Its four sentences: none is a key.
+                    expect(said()).not.toMatch(/PLAYBACK_DIAGNOSTICS/);
+                    expect(report().providerRefusal).toBe(reason);
+                }
+                refusals.tell(PLAYBACK.streamUrl, null);
+
+                // Out of the app, the page keeps the words it had.
+                delete page.AuroraPhone;
+                openPanel({
+                    diagnostic: {
+                        ...FAILED,
+                        code: PlaybackDiagnosticCode.BrowserAccessError,
+                    },
+                });
+                expect(said()).toMatch(/\bCORS\b/);
+                expect(button('playback-copy-url')).not.toBeNull();
+                expect(button('playback-other-player')).toBeNull();
+            }
+        );
+
+        it('hands the video to another player where it was, and never copies its address', () => {
+            openPanel();
+            expect(button('playback-copy-url')).toBeNull();
+            button('playback-other-player')?.click();
+            expect(tell.mock.calls).toEqual([
+                ['openExternal', PLAYBACK.streamUrl, 'Brothers', 754.2],
+            ]);
+
+            // A protected one, or a film its PC sends: nobody else can open it.
+            openPanel({ playbackExternallyTransferable: false });
+            expect(button('playback-other-player')).toBeNull();
+            openPanel({ playback: { ...PLAYBACK, localFile: 'C:/7.mkv' } });
+            expect(button('playback-other-player')).toBeNull();
+        });
     });
 });

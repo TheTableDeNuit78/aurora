@@ -1,0 +1,35 @@
+import { phoneApp } from '@iptvnator/shared/interfaces';
+
+const WORDS = 'PLAYBACK_DIAGNOSTICS.';
+
+/**
+ * 4.50: what the panel says of a browser, of its CORS, of an address to copy.
+ * In the phone app there is none of them, and the address carries the
+ * account's password: the app has its own sentence for each, under `APP`.
+ */
+const OWN_SENTENCES: ReadonlySet<string> = new Set([
+    'PLAYBACK_DIAGNOSTICS.APP.UNSUPPORTED_CONTAINER.DESCRIPTION',
+    'PLAYBACK_DIAGNOSTICS.APP.UNSUPPORTED_CODEC.TITLE',
+    'PLAYBACK_DIAGNOSTICS.APP.UNSUPPORTED_CODEC.DESCRIPTION',
+    'PLAYBACK_DIAGNOSTICS.APP.MEDIA_DECODE_ERROR.TITLE',
+    'PLAYBACK_DIAGNOSTICS.APP.MEDIA_DECODE_ERROR.DESCRIPTION',
+    'PLAYBACK_DIAGNOSTICS.APP.NETWORK_ERROR.DESCRIPTION',
+    'PLAYBACK_DIAGNOSTICS.APP.BROWSER_ACCESS_ERROR.TITLE',
+    'PLAYBACK_DIAGNOSTICS.APP.BROWSER_ACCESS_ERROR.PWA_DESCRIPTION',
+    'PLAYBACK_DIAGNOSTICS.APP.UNTRANSFERABLE_DESCRIPTION',
+    'PLAYBACK_DIAGNOSTICS.APP.DRM_OR_ENCRYPTION.DESCRIPTION',
+    'PLAYBACK_DIAGNOSTICS.APP.DRM_CONFIGURATION_UNAVAILABLE',
+    'PLAYBACK_DIAGNOSTICS.APP.UNKNOWN_PLAYBACK_ERROR.TITLE',
+    'PLAYBACK_DIAGNOSTICS.APP.UNKNOWN_PLAYBACK_ERROR.DESCRIPTION',
+    'PLAYBACK_DIAGNOSTICS.APP.INLINE_FAILURE_TITLE',
+    'PLAYBACK_DIAGNOSTICS.APP.REASON_RETRY_UNKNOWN_FAILURE',
+    'PLAYBACK_DIAGNOSTICS.APP.CODEC_HINT',
+    'PLAYBACK_DIAGNOSTICS.APP.ORIGIN_NATIVE',
+]);
+
+/** The sentence to show for this one: the app's own, where it has one. */
+export function wordsFor(key: string): string {
+    if (!phoneApp() || !key.startsWith(WORDS)) return key;
+    const own = `${WORDS}APP.${key.slice(WORDS.length)}`;
+    return OWN_SENTENCES.has(own) ? own : key;
+}
