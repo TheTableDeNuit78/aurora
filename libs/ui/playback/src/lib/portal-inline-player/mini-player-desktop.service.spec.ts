@@ -240,6 +240,14 @@ describe('MiniPlayerService on a PC (4b-1, the mini one puts where one wants)', 
         });
         expect(service.leavePage()).toBe(false);
         expect(service.state()).toBe('full');
+        // Cut while it plays: failed too.
+        Object.defineProperty(player.video, 'error', {
+            configurable: true,
+            value: { code: 2 },
+        });
+        const paused = jest.spyOn(player.video, 'paused', 'get');
+        paused.mockReturnValue(false);
+        expect(service.leavePage()).toBe(false);
 
         // No <video> at all (the provider sent nothing to play).
         player.video.remove();
@@ -247,6 +255,18 @@ describe('MiniPlayerService on a PC (4b-1, the mini one puts where one wants)', 
         expect(
             document.querySelector('.mini-parking')?.children.length ?? 0
         ).toBe(0);
+    });
+
+    it('keeps a film cut while he had it paused: still a paused film', () => {
+        service.open(player);
+        setReadyState(player.video, 4);
+        Object.defineProperty(player.video, 'error', {
+            configurable: true,
+            value: { code: 2 },
+        });
+        expect(player.video.paused).toBe(true);
+        expect(service.leavePage()).toBe(true);
+        expect(service.state()).toBe('mini');
     });
 
     it('lets a film that is over go with its page; started again, it is the mini', () => {

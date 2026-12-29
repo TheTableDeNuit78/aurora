@@ -39,6 +39,10 @@ jest.mock('../../services/database-worker-client', () => ({
         request: (...args: unknown[]) => mockWorkerRequest(...args),
     },
 }));
+const mockOwnWorker = jest.fn();
+jest.mock('../../services/database-worker-of-its-own', () => ({
+    askAWorkerOfItsOwn: (...args: unknown[]) => mockOwnWorker(...args),
+}));
 jest.mock('../../services/xtream-catalog-update', () => ({
     readXtreamList: jest.fn(),
     updateXtreamCatalog: (...args: unknown[]) => mockUpdate(...args),
@@ -133,33 +137,105 @@ describe('XTREAM_UPDATE_CATALOG (R5)', () => {
     beforeEach(() => {
         mockSignal.mockReset();
         mockUpdate.mockReset();
-        mockWorkerRequest.mockReset();
+        mockWorkerRequest.mockReset().mockResolvedValue(true);
+        mockOwnWorker.mockReset();
         mockGetDatabase.mockReset().mockResolvedValue({});
     });
 
-    it('hands the bytes to the worker and signals only for new films or series', async () => {
-        mockUpdate.mockImplementation(async (_request, deps) => {
-            const bytes = new Uint8Array([91, 93]);
-            await deps.sync('pl-1', 'live', bytes, bytes, false);
-            return {
-                types: [
-                    { type: 'live', downloaded: true, ...counts, added: 3 },
-                ],
-            };
-        });
-        mockWorkerRequest.mockResolvedValue({ success: true });
-        await update(request);
-        expect(mockWorkerRequest).toHaveBeenCalledWith(
-            'DB_SYNC_XTREAM_CATALOG',
-            {
-                playlistId: 'pl-1',
-                type: 'live',
-                categories: new Uint8Array([91, 93]),
-                streams: new Uint8Array([91, 93]),
-            }
-        );
-        expect(mockSignal).not.toHaveBeenCalled();
+    /** « Actualiser » on one catalog, its two lists downloaded. */
+    const syncing = (type: string, acceptShrunk = false) =>
+        mockUpdate.mockImplementation(async (_request, deps) => ({
+            types: [
+                {
+                    type,
+                    downloaded: true,
+                    ...(await deps.sync(
+                        'pl-1',
+                        type,
+                        new Uint8Array([91, 93]),
+                        new Uint8Array([91, 93]),
+                        acceptShrunk
+                    )),
+                },
+            ],
+        }));
+    const lists = {
+        categories: new Uint8Array([91, 93]),
+        streams: new Uint8Array([91, 93]),
+    };
 
+    // 5-ACTUALISER-CATALOGUE-A-PART-F3: the comparison took 665 ms in the
+    // worker every click that needs the base waits for.
+    it('compares the catalog in a worker of its own, the app’s one told before and after', async () => {
+        const order: string[] = [];
+        mockWorkerRequest.mockImplementation(async (operation) => {
+            order.push(operation);
+            return true;
+        });
+        mockOwnWorker.mockImplementation(async (operation) => {
+            order.push(`apart: ${operation}`);
+            return { ...counts, added: 3 };
+        });
+        syncing('live');
+        await expect(update(request)).resolves.toEqual({
+            types: [{ type: 'live', downloaded: true, ...counts, added: 3 }],
+        });
+        expect(order).toEqual([
+            'DB_BEGIN_CATALOG_SYNC_APART',
+            'apart: DB_SYNC_XTREAM_CATALOG_APART',
+            'DB_END_CATALOG_SYNC_APART',
+        ]);
+        expect(mockOwnWorker.mock.calls[0][1]).toEqual({
+            playlistId: 'pl-1',
+            type: 'live',
+            ...lists,
+        });
+        const [[, begun], [, ended]] = mockWorkerRequest.mock.calls;
+        expect(begun).toEqual({
+            playlistId: 'pl-1',
+            type: 'live',
+            mark: expect.any(String),
+        });
+        expect(ended).toEqual({ mark: begun.mark });
+        expect(mockSignal).not.toHaveBeenCalled();
+    });
+
+    it('tells the app’s worker of the end of an update that failed, and gives its error', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        mockOwnWorker.mockRejectedValue(new Error('synthetic'));
+        syncing('movie');
+        await expect(update(request)).rejects.toThrow('synthetic');
+        expect(mockWorkerRequest).toHaveBeenLastCalledWith(
+            'DB_END_CATALOG_SYNC_APART',
+            { mark: expect.any(String) }
+        );
+
+        // The app's worker gone meanwhile: the update done stays done.
+        mockOwnWorker.mockResolvedValue({ ...counts, added: 0 });
+        mockWorkerRequest
+            .mockResolvedValueOnce(true)
+            .mockRejectedValueOnce(new Error('worker gone'));
+        await expect(update(request)).resolves.toMatchObject({
+            types: [{ type: 'movie', applied: true }],
+        });
+    });
+
+    it('leaves a first import to the app’s worker', async () => {
+        mockWorkerRequest
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce({ ...counts, added: 2 });
+        syncing('movie');
+        await update(request);
+        expect(mockWorkerRequest).toHaveBeenCalledTimes(2);
+        expect(mockWorkerRequest).toHaveBeenLastCalledWith(
+            'DB_SYNC_XTREAM_CATALOG',
+            { playlistId: 'pl-1', type: 'movie', ...lists }
+        );
+        expect(mockOwnWorker).not.toHaveBeenCalled();
+    });
+
+    it('signals only for new films or series', async () => {
         mockUpdate.mockResolvedValue({
             types: [
                 { type: 'movie', downloaded: true, ...counts, added: 0 },
@@ -222,15 +298,10 @@ describe('XTREAM_UPDATE_CATALOG (R5)', () => {
     });
 
     it('tells the worker a short list is accepted only when Hugo clicked « Appliquer quand même » (C221 c)', async () => {
-        mockUpdate.mockImplementation(async (_request, deps) => {
-            const bytes = new Uint8Array([91, 93]);
-            await deps.sync('pl-1', 'movie', bytes, bytes, true);
-            return { types: [] };
-        });
-        mockWorkerRequest.mockResolvedValue({ success: true });
+        syncing('movie', true);
         await update({ ...request, acceptShrunk: ['movie'] });
-        expect(mockWorkerRequest).toHaveBeenCalledWith(
-            'DB_SYNC_XTREAM_CATALOG',
+        expect(mockOwnWorker).toHaveBeenCalledWith(
+            'DB_SYNC_XTREAM_CATALOG_APART',
             expect.objectContaining({ type: 'movie', acceptShrunk: true })
         );
     });

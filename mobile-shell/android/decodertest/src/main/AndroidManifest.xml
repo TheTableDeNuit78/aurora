@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- singleTop: the account may allow one stream at a time, a second screen would open a second one.
+             taskAffinity: a shortcut empties the task it opens in, which must not be Aurora's page. -->
+        <activity
+            android:name="fr.aurora.telephone.decodertest.DecoderTestActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="false"
+            android:label="@string/decodertest_title"
+            android:launchMode="singleTop"
+            android:taskAffinity="" />
+    </application>
+</manifest>

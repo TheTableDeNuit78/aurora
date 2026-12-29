@@ -15,10 +15,7 @@ import {
     ActorProfile,
     CatalogTitleMatchService,
     DownloadsService,
-    TmdbEnrichmentService,
     groupTitleMatchesByKey,
-    mapPersonFilmography,
-    mapPersonProfile,
     matchQueryTitles,
     onContentLanguageChange,
     pickTitleMatch,
@@ -37,6 +34,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     ACTOR_ORIGIN_PARAM,
+    ActorPagePlaces,
     ActorViewComponent,
     ActorViewItem,
     ActorViewScope,
@@ -47,6 +45,8 @@ import {
     buildCatalogTitleIndex,
     lookupCatalogTitle,
 } from '../tmdb-similar.util';
+import { ActorPeopleKept, type ActorPerson } from './actor-people-kept';
+import { addedById, savedAtMs } from './actor-title-dates.util';
 
 /** Where a title's sheet is: this account, or another one that has it. */
 type TitleSheet = PortalSheetTarget & { readonly playlistId: string };
@@ -59,47 +59,6 @@ type TitleState = Pick<
     ActorViewItem,
     'progress' | 'watched' | 'isNew' | 'onDisk' | 'playedAt'
 >;
-
-/**
- * When a position was saved, in ms: ISO in the browser, SQLite's
- * `CURRENT_TIMESTAMP` (« 2026-11-20 09:30:00 », UTC) on the desktop.
- */
-function savedAtMs(updatedAt: string | undefined): number {
-    if (!updatedAt) return Number.NaN;
-    return Date.parse(
-        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(updatedAt)
-            ? `${updatedAt.replace(' ', 'T')}Z`
-            : updatedAt
-    );
-}
-
-/**
- * The provider's `added` of each title, by the id the catalog index gives
- * (`xtream_id`, `stream_id`, `series_id`, `id`): « Nouveau » is the Films
- * grid's rule (`isNewTitle`, two weeks).
- */
-function addedById(streams: readonly object[]): Map<number, string | number> {
-    const added = new Map<number, string | number>();
-    for (const stream of streams) {
-        const row = stream as Record<string, unknown>;
-        const id = Number(
-            row['xtream_id'] ??
-                row['stream_id'] ??
-                row['series_id'] ??
-                row['id']
-        );
-        const value = row['added'];
-        if (
-            Number.isInteger(id) &&
-            id > 0 &&
-            !added.has(id) &&
-            (typeof value === 'string' || typeof value === 'number')
-        ) {
-            added.set(id, value);
-        }
-    }
-    return added;
-}
 
 /**
  * Actor page inside an Xtream portal: TMDB person + full filmography.
@@ -133,7 +92,7 @@ export class XtreamActorRouteComponent {
     private readonly router = inject(Router);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
     private readonly xtreamStore = inject(XtreamStore);
-    private readonly tmdbEnrichment = inject(TmdbEnrichmentService);
+    private readonly people = inject(ActorPeopleKept);
     private readonly titleMatch = inject(CatalogTitleMatchService);
     private readonly downloads = inject(DownloadsService);
     private readonly openedSheets = inject(OpenedSheetsService);
@@ -163,7 +122,9 @@ export class XtreamActorRouteComponent {
     readonly isLoading = signal(true);
 
     readonly showScopeToggle = this.titleMatch.isAvailable;
-    readonly scope = signal<ActorViewScope>('portal');
+    readonly scope = signal<ActorViewScope>(
+        inject(ActorPagePlaces).back?.scope ?? 'portal'
+    );
     readonly isMatchingGlobal = signal(false);
     private readonly globalMatches = signal<CatalogTitleMatch[] | null>(null);
     private readonly matchRequest = createLatestRequestGuard();
@@ -189,9 +150,8 @@ export class XtreamActorRouteComponent {
     );
 
     readonly items = computed<ActorViewItem[]>(() => {
-        // Read so a finished download shows at once (the lookups below
-        // are plain reads of it).
-        this.downloads.downloads();
+        // « Sur le disque » follows the downloads through `isDownloaded`: one
+        // that ends shows at once, one that advances changes nothing here.
         const now = Date.now();
         if (this.scope() === 'global') {
             return this.filmography().map((credit) => {
@@ -206,7 +166,12 @@ export class XtreamActorRouteComponent {
                                   credit.mediaType,
                                   match.xtreamId,
                                   match.playlistId,
-                                  now
+                                  now,
+                                  () =>
+                                      this.addedOf(
+                                          credit.mediaType,
+                                          match.xtreamId
+                                      )
                               ),
                           }
                         : {}),
@@ -225,7 +190,8 @@ export class XtreamActorRouteComponent {
                           credit.mediaType,
                           match.id,
                           playlistId,
-                          now
+                          now,
+                          () => match.added
                       )
                     : {}),
             };
@@ -357,7 +323,8 @@ export class XtreamActorRouteComponent {
         mediaType: ActorFilmographyCredit['mediaType'],
         id: number,
         playlistId: string | undefined,
-        now: number
+        now: number,
+        added: () => string | number | undefined
     ): TitleState {
         const here =
             playlistId !== undefined &&
@@ -370,7 +337,7 @@ export class XtreamActorRouteComponent {
                     here &&
                     !started &&
                     !this.sheetOpened(playlistId, 'series', id) &&
-                    isNewTitle(this.serialAdded().get(id), now),
+                    isNewTitle(added(), now),
                 onDisk: false,
             };
         }
@@ -392,7 +359,7 @@ export class XtreamActorRouteComponent {
                 !watched &&
                 progress <= 0 &&
                 !this.sheetOpened(playlistId, 'movie', id) &&
-                isNewTitle(this.vodAdded().get(id), now),
+                isNewTitle(added(), now),
             onDisk:
                 playlistId !== undefined &&
                 this.downloads.isDownloaded(id, playlistId, 'vod'),
@@ -407,6 +374,15 @@ export class XtreamActorRouteComponent {
         id: number
     ): boolean {
         return this.openedSheets.openedIds(playlistId, kind).has(String(id));
+    }
+
+    /** « All portals » names a title of the open account by its id alone. */
+    private addedOf(
+        mediaType: ActorFilmographyCredit['mediaType'],
+        id: number
+    ): string | number | undefined {
+        const added = mediaType === 'tv' ? this.serialAdded() : this.vodAdded();
+        return added.get(id);
     }
 
     private portalMatchFor(credit: ActorFilmographyCredit) {
@@ -460,9 +436,9 @@ export class XtreamActorRouteComponent {
         // followed by its original title.
         const titles = matchQueryTitles(sortByFame(this.filmography()));
         const matchToken = this.matchRequest.start();
-        this.isMatchingGlobal.set(true);
+        this.showFound(requestedPersonId);
         try {
-            const matches = await this.titleMatch.matchTitles(titles);
+            const matches = await this.people.find(requestedPersonId, titles);
             if (
                 this.matchRequest.isLatest(matchToken) &&
                 this.personId() === requestedPersonId
@@ -479,22 +455,34 @@ export class XtreamActorRouteComponent {
         }
     }
 
+    /** The matches shown, or found last, stay until new ones come; else the spinner. */
+    private showFound(personId: number): void {
+        const found = this.globalMatches() ?? this.people.lastFound(personId);
+        this.globalMatches.set(found);
+        this.isMatchingGlobal.set(found === null);
+    }
+
     private async loadPerson(personId: number): Promise<void> {
-        this.isLoading.set(true);
+        const last = this.people.last(personId);
+        this.show(last);
+        this.isLoading.set(!last);
         this.globalMatches.set(null);
-        const person = await this.tmdbEnrichment.getPersonDetails(personId);
+        untracked(() => {
+            if (last && this.scope() === 'global') this.showFound(personId);
+        });
+        const answer = await this.people.read(personId);
         if (personId !== this.personId()) {
             return;
         }
-        this.profile.set(person ? mapPersonProfile(person) : null);
-        // « tout les films et series qu'il a fait » (Hugo, 17 Nov 2026 at
-        // 13:22): every credit, not the 80 newest.
-        this.filmography.set(
-            person ? mapPersonFilmography(person, Number.POSITIVE_INFINITY) : []
-        );
+        this.show(answer);
         this.isLoading.set(false);
         if (this.scope() === 'global') {
             void this.loadGlobalMatches();
         }
+    }
+
+    private show(person: ActorPerson | null): void {
+        this.profile.set(person?.profile ?? null);
+        this.filmography.set(person?.filmography ?? []);
     }
 }

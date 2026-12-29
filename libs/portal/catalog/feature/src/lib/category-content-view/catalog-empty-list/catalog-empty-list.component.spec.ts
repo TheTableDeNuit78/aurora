@@ -22,6 +22,8 @@ describe('CatalogEmptyListComponent', () => {
         null
     );
     const contentType = signal('vod');
+    const chosen = signal<{ key: string; label: string } | null>(null);
+    const choose = jest.fn();
     const navigate = jest.fn();
     const input = jest.fn();
     /** The texts' answer; one test reads the counts they are given. */
@@ -71,6 +73,7 @@ describe('CatalogEmptyListComponent', () => {
                         playlist: signal({ id: 'p1' }),
                         selectedCategoryTitle: signal('Drames'),
                         searchElsewhere: elsewhere,
+                        platforms: { chosen, choose },
                     },
                 },
                 { provide: TranslateService, useValue: translate },
@@ -172,6 +175,23 @@ describe('CatalogEmptyListComponent', () => {
         expect(text('catalog-empty-genre', 'p')).toBe(
             `${PREFIX}ELSEWHERE {"places":"fr:PLACE_FILMS_MANY(${french})"}`
         );
+    });
+
+    // Idea 65: « Netflix » with nothing here, and the way back.
+    it('says a platform has nothing here, and shows every title again', () => {
+        chosen.set({ key: 'netflix', label: 'Netflix' });
+        draw('');
+        expect(at('catalog-empty')).toBeNull();
+        expect(text('catalog-empty-platform', 'h2')).toBe(
+            'WORKSPACE.PLATFORMS.EMPTY {"name":"Netflix"}'
+        );
+        at('catalog-empty-platform')?.querySelector('button')?.click();
+        expect(choose).toHaveBeenCalledWith(null);
+
+        chosen.set(null);
+        fixture.detectChanges();
+        expect(at('catalog-empty-platform')).toBeNull();
+        expect(at('catalog-empty')).not.toBeNull();
     });
 
     it('opens Series’ own root', () => {

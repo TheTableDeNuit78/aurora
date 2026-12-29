@@ -11,7 +11,7 @@ import {
     WINDOW_MINI_FLOAT_ON_TOP,
     WINDOW_SET_NATIVE_THEME,
     WINDOW_TOGGLE_FULLSCREEN,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/ipc-commands';
 import { setMiniFloatOnTop } from '../services/mini-float-window';
 import { toggleFullScreen } from '../services/native-fullscreen-transitions';
 import { focusExistingWindow } from '../services/single-instance';

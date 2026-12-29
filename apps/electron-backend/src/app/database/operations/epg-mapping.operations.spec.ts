@@ -3,11 +3,6 @@ const eqMock = jest.fn((left: unknown, right: unknown) => ({
     left,
     right,
 }));
-const inArrayMock = jest.fn((left: unknown, values: unknown[]) => ({
-    kind: 'inArray',
-    left,
-    values,
-}));
 const orMock = jest.fn((...conditions: unknown[]) => ({
     kind: 'or',
     conditions,
@@ -23,7 +18,6 @@ const sqlMock = jest.fn(
 jest.mock('drizzle-orm', () => ({
     and: jest.fn(),
     eq: (left: unknown, right: unknown) => eqMock(left, right),
-    inArray: (left: unknown, values: unknown[]) => inArrayMock(left, values),
     or: (...conditions: unknown[]) => orMock(...conditions),
     sql: (strings: TemplateStringsArray, ...values: unknown[]) =>
         sqlMock(strings, ...values),
@@ -122,51 +116,17 @@ describe('epg-mapping.operations', () => {
             const { db } = createDbMock([
                 { channelKey: 'a', epgChannelId: 'epg-a' },
                 { channelKey: 'b', epgChannelId: 'epg-b' },
+                { channelKey: 'not-asked', epgChannelId: 'epg-z' },
             ]);
 
             const result = await getEpgMappingsBatch(db, ['a', 'b', 'c']);
 
-            expect(result.get('a')).toBe('epg-a');
-            expect(result.get('b')).toBe('epg-b');
-            expect(result.has('c')).toBe(false);
-            expect(inArrayMock).toHaveBeenCalledWith(
-                schema.epgChannelMappings.channelKey,
-                ['a', 'b', 'c']
+            expect(result).toEqual(
+                new Map([
+                    ['a', 'epg-a'],
+                    ['b', 'epg-b'],
+                ])
             );
-        });
-
-        it('splits large key lists and merges the mappings found in every chunk', async () => {
-            // One mapping per chunk, including the partial last one.
-            const mapped = new Map([
-                ['key-0', 'epg-0'],
-                ['key-15000', 'epg-15000'],
-                ['key-25000', 'epg-25000'],
-            ]);
-            const select = jest.fn(() => {
-                const chain: Record<string, unknown> = {};
-                chain['from'] = jest.fn().mockReturnValue(chain);
-                chain['where'] = jest.fn((condition: { values: string[] }) =>
-                    Promise.resolve(
-                        condition.values
-                            .filter((key) => mapped.has(key))
-                            .map((channelKey) => ({
-                                channelKey,
-                                epgChannelId: mapped.get(channelKey),
-                            }))
-                    )
-                );
-                return chain;
-            });
-            const db = { select } as unknown as AppDatabase;
-            const keys = Array.from({ length: 25_001 }, (_, i) => `key-${i}`);
-
-            const result = await getEpgMappingsBatch(db, keys);
-
-            const boundCounts = inArrayMock.mock.calls.map(
-                ([, values]) => (values as unknown[]).length
-            );
-            expect(boundCounts).toEqual([10_000, 10_000, 5_001]);
-            expect(result).toEqual(mapped);
         });
     });
 

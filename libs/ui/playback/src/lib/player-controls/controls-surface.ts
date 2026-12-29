@@ -1,3 +1,8 @@
+import { ControlsPictureSlide } from './controls-picture-slide';
+import {
+    ControlsPictureTaps,
+    type PictureTouches,
+} from './controls-picture-taps';
 import {
     blurFocusedControl,
     clickPointerOrigin,
@@ -43,6 +48,11 @@ export interface ControlsSurfaceHandlers {
     controlsVisible?: () => boolean;
     /** Hide the controls if the owner's auto-hide policy permits it. */
     hideControls?: () => void;
+    /**
+     * What two touches of a finger do, and one that slides; without it, they
+     * are single ones.
+     */
+    touches?: PictureTouches;
 }
 
 /**
@@ -86,6 +96,8 @@ export class ControlsSurface {
     private lastPointerDownClick: PointerPress | null = null;
     /** Set while {@link releasePointerFocus} dispatches its `focusout`. */
     private pointerFocusRelease = false;
+    private readonly taps: ControlsPictureTaps;
+    private readonly slide: ControlsPictureSlide;
 
     private readonly onDocumentPointerDown = (event: PointerEvent) => {
         const now = Date.now();
@@ -102,6 +114,7 @@ export class ControlsSurface {
         // away under the pointer leaves the picture the second click of a
         // double-click, and that one has nothing of its own to undo.
         this.clickToggledPlay = false;
+        this.taps.forget();
         if (this.insideRoot !== null && path.includes(this.insideRoot)) {
             return;
         }
@@ -123,6 +136,21 @@ export class ControlsSurface {
         /** Additional root whose descendants count as inside for dismissal. */
         private readonly insideRoot: HTMLElement | null = null
     ) {
+        this.taps = new ControlsPictureTaps(handlers);
+        this.slide = new ControlsPictureSlide({
+            onPicture: (event) =>
+                !this.isInsideRoot(event) &&
+                !(event.target as HTMLElement | null)?.closest(
+                    INTERACTIVE_SELECTOR
+                ) &&
+                !handlers.isMenuOpen?.(),
+            noTouch: () => {
+                this.taps.forget();
+                // However long it slid: see `isEmulatedHover`.
+                this.lastTouchPointerDownAt = Date.now();
+            },
+            slide: handlers.touches?.slide,
+        });
         if (typeof document !== 'undefined') {
             document.addEventListener(
                 'pointerdown',
@@ -137,6 +165,7 @@ export class ControlsSurface {
     /** Rebind the per-surface listeners; returns a cleanup for the effect. */
     attachSurface(surface: HTMLElement | null): () => void {
         this.clickToggledPlay = false;
+        this.taps.forget();
         clearTimeout(this.restartTimer);
         this.surfaceCleanup?.();
         this.surfaceCleanup = null;
@@ -153,15 +182,22 @@ export class ControlsSurface {
             }
             this.handlers.reveal();
         };
+        // As the page changes under a lifted finger, Chromium enters what lies
+        // there as a mouse would (see `isEmulatedHover`).
+        const enter = (event: PointerEvent) => {
+            if (!this.hadRecentTouchPress()) reveal(event);
+        };
         const click = (event: MouseEvent) => this.onClick(event);
         const dblclick = (event: MouseEvent) => this.onDblClick(event);
         surface.addEventListener('pointermove', reveal, { passive: true });
-        surface.addEventListener('pointerenter', reveal);
+        surface.addEventListener('pointerenter', enter);
         surface.addEventListener('click', click);
         surface.addEventListener('dblclick', dblclick);
+        const detachSlide = this.slide.attach(surface);
         this.surfaceCleanup = () => {
+            detachSlide();
             surface.removeEventListener('pointermove', reveal);
-            surface.removeEventListener('pointerenter', reveal);
+            surface.removeEventListener('pointerenter', enter);
             surface.removeEventListener('click', click);
             surface.removeEventListener('dblclick', dblclick);
         };
@@ -169,6 +205,7 @@ export class ControlsSurface {
     }
 
     dispose(): void {
+        this.taps.forget();
         clearTimeout(this.restartTimer);
         this.surfaceCleanup?.();
         this.surfaceCleanup = null;
@@ -333,6 +370,7 @@ export class ControlsSurface {
         }
         if (this.isInsideRoot(event) || !this.handlers.togglePlay) {
             if (touch) {
+                this.taps.forget();
                 this.handlers.reveal();
             }
             return;
@@ -340,23 +378,21 @@ export class ControlsSurface {
         const target = event.target as HTMLElement | null;
         if (target?.closest(INTERACTIVE_SELECTOR)) {
             if (touch) {
+                this.taps.forget();
                 this.handlers.reveal();
             }
             return;
         }
         // A click while a menu is open dismisses it instead of toggling.
         if (this.handlers.isMenuOpen?.()) {
+            this.taps.forget();
             this.handlers.closePopovers();
             return;
         }
         if (touch) {
             // Touch viewport taps toggle the overlay instead of playback:
             // the first tap on a hidden overlay must never pause the video.
-            if (controlsWereVisible) {
-                this.handlers.hideControls?.();
-            } else {
-                this.handlers.reveal();
-            }
+            this.taps.tap(event, this.surface, controlsWereVisible);
             return;
         }
         // The second click of a double-click never toggles: the `dblclick` that
@@ -379,7 +415,8 @@ export class ControlsSurface {
     }
 
     private onDblClick(event: MouseEvent): void {
-        if (this.isInsideRoot(event)) {
+        // A finger's touches were answered one by one (`ControlsPictureTaps`).
+        if (this.wasTouchInteraction(event) || this.isInsideRoot(event)) {
             return;
         }
         const target = event.target as HTMLElement | null;

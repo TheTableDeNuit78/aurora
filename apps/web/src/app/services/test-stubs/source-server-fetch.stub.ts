@@ -31,6 +31,7 @@ const BODY_FIELDS: Record<Operation, keyof SourceServerRequest | null> = {
     'home-hidden-read': null,
     'home-hidden-apply': 'homeHidden',
     'playing-report': 'playing',
+    'cut-report': 'cut',
     'tv-request': 'tv',
     'tv-answer': null,
     'tv-status': null,

@@ -128,6 +128,24 @@
                     </button>
                 }
             }
+            @if (localFile(); as filePath) {
+                <button
+                    type="button"
+                    class="web-player-diagnostic__player-card"
+                    data-test-id="playback-open-outside"
+                    (click)="openOutside(filePath)"
+                >
+                    <span class="web-player-diagnostic__player-pill">
+                        <mat-icon aria-hidden="true" svgIcon="open_in_new" />
+                        <span class="web-player-diagnostic__player-label">
+                            {{ 'DOWNLOADS.OPEN_IN_SYSTEM' | translate }}
+                        </span>
+                    </span>
+                    <span class="web-player-diagnostic__player-hint">
+                        {{ 'DOWNLOADS.OPEN_IN_SYSTEM_HINT' | translate }}
+                    </span>
+                </button>
+            }
             @if (offersDownloads()) {
                 <button
                     type="button"
@@ -159,23 +177,30 @@
                 class="web-player-diagnostic__utility-button"
                 type="button"
                 [cdkCopyToClipboard]="diagnosticReport()"
-                (cdkCopyToClipboardCopied)="onReportCopied($event)"
+                (cdkCopyToClipboardCopied)="
+                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
+                "
                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
                 data-test-id="playback-copy-diagnostic"
             >
                 <mat-icon aria-hidden="true" svgIcon="content_copy" />
                 {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_DIAGNOSTIC' | translate }}
             </button>
-            <button
-                class="web-player-diagnostic__utility-button"
-                type="button"
-                [cdkCopyToClipboard]="playback().streamUrl"
-                [matTooltip]="playback().streamUrl"
-                data-test-id="playback-copy-url"
-            >
-                <mat-icon aria-hidden="true" svgIcon="content_copy" />
-                {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL' | translate }}
-            </button>
+            @if (!playback().localFile) {
+                <button
+                    class="web-player-diagnostic__utility-button"
+                    type="button"
+                    [cdkCopyToClipboard]="playback().streamUrl"
+                    (cdkCopyToClipboardCopied)="
+                        onCopied($event, 'PORTALS.STREAM_URL_COPIED')
+                    "
+                    [matTooltip]="playback().streamUrl"
+                    data-test-id="playback-copy-url"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="content_copy" />
+                    {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL' | translate }}
+                </button>
+            }
 
             <details
                 class="web-player-diagnostic__details"

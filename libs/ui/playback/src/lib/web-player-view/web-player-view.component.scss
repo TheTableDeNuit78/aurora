@@ -12,6 +12,17 @@
     background: #000;
 }
 
+// « Reconnexion… » shows the round itself, at the same place: never two.
+.web-player-view--reconnecting .player-controls__waiting {
+    display: none;
+}
+
+// IDEE-46: no way back to a broadcast that is cut; in a narrow window, its
+// badge touched « Arrêter ». Its place stays: the bar does not move.
+.web-player-view--reconnecting .player-controls__live-badge--behind {
+    visibility: hidden;
+}
+
 app-html-video-player {
     display: block;
     height: 100%;

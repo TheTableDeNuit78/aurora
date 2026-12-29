@@ -12,7 +12,12 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
+import { episodeRowsNearPlaying } from '../fullscreen-episode-panel/episode-rows-near-playing';
 import type { UpNextRailItem } from './up-next-rail.util';
+
+/** The most of the window the stage takes (`.player-shell__viewport`): the rail is no taller. */
+export const upNextRailTallest = (windowHeight: number): number =>
+    Math.min(windowHeight * 0.7, 720);
 
 /**
  * "Up Next" side rail shown next to the inline series player when the
@@ -30,6 +35,12 @@ export class UpNextRailComponent {
     readonly items = input.required<UpNextRailItem[]>();
 
     readonly episodeSelected = output<UpNextRailItem>();
+
+    /** The rows to build now: those in sight, then the whole season. */
+    protected readonly rows = episodeRowsNearPlaying(
+        this.items,
+        upNextRailTallest
+    );
 
     /** Stills that failed to load; their rows fall back to the number. */
     readonly failedStills = signal<ReadonlySet<number>>(new Set());

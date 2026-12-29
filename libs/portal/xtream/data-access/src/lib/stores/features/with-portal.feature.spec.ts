@@ -181,6 +181,78 @@ describe('withPortal', () => {
         });
     });
 
+    // 5-COMPTE-1RE-PAGE-SANS-ATTENDRE-LA-BASE-F7: an account's first page
+    // asks its provider while its row is read.
+    describe('a provider that answers while the row is read', () => {
+        const answer = {
+            user_info: {
+                allowed_output_formats: ['m3u8'],
+                auth: 1,
+                exp_date: '0',
+                status: 'Active',
+            },
+            server_info: { timezone: 'Europe/London' },
+        };
+        const learned = {
+            allowedOutputFormats: ['m3u8'],
+            serverTimezone: 'Europe/London',
+        };
+
+        beforeEach(() => {
+            store.setPlaylistId(PLAYLIST.id);
+            apiService.getAccountInfo.mockResolvedValue(answer);
+        });
+
+        it('keeps what it said when the row comes after', async () => {
+            const row = deferred<XtreamPlaylistData>();
+            getPlaylist.mockReturnValue(row.promise);
+            const reading = store.fetchPlaylist();
+            const asking = store.checkPortalStatus();
+            await new Promise((resolve) => setTimeout(resolve));
+            expect(store.portalStatus()).toBe('active');
+
+            const stored = { ...PLAYLIST, name: 'Renamed portal' };
+            row.resolve({ ...stored, serverTimezone: 'UTC' });
+            await Promise.all([reading, asking]);
+
+            expect(store.currentPlaylist()).toEqual({ ...stored, ...learned });
+        });
+
+        it('says nothing of a row that names another connection', async () => {
+            const row = deferred<XtreamPlaylistData>();
+            getPlaylist.mockReturnValue(row.promise);
+            const reading = store.fetchPlaylist();
+            const asking = store.checkPortalStatus();
+            await new Promise((resolve) => setTimeout(resolve));
+
+            const moved = { ...PLAYLIST, serverUrl: 'https://moved.example' };
+            row.resolve(moved);
+            await Promise.all([reading, asking]);
+
+            expect(store.currentPlaylist()).toEqual(moved);
+        });
+
+        it('writes its clock once a missing row is created', async () => {
+            const creation = deferred<void>();
+            getPlaylist.mockResolvedValue(null);
+            createPlaylist.mockReturnValue(creation.promise);
+            const reading = store.fetchPlaylist();
+            const asking = store.checkPortalStatus();
+            await new Promise((resolve) => setTimeout(resolve));
+            expect(createPlaylist).toHaveBeenCalledTimes(1);
+            expect(rememberServerTimezone).not.toHaveBeenCalled();
+
+            creation.resolve();
+            await Promise.all([reading, asking]);
+
+            expect(rememberServerTimezone).toHaveBeenCalledTimes(1);
+            expect(store.currentPlaylist()).toEqual({
+                ...PLAYLIST,
+                ...learned,
+            });
+        });
+    });
+
     function respondWith(serverInfo: Record<string, unknown> | undefined) {
         apiService.getAccountInfo.mockResolvedValue({
             user_info: {

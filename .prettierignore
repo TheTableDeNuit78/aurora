@@ -6,3 +6,6 @@ release
 .angular
 
 .nx/self-healing
+
+# Written by mobile-shell/tools/gen-parser-fixtures.mjs
+mobile-shell/android/backend/src/test/resources/m3u-fixtures

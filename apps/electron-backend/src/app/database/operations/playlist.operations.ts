@@ -304,11 +304,11 @@ function readBackupServerUrls(json: string | null): string[] {
         : [];
 }
 
-export async function getAppPlaylist(
+async function readAppPlaylistRow(
     db: AppDatabase,
     playlistId: string,
     capturePhase?: AppPlaylistGetPhaseCapture
-) {
+): Promise<schema.Playlist | null> {
     const read = () =>
         db
             .select()
@@ -322,7 +322,16 @@ export async function getAppPlaylist(
               (value) => ({ itemCount: value.length })
           )
         : await read();
-    const deserialize = () => (rows[0] ? parseAppPlaylist(rows[0]) : null);
+    return rows[0] ?? null;
+}
+
+export async function getAppPlaylist(
+    db: AppDatabase,
+    playlistId: string,
+    capturePhase?: AppPlaylistGetPhaseCapture
+) {
+    const row = await readAppPlaylistRow(db, playlistId, capturePhase);
+    const deserialize = () => (row ? parseAppPlaylist(row) : null);
 
     return capturePhase
         ? capturePhase.captureSync(
@@ -333,6 +342,27 @@ export async function getAppPlaylist(
               })
           )
         : deserialize();
+}
+
+/**
+ * The same row, not decoded: the page decodes it (`parseAppPlaylist` too), so
+ * the channels of an M3U list leave here as one text and are never copied
+ * object by object on their way (5-M3U-OUVRIR-LISTE-RECOPIEE-F1).
+ */
+export async function getStoredAppPlaylist(
+    db: AppDatabase,
+    playlistId: string,
+    capturePhase?: AppPlaylistGetPhaseCapture
+): Promise<schema.Playlist | null> {
+    const row = await readAppPlaylistRow(db, playlistId, capturePhase);
+    // Both phases of this request are always told: 0 items decoded here.
+    return capturePhase
+        ? capturePhase.captureSync(
+              APP_PLAYLIST_GET_PERFORMANCE_PHASE.DESERIALIZE_PLAYLIST,
+              () => row,
+              () => ({ itemCount: 0 })
+          )
+        : row;
 }
 
 export async function getAppPlaylistFavoriteChannels(

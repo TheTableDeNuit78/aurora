@@ -8,6 +8,7 @@ import {
     MPEGTS_STABLE_PLAYBACK_MS,
     MpegTsLiveRecovery,
 } from './mpegts-live-recovery';
+import type { AskPlaceBeforeRestart } from './place-before-restart';
 
 /** The values mpegts.js 1.8.2 sends with its ERROR event. */
 const cut = {
@@ -148,8 +149,13 @@ describe('decideMpegTsLiveRecovery', () => {
     });
 });
 
+/** The answer read, and what it leads to done. */
+async function settle(): Promise<void> {
+    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+}
+
 describe('MpegTsLiveRecovery', () => {
-    function setup(isLive = true) {
+    function setup(isLive = true, askPlace?: AskPlaceBeforeRestart) {
         const timers: Array<{ callback: () => void; delayMs: number }> = [];
         const restart = jest.fn();
         const onReconnecting = jest.fn();
@@ -160,6 +166,7 @@ describe('MpegTsLiveRecovery', () => {
             restart,
             secondsPlayed: () => secondsPlayed,
             onReconnecting,
+            askPlace,
             now: () => now,
             setTimer: (callback, delayMs) => {
                 const timer = { callback, delayMs };
@@ -394,6 +401,141 @@ describe('MpegTsLiveRecovery', () => {
         expect(timers).toHaveLength(0);
         expect(restart).not.toHaveBeenCalled();
         expect(recovery.handleEnd()).toBe(false);
+    });
+
+    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: a second stream cuts the
+    // first (measured on 22 Dec 2026 at 21:52).
+    describe('the place asked before the channel opens again', () => {
+        function cutChannel(ask: jest.Mock) {
+            const test = setup(true, ask);
+            const fail = jest.fn();
+            const cutAgain = () =>
+                test.recovery.handleError(
+                    'NetworkError',
+                    'UnrecoverableEarlyEof',
+                    cutInfo,
+                    fail
+                );
+            test.recovery.markPlaying();
+            expect(cutAgain()).toBe(true);
+            return { ...test, fail, cutAgain };
+        }
+
+        it.each(['free', 'unknown'])(
+            'opens it once the account answered « %s »',
+            async (place) => {
+                const ask = jest.fn().mockResolvedValue(place);
+                const { restart, runTimers, fail } = cutChannel(ask);
+                expect(ask).not.toHaveBeenCalled();
+                runTimers();
+                expect(ask).toHaveBeenCalledTimes(1);
+                expect(restart).not.toHaveBeenCalled();
+                await settle();
+                expect(restart).toHaveBeenCalledTimes(1);
+                expect(fail).not.toHaveBeenCalled();
+            }
+        );
+
+        it('opens nothing over somebody else, and fails once', async () => {
+            const ask = jest.fn().mockResolvedValue('full');
+            const test = cutChannel(ask);
+            test.runTimers();
+            await settle();
+            expect(test.fail).toHaveBeenCalledTimes(1);
+
+            // The dead engine's late words are the same cut.
+            expect(test.cutAgain()).toBe(true);
+            expect(test.recovery.handleEnd(test.fail)).toBe(true);
+            test.runTimers();
+            await settle();
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(test.restart).not.toHaveBeenCalled();
+            expect(test.fail).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            ['does not answer', () => Promise.resolve('unreachable')],
+            ['cannot be asked', () => Promise.reject(new Error('down'))],
+        ])(
+            'waits longer and longer while the account %s, then fails',
+            async (_what, answer) => {
+                const ask = jest.fn(answer);
+                const test = cutChannel(ask);
+                const delays: number[] = [];
+                // Bounded: tries that never end must fail, not hang.
+                while (test.timers.length > 0 && delays.length < 99) {
+                    delays.push(test.timers[0].delayMs);
+                    test.advance(MPEGTS_STABLE_PLAYBACK_MS);
+                    test.runTimers();
+                    await settle();
+                }
+                expect(delays).toEqual(
+                    Array.from({ length: LIVE_MAX_NETWORK_ATTEMPTS }, (_, i) =>
+                        hlsReloadDelayMs(i + 1, false)
+                    )
+                );
+                expect(ask).toHaveBeenCalledTimes(LIVE_MAX_NETWORK_ATTEMPTS);
+                // Another address of the account may answer meanwhile.
+                expect(test.onReconnecting).toHaveBeenCalledTimes(
+                    LIVE_MAX_NETWORK_ATTEMPTS
+                );
+                expect(test.restart).not.toHaveBeenCalled();
+                expect(test.fail).toHaveBeenCalledTimes(1);
+            }
+        );
+
+        it('takes what the engine says during the question in charge', async () => {
+            const test = cutChannel(jest.fn().mockResolvedValue('free'));
+            test.runTimers();
+            expect(test.recovery.handleEnd(test.fail)).toBe(true);
+            expect(test.timers).toHaveLength(0);
+            await settle();
+            expect(test.restart).toHaveBeenCalledTimes(1);
+            expect(test.fail).not.toHaveBeenCalled();
+        });
+
+        it.each(['free', 'full', 'unreachable'])(
+            'does nothing of « %s » once another channel plays',
+            async (place) => {
+                const test = cutChannel(jest.fn().mockResolvedValue(place));
+                test.runTimers();
+                test.recovery.dispose();
+                await settle();
+                expect(test.restart).not.toHaveBeenCalled();
+                expect(test.fail).not.toHaveBeenCalled();
+                expect(test.timers).toHaveLength(0);
+            }
+        );
+
+        it('asks nothing for a media error, which lost no connection', () => {
+            const ask = jest.fn().mockResolvedValue('full');
+            const { recovery, restart, runTimers } = setup(true, ask);
+            recovery.markPlaying();
+            recovery.handleError('MediaError', 'MediaMSEError', {});
+            runTimers();
+            expect(restart).toHaveBeenCalledTimes(1);
+            expect(ask).not.toHaveBeenCalled();
+        });
+    });
+
+    it('fails a channel that played and is closed for good, never one that did not play', () => {
+        const { recovery, runTimers } = setup();
+        const fail = jest.fn();
+        recovery.handleEnd(fail);
+        expect(fail).not.toHaveBeenCalled();
+
+        recovery.markPlaying();
+        for (let i = 0; i < LIVE_MAX_NETWORK_ATTEMPTS; i++) {
+            expect(recovery.handleEnd(fail)).toBe(true);
+            runTimers();
+        }
+        expect(fail).not.toHaveBeenCalled();
+        expect(recovery.handleEnd(fail)).toBe(false);
+        expect(fail).toHaveBeenCalledTimes(1);
+
+        recovery.dispose();
+        recovery.handleEnd(fail);
+        expect(fail).toHaveBeenCalledTimes(1);
     });
 
     it('leaves a film alone', () => {

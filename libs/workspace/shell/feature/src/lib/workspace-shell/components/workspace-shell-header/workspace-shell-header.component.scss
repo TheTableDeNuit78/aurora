@@ -1,3 +1,5 @@
+@use '../../../../../../../../ui/styles/touch-zone';
+
 // Inside the old Aurora's top bar, after its screens (the shell projects the
 // header there): a flex item of the bar's 38px line. The values are the old
 // bar's (`notes/ecrans-ancien/barre.md` § 1.5, § 2.3).
@@ -73,6 +75,59 @@
     color: var(--app-selection-text-color, #b9a8ff);
 }
 
+// The account at work (idea 111): the arc is the import's share; an update
+// in place has none, and a quarter of the ring turns. A typed property: the
+// arc slides from one percentage to the next.
+@property --work-ring {
+    syntax: '<percentage>';
+    inherits: true;
+    initial-value: 25%;
+}
+
+.header-work-ring::before {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: conic-gradient(
+        var(--app-selection-text-color, #b9a8ff) var(--work-ring),
+        color-mix(in srgb, var(--bar-text, #eeeef2) 20%, transparent) 0
+    );
+    mask: radial-gradient(
+        farthest-side,
+        transparent calc(100% - 3px),
+        #000 calc(100% - 2.5px)
+    );
+    transition: --work-ring 240ms linear;
+    content: '';
+}
+
+// Not a button: the round stays still under the mouse, its arc turns.
+.header-work-ring--turning {
+    &,
+    &:hover {
+        background: color-mix(
+            in srgb,
+            var(--bar-text, #eeeef2) 10%,
+            transparent
+        );
+        cursor: default;
+    }
+
+    &::before {
+        animation: header-work-ring-turn 900ms linear infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+            animation: none;
+        }
+    }
+}
+
+@keyframes header-work-ring-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 // "Retour" (the old `.globalBack`): a pill 4px under the bar, 24px from the
 // window's left edge; the page below keeps its room (`has-back`, shell).
 .header-back {
@@ -96,7 +151,7 @@
         color 130ms,
         border-color 130ms;
     // Fades in instead of popping under the content.
-    animation: header-back-enter 180ms ease;
+    animation: header-back-enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 
     mat-icon {
         width: 16px;
@@ -164,7 +219,7 @@
         width 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
         margin 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
         padding 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
-        opacity 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+        opacity 130ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 
     // Folded, only the field takes the click: the chips wait for it.
     .search-chip {
@@ -348,8 +403,18 @@
         }
     }
 
+    // Every round, and that screen's own button below: 48px under the finger.
+    // Two rounds, 8px apart, share the room between them.
+    .bar-round,
+    .header-back,
+    .header-phone-action {
+        @include touch-zone.zone;
+    }
+
     .header-back,
     .header-back--yields {
+        position: relative;
+        inset: auto;
         order: -1;
         display: inline-flex;
         justify-content: center;
@@ -397,6 +462,7 @@
     // `historique.html:51`): `.bouton.petit` — 36px, 0 14px, 14px bold,
     // corners of 14px — and `.danger`'s ink and frame (`appareils.css:412-432`).
     .header-phone-action {
+        position: relative;
         order: -1;
         display: inline-flex;
         flex: none;

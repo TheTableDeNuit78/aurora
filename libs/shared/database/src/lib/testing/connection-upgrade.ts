@@ -320,8 +320,7 @@ async function main() {
                     ['epg_channel_id']
                 );
                 if (originalIndex) assert.deepEqual(index, originalIndex);
-                // closeDatabase() may add SQLite's own planner statistics via
-                // PRAGMA optimize; compare only application schema objects.
+                // Only the application's own objects: SQLite names its own.
                 const schema = sqlite
                     .prepare(
                         "SELECT type, name, sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' ORDER BY type, name"

@@ -1,8 +1,13 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
     ALLOW_MULTIPLE_INSTANCES_ENV,
+    RUNNING_INSTANCE_FILE,
     acquireSingleInstanceLock,
     allowsMultipleInstances,
     focusExistingWindow,
+    handOverToRunningInstance,
     type SingleInstanceApp,
     type SingleInstanceWindow,
 } from './single-instance';
@@ -208,6 +213,65 @@ describe('acquireSingleInstanceLock', () => {
             '/home/user'
         );
         expect(createMainWindow).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('handOverToRunningInstance', () => {
+    let profile: string;
+
+    beforeEach(() => {
+        profile = mkdtempSync(join(tmpdir(), 'aurora-running-'));
+    });
+
+    afterEach(() => {
+        rmSync(profile, { recursive: true, force: true });
+    });
+
+    const launch = (
+        hasLock: boolean,
+        { running = true, env = {} as NodeJS.ProcessEnv } = {}
+    ) => {
+        if (running) writeFileSync(join(profile, RUNNING_INSTANCE_FILE), '');
+        const app = {
+            setPath: jest.fn(),
+            requestSingleInstanceLock: jest.fn(() => hasLock),
+            quit: jest.fn(),
+        };
+        return { app, taken: handOverToRunningInstance(app, profile, env) };
+    };
+
+    it('gives the launch to the Aurora that runs in this profile', () => {
+        const { app, taken } = launch(false);
+
+        expect(taken).toBe(true);
+        expect(app.setPath).toHaveBeenCalledWith('userData', profile);
+        // The lock is the folder's: asked before, it would be another one.
+        expect(app.setPath.mock.invocationCallOrder[0]).toBeLessThan(
+            app.requestSingleInstanceLock.mock.invocationCallOrder[0]
+        );
+        expect(app.quit).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on when that Aurora has just ended', () => {
+        const { app, taken } = launch(true);
+
+        expect(taken).toBe(false);
+        expect(app.quit).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['no Aurora runs', { running: false }],
+        [
+            'several are allowed',
+            { env: { [ALLOW_MULTIPLE_INSTANCES_ENV]: '1' } },
+        ],
+    ])('leaves an ordinary launch as it is when %s', (_label, options) => {
+        const { app, taken } = launch(false, options);
+
+        expect(taken).toBe(false);
+        expect(app.setPath).not.toHaveBeenCalled();
+        expect(app.requestSingleInstanceLock).not.toHaveBeenCalled();
+        expect(app.quit).not.toHaveBeenCalled();
     });
 });
 

@@ -106,7 +106,7 @@ describe('startXtreamDailyUpdate follows « Nouveautés » without a restart', (
 
     beforeEach(async () => {
         const { PlayingAnywhereService } =
-            await import('@iptvnator/ui/playback/playing-streams');
+            await import('@iptvnator/ui/playback/playing-anywhere');
         jest.useFakeTimers({ now: start });
         host.electron = { xtreamUpdateCatalog: jest.fn() };
         delete host.requestIdleCallback;

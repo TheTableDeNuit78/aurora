@@ -9,6 +9,10 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import {
+    holdIpcChannel,
+    launchElectronWithChannelHolds,
+} from './ipc-channel-hold';
 
 // ---------------------------------------------------------------------------
 // The old Aurora's Films page (Hugo, 17 Nov 2026 at 13:22: "films on garde
@@ -18,6 +22,9 @@ import {
 // the title and rise with the page until the bar, where they stay with the
 // header.
 // ---------------------------------------------------------------------------
+
+/** What the showcase asks the database. */
+const NEWEST_QUESTION = 'DB_GET_GLOBAL_RECENTLY_ADDED';
 
 /** The bar's band (barre.md § 1.5). */
 const BAR_BAND = 90;
@@ -328,7 +335,9 @@ test.describe("Films as the old Aurora's", () => {
     }) => {
         test.setTimeout(300_000);
         await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
+        const app = await launchElectronWithChannelHolds(dataDir, [
+            NEWEST_QUESTION,
+        ]);
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
@@ -553,7 +562,21 @@ test.describe("Films as the old Aurora's", () => {
             await expect(toggle).toHaveAttribute('aria-pressed', 'true', {
                 timeout: 15_000,
             });
+            // The showcase has the titles it had, the database not answering
+            // yet: it came back as a skeleton and waited for it
+            // (5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4).
+            const newest = await holdIpcChannel(app, NEWEST_QUESTION);
             await page.goBack();
+            await newest.waitUntilHeld();
+            const lead = page.getByTestId('catalog-showcase-lead');
+            await expect(lead.locator('.hero__title').first()).not.toBeEmpty();
+            await expect(
+                lead.getByTestId('dashboard-hero-skeleton')
+            ).toHaveCount(0);
+            await page.screenshot({
+                path: test.info().outputPath('films-vitrine-revenue.png'),
+            });
+            await newest.release();
             const seen = grid.getByTestId('grid-card-seen').first();
             await expect(seen).toBeVisible({ timeout: 30_000 });
 

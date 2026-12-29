@@ -1,22 +1,27 @@
 import { inject, Injector, type Signal } from '@angular/core';
 import {
-    XtreamApiService,
     XtreamFullEpgService,
     type XtreamCredentials,
 } from '@iptvnator/portal/xtream/data-access';
 import {
-    foldSearchText,
+    createFoldedTextFilter,
     type EpgItem,
     type EpgProgram,
+    searchTextForms,
 } from '@iptvnator/shared/interfaces';
 import type { EpgGuideSearchHit, EpgGuideWindow } from '@iptvnator/ui/epg';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
 import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
-import { XtreamGuideScheduleCache } from './xtream-guide-schedule-cache';
+import {
+    XtreamGuideScheduleMemory,
+    type XtreamGuideOrigin,
+    type XtreamGuideSchedule,
+} from './xtream-guide-schedule-memory';
 
-export type XtreamGuideSchedule = { items: EpgItem[]; programs: EpgProgram[] };
 type ScheduleRevision = {
     playlist?: (XtreamCredentials & { id?: string }) | null;
+    /** The same: what was read still serves. */
+    origin: XtreamGuideOrigin;
 };
 const EMPTY: XtreamGuideSchedule = { items: [], programs: [] };
 
@@ -36,25 +41,58 @@ export function scheduleKey(item: XtreamLiveChannelItem): string {
     return `${item.xtream_id}:${item.epg_channel_id ?? ''}`;
 }
 
+const programmeText = ({ title, desc }: EpgProgram): string =>
+    `${title} ${desc ?? ''}`;
+
+/**
+ * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the programmes whose title or description
+ * holds the term, through `foldSearchText` on both sides, each schedule folded
+ * once: every pause in the typing searches again from the first channel, and
+ * the schedules read so far come back from the cache in one go, the page held
+ * meanwhile. A schedule's index goes with it (the array the cache keeps).
+ */
+const searchGlued = createFoldedTextFilter<EpgProgram>(programmeText);
+/** The same, a hyphen or an apostrophe read as a space, not taken out. */
+const searchSpaced = createFoldedTextFilter<EpgProgram>(
+    (program) => searchTextForms(programmeText(program)).spaced
+);
+
+/**
+ * Idea 57: « koh lanta » finds « Koh-Lanta », which the first form alone reads
+ * « kohlanta ». Both are looked in, as for a title of the catalogue
+ * (`createSearchTitleMatcher`). A word alone is in the first whenever it is
+ * in the second, which is then never folded.
+ */
+export function searchGuideProgrammes(
+    programs: readonly EpgProgram[],
+    query: string
+): readonly EpgProgram[] {
+    const glued = searchGlued(programs, query);
+    const { spaced } = searchTextForms(query);
+    if (!spaced.includes(' ')) return glued;
+    const found = new Set([...glued, ...searchSpaced(programs, spaced)]);
+    return programs.filter((program) => found.has(program));
+}
+
+/** One title at the same hours, whatever the channel. */
+export function isSameAiring(one: EpgProgram, other: EpgProgram): boolean {
+    return (
+        one.title === other.title &&
+        (one.startTimestamp ?? one.start) ===
+            (other.startTimestamp ?? other.start) &&
+        (one.stopTimestamp ?? one.stop) === (other.stopTimestamp ?? other.stop)
+    );
+}
+
+/** Whether a programme found is not already among the hits, from a copy. */
 export function isNewGuideSearchMatch(
     channelId: string,
     program: EpgProgram,
-    term: string,
     hits: readonly EpgGuideSearchHit[]
 ): boolean {
-    return (
-        foldSearchText(`${program.title} ${program.desc ?? ''}`).includes(
-            term
-        ) &&
-        !hits.some(
-            ({ channelId: id, program: previous }) =>
-                id === channelId &&
-                previous.title === program.title &&
-                (previous.startTimestamp ?? previous.start) ===
-                    (program.startTimestamp ?? program.start) &&
-                (previous.stopTimestamp ?? previous.stop) ===
-                    (program.stopTimestamp ?? program.stop)
-        )
+    return !hits.some(
+        ({ channelId: id, program: previous }) =>
+            id === channelId && isSameAiring(previous, program)
     );
 }
 
@@ -82,25 +120,15 @@ export function injectXtreamGuideSchedules(
     ) => void
 ) {
     const injector = inject(Injector);
-    let api: XtreamApiService | undefined;
-    let cachedRevision: ScheduleRevision | undefined;
-    // A channel left empty weighs nothing: it stays known beyond the schedules
-    // kept, and is asked again when the guide opens next.
-    const cache = new XtreamGuideScheduleCache<XtreamGuideSchedule>(
-        (sessionId) => void api?.cancelSession(sessionId),
-        ({ programs }) => programs.length > 0
-    );
+    const memory = inject(XtreamGuideScheduleMemory);
+    const { cache } = memory;
 
     function reader(signal?: AbortSignal) {
         const current = revision();
         const owner = session()?.signal;
         if (!owner) throw new DOMException('EPG guide closed', 'AbortError');
         const fullEpg = injector.get(XtreamFullEpgService);
-        api ??= injector.get(XtreamApiService);
-        if (cachedRevision !== current) {
-            cachedRevision = current;
-            cache.clear();
-        }
+        memory.readFrom(current.origin);
         const checkCurrent = () => {
             signal?.throwIfAborted();
             owner.throwIfAborted();
@@ -211,8 +239,31 @@ export function injectXtreamGuideSchedules(
             }
             return covered;
         },
-        clear: () => cache.clear(),
+        /**
+         * What was already read of a row, there at once; `rowExpiresAt` says
+         * whether it is asked again. An old answer with nothing at these hours
+         * is not shown, unless the channel had no programme at all.
+         */
+        knownWindow(
+            id: string,
+            window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+        ): EpgProgram[] | undefined {
+            const item = scopedRows().get(id);
+            if (!item || !session() || !memory.isFrom(revision().origin))
+                return undefined;
+            const last = cache.last(scheduleKey(item))?.programs;
+            const shown = last?.filter((program) =>
+                programmeOverlapsGuideWindow(program, window)
+            );
+            return shown?.length ||
+                !last?.length ||
+                expiresAt(item) > Date.now()
+                ? shown
+                : undefined;
+        },
+        open: () => memory.open(),
         stop: () => cache.stop(),
+        leave: () => memory.leave(),
         expiresAt,
         rowExpiresAt: (id: string) => expiresAt(scopedRows().get(id)),
         async forPlayback(
@@ -223,7 +274,8 @@ export function injectXtreamGuideSchedules(
             const owner = session();
             if (!owner) return null;
             const cached =
-                cachedRevision === revision() && cache.peek(scheduleKey(item));
+                memory.isFrom(revision().origin) &&
+                cache.peek(scheduleKey(item));
             if (cached) return cached.items;
             try {
                 return (await reader(signal).readSchedule(item)).items;

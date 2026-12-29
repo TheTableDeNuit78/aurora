@@ -66,6 +66,32 @@ describe('WebVideoControlsAdapter Picture-in-Picture', () => {
         expectPiP(true, true);
     });
 
+    // APK-MOBILE.md, 3.12: Android shrinks the whole app (`SmallWindow.java`).
+    it('asks the phone app for its small window, never the page', () => {
+        const page = globalThis as { AuroraPhone?: { tell: jest.Mock } };
+        page.AuroraPhone = { tell: jest.fn() };
+        try {
+            // The app's WebView has no such window.
+            environment.setEnabled(false);
+            const request = jest.fn();
+            const video = installVideo({ readyState: 0, request });
+            adapter.attach(video);
+            expectPiP(true, false);
+            adapter.commands.togglePictureInPicture();
+            expect(page.AuroraPhone.tell).not.toHaveBeenCalled();
+
+            environment.setReadyState(video, 1);
+            video.dispatchEvent(new Event('loadedmetadata'));
+            expectPiP(true, true);
+            adapter.commands.togglePictureInPicture();
+
+            expect(page.AuroraPhone.tell.mock.calls).toEqual([['smallWindow']]);
+            expect(request).not.toHaveBeenCalled();
+        } finally {
+            delete page.AuroraPhone;
+        }
+    });
+
     it('requests entry synchronously and serializes the pending request', async () => {
         const pending = deferred<PictureInPictureWindow>();
         const video = installVideo({ request: () => pending.promise });

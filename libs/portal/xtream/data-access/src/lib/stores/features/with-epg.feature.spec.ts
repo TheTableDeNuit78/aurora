@@ -88,7 +88,8 @@ function configureStore(setup: TestStoreSetup) {
                 useValue: {
                     // XMLTV exists only on the desktop; the portal transport
                     // exists in both runtimes unless a test removes it.
-                    supportsEpg: (setup.appEnvironment ?? 'electron') !== 'pwa',
+                    supportsEpgProgramLookup:
+                        (setup.appEnvironment ?? 'electron') !== 'pwa',
                     supportsProviderEpg: setup.providerEpg ?? true,
                 },
             },
@@ -236,6 +237,70 @@ describe('withEpg', () => {
         );
         expect(result).toEqual(xmltvPrograms);
         expect(store.epgItems()).toEqual(xmltvPrograms);
+    });
+
+    // 5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5: 104 ms at the provider, 1 ms here.
+    describe('while the provider answers', () => {
+        const now = Math.floor(Date.now() / 1000);
+        const here = [buildProgram('On This PC', now - 600, now + 600)];
+        const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+        function open(onThisPc: EpgItem[], epgOffsetMinutes = 0) {
+            const setup = configureStore({
+                selectedItem: { xtream_id: 101, epg_channel_id: 'rtl.de' },
+                epgOffsetMinutes,
+            });
+            let answer!: (items: EpgItem[]) => void;
+            setup.xtreamApiService.getFullEpg.mockImplementation(
+                () => new Promise((resolve) => (answer = resolve))
+            );
+            setup.fallbackService.getProgramsForChannel.mockResolvedValue(
+                onThisPc
+            );
+            const loaded = setup.store.loadEpg();
+            return { ...setup, loaded, answer };
+        }
+
+        it('shows the guide of this PC, then the provider’s in its place', async () => {
+            const { store, loaded, answer } = open(here);
+            expect(store.isLoadingEpg()).toBe(true);
+            await settled();
+            expect(store.epgItems()).toBe(here);
+            expect(store.isLoadingEpg()).toBe(false);
+
+            const theirs = [buildProgram('Provider Show', now - 60, now + 60)];
+            answer(theirs);
+            expect(await loaded).toBe(theirs);
+            expect(store.epgItems()).toBe(theirs);
+        });
+
+        it('keeps the guide of this PC, read once, when the provider has none', async () => {
+            const { store, loaded, answer, fallbackService } = open(here);
+            await settled();
+            answer([]);
+            expect(await loaded).toBe(here);
+            expect(store.epgItems()).toBe(here);
+            expect(fallbackService.getProgramsForChannel).toHaveBeenCalledTimes(
+                1
+            );
+        });
+
+        it('waits for the provider when this PC has nothing on air, in the provider’s clock', async () => {
+            // On air by this PC's clock, over for a guide an hour ahead.
+            const { store, loaded, answer } = open(here, 60);
+            await settled();
+            expect(store.epgItems()).toEqual([]);
+            expect(store.isLoadingEpg()).toBe(true);
+            answer([]);
+            await loaded;
+        });
+
+        it('never shows the guide of a channel already left', async () => {
+            const { store } = open(here);
+            store.clearEpg();
+            await settled();
+            expect(store.epgItems()).toEqual([]);
+        });
     });
 
     it('returns empty when Xtream is empty and epg_channel_id is missing', async () => {

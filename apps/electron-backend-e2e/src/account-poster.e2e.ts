@@ -5,9 +5,11 @@ import {
     defaultXtreamUsername,
     expect,
     launchElectronApp,
+    openSettings,
     openSources,
     resetMockServers,
     restartElectronApp,
+    saveSettings,
     sourceRowByTitle,
     test,
     xtreamMockServer,
@@ -38,7 +40,101 @@ async function gapAboveBoxes(page: Page): Promise<number> {
     return boxes.y - (timeline.y + timeline.height);
 }
 
-test('Sources: the open account as a poster, the others as cards, a click opening one (T19)', async ({
+const GONE = 'Un film disparu (1999)';
+
+/**
+ * What he had on « Chalet », under its own numbers: a film and a series that
+ * « Mon abonnement » has too, both started, and a film it does not have.
+ */
+async function watchOnChalet(page: Page) {
+    return page.evaluate(async (gone) => {
+        const api = window.electron;
+        const onMine = async (type: string) => {
+            const rows = await api.dbGetContent('mine', type);
+            const row = rows.find(
+                ({ title }) =>
+                    rows.filter((other) => other.title === title).length === 1
+            );
+            if (!row) throw new Error('No title of its own: ' + type);
+            return { title: row.title, xtreamId: row.xtream_id };
+        };
+        const film = await onMine('movie');
+        const series = await onMine('series');
+        const category = [
+            { category_id: '1', category_name: 'Chalet', parent_id: 0 },
+        ];
+        await api.dbSaveCategories('chalet', category, 'movies');
+        await api.dbSaveCategories('chalet', category, 'series');
+        await api.dbSaveContent(
+            'chalet',
+            [
+                { category_id: '1', name: film.title, stream_id: 1 },
+                { category_id: '1', name: gone, stream_id: 2 },
+            ],
+            'movie'
+        );
+        await api.dbSaveContent(
+            'chalet',
+            [{ category_id: '1', name: series.title, series_id: 3 }],
+            'series'
+        );
+        for (const type of ['movie', 'series']) {
+            for (const { id } of await api.dbGetContent('chalet', type)) {
+                await api.dbAddFavorite(id, 'chalet');
+                await api.dbAddRecentItem(id, 'chalet');
+            }
+        }
+        await api.dbSavePlaybackPosition('chalet', {
+            contentXtreamId: 1,
+            contentType: 'vod',
+            positionSeconds: 1200,
+            durationSeconds: 7200,
+        });
+        await api.dbSavePlaybackPosition('chalet', {
+            contentXtreamId: 31,
+            contentType: 'episode',
+            seriesXtreamId: 3,
+            seasonNumber: 1,
+            episodeNumber: 2,
+            positionSeconds: 600,
+            durationSeconds: 2400,
+        });
+        return { film, series };
+    }, GONE);
+}
+
+/** The same, as an account holds it: read from the app's database. */
+async function whatItHolds(
+    page: Page,
+    playlistId: string,
+    filmId: number,
+    seriesId: number
+) {
+    return page.evaluate(
+        async ({ playlistId, filmId, seriesId }) => {
+            const api = window.electron;
+            const [favorites, recent, film, episodes] = await Promise.all([
+                api.dbGetFavorites(playlistId),
+                api.dbGetRecentItems(playlistId, { all: true }),
+                api.dbGetPlaybackPosition(playlistId, filmId, 'vod'),
+                api.dbGetSeriesPlaybackPositions(playlistId, seriesId),
+            ]);
+            return {
+                favorites: favorites.map(({ title }) => title).sort(),
+                recent: recent.map(({ title }) => title).sort(),
+                film: film?.positionSeconds,
+                episodes: episodes.map((row) => [
+                    row.seasonNumber,
+                    row.episodeNumber,
+                    row.positionSeconds,
+                ]),
+            };
+        },
+        { playlistId, filmId, seriesId }
+    );
+}
+
+test('Sources: the open account as a poster, the others as cards, a click opening one (T19), and taking over what he had on another (idea 159)', async ({
     dataDir,
     request,
 }, testInfo) => {
@@ -254,6 +350,73 @@ test('Sources: the open account as a poster, the others as cards, a click openin
         await expect(
             page.locator('app-workspace-sources app-source-row')
         ).toHaveCount(1);
+
+        // Idea 159 (Hugo, 22 Dec 2026: « reprendre les films que j'ai vus, les
+        // séries que j'ai vues, favoris, historiques et tout le bordel sur
+        // l'autre compte »): « Mon abonnement » goes on with what he had on
+        // « Chalet ». In French, as he reads it on the pictures.
+        const { film, series } = await watchOnChalet(page);
+        await openSettings(page);
+        await page.getByTestId('select-language').click();
+        await page.getByTestId('fr').click();
+        await saveSettings(page);
+        await page.getByTestId('bar-tab-accounts').click();
+        await card(page, 'Mon abonnement').click();
+        await expect(poster.locator('.poster__name')).toHaveText(
+            'Mon abonnement'
+        );
+        const takeOver = page.getByTestId('account-takeover');
+        await expect(takeOver).toBeEnabled();
+        await poster.screenshot({
+            path: testInfo.outputPath('comptes-reprendre.png'),
+        });
+        await takeOver.click();
+        const box = page.locator('mat-dialog-container');
+        await box
+            .getByTestId('takeover-account')
+            .filter({ hasText: 'Chalet' })
+            .click();
+        // The film's name says no year: another one may bear it, he checks.
+        await expect(box.getByTestId('takeover-doubtful')).toContainText(
+            film.title
+        );
+        await expect(box.getByTestId('takeover-choice')).toContainText(
+            film.title
+        );
+        await expect(box.getByTestId('takeover-missing')).toContainText(GONE);
+        await expect(box.getByTestId('takeover-found')).toContainText(
+            series.title
+        );
+        await box.screenshot({
+            path: testInfo.outputPath('reprendre-compte.png'),
+        });
+        // Shown, not written yet.
+        expect(
+            (await whatItHolds(page, 'mine', film.xtreamId, series.xtreamId))
+                .favorites
+        ).toEqual([]);
+
+        await box.getByTestId('takeover-take').click();
+        await expect(box).toHaveCount(0);
+        const both = [film.title, series.title].sort();
+        await expect
+            .poll(() =>
+                whatItHolds(page, 'mine', film.xtreamId, series.xtreamId)
+            )
+            .toEqual({
+                favorites: both,
+                recent: both,
+                film: 1200,
+                episodes: [[1, 2, 600]],
+            });
+        const all = [...both, GONE].sort();
+        // read once: the account he leaves stays as it was, all is written
+        expect(await whatItHolds(page, 'chalet', 1, 3)).toEqual({
+            favorites: all,
+            recent: all,
+            film: 1200,
+            episodes: [[1, 2, 600]],
+        });
     } finally {
         await closeElectronApp(app);
     }

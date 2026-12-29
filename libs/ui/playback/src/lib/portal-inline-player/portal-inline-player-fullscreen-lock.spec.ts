@@ -11,7 +11,8 @@ import { MiniPlayerService } from './mini-player.service';
  * The phone's lock in fullscreen and against Android's back (Hugo, 8 Dec
  * 2026 at 14:35, on his phone: « je n'ai pas le bouton cadenas » in
  * fullscreen; « les boutons en bas ils ne sont pas verrouillés »):
- * 3R-TEL-CADENAS-PLEIN-ECRAN-F5 and 3R-TEL-CADENAS-BOUTONS-F5.
+ * 3R-TEL-CADENAS-PLEIN-ECRAN-F5 and 3R-TEL-CADENAS-BOUTONS-F5. And the
+ * picture pulled down (idea 179), which both hold still.
  *
  * jsdom has no Fullscreen API: the document lends a `fullscreenElement`
  * (its type, `Element | null`) and `fullscreenchange` is fired by hand, as
@@ -60,7 +61,7 @@ class StubWebPlayerViewComponent {
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();
-    readonly timeUpdate = output<unknown>();
+    readonly hearTime = input<unknown>(null);
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
@@ -357,6 +358,132 @@ describe('the phone’s lock in fullscreen and against back', () => {
                 unknown
             > | null;
             expect(state?.['auroraMiniPlayerFull']).not.toBe(true);
+        });
+    });
+
+    // Idea 179 (« tu tires l'image vers le bas : elle devient la petite vidéo
+    // du coin […] l'image suit le doigt ; lâchée trop tôt, elle remonte »).
+    // Here for what holds it still: the lock and fullscreen.
+    describe('the picture pulled down (idea 179)', () => {
+        const { innerWidth, innerHeight } = window;
+        let shell: HTMLElement;
+        let picture: HTMLElement;
+        let clock: jest.SpyInstance<number>;
+
+        /** jsdom's own window lies down (1024 × 768). */
+        function hold(width: number, height: number): void {
+            Object.assign(window, { innerWidth: width, innerHeight: height });
+        }
+
+        beforeEach(async () => {
+            hold(390, 800);
+            await mount(true);
+            picture = document.createElement('div');
+            picture.className = 'html-video-player-picture';
+            webPlayer()?.append(picture, document.createElement('button'));
+            shell = q('.player-shell') as HTMLElement;
+            jest.spyOn(
+                q('.player-shell__viewport') as Element,
+                'getBoundingClientRect'
+            ).mockReturnValue({ width: 390, height: 800 } as DOMRect);
+            clock = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+        });
+
+        afterEach(() => {
+            clock.mockRestore();
+            hold(innerWidth, innerHeight);
+        });
+
+        function finger(
+            type: string,
+            down: number,
+            { on = picture as Element, across = 0 } = {}
+        ): void {
+            const event = new MouseEvent(type, {
+                bubbles: true,
+                clientX: 100 + across,
+                clientY: 100 + down,
+            });
+            Object.defineProperties(event, {
+                pointerType: { value: 'touch' },
+                pointerId: { value: 1 },
+                isPrimary: { value: true },
+            });
+            on.dispatchEvent(event);
+            fixture.detectChanges();
+        }
+
+        /** `down` px in `ms`, the finger still on the glass. */
+        function pull(down: number, ms: number, options = {}): void {
+            finger('pointerdown', 0);
+            finger('pointermove', down / 2, options);
+            clock.mockReturnValue(Date.now() + ms);
+            finger('pointermove', down, options);
+        }
+
+        const small = () =>
+            host.classList.contains('portal-inline-player--mini');
+
+        it('follows the finger; let go too soon, goes back up and leaves no trace', async () => {
+            // Slowly, then thrown, but by a hair.
+            for (const [down, ms, there] of [
+                [120, 1000, 'translateY(15%)'],
+                [40, 20, 'translateY(5%)'],
+            ] as const) {
+                pull(down, ms);
+                expect(shell.style.transform).toBe(there);
+                expect(shell.style.transition).toBe('');
+                finger('pointerup', down);
+                expect(shell.style.transform).toBe('none');
+                expect(shell.style.transition).toContain('200ms');
+                await new Promise((resolve) => setTimeout(resolve, 250));
+                expect(shell.style).toHaveLength(0);
+                expect(small()).toBe(false);
+            }
+        });
+
+        it.each([
+            ['far enough, however slowly', 200, 10_000],
+            ['thrown', 100, 100],
+        ])('%s: small, as from ‹', async (_how, down, ms) => {
+            const closed = jest.fn();
+            fixture.componentInstance.closed.subscribe(closed);
+            pull(down, ms);
+            expect(small()).toBe(false);
+            finger('pointerup', down);
+            expect(small()).toBe(true);
+            expect(shell.style.transform).toBe('');
+            expect(closed).not.toHaveBeenCalled();
+            // The mini has its own finger.
+            pull(200, 100);
+            expect(shell.style.transform).toBe('');
+            await historySettled();
+        });
+
+        it('stays where it is pulled up, slid, held lying down, in fullscreen, by a button, locked', () => {
+            const still = (down: number, options = {}) => {
+                pull(down, 100, options);
+                expect(shell.style.transform).toBe('');
+                finger('pointerup', down, options);
+                expect(small()).toBe(false);
+            };
+            still(-200);
+            still(200, { across: 300 });
+            hold(800, 390);
+            still(200);
+            hold(390, 800);
+            fullscreen(webPlayer());
+            still(200);
+            fullscreen(null);
+            const button = picture.nextElementSibling as Element;
+            finger('pointerdown', 0, { on: button });
+            finger('pointermove', 200, { on: button });
+            finger('pointerup', 200, { on: button });
+            expect(small()).toBe(false);
+            lockButton()?.click();
+            fixture.detectChanges();
+            expect(locked()).toBe(true);
+            still(200);
         });
     });
 });

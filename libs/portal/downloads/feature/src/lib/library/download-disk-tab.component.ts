@@ -8,6 +8,7 @@ import {
     signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import {
     formatByteAmount,
     injectTranslationTick,
@@ -27,6 +28,10 @@ import {
     librarySpace,
     type LibraryGroupKind,
 } from './download-library-layout';
+import {
+    injectLibraryPositions,
+    libraryProgressOf,
+} from './download-library-progress';
 import type { LibraryRescanState } from './library-rescan';
 
 /** « 1,2 Go »: the number never parts from its unit. */
@@ -123,6 +128,7 @@ export function filterLibraryKind(
         DownloadLibraryComponent,
         DownloadLibraryListComponent,
         MatIconModule,
+        MatTooltipModule,
         TranslatePipe,
     ],
     templateUrl: './download-disk-tab.component.html',
@@ -141,6 +147,9 @@ export class DownloadDiskTabComponent {
     readonly rescanRequested = output<void>();
     /** The list's bar: the chosen files to delete from the disk (C66 3 B). */
     readonly removeMany = output<readonly DownloadItem[]>();
+    /** « Déplacer vers… » (idea 145), where the app's PC side knows it. */
+    readonly canRelocate = input(false);
+    readonly relocateMany = output<readonly DownloadItem[]>();
 
     readonly query = signal('');
     readonly kind = signal<LibraryKindFilter>('all');
@@ -175,6 +184,28 @@ export class DownloadDiskTabComponent {
         filterLibraryKind(this.matching(), this.kind())
     );
 
+    /** The rows ticked in « Liste », by key: the button below fills them. */
+    protected readonly chosen = signal<ReadonlySet<string>>(new Set());
+    protected readonly positions = injectLibraryPositions(this.entities);
+    /**
+     * « Choisir ce qui est fini » (idea 140, Hugo's pick): what he watched to
+     * the end, among the rows on the screen. A series counts once every file
+     * of it is watched: a row is deleted whole.
+     */
+    protected readonly finished = computed(() => {
+        const sources = this.positions();
+        return this.visible()
+            .filter(
+                (entity) =>
+                    libraryProgressOf(entity, sources)?.state === 'watched'
+            )
+            .map((entity) => entity.key);
+    });
+    protected readonly finishedChosen = computed(() => {
+        const chosen = this.chosen();
+        return this.finished().every((key) => chosen.has(key));
+    });
+
     protected setQuery(event: Event): void {
         this.query.set((event.target as HTMLInputElement | null)?.value ?? '');
     }
@@ -183,8 +214,26 @@ export class DownloadDiskTabComponent {
         this.query.set('');
     }
 
+    /**
+     * Ticks them, or unticks them the second time; what he ticked by hand
+     * stays. The ticks and their bar are in « Liste »: it opens, without
+     * changing the view kept for the next visit.
+     */
+    protected toggleFinished(): void {
+        const untick = this.finishedChosen();
+        const chosen = new Set(this.chosen());
+        for (const key of this.finished()) {
+            if (untick) chosen.delete(key);
+            else chosen.add(key);
+        }
+        this.view.set('list');
+        this.chosen.set(chosen);
+    }
+
     protected chooseView(view: LibraryView): void {
         this.view.set(view);
+        // The ticks leave with the list, as their bar does.
+        if (view === 'posters') this.chosen.set(new Set());
         try {
             localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, view);
         } catch {

@@ -36,10 +36,13 @@ export class XtreamFullEpgService {
         epgChannelId: string | null,
         {
             unpaced,
+            meanwhile,
             ...options
         }: Pick<XtreamRequestOptions, 'signal' | 'sessionId'> & {
             /** Called once read, when the provider was not asked. */
             unpaced?: () => void;
+            /** Given this PC's programmes, read before the provider answers. */
+            meanwhile?: (programs: EpgItem[]) => void;
         } = {}
     ): Promise<EpgItem[]> {
         options.signal?.throwIfAborted();
@@ -61,6 +64,7 @@ export class XtreamFullEpgService {
             epgChannelId,
             preferUploaded,
             signal: options.signal,
+            meanwhile,
             fetchProvider: () => {
                 asked = true;
                 return this.api.getFullEpg(credentials, streamId, {

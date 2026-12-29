@@ -124,7 +124,7 @@ $progress: var(--app-offline-color, #4ea8f5);
         height: 100%;
         object-fit: cover;
         opacity: 0;
-        transition: opacity 130ms $ease;
+        transition: opacity 130ms $ease -16ms;
 
         &.shown {
             opacity: 1;
@@ -443,7 +443,7 @@ $progress: var(--app-offline-color, #4ea8f5);
     max-width: 640px;
     margin: 56px auto 0;
     text-align: center;
-    animation: hist-empty-rise 380ms $ease;
+    animation: hist-empty-rise 380ms $ease -16ms;
 }
 
 @keyframes hist-empty-rise {

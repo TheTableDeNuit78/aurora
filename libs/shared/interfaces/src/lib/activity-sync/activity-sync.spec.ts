@@ -182,6 +182,37 @@ describe('activity address', () => {
 describe('activity session reducer', () => {
     const started = () => applied(emptyActivityState(), begin);
 
+    it('5-TEL-FILM-SON-RETENU: a position that names no sound keeps the film’s, another replaces it', () => {
+        const named = (audioCodec?: string) => ({
+            positionMetadata: {
+                contentXtreamId: 42,
+                ...(audioCodec ? { audioCodec } : {}),
+            },
+        });
+        const noted = applied(started(), { ...checkpoint, ...named('ac3') });
+        const silent = applied(noted, {
+            ...checkpoint,
+            sequence: 2,
+            ...named(),
+        });
+        expect(silent.positionMetadata).toEqual({
+            contentXtreamId: 42,
+            audioCodec: 'ac3',
+        });
+        const again = applied(silent, {
+            ...begin,
+            expectedRevision: silent.revision,
+            ...named(),
+        });
+        expect(again.positionMetadata?.audioCodec).toBe('ac3');
+        const changed = applied(silent, {
+            ...checkpoint,
+            sequence: 3,
+            ...named('aac'),
+        });
+        expect(changed.positionMetadata?.audioCodec).toBe('aac');
+    });
+
     it('allows a deliberate rewind; the maximum position is not the resume point', () => {
         const state = applied(started(), checkpoint);
         const next = applied(state, {

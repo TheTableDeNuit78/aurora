@@ -13,6 +13,8 @@ export const mockGetDatabase = jest.fn();
 export const mockRemoveDownloadFromRuntime = jest.fn();
 export const mockIsDownloadCommitting = jest.fn();
 export const mockHasRuntimeDownload = jest.fn();
+/** Idea 131: the download writing this file right now. */
+export const mockRunningDownloadOf = jest.fn();
 export const mockPrepareArchiveRemoval = jest.fn();
 export const mockArchiveProofs = jest.fn();
 export const mockVerifiedArchiveSize = jest.fn();
@@ -30,6 +32,7 @@ export const mockShowItemInFolder = jest.fn();
 export const mockEq = jest.fn();
 // 4-40: the startup pass and its automatic resume.
 export const mockRecoverStaleDownloads = jest.fn();
+export const mockRemoveLeftPartials = jest.fn();
 export const mockResumeDownloadsCutByRestart = jest.fn();
 export const mockForgetStartupResume = jest.fn();
 export const mockIsOnline = jest.fn();
@@ -67,6 +70,7 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
     mockRemoveDownloadFromRuntime.mockReset();
     mockIsDownloadCommitting.mockReset().mockReturnValue(false);
     mockHasRuntimeDownload.mockReset().mockReturnValue(false);
+    mockRunningDownloadOf.mockReset().mockReturnValue(null);
     mockPrepareArchiveRemoval.mockReset().mockResolvedValue(true);
     mockVerifiedArchiveSize.mockReset().mockReturnValue(null);
     mockArchiveProofs.mockReset().mockResolvedValue(new Map());
@@ -83,6 +87,7 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
     mockShowItemInFolder.mockReset();
     mockEq.mockReset();
     mockRecoverStaleDownloads.mockReset().mockResolvedValue([]);
+    mockRemoveLeftPartials.mockReset().mockResolvedValue(undefined);
     mockResumeDownloadsCutByRestart.mockReset().mockResolvedValue([]);
     mockForgetStartupResume.mockReset();
     mockIsOnline.mockReset().mockReturnValue(true);
@@ -129,7 +134,11 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
     jest.doMock('../../database/connection', () => ({
         getDatabase: mockGetDatabase,
     }));
+    jest.doMock('../../services/moved-pictures', () => ({
+        pictureAddress: (url: string) => url,
+    }));
     jest.doMock('./download-file-path', () => ({
+        getPartialDownloadPath: (filePath: string) => `${filePath}.part`,
         removePartialDownloadFile: mockRemovePartialDownloadFile,
     }));
     jest.doMock('./download-redownload', () => ({
@@ -148,6 +157,7 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
         cancelDownload: jest.fn(),
         isDownloadCommitting: mockIsDownloadCommitting,
         hasRuntimeDownload: mockHasRuntimeDownload,
+        runningDownloadOf: mockRunningDownloadOf,
         prepareArchiveRemoval: mockPrepareArchiveRemoval,
         pauseDownload: mockPauseDownload,
         removeDownloadFromRuntime: mockRemoveDownloadFromRuntime,
@@ -159,6 +169,7 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
         startDownloadRequest: jest.fn(),
     }));
     jest.doMock('./download-recovery', () => ({
+        removeLeftPartials: mockRemoveLeftPartials,
         resetStaleDownloads: mockRecoverStaleDownloads,
     }));
     jest.doMock('./download-startup-resume', () => ({

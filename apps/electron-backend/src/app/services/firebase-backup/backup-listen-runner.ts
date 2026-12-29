@@ -33,7 +33,7 @@ import type { FirebaseSession } from './firebase-rest-client';
 import type { BackupListenClient } from './firebase-stream-client';
 
 /** What a read-back asks of Firebase (`readBackOnce`'s client). */
-export type BackupReadClient = Pick<BackupClient, 'read'>;
+export type BackupReadClient = Pick<BackupClient, 'read' | 'readBytes'>;
 
 /** The branches listened to: only their trees are kept from a read-back. */
 const LISTENED_BRANCHES: readonly string[] = BACKUP_LISTENED_KINDS.map(
@@ -143,6 +143,8 @@ export class BackupListening {
                                   trees.set(path[2], reply.value);
                               return reply;
                           }),
+                      // The titles heard: never listened to, nothing kept.
+                      readBytes: client.readBytes?.bind(client),
                   };
         const read = await readBackOnce({ ...deps, client: keeping });
         if (read.error !== null || deps.stopped()) return read;
@@ -252,11 +254,16 @@ export function guardedClient(
 ): BackupClient {
     const refuse = (): Promise<never> =>
         Promise.reject(new FirebaseBackupError('offline'));
+    const readBytes = client.readBytes?.bind(client);
     return {
         read: <T = unknown>(
             session: FirebaseSession,
             path: readonly string[]
         ) => (stopped() ? refuse() : client.read<T>(session, path)),
+        readBytes: readBytes
+            ? (...args: Parameters<typeof readBytes>) =>
+                  stopped() ? refuse() : readBytes(...args)
+            : undefined,
         update: (...args: Parameters<BackupClient['update']>) =>
             stopped() ? refuse() : client.update(...args),
     };

@@ -12,7 +12,9 @@ import {
 import { groupLiveTwins } from '../../live-twin-channels.util';
 import { ContentType } from '../../xtream-state';
 import {
+    CATALOG_INITIAL_WINDOW,
     ParentSelectionStoreLike,
+    SelectionState,
     XtreamCategorySortMode,
     XtreamLiveSortMode,
     XtreamMergeDuplicates,
@@ -169,6 +171,31 @@ export const sortByMode = (
     return rows.map((row) => row.item);
 };
 
+/** The rows of one platform (idea 65), in its own order. */
+export const inPlatformOrder = (
+    items: readonly XtreamSelectionItem[],
+    ranks: ReadonlyMap<number, number>
+): XtreamSelectionItem[] => {
+    const rankOf = (item: XtreamSelectionItem) =>
+        ranks.get(Number(item.xtream_id));
+    return items
+        .filter((item) => rankOf(item) !== undefined)
+        .sort((a, b) => (rankOf(a) ?? 0) - (rankOf(b) ?? 0));
+};
+
+/**
+ * Idea 65: the titles of one platform, or every title. Another platform
+ * starts from its first rows; more titles of the same one keep the window.
+ */
+export const toPlatform =
+    (filter: SelectionState['platformFilter']) =>
+    (state: SelectionState): Partial<SelectionState> => ({
+        platformFilter: filter,
+        ...(state.platformFilter?.key === filter?.key
+            ? {}
+            : { visibleCount: CATALOG_INITIAL_WINDOW }),
+    });
+
 /**
  * Direct's one sort (C64 A): the provider's order as the base keeps it (the
  * old « Numéro de chaîne »), untouched; or by name, with the channel list's
@@ -212,6 +239,21 @@ export const categoriesOfType = (
         : type === 'vod'
           ? store.vodCategories?.()
           : store.serialCategories?.()) || [];
+
+/** The parent store's category of this id, whatever its content type. */
+export const categoryById = (
+    store: ParentSelectionStoreLike,
+    categoryId: number
+): XtreamSelectionCategory | undefined =>
+    [
+        ...categoriesOfType(store, 'vod'),
+        ...categoriesOfType(store, 'live'),
+        ...categoriesOfType(store, 'series'),
+    ].find(
+        (category) =>
+            category.id === categoryId ||
+            category.category_id === String(categoryId)
+    );
 
 /**
  * The streams of one type whose category is visible. API-backed data sources

@@ -76,7 +76,6 @@
             [attr.data-layout]="layout()"
             [attr.data-test-id]="testId() ? testId() + '-track' : null"
             [attr.data-workspace-scroll-key]="testId()"
-            (scroll)="onScroll()"
             (focusin)="onTrackFocusIn($event)"
             (pointerdown)="onTrackPointerDown($event)"
             role="list"

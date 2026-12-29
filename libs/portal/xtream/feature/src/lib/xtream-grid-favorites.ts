@@ -7,9 +7,15 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { PortalCatalogGridFavorites } from '@iptvnator/portal/shared/util';
+import {
+    ClickedStars,
+    type PortalCatalogGridFavorites,
+} from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
+    sameXtreamFavorites,
+    type XtreamFavoriteIds,
+    XtreamSeenFavorites,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { firstValueFrom } from 'rxjs';
@@ -26,12 +32,6 @@ export function xtreamGridFavoriteType(
     return null;
 }
 
-interface FavoriteIdsRead {
-    readonly playlistId: string;
-    readonly type: XtreamGridFavoriteType;
-    readonly ids: ReadonlySet<string>;
-}
-
 /**
  * The old Aurora's star on each card (C68 A, Hugo, 18 Nov 2026 at 14:00:
  * « pour chaque vignette la mettre en favori […] en bas à gauche de chaque
@@ -44,7 +44,8 @@ interface FavoriteIdsRead {
  * (`iptvnator-favorites-changed`, as the dashboard's own toggle does).
  *
  * Read once the section's content is loaded, a turn after the first page
- * (R1, R6): until then no star is drawn — a favourite's lights up then.
+ * (R1, R6). Until then the stars are those of the last visit
+ * (`XtreamSeenFavorites`), and none is drawn on the first one.
  */
 export function injectXtreamGridFavorites(
     type: () => XtreamGridFavoriteType | null
@@ -53,8 +54,16 @@ export function injectXtreamGridFavorites(
     const store = inject(XtreamStore);
     const marks = inject(XtreamFavoriteMarksService);
     const destroyRef = inject(DestroyRef);
-    const read = signal<FavoriteIdsRead | null>(null);
+    const seen = inject(XtreamSeenFavorites);
+    const read = signal<XtreamFavoriteIds | null>(
+        untracked(() => seen.of(store.currentPlaylist()?.id, type())),
+        // The same ones wake no card.
+        { equal: sameXtreamFavorites }
+    );
     const revision = signal(0);
+    const clicked = new ClickedStars();
+    const starPrefix = (playlistId: string, kind: XtreamGridFavoriteType) =>
+        `${playlistId}:${kind}:`;
 
     // Its own toggle is already marked: hearing it would read every
     // favourite again for nothing (the event is dispatched synchronously).
@@ -87,7 +96,7 @@ export function injectXtreamGridFavorites(
         const ids = new Set(current.ids);
         if (isFavorite) ids.add(id);
         else ids.delete(id);
-        read.set({ playlistId, type: kind, ids });
+        read.set({ ...current, ids });
         return true;
     };
 
@@ -106,24 +115,26 @@ export function injectXtreamGridFavorites(
         const playlistId = accountId();
         const kind = type();
         revision();
-        if (!playlistId || !kind || !store.selectedTypeContentReady()) {
-            return;
+        if (!playlistId || !kind) return;
+        const shown = untracked(read);
+        if (shown?.playlistId !== playlistId || shown.type !== kind) {
+            // Films to Series: the store says which once the page is there.
+            const kept = seen.of(playlistId, kind);
+            if (kept) read.set(kept);
         }
+        if (!store.selectedTypeContentReady()) return;
         let current = true;
-        const later = setTimeout(() =>
+        const later = setTimeout(() => {
+            const stamp = seen.stamp();
             firstValueFrom(service.getFavorites(playlistId, false)).then(
                 (items) => {
                     if (!current) return;
-                    const ids = new Set<string>();
-                    for (const item of items)
-                        if (item.type === kind && item.xtream_id != null)
-                            ids.add(String(item.xtream_id));
-                    read.set({ playlistId, type: kind, ids });
+                    read.set(seen.keepRead(playlistId, items, stamp)[kind]);
                 },
                 // Unread, the grid keeps what it had (or no star at all).
                 () => undefined
-            )
-        );
+            );
+        });
         onCleanup(() => {
             current = false;
             clearTimeout(later);
@@ -135,7 +146,10 @@ export function injectXtreamGridFavorites(
         return current &&
             current.playlistId === accountId() &&
             current.type === type()
-            ? current.ids
+            ? clicked.over(
+                  current.ids,
+                  starPrefix(current.playlistId, current.type)
+              )
             : null;
     });
 
@@ -153,26 +167,45 @@ export function injectXtreamGridFavorites(
             ) {
                 return;
             }
-            void store.toggleFavorite(xtreamId, playlistId, kind).then(
-                (isFavorite) => {
-                    if (!mark(playlistId, kind, String(xtreamId), isFavorite))
-                        return;
-                    marks.notify({
-                        playlistId,
-                        key: `${kind}:${xtreamId}`,
-                        isFavorite,
-                    });
-                    telling = true;
-                    try {
-                        window.dispatchEvent(
-                            new Event('iptvnator-favorites-changed')
-                        );
-                    } finally {
-                        telling = false;
-                    }
-                },
-                () => undefined
-            );
+            const id = String(xtreamId);
+            // No star is drawn before the favourites are read: none to turn.
+            const shown = ids();
+            const starred = shown ? !shown.has(id) : undefined;
+            const over =
+                starred === undefined
+                    ? () => undefined
+                    : clicked.click(starPrefix(playlistId, kind) + id, starred);
+            void store
+                .toggleFavorite(
+                    xtreamId,
+                    playlistId,
+                    kind,
+                    undefined,
+                    undefined,
+                    starred
+                )
+                .then(
+                    (isFavorite) => {
+                        if (!mark(playlistId, kind, id, isFavorite)) return;
+                        marks.notify({
+                            playlistId,
+                            key: `${kind}:${xtreamId}`,
+                            isFavorite,
+                        });
+                        telling = true;
+                        try {
+                            window.dispatchEvent(
+                                new Event('iptvnator-favorites-changed')
+                            );
+                        } finally {
+                            telling = false;
+                        }
+                        const now = untracked(read);
+                        if (now) seen.keep(now);
+                    },
+                    () => undefined
+                )
+                .finally(over);
         },
     };
 }

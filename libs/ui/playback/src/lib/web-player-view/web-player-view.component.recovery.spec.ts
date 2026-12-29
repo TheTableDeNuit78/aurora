@@ -1,4 +1,5 @@
 import { ClipboardModule } from '@angular/cdk/clipboard';
+import { afterEveryRender, Injector } from '@angular/core';
 import {
     ComponentFixture,
     DeferBlockBehavior,
@@ -25,6 +26,7 @@ import {
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
+import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
@@ -269,7 +271,9 @@ describe('WebPlayerViewComponent recovery integration', () => {
             currentTime: number;
             duration: number;
         }> = [];
-        component.timeUpdate.subscribe((event) => timeUpdates.push(event));
+        fixture.componentRef.setInput('hearTime', (event: PlayerTimeUpdate) =>
+            timeUpdates.push(event)
+        );
         setPlayback({
             streamUrl: 'https://example.com/program-a.m3u8',
             isLive: false,
@@ -313,7 +317,9 @@ describe('WebPlayerViewComponent recovery integration', () => {
             currentTime: number;
             duration: number;
         }> = [];
-        component.timeUpdate.subscribe((event) => timeUpdates.push(event));
+        fixture.componentRef.setInput('hearTime', (event: PlayerTimeUpdate) =>
+            timeUpdates.push(event)
+        );
         setPlayback({
             streamUrl: 'https://example.com/current-movie.m3u8',
             isLive: false,
@@ -330,6 +336,50 @@ describe('WebPlayerViewComponent recovery integration', () => {
         fixture.detectChanges();
         expect(html5().startTime()).toBe(37);
     });
+
+    // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: listened to in the templates, each
+    // report, four a second, checked the player, its page and all above it.
+    it.each([
+        ['a film', false, 9],
+        ['a channel', true, 0],
+    ] as const)(
+        'checks nothing while %s plays on, and still knows where to start it again',
+        async (_what, isLive, second) => {
+            const heard: number[] = [];
+            fixture.componentRef.setInput(
+                'hearTime',
+                (event: PlayerTimeUpdate) => heard.push(event.currentTime)
+            );
+            setPlayback({ isLive });
+            await render();
+            const settle = () =>
+                new Promise((resolve) => setTimeout(resolve, 30));
+            const plays = async (currentTime: number) => {
+                html5().timeUpdate.emit({
+                    currentTime,
+                    duration: 120,
+                    playing: true,
+                });
+                await settle();
+            };
+            // Its first second says that it started.
+            await plays(1);
+            let checks = 0;
+            afterEveryRender(() => checks++, {
+                injector: TestBed.inject(Injector),
+            });
+            // The counter asks for a first check itself.
+            await settle();
+            checks = 0;
+
+            await plays(8);
+            await plays(9);
+
+            expect(checks).toBe(0);
+            expect(heard).toEqual([1, 8, 9]);
+            expect(html5().startTime()).toBe(second);
+        }
+    );
 
     it('preserves the latest VOD position across a same-source retry', async () => {
         setPlayback({
@@ -532,6 +582,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
             'isLive',
             'sourceRevision',
             'token',
+            'hearTime',
         ]);
         const inspected = `${String(applicationToken)} ${String(sourceRevisionToken)} ${JSON.stringify({ applicationToken, sourceRevisionToken, ownership })}`;
         for (const sentinel of sentinels) {

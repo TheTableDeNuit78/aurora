@@ -1,6 +1,9 @@
 import { Component, input, output } from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
-import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import type {
+    HearPlayerTime,
+    PlayerTimeUpdate,
+} from '../playback-history/player-time-update';
 
 /**
  * Player stand-ins for WebPlayerViewComponent specs. They mirror the real
@@ -28,15 +31,36 @@ export class StubHtmlVideoPlayerComponent {
     readonly showCaptions = input(false);
     readonly isLive = input(true);
     readonly interactionEnabled = input(true);
-    readonly startTime = input(0);
+    /** 3R-FILM-COUPE-SORT-PLEIN-ECRAN-F5: a cut film's wait, or its opening. */
+    readonly reconnecting = input(false);
+    /** IDEE-160: a paused download waits for this film's place. */
+    readonly placeAwaited = input(false);
+    /** 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: before the engine's tries. */
+    readonly askPlace = input<(() => Promise<unknown>) | null>(null);
+    /** Handed as a function; `startTime()` is what it answers now. */
+    readonly startsAt = input<() => number>(() => 0, { alias: 'startTime' });
+    readonly startTime = (): number => this.startsAt()();
     readonly seriesNavigation = input<unknown>(null);
-    readonly timeUpdate = output<PlayerTimeUpdate>();
+    readonly hearTime = input<HearPlayerTime | null>(null);
+    /** The film's second moves on, as the player tells it. */
+    readonly timeUpdate = {
+        emit: (event: PlayerTimeUpdate): void => this.hearTime()?.(event),
+    };
     readonly playbackIssue = output<PlaybackDiagnostic | null>();
     readonly playbackStarted = output<void>();
     readonly playbackReconnecting = output<void>();
+    /** APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel. */
+    readonly connectionLetGo = output<void>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
+    /** A player without a cut relay: nothing to restart in it. */
+    restartCut = (): boolean => false;
+
+    /** 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: the test says what it does. */
+    letGoOfCutFilm(): void {
+        return undefined;
+    }
 }
 
 @Component({

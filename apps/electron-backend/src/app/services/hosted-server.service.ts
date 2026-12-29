@@ -27,6 +27,7 @@ import {
     sharedXtreamAccounts,
 } from './hosted-mirror-accounts';
 import { onPcAccountsChanged } from './hosted-mirror-signal';
+import { hostedPcFilms } from './local-film/hosted-pc-films';
 import { pcActivityDb } from './hosted-server-activity-db';
 import { mirrorActivity } from './hosted-server-activity-mirror';
 import {
@@ -237,7 +238,8 @@ async function start(lanAddress: string): Promise<void> {
         });
         child = process;
         // C329 a: the phone's sound relay; closed when the server exits.
-        hostedAudioRelay.attach(process);
+        // Idea 137: with what is downloaded here, asked the same way.
+        hostedAudioRelay.attach(process, hostedPcFilms);
         const instanceId = await new Promise<string>((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error()), 20000);
             // A device's write (`changed`) may come before `ready`: only

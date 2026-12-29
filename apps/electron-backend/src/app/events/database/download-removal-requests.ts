@@ -12,6 +12,11 @@ import {
     type DownloadLstat,
     isAvailableDownloadFile,
 } from './download-file-availability';
+import {
+    askDisk,
+    askDiskOfDownload,
+    filesOfDownload,
+} from './download-disk-asleep';
 import { removePartialDownloadFile } from './download-file-path';
 import {
     broadcastDownloadUpdate,
@@ -57,6 +62,7 @@ export async function removeDownloadRequest(downloadId: number) {
             };
         console.log('[Downloads] Remove download:', downloadId);
         const db = await getDatabase();
+        await askDiskOfDownload(db, downloadId);
         const rows = await db
             .select({
                 filePath: schema.downloads.filePath,
@@ -153,6 +159,11 @@ export async function clearCompletedDownloadsRequest(playlistId?: string) {
         const terminalFilter = playlistId
             ? and(eq(schema.downloads.playlistId, playlistId), terminalStatus)
             : terminalStatus;
+        const files = await db
+            .select({ filePath: schema.downloads.filePath })
+            .from(schema.downloads)
+            .where(terminalFilter);
+        await askDisk(files.flatMap((row) => filesOfDownload(row.filePath)));
         const rows = await db
             .select({
                 id: schema.downloads.id,

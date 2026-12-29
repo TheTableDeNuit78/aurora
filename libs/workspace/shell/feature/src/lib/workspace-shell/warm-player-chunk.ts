@@ -34,6 +34,28 @@ export function warmPlayerChunk(
         .subscribe(warm);
 }
 
+type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
+
+/**
+ * Then the code of the bar's other pages, which the first click on each read
+ * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
+ * then, takes them one by one.
+ */
+export function warmBarPages(
+    router: Pick<Router, 'config' | 'events' | 'navigated'>,
+    feature: () => Promise<
+        Pick<XtreamFeature, 'barPageLoaders' | 'loadBarPages'>
+    > = () => import('@iptvnator/portal/xtream/feature'),
+    schedule?: (run: () => void) => void
+): void {
+    const load = async () => {
+        const { barPageLoaders, loadBarPages } = await feature();
+        await loadBarPages(barPageLoaders(router.config));
+    };
+    // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
+    warmPlayerChunk(router, load, schedule);
+}
+
 function afterSettling(run: () => void): void {
     const idle = (globalThis as { requestIdleCallback?: IdleScheduler })
         .requestIdleCallback;

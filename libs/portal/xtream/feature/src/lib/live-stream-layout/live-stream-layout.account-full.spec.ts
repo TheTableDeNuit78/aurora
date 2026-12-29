@@ -43,6 +43,25 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(1);
     });
 
+    it('asks ahead of that click: as Direct opens, then as a tile is reached (5-DIRECT-1RE-CHAINE-PLACE-AVANT-F4)', () => {
+        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+        fixture.detectChanges();
+        const playlist = xtreamStore.currentPlaylist();
+        expect(accountFull.askChannelAhead.mock.calls).toEqual([[playlist]]);
+
+        // The real grid writes this key on each of its tiles.
+        const page: HTMLElement = fixture.nativeElement;
+        const tile = document.createElement('div');
+        tile.dataset['catalogFocusKey'] = String(sampleChannel.xtream_id);
+        page.append(tile);
+        tile.dispatchEvent(new Event('pointerover', { bubbles: true }));
+        expect(accountFull.askChannelAhead.mock.calls).toEqual([
+            [playlist],
+            [playlist],
+        ]);
+        expect(accountFull.confirmStart).not.toHaveBeenCalled();
+    });
+
     it('never asks when the click only selects the channel', () => {
         accountFull.holds.mockReturnValue(false);
         const { component } = open();

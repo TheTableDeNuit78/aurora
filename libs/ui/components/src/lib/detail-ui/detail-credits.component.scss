@@ -45,6 +45,7 @@
 // « Réalisation : » and « Avec : » in the dimmest grey.
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     :host {
+        position: relative;
         gap: 4px;
         color: #a3a3b3;
         font-size: 13px;
@@ -68,5 +69,15 @@
         color: #b3a1ff;
         font-weight: 700;
         text-decoration: none;
+    }
+
+    // 48 px under the finger, the width of the names (the mobile app, 3.31):
+    // hung on the block, for its line cuts what sticks out of it. 14 px down,
+    // short of the buttons.
+    .credits__more::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 -14px;
+        height: 48px;
     }
 }

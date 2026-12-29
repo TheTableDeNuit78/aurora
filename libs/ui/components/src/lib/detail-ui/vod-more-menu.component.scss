@@ -119,7 +119,7 @@
     background: var(--app-content-bg, #15151c);
     color: var(--app-heading-color, #eeeef2);
     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
-    animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+    animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 
     &--sources {
         width: 660px;
@@ -144,7 +144,8 @@
 
     // A row (`.ctxItem`, styles.css:7177-7204): 9 px between the icon and
     // the words, 8px 10px, radius 9, 13 px words on 19.5 px — 35.5 px, as
-    // the card menu's rows; under the mouse or the keyboard, the hover grey.
+    // the card menu's rows, and 48 px under a finger, as theirs (3.31); under
+    // the mouse or the keyboard, the hover grey.
     &__item {
         display: flex;
         align-items: center;
@@ -161,6 +162,10 @@
         line-height: 1.5;
         text-align: left;
         cursor: pointer;
+
+        @media (hover: none) and (pointer: coarse) {
+            min-height: 48px;
+        }
 
         &:hover:not(:disabled),
         &:focus-visible {

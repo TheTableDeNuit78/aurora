@@ -23,6 +23,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     ChannelListSkeletonComponent,
+    keepPictures,
     ListSearchFieldComponent,
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
@@ -34,15 +35,16 @@ import {
     CollectionContentType,
     CollectionScope,
     getOpenLiveCollectionItemState,
+    injectListSearchTerm,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
-    queryParamSignal,
     routeParamSignal,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import {
     CollectionLoadRequest,
     CollectionMode,
+    createCollectionSources,
     UnifiedCollectionDataService,
 } from '@iptvnator/portal/shared/data-access';
 import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
@@ -63,7 +65,6 @@ import { createFavoritesSortState } from './unified-collection-favorites-sort';
 import { frenchOnlyCollectionItems } from './unified-collection-french-only';
 import {
     CollectionViewStateHistory,
-    pushOpenCollectionDetailState,
     setupCollectionViewStateSync,
 } from './unified-collection-history';
 import { createCollectionModeLabels } from './unified-collection-labels';
@@ -133,9 +134,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly data = inject(UnifiedCollectionDataService);
     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
     readonly detailTemplate = contentChild(UnifiedCollectionDetailDirective);
-    readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
-        (value ?? '').trim()
-    );
+    readonly workspaceSearchTerm = injectListSearchTerm(this.route);
     /**
      * Favourites' own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2,
      * oui »): while the bar's magnifier looks through the whole account,
@@ -167,7 +166,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly allItems = this.data.allItems;
     /** The rows the tabs show: "Show French content only" (C56 B, C142 a). */
     readonly visibleItems = frenchOnlyCollectionItems(this.allItems);
-    readonly favoriteUidSet = this.data.favoriteUidSet;
+    readonly shownHearts = this.data.shownHearts;
     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
     readonly pendingAutoOpenLiveItem = signal(
         getOpenLiveCollectionItemState(window.history.state)
@@ -253,6 +252,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly isSidebarCollapsed = this.liveSidebar.isCollapsedFor('collection');
     readonly showSidebarToggle = this.favorites.liveTabShown;
 
+    private readonly sources = createCollectionSources(this.mode);
     private readonly loadEffect = setupCollectionLoad({
         mode: this.mode,
         portalType: this.portalType,
@@ -299,6 +299,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly isDetailPending = this.detailState.isPending;
 
     constructor() {
+        // Back on Favourites or the history, its pictures draw in the first
+        // frame.
+        keepPictures(() => this.mode());
         // The phone's « Tout vider » in the bar.
         setupHistoryClearPhoneAction(this.favorites, this.visibleItems);
         const isOnScreen = () => this.isOnScreen();
@@ -365,8 +368,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         this.viewStateSync.commitCurrent();
 
         if (this.detailState.canOpen(item)) {
-            pushOpenCollectionDetailState(item);
-            this.detailState.open(item);
+            this.detailState.openOverList(item);
             return;
         }
 
@@ -429,11 +431,14 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private async loadData(
         params: CollectionLoadRequest & { mode: CollectionMode }
     ): Promise<void> {
-        const items = await this.data.load(params);
-        if (!items) {
-            return;
-        }
+        const request = { ...params, sources: this.sources() };
+        // The last visit's rows first, read again behind.
+        this.settleRows(this.data.showLastVisit(request));
+        this.settleRows(await this.data.load(request));
+    }
 
+    private settleRows(items: UnifiedCollectionItem[] | null): void {
+        if (!items) return;
         this.autoSelectContentType();
         if (
             this.pendingAutoOpenLiveItem() &&

@@ -51,9 +51,9 @@ export function readAudioTracks(value: unknown): AudioRelayAudioTrack[] | null {
 const MAX_SUBTITLE_TRACKS = 16;
 
 /**
- * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the film's text subtitle tracks as the server
- * gives them; null for anything else — one wrong entry and none is trusted.
- * Their index counts the picture ones too (`-map 0:s:N`): any place.
+ * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the film's subtitle tracks as the server gives
+ * them; null for anything else — one wrong entry and none is trusted. Their
+ * index counts those it cannot show too (`-map 0:s:N`): any place.
  */
 export function readSubtitleTracks(
     value: unknown
@@ -63,7 +63,10 @@ export function readSubtitleTracks(
     const tracks: AudioRelaySubtitleTrack[] = [];
     for (const entry of value as unknown[]) {
         if (!entry || typeof entry !== 'object') return null;
-        const { index, language, title } = entry as Record<string, unknown>;
+        const { index, language, title, picture } = entry as Record<
+            string,
+            unknown
+        >;
         if (
             typeof index !== 'number' ||
             !Number.isInteger(index) ||
@@ -72,7 +75,13 @@ export function readSubtitleTracks(
             typeof title !== 'string'
         )
             return null;
-        tracks.push({ index, language, title });
+        tracks.push({
+            index,
+            language,
+            title,
+            // Idea 17: a Blu-ray's or a DVD's, which are pictures.
+            ...(picture === 'bluray' || picture === 'dvd' ? { picture } : {}),
+        });
     }
     return tracks;
 }
@@ -101,6 +110,26 @@ export function readFilmTracks(value: unknown): AudioRelayFilmTracks | null {
     return { audioTracks, ...readSubtitles(answer) };
 }
 
+/**
+ * 5-TEL-FILM-SON-RETENU: the codecs of the film's sounds, in the file's
+ * order; null for anything else — one wrong entry and none is trusted.
+ */
+function readAudioCodecs(value: unknown): string[] | null {
+    if (
+        !Array.isArray(value) ||
+        value.length === 0 ||
+        value.length > MAX_AUDIO_TRACKS
+    )
+        return null;
+    const codecs = value as unknown[];
+    return codecs.every(
+        (codec): codec is string =>
+            typeof codec === 'string' && /^\w{1,32}$/.test(codec)
+    )
+        ? codecs
+        : null;
+}
+
 /** The server's answer, its stream path turned into this device's address. */
 export function readOpenResult(
     value: unknown,
@@ -116,6 +145,7 @@ export function readOpenResult(
         url === `${HOSTED_AUDIO_RELAY_STREAM_PATH}/${token}`
     ) {
         const audioTracks = readAudioTracks(result['audioTracks']);
+        const audioCodecs = readAudioCodecs(result['audioCodecs']);
         return {
             ok: true,
             token,
@@ -129,6 +159,7 @@ export function readOpenResult(
             ...(audioTracks && audioTracks.length > 1 ? { audioTracks } : {}),
             // 3R-TEL-SOUS-TITRES-EMBLEE-F5: its subtitles, when it read them.
             ...readSubtitles(result),
+            ...(audioCodecs ? { audioCodecs } : {}),
         };
     }
     if (

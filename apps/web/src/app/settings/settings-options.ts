@@ -1,6 +1,7 @@
 import {
     CoverSize,
     EpgViewMode,
+    phoneApp,
     StartupBehavior,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -97,6 +98,7 @@ export function buildSettingsSectionNavItems({
     const capabilities = {
         'epg-display': supportsEpg,
         'pc-layout': supportsPcLayout,
+        'phone-app': phoneApp() !== null,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
         id: section.id,

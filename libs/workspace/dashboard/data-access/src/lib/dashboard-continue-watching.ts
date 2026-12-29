@@ -54,6 +54,8 @@ export interface DashboardContinueWatchingDeps {
      * episode lookups and refreshes lists past their age.
      */
     readonly positionReloads: Signal<number>;
+    /** Idea 76: the provider added an episode he has not started. */
+    readonly hasNewEpisode: (item: PortalActivityItem) => boolean;
 }
 
 export interface DashboardContinueWatching {
@@ -177,9 +179,12 @@ export function createDashboardContinueWatching(
                             password: playlist.password,
                             userAgent: playlist.userAgent?.trim() || undefined,
                         },
-                        // The list predates the episode played last.
-                        ...(continuation?.kind === 'unknown' &&
-                        continuation.stale
+                        // The list predates the episode played last, or
+                        // the one the provider has added since (idea 76).
+                        ...((continuation?.kind === 'unknown' &&
+                            continuation.stale) ||
+                        (continuation?.kind === 'finished' &&
+                            deps.hasNewEpisode(item))
                             ? { refresh: true }
                             : {}),
                     });

@@ -10,6 +10,7 @@ import {
     secondsPlayed,
     VOD_MAX_NETWORK_ATTEMPTS,
 } from './hls-fatal-recovery';
+import type { AskPlaceBeforeRestart } from './place-before-restart';
 
 /** An element's `played`: its ranges, in seconds. */
 function played(...ranges: Array<readonly [number, number]>): TimeRanges {
@@ -177,6 +178,11 @@ describe('decideHlsFatalRecovery', () => {
     });
 });
 
+/** The answer read, and what it leads to done. */
+async function settle(): Promise<void> {
+    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+}
+
 class FakeHls {
     readonly handlers = new Map<string, Array<() => void>>();
     readonly on = jest.fn((event: string, handler: () => void) => {
@@ -213,7 +219,7 @@ describe('HlsFatalRecovery', () => {
         response: { url: 'http://provider.test/seg-1.ts', code: 404, text: '' },
     };
 
-    function setup(isLive = true) {
+    function setup(isLive = true, askPlace?: AskPlaceBeforeRestart) {
         const hls = new FakeHls();
         const timers: Array<{ callback: () => void; delayMs: number }> = [];
         const play = jest.fn();
@@ -226,6 +232,7 @@ describe('HlsFatalRecovery', () => {
                 isLive: () => isLive,
                 play,
                 onReconnecting,
+                askPlace,
                 now: () => now,
                 setTimer: (callback, delayMs) => {
                     const timer = { callback, delayMs };
@@ -277,6 +284,119 @@ describe('HlsFatalRecovery', () => {
 
         expect(hls.startLoad).toHaveBeenCalledWith(1234.5);
         expect(hls.loadSource).not.toHaveBeenCalled();
+    });
+
+    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: a second stream cuts the
+    // first (measured on 22 Dec 2026 at 21:52).
+    describe('the place asked before the stream loads again', () => {
+        function cutStream(ask: jest.Mock, isLive = true) {
+            const test = setup(isLive, ask);
+            const fail = jest.fn();
+            test.hls.emit(Hls.Events.FRAG_BUFFERED);
+            expect(test.recovery.handle(fragLost, fail)).toBe(true);
+            const loads = () =>
+                test.hls.loadSource.mock.calls.length +
+                test.hls.startLoad.mock.calls.length;
+            return { ...test, fail, loads };
+        }
+
+        it.each([
+            ['a channel', 'free', true],
+            ['a channel', 'unknown', true],
+            ['a film', 'free', false],
+        ])(
+            'loads %s once the account answered « %s »',
+            async (_what, place, isLive) => {
+                const ask = jest.fn().mockResolvedValue(place);
+                const test = cutStream(ask, isLive);
+                test.runTimers();
+                expect(ask).toHaveBeenCalledTimes(1);
+                expect(test.loads()).toBe(0);
+                await settle();
+                expect(test.loads()).toBe(1);
+                expect(test.fail).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each([
+            ['a channel', true],
+            ['a film', false],
+        ])(
+            'loads nothing of %s over somebody else, and fails once',
+            async (_what, isLive) => {
+                const ask = jest.fn().mockResolvedValue('full');
+                const test = cutStream(ask, isLive);
+                test.runTimers();
+                await settle();
+                expect(test.fail).toHaveBeenCalledTimes(1);
+
+                expect(test.recovery.handle(fragLost, test.fail)).toBe(true);
+                test.runTimers();
+                await settle();
+                expect(ask).toHaveBeenCalledTimes(1);
+                expect(test.loads()).toBe(0);
+                expect(test.fail).toHaveBeenCalledTimes(1);
+            }
+        );
+
+        it.each([
+            ['a channel', true, LIVE_MAX_NETWORK_ATTEMPTS],
+            ['a film', false, VOD_MAX_NETWORK_ATTEMPTS],
+        ])(
+            'waits longer and longer for %s while the account does not answer, then fails',
+            async (_what, isLive, tries) => {
+                const ask = jest.fn().mockResolvedValue('unreachable');
+                const test = cutStream(ask, isLive);
+                const delays: number[] = [];
+                while (test.timers.length > 0 && delays.length < 99) {
+                    delays.push(test.timers[0].delayMs);
+                    test.runTimers();
+                    await settle();
+                }
+                expect(delays).toEqual(
+                    Array.from({ length: tries }, (_, i) =>
+                        hlsReloadDelayMs(i + 1, false)
+                    )
+                );
+                expect(test.loads()).toBe(0);
+                expect(test.fail).toHaveBeenCalledTimes(1);
+            }
+        );
+
+        it('takes what hls.js says during the question in charge', async () => {
+            const test = cutStream(jest.fn().mockResolvedValue('free'));
+            test.runTimers();
+            expect(test.recovery.handle(fragLost, test.fail)).toBe(true);
+            expect(test.timers).toHaveLength(0);
+            await settle();
+            expect(test.loads()).toBe(1);
+        });
+
+        it.each(['free', 'full', 'unreachable'])(
+            'does nothing of « %s » once another stream plays',
+            async (place) => {
+                const test = cutStream(jest.fn().mockResolvedValue(place));
+                test.runTimers();
+                test.recovery.dispose();
+                await settle();
+                expect(test.loads()).toBe(0);
+                expect(test.fail).not.toHaveBeenCalled();
+                expect(test.timers).toHaveLength(0);
+            }
+        );
+
+        it('asks nothing to recover the media, which opens nothing', () => {
+            const ask = jest.fn().mockResolvedValue('full');
+            const { hls, recovery } = setup(true, ask);
+            hls.emit(Hls.Events.FRAG_BUFFERED);
+            recovery.handle({
+                type: ErrorTypes.MEDIA_ERROR,
+                details: ErrorDetails.BUFFER_APPEND_ERROR,
+                fatal: true,
+            });
+            expect(hls.recoverMediaError).toHaveBeenCalledTimes(1);
+            expect(ask).not.toHaveBeenCalled();
+        });
     });
 
     it('lets the panel show a failure before anything played', () => {

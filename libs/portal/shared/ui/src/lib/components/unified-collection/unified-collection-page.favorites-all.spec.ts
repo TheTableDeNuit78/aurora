@@ -7,6 +7,7 @@ import {
     OpenLiveCollectionItemState,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
+import { PicturesKept } from '@iptvnator/ui/components';
 import { UnifiedCollectionPageComponent } from './unified-collection-page.component';
 import { unifiedCollectionPageBed } from './testing/unified-collection-page.bed';
 import {
@@ -100,6 +101,38 @@ describe('UnifiedCollectionPageComponent — Favourites « Tout »', () => {
                 '.collection-header-actions mat-icon[data-mat-icon-name="delete_sweep"]'
             )
         ).toBeNull();
+
+        // Another order: the tiles have it at once, nothing read again.
+        const sort = fixture.componentInstance.favoritesSort;
+        const order = sort.mode();
+        sort.setMode('name-desc');
+        fixture.detectChanges();
+        expect(families()?.sortMode()).toBe('name-desc');
+        expect(fixture.componentInstance.isLoading()).toBe(false);
+        sort.setMode(order);
+    });
+
+    // 5-GRILLES-IMAGES-GARDEES-RETOUR-F8: back here, they draw at once.
+    it('keeps the pictures it drew once he leaves, Favourites’ and the history’s apart', async () => {
+        await show([dune]);
+        const draw = (url: string) => {
+            const poster = document.createElement('img');
+            poster.src = url;
+            host().append(poster);
+            poster.dispatchEvent(new Event('load'));
+        };
+        draw('https://posters.example/dune.jpg');
+        fixture.componentRef.setInput('mode', 'recent');
+        draw('https://posters.example/ran.jpg');
+        const kept = TestBed.inject(PicturesKept);
+        fixture.destroy();
+
+        const favorites = kept.of('favorites');
+        expect(favorites.has('https://posters.example/dune.jpg')).toBe(true);
+        expect(favorites.size).toBe(1);
+        expect(kept.of('recent').has('https://posters.example/ran.jpg')).toBe(
+            true
+        );
     });
 
     it('keeps the pills’ place while loading, never IPTVnator’s switch; the history its bar’s', () => {

@@ -276,9 +276,40 @@ test('disabled catalogs preserve playable saved items, resume progress, download
                 exact: true,
             })
             .click();
-        await page
-            .getByRole('button', { name: 'Play offline', exact: true })
-            .click();
+        // Idea 130: read from the disk by the app's own player, from where
+        // it was left.
+        await page.evaluate(
+            ({ downloadXtreamId, playlistId }) =>
+                window.electron.dbSavePlaybackPosition(playlistId, {
+                    contentXtreamId: downloadXtreamId,
+                    contentType: 'vod',
+                    positionSeconds: 9,
+                    durationSeconds: 30,
+                }),
+            saved
+        );
+        await startAndConfirmPlayback(
+            page,
+            () =>
+                page
+                    .getByRole('button', { name: 'Play offline', exact: true })
+                    .click(),
+            0.75
+        );
+        const local = await page
+            .locator('app-portal-inline-player video')
+            .first()
+            .evaluate((video: HTMLVideoElement) => ({
+                at: video.currentTime,
+                from: video.currentSrc,
+            }));
+        expect(local.at).toBeGreaterThanOrEqual(9);
+        expect(local.from).toMatch(
+            /^http:\/\/127\.0\.0\.1:\d+\/film\/[\w-]{24}\/film\./
+        );
+        await closeInlinePlayer(page);
+        await page.locator('[data-testid="movie-overflow"]').click();
+        await page.getByTestId('movie-play-outside').click();
         await expect
             .poll(() =>
                 app.electronApp.evaluate(

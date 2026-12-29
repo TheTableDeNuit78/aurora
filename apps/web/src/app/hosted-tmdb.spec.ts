@@ -154,7 +154,13 @@ describe('provideHostedTmdb (3R-TEL-ACTEUR-TMDB-F5)', () => {
         Reflect.deleteProperty(window, 'electron');
         boot();
         const titleMatch = TestBed.inject(CatalogTitleMatchService);
-        // A page no PC serves: nothing to match.
+        // A page no PC serves: nothing to match, but in the phone app, which
+        // keeps the provider's own lists (3.51).
+        expect(titleMatch.isAvailable).toBe(false);
+        const phone = globalThis as { AuroraPhone?: unknown };
+        phone.AuroraPhone = { tell: jest.fn() };
+        expect(titleMatch.isAvailable).toBe(true);
+        delete phone.AuroraPhone;
         expect(titleMatch.isAvailable).toBe(false);
 
         await servedByPc(true);

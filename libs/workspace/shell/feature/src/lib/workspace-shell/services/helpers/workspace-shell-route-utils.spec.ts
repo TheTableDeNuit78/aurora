@@ -52,6 +52,28 @@ describe('collection search history', () => {
         });
     });
 
+    // 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6
+    it('keeps the entry whole, a title open over the list included, once it has the term', () => {
+        const entry = {
+            openCollectionDetailItem: { item: { uid: 'synthetic' } },
+            collectionDetailOverList: true,
+            collectionViewState: { scope: 'all' },
+        };
+        window.history.replaceState(entry, document.title);
+
+        syncSearchQueryParam(
+            router,
+            '/workspace/global-recent',
+            'Synthetic',
+            true
+        );
+
+        expect(navigate).toHaveBeenCalledWith(
+            '/workspace/global-recent?q=Synthetic',
+            { replaceUrl: true, state: entry }
+        );
+    });
+
     it('does not carry unrelated history keys into a catalog query', () => {
         window.history.replaceState(
             { navigationId: 17, openStalkerItem: { id: 'synthetic' } },

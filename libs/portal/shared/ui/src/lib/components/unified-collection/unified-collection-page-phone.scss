@@ -6,6 +6,8 @@
 // The values are the mock-ups' (`appareils.css`): `--marge` 16px, `--surface`
 // #16161f, `--surface-2` #1f1f2a, `--trait` #2a2a36, `--texte` #f1f1f5,
 // `--texte-2` #a3a3b3, `--texte-3` #6f6f7d, `--violet` #7c5cff.
+@use '../../../../../../../ui/styles/touch-zone';
+
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     // `--marge`: the page's gutter, 16px, for every part that reads it (the
     // days, the families, the grid, the empty state), not the PC's 24px at
@@ -109,7 +111,8 @@
         }
     }
 
-    // `.pastilles`: one line that scrolls sideways, 8px apart, no bar.
+    // `.pastilles`: one line that scrolls sideways, 8px apart, no bar. The
+    // 7px above and below are the pills' room under the finger, given back.
     .hist-chips,
     .fav-pills {
         flex-wrap: nowrap;
@@ -123,9 +126,14 @@
     }
 
     // The history's chips share the field's row (`.hist-toolbar`, a row that
-    // wraps): the row's whole width, under the field.
+    // wraps): the row's whole width, under the field; above what follows,
+    // which would cover the 7px it gives back.
     .hist-chips {
+        position: relative;
+        z-index: 1;
         flex: 1 1 100%;
+        margin-block: -7px;
+        padding-block: 7px;
     }
 
     // Favourites' pills leave their box (`favoris.html:75-80`): under the
@@ -140,17 +148,21 @@
         box-sizing: border-box;
         width: auto;
         max-width: none;
-        margin: 12px 0 0;
-        padding: 0 16px 2px;
+        position: relative;
+        z-index: 1;
+        margin: 5px 0 -5px;
+        padding: 7px 16px;
         border: 0;
         border-radius: 0;
         background: none;
     }
 
-    // `.pastille`: 34px, 0 14px, 14px, framed; the chosen one in the violet's
-    // veil and frame (`.pastille.active`).
+    // `.pastille`: 34px (48 under the finger), 0 14px, 14px, framed; the
+    // chosen one in the violet's veil and frame (`.pastille.active`).
     .hist-chip,
     .fav-pill {
+        @include touch-zone.zone;
+        position: relative;
         flex: none;
         display: inline-flex;
         align-items: center;

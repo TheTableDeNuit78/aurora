@@ -7,6 +7,7 @@ import {
     inject,
     input,
     output,
+    untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -31,8 +32,11 @@ import {
     isXtreamCatchupAvailable,
 } from '@iptvnator/portal/shared/util';
 import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
-import { PosterFlight, PosterTwins } from '@iptvnator/ui/components';
+import { LogoLoadedDirective } from '@iptvnator/pipes';
 import {
+    keepPictures,
+    PosterFlight,
+    PosterTwins,
     ProgressCapsuleComponent,
     SheetPrefetchDirective,
     WatchedBadgeComponent,
@@ -53,9 +57,9 @@ import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
 import { createGridTopTitleKeeper } from './grid-top-title-keeper';
+import { createGridFirstScreen } from './grid-first-screen';
 import { watchGridVisibleItems } from './grid-visible-items';
-import { createGridWindow } from './grid-window.controller';
-import { LogoLoadedDirective } from './logo-loaded.directive';
+import { createGridRows } from './grid-near-rows.controller';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
 export interface GridListItem {
@@ -172,6 +176,7 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
     host: {
         '[class.grid-list--posters-only]': 'postersOnly()',
         '[class.grid-list--windowed]': 'gridWindow.enabled',
+        '[class.grid-list--near-rows]': 'gridWindow.near()',
         '[class.grid-list--logos]': "variant() === 'logo'",
         '[class.grid-list--aurora]': 'auroraCards()',
         '[class.grid-list--tiles]': 'tiles()',
@@ -188,8 +193,9 @@ export class GridListComponent {
      * C123 2 (Hugo, 24 Nov 2026: « deux oui »): a new cover size keeps the
      * title at the top where it was (`grid-top-title.ts`).
      */
-    readonly topTitle = createGridTopTitleKeeper(this.host, () =>
-        this.gridWindow.synchronize()
+    readonly topTitle = createGridTopTitleKeeper(
+        this.host,
+        () => this.gridWindow
     );
     /** The card's picture, and what broke (C160 b: its TMDB twin). */
     protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
@@ -227,6 +233,21 @@ export class GridListComponent {
     readonly tilePrograms = input<ReadonlyMap<string, GridTileProgram> | null>(
         null
     );
+    /**
+     * Idea 50: Direct's tiles, what a channel really sent when it was watched
+     * here (« 1080p · 50 i/s »), by its `xtream_id`; null for one never
+     * watched. Null (every other grid) says nothing.
+     */
+    readonly seenQuality = input<
+        ((id: string | number | null | undefined) => string | null) | null
+    >(null);
+    /**
+     * Told of the items a scroll is passing over, as they come. A function,
+     * never an output: a page that listens is checked again at each row.
+     */
+    readonly tilesPassing = input<
+        ((visible: readonly GridListItem[]) => void) | null
+    >(null);
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -234,7 +255,8 @@ export class GridListComponent {
         (visible) => this.visibleItemsChange.emit(visible),
         // A view or a size changes which channels are on screen, the
         // grid's box unchanged: the rows show other ones than the tiles.
-        () => [this.listRows(), this.settingsStore.coverSize?.()]
+        () => [this.listRows(), this.settingsStore.coverSize?.()],
+        (visible) => untracked(() => this.tilesPassing()?.(visible))
     );
     /** The items on screen once the grid is still (C88 A); `[]` when it goes. */
     readonly visibleItemsChange = output<readonly GridListItem[]>();
@@ -257,10 +279,28 @@ export class GridListComponent {
      */
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
-    /** TV shell only: renders the rows around the viewport, see grid-window.ts. */
-    protected readonly gridWindow = createGridWindow(
-        this.items,
-        this.isLoading
+    /**
+     * Direct's own grid, its scroll container: the first list is drawn in two,
+     * what the window holds, then the rest ({@link createGridFirstScreen}).
+     */
+    readonly firstScreenFirst = input(false);
+    private readonly firstScreen = createGridFirstScreen(this.items, {
+        active: () => this.firstScreenFirst() && !this.isLoading(),
+        size: () => this.settingsStore.coverSize?.(),
+        listRows: () => this.listRows(),
+    });
+    /** Some tiles are still to be drawn: no next page is asked for yet. */
+    readonly filling = this.firstScreen.filling;
+    /**
+     * Films and Series, PC and phone: only the rows near the screen stay in
+     * the page, each with its own height (`grid-near-rows.ts`).
+     */
+    readonly nearRows = input(false);
+    /** The rows drawn: those, the TV shell's (`grid-window.ts`), or all. */
+    protected readonly gridWindow = createGridRows(
+        this.firstScreen.rendered,
+        this.isLoading,
+        this.nearRows
     );
 
     readonly variant = input<'poster' | 'logo'>('poster');
@@ -469,7 +509,13 @@ export class GridListComponent {
         Array.from({ length: 18 }, (_, index) => index)
     );
 
+    constructor() {
+        // Back on this screen, its posters draw in the first frame.
+        keepPictures(() => this.type() || 'cards');
+    }
+
     restoreScrollPosition(top: number): void {
+        this.gridWindow.prepare(top);
         this.host.scrollTo({ top });
         this.gridWindow.synchronize();
     }

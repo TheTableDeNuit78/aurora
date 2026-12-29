@@ -69,6 +69,8 @@ export function sourceRequestRoute(request: SourceServerRequest): {
             return { path: '/v1/aurora/home-hidden', method: 'POST' };
         case 'playing-report':
             return { path: '/v1/aurora/playing', method: 'PUT' };
+        case 'cut-report':
+            return { path: '/v1/aurora/cuts', method: 'POST' };
         case 'tv-request':
             return { path: '/v1/aurora/tv/requests', method: 'POST' };
         case 'tv-answer':
@@ -99,6 +101,7 @@ export async function requestSourceServer(
         request.history ??
         request.homeHidden ??
         request.playing ??
+        request.cut ??
         request.tv ??
         request.favorite ??
         request.activity ??

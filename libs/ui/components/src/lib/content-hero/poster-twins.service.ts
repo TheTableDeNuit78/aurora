@@ -1,4 +1,10 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
+import { PHONE_UPRIGHT_MEDIA } from '../season-container/phone-upright';
+import {
+    PC_POSTER_WIDTH,
+    phonePosterWidth,
+    tmdbPictureOver,
+} from './phone-picture';
 
 /** TMDB's own image host: its posters have no twin to try. */
 const TMDB_IMAGE_HOST = 'image.tmdb.org';
@@ -65,6 +71,14 @@ export class PosterTwins {
         string,
         { broken: number; drawn: boolean }
     >();
+    private readonly phone = globalThis.matchMedia?.(PHONE_UPRIGHT_MEDIA);
+    private readonly deaths = signal(0);
+
+    /**
+     * How many sites died this session: a template that draws `addresses`
+     * reads it to follow a site another list found dead.
+     */
+    readonly deadSites = this.deaths.asReadonly();
 
     /** The addresses to try for `url`, in order; none for a blank one. */
     addresses(url: string | null | undefined): readonly string[] {
@@ -74,13 +88,47 @@ export class PosterTwins {
         return this.isDead(url) ? [twin, url] : [url, twin];
     }
 
+    /**
+     * 3.23, 5-AFFICHES-TAILLE-CARTE-PC-F8: `addresses` for a card. Each TMDB
+     * picture comes first at the size the cards draw, then as given — 92 % of
+     * Hugo's films give a 600x900 poster, 79 KB on average, for a card 311
+     * dots wide on his phone and 112 to 220 on his PC: 33 KB at w342 (22 Dec
+     * 2026, `peser-affiches.cjs`). `phoneWidth`, in CSS pixels, for a card
+     * that is not a poster's on a phone; a PC has one width for all. The
+     * sheet asks as the cards do: its poster is narrower, and theirs is
+     * already there.
+     */
+    cardAddresses(
+        url: string | null | undefined,
+        phoneWidth?: number
+    ): readonly string[] {
+        const given = this.addresses(url);
+        const width = this.phone?.matches
+            ? (phoneWidth ?? phonePosterWidth(globalThis.screen.width))
+            : PC_POSTER_WIDTH;
+        const pixels = width * globalThis.devicePixelRatio;
+        const all: string[] = [];
+        for (const address of given) {
+            const sized = tmdbPictureOver(address, pixels);
+            if (sized) all.push(sized);
+            // One the app made (a twin, a poster found by its name): a file
+            // TMDB lacks is missing at every size, so one try.
+            if (!sized || !address.startsWith(TMDB_POSTER_BASE))
+                all.push(address);
+        }
+        return all;
+    }
+
     /** `url` broke in an image: counts for its site when it had a twin. */
     broke(url: string | null | undefined): void {
         if (!url || !tmdbPosterTwin(url)) return;
         const host = hostOf(url);
         if (!host) return;
         const seen = this.hosts.get(host) ?? { broken: 0, drawn: false };
-        this.hosts.set(host, { ...seen, broken: seen.broken + 1 });
+        const broken = seen.broken + 1;
+        this.hosts.set(host, { ...seen, broken });
+        if (!seen.drawn && broken === DEAD_AFTER_BROKEN)
+            this.deaths.update((deaths) => deaths + 1);
     }
 
     /** `url` was drawn: its site is alive. */

@@ -38,6 +38,8 @@ class MockXtreamStore {
     readonly searchTerm = signal('');
     readonly categorySearchTerm = signal('');
     readonly isImporting = signal(false);
+    readonly isFirstImport = signal(false);
+    readonly currentPlaylist = signal(null);
     readonly isCancellingImport = signal(false);
     readonly contentInitBlockReason = signal(null);
     readonly activeImportSessionId = signal<string | null>(null);
@@ -258,6 +260,7 @@ describe('WorkspaceShellFacade', () => {
                     useValue: {
                         canRefresh: jest.fn(() => true),
                         isRefreshing: signal(false),
+                        isWorking: signal(false),
                         refreshPreparation:
                             refreshPreparationSignal.asReadonly(),
                         refresh: jest.fn(),
@@ -403,35 +406,50 @@ describe('WorkspaceShellFacade', () => {
         );
     });
 
-    /**
-     * A refresh brings new content: Aurora's loading screen once it outlasts
-     * AURORA_LOADING_SCREEN_DELAY_MS (proposal N2, Hugo, 17 Nov 2026), never
-     * a flash for a quick one.
-     */
-    function expectLoadingScreenAfterDelay(): void {
-        jest.useFakeTimers();
-        try {
-            TestBed.tick();
-            jest.advanceTimersByTime(AURORA_LOADING_SCREEN_DELAY_MS - 1);
-            TestBed.tick();
-            expect(facade.showXtreamImportOverlay()).toBe(false);
-            jest.advanceTimersByTime(1);
-            TestBed.tick();
-            expect(facade.showXtreamImportOverlay()).toBe(true);
-        } finally {
-            jest.useRealTimers();
+    // Idea 111: a refresh leaves every page free. The bar's ring says it once
+    // it outlasts AURORA_LOADING_SCREEN_DELAY_MS, never a flash for a quick
+    // one; the ring's click opens the loading screen (proposal N2, 17 Nov
+    // 2026) over the page.
+    it.each([
+        ['the account shown', '/workspace/xtreams/pl-1/vod', 'pl-1'],
+        ['an account seen from Home', '/workspace/dashboard', 'pl-1'],
+        [
+            'another account than the one shown',
+            '/workspace/xtreams/pl-1/vod',
+            'other-playlist',
+        ],
+    ])(
+        'says in the bar, never over the page, that a refresh prepares %s',
+        (_account, url, playlistId) => {
+            jest.useFakeTimers();
+            try {
+                facade.currentUrl.set(url);
+                refreshPreparationSignal.set({
+                    playlistId,
+                    operationId: 'xtream-refresh-op',
+                    phase: 'collecting-user-data',
+                });
+                TestBed.tick();
+                jest.advanceTimersByTime(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+                TestBed.tick();
+                expect(facade.workRing()).toBeNull();
+                jest.advanceTimersByTime(1);
+                TestBed.tick();
+                expect(facade.workRing()).toEqual({
+                    percent: 0,
+                    label: 'WORKSPACE.SHELL.XTREAM_REFRESH_COLLECTING_DATA',
+                });
+                expect(facade.showXtreamImportOverlay()).toBe(false);
+
+                facade.openLoadingScreen();
+                TestBed.tick();
+                expect(facade.showXtreamImportOverlay()).toBe(true);
+                expect(facade.workRing()).toBeNull();
+            } finally {
+                jest.useRealTimers();
+            }
         }
-    }
-
-    it('shows the Xtream overlay during refresh preparation for the active playlist', () => {
-        refreshPreparationSignal.set({
-            playlistId: 'pl-1',
-            operationId: 'xtream-refresh-op',
-            phase: 'collecting-user-data',
-        });
-
-        expectLoadingScreenAfterDelay();
-    });
+    );
 
     it('leaves the window open during a slow read of the saved catalog', () => {
         jest.useFakeTimers();
@@ -449,27 +467,6 @@ describe('WorkspaceShellFacade', () => {
         } finally {
             jest.useRealTimers();
         }
-    });
-
-    it('shows the Xtream overlay during refresh preparation on the dashboard', () => {
-        facade.currentUrl.set('/workspace/dashboard');
-        refreshPreparationSignal.set({
-            playlistId: 'dashboard-xtream-playlist',
-            operationId: 'xtream-refresh-op',
-            phase: 'collecting-user-data',
-        });
-
-        expectLoadingScreenAfterDelay();
-    });
-
-    it('does not show the Xtream overlay for another playlist refresh preparation', () => {
-        refreshPreparationSignal.set({
-            playlistId: 'other-playlist',
-            operationId: 'xtream-refresh-op',
-            phase: 'collecting-user-data',
-        });
-
-        expect(facade.showXtreamImportOverlay()).toBe(false);
     });
 
     it('says the refresh preparation before the import', () => {

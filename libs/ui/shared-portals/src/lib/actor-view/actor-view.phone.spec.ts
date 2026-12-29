@@ -167,8 +167,8 @@ describe('ActorViewComponent — on a phone held upright', () => {
     it('lays « Dans ton IPTV » in a row to the screen’s edges and the filmography in a grid', () => {
         const rail = phone('.actor-view__cards--rail');
         expect(rail).toContain('gap: 12px;');
-        expect(rail).toContain('margin: 0 -16px;');
-        expect(rail).toContain('padding: 0 16px 2px;');
+        expect(rail).toContain('margin: 0 -16px -8px;');
+        expect(rail).toContain('padding: 0 16px 10px;');
         expect(phone('.actor-view__cards--grid')).toContain(
             'grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));'
         );

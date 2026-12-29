@@ -24,6 +24,13 @@ describe('XtreamPositionsAhead (H26 4-R9)', () => {
         expect(ahead.peek('p', 43, 1_000)).toBeNull();
         expect(ahead.peek('p', 44, 1_000)).toBeUndefined();
         expect(ahead.peek('q', 42, 1_000)).toBeUndefined();
+        // A series may have a film's number: each keeps its own.
+        ahead.keepSeries('p', 42, [], 1_000);
+        ahead.keepSeries('p', 7, [row(11), row(12)], 1_000);
+        expect(ahead.peek('p', 42, 1_000)).toEqual(row(42));
+        expect(ahead.peekSeries('p', 42, 1_000)).toEqual([]);
+        expect(ahead.peekSeries('p', 7, 1_000)).toEqual([row(11), row(12)]);
+        expect(ahead.peekSeries('p', 43, 1_000)).toBeUndefined();
     });
 
     it('trusts a row as long as a sheet answer read ahead, no longer', () => {

@@ -106,6 +106,7 @@ describe('typed shared Stalker favorites collection', () => {
             playlistId: 'synthetic-source',
             portalType: 'stalker',
         });
+        await collection.heartsRead();
         expect(collection.favoriteUidSet().has(recent.uid)).toBe(true);
         await collection.toggleFavorite(recent);
         expect(collection.favoriteUidSet().has(recent.uid)).toBe(false);

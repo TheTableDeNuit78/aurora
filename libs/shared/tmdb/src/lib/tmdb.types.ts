@@ -23,6 +23,15 @@ export interface TmdbSearchResult {
     poster_path?: string | null;
 }
 
+/** A person found by their name (idea 116), with what they are known for. */
+export interface TmdbPersonSearchResult {
+    id: number;
+    name: string;
+    profile_path?: string | null;
+    popularity?: number;
+    known_for?: TmdbSearchResult[];
+}
+
 /** One dashboard-ready trending title (movie or series) */
 export interface TmdbTrendingEntry {
     tmdbId: number;
@@ -44,6 +53,13 @@ export interface TmdbTrendingEntry {
 
 export interface TmdbSearchResponse {
     results?: TmdbSearchResult[];
+    total_pages?: number;
+}
+
+/** A platform TMDB offers in one country (`/watch/providers/…`). */
+export interface TmdbPlatformRow {
+    readonly provider_id: number;
+    readonly provider_name: string;
 }
 
 export interface TmdbCastMember {
@@ -121,6 +137,12 @@ interface TmdbDetailsBase {
      * than two. Absent on payloads cached before it existed.
      */
     textless_backdrop_path_2?: string | null;
+    /**
+     * Ours, never TMDB's: the page brought the trailers of the app's language
+     * and of the original one, and there were none (`withShownVideos`).
+     * Absent on payloads cached before it existed: those are asked again.
+     */
+    aurora_no_trailer?: true;
     credits?: TmdbCredits;
     videos?: { results?: TmdbVideo[] };
     recommendations?: { results?: TmdbSearchResult[] };
