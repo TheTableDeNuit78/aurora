@@ -1,72 +1,38 @@
 {
- "source": "dba71e5e28acb83453ff45373080aad14954c851",
+ "source": "1e8b11de1823470cc5ce68d002294bff0eb5d03f",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "live-list-speed.test.cjs",
+  "liste-blanc.json"
  ],
- "base": "acd27b91bf3737e4a6dcb2643ffd87a0779212d7",
+ "base": "05c0f5774f1f4c5c538cf0983af0032464625e09",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-liste.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": [],
+   "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-ecrans-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": [],
+   "machine": 3
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "tools/aurora-speed/live-list-speed.test.cjs"
   ],
   "fausses": [],
   "formes": []
