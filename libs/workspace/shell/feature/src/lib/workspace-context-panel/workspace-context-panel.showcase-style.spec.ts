@@ -123,10 +123,11 @@ describe('The Films showcase column’s look', () => {
         );
         expect(thumb).toMatch(/border: 3px solid transparent;/);
         expect(thumb).toMatch(/border-radius: 8px;/);
+        // Its colour is a shadow inside that border, never a background.
         expect(thumb).toMatch(
-            /background-color: var\(--app-scroll-thumb, #75757f\);/
+            /@include thumb\(var\(--app-scroll-thumb, #75757f\)\);/
         );
-        expect(thumb).toMatch(/background-clip: content-box;/);
+        expect(thumb).not.toMatch(/background/);
         expect(block(showcase, '.nav-list')).toMatch(/padding: 0;\s*gap: 2px;/);
         const item = block(showcase, '.category-item {');
         expect(item).toMatch(/@include showcase\.button;/);

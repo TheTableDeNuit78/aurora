@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
     ALLOW_MULTIPLE_INSTANCES_ENV,
+    QUIT_NOTE_FILE,
     RUNNING_INSTANCE_FILE,
     acquireSingleInstanceLock,
     allowsMultipleInstances,
     focusExistingWindow,
     handOverToRunningInstance,
+    noteQuit,
     type SingleInstanceApp,
     type SingleInstanceWindow,
+    waitForQuittingInstance,
 } from './single-instance';
 
 /**
@@ -272,6 +275,91 @@ describe('handOverToRunningInstance', () => {
         expect(app.setPath).not.toHaveBeenCalled();
         expect(app.requestSingleInstanceLock).not.toHaveBeenCalled();
         expect(app.quit).not.toHaveBeenCalled();
+    });
+});
+
+// DEFAUT-LOCALSTORAGE-FERMETURE-F3. On real processes, and Chromium's own
+// folder held: aurora-position-at-quit.e2e.ts.
+describe('waitForQuittingInstance', () => {
+    let profile: string;
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        profile = mkdtempSync(join(tmpdir(), 'aurora-quitting-'));
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+        rmSync(profile, { recursive: true, force: true });
+    });
+
+    /** Windows sleeps a little longer than asked. */
+    const sleep = (ms: number) => void jest.advanceTimersByTime(ms + 5);
+
+    /** A launch, the Aurora that quit living on for `aliveFor` ms. */
+    const launch = (aliveFor: number) => {
+        const from = Date.now();
+        const isAlive = jest.fn(() => Date.now() - from < aliveFor);
+        waitForQuittingInstance(profile, { isAlive, sleep });
+        return { waited: Date.now() - from, isAlive };
+    };
+
+    it('waits for the end of the Aurora that quits', () => {
+        noteQuit(profile);
+
+        const { waited, isAlive } = launch(500);
+
+        expect(waited).toBe(500);
+        expect(isAlive).toHaveBeenCalledWith(process.pid);
+    });
+
+    it('goes on ten seconds after a quit that never ends', () => {
+        noteQuit(profile);
+        jest.advanceTimersByTime(4_000);
+
+        expect(launch(Infinity).waited).toBe(6_000);
+    });
+
+    it('never waits for itself, given the number of the one that quit', () => {
+        noteQuit(profile);
+        const from = Date.now();
+
+        waitForQuittingInstance(profile, { sleep });
+
+        expect(Date.now()).toBe(from);
+    });
+
+    it.each([
+        ['nothing has quit', () => undefined],
+        [
+            'it quit ten seconds ago',
+            () => {
+                noteQuit(profile);
+                jest.advanceTimersByTime(10_000);
+            },
+        ],
+        [
+            'the clock went back since',
+            () => {
+                noteQuit(profile);
+                jest.setSystemTime(Date.now() - 60_000);
+            },
+        ],
+        [
+            'the note is cut',
+            () => writeFileSync(join(profile, QUIT_NOTE_FILE), '{"pid":'),
+        ],
+        [
+            'the note holds nothing',
+            () => writeFileSync(join(profile, QUIT_NOTE_FILE), 'null'),
+        ],
+    ])('lets a launch go on at once when %s', (_label, before) => {
+        before();
+
+        const { waited, isAlive } = launch(Infinity);
+
+        expect(waited).toBe(0);
+        expect(isAlive).not.toHaveBeenCalled();
     });
 });
 

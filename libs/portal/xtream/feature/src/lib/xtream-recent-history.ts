@@ -1,5 +1,5 @@
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
 import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
 import { inject, Injector, signal } from '@angular/core';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
@@ -105,9 +105,9 @@ async function saveWithoutListRefresh(
           })
         : null;
     const current = captureHistoryOwner(
-        sourceConnection()?.instanceId,
+        sourceProfileId(),
         playlistId,
-        () => sourceConnection()?.instanceId
+        sourceProfileId
     );
     const row = [id, playlistId, contentType] as const;
     const exact = !keysByXtreamId && identity ? [identity] : [];

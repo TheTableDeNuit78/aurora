@@ -5,6 +5,7 @@ import {
     type WritableSignal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ChannelTunedAgain } from './channel-tuned-again';
 import {
     ControlsTitleMemory,
     TITLE_MEMORY_LIMIT,
@@ -27,6 +28,7 @@ import type {
 // `lumen:player:prefs`). Here, behind the shared controls of every engine.
 
 const FILM = '4:vod|2:p1|2:42|0:|0:|0:';
+const CHANNEL = '4:live|2:p1|2:42|0:|0:|0:';
 const EPISODE_1 = '7:episode|2:p1|3:501|2:77|1:1|1:1';
 const EPISODE_2 = '7:episode|2:p1|3:502|2:77|1:1|1:2';
 
@@ -331,6 +333,49 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         key.set(FILM);
         TestBed.tick();
         expect(calls).toEqual(['speed 1.5']);
+    });
+
+    // APK-MOBILE.md, 4.24: opened faster than it comes in, it runs dry.
+    it('keeps no speed of a channel, nor gives back one kept before; a programme of its past has it', () => {
+        const store = memoryStore();
+        store.write(CHANNEL, { speed: 1.5, aspect: '16:9' });
+        const { memory, state, calls } = player(store, CHANNEL);
+        playing(state, { isLive: true });
+        expect(calls).toEqual(['aspect 16:9']);
+
+        memory.controller().commands.setPlaybackSpeed(2);
+        expect(calls).toEqual(['aspect 16:9', 'speed 2']);
+        expect(store.all.get(CHANNEL)?.['speed']).toBe(1.5);
+
+        const past = player(store, CHANNEL);
+        playing(past.state, { isLive: false });
+        expect(past.calls).toEqual(['aspect 16:9', 'speed 1.5']);
+    });
+
+    // APK-MOBILE.md, 4.24: the phone was locked, or in another app.
+    it('asks again for the sound and the subtitles picked, each time its channel opens again on the same player', () => {
+        const { memory, state, calls } = player(memoryStore(), CHANNEL);
+        const reopened = (title: string) => {
+            calls.length = 0;
+            playing(state, { audioTracks: [], subtitleTracks: [] });
+            TestBed.inject(ChannelTunedAgain).say(title);
+            TestBed.tick();
+            [0, 1, 2].forEach((positionSeconds) =>
+                playing(state, { positionSeconds, subtitlesEnabled: false })
+            );
+            return [...calls];
+        };
+        playing(state);
+        const { commands } = memory.controller();
+        commands.setAudioTrack(1);
+        commands.setSubtitleTrack(1);
+        commands.setAspectRatio('16:9');
+        expect(reopened(CHANNEL)).toEqual(['audio 1', 'subtitles 1']);
+
+        commands.setSubtitleTrack(-1);
+        expect(reopened(CHANNEL)).toEqual(['audio 1', 'subtitles -1']);
+        // Another player's.
+        expect(reopened(FILM)).toEqual([]);
     });
 
     it('reads the device memory once per title, not on each snapshot', () => {

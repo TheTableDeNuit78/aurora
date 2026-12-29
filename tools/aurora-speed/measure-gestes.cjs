@@ -28,6 +28,8 @@ const MENU = '.catalog-card-menu-panel';
 // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur. defiler : amené au milieu de l'écran d'abord (y aller aussi).
 // pose : la souris arrive dessus et y reste ce temps-là avant le clic, d'où part le temps : un bouton que l'app prépare dès qu'elle y est
 //   (« Démarrer le serveur ») ne se clique jamais autrement à la main.
+// dans : « complet » ne compte que ce qui bouge dans cette boîte, une fenêtre ouverte par-dessus un écran qui se remplit encore ; « vu » commence par
+//   elle. jusquAuBout : il attend ses 800 ms de calme à chaque passage, pour un plafond qui lit « complet » (calme.cjs).
 // sousLeBord : « vu » compte aussi plus bas que la fenêtre, à 681 px de haut ici : la grille de Films commence sous le bord (la 3, 24 déc.).
 const SUITE_1 = [
     { va: T('bar-brand'), jusqua: '.rails-page img' },
@@ -151,7 +153,9 @@ const SUITE_1 = [
         geste: 'categories-ouvrir',
         ligne: 34,
         sur: T('live-manage-categories'),
-        vu: '.category-management .category-item',
+        vu: 'mat-dialog-container .category-management .category-item',
+        dans: 'mat-dialog-container',
+        jusquAuBout: true,
     },
     {
         geste: 'categories-cocher',
@@ -290,6 +294,7 @@ function gesteDansLaPage({
     ranger,
     sousLeBord,
     pose,
+    dans,
     silence = 800,
 }) {
     const place = (e) => {
@@ -540,6 +545,8 @@ function gesteDansLaPage({
         const ms = () => performance.now() - t0;
         const noter = (n, ...quoi) => {
             const e = n.nodeType === 1 ? n : n.parentElement;
+            // Derrière une fenêtre, l'écran d'avant finit de se remplir : ce n'est pas elle (la 2, 29 déc. 2026 : 864 ms pour 34).
+            if (dans && !e?.closest(dans)) return;
             // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
             if (
                 e &&
@@ -571,9 +578,10 @@ function gesteDansLaPage({
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
                         noter(n, '+', [n], m.target);
-                // Une cale de la grille, vide : les rangées hors de l'écran ont pris sa place, rien ne bouge à l'œil (la 3 l'a vu, 24 déc. 2026).
+                // Une cale vide, de la grille ou d'une liste à cocher : ce qui est hors de l'écran a pris sa place, rien ne bouge à l'œil (la 3 l'a vu,
+                // 24 déc. 2026).
                 const cale = [...m.removedNodes].some((n) =>
-                    n.classList?.contains('grid-list__spacer')
+                    n.matches?.('.grid-list__spacer, .rows-to-come')
                 );
                 if (cale) r.cale = Math.round(ms());
                 else if (m.removedNodes.length && !m.addedNodes.length)
@@ -965,7 +973,7 @@ async function jouer(page, suite, etapes, sortie, profil) {
                           page
                               .evaluate(gesteDansLaPage, {
                                   ...e,
-                                  ...calme.silenceDuGeste(),
+                                  ...calme.silenceDuGeste(e),
                               })
                               .catch((x) => ({
                                   ecran: e.geste,

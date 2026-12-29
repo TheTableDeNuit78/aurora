@@ -13,10 +13,7 @@ import {
 } from '@angular/cdk/overlay';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import {
-    VodSourceDescriptor,
-    VodSourceMatchKind,
-} from '@iptvnator/shared/interfaces';
+import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
 import { VodSourcesMenuComponent } from './vod-sources-menu.component';
 
 /**
@@ -41,7 +38,6 @@ export class VodSourcesChipComponent {
     readonly variant = input<'default' | 'secondary'>('default');
     readonly sources = input.required<VodSourceDescriptor[]>();
     readonly title = input('');
-    readonly matchKind = input<VodSourceMatchKind>('title-year');
     readonly autoFailoverEnabled = input(false);
     /** See `VodSourceRowComponent.playbackLive`. */
     readonly playbackLive = input(false);

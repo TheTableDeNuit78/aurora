@@ -3,6 +3,7 @@ import {
     sourceHealthError,
     sourceHealthKey,
     sourceHealthType,
+    xtreamAccountHealth,
 } from './source-health';
 
 describe('source health evidence', () => {
@@ -41,6 +42,26 @@ describe('source health evidence', () => {
             'expired'
         );
         expect(accountHealth('active').state).toBe('active');
+    });
+    it('takes an Xtream account its provider accepts as active, its date gone by only told, never one to delete', () => {
+        const health = (user_info: Record<string, string | number>) =>
+            xtreamAccountHealth({ user_info });
+        const exp_date = '1577836800';
+        expect(health({ auth: 1, status: 'Active', exp_date })).toEqual({
+            state: 'active',
+            reason: 'available',
+            confirmedInactive: false,
+            expiresAtSeconds: 1577836800,
+        });
+        expect(health({ auth: 1, status: 'Expired', exp_date })).toEqual({
+            state: 'expired',
+            reason: 'expired',
+            confirmedInactive: true,
+            expiresAtSeconds: 1577836800,
+        });
+        // Neither accepted nor refused: the date is the only word.
+        expect(health({ exp_date }).state).toBe('expired');
+        expect(health({ auth: 1, status: '2' }).state).toBe('active');
     });
     it('excludes local files and text, keys by connection rather than title', () => {
         expect(

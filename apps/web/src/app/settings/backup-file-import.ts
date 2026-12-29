@@ -16,11 +16,13 @@ import {
 import {
     Language,
     normalizeAppLanguage,
+    phoneApp,
     PLAYLIST_BACKUP_KIND,
 } from '@iptvnator/shared/interfaces';
 import { getPlaylistLink } from '@iptvnator/workspace/dashboard/data-access';
 import type { WorkspaceBackupRestoreResult } from '@iptvnator/workspace/shell/util';
 import { AppDateLocaleService } from '../app-date-locales';
+import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
 import { favoritesProfileUsed } from '../services/favorites-consent';
 import { loadFavoritesRuntime } from '../services/favorites-sync.providers';
 import { historyProfileUsed } from '../services/history-consent';
@@ -104,12 +106,16 @@ async function runBackupImport(
         ? (await loadHistoryRuntime(environment)).backupRestorer()
         : undefined;
     const languageBefore = storedLanguage(injector);
-    const summary = await injector
-        .get(PlaylistBackupService)
-        .importBackup(json, async (sourceId, entry) => {
+    const summary = await injector.get(PlaylistBackupService).importBackup(
+        json,
+        async (sourceId, entry) => {
             await restoreFavorites?.(sourceId, entry);
             await restoreHistory?.(sourceId, entry);
-        });
+        },
+        phoneApp()
+            ? (value) => injector.get(PhoneFirebaseService).takeFromFile(value)
+            : undefined
+    );
     injector.get(XtreamStore, null)?.reconcilePendingRestoreBlock();
 
     if (summary.imported > 0 || summary.merged > 0 || summary.failed > 0) {

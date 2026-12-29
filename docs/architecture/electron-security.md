@@ -284,6 +284,11 @@ URL query parameters, serialized JSON, nested query values, errors, arrays,
 and cyclic objects without mutating the original value. Depth, collection,
 object-key, and string limits keep opt-in debug traces bounded.
 
+A film's address carries the account's password too. What the sound relay
+keeps of a film for its next resume (`relay-films/` in the user data, 30 films
+and 64 MB at most, `audio-relay-films.ts`) is named by a SHA-256 digest of that
+address, and never holds the address itself.
+
 When adding a new logging boundary, extend the closest regression test with a
 synthetic secret and assert that the exact value is absent from captured log
 output. Never use a real provider credential to validate logging.

@@ -5,7 +5,11 @@ import {
     setHeardFrenchLabel,
 } from '@iptvnator/shared/interfaces';
 import { MockPipe } from 'ng-mocks';
-import { createGridCardLabelReader, gridCardLabels } from './grid-card-labels';
+import {
+    createGridCardLabelReader,
+    gridCardLabels,
+    gridCardQualityClass,
+} from './grid-card-labels';
 import { GridListComponent, type GridListItem } from './grid-list.component';
 
 // Idée 22, C106 A (Hugo, 22 Nov 2026 at 15:48): « NOUVEAU » stays two weeks
@@ -101,6 +105,33 @@ describe('« NOUVEAU » leaves once the sheet is opened (idée 22)', () => {
         } finally {
             setHeardFrenchLabel(null);
         }
+    });
+
+    // Hugo, 25 Dec 2026 at 20:04 (« me proposer sur ceux que j'ai dl si
+    // meilleure qualité ») : « Mes fichiers » finds it after the card is drawn.
+    it('reads a card afresh when a better picture is found, and says it with its tags', () => {
+        let offeredQuality: string | null = null;
+        const read = createGridCardLabelReader(
+            () => null,
+            () => null
+        );
+        const card = {
+            get offeredQuality() {
+                return offeredQuality;
+            },
+        };
+        const first = read(card, 'Dune (2021)');
+        expect(first.qualities).toEqual([]);
+        expect(read(card, 'Dune (2021)')).toBe(first);
+
+        offeredQuality = '4K dispo';
+        const offered = read(card, 'Dune (2021)');
+        expect(offered.qualities).toEqual(['4K dispo']);
+        expect(read(card, 'Dune (2021)')).toBe(offered);
+        expect(gridCardQualityClass('4K dispo')).toBe('grid-card-tag--4k');
+        expect(
+            gridCardLabels({ offeredQuality }, 'Dune HDR', NOW).qualities
+        ).toEqual(['HDR', '4K dispo']);
     });
 
     describe('on the grid (openedIds)', () => {

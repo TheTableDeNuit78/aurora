@@ -1,11 +1,16 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideMockStore } from '@ngrx/store/testing';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     type ListedTitle,
     TitleListsService,
 } from '@iptvnator/portal/shared/data-access/title-lists';
 import { TitleListGesturesService } from '@iptvnator/portal/shared/ui/title-lists';
+import { AccountTitleCountriesService } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
 import {
     createSheetTitleLists,
     injectXtreamGridTitleLists,
@@ -19,8 +24,19 @@ import {
 describe('the bookmarks of an Xtream account', () => {
     const playlist = signal<{ id: string } | null>({ id: 'maison' });
     const type = signal<string | null>('vod');
+    /** The account's titles, as its cards read them. */
+    const films = signal<readonly object[]>([]);
+    const series = signal<readonly object[]>([]);
+    /** What the home page's cards read of an account not opened yet. */
+    const homeKeys = jest.fn<ReadonlySet<string> | null, []>();
     const gestures = { mark: jest.fn(), choose: jest.fn() };
     let lists: TitleListsService;
+
+    /** The same year: only the country tells them apart, as on the cards. */
+    const TWO_DUNES = [
+        { title: 'FR - Dune (US) (2021)' },
+        { title: 'FR - Dune (GB) (2021)' },
+    ];
 
     const title = (
         id: string,
@@ -32,17 +48,41 @@ describe('the bookmarks of an Xtream account', () => {
         localStorage.clear();
         playlist.set({ id: 'maison' });
         type.set('vod');
+        films.set([]);
+        series.set([]);
+        homeKeys.mockReset().mockReturnValue(null);
         gestures.mark.mockReset();
         gestures.choose.mockReset();
         TestBed.configureTestingModule({
+            imports: [TranslateModule.forRoot()],
             providers: [
                 {
                     provide: XtreamStore,
-                    useValue: { currentPlaylist: playlist },
+                    useValue: {
+                        currentPlaylist: playlist,
+                        vodStreams: films,
+                        vodStreamsPlaylistId: signal('maison'),
+                        serialStreams: series,
+                    },
+                },
+                provideMockStore({
+                    selectors: [
+                        {
+                            selector: selectAllPlaylistsMeta,
+                            value: [{ _id: 'maison', serverUrl: 'http://x' }],
+                        },
+                    ],
+                }),
+                {
+                    provide: AccountTitleCountriesService,
+                    useValue: { apart: homeKeys },
                 },
                 { provide: TitleListGesturesService, useValue: gestures },
             ],
         });
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('fr', {});
+        translate.use('fr');
         lists = TestBed.inject(TitleListsService);
     });
 
@@ -94,7 +134,9 @@ describe('the bookmarks of an Xtream account', () => {
             expect([...(grid.ids() ?? [])].sort()).toEqual(['11', '12']);
         });
 
-        it('hands the title over by its name and its poster', () => {
+        // 5-LISTES-NOM-BRUT-DANS-LA-FENETRE-F8: the provider's name is kept, it
+        // finds the title again; the window shows the card's.
+        it('hands the title over by its name, its poster and the name on its card', () => {
             const grid = create();
             grid.mark({
                 xtream_id: 11,
@@ -110,20 +152,34 @@ describe('the bookmarks of an Xtream account', () => {
                         name: 'FR - Dune (2021)',
                         poster: 'dune.jpg',
                     },
+                    'Dune (2021)',
                 ],
             ]);
 
+            // The country, only where it tells two of the account's apart.
+            films.set(TWO_DUNES);
+            grid.mark({ xtream_id: 12, ...TWO_DUNES[0] });
+            expect(gestures.mark).toHaveBeenLastCalledWith(
+                expect.objectContaining({ name: 'FR - Dune (US) (2021)' }),
+                'Dune (États-Unis) (2021)'
+            );
+
             type.set('series');
-            grid.choose({ xtream_id: '30', name: 'Dark', cover: 'dark.jpg' });
+            grid.choose({
+                xtream_id: '30',
+                name: 'DE - Dark',
+                cover: 'dark.jpg',
+            });
             expect(gestures.choose.mock.calls).toEqual([
                 [
                     {
                         account: 'maison',
                         type: 'series',
                         id: '30',
-                        name: 'Dark',
+                        name: 'DE - Dark',
                         poster: 'dark.jpg',
                     },
+                    'Dark',
                 ],
             ]);
         });
@@ -176,5 +232,43 @@ describe('the bookmarks of an Xtream account', () => {
             sheet.press();
             expect(gestures.mark).toHaveBeenCalledTimes(1);
         });
+
+        // Opened from the home page before Films or Series, the store holds
+        // none of the account's titles: the keys its home card read.
+        it.each([
+            ['movie', 'Films read', () => films.set(TWO_DUNES)],
+            ['series', 'Series read', () => series.set(TWO_DUNES)],
+            [
+                'movie',
+                'opened from the home page',
+                () =>
+                    homeKeys.mockReturnValue(accountTitlesToldApart(TWO_DUNES)),
+            ],
+        ] as const)(
+            'names a %s as its card does, the provider’s name kept (%s)',
+            (kind, _from, read) => {
+                read();
+                const names = [TWO_DUNES[1].title];
+                const sheet = TestBed.runInInjectionContext(() =>
+                    createSheetTitleLists(kind, () => ({
+                        id: 11,
+                        names,
+                        posters: [],
+                    }))
+                );
+                sheet.press();
+                expect(gestures.mark.mock.calls).toEqual([
+                    [
+                        {
+                            account: 'maison',
+                            type: kind,
+                            id: '11',
+                            name: 'FR - Dune (GB) (2021)',
+                        },
+                        'Dune (Royaume-Uni) (2021)',
+                    ],
+                ]);
+            }
+        );
     });
 });

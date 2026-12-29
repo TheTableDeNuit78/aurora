@@ -1,5 +1,5 @@
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
 import { DestroyRef, inject, Signal } from '@angular/core';
 import {
     patchState,
@@ -26,11 +26,7 @@ export interface RecentlyViewedItem extends PortalRecentItem {
 
 const recentOperations = () => import('./xtream-recent-operations');
 const captureRecentOwner = (playlistId: string) =>
-    captureHistoryOwner(
-        sourceConnection()?.instanceId,
-        playlistId,
-        () => sourceConnection()?.instanceId
-    );
+    captureHistoryOwner(sourceProfileId(), playlistId, sourceProfileId);
 
 export const withRecentItems = function () {
     return signalStoreFeature(

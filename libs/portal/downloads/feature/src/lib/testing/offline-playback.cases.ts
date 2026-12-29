@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import type { DownloadItem } from '@iptvnator/services';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
@@ -14,6 +15,7 @@ import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import type { DownloadItemAction } from '../download-actions';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
 import type { DownloadOfflineDetailComponent } from '../offline-detail/download-offline-detail.component';
+import { PcLibrarySagaRowComponent } from '../pc-library/pc-library-saga-row.component';
 import { download } from './download-item.fixture';
 
 /** The player's bindings on the sheet; its engines have their own suites. */
@@ -50,6 +52,32 @@ export const OFFLINE_PLAYER_STUB = {
     },
 };
 
+/** The films of its saga have their own cases, in « Mes fichiers »’s suite. */
+@Component({ selector: 'app-pc-library-saga-row', template: '' })
+class StubSagaRowComponent {
+    readonly filmKey = input.required<string>();
+}
+
+/** The same, on the sheet of a film Aurora downloaded: its saga too. */
+export const OFFLINE_STUBS = {
+    remove: {
+        imports: [
+            ...OFFLINE_PLAYER_STUB.remove.imports,
+            PcLibrarySagaRowComponent,
+        ],
+    },
+    add: {
+        imports: [...OFFLINE_PLAYER_STUB.add.imports, StubSagaRowComponent],
+        providers: OFFLINE_PLAYER_STUB.add.providers,
+    },
+};
+
+/** The film whose saga ends the sheet. */
+export const sagaOf = ({ debugElement }: ComponentFixture<unknown>) =>
+    debugElement
+        .queryAll(By.directive(StubSagaRowComponent))
+        .map(({ componentInstance }) => componentInstance.filmKey());
+
 /** What these cases read from the suite's fixture, fresh per case. */
 export interface OfflinePlaybackState {
     readonly actions: { readonly run: jest.Mock };
@@ -58,7 +86,7 @@ export interface OfflinePlaybackState {
     readonly fixture: ComponentFixture<DownloadOfflineDetailComponent>;
     readonly navigation: { readonly resolveProviderTarget: jest.Mock };
     readonly render: (items: DownloadItem[]) => Promise<void>;
-    readonly router: object;
+    readonly router: { readonly navigate: jest.Mock };
 }
 
 /**
@@ -150,6 +178,15 @@ export function registerOfflinePlaybackCases(
                 })
             );
             expect(playDownload).not.toHaveBeenCalled();
+            // The key of its sheet on the account: the sound chosen on either
+            // is kept for both, and for the next launch at another address.
+            expect(player()?.playbackSessionKey()).toBe(
+                createPlaybackSessionKey({
+                    kind: 'vod',
+                    sourceId: 'playlist-a',
+                    contentId: 1_017,
+                })
+            );
 
             player()?.hearTime()?.({ currentTime: 125, duration: 5_400 });
             expect(positions.savePlaybackPosition).toHaveBeenCalledWith(
@@ -160,9 +197,22 @@ export function registerOfflinePlaybackCases(
                 })
             );
 
-            player()?.closed.emit();
+            // The head folds away: the player has its place.
+            const sheet: HTMLElement = state().fixture.nativeElement;
+            const watching = () => sheet.querySelector('.shell-host--watch');
+            expect(watching()).not.toBeNull();
+            // Escape, as « Back »: the player closes, the sheet stays.
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    bubbles: true,
+                    cancelable: true,
+                    key: 'Escape',
+                })
+            );
             await settle();
             expect(player()).toBeUndefined();
+            expect(watching()).toBeNull();
+            expect(state().router.navigate).not.toHaveBeenCalled();
         });
 
         it('plays all the same when no other device has its sheet, and says so (idea 174)', async () => {
@@ -219,9 +269,20 @@ export function registerOfflinePlaybackCases(
             await open([episode(17, 1), episode(18, 2), episode(19, 4)]);
             const playing = () =>
                 player()?.playback()?.contentInfo?.contentXtreamId;
+            /** As on the account's sheet: the series is in it (idea 35). */
+            const keyOf = (contentId: number, episodeNumber: number) =>
+                createPlaybackSessionKey({
+                    kind: 'episode',
+                    sourceId: 'playlist-a',
+                    contentId,
+                    seriesId: 77,
+                    seasonNumber: 1,
+                    episodeNumber,
+                });
 
             await press('episode-play-17');
             expect(playing()).toBe(1_017);
+            expect(player()?.playbackSessionKey()).toBe(keyOf(1_017, 1));
             expect(player()?.seriesNavigation()).toEqual({
                 autoplayEnabled: true,
                 canNext: true,
@@ -231,6 +292,7 @@ export function registerOfflinePlaybackCases(
             player()?.playbackEnded.emit();
             await settle();
             expect(playing()).toBe(1_018);
+            expect(player()?.playbackSessionKey()).toBe(keyOf(1_018, 2));
             expect(player()?.seriesNavigation()).toEqual({
                 autoplayEnabled: true,
                 canNext: false,

@@ -390,4 +390,25 @@ describe('EpgTimelineTrackComponent', () => {
         );
         expect(emitted).toHaveLength(1);
     });
+
+    // 5-EMISSION-PASSEE-DEMARRE-F5: a click anywhere on the card plays it,
+    // but on « i ».
+    it('tells the button goes down on a card, never on its « i »', () => {
+        const item = renderBlock();
+        fixture.componentRef.setInput('items', [item]);
+        fixture.detectChanges();
+        const told: unknown[] = [];
+        component.blockPress.subscribe((press) => told.push(press));
+        const press = (on: string) => {
+            const event = new MouseEvent('pointerdown', { bubbles: true });
+            fixture.nativeElement.querySelector(on).dispatchEvent(event);
+            return event;
+        };
+
+        press('.epg-timeline__info');
+        press('.epg-timeline__info mat-icon');
+        expect(told).toEqual([]);
+        const event = press('.epg-timeline__block-title');
+        expect(told).toEqual([{ event, block: item.block }]);
+    });
 });

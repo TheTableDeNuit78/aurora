@@ -117,8 +117,8 @@ and so its ranking logic is testable without TestBed.
 ### One picker, two places, two counts
 
 The chip on the action row and the chip in the inline player's now-playing bar
-are the same component, so both are handed the same `matchKind` and the same
-`vodAutoFailover` value and both write the setting back. A copy that rendered
+are the same component, so both are handed the same `vodAutoFailover` value
+and both write the setting back. A copy that rendered
 the toggle off while it was on — and did nothing when flipped — would be worse
 than not offering it.
 
@@ -159,8 +159,12 @@ whose probe verified them, **HD+** keeps sources whose quality tag reads
 1080p or better, and the language chip (a filter chip with a chevron that
 opens a radio menu) offers the languages actually present in the list. Two of these encode a decision worth writing down:
 
-- "Available" is strict: only `probe.status === 'ok'` passes. An unchecked
-  source must never pass a filter with that name — and because checks are
+- "Available" lists the copies whose probe is `ok`, plus the ones being
+  checked, which say so themselves. When NOT ONE copy is `ok`, the copies
+  without an answer (`unknown`, `idle`) stay listed under a line saying their
+  availability is not confirmed: a server that cuts every check still plays
+  its films, and an empty list would claim the opposite. A `fail` never
+  passes. Nothing more is asked of the provider for it. Because checks are
   lazy, activating the filter while NO source anywhere has a verdict runs
   check-all itself rather than filtering against nothing.
 - "HD+" reads the quality tag whether stated (`api`) or guessed (`parsed`).
@@ -202,6 +206,14 @@ match and the row is never discovered at all. Its leading-tag rule therefore
 shares this file's pipe set (`PROVIDER_PIPE_CLASS`) and, on the pipe branch,
 needs no space after the separator — so "EN │ Fallout", "EN|Fallout" and
 "|FR|VO|Le dernier empereur" reach the same key as the bare title.
+
+"HQ" right after the closing year ("FR - Ballerina (2025) HQ") is stripped
+too, in that form only: all 116 marks of the real catalog have it, and a name
+that holds the letters stays ("Mission HQ (2022)"). "LQ" stays in the key: a
+match takes the first row in catalog order, and a poor copy would sometimes
+pass before the good one. `duplicateTitleKey` reads the keys with the mark
+kept (`normalizeTitleKeysWithCopyMark`), so merging duplicates hides nothing
+more.
 
 It stops there, and the asymmetry with the reader above is the point. A wrong
 GUESS costs a junk option in a filter; a wrong STRIP corrupts a film's
@@ -315,6 +327,18 @@ to the parent shows a muted "same as above" note instead. The fuzzy-match
 warning and the probe verdict are per-copy claims and always render. Each
 copy row keeps its own check and play actions — play switches playback to
 that exact stream and moves the active badge.
+
+### Checks: never a place of the account
+
+A HEAD opens nothing. The ranged GET that follows a refused HEAD opens the film
+for a moment, which takes a place of its account: on a plan of one place it
+would cut whatever plays there. `probeSource` therefore hands
+`StreamProbeService.probe` the `whenFree` of `FreePlaceService`
+(`account-full/`): one opening at a time per account, and only when nothing of
+this app, its phone or its PC reads, downloads or has just let go there, and the
+provider's `active_cons` counts nobody. Otherwise the row stays `unknown` with
+`placeTaken`: its tag says the account is in use (why, on hover), "Available"
+keeps it, and the `check` chip asks again. An account that does not answer opens nothing either.
 
 ### Checks: bounded, remembered
 
@@ -454,6 +478,10 @@ one that does not exist — the chip simply does not appear. So:
   Both ask the same `filmCopyOf` — only the picture's quality may differ —
   and this read has no window: a copy past it would be on no screen. Copies in
   a hidden category stay apart in the search, since no sheet offers them.
+  The rule itself is one function, `onePerFilm` (`search-one-per-film.util.ts`).
+  The phone app has no database: its search (`pwa-one-per-film.ts`) and its
+  sheets (`pwa-title-sources.ts`) read the lists kept on the phone, and
+  without them every copy stays in the results.
 - **The title index is asked for whole words only** (`titleIndexWords`): the
   name's folding cuts Arabic, Japanese and Korean words at marks the index
   keeps, and a piece found nothing, not even its own title.
