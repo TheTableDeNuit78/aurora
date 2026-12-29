@@ -249,6 +249,17 @@ describe('PosterTwins (C160 b)', () => {
         expect(twins.addresses(DEAD_4)).toEqual([DEAD_4, TWIN_4]);
     });
 
+    // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: a cut said every site dead.
+    it('counts no poster broken while the device has no network', () => {
+        const onLine = jest
+            .spyOn(navigator, 'onLine', 'get')
+            .mockReturnValue(false);
+        const twins = new PosterTwins();
+        for (const url of [DEAD, DEAD_2, DEAD_3]) twins.broke(url);
+        onLine.mockRestore();
+        expect(twins.addresses(DEAD_4)).toEqual([DEAD_4, TWIN_4]);
+    });
+
     it('puts the twin first at the 3rd broken poster of a site, counting neither those without a twin, nor TMDB drawing, nor another site', () => {
         const twins = new PosterTwins();
         for (let i = 0; i < 5; i++)

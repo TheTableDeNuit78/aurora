@@ -177,7 +177,8 @@ export function isExcludedCandidate(
  * favoriting a recommended title (or new watch history that does not
  * change the top seeds) still invalidates the latch and re-filters the
  * rail; including the catalog means imports and deletions re-run the
- * matching.
+ * matching. A year counts once: a title both in the history and kept by
+ * « Vider » excludes nothing more, and asks for no new matching.
  */
 export function buildLoadKey(
     seeds: readonly DashboardTmdbLookupItem[],
@@ -190,7 +191,7 @@ export function buildLoadKey(
         [...entries]
             .map(
                 ([key, years]) =>
-                    `${key}=${[...years]
+                    `${key}=${[...new Set(years)]
                         .map((year) => year ?? '?')
                         .sort()
                         .join('/')}`

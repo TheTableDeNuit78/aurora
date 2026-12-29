@@ -8,6 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import {
     clearPlayOnArrival,
     createInlinePlaybackPositionWriter,
@@ -61,6 +62,11 @@ export class DownloadOfflinePlaybackService {
 
     readonly playback = signal<ResolvedPortalPlayback | null>(null);
     private readonly playing = signal<OfflineDetailItem | null>(null);
+    /** From the click alone: another key mid-film would lose the choices. */
+    readonly sessionKey = computed(() => {
+        const item = this.playing();
+        return item ? sessionKeyOf(item) : '';
+    });
     private readonly writer = createInlinePlaybackPositionWriter({
         playback: this.playback,
         save: (playlistId, position) =>
@@ -215,6 +221,27 @@ function follows(
         after.episodeNumber === before.episodeNumber + 1;
     if (!next) return null;
     return wantsAfter ? after : before;
+}
+
+/**
+ * The player keeps what he chose (the sound, the subtitles, the speed, the
+ * format) under it: the key of the title's sheet on its account, so a choice
+ * made on either serves both, and the next episode. The file's address would
+ * lose it: each file has its own, another at each launch.
+ */
+function sessionKeyOf(item: OfflineDetailItem): string {
+    const own = { contentId: item.xtreamId, sourceId: item.playlistId };
+    return createPlaybackSessionKey(
+        item.contentType === 'episode'
+            ? {
+                  ...own,
+                  kind: 'episode',
+                  episodeNumber: item.episodeNumber,
+                  seasonNumber: item.seasonNumber,
+                  seriesId: item.seriesXtreamId,
+              }
+            : { ...own, kind: 'vod' }
+    );
 }
 
 /** A replay keeps no position: none is written for it online either. */

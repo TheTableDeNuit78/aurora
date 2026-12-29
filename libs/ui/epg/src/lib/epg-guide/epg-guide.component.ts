@@ -165,15 +165,14 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
     );
     readonly activeRowIndex = computed(() => {
         const activeId = this.activeChannelId();
-        return activeId === null
-            ? -1
-            : this.rows().findIndex((channel) => channel.id === activeId);
+        return this.rows().findIndex((channel) => channel.id === activeId);
     });
 
     private readonly keyboard = new EpgGuideKeyboardController({
         rowCount: () => this.rows().length,
         blockCount: (row) => this.blocksFor(row).length,
         activeRow: () => this.activeRowIndex(),
+        entryBlock: (row) => this.view.entryBlock(this.blocksFor(row)),
         isBlocked: () => !this.shown() || !!this.dialog.openDialogs.length,
         isOwnedTarget: (target) =>
             guideOwnsTarget(this.hostElement.nativeElement, target),
@@ -209,12 +208,19 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
         activeRow: () => this.activeRowIndex(),
         arrivalRow: () => this.dialogs.rowOf(this.arrival()),
         openingLeftPx: () => this.openingLeftPx(),
-        ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),
-        setScrollLeft: (left) => this.view.scrollLeft.set(left),
+        programs: this.programsService,
+        setScrollLeft: (left, sliding) => this.view.putLane(left, sliding),
         setLaneWidth: (px) =>
             this.changeZoom(() => this.view.laneWidthPx.set(px)),
         drawNearRows: (drawn) => this.nearRows.set(drawn),
-        afterRender: (callback) => this.afterNextGuideRender(callback),
+        // The callers register from CDK and RxJS callbacks, outside any
+        // template event: zone.js used to follow those with a tick, but
+        // without it registering a render hook schedules no render, so the
+        // guide also marks itself for one.
+        afterRender: (callback) => {
+            afterNextRender(callback, { injector: this.injector });
+            this.changeDetector.markForCheck();
+        },
     });
 
     private readonly focusController = new EpgGuideFocusController({
@@ -281,20 +287,10 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
         });
     }
 
-    /**
-     * Run `callback` after the next render. The callers register from CDK
-     * and RxJS callbacks, outside any template event: zone.js used to follow
-     * those with a tick, but without it registering a render hook schedules
-     * no render, so the guide also marks itself for one.
-     */
-    private afterNextGuideRender(callback: () => void): void {
-        afterNextRender(callback, { injector: this.injector });
-        this.changeDetector.markForCheck();
-    }
-
     /** The day it opens on, before its first render asks for programmes. */
     ngOnInit(): void {
-        if (this.arrival()) this.openingLeftPx();
+        if (this.shown()) this.openingLeftPx();
+        else this.viewportController.bornAway();
     }
 
     ngOnDestroy(): void {
@@ -348,7 +344,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
     }
 
     jumpNow(animate = true): void {
-        this.viewportController.showNewListIf(this.view.goToToday());
+        if (this.view.goToToday()) this.viewportController.showNewList();
         this.viewportController.scrollToNow(this.view.nowLeftPx(), animate);
     }
 
@@ -407,13 +403,15 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
 
     /**
      * The focus is not cleared here: `reconcileFocus` moves it to the filtered
-     * row's new index, or drops it when the filter hid that channel.
+     * row's new index, or drops it when the filter hid that channel. Emptied,
+     * the list opens on the channel of `hit`, when there is one.
      */
-    setFilter(value: string): void {
+    setFilter(value: string, hit?: EpgGuideSearchHit): void {
         const { length } = this.rows();
-        this.view.filter.set(value);
+        const emptied = this.view.putWords(value);
         // A letter more that hides no channel: the rows stay.
-        this.viewportController.showNewListIf(this.rows().length !== length);
+        if (emptied || this.rows().length !== length)
+            this.viewportController.showWords(value, this.dialogs.rowOf(hit));
     }
 
     onSearchQueryChange(query: string): void {
@@ -436,9 +434,8 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
      * whole list opens on the channel of `hit`, when there is one.
      */
     clearField(hit?: EpgGuideSearchHit): void {
-        this.view.filter.set('');
         this.search.setQuery('');
-        this.viewportController.showNewList(this.dialogs.rowOf(hit));
+        this.setFilter('', hit);
     }
 
     private hiddenByField(hit: EpgGuideSearchHit): boolean {

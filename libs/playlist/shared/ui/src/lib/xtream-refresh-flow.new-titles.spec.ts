@@ -426,27 +426,30 @@ describe('XtreamRefreshFlowService — the new films and series after « Prépar
         expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 
-    it('announces nothing when a list could not be read', async () => {
-        updateAccount.mockResolvedValueOnce(
-            done(
-                [
-                    { type: 'live', downloaded: false },
-                    catalog('movie', 3),
-                    catalog('series', 1),
-                ],
-                { updateDate: undefined }
-            )
-        );
+    it('announces nothing when a list could not be read; « gardé tel quel » is said only when none was (Hugo #3070)', async () => {
+        const lost = { type: 'live', downloaded: false } as const;
+        const kept = catalog('series', 0, false);
+        const answers: [XtreamCatalogUpdateTypeOutcome[], string][] = [
+            [
+                [lost, catalog('movie', 3), catalog('series', 1)],
+                'NOT_READ_PARTLY',
+            ],
+            [[lost, catalog('movie', 3), kept], 'NOT_READ_PARTLY'],
+            [[lost, { type: 'movie', downloaded: false }, kept], 'NOT_READ'],
+        ];
+        for (const [types, said] of answers) {
+            snackBar.open.mockClear();
+            updateAccount.mockResolvedValueOnce(
+                done(types, { updateDate: undefined })
+            );
 
-        await service.refresh(createPlaylistMeta(), reporter);
+            await service.refresh(createPlaylistMeta(), reporter);
 
-        expect(textesAffiches().some((t) => t.includes(NOUVEAUTES))).toBe(
-            false
-        );
-        expect(textesAffiches()).toEqual([
-            `Mise à jour de ${NAME}…`,
-            'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.NOT_READ',
-        ]);
+            expect(textesAffiches()).toEqual([
+                `Mise à jour de ${NAME}…`,
+                `HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.${said}`,
+            ]);
+        }
     });
 
     it('announces nothing while a ticked type is still to import: its import follows', async () => {

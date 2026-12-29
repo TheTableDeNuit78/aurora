@@ -103,10 +103,10 @@
             "ecran": "onglet-movies",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 34,
-            "reduitMax": 23,
-            "mesure_du": "app 69fd350b19, 25 déc. 2026, 07:46, témoin 59 pour 53, qui monte seul sans animations ; avec, 1 à 7 ms aussi : sans animations 3, plafond 100 → 23. Avant : exe cbb7d011a6, 2026-12-24 04:39 : normal 94 (90–111), sans animations 80 (79–93)",
-            "raison": "25 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 23,
+            "reduitMax": 21,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 4 (3–7), sans animations 1 (1–2)",
+            "raison": "25 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 23 → 21, l'écart 34 → 23, en tout 57 → 44"
         },
         {
             "nom": "Barre du haut, cliquer sur Séries, l’onglet s’allume",
@@ -147,10 +147,10 @@
             "ecran": "onglet-downloads",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 23,
-            "reduitMax": 41,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 24 (21–33), sans animations 21 (21–26)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 21,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 1 (1–2), sans animations 1 (1–1)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 41 → 21, l'écart 23 → 20, en tout 64 → 41"
         },
         {
             "nom": "Barre du haut, cliquer sur Historique, l’onglet s’allume",
@@ -159,9 +159,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 34,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 14 (12–17), sans animations 14 (11–14)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 21,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 1 (1–1), sans animations 1 (1–1)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 34 → 21, l'écart 20 → 20, en tout 54 → 41"
         },
         {
             "nom": "Barre du haut, cliquer sur Comptes, l’onglet s’allume",
@@ -170,9 +170,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 38,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 18 (16–20), sans animations 18 (13–19)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 21,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 1 (1–1), sans animations 1 (1–1)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 38 → 21, l'écart 20 → 20, en tout 58 → 41"
         },
         {
             "nom": "Historique, ouvrir la fiche d’un film",
@@ -180,10 +180,10 @@
             "ecran": "historique-fiche-ouvrir",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 24,
-            "reduitMax": 60,
-            "mesure_du": "exe cbb7d011a6, le 24 déc. 2026 à 04:17, le rejeu des verrous : normal 44 (39–49), sans animations 40 (37–55). Avant, exe e64a836cb8, 2026-12-23 14:11 : normal 102 (99–113), sans animations 81 (78–105)",
-            "raison": "24 déc. 2026 : baissé de 101 à 60, et le coût des fondus de 41 à 24, à la mesure plus 20 ms : la fiche n'attend plus son éclair gris (5-HISTORIQUE-FAVORIS-FICHE-GRISE-F3, ea078334aa). 23 déc. 2026 : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386)"
+            "coutMax": 20,
+            "reduitMax": 45,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 23 (22–24), sans animations 25 (24–31)",
+            "raison": "24 déc. 2026 : baissé de 101 à 60, et le coût des fondus de 41 à 24, à la mesure plus 20 ms : la fiche n'attend plus son éclair gris (5-HISTORIQUE-FAVORIS-FICHE-GRISE-F3, ea078334aa). 23 déc. 2026 : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 60 → 45, l'écart 24 → 20, en tout 84 → 65"
         },
         {
             "nom": "Films, élargir la colonne des catégories d’un cran",
@@ -213,10 +213,10 @@
             "ecran": "filtre-vu-carte",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 24,
-            "reduitMax": 48,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 32 (31–32), sans animations 28 (23–31)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 41,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 12 (12–17), sans animations 21 (12–27)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 48 → 41, l'écart 24 → 20, en tout 72 → 61"
         },
         {
             "nom": "Films, quitter une fiche, « Non vus » choisi et la liste descendue, la 1re fois",
@@ -224,10 +224,10 @@
             "ecran": "filtre-fiche-retour",
             "tour": 1,
             "mesure": "contenu",
-            "normalMax": 106,
-            "reduitMax": 106,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:17 : normal 137 (100–147), sans animations 86 (81–152) ; 2026-12-25 07:19, sur un PC plus lent (témoin 59 pour 53) : normal 66 (63–66), sans animations 71 (69–83). Avant : exe e64a836cb8, 2026-12-23 14:11 : normal 109 (94–158), sans animations 170 (119–216) ; exe cbb7d011a6, 2026-12-24 04:17 : normal 137 (100–147), sans animations 86 (81–152)",
-            "raison": "baissé le 25 déc. 2026, sans animations 198 → 106 (86 plus 20 ms), avec 160 → 106 : depuis que Films dessine d'abord les cartes visibles, le geste ne varie plus de 81 à 216 ms, ses six passages de 07:19 vont de 63 à 83, sur un PC pourtant plus lent. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Depuis le 24 déc. 2026, 06:08 : normalMax 160 (137 plus un sixième) à la place de coutMax 20, qui tombait pour rien. La 1re fois, ce geste prend de 81 à 216 ms selon le passage (six avec animations, six sans, sur ces deux exe) : sur trois passages contre trois, l'écart des deux va de -70 à 61 ms, et il passait 20 dans 88 tirages sur 400, sans défaut. À 160, aucun des 120 tirages de trois temps relevés avec animations ne tombe. normalMax n'est jugé que si le témoin est sous le sien ; ce que coûtent les animations de ce geste reste tenu, même sous la charge, par les deux verrous du tour 2 (écart de -11 à 3 ms)."
+            "normalMax": 59,
+            "reduitMax": 70,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 39 (38–50), sans animations 50 (48–50)",
+            "raison": "baissé le 25 déc. 2026, sans animations 198 → 106 (86 plus 20 ms), avec 160 → 106 : depuis que Films dessine d'abord les cartes visibles, le geste ne varie plus de 81 à 216 ms, ses six passages de 07:19 vont de 63 à 83, sur un PC pourtant plus lent. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Depuis le 24 déc. 2026, 06:08 : normalMax 160 (137 plus un sixième) à la place de coutMax 20, qui tombait pour rien. La 1re fois, ce geste prend de 81 à 216 ms selon le passage (six avec animations, six sans, sur ces deux exe) : sur trois passages contre trois, l'écart des deux va de -70 à 61 ms, et il passait 20 dans 88 tirages sur 400, sans défaut. À 160, aucun des 120 tirages de trois temps relevés avec animations ne tombe. normalMax n'est jugé que si le témoin est sous le sien ; ce que coûtent les animations de ce geste reste tenu, même sous la charge, par les deux verrous du tour 2 (écart de -11 à 3 ms). ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : avec les animations 106 → 59, sans animations 106 → 70"
         },
         {
             "nom": "Films, quitter une fiche, « Non vus » choisi et la liste descendue",
@@ -236,9 +236,9 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 118,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 96 (94–97), sans animations 98 (97–155)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 65,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 40 (36–49), sans animations 45 (39–52)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 118 → 65, l'écart 20 → 20, en tout 138 → 85"
         },
         {
             "nom": "Films, quitter une fiche, « Non vus » choisi et la liste descendue, tout affiché",
@@ -301,10 +301,10 @@
             "ecran": "mauvaise-fiche-enregistrer",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 28,
-            "reduitMax": 49,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 37 (31–47), sans animations 29 (19–30)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 21,
+            "reduitMax": 42,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 23 (22–23), sans animations 22 (22–26)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 49 → 42, l'écart 28 → 21, en tout 77 → 63"
         },
         {
             "nom": "Playlists M3U, ouvrir le menu du tri de la page",
@@ -334,10 +334,10 @@
             "ecran": "m3u-ouvrir",
             "tour": 2,
             "mesure": "contenu",
-            "reduitMax": 277,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 260 (227–280), sans animations 232 (225–277)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; reduitMax relevé de 271 à 277, un temps déjà vu sur ce même exe ; normalMax à la place de coutMax 48, qui tombait pour rien dans 7 tirages sur 100 de ces passages",
-            "normalMax": 303
+            "reduitMax": 87,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 63 (59–78), sans animations 67 (58–68)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; reduitMax relevé de 271 à 277, un temps déjà vu sur ce même exe ; normalMax à la place de coutMax 48, qui tombait pour rien dans 7 tirages sur 100 de ces passages ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : avec les animations 303 → 83, sans animations 277 → 87",
+            "normalMax": 83
         },
         {
             "nom": "Playlists M3U, ouvrir les groupes, 100 groupes, la 1re fois",
@@ -345,10 +345,10 @@
             "ecran": "m3u-groupes-ouvrir",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 20,
-            "reduitMax": 301,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 200 (193–230), sans animations 258 (235–271)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 28,
+            "reduitMax": 70,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 58 (57–67), sans animations 50 (47–55)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 301 → 70, l'écart 20 → 28, en tout 321 → 98 ; l'écart se recalcule sous le temps sans animations, la limite du geste entier, elle, descend de 321 à 98"
         },
         {
             "nom": "Playlists M3U, ouvrir les groupes, 100 groupes",
@@ -356,10 +356,10 @@
             "ecran": "m3u-groupes-ouvrir",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
-            "reduitMax": 250,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 192 (172–199), sans animations 214 (211–221)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 31,
+            "reduitMax": 59,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 50 (48–52), sans animations 39 (37–41)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 250 → 59, l'écart 20 → 31, en tout 270 → 90 ; l'écart se recalcule sous le temps sans animations, la limite du geste entier, elle, descend de 270 à 90"
         },
         {
             "nom": "Playlists M3U, choisir un groupe",
@@ -422,10 +422,10 @@
             "ecran": "m3u-gerer-enregistrer",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
-            "reduitMax": 71,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 33 (29–55), sans animations 51 (51–55)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 25,
+            "reduitMax": 42,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 27 (25–28), sans animations 22 (19–23)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 71 → 42, l'écart 20 → 25, en tout 91 → 67 ; l'écart se recalcule sous le temps sans animations, la limite du geste entier, elle, descend de 91 à 67"
         },
         {
             "nom": "Playlists M3U, replier la colonne des groupes",
@@ -455,10 +455,10 @@
             "ecran": "favoris-apres-etoile",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 28,
-            "reduitMax": 79,
-            "mesure_du": "exe 69fd350b19, 2026-12-25 07:19 : normal 67 (58–72), sans animations 59 (46–67)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; le témoin de cette série était au-dessus du sien (59 pour 53), mais la mesure était calme : sans animations, 21 gestes sur 22 au plus un sixième au-dessus de leur temps de pose"
+            "coutMax": 30,
+            "reduitMax": 52,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 42 (38–43), sans animations 32 (29–34)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; le témoin de cette série était au-dessus du sien (59 pour 53), mais la mesure était calme : sans animations, 21 gestes sur 22 au plus un sixième au-dessus de leur temps de pose ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 79 → 52, l'écart 28 → 30, en tout 107 → 82 ; l'écart se recalcule sous le temps sans animations, la limite du geste entier, elle, descend de 107 à 82"
         },
         {
             "nom": "Playlists M3U, trier les 10 000 chaînes",
@@ -466,10 +466,10 @@
             "ecran": "m3u-tout-trier",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 31,
-            "reduitMax": 62,
-            "mesure_du": "exe 69fd350b19, 2026-12-25 07:19 : normal 53 (42–68), sans animations 42 (40–54)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; le témoin de cette série était au-dessus du sien (59 pour 53), mais la mesure était calme : sans animations, 21 gestes sur 22 au plus un sixième au-dessus de leur temps de pose"
+            "coutMax": 20,
+            "reduitMax": 55,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 35 (34–48), sans animations 35 (34–36)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; le témoin de cette série était au-dessus du sien (59 pour 53), mais la mesure était calme : sans animations, 21 gestes sur 22 au plus un sixième au-dessus de leur temps de pose ; resserrée le 2026-12-28 10:53 (5-PLAFONDS-A-RESSERRER-SONDE-SANS-GENE-F1) : sans animations 62 → 55, l'écart 31 → 20, en tout 93 → 75"
         },
         {
             "nom": "Playlists M3U, revenir au premier tri des 10 000 chaînes",
@@ -488,10 +488,43 @@
             "ecran": "onglet-movies",
             "tour": 1,
             "mesure": "complet",
-            "normalMax": 361,
-            "reduitMax": 368,
-            "mesure_du": "20261225-0719-f2-cadre : normal 309 (302–353), sans animations 315 (250–364) ; témoin 59 pour 53, machine chargée : un maximum (577 le 24 déc., avant la correction)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 200,
+            "mesure_du": "exe 73f97395e9, le 26 déc. 2026 à 07:29 : normal 168 (158–214), sans animations 171 (149–181). Avant : 20261225-0719-f2-cadre : normal 309 (302–353), sans animations 315 (250–364) ; témoin 59 pour 53, machine chargée : un maximum (577 le 24 déc., avant la correction)",
+            "raison": "26 déc. 2026 à 07:29 : 368 → 200, avec animations 361 → 214, la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-SERIES-BOUGE-ENCORE-450MS-F8) ; l'app d'avant cbb7d011a6 : normal 575 (484–672), sans animations 577 (514–609), elle tombe. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "normalMax": 214
+        },
+        {
+            "nom": "Favoris, les ouvrir par la barre, la 1re fois, tout affiché",
+            "ligne": 8,
+            "ecran": "onglet-favorites",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 20,
+            "reduitMax": 51,
+            "mesure_du": "exe 73f97395e9, le 26 déc. 2026 à 07:29 : normal 31 (30–37), sans animations 31 (31–34)",
+            "raison": "posé le 26 déc. 2026 à 07:29 à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3) ; aussi 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3 ; l'app d'avant cbb7d011a6 : normal 60 (59–84), sans animations 68 (66–76), elle tombe"
+        },
+        {
+            "nom": "Historique, l’ouvrir par la barre, la 1re fois, tout affiché",
+            "ligne": 8,
+            "ecran": "onglet-history",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 23,
+            "reduitMax": 38,
+            "mesure_du": "exe 73f97395e9, le 26 déc. 2026 à 07:29 : normal 21 (17–24), sans animations 18 (16–22)",
+            "raison": "posé le 26 déc. 2026 à 07:29 à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-HISTORIQUE-REPRENDRE-DES-LA-1RE-IMAGE-F3) ; l'app d'avant cbb7d011a6 : normal 47 (40–49), sans animations 46 (36–48), elle tombe"
+        },
+        {
+            "nom": "Séries, la grande image du haut est là, plus rien ne bouge",
+            "ligne": 8,
+            "ecran": "onglet-series",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 24,
+            "reduitMax": 93,
+            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 78 (75–82), sans animations 74 (67–77)",
+            "raison": "posé le 26 déc. 2026 à 07:29 à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-SERIES-BOUGE-ENCORE-450MS-F8) ; l'app d'avant cbb7d011a6 : normal 536 (533–565), sans animations 562 (530–577), elle tombe ; resserrée le 2026-12-28 10:53 (5-LIMITE-SERIES-GRANDE-IMAGE-FONDUS-48-F5) : sans animations 93 → 93, l'écart 48 → 24, en tout 141 → 117"
         }
     ]
 }

@@ -192,6 +192,9 @@
                 "libs/services/src/lib/clipboard-copy.util.ts"
             ],
             "@iptvnator/services/pc-films": ["libs/services/src/pc-films.ts"],
+            "@iptvnator/services/pc-library": [
+                "libs/services/src/pc-library.ts"
+            ],
             "@iptvnator/services/tmdb-match": [
                 "libs/services/src/lib/tmdb/tmdb-match.service.ts"
             ],

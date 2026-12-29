@@ -6,6 +6,7 @@ import {
     getHandler,
     MANAGED_PATH_STATE,
     mockBroadcastDownloadUpdate,
+    mockInspectDetails,
     mockLstat,
     mockLstatSync,
     mockManagedPath,
@@ -303,6 +304,44 @@ describe('downloads events: pause, resume, and reveal', () => {
             ),
         });
         expect(mockOpenPath).not.toHaveBeenCalled();
+    });
+
+    it('reads the size of a film’s picture in its file, and in nothing else (Hugo, 25 Dec 2026 at 20:04)', async () => {
+        const read = (filePath: string) =>
+            getHandler('DOWNLOADS_VIDEO_SIZE')(null, filePath);
+        const videoSize = { height: 304, width: 720 };
+        mockManagedPath(MANAGED_PATH_STATE.MANAGED);
+        mockLstat.mockReturnValue({
+            isFile: () => true,
+            isSymbolicLink: () => false,
+        });
+        mockInspectDetails.mockResolvedValueOnce({ videoSize });
+        // Even one the app does not play: an old format is worth a better copy.
+        await expect(read('/downloads/old.avi')).resolves.toEqual(videoSize);
+        expect(mockInspectDetails.mock.calls).toEqual([
+            [{ url: '/downloads/old.avi' }],
+        ]);
+
+        await expect(read('/downloads/sound.mka.mkv')).resolves.toBeNull();
+        mockInspectDetails.mockRejectedValueOnce(new Error('unreadable'));
+        await expect(read('/downloads/cut.mkv')).resolves.toBeNull();
+
+        // To read a list is to read the stream it names, on his account.
+        mockInspectDetails.mockClear();
+        for (const name of ['a.m3u8', 'a.M3U', 'a.mpd', 'a.mkv.exe']) {
+            await expect(read(`/downloads/${name}`)).resolves.toBeNull();
+        }
+        mockLstat.mockImplementation(() => {
+            throw Object.assign(new Error('missing'), { code: 'ENOENT' });
+        });
+        await expect(read('/downloads/gone.mkv')).resolves.toBeNull();
+        mockLstat.mockReturnValue({
+            isFile: () => true,
+            isSymbolicLink: () => false,
+        });
+        mockManagedPath(MANAGED_PATH_STATE.UNMANAGED);
+        await expect(read('/elsewhere/his.mkv')).resolves.toBeNull();
+        expect(mockInspectDetails).not.toHaveBeenCalled();
     });
 
     describe('a film still downloading, in the app’s own player (idea 131)', () => {

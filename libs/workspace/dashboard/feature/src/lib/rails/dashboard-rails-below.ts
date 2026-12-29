@@ -14,7 +14,11 @@ export const DASHBOARD_RAIL_ROWS: Readonly<
 > = {
     continueWatching: ['dashboard-continue-watching-rail'],
     recentlyWatchedLive: ['dashboard-recent-live-rail'],
-    upcomingEpisodes: ['dashboard-upcoming-rail', 'dashboard-pc-films-rail'],
+    upcomingEpisodes: [
+        'dashboard-upcoming-rail',
+        'dashboard-pc-films-rail',
+        'dashboard-pc-library-rail',
+    ],
     liveFavorites: ['dashboard-live-favorites-rail'],
     favoriteMoviesAndSeries: ['dashboard-favorite-vod-rail'],
     xtreamRecentlyAdded: [

@@ -155,6 +155,9 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             'masquer',
             'titres',
             'réafficher',
+            'chaîne',
+            'chaînes',
+            'channel',
         ],
     },
     {

@@ -7,6 +7,7 @@ import {
     type GlobalRecentItem,
 } from './dashboard-data.service';
 import {
+    askDashboardTmdb,
     buildDashboardTmdbAttempts,
     type DashboardTmdbAttempt,
 } from './dashboard-tmdb-lookup.util';
@@ -30,6 +31,8 @@ export interface DashboardUpcomingAnswer {
     /** The local day it was asked: once a day is enough. */
     readonly asked: string;
     readonly tmdbId: number;
+    /** The number he had chosen by hand (« Choisir dans TMDB »), if any. */
+    readonly chosen?: number;
     /** The next episode; null when none is announced with its whole day. */
     readonly next: {
         readonly season: number;
@@ -88,6 +91,15 @@ function readAnswers(): DashboardUpcomingAnswers {
     } catch {
         return {};
     }
+}
+
+/** Whether it is the answer for the show he means now: a choice since? No. */
+function answersFor(
+    answer: DashboardUpcomingAnswer | undefined,
+    lookup: DashboardTmdbAttempt
+): answer is DashboardUpcomingAnswer {
+    const chosen = lookup.chosen ? lookup.tmdbId : undefined;
+    return answer !== undefined && answer.chosen === chosen;
 }
 
 /** Whether `date` is `today` or one of the six days after it. */
@@ -162,9 +174,10 @@ export class DashboardUpcomingService {
         if (!this.ready()) return [];
         const shows = new Set<number>();
         const episodes: DashboardUpcomingEpisode[] = [];
-        for (const { key, series } of this.series()) {
+        for (const { key, series, lookup } of this.series()) {
             const answer = answers[key];
-            const next = answer?.next;
+            if (!answersFor(answer, lookup)) continue;
+            const { next } = answer;
             if (!next || !isThisWeek(next.date, today)) continue;
             if (shows.has(answer.tmdbId)) continue;
             shows.add(answer.tmdbId);
@@ -197,10 +210,13 @@ export class DashboardUpcomingService {
             const tried = new Set<string>();
             while (this.isAvailable) {
                 const today = localDay(new Date());
-                const next = this.series().find(
-                    ({ key }) =>
-                        !tried.has(key) && this.kept[key]?.asked !== today
-                );
+                const next = this.series().find(({ key, lookup }) => {
+                    const known = this.kept[key];
+                    return (
+                        !tried.has(key) &&
+                        !(answersFor(known, lookup) && known.asked === today)
+                    );
+                });
                 if (!next) return;
                 tried.add(next.key);
                 const answer = await this.ask(next.lookup, today);
@@ -216,18 +232,14 @@ export class DashboardUpcomingService {
         asked: string
     ): Promise<DashboardUpcomingAnswer | null> {
         try {
-            const show = await this.enrichment.enrichTv({
-                title: lookup.title,
-                originalTitle: lookup.originalTitle,
-                tmdbId: lookup.tmdbId,
-                year: lookup.year,
-            });
+            const show = await askDashboardTmdb(this.enrichment, lookup);
             const airing = show && (await this.airing.getAiring(show.id));
             if (!airing) return null;
             const { next } = airing;
             return {
                 asked,
                 tmdbId: show.id,
+                ...(lookup.chosen ? { chosen: lookup.tmdbId } : {}),
                 next: next?.date ? { ...next, date: next.date } : null,
             };
         } catch {

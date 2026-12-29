@@ -747,6 +747,10 @@ test.describe('Aurora: the TV guide on the maquette, and the svg of every icon b
 
                 // A programme's title: its hit hangs below the bar, and the
                 // channels, none of them named so, give way to « no channel ».
+                const lane = await scrollLaneBy(
+                    page,
+                    awayFromNow((await measure(page)).now as number)
+                );
                 await field.fill(title);
                 const hit = guide
                     .getByRole('listbox')
@@ -775,6 +779,31 @@ test.describe('Aurora: the TV guide on the maquette, and the svg of every icon b
                 await page.screenshot({
                     path: test.info().outputPath('guide-champ-resultat.png'),
                 });
+                // Seen in the app on 26 Dec 2026 at 16:55: without a channel,
+                // the lane went back to midnight and stayed there. It keeps its
+                // time, the message in the window's middle, no line across it.
+                await expectKept(page, lane);
+                await expect
+                    .poll(() =>
+                        guide
+                            .locator('.epg-guide__no-rows p')
+                            .evaluate((words) => {
+                                const viewport = words.closest(
+                                    '.epg-guide__viewport'
+                                ) as HTMLElement;
+                                const box = words.getBoundingClientRect();
+                                return Math.abs(
+                                    box.x +
+                                        box.width / 2 -
+                                        viewport.getBoundingClientRect().x -
+                                        viewport.clientWidth / 2
+                                );
+                            })
+                    )
+                    .toBeLessThanOrEqual(1);
+                await expect(guide.locator('.epg-guide__now-line')).toHaveCount(
+                    0
+                );
 
                 // The hit's channel was hidden by the words: the field empties,
                 // the row comes back focused and the programme opens on it —
@@ -794,6 +823,7 @@ test.describe('Aurora: the TV guide on the maquette, and the svg of every icon b
                     page.locator('app-epg-item-description')
                 ).toHaveCount(0);
                 await expect(rowOf(owner)).toBeVisible();
+                await expectKept(page, lane);
                 await expect(rowOf(owner)).toHaveAttribute('tabindex', '0');
                 await page.keyboard.press('Escape');
                 await expect(closeSheet).toHaveCount(0);

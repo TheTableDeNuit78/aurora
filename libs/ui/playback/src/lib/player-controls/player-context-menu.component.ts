@@ -17,6 +17,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { TranslatePipe } from '@ngx-translate/core';
+import { injectKeepMenuAtPointer } from '@iptvnator/ui/components';
 import { contextMenuGroups } from './controls-context-menu';
 import type { ControlsMenuSelection } from './controls-menu-selection';
 import type { ControlsMenuState } from './controls-menu-state';
@@ -80,6 +81,14 @@ export class PlayerContextMenuComponent {
         inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly document = inject(DOCUMENT);
     private readonly changeDetector = inject(ChangeDetectorRef);
+    /** Near an edge it stays at the pointer, as a card's menu (C83 B). */
+    private readonly keepAtPointer = injectKeepMenuAtPointer(
+        this.anchor,
+        (x, y) =>
+            this.openings.update((openings) =>
+                openings.map(({ id }) => ({ id, ...this.inPlayer(x, y) }))
+            )
+    );
     private readonly phone = isTouchPhone();
     private opened = 0;
 
@@ -167,19 +176,24 @@ export class PlayerContextMenuComponent {
             return;
         }
         event.preventDefault();
-        const player = this.host.parentElement?.getBoundingClientRect();
         this.settings().listTracks();
         this.menus().openContext();
         this.openings.set([
             {
                 id: ++this.opened,
-                x: event.clientX - (player?.left ?? 0),
-                y: event.clientY - (player?.top ?? 0),
+                ...this.inPlayer(event.clientX, event.clientY),
             },
         ]);
         // Without a zone the view renders a frame later: the menu and the
         // place it opens from, now.
         this.changeDetector.detectChanges();
         this.anchor()?.openMenu();
+        this.keepAtPointer(event);
+    }
+
+    /** A point of the window, from the player's corner: the anchor's own. */
+    private inPlayer(x: number, y: number): { x: number; y: number } {
+        const player = this.host.parentElement?.getBoundingClientRect();
+        return { x: x - (player?.left ?? 0), y: y - (player?.top ?? 0) };
     }
 }
