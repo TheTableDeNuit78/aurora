@@ -69,27 +69,6 @@ describe('PortalStatusService', () => {
         ).toBe('active');
     });
 
-    it('publishes an account the provider accepts as active, its date gone by only told', () => {
-        const next = jest.fn();
-        Object.assign(service, { healthEvidence: { results: { next } } });
-        service.rememberXtreamResponse('http://example.com', 'user', 'pass', {
-            user_info: { auth: 1, status: 'Active', exp_date: '1577836800' },
-        });
-        expect(next).toHaveBeenCalledWith(
-            expect.objectContaining({
-                result: {
-                    state: 'active',
-                    reason: 'available',
-                    confirmedInactive: false,
-                    expiresAtSeconds: 1577836800,
-                },
-            })
-        );
-        expect(
-            service.getCachedStatus('http://example.com', 'user', 'pass')
-        ).toBe('active');
-    });
-
     it('marks portal status checks as silent background probes', async () => {
         const futureExpDate = String(
             Math.floor(Date.now() / 1000) + 60 * 60 * 24

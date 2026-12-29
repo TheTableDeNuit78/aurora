@@ -43,7 +43,6 @@ import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
 import {
-    afterPhoneRests,
     warmBarPages,
     warmPlayerChunk,
     warmPlayerPicture,
@@ -252,7 +251,7 @@ export class WorkspaceShellComponent {
         // The web players are not on the first route: load them once it has
         // rendered, so the first list or portal opens without waiting for them.
         const router = inject(Router);
-        warmPlayerChunk(router, undefined, afterPhoneRests);
+        warmPlayerChunk(router);
         // The sheets' « ★ » the same way: the first sheet's first layout no
         // longer waits for its system font (H26 4-6).
         warmSheetSymbols(router, inject(DOCUMENT));
@@ -265,8 +264,7 @@ export class WorkspaceShellComponent {
         warmPosterPaint(
             router,
             inject(DOCUMENT),
-            inject(STARTUP_INTRO_FINISHED, { optional: true }),
-            inject(NgZone)
+            inject(STARTUP_INTRO_FINISHED, { optional: true })
         );
 
         // A route swap lands in one task (workspace-route-swap.e2e.ts): the

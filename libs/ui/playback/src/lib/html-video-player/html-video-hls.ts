@@ -9,7 +9,6 @@ import {
     HLS_LIVE_FIRST_PIECE,
     showFirstPieceAsItComes,
 } from '../web-video-support/hls-live-first-piece';
-import { HlsListAgain } from '../web-video-support/hls-list-again';
 import type { HlsListAhead } from '../web-video-support/hls-list-ahead';
 import {
     HLS_LIVE_HELD,
@@ -19,10 +18,7 @@ import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover
 import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
 import { hlsReceived, SilentStream } from '../web-video-support/silent-stream';
-import { relayClosing } from './html-video-audio-relay-bridge';
-import { firstPieceTold, type ListedSound } from './html-video-list-sound';
 import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
-import { noPictureNotice } from './html-video-no-picture';
 import {
     emitFatalHlsPlaybackError,
     emitUnsupportedHlsManifestCodecs,
@@ -69,9 +65,7 @@ export class HtmlVideoHls {
         private readonly config: HtmlVideoMpegTsConfig,
         private readonly handover: HlsWorkerHandover,
         private readonly ahead: HlsListAhead
-    ) {
-        ahead.opens(this, Hls.DefaultConfig);
-    }
+    ) {}
 
     /**
      * Plays `url`, the engine before it stopped; `beforeLoad` runs between
@@ -79,24 +73,16 @@ export class HtmlVideoHls {
      */
     start(url: string, beforeLoad: (hls: Hls) => void): void {
         const isLive = this.config.isLive();
-        // What played before by a relay is over first: its ffmpeg holds the
-        // account's one place. A list takes none: its pieces alone wait.
-        const closing = relayClosing();
-        const list = isLive ? new HlsListAgain(url) : undefined;
-        const hls: Hls = this.handover.start({
-            ...(list
+        const hls = this.handover.start(
+            isLive
                 ? {
                       ...HLS_LIVE_HELD,
                       ...HLS_LIVE_FIRST_PIECE,
-                      pLoader: list.loader(this.ahead.loader()),
-                      fLoader: firstPieceTold((sound) => {
-                          if (this.player === hls)
-                              this.unheard(hls, url, sound);
-                      }),
+                      pLoader: this.ahead.loader(),
                   }
-                : {}),
-            ...(closing ? { autoStartLoad: false } : {}),
-        });
+                : {}
+        );
+        if (isLive) this.ahead.plays(this, Hls.DefaultConfig);
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
             url,
@@ -105,7 +91,6 @@ export class HtmlVideoHls {
             onReconnecting: () => this.config.onReconnecting?.(),
             askPlace: this.config.askPlace?.(),
             pausedCut: new PausedCut(this.config),
-            list,
         });
         this.longPause = new LongPause(this.config.video(), () =>
             this.recovery?.rest(LEFT_IN_PAUSE, () =>
@@ -129,12 +114,6 @@ export class HtmlVideoHls {
         }
         beforeLoad(hls);
         hls.loadSource(url);
-        void closing?.then(() => {
-            if (this.player !== hls) return;
-            // Its list loaded again after a cut starts by itself.
-            hls.config.autoStartLoad = true;
-            hls.startLoad();
-        });
         this.config.play();
     }
 
@@ -148,39 +127,15 @@ export class HtmlVideoHls {
         this.longPause = null;
         this.recovery?.dispose();
         this.recovery = null;
+        this.ahead.stopped(this);
         const hls = this.player;
         this.player = null;
         if (hls) this.handover.leave(hls);
     }
 
-    /** The player itself goes. */
-    destroy(): void {
-        this.stop();
-        this.ahead.closes(this);
-    }
-
     /** Something else than a channel plays: the worker ends too. */
     release(): void {
         this.handover.release();
-    }
-
-    /**
-     * Its `.ts` may need the relay to be heard, or Android's player in the
-     * phone app (4.24); black, it shows more anyway.
-     */
-    private unheard(hls: Hls, url: string, sound: ListedSound): void {
-        const { mute, relayed, black, oldPicture } = sound;
-        const { liveSound, phone } = this.config;
-        const heard = !relayed || liveSound?.available || phone?.().isThere();
-        if (!black && !(mute && heard)) return;
-        if (this.config.playTs?.(sound) || !oldPicture) return;
-        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: no `.ts` for the relay to
-        // convert. Said once hls.js is done with the piece that tells it.
-        setTimeout(() => {
-            if (this.player !== hls) return;
-            this.stop();
-            this.config.emitPlaybackIssue(noPictureNotice(url));
-        });
     }
 
     /** Silent, hls.js stops as at a fatal error: one that played reloads. */

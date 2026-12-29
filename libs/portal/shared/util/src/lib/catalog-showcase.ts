@@ -306,14 +306,13 @@ export class CatalogShowcaseLayoutService {
                 `${untracked(this.noticeHeight)}px`
             );
         };
-        // Its laid-out size, to the tenth. `offsetHeight` rounds: the column
-        // would miss the band's foot. Its rect shrinks with the app while the
-        // intro plays, and nothing says it again once the app is whole: with
-        // no network from the start, the column stayed over the platforms.
-        const observer = new ResizeObserver(([entry]) =>
-            keep((bands) => bands.set(owner, entry.borderBoxSize[0].blockSize))
+        // Not `offsetHeight`, which rounds: the column would miss the band's foot.
+        const observer = new ResizeObserver(() =>
+            keep((bands) =>
+                bands.set(owner, band.getBoundingClientRect().height)
+            )
         );
-        observer.observe(band, { box: 'border-box' });
+        observer.observe(band);
         return () => {
             observer.disconnect();
             keep((bands) => bands.delete(owner));

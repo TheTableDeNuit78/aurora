@@ -324,14 +324,10 @@ describe('PlayerControlsComponent settings panel', () => {
                 options.map((option) => [
                     option.textContent?.trim(),
                     option.getAttribute('aria-checked'),
-                    // What Direct reads as the button goes down
-                    // (5-CHAINE-VERSIONS-DES-L-APPUI-F5): the one playing is
-                    // not started again.
-                    option.getAttribute('data-live-channel'),
                 ])
             ).toEqual([
-                ['4K', 'false', '8'],
-                ['HD', 'true', null],
+                ['4K', 'false'],
+                ['HD', 'true'],
             ]);
             // An arrow only moves: each version played is a stream opened.
             options[1].focus();
@@ -409,28 +405,6 @@ describe('PlayerControlsComponent settings panel', () => {
             expect(
                 query('[data-test-id="player-controls-settings-panel"]')
             ).toBeNull();
-        });
-
-        // APK-MOBILE.md, 4.19: how the phone decodes a film Android plays.
-        it('says at its end a sound nothing reads, and a picture that costs battery', () => {
-            const notes = () =>
-                queryAll('.player-settings__note').map((note) =>
-                    note.textContent?.trim()
-                );
-            component.settings.open();
-            fixture.detectChanges();
-            expect(notes()).toEqual([]);
-
-            fake.state.update((state) => ({
-                ...state,
-                unheardSound: 'MP2',
-                pictureOnProcessor: true,
-            }));
-            fixture.detectChanges();
-            expect(notes()).toEqual([
-                'EMBEDDED_MPV.PLAYER.SOUND_UNREAD',
-                'EMBEDDED_MPV.PLAYER.PICTURE_ON_PROCESSOR',
-            ]);
         });
     });
 

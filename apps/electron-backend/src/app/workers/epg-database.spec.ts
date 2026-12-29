@@ -47,10 +47,8 @@ function createEpgDatabaseMock(
         const get = jest.fn(() =>
             options.probeFindsRow ? { 1: 1 } : undefined
         );
-        // The programmes of the source to remove: two, then none is left.
-        const all = jest.fn().mockReturnValueOnce([4, 7]).mockReturnValue([]);
         statements.set(normalized, run);
-        return { run, get, pluck: () => ({ all }) };
+        return { run, get };
     });
     const transaction = jest.fn((callback: (rows: unknown[]) => void) => {
         return (rows: unknown[]) => callback(rows);
@@ -287,7 +285,7 @@ describe('EpgDatabaseSourceClearOperation', () => {
             normalizeSql(sql)
         );
         const deleteProgramsSql =
-            'DELETE FROM epg_programs WHERE id IN (SELECT value FROM json_each(?))';
+            'DELETE FROM epg_programs WHERE id IN ( SELECT id FROM epg_programs WHERE source_url = ? LIMIT 500 )';
         const deleteOrphanChannelsSql = normalizeSql(`
             DELETE FROM epg_channels
             WHERE source_url = ?
@@ -307,9 +305,9 @@ describe('EpgDatabaseSourceClearOperation', () => {
         expect(preparedSql).not.toContain(
             'DELETE FROM epg_channels WHERE source_url = ?'
         );
-        expect(statements.get(deleteProgramsSql)?.mock.calls).toEqual([
-            ['[4,7]'],
-        ]);
+        expect(statements.get(deleteProgramsSql)).toHaveBeenCalledWith(
+            sourceUrl
+        );
         expect(statements.get(deleteOrphanChannelsSql)).toHaveBeenCalledWith(
             sourceUrl
         );

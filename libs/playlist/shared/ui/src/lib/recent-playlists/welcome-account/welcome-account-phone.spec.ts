@@ -214,15 +214,10 @@ describe('WelcomeAccountComponent — the first launch on a phone held upright',
 describe('EmptyStateComponent — the backup line on a phone held upright', () => {
     const restore = split(read('empty-state/empty-state.welcome-restore.scss'));
 
-    it('hides « Tu as une sauvegarde ? » in a phone’s browser only: its app keeps it, a finger high', () => {
-        const inApp = '.welcome-restore--phone-app';
-        expect(
-            declarations(restore.phone, `.welcome-restore:not(${inApp})`)
-        ).toBe('display: none;');
-        expect(declarations(restore.phone, inApp)).toContain('display: flex;');
-        expect(
-            declarations(restore.phone, `${inApp} .welcome-restore__link`)
-        ).toBe('min-height: 48px;');
+    it('hides « Tu as une sauvegarde ? » inside the phone’s query, and only there', () => {
+        expect(declarations(restore.phone, '.welcome-restore')).toBe(
+            'display: none;'
+        );
         expect(restore.outside).not.toMatch(/display:\s*none/);
         // The PC keeps it.
         expect(declarations(restore.outside, '.welcome-restore')).toContain(
@@ -241,9 +236,7 @@ describe('EmptyStateComponent — the backup line on a phone held upright', () =
         expect(box).toContain('min-height: 0;');
         expect(selectors(restore.phone)).toEqual([
             ':host(.empty-state-host--welcome)',
-            '.welcome-restore:not(.welcome-restore--phone-app)',
-            '.welcome-restore--phone-app',
-            '.welcome-restore--phone-app .welcome-restore__link',
+            '.welcome-restore',
         ]);
         expect(
             declarations(restore.outside, ':host(.empty-state-host--welcome)')

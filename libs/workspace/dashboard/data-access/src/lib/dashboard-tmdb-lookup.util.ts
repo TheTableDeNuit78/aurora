@@ -1,5 +1,4 @@
 import {
-    rowWideImage,
     tmdbTitleChoice,
     type TmdbDetails,
     type TmdbEnrichmentService,
@@ -96,8 +95,13 @@ function storedIdentity(
  * episode array — and retrying it as a movie would trade that evidence
  * for a same-title film: the gate cannot tell an adaptation sharing its
  * show's name and year from the show itself.
+ *
+ * DEFAUT-VITRINE-CHOIX-TMDB-F2: his own choice on the sheet comes before all
+ * of it, as on the cards (`askCardTitle`). It never reaches the `content`
+ * row, so the home page kept the wrong film's image and plot. « Choisir dans
+ * TMDB »: that number alone; « Données du fournisseur »: no lookup.
  */
-export function automaticDashboardTmdbAttempts(
+export function buildDashboardTmdbAttempts(
     item: DashboardTmdbLookupItem
 ): DashboardTmdbAttempt[] {
     if (item.type !== 'movie' && item.type !== 'series') {
@@ -118,6 +122,14 @@ export function automaticDashboardTmdbAttempts(
 
     const mediaType: TmdbMediaType =
         hints?.mediaType ?? (item.type === 'series' ? 'tv' : 'movie');
+    const choice = tmdbTitleChoice(mediaType, title);
+    if (choice?.mode === 'provider') {
+        return [];
+    }
+    if (choice?.mode === 'manual') {
+        const { tmdbId } = choice;
+        return [{ mediaType, title, tmdbId, year: null, chosen: true }];
+    }
     // Only a `content` row can carry these, and only Xtream reaches that
     // table — so a row holding them is an Xtream row whose detail page has
     // been opened. Stalker states the same facts through `hints`, which wins
@@ -149,46 +161,6 @@ export function automaticDashboardTmdbAttempts(
 }
 
 /**
- * The attempts the home page makes for one activity row.
- *
- * DEFAUT-VITRINE-CHOIX-TMDB-F2: his own choice on the sheet comes before what
- * the row says, as on the cards (`askCardTitle`). It never reaches the
- * `content` row, so the home page kept the wrong film's image and plot.
- * « Choisir dans TMDB »: that number alone; « Données du fournisseur »: no
- * lookup.
- */
-export function buildDashboardTmdbAttempts(
-    item: DashboardTmdbLookupItem
-): DashboardTmdbAttempt[] {
-    const automatic = automaticDashboardTmdbAttempts(item);
-    const [primary] = automatic;
-    if (!primary) {
-        return automatic;
-    }
-    const { mediaType, title } = primary;
-    const choice = tmdbTitleChoice(mediaType, title);
-    if (choice?.mode === 'provider') {
-        return [];
-    }
-    if (choice?.mode === 'manual') {
-        const { tmdbId } = choice;
-        return [{ mediaType, title, tmdbId, year: null, chosen: true }];
-    }
-    return automatic;
-}
-
-/** The wide image of an activity row, never one he turned down on the sheet. */
-export function dashboardRowWideImage(
-    item: DashboardTmdbLookupItem & Pick<PortalActivityItem, 'backdrop_url'>
-): string | undefined {
-    if (!item.backdrop_url) return undefined;
-    const [primary] = automaticDashboardTmdbAttempts(item);
-    return primary
-        ? rowWideImage(primary.mediaType, primary.title, item.backdrop_url)
-        : item.backdrop_url;
-}
-
-/**
  * Identity of the lookup for an item — memo keys, and the staleness guard
  * callers compare against while a request is in flight.
  *
@@ -214,23 +186,19 @@ export function dashboardTmdbLookupKey(item: DashboardTmdbLookupItem): string {
         : `${item.type}:${item.title}`;
 }
 
-/**
- * What TMDB says for one attempt: the home page asks it nowhere else.
- * `onUnanswered`: it could not be asked (`TmdbEnrichmentQuery`).
- */
+/** What TMDB says for one attempt: the home page asks it nowhere else. */
 export function askDashboardTmdb(
     enrichment: Pick<
         TmdbEnrichmentService,
         'enrichMovie' | 'enrichTv' | 'getDetailsForMatch'
     >,
-    attempt: DashboardTmdbAttempt,
-    onUnanswered?: () => void
+    attempt: DashboardTmdbAttempt
 ): Promise<TmdbDetails | null> {
     const { mediaType, title, originalTitle, tmdbId, year } = attempt;
     if (attempt.chosen && tmdbId !== undefined) {
         return enrichment.getDetailsForMatch(mediaType, tmdbId);
     }
-    const query = { title, originalTitle, tmdbId, year, onUnanswered };
+    const query = { title, originalTitle, tmdbId, year };
     return mediaType === 'tv'
         ? enrichment.enrichTv(query)
         : enrichment.enrichMovie(query);

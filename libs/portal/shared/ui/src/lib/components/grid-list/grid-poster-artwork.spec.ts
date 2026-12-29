@@ -1,10 +1,5 @@
-import { TestBed } from '@angular/core/testing';
 import type { PosterTwins } from '@iptvnator/ui/components';
-import {
-    drawnCardPoster,
-    GridPosterArtwork,
-    tmdbPosterOf,
-} from './grid-poster-artwork';
+import { GridPosterArtwork, tmdbPosterOf } from './grid-poster-artwork';
 
 // C161 c (Hugo, 28 Nov 2026 at 01:30: « 161 C »): a film's or a series' card
 // whose addresses all broke draws last the poster TMDB gave its name — never a
@@ -63,19 +58,12 @@ describe('GridPosterArtwork.shown, the TMDB poster last', () => {
     const TMDB = 'https://image.tmdb.org/t/p/w500/fromPass.jpg';
     const SIZED = 'https://image.tmdb.org/t/p/w342/fromPass.jpg';
     const artwork = () =>
-        TestBed.runInInjectionContext(
-            () =>
-                new GridPosterArtwork({
-                    cardAddresses: (poster?: string) =>
-                        poster === OWN
-                            ? [OWN, TWIN]
-                            : poster
-                              ? [SIZED, poster]
-                              : [],
-                    broke: jest.fn(),
-                    drew: jest.fn(),
-                } as unknown as PosterTwins)
-        );
+        new GridPosterArtwork({
+            cardAddresses: (poster?: string) =>
+                poster === OWN ? [OWN, TWIN] : poster ? [SIZED, poster] : [],
+            broke: jest.fn(),
+            drew: jest.fn(),
+        } as unknown as PosterTwins);
     const broken = (a: GridPosterArtwork, ...addresses: string[]) => {
         for (const address of addresses) {
             a.broke({ target: null } as unknown as Event, address);
@@ -106,47 +94,6 @@ describe('GridPosterArtwork.shown, the TMDB poster last', () => {
         expect(a.shown(OWN, false, () => undefined)).toBeUndefined();
         broken(a, SIZED, TMDB);
         expect(a.shown(OWN, false, () => TMDB)).toBeUndefined();
-    });
-
-    // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: seven posters of
-    // nine stayed on their letters in Films.
-    it('draws again, the network back, the poster and the logo its absence broke', () => {
-        const onLine = jest.spyOn(navigator, 'onLine', 'get');
-        const network = (there: boolean) => {
-            onLine.mockReturnValue(there);
-            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
-            TestBed.tick();
-        };
-        const a = artwork();
-        network(false);
-        broken(a, OWN, TWIN);
-        const shown = () => [a.shown(OWN, false), a.shown(OWN, true)];
-        expect(shown()).toEqual([undefined, undefined]);
-        network(true);
-        expect(shown()).toEqual([OWN, OWN]);
-        expect(a.hasFailed(OWN)).toBe(false);
-        onLine.mockRestore();
-    });
-
-    // The mobile app, 4.32: the phone app names the films and series it draws.
-    it('tells each film and series drawn with its own address, never a channel nor a card that asks itself', () => {
-        const a = artwork();
-        const posters = { posterOf: jest.fn(() => TMDB), drawn: jest.fn() };
-        const film = { name: 'FR - Up (2009)' };
-        const channel = { name: 'TF1' };
-        const file = { ownPosterOnly: true, title: 'Dune' };
-        expect(drawnCardPoster(a, posters, file, 'vod', OWN, false)).toBe(OWN);
-        expect(drawnCardPoster(a, posters, film, 'vod', OWN, false)).toBe(OWN);
-        expect(
-            drawnCardPoster(a, posters, film, 'series', undefined, false)
-        ).toBe(SIZED);
-        expect(drawnCardPoster(a, posters, channel, 'live', OWN, true)).toBe(
-            OWN
-        );
-        expect(posters.drawn.mock.calls).toEqual([
-            [film.name, 'movie', OWN],
-            [film.name, 'series', undefined],
-        ]);
     });
 
     it('never asks for a logo, which keeps its one address', () => {

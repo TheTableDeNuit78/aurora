@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { oncePhoneRests, PHONE_CALM } from './phone-calm';
+import { PHONE_CALM } from './phone-calm';
 
 describe('PHONE_CALM', () => {
     const page = globalThis as { AuroraPhone?: unknown };
@@ -38,27 +38,5 @@ describe('PHONE_CALM', () => {
         expect(calm()).toBe(false);
         say('calm', true);
         expect(calm()).toBe(false);
-    });
-
-    // The mobile app, 4.76.
-    it('lets what can wait run at once, or once the phone rests, one time', () => {
-        const run = jest.fn();
-        // A browser, then a phone at rest.
-        oncePhoneRests(run);
-        say('calm', false);
-        oncePhoneRests(run);
-        expect(run).toHaveBeenCalledTimes(2);
-
-        say('calm', true);
-        oncePhoneRests(run);
-        say('calm', true);
-        // Only its own word tells it.
-        say('media', false);
-        expect(run).toHaveBeenCalledTimes(2);
-        say('calm', false);
-        expect(run).toHaveBeenCalledTimes(3);
-        say('calm', true);
-        say('calm', false);
-        expect(run).toHaveBeenCalledTimes(3);
     });
 });

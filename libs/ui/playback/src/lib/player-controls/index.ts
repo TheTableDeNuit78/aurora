@@ -33,4 +33,3 @@ export * from './controls-volume';
 export * from './controls-format.utils';
 export * from './web-player-controls.flag';
 export * from './web-video-controls.adapter';
-export * from './web-video-timeline';

@@ -25,7 +25,6 @@ import {
     WorkspaceStartupPreferencesService,
     WORKSPACE_SHELL_ACTIONS,
 } from '@iptvnator/workspace/shell/util';
-import { PhonePrepareService } from '../../workspace-sources/phone-prepare.service';
 import { AURORA_LOADING_SCREEN_DELAY_MS } from './helpers/aurora-loading-screen';
 import { WorkspaceShellFacade } from './workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
@@ -62,7 +61,6 @@ class MockXtreamStore {
     readonly serialStreams = signal<unknown[]>([{ id: 3 }]);
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
-    searchAhead = jest.fn();
     setCategorySearchTerm = jest.fn((term: string) =>
         this.categorySearchTerm.set(term)
     );
@@ -261,7 +259,6 @@ describe('WorkspaceShellFacade', () => {
                     provide: PlaylistRefreshActionService,
                     useValue: {
                         canRefresh: jest.fn(() => true),
-                        isBlocked: jest.fn(() => false),
                         isRefreshing: signal(false),
                         isWorking: signal(false),
                         refreshPreparation:
@@ -337,59 +334,6 @@ describe('WorkspaceShellFacade', () => {
         refresh.isRefreshing.set(false);
     });
 
-    // Hugo, 28 Dec 2026 at 15:28, #3070: « remet rafraichir dans le tel serie
-    // et films stp ». Without a PC, it is « Préparer » of « Comptes » (4.15).
-    it('in the phone app, asks the provider itself, once, and says it runs', () => {
-        const phone = globalThis as { AuroraPhone?: unknown };
-        phone.AuroraPhone = { tell: jest.fn() };
-        try {
-            const pc = TestBed.inject(
-                PlaylistRefreshActionService
-            ) as unknown as Record<
-                'canRefresh' | 'isBlocked' | 'refresh',
-                jest.Mock
-            >;
-            // A phone has not the PC's database.
-            pc.canRefresh.mockReturnValue(false);
-            const blocked = signal(false);
-            pc.isBlocked.mockImplementation(() => blocked());
-            const preparing = signal(false);
-            const phonePrepare = TestBed.inject(PhonePrepareService);
-            jest.spyOn(phonePrepare, 'isPreparing').mockImplementation(
-                (id) => id === 'pl-1' && preparing()
-            );
-            const prepare = jest
-                .spyOn(phonePrepare, 'prepare')
-                .mockImplementation(async () => preparing.set(true));
-
-            expect(facade.canRefreshPlaylist()).toBe(true);
-            expect(facade.isRefreshingPlaylist()).toBe(false);
-            facade.refreshCurrentPlaylist();
-            facade.refreshCurrentPlaylist();
-            expect(prepare.mock.calls).toEqual([[activePlaylistSignal()]]);
-            expect(facade.isRefreshingPlaylist()).toBe(true);
-            expect(facade.canRefreshPlaylist()).toBe(false);
-            preparing.set(false);
-            expect(facade.isRefreshingPlaylist()).toBe(false);
-            expect(facade.canRefreshPlaylist()).toBe(true);
-
-            // The account is being deleted, or taken over.
-            blocked.set(true);
-            expect(facade.canRefreshPlaylist()).toBe(false);
-            expect(pc.refresh).not.toHaveBeenCalled();
-
-            // A list by its address keeps the way it had.
-            const m3u = createPlaylistMeta('pl-3', 'Playlist C');
-            pc.canRefresh.mockReturnValue(true);
-            activePlaylistSignal.set(m3u);
-            facade.refreshCurrentPlaylist();
-            expect(pc.refresh.mock.calls).toEqual([[m3u]]);
-            expect(prepare).toHaveBeenCalledTimes(1);
-        } finally {
-            delete phone.AuroraPhone;
-        }
-    });
-
     it('exposes the global active download count when supported', () => {
         downloadsActiveCountSignal.set(3);
 
@@ -410,18 +354,6 @@ describe('WorkspaceShellFacade', () => {
 
         facade.currentUrl.set('/workspace/dashboard');
         router.navigate.mockClear();
-
-        jest.useFakeTimers();
-        try {
-            // Home has no account's page open: the one Enter would open.
-            facade.onSearchInput('Matrix');
-            jest.advanceTimersByTime(150);
-        } finally {
-            jest.useRealTimers();
-        }
-        expect(xtreamStore.searchAhead.mock.calls).toEqual([
-            ['pl-1', 'Matrix'],
-        ]);
 
         facade.onSearchEnter('Matrix');
 

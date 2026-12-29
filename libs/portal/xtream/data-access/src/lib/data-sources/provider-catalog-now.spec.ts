@@ -151,24 +151,21 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
         expect(asked()).toEqual([]);
     });
 
-    it('the open screens read them again once, at once: a film in the small player does not keep his old list under « à jour »', async () => {
+    it('the open screens read them again once, and not under a film', async () => {
+        let closeFilm: () => void = () => undefined;
         await keepAll();
-        // What the day's update waits for never comes: the film still plays.
-        newPage(() => new Promise<void>(() => undefined));
+        newPage(() => new Promise((resolve) => (closeFilm = resolve)));
         const mine = openCatalog(ACCOUNT);
         TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
         for (const type of TYPES) await list(type);
 
-        given.movie = rows('movie', 1, 2, 3);
         expect(await prepare()).toMatchObject({ whole: true });
+        await settle();
+        expect(mine.reloadCategories).not.toHaveBeenCalled();
+        closeFilm();
         await settle();
         expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
         expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
-
-        // The same three again (C729): « à jour », and nothing to read again.
-        expect(await prepare()).toEqual({ whole: true, movies: 0, series: 0 });
-        await settle();
-        expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
     });
 
     it('a list that fails, or comes empty, leaves the one he had, and is said', async () => {
@@ -180,12 +177,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
             movie: [],
             series: rows('series', 1, 2),
         };
-        expect(await prepare()).toEqual({
-            whole: false,
-            partly: true,
-            movies: 0,
-            series: 1,
-        });
+        expect(await prepare()).toEqual({ whole: false, movies: 0, series: 1 });
         // One that fails does not stop the next.
         expect(asked().slice(-3)).toEqual(TYPES);
         expect(titles(await list('movie'))).toEqual(['movie 1', 'movie 2']);
@@ -202,79 +194,6 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
         expect(await prepare()).toEqual({ whole: false, movies: 0, series: 0 });
         await settle();
         expect(mine.reloadCategories).not.toHaveBeenCalled();
-    });
-
-    /** How many rows, from the first: a catalog long enough to be judged. */
-    const many = (type: Type, count: number) =>
-        rows(type, ...Array.from({ length: count }, (_, at) => at + 1));
-
-    it('a list much shorter than his leaves it, as on the PC, and is said; the day counts as done', async () => {
-        jest.useFakeTimers();
-        const pass = (ms: number) => jest.advanceTimersByTimeAsync(ms);
-        const after = async <T>(asking: Promise<T>): Promise<T> => {
-            await pass(200);
-            return asking;
-        };
-        given.movie = many('movie', 100);
-        await after(list('movie'));
-        const refused = { whole: false, shorter: true, movies: 0, series: 0 };
-
-        // Under 80 of 100, the next day: his stay, on the screen and on the phone.
-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
-        given.movie = many('movie', 79);
-        expect(await after(prepare(['movie']))).toEqual(refused);
-        expect(await after(list('movie'))).toHaveLength(100);
-        // Not 83 MB at each return, nor at each opening: the next day's update.
-        apiService.getStreams.mockClear();
-        document.dispatchEvent(new Event('visibilitychange'));
-        await pass(UNTOUCHED_MS * 2);
-        expect(asked()).toEqual([]);
-        newPage();
-        expect(await after(list('movie'))).toHaveLength(100);
-        await pass(UNTOUCHED_MS * 2);
-        expect(asked()).toEqual([]);
-
-        // Pressed again the same day, it says the same.
-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS / 2);
-        expect(await after(prepare(['movie']))).toEqual(refused);
-
-        // Back a day after the first: that is what this provider has now.
-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS / 2);
-        expect(await after(prepare(['movie']))).toMatchObject({ whole: true });
-        expect(await after(list('movie'))).toHaveLength(79);
-    });
-
-    it('80 of 100 are taken; so is any list of an account of a few titles, or a shorter one not seen the day before', async () => {
-        jest.useFakeTimers();
-        const after = async <T>(asking: Promise<T>): Promise<T> => {
-            await jest.advanceTimersByTimeAsync(200);
-            return asking;
-        };
-        const came = async (count: number) => {
-            given.movie = many('movie', count);
-            return (await after(prepare(['movie'])))?.whole;
-        };
-        given.movie = many('movie', 100);
-        await after(list('movie'));
-        expect(await came(80)).toBe(true);
-        expect(await came(60)).toBe(false);
-        // Much shorter still, a day later: another cut, not the same list.
-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
-        expect(await came(20)).toBe(false);
-        // His whole list back: the cut is forgotten.
-        expect(await came(100)).toBe(true);
-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
-        expect(await came(20)).toBe(false);
-        // Forgotten too when it is, to the letter, the one he has (C729).
-        expect(await came(100)).toBe(true);
-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
-        expect(await came(20)).toBe(false);
-        expect(await after(list('movie'))).toHaveLength(100);
-
-        given.series = many('series', 49);
-        await after(list('series'));
-        given.series = many('series', 1);
-        expect((await after(prepare(['series'])))?.whole).toBe(true);
     });
 
     it('a first catalog is not « new films »; the next opening reads it, though nothing was kept a moment before', async () => {

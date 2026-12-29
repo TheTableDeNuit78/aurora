@@ -44,9 +44,6 @@
                         [class.player-settings__option--selected]="
                             version.selected
                         "
-                        [attr.data-live-channel]="
-                            version.selected ? null : version.id
-                        "
                         (click)="settings().chooseVersion(version.id)"
                     >
                         <span>{{
@@ -682,25 +679,5 @@
                 }
             </div>
         </section>
-    }
-
-    <!-- 4.19: how the phone decodes this film. -->
-    @if (state().unheardSound; as sound) {
-        <p
-            class="player-settings__note"
-            data-test-id="player-settings-sound-unread"
-        >
-            {{
-                'EMBEDDED_MPV.PLAYER.SOUND_UNREAD' | translate: { sound: sound }
-            }}
-        </p>
-    }
-    @if (state().pictureOnProcessor) {
-        <p
-            class="player-settings__note"
-            data-test-id="player-settings-on-processor"
-        >
-            {{ 'EMBEDDED_MPV.PLAYER.PICTURE_ON_PROCESSOR' | translate }}
-        </p>
     }
 </div>

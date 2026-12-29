@@ -4,7 +4,6 @@ import {
     followTitleChoice,
     onTmdbTitleChoice,
     readTmdbTitleChoice,
-    rowWideImage,
     tellTmdbTitleChoice,
     titlesFollowingChoice,
     tmdbMatchTitleKey,
@@ -138,18 +137,11 @@ describe('tmdbTitleChoice', () => {
         const seen = computed(() =>
             tmdbTitleChoice('movie', 'The Odyssey (2026)')
         );
-        // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: the row's wide image
-        // comes from the match he turned down.
-        const wide = 'https://image.tmdb.org/t/p/w1280/first-match.jpg';
-        const kept = computed(() => rowWideImage('movie', ODYSSEY, wide));
         save(null);
         expect(seen()).toBeNull();
-        expect(kept()).toBe(wide);
 
         save(chosen);
         expect(seen()).toEqual(chosen);
-        expect(kept()).toBeUndefined();
-        expect(rowWideImage('tv', ODYSSEY, wide)).toBe(wide);
         const listed = jest.spyOn(Storage.prototype, 'key');
         expect(tmdbTitleChoice('movie', ODYSSEY)).toEqual(chosen);
         expect(tmdbTitleChoice('tv', ODYSSEY)).toBeNull();
@@ -158,10 +150,8 @@ describe('tmdbTitleChoice', () => {
 
         save({ mode: 'provider' });
         expect(seen()).toEqual({ mode: 'provider' });
-        expect(kept()).toBeUndefined();
         save(null);
         expect(seen()).toBeNull();
-        expect(kept()).toBe(wide);
     });
 });
 

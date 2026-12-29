@@ -1,6 +1,6 @@
 import { SourceHealthEvidenceService } from './source-health-evidence.service';
 import {
-    xtreamAccountHealth,
+    accountHealth,
     sourceHealthUnknown,
 } from '@iptvnator/shared/interfaces';
 import { Injectable, inject } from '@angular/core';
@@ -249,7 +249,11 @@ export class PortalStatusService {
         );
         const info = response?.user_info;
         if (info) {
-            const result = xtreamAccountHealth(response);
+            const result = accountHealth(
+                info.status,
+                resolveXtreamPortalExpiration(response) ?? undefined,
+                info.auth === true || info.auth === 1 || info.auth === '1'
+            );
             this.healthEvidence?.results.next({
                 playlist: { _id: '', ...connection },
                 result:

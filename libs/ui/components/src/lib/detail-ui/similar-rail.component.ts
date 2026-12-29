@@ -5,8 +5,8 @@ import {
     inject,
     input,
     output,
+    signal,
 } from '@angular/core';
-import { FailedUntilBack } from '@iptvnator/services';
 import { titleDisplay } from '@iptvnator/shared/interfaces';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PosterTwins } from '../content-hero/poster-twins.service';
@@ -80,7 +80,7 @@ export class SimilarRailComponent<T extends SimilarRailItem = SimilarRailItem> {
         urgent: boolean;
     }>();
 
-    private readonly failedPosters = new FailedUntilBack();
+    readonly failedPosters = signal<Record<string, true>>({});
 
     readonly cards = computed<readonly SimilarRailCard<T>[]>(() =>
         this.items().map((item) => {
@@ -100,15 +100,15 @@ export class SimilarRailComponent<T extends SimilarRailItem = SimilarRailItem> {
      * (5-AFFICHES-TAILLE-RANGEES-FICHE-F8): lighter, and loaded once for all.
      */
     posterFor(item: SimilarRailItem): string | null {
-        const failed = this.failedPosters.now();
+        const failed = this.failedPosters();
         return (
             this.twins
                 .cardAddresses(item.posterUrl)
-                .find((url) => !failed.has(url)) ?? null
+                .find((url) => !failed[url]) ?? null
         );
     }
 
     markFailed(url: string): void {
-        this.failedPosters.add(url);
+        this.failedPosters.update((failed) => ({ ...failed, [url]: true }));
     }
 }

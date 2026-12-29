@@ -6,14 +6,11 @@ import {
     APP_MENU_OPEN,
     ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST,
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
-    databaseArguments,
-    databaseChannel,
     OPEN_FILE,
     WINDOW_BACK_REQUESTED,
     WINDOW_MINI_FLOAT_POINTER,
 } from '@iptvnator/shared/interfaces';
 import type {
-    AudioRelayOpenPayload,
     DownloadMetadataSnapshot,
     ElectronBridgeApi,
 } from '@iptvnator/shared/interfaces';
@@ -110,11 +107,6 @@ describe('main preload DB IPC contract', () => {
                 channel,
                 ...forwardedArgs
             );
-            // The phone's page has no bridge: it asks by this rule (4.12).
-            if (!method.startsWith('db')) return;
-            expect(databaseChannel(method)).toBe(channel);
-            const sent = databaseArguments(method, args);
-            expect(sent.slice(0, forwardedArgs.length)).toEqual(forwardedArgs);
         }
     );
 
@@ -214,25 +206,6 @@ describe('main preload DB IPC contract', () => {
                 referer: 'http://panel.example/',
                 origin: null,
             }
-        );
-
-        // 5-REPRISE-RELAYEE-PISTES-RELUES-F4: every field of the type, by
-        // `Required`. One the bridge forgets is lost without a word: a resume
-        // had its film listed again each time, its second never sent.
-        const asked: Required<AudioRelayOpenPayload> = {
-            url: 'http://panel.example/series/u/p/43.mkv',
-            userAgent: null,
-            referer: null,
-            origin: null,
-            convertVideo: true,
-            rewrapVideo: true,
-            live: true,
-            startSeconds: 534.2,
-        };
-        await api.openAudioRelay?.(asked);
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'AUDIO_RELAY_OPEN',
-            asked
         );
 
         await api.closeAudioRelay?.('token-1');

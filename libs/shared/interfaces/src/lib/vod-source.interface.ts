@@ -84,7 +84,6 @@ export interface AudioRelayOpenPayload extends StreamProbeHeaders {
      * C367 C: the player saw the film arrive without a single frame decoded
      * (an H.264 Baseline picture Chromium's D3D11 decoder never gives back):
      * the relay converts the picture to H.264 Main too. Absent: copied.
-     * With `live`, a channel in MPEG-2, which no engine of the page reads.
      */
     convertVideo?: boolean;
     /**
@@ -93,12 +92,6 @@ export interface AudioRelayOpenPayload extends StreamProbeHeaders {
      * copies it re-wrapped with 4-byte ones. Absent: copied as it is.
      */
     rewrapVideo?: boolean;
-    /**
-     * DEFAUT-CHAINE-SON-AC3-F7: a channel, read from now on and given back
-     * as MPEG-TS. Opened without being listed: that would take a second
-     * connection of the account. Absent: a film.
-     */
-    live?: boolean;
     /**
      * 5-REPRISE-RELAYEE-PISTES-RELUES-F4: the second a resume starts at.
      * Relayed before, the film opens from what the PC kept of it, its
@@ -266,12 +259,6 @@ export interface VodSourceProbeResult {
      * (3R-PC-REPRENDRE-CONTENEUR-F5) — the provider is down, not the title.
      */
     unreachable?: true;
-    /**
-     * With « unknown » only: the server answers nothing without opening the
-     * film, and it was not opened — a place of its account is in use, or not
-     * given back yet (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
-     */
-    placeTaken?: true;
 }
 
 /**
