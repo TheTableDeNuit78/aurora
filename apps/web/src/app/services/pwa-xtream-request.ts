@@ -247,8 +247,8 @@ export async function forwardPwaXtreamRequest(
  * - anything else keeps its detailed sentence. The result keeps the message
  *   for the logs and the callers.
  */
-function openXtreamFailureToast(
-    transport: XtreamTransport,
+export function openXtreamFailureToast(
+    transport: Pick<XtreamTransport, 'snackBar' | 'translate'>,
     failure: unknown,
     normalizedMessage: string
 ): void {

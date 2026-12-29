@@ -16,6 +16,7 @@ import {
     windowEpgItemsAtProviderClock,
 } from '@iptvnator/shared/interfaces';
 import { XtreamAccountInfo } from '../account-info/account-info.interface';
+import { quietFailureSayer } from './xtream-quiet-failure';
 import { XtreamServerMirrorsService } from './xtream-server-mirrors.service';
 
 /**
@@ -70,6 +71,9 @@ export class XtreamApiService {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly mirrors = inject(XtreamServerMirrorsService);
     private readonly logger = createLogger('XtreamApiService');
+
+    /** Says a quiet request's failure now that a sheet waited for it. */
+    readonly sayFailure = quietFailureSayer(this.dataService, this.logger);
 
     async cancelSession(sessionId: string): Promise<boolean> {
         if (

@@ -213,6 +213,8 @@ test('refuses a right nobody chose, and some whatever the list says', async () =
         'android.permission.REQUEST_INSTALL_PACKAGES',
         'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
         'android.permission.WAKE_LOCK',
+        'android.permission.RECEIVE_SMS',
+        'android.permission.READ_SMS',
     ]) {
         const rights = structuredClone(references.rights);
         rights.permissions[name] = 'allowed by mistake';
@@ -235,6 +237,21 @@ test('refuses a part nobody chose, not the ones it only looks for', async () => 
         await refusedFor(
             { manifest: MANIFEST + component(tag, 'com.example.Extra') },
             new RegExp(`${tag} com\\.example\\.Extra`)
+        );
+    }
+    // The app of 29 Dec 2026: Play Protect blocked it on the phone, for the first of these.
+    for (const guard of [
+        'android.permission.BIND_ACCESSIBILITY_SERVICE',
+        'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
+    ]) {
+        const rights = structuredClone(references.rights);
+        rights.services['com.example.Lock'] = 'allowed by mistake';
+        await refusedFor(
+            {
+                rights,
+                manifest: `${MANIFEST}${component('service', 'com.example.Lock')}            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="${guard}" (Raw: "${guard}")\n`,
+            },
+            new RegExp(`^com\\.example\\.Lock : ${guard}, Google bloque`)
         );
     }
 });

@@ -11,6 +11,13 @@ export interface PlaylistUrlProbe {
     isM3u: boolean;
 }
 
+/** Why an Xtream request failed, as its ERROR result carries it. */
+export interface XtreamRequestFailure {
+    readonly message: string;
+    readonly status?: number;
+    readonly code?: string;
+}
+
 export abstract class DataService {
     /** The caller presents explicit recovery inside its own focus scope. */
     playlistImportRecovery(
@@ -42,6 +49,14 @@ export abstract class DataService {
         void _url;
         void _userAgent;
         return Promise.resolve(null);
+    }
+    /**
+     * Says the failure of an Xtream request sent quietly (`suppressErrorLog`)
+     * as the request itself would have: nobody waited for it then, a sheet
+     * does now (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3).
+     */
+    sayXtreamFailure(_failure: XtreamRequestFailure): void | Promise<void> {
+        void _failure;
     }
     abstract sendIpcEvent<T = unknown>(
         type: string,

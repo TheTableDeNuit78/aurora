@@ -10,13 +10,6 @@ export const PHONE_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['phone-app'],
     },
     {
-        id: 'phone-whole-lock',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.WHOLE_LOCK',
-        keywords: ['lock', 'verrou', 'pin', 'child', 'accessibility'],
-        requires: ['phone-app'],
-    },
-    {
         id: 'phone-other-player',
         section: 'phone-app',
         labelKey: 'SETTINGS.PHONE_APP.OTHER_PLAYER',

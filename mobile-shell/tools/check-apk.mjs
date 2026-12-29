@@ -18,8 +18,19 @@ import { pathToFileURL } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import sharp from 'sharp';
 
+/**
+ * Play Protect blocks an app that may ask for one of these and does not come from the Play Store:
+ * https://developers.google.com/android/play-protect/warning-dev-guidance
+ * The SMS are asked for as a right; the other two are what a service says Android alone may call it by.
+ */
+const BLOCKED =
+    'Google bloque l’app dès la pose, hors du Play Store (celle du 29 déc. 2026)';
 /** Refused even when apk-rights.json allows them. */
 const NEVER = {
+    'android.permission.RECEIVE_SMS': BLOCKED,
+    'android.permission.READ_SMS': BLOCKED,
+    'android.permission.BIND_ACCESSIBILITY_SERVICE': BLOCKED,
+    'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE': BLOCKED,
     'android.permission.REQUEST_INSTALL_PACKAGES':
         'Google bloque une app qui peut en installer d’autres',
     'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION':
@@ -150,6 +161,11 @@ function judgeManifest(manifest, rights) {
         if (open && !rights.exported[attributes.name]) {
             refusals.push(
                 `${attributes.name} est ouvert aux autres apps du téléphone`
+            );
+        }
+        if (NEVER[attributes.permission]) {
+            refusals.push(
+                `${attributes.name} : ${attributes.permission}, ${NEVER[attributes.permission]}`
             );
         }
         const guard = rights.guards[attributes.name];
