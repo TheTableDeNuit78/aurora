@@ -42,15 +42,12 @@ describe('createXtreamGuideCatchUp — start over (idea 17)', () => {
     let offset = 0;
     let item: XtreamLiveChannelItem = archived;
     const play = jest.fn();
-    const ahead = jest.fn();
     let catchUp: ReturnType<typeof createXtreamGuideCatchUp>;
     beforeEach(() => {
-        ahead.mockClear();
         catchUp = createXtreamGuideCatchUp(
             () => offset,
             (picked) => (picked.epgKey === 'c1' ? item : undefined),
-            play,
-            ahead
+            play
         );
     });
 
@@ -75,17 +72,6 @@ describe('createXtreamGuideCatchUp — start over (idea 17)', () => {
         expect(play).toHaveBeenCalledWith(onAir, archived, [channel]);
         catchUp.startOver(channel, ended, [channel]);
         expect(play).toHaveBeenCalledTimes(1);
-
-        // Their buttons tell it as they go down, no other programme does
-        // (5-EMISSION-PASSEE-DEMARRE-F5).
-        const press = {} as PointerEvent;
-        for (const program of [onAir, ended, programme(15, 45)])
-            catchUp.ahead?.(press, channel, program);
-        catchUp.ahead?.(press, stale, onAir);
-        expect(ahead.mock.calls).toEqual([
-            [press, onAir, archived],
-            [press, ended, archived],
-        ]);
     });
 
     it('needs the archive, a started programme inside its window, and the visible copy', () => {

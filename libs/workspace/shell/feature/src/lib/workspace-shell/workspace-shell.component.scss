@@ -78,12 +78,6 @@
     inherits: false;
 }
 
-// The notices' own height, above the page and the column.
-@property --catalog-notice-height {
-    syntax: '*';
-    inherits: false;
-}
-
 @media (min-width: 641px) {
     .workspace-shell.catalog-showcase {
         // The old page's gutter, the home page's (`--dashboard-gutter`).
@@ -114,17 +108,8 @@
             z-index: 1;
             justify-self: start;
             align-self: start;
-            height: calc(
-                100% - var(--workspace-bar-band) - var(
-                        --catalog-notice-height,
-                        0px
-                    )
-            );
-            margin: calc(
-                    var(--workspace-bar-band) +
-                        var(--catalog-notice-height, 0px)
-                )
-                0 0 var(--catalog-gutter);
+            height: calc(100% - var(--workspace-bar-band));
+            margin: var(--workspace-bar-band) 0 0 var(--catalog-gutter);
             translate: 0 var(--catalog-lift);
             animation: catalog-column-rise linear both;
             animation-timeline: --catalog-scroll;
@@ -149,26 +134,8 @@
     // box. The column stays under the header, as tall as what remains.
     .workspace-shell.catalog-showcase.catalog-showcase--fixed
         app-workspace-shell-context-sidebar {
-        height: calc(
-            100% - var(--workspace-bar-band) - var(
-                    --catalog-notice-height,
-                    0px
-                ) - var(--catalog-lift)
-        );
+        height: calc(100% - var(--workspace-bar-band) - var(--catalog-lift));
         animation: none;
-    }
-
-    // A notice heads the page (no network, or the account's strip): under the
-    // bar it would hide. The body starts below the bar, with no band to keep
-    // clear any more; the page is whole under the notice, showcase included.
-    .workspace-shell.catalog-showcase.catalog-showcase--noticed
-        .workspace-body {
-        --workspace-bar-band: 0px;
-        grid-row: 2;
-
-        &.has-back {
-            padding-top: var(--workspace-back-band);
-        }
     }
 }
 

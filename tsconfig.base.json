@@ -126,9 +126,6 @@
             "@iptvnator/workspace/shell/feature": [
                 "libs/workspace/shell/feature/src/index.ts"
             ],
-            "@iptvnator/workspace/shell/feature/sources": [
-                "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
-            ],
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
             ],
@@ -187,20 +184,11 @@
             "@iptvnator/shared/host-health/network-family-autoselection": [
                 "libs/shared/host-health/src/lib/network-family-autoselection.ts"
             ],
-            "@iptvnator/shared/firebase-backup": [
-                "libs/shared/firebase-backup/src/index.ts"
-            ],
-            "@iptvnator/shared/firebase-backup/phone": [
-                "libs/shared/firebase-backup/src/phone.ts"
-            ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
             ],
             "@iptvnator/services/pc-films": ["libs/services/src/pc-films.ts"],
-            "@iptvnator/services/pc-library": [
-                "libs/services/src/pc-library.ts"
-            ],
             "@iptvnator/services/tmdb-match": [
                 "libs/services/src/lib/tmdb/tmdb-match.service.ts"
             ],
@@ -233,12 +221,6 @@
             ],
             "@iptvnator/services/pwa-xtream-backup-storage": [
                 "libs/services/src/lib/pwa-xtream-backup-storage.ts"
-            ],
-            "@iptvnator/services/xtream-phone-categories": [
-                "libs/services/src/lib/xtream-phone-categories.ts"
-            ],
-            "@iptvnator/services/phone-source-pins": [
-                "libs/services/src/lib/phone-source-pins.ts"
             ],
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
@@ -389,9 +371,6 @@
             ],
             "@iptvnator/shared/tmdb/certifications": [
                 "libs/shared/tmdb/src/lib/tmdb-certifications.ts"
-            ],
-            "@iptvnator/shared/tmdb/trailer": [
-                "libs/shared/tmdb/src/lib/tmdb-trailer.ts"
             ]
         },
         "strict": false,

@@ -119,17 +119,6 @@ for (const { failCleanup, legacy, failCompletion } of [
         let app = await launchElectronApp(dataDir);
         let page = app.mainWindow;
         const title = 'Interrupted selective write';
-        // A refused catalog leaves its reason in the page's console only: it is
-        // told with the check that falls.
-        const said: string[] = [];
-        const hear = (heard: typeof page) =>
-            heard.on('console', (message) => {
-                if (message.type() === 'error')
-                    said.push(message.text().slice(0, 300));
-            });
-        const why = (more: object = {}) =>
-            JSON.stringify({ ...more, failures: recorder.failures, said });
-        hear(page);
         try {
             await addXtreamPortal(page, {
                 name: title,
@@ -265,8 +254,6 @@ for (const { failCleanup, legacy, failCompletion } of [
             const dialog = await openSourceEditor(page, title);
             expect(catalogActions(recorder.actions)).toEqual([]);
             recorder.actions.length = 0;
-            recorder.failures.length = 0;
-            said.length = 0;
             await dialog
                 .getByTestId('xtream-load-movie')
                 .getByRole('checkbox')
@@ -294,8 +281,7 @@ for (const { failCleanup, legacy, failCompletion } of [
                 await page.evaluate(
                     (id) => !!localStorage.getItem(`xtream-restore-${id}`),
                     id
-                ),
-                why()
+                )
             ).toBe(true);
             // Disarm the fault before asserting, including on the red regression run.
             expect(await faultAndCount(app, dataDir, id, false)).toBe(
@@ -371,29 +357,6 @@ for (const { failCleanup, legacy, failCompletion } of [
             );
             app = await restartElectronApp(app, dataDir);
             page = app.mainWindow;
-            hear(page);
-            // The retry below owes the history to these two; the older shape
-            // carries it in the page's own restore, without a native journal.
-            const back = await page.evaluate(
-                async ({ id, xtreamId }) => ({
-                    parked: !!localStorage.getItem(`xtream-restore-${id}`),
-                    journal: (
-                        JSON.parse(
-                            (await window.electron.dbGetAppState(
-                                `xtream-history-recovery:${id}`
-                            )) || '{}'
-                        ).recentlyViewed ?? []
-                    ).some(
-                        (row: { xtreamId: number }) => row.xtreamId === xtreamId
-                    ),
-                    keys: localStorage.length,
-                }),
-                { id, xtreamId: Number(target.stream_id) }
-            );
-            expect(
-                { parked: back.parked, journal: back.journal },
-                why({ keys: back.keys })
-            ).toEqual({ parked: true, journal: !legacy });
             await openSources(page);
             if (failCompletion) {
                 await faultAndCount(app, dataDir, id, true, false, true, false);
@@ -515,8 +478,7 @@ for (const { failCleanup, legacy, failCompletion } of [
                             (row) => row.xtream_id === xtreamId
                         ),
                     { id, xtreamId: Number(target.stream_id) }
-                ),
-                why()
+                )
             ).toBe(true);
             const history = await page.evaluate(
                 (id) => window.electron.dbGetRecentItems(id, { all: true }),

@@ -22,7 +22,7 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { SourceActivityService } from '@iptvnator/services';
-import { warmCatalogTitleKeysWhenIdle } from './catalog-title-keys.util';
+import { warmCatalogTitleKeysWhenIdle } from './tmdb-similar.util';
 import {
     toXtreamPlaylistData,
     hasPlaylistConnectionChanges,

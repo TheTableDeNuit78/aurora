@@ -3,7 +3,6 @@ import { HeardFrenchTitles, SettingsStore } from '@iptvnator/services';
 import {
     frenchOnlyCategories,
     frenchOnlyStreams,
-    isShownByHand,
 } from '../../data-sources/french-only-rows';
 import type { ContentType } from '../../xtream-state';
 import {
@@ -72,7 +71,6 @@ export function injectShownCatalog(
                     categoriesOfType(parent, type),
                     frenchOnly(),
                     (item) =>
-                        isShownByHand(item) ||
                         heard.has(
                             parent.currentPlaylist?.()?.id,
                             type === 'vod' ? 'movie' : type,
@@ -88,8 +86,7 @@ export function injectShownCatalog(
             computed(() =>
                 frenchOnlyCategories(
                     categoriesOfType(parent, type),
-                    frenchOnly(),
-                    isShownByHand
+                    frenchOnly()
                 )
             )
         );

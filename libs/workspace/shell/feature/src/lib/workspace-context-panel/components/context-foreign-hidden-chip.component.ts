@@ -98,7 +98,7 @@ export class ContextForeignHiddenChipComponent {
     /** What the last read said, from the first image; see the service. */
     readonly count = computed(() => {
         const request = this.request();
-        return (request && this.every.foreignHidden(request.key)) ?? 0;
+        return request ? this.every.foreignHidden(request.key) : 0;
     });
 
     constructor() {
@@ -113,7 +113,7 @@ export class ContextForeignHiddenChipComponent {
             const later = setTimeout(() =>
                 this.countHidden(request, shown).then(
                     (count) => {
-                        if (current && count !== null) {
+                        if (current) {
                             this.every.keepForeignHidden(request.key, count);
                         }
                     },
@@ -128,15 +128,11 @@ export class ContextForeignHiddenChipComponent {
         });
     }
 
-    /**
-     * The count, 0 where no list of hidden ones can be read. Null when nothing
-     * was counted: the base has no category, its first import failed or
-     * « Mettre à jour les listes » has just emptied it. The last count stays.
-     */
+    /** The count, 0 where no list of hidden ones can be read. */
     private async countHidden(
         request: CategoryListRequest,
         shown: object
-    ): Promise<number | null> {
+    ): Promise<number> {
         if (this.runtime.supportsXtreamSqliteDataSource) {
             const [rows, saved] = await Promise.all([
                 this.every.read(request, shown),
@@ -144,7 +140,6 @@ export class ContextForeignHiddenChipComponent {
                     xtreamCategoryLanguageExceptionsKey(request.playlistId)
                 ),
             ]);
-            if (!rows.length) return null;
             const shownByHand = new Set(
                 parseXtreamCategoryLanguageExceptions(saved)
                     .filter((row) => row.categoryType === request.type)

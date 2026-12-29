@@ -25,11 +25,6 @@ type ElectronEpgBridge = {
         fromMs: number;
         toMs: number;
     }) => Promise<string[]>;
-    getEpgProgramsForChannels?: (window: {
-        channelIds: string[];
-        fromMs: number;
-        toMs: number;
-    }) => Promise<Record<string, EpgProgram[]>>;
 };
 
 /** Ids per coverage request, as the guide's own: the bridge drops those past 2,000. */
@@ -139,7 +134,9 @@ export class XtreamXmltvFallbackService {
         if (!this.preferences.enabled() || typeof fn !== 'function')
             return found;
 
-        const ids = distinctIds(epgChannelIds);
+        const ids = Array.from(
+            new Set(epgChannelIds.map((id) => (id ?? '').trim()))
+        ).filter((id) => id.length > 0);
         const fromMs = Date.now();
         try {
             for (
@@ -159,41 +156,6 @@ export class XtreamXmltvFallbackService {
             }
         } catch (error) {
             this.logger.error('Failed to read the XMLTV coverage', error);
-        }
-        return found;
-    }
-
-    /**
-     * The programmes this PC has of these guide ids between two hours of the
-     * provider's clock, in one request for them all (the bridge takes 100).
-     * An id without any is absent; empty when nothing can tell.
-     */
-    async getProgramsForChannels(
-        epgChannelIds: ReadonlyArray<string | null | undefined>,
-        window: { fromMs: number; toMs: number }
-    ): Promise<ReadonlyMap<string, EpgItem[]>> {
-        const found = new Map<string, EpgItem[]>();
-        const ids = distinctIds(epgChannelIds);
-        const fn = this.bridge?.getEpgProgramsForChannels;
-        if (!this.preferences.enabled() || typeof fn !== 'function')
-            return found;
-        if (!ids.length) return found;
-        const revision = this.sources.revision();
-        try {
-            const rows = await fn.call(this.bridge, {
-                channelIds: ids,
-                ...window,
-            });
-            if (revision !== this.sources.revision()) return found;
-            for (const id of ids) {
-                const programs = rows[id] ?? [];
-                const items = programs.map((p) =>
-                    mapEpgProgramToEpgItem(p, id)
-                );
-                if (items.length) found.set(id, items);
-            }
-        } catch (error) {
-            this.logger.error('Failed to read the XMLTV schedules', error);
         }
         return found;
     }
@@ -260,12 +222,6 @@ export class XtreamXmltvFallbackService {
         }
         return fallback();
     }
-}
-
-function distinctIds(ids: ReadonlyArray<string | null | undefined>): string[] {
-    return Array.from(new Set(ids.map((id) => (id ?? '').trim()))).filter(
-        (id) => id.length > 0
-    );
 }
 
 function mapEpgProgramToEpgItem(

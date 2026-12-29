@@ -1,10 +1,9 @@
-import type { HeardFrenchEntry } from './french-audio.util';
-import { parseHeardFrenchCopies } from './heard-french-copies-kept.util';
+import type { FrenchAudioVerdict, HeardFrenchEntry } from './french-audio.util';
 import {
     heardFrenchCopies,
+    parseHeardFrenchCopies,
     type HeardFrenchCopyRow,
 } from './heard-french-copies.util';
-import type { FrenchAudioVerdict } from './sheet-audio.util';
 
 const row = (
     xtreamId: number,

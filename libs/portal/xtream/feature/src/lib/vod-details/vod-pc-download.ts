@@ -41,9 +41,10 @@ export class VodPcDownload {
         return row !== undefined && row.status !== 'failed';
     });
 
-    readonly startKey = computed(() =>
-        this.row() ? 'DOWNLOADS.RETRY' : 'DOWNLOADS.TO_PC_SHORT'
-    );
+    readonly startKey = computed(() => {
+        if (!this.available()) return 'DOWNLOADS.DOWNLOAD';
+        return this.row() ? 'DOWNLOADS.RETRY' : 'DOWNLOADS.TO_PC_SHORT';
+    });
 
     available(): boolean {
         return this.downloads.available();

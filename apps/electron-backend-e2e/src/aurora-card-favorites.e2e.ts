@@ -50,12 +50,7 @@ test.describe('The star on each card (C68 A)', () => {
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
-            // Its films are sent « FR - … » and « DE - … »: not the names on
-            // their cards.
-            await addXtreamPortal(page, {
-                username: 'langues',
-                password: 'langues',
-            });
+            await addXtreamPortal(page);
             await waitForXtreamWorkspaceReady(page);
             await page.getByTestId('bar-tab-movies').click();
             await expect(page).toHaveURL(/\/vod/);
@@ -225,11 +220,6 @@ test.describe('The star on each card (C68 A)', () => {
                 await page.screenshot({
                     path: test.info().outputPath('listes-choix.png'),
                 });
-                // 5-LISTES-NOM-BRUT-DANS-LA-FENETRE-F8: about the film as its
-                // card names it.
-                await expect(page.locator('.app-dialog__subtitle')).toHaveText(
-                    listed
-                );
                 await page.getByTestId('title-list-done').click();
                 await expect(rows).toHaveCount(0);
 

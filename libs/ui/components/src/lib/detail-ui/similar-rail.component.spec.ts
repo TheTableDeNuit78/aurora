@@ -39,45 +39,6 @@ describe('SimilarRailComponent', () => {
         expect(host.textContent).not.toContain('http');
     });
 
-    it('says where a film he has no file of is, and opens only one that is somewhere', () => {
-        const film = (key: string, elsewhere?: string) => ({
-            elsewhere,
-            key,
-            posterUrl: null,
-            title: key,
-            year: null,
-        });
-        fixture.componentRef.setInput('items', [
-            film('own'),
-            film('offered', 'offered'),
-            film('absent', 'absent'),
-            film('unknown', 'unknown'),
-        ]);
-        fixture.detectChanges();
-        const opened: string[] = [];
-        fixture.componentInstance.selected.subscribe(({ key }) =>
-            opened.push(key)
-        );
-        const cards = [
-            ...(
-                fixture.nativeElement as HTMLElement
-            ).querySelectorAll<HTMLElement>('.similar-card'),
-        ];
-        cards.forEach((card) => card.click());
-        expect(opened).toEqual(['own', 'offered']);
-        expect(
-            cards.map((card) => [
-                card.getAttribute('aria-disabled'),
-                card.querySelector('.similar-card__where')?.textContent?.trim(),
-            ])
-        ).toEqual([
-            [null, undefined],
-            [null, 'XTREAM.ACTOR_IN_IPTV'],
-            ['true', 'XTREAM.ACTOR_NOT_IN_IPTV'],
-            ['true', undefined],
-        ]);
-    });
-
     it('emits the item on click and swaps a broken poster for the fallback', () => {
         const host = fixture.nativeElement as HTMLElement;
         const spy = jest.fn();

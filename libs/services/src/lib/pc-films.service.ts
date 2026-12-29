@@ -8,7 +8,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, timeout } from 'rxjs';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
-import { onSourceVerified } from './source-sync/source-authorization';
 import {
     isSourceBackendRequest,
     sourceConnection,
@@ -26,28 +25,14 @@ const PC_FILMS_TIMEOUT_MS = 10_000;
 export class PcFilmsService {
     private readonly http = inject(HttpClient, { optional: true });
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    /** The same films read again: nothing that shows them is drawn again. */
-    private readonly list = signal<readonly AuroraPcFilm[]>([], {
-        equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
-    });
-    private asking: Promise<boolean> | null = null;
+    private readonly list = signal<readonly AuroraPcFilm[]>([]);
+    private asking: Promise<void> | null = null;
 
     /** The one finished last first. */
     readonly films = this.list.asReadonly();
 
-    /** Told each time this page has checked its PC's server. */
-    readonly onChecked = onSourceVerified;
-
-    /** Whether this page's films are its PC's. */
-    available(): boolean {
-        return this.url() !== null;
-    }
-
-    /**
-     * Asked again by each screen that shows them; false when the PC did not
-     * answer. Never throws.
-     */
-    refresh(): Promise<boolean> {
+    /** Asked again by each screen that shows them; never throws. */
+    refresh(): Promise<void> {
         this.asking ??= this.read().finally(() => (this.asking = null));
         return this.asking;
     }
@@ -85,9 +70,9 @@ export class PcFilmsService {
         }
     }
 
-    private async read(): Promise<boolean> {
+    private async read(): Promise<void> {
         const url = this.url();
-        if (!url || !this.http) return false;
+        if (!url || !this.http) return;
         try {
             this.list.set(
                 parseAuroraPcFilms(
@@ -98,11 +83,9 @@ export class PcFilmsService {
                     )
                 )
             );
-            return true;
         } catch {
             // The PC is asleep or gone: nothing of it can be watched.
             this.list.set([]);
-            return false;
         }
     }
 

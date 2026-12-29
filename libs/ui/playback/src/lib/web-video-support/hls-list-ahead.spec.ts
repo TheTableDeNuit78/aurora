@@ -1,14 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import Hls, {
-    type ErrorData,
-    type HlsConfig,
-    type LevelLoadedData,
-} from 'hls.js';
+import Hls, { type ErrorData, type LevelLoadedData } from 'hls.js';
 import { HLS_LIST_KEPT_MS, HlsListAhead } from './hls-list-ahead';
-import {
-    HLS_LIVE_FIRST_PIECE,
-    showFirstPieceAsItComes,
-} from './hls-live-first-piece';
 
 const CHANNEL = 'http://tv.example/live/u/p/2.m3u8';
 const OTHER = 'http://tv.example/live/u/p/3.m3u8';
@@ -23,17 +15,6 @@ const LIST = [
     '7.ts',
     '#EXTINF:10.0,',
     '8.ts',
-    '',
-].join('\n');
-/** Its place, 18 s in, is in the 2nd piece, and 2 s before the 3rd. */
-const LONG_LIST = [
-    '#EXTM3U',
-    '#EXT-X-VERSION:3',
-    '#EXT-X-TARGETDURATION:10',
-    '#EXT-X-MEDIA-SEQUENCE:1',
-    ...[10, 10, 10, 9, 9].map(
-        (duration, index) => `#EXTINF:${duration}.0,\n${index + 1}.ts`
-    ),
     '',
 ].join('\n');
 
@@ -83,7 +64,6 @@ const settle = () => new Promise((done) => setTimeout(done));
 describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
     const real = globalThis.XMLHttpRequest;
     const engines: Hls[] = [];
-    const player = {};
     let ahead: HlsListAhead;
 
     beforeEach(() => {
@@ -91,7 +71,7 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
         globalThis.XMLHttpRequest =
             FakeRequest as unknown as typeof XMLHttpRequest;
         ahead = TestBed.inject(HlsListAhead);
-        ahead.opens(player, Hls.DefaultConfig);
+        ahead.plays({}, Hls.DefaultConfig);
     });
 
     afterEach(() => {
@@ -101,12 +81,8 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
     });
 
     /** The click: hls.js itself, with the loader a channel gives it. */
-    function click(url: string, config: Partial<HlsConfig> = {}) {
-        const hls = new Hls({
-            ...config,
-            pLoader: ahead.loader(),
-            enableWorker: false,
-        });
+    function click(url: string) {
+        const hls = new Hls({ pLoader: ahead.loader(), enableWorker: false });
         engines.push(hls);
         const lists: string[] = [];
         const errors: ErrorData[] = [];
@@ -146,19 +122,6 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
 
         expect(urls()).toEqual([CHANNEL]);
         expect(lists).toEqual(['http://edge.example/hls/7.ts']);
-    });
-
-    it('asks for its first piece without waiting for the video to open (5-CHAINE-MORCEAU-SANS-ATTENDRE-LA-VIDEO-F5)', async () => {
-        ahead.ask(CHANNEL);
-        FakeRequest.sent[0].answers(200, LONG_LIST);
-        await settle();
-
-        const { hls } = click(CHANNEL, HLS_LIVE_FIRST_PIECE);
-        showFirstPieceAsItComes(hls, document.createElement('video'));
-        await settle();
-
-        // One piece, the one where the channel starts.
-        expect(urls()).toEqual([CHANNEL, 'http://edge.example/hls/3.ts']);
     });
 
     it('asks again, as always, for one refused before the click', async () => {
@@ -232,15 +195,15 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
         expect(lists).toEqual([]);
     });
 
-    it('asks for nothing once no player is there to take it', () => {
-        const next = {};
-        ahead.opens(next, Hls.DefaultConfig);
+    it('asks for nothing when hls.js plays no channel', () => {
+        const player = {};
+        ahead.plays(player, Hls.DefaultConfig);
         // The one before, gone after the next one came.
-        ahead.closes(player);
+        ahead.stopped({});
         ahead.ask(CHANNEL);
         expect(urls()).toEqual([CHANNEL]);
 
-        ahead.closes(next);
+        ahead.stopped(player);
         ahead.ask(OTHER);
         expect(urls()).toEqual([CHANNEL]);
     });

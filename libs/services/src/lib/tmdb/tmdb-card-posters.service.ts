@@ -30,13 +30,6 @@ export interface TmdbCardPosterSource {
     ) => Promise<void>;
 }
 
-/** A film's or a series' card, `poster` its provider's address. */
-export type TmdbCardDrawn = (
-    title: string | null | undefined,
-    type: 'movie' | 'series',
-    poster: string | null | undefined
-) => void;
-
 function keyOf(type: 'movie' | 'series', title: string): string {
     return `${type}\n${title}`;
 }
@@ -60,23 +53,12 @@ export class TmdbCardPostersService {
     private readonly asked = new Set<string>();
     private waiting: TmdbCardTitleCandidate[] = [];
     private source: TmdbCardPosterSource | null = null;
-    /**
-     * The phone app without a PC (4.32) asks for the cards it draws; null on
-     * the PC, which asks for its whole catalog. A signal: a card drawn before
-     * the phone's names start follows it.
-     */
-    readonly phone = signal<TmdbCardDrawn | null>(null);
     /** Each `forget` starts a new one: an answer asked before is dropped. */
     private generation = 0;
 
     install(source: TmdbCardPosterSource | null): void {
         this.source = source;
         this.forget();
-    }
-
-    /** A card is on the screen, or right beside it. */
-    drawn(...card: Parameters<TmdbCardDrawn>): void {
-        this.phone()?.(...card);
     }
 
     /**

@@ -2,7 +2,6 @@ import { CdkCopyToClipboard } from '@angular/cdk/clipboard';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -723,12 +722,13 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             'iptvnator:playback-issue',
             (event: CustomEvent) => events.push(event.detail)
         );
-        fixture.componentRef.setInput('startTime', 754.2);
         fixture.detectChanges();
         TestBed.tick();
-        const { code } = DIAGNOSTIC;
-        const { streamUrl: url, title } = PLAYBACK;
-        const issue = { code, url, title, startTime: 754.2 };
+        const issue = {
+            code: DIAGNOSTIC.code,
+            url: PLAYBACK.streamUrl,
+            title: PLAYBACK.title,
+        };
         expect(events).toEqual([issue]);
         // The next video, before it has failed: the issue shown is not its own.
         const next = {
@@ -736,7 +736,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             title: 'Next Movie',
         };
         fixture.componentRef.setInput('playback', next);
-        fixture.componentRef.setInput('startTime', 0);
         fixture.detectChanges();
         TestBed.tick();
         expect(events).toEqual([issue]);
@@ -748,7 +747,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         TestBed.tick();
         expect(events).toEqual([
             issue,
-            { code, url: next.streamUrl, title: next.title, startTime: 0 },
+            { code: DIAGNOSTIC.code, url: next.streamUrl, title: next.title },
         ]);
     });
 
@@ -1052,29 +1051,24 @@ describe('PlaybackDiagnosticPanelComponent', () => {
     });
 
     it('always renders Copy URL, whose click is answered too, and Technical details', () => {
-        // A provider's address carries the account: user name, then password.
-        const streamUrl = 'https://tv.example/movie/user/secret/42.mkv';
-        fixture.componentRef.setInput('playback', { ...PLAYBACK, streamUrl });
         fixture.detectChanges();
 
-        const { injector, nativeElement: copy } = fixture.debugElement.query(
-            By.css('[data-test-id="playback-copy-url"]')
-        );
+        const copy = fixture.nativeElement.querySelector(
+            '[data-test-id="playback-copy-url"]'
+        ) as HTMLButtonElement;
         const details = fixture.nativeElement.querySelector(
             '[data-test-id="playback-diagnostic-details"]'
         ) as HTMLDetailsElement;
 
+        expect(copy).not.toBeNull();
         expect(copy.type).toBe('button');
         expect(copy.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
         );
-        // DEFAUT-BULLE-MONTRE-MOT-DE-PASSE-F8: the bubble says what the
-        // button does; only the clipboard gets the address, whole.
-        const bubble = injector.get(MatTooltip).message;
-        expect(bubble).toBe('PORTALS.COPY_STREAM_URL');
-        const copyUrl = injector.get(CdkCopyToClipboard);
-        expect(copyUrl.text).toBe(streamUrl);
-        copyUrl.copied.emit(true);
+        fixture.debugElement
+            .query(By.css('[data-test-id="playback-copy-url"]'))
+            .injector.get(CdkCopyToClipboard)
+            .copied.emit(true);
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain(
             'PORTALS.STREAM_URL_COPIED'

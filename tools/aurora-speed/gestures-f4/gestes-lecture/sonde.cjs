@@ -23,9 +23,7 @@ const ACCUEIL = T('bar-brand');
 const LIRE = T('vod-primary-action');
 const EPISODE = T('episode-play-target');
 const REPRENDRE = T('series-quick-start');
-const BOUTON_VITRINE = '[data-test-id="dashboard-hero-primary-action"]';
-const VITRINE = `${BOUTON_VITRINE}:has(${icone('play_arrow')})`;
-const PASTILLE = '[data-test-id="dashboard-hero-dot"]';
+const VITRINE = `[data-test-id="dashboard-hero-primary-action"]:has(${icone('play_arrow')})`;
 const POINTS = T('dashboard-continue-watching-rail-card-actions');
 const POINTS_REPRENDRE = `.mat-mdc-menu-panel [mat-menu-item]:has(${icone('play_arrow')})`;
 const APRES = T('player-controls-next-episode');
@@ -49,7 +47,7 @@ const image = (des, plus) => ({
 
 /**
  * Jouée deux fois, un film et une série différents à chaque tour. { va, jusqua } : y aller, pas mesuré ; `carte` : celle du tour. { place } : amener la
- * vidéo là et laisser jouer 2 s. { menu } : ouvrir celui d'une série. { vitrine } : y montrer un film jamais commencé. { ferme } : fermer le lecteur ; l'app écrit la reprise elle-même. { passe } : un geste joué, pas compté.
+ * vidéo là et laisser jouer 2 s. { menu } : ouvrir celui d'une série. { ferme } : fermer le lecteur ; l'app écrit la reprise elle-même. { passe } : un geste joué, pas compté.
  * `reveler` : la souris sur l'image d'abord, comme sous une vraie main. `nom` : ce que Hugo lira si son plafond tombe (jamais de « : »).
  */
 const SUITE = [
@@ -89,16 +87,13 @@ const SUITE = [
         ...image(REPRISE),
     },
     { ferme: true },
-    // La vitrine montre les nouveautés ; une reprise n'y vient que si elles laissent une place (dashboard-hero-slides.utils.ts:133) : chez Hugo, jamais.
-    // « Reprendre » y était attendu à la 30e seconde d'un film qui partait de 0:00 (la 6, 26 déc. 2026, 02:43 : un raté, puis 5 257 ms, faux).
-    { va: ACCUEIL, jusqua: PASTILLE },
-    { vitrine: true },
+    { va: ACCUEIL, jusqua: VITRINE },
     {
-        geste: 'accueil-vitrine',
+        geste: 'accueil-continuer',
         ligne: 23,
-        nom: 'Accueil, lire un film depuis la vitrine',
+        nom: 'Accueil, reprendre depuis la vitrine',
         sur: VITRINE,
-        ...image(0),
+        ...image(REPRISE),
     },
     { ferme: true },
     { va: ACCUEIL, jusqua: POINTS },
@@ -369,75 +364,6 @@ async function ouvrirMenu(page, points, repere) {
     throw new Error('aucune carte de « Reprendre » ne propose l’épisode');
 }
 
-/** Le compte et le film d'un lien de l'app (workspace-portal-navigation.ts:424) ; null : une série, ou un autre lien. */
-function filmDuLien(lien) {
-    const m = /\/xtreams\/([^/?#]+)\/vod\/[^/?#]+\/(\d+)(?:[?#]|$)/.exec(
-        lien ?? ''
-    );
-    return m ? { compte: decodeURIComponent(m[1]), film: Number(m[2]) } : null;
-}
-
-/**
- * Montrer dans la vitrine un film que rien n'a commencé : ni Hugo dans sa copie, ni la suite (la liste des Films a pu ouvrir le même), ni le tour d'avant.
- * On part de la pastille d'après celle qui est montrée : chaque titre touché repart alors pour ses 6 s, il ne tourne pas sous le geste.
- */
-async function montrerUnFilmNeuf(page, lus) {
-    // Les images viennent une à une ; une place encore vide après 10 s le reste, on fait avec les titres montrés.
-    await page
-        .waitForFunction(
-            (s) => !document.querySelector(s),
-            '.hero__dot--waiting',
-            { timeout: 10000 }
-        )
-        .catch(() => undefined);
-    const pastilles = page.locator(PASTILLE);
-    const combien = await pastilles.count();
-    const montree = await page.evaluate(
-        (s) =>
-            [...document.querySelectorAll(s)].findIndex(
-                (e) => e.getAttribute('aria-current') === 'true'
-            ),
-        PASTILLE
-    );
-    for (let i = 1; i <= combien; i++) {
-        const n = (montree + i) % combien;
-        await pastilles.nth(n).evaluate((e) => e.click());
-        const venue = await page
-            .waitForFunction(
-                ({ s, n }) =>
-                    document
-                        .querySelectorAll(s)
-                        [n]?.getAttribute('aria-current') === 'true',
-                { s: PASTILLE, n },
-                { timeout: 5000 }
-            )
-            .then(
-                () => true,
-                () => false
-            );
-        const titre = venue
-            ? filmDuLien(
-                  await page.evaluate(
-                      (s) =>
-                          document.querySelector(s)?.getAttribute('href') ??
-                          null,
-                      BOUTON_VITRINE
-                  )
-              )
-            : null;
-        if (!titre || lus.has(`${titre.compte}/${titre.film}`)) continue;
-        const commence = await page.evaluate(
-            ({ compte, film }) =>
-                window.electron.dbGetPlaybackPosition(compte, film, 'vod'),
-            titre
-        );
-        if (commence) continue;
-        lus.add(`${titre.compte}/${titre.film}`);
-        return;
-    }
-    throw new Error('la vitrine ne montre aucun film jamais commencé');
-}
-
 /** Un compte neuf, sur ce PC ; rend son numéro dans l'app, son écran de chargement tenu par le serveur. */
 async function ajouterUnCompte(page, serveur, compte) {
     for (const e of VERS_LA_BOITE) await aller(page, e.va, e.jusqua);
@@ -513,7 +439,7 @@ async function mesurer(port, sortie, sansAnimations) {
     const base = `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}`;
     const serveur = async (lacher = '') =>
         (await fetch(`${base}/mesure?lacher=${lacher}`)).json();
-    await fetch(`${base}/mesure?neuf=1`);
+    await serveur();
     const nav = await connecter(port);
     const resultat = { port, debut: new Date().toISOString(), etapes: [] };
     const noter = (r) => {
@@ -588,7 +514,6 @@ async function mesurer(port, sortie, sansAnimations) {
                     .catch(() => undefined);
             await pause(700);
         };
-        const lus = new Set();
         for (const tour of [1, 2])
             for (const e of SUITE) {
                 garder();
@@ -596,10 +521,7 @@ async function mesurer(port, sortie, sansAnimations) {
                 if (e.va)
                     await aller(page, e.va, e.jusqua, e.carte ? tour - 1 : 0);
                 else if (e.menu) await ouvrirMenu(page, e.menu, e.jusqua);
-                else if (e.vitrine) {
-                    await montrerUnFilmNeuf(page, lus);
-                    await pause(1000);
-                } else if (e.attendre) await voir(page, e.attendre);
+                else if (e.attendre) await voir(page, e.attendre);
                 else if (e.place) await placer(page, e.place);
                 else if (e.ferme) await fermer(page);
                 else await jouer(e, tour);
@@ -660,9 +582,6 @@ async function mesurer(port, sortie, sansAnimations) {
 
 // La 2e ligne sert à ../gestes-telechargement/sonde.cjs, sur le même banc.
 module.exports = {
-    montrerUnFilmNeuf,
-    PASTILLE,
-    BOUTON_VITRINE,
     SUITE,
     COMPTES,
     VERS_LA_BOITE,
