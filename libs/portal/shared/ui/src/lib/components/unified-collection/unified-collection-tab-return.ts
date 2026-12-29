@@ -1,4 +1,4 @@
-import { DestroyRef, inject } from '@angular/core';
+import { inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
     NavigationEnd,
@@ -21,31 +21,14 @@ import { isCollectionDetailOverList } from './unified-collection-history';
  * says what it shows (`pageBack`): its title for « Agrandir », the list for
  * this same tab, the entry's own view and title for Back.
  *
- * Back and Forward on the page itself show their entry's view and title.
- *
  * Must run in an injection context.
  */
 export function setupListOnSameTab(
-    detail: Pick<
-        CollectionDetailState,
-        'item' | 'clear' | 'pageBack' | 'syncFromHistory'
-    >,
+    detail: Pick<CollectionDetailState, 'item' | 'clear' | 'pageBack'>,
     page: { isOnScreen(): boolean; restoreView(): void }
 ): void {
     const router = inject(Router);
     let aside = false;
-
-    if (typeof window !== 'undefined') {
-        const onPopState = () => {
-            if (!page.isOnScreen()) return;
-            page.restoreView();
-            detail.syncFromHistory();
-        };
-        window.addEventListener('popstate', onPopState);
-        inject(DestroyRef).onDestroy(() => {
-            window.removeEventListener('popstate', onPopState);
-        });
-    }
 
     router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
         if (event instanceof NavigationEnd) {

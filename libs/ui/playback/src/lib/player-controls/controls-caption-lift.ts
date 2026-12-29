@@ -56,16 +56,13 @@ export function liftCaptionsAboveDock(controls: CaptionLiftControls): void {
                 CAPTIONS_LIFT_PROPERTY,
                 `${dockClearance(dock)}px`
             );
+        measure();
         // The dock grows or shrinks with the layout (compact, fullscreen).
-        // The observer speaks first once the page is laid out, before that
-        // same image: read here, the page was laid out twice for one channel
-        // (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8).
         const observer =
             typeof ResizeObserver === 'function'
                 ? new ResizeObserver(measure)
                 : null;
-        if (observer) observer.observe(dock);
-        else measure();
+        observer?.observe(dock);
         onCleanup(() => {
             observer?.disconnect();
             surface.style.removeProperty(CAPTIONS_LIFT_PROPERTY);

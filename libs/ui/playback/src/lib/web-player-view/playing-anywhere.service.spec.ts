@@ -13,11 +13,9 @@ import {
     AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-    AURORA_ELSEWHERE_SEEN_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     AURORA_PLAYING_DEVICE_KEY,
 } from '@iptvnator/shared/interfaces';
-import { SeenThisEveningService } from './seen-this-evening.service';
 import { PlayingStreamsService } from './playing-streams.service';
 import {
     PC_STOPS_READ_TIMEOUT_MS,
@@ -47,31 +45,6 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
         delete (window as unknown as Record<string, unknown>)[
             AURORA_ELSEWHERE_STOPPED_GLOBAL
         ];
-        delete (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_SEEN_GLOBAL
-        ];
-    });
-
-    // DEFAUT-PARENT-COUPE-SIX-MINUTES (24 Dec 2026).
-    it('learns whom the phone saw on an account, and never says it again as its own', () => {
-        const seen = TestBed.inject(SeenThisEveningService);
-        TestBed.inject(PlayingAnywhereService);
-        expect(seen.lately({ username: 'u' })).toBe(false);
-        (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_SEEN_GLOBAL
-        ] = [{ username: 'u', at: Date.now() - 60_000 }];
-        tell([]);
-        expect(seen.lately({ username: 'u' })).toBe(true);
-        expect(seen.lately({ username: 'v' })).toBe(false);
-        expect(seen.seenHere()).toEqual([]);
-        // Said again every few seconds, some milliseconds off: written once.
-        const written = jest.spyOn(Storage.prototype, 'setItem');
-        (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_SEEN_GLOBAL
-        ] = [{ username: 'u', at: Date.now() - 59_990 }];
-        tell([]);
-        expect(written).not.toHaveBeenCalled();
-        written.mockRestore();
     });
 
     it('adds what the phone reads to what this app reads, for the downloads’ pause', () => {
@@ -292,16 +265,8 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
                     { url: FILM, agoMs: 1_000 },
                     { url: 'file:///C:/x.mkv', agoMs: 5 },
                 ],
-                othersSeen: [{ username: 'u', agoMs: 40_000 }],
             });
             await read;
-            // Whom the PC saw, on this phone's clock; not this phone's own.
-            const seen = TestBed.inject(SeenThisEveningService);
-            expect(seen.lately({ username: 'u' }, 100_000)).toBe(true);
-            expect(
-                seen.lately({ username: 'u' }, 60_000 + 3 * 60 * 60_000)
-            ).toBe(false);
-            expect(seen.seenHere()).toEqual([]);
             // One per stop, as this app counts its own.
             expect(anywhere.elsewhereStoppedWithin(60_001, 100_000)).toEqual([
                 FILM,

@@ -21,7 +21,6 @@ import {
     StreamType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
-import type { XtreamSheetIdentity } from '../xtream-content-metadata.util';
 
 // Re-export for backward compatibility
 export type { PlaybackPositionData };
@@ -50,7 +49,7 @@ export interface TypedXtreamCollectionRef {
      * metadata patch: a cold PWA Favorite save applies it as its backfill
      * would (3R-E2E-XTREAM-FAVORITES-RESTORE-INSTABLE-F4).
      */
-    readonly identity?: Readonly<XtreamSheetIdentity>;
+    readonly identity?: Readonly<ContentMetadataPatch>;
 }
 export type XtreamCollectionRef = number | TypedXtreamCollectionRef;
 
@@ -343,13 +342,6 @@ export interface IXtreamDataSource {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<boolean>;
-
-    /**
-     * « Réessayer »: the lists of a type this session looked for and did not
-     * find — on the PC, or on this phone — are looked for again. Those it has
-     * stay. Only the phone's data source remembers that it found none.
-     */
-    forgetMissingLists?(playlistId: string): void;
 
     /**
      * Get content/streams for a playlist and type

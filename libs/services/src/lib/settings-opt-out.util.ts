@@ -11,13 +11,11 @@ export const DEFAULT_ON_SETTINGS = [
     'epgEnabled',
     'webPlayerSharedControls',
     'portalConnectivityGuard',
-    'waitDuringGames',
     'seriesAutoplay',
     'showCoverTitles',
     'showFrenchContentOnly',
     'subtitlesWhenMuted',
     'subtitlesAfterBack',
-    'oneLinePerChannel',
 ] as const satisfies readonly (keyof Settings)[];
 
 export type DefaultOnSetting = (typeof DEFAULT_ON_SETTINGS)[number];

@@ -14,10 +14,7 @@ const SH = process.env.MAIN_FOLDER_SH || path.join(__dirname, 'main-folder.sh');
 const CJS =
     process.env.MAIN_FOLDER_CJS || path.join(__dirname, 'main-folder.cjs');
 
-// Its long name, the one git answers with: GitHub's temporary folder is a short one (`RUNNER~1`).
-const top = fs.realpathSync.native(
-    fs.mkdtempSync(path.join(os.tmpdir(), 'main-folder-'))
-);
+const top = fs.mkdtempSync(path.join(os.tmpdir(), 'main-folder-'));
 const desk = path.join(top, 'Desktop');
 const main = path.join(desk, 'nouvelle-aurora');
 const env = { ...process.env, GIT_CEILING_DIRECTORIES: top };

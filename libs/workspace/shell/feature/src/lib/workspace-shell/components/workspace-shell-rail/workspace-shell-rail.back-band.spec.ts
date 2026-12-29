@@ -61,17 +61,16 @@ describe('the band under the bar where Back hangs (3R-LECTEUR-RETOUR-COUVRE-TITR
         expect(block(rail, '    &.is-over-content')).toMatch(blur);
     });
 
-    // 5-MOLETTE-ACCUEIL-F3: each fade here is drawn on every picture of the
-    // wheel; Home lost up to 132 ms more of them for 1,000 px.
-    it('changes at once, as the bar does, and is clear as the bar over the image', () => {
-        expect(band).not.toMatch(/transition/);
-        expect(block(rail, '.app-rail')).not.toMatch(/transition/);
-        // The tabs fade with the mouse on the bar only.
-        expect(block(rail, '\n.bar-tab').match(/transition: [^;]+;/g)).toEqual([
-            'transition: color 130ms;',
-        ]);
-        expect(block(rail, '    .app-rail:hover &')).toMatch(
-            /transition: color 130ms;/
+    it('changes with the bar’s easing and length, and is clear as the bar over the image', () => {
+        expect(band).toMatch(
+            new RegExp(
+                `transition:\\s*background-color 220ms ${EASE},\\s*backdrop-filter 220ms ${EASE};`
+            )
+        );
+        const bar = block(rail, '.app-rail');
+        expect(bar).toMatch(new RegExp(`--bar-ease: ${EASE};`));
+        expect(bar).toMatch(
+            /transition:\s*background-color 220ms var\(--bar-ease\),\s*backdrop-filter 220ms var\(--bar-ease\);/
         );
         // Clear as `.is-over-showcase`, written after the band (same weight:
         // the later wins).

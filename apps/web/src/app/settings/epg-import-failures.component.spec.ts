@@ -89,9 +89,7 @@ describe('EpgImportFailuresComponent', () => {
         );
         const row = all('epg-import-failure')[0];
         expect(row.textContent).toContain('epg.example/…/guide.xml');
-        // Nor in the bubble: a provider's guide carries the password there
-        // (DEFAUT-BULLE-MONTRE-MOT-DE-PASSE-F8).
-        expect(row.outerHTML).not.toContain('secret');
+        expect(row.textContent).not.toContain('secret');
         // Said to a screen reader as it comes, without a click.
         expect(row.closest('[role="status"]')).not.toBeNull();
     });

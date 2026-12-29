@@ -27,7 +27,6 @@ import type {
 // `lumen:player:prefs`). Here, behind the shared controls of every engine.
 
 const FILM = '4:vod|2:p1|2:42|0:|0:|0:';
-const CHANNEL = '4:live|2:p1|2:42|0:|0:|0:';
 const EPISODE_1 = '7:episode|2:p1|3:501|2:77|1:1|1:1';
 const EPISODE_2 = '7:episode|2:p1|3:502|2:77|1:1|1:2';
 
@@ -334,23 +333,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         expect(calls).toEqual(['speed 1.5']);
     });
 
-    // APK-MOBILE.md, 4.24: opened faster than it comes in, it runs dry.
-    it('keeps no speed of a channel, nor gives back one kept before; a programme of its past has it', () => {
-        const store = memoryStore();
-        store.write(CHANNEL, { speed: 1.5, aspect: '16:9' });
-        const { memory, state, calls } = player(store, CHANNEL);
-        playing(state, { isLive: true });
-        expect(calls).toEqual(['aspect 16:9']);
-
-        memory.controller().commands.setPlaybackSpeed(2);
-        expect(calls).toEqual(['aspect 16:9', 'speed 2']);
-        expect(store.all.get(CHANNEL)?.['speed']).toBe(1.5);
-
-        const past = player(store, CHANNEL);
-        playing(past.state, { isLive: false });
-        expect(past.calls).toEqual(['aspect 16:9', 'speed 1.5']);
-    });
-
     it('reads the device memory once per title, not on each snapshot', () => {
         const store = memoryStore();
         store.write(FILM, { speed: 1.5, audio: 'Deutsch' });
@@ -406,28 +388,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             film.memory.controller().commands.setAspectRatio('no');
             expect(film.calls).toEqual(['aspect cover', 'aspect no']);
             expect(player(store, FILM, FILLED).calls).toEqual([]);
-        });
-
-        // Idea 3 (Hugo, 22 Dec 2026 at 17:40).
-        it('gives a film back the bars measured in it, filled where the browser cannot', () => {
-            const store = memoryStore();
-            player(store)
-                .memory.controller()
-                .commands.setAspectRatio('zoom:12.81:0.00');
-            expect(store.all.get(FILM)?.aspect).toBe('zoom:12.81:0.00');
-            expect(player(store).calls).toEqual(['aspect cover']);
-
-            const { state, key, calls } = player(store, null);
-            state.update((current) => ({
-                ...current,
-                aspectPresets: [
-                    ...current.aspectPresets,
-                    { value: 'zoom', label: 'Enlarged' },
-                ],
-            }));
-            key.set(FILM);
-            TestBed.tick();
-            expect(calls).toEqual(['aspect zoom:12.81:0.00']);
         });
 
         it('fills the picture where the browser cannot enlarge it', () => {

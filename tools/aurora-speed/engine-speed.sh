@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts in this copy's Electron as node
-# (better-sqlite3 is built for Electron), fifteen gestures of the app's own code judged on engine-ceilings-f5.json with a witness timed
+# (better-sqlite3 is built for Electron), twelve gestures of the app's own code judged on engine-ceilings-f5.json with a witness timed
 # beside them, round by round. No window, no Aurora.exe, nothing asked of the network: a portal of this PC, a database file in the
 # temporary folder, removed at the end. Refuses while Hugo plays (hugo-joue.sh) and says so when he started meanwhile. One heavy
 # command at a time.
@@ -18,7 +18,7 @@ ROUNDS=${2:-15}
 AVANT=${3:-}
 mkdir -p "$OUT"
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
+if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
 echo "moteur : $(date +%T) ; $ROUNDS tours ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
 # Electron is a Windows program: every path it gets is written C:/… (`pwd` gives /c/…).
 W=$(cygpath -m "$ROOT")

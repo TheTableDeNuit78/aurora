@@ -49,11 +49,5 @@ export function withOriginalOverview<T extends TmdbDetails>(
                 entry.iso_3166_1 === region &&
                 entry.data?.overview?.trim()
         );
-    return own
-        ? {
-              ...page,
-              overview: own.data?.overview,
-              aurora_original_overview: true,
-          }
-        : page;
+    return own ? { ...page, overview: own.data?.overview } : page;
 }

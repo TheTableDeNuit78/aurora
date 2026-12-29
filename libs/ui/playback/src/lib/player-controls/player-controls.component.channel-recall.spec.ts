@@ -57,9 +57,8 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
     let fake: ReturnType<typeof createFakeController>;
     let surface: HTMLElement;
     const previousName = signal<string | null>('TF1 HD');
-    const previousId = signal<number | null>(101);
     const goBack = jest.fn();
-    const host: PlayerChannelRecallHost = { previousName, previousId, goBack };
+    const host: PlayerChannelRecallHost = { previousName, goBack };
 
     const query = (testId: string): HTMLElement | null =>
         fixture.nativeElement.querySelector(`[data-test-id="${testId}"]`);
@@ -119,9 +118,6 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
         expect(
             corner()?.classList.contains('player-controls__corner--wide')
         ).toBe(false);
-
-        // What Direct reads as the button goes down (`askListAhead`).
-        expect(button?.dataset['liveChannel']).toBe('101');
 
         button?.click();
         expect(goBack).toHaveBeenCalledTimes(1);

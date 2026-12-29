@@ -167,10 +167,10 @@ export class PcDownloadsService {
             return;
         }
         // Finished: it is among the PC's films before it leaves this list, so
-        // that « Télécharger sur le PC » does not come back in between. Last
-        // seen paused too: the PC may have finished it between two reads.
+        // that « Télécharger sur le PC » does not come back in between.
         const left = this.list().some(
-            (download) => !now.some(({ id }) => id === download.id)
+            (download) =>
+                isMoving(download) && !now.some(({ id }) => id === download.id)
         );
         if (left) await this.pcFilms.refresh();
         this.list.set(now);

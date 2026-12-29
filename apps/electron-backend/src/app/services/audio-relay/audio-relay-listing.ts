@@ -2,25 +2,22 @@ import type {
     AudioRelayAudioTrack,
     AudioRelaySubtitleTrack,
 } from '@iptvnator/shared/interfaces';
-import { buildAudioRelayProbeArgs, isRawTs } from './audio-relay-args';
+import {
+    type AudioRelaySource,
+    buildAudioRelayProbeArgs,
+} from './audio-relay-args';
 import {
     type AudioRelayVerdict,
-    type AudioRelayVideoSize,
     audioRelayVerdict,
     parseAudioRelayBitRate,
     parseAudioRelayDuration,
     parseAudioRelayProbe,
 } from './audio-relay-probe';
-import type { RelayRead } from './audio-relay-source';
 import { listedSubtitles } from './audio-relay-subtitles';
 import { listedAudioTracks } from './audio-relay-track-listing';
 import type { RelayProcess, SpawnRelayProcess } from './audio-relay.server';
 
-/**
- * What the track listing found: the verdict, and the film's length.
- * `audio-relay-films.ts` keeps it on the disk: another shape, or a track read
- * another way, raises its `VERSION`.
- */
+/** What the track listing found: the verdict, and the film's length. */
 export interface AudioRelayInspection {
     readonly verdict: AudioRelayVerdict;
     readonly durationSeconds: number | null;
@@ -28,8 +25,6 @@ export interface AudioRelayInspection {
     readonly bitRateKbps?: number | null;
     /** The picture's codec: an MPEG-TS carries only some as they are. */
     readonly video?: string | null;
-    /** Its size, once read (the quality of a film of « Mes fichiers »). */
-    readonly videoSize?: AudioRelayVideoSize;
     /** Its subtitle tracks (`filmSubtitles` only), once read. */
     readonly subtitles?: readonly AudioRelaySubtitleTrack[];
     /** No subtitle to show, but others (`listedSubtitles`). */
@@ -56,7 +51,7 @@ export interface RelayLister {
  */
 export function listRelaySource(
     lister: RelayLister,
-    { source, refused }: RelayRead
+    source: AudioRelaySource
 ): Promise<AudioRelayInspection> {
     const binary = lister.binary();
     if (!binary) {
@@ -71,15 +66,11 @@ export function listRelaySource(
             clearTimeout(timer);
             const read = verdict !== 'unknown';
             const probe = read ? parseAudioRelayProbe(stderr) : null;
-            // A raw `.ts` says its length by its last seconds alone: refused
-            // them, ffmpeg makes one up of what it read (6 s for 60).
-            const sized = read && !(isRawTs(source.url) && refused?.());
             resolve({
                 verdict,
-                durationSeconds: sized ? parseAudioRelayDuration(stderr) : null,
-                bitRateKbps: sized ? parseAudioRelayBitRate(stderr) : null,
+                durationSeconds: read ? parseAudioRelayDuration(stderr) : null,
+                bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
                 video: probe?.video ?? null,
-                ...(probe?.videoSize ? { videoSize: probe.videoSize } : {}),
                 ...(read && lister.filmSubtitles
                     ? listedSubtitles(stderr)
                     : {}),

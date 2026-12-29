@@ -37,9 +37,7 @@ const ACTIONS: Readonly<
     none: { key: 'DOWNLOADS.TO_PC', icon: 'download' },
     queued: { key: 'DOWNLOADS.PAUSE', icon: 'pause' },
     downloading: { key: 'DOWNLOADS.PAUSE', icon: 'pause' },
-    // Never « Resume »: next to « Play from the beginning », it reads as the
-    // episode's own.
-    paused: { key: 'DOWNLOADS.TO_PC', icon: 'download' },
+    paused: { key: 'DOWNLOADS.RESUME', icon: 'play_arrow' },
     failed: { key: 'DOWNLOADS.RETRY', icon: 'replay' },
 };
 

@@ -1,4 +1,3 @@
-import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import type { DownloadItem } from './downloads.models';
 
 /** What a download is, whatever part of its file is already there. */
@@ -19,13 +18,7 @@ const SETTLED_FIELDS = [
 export type SettledDownload = Pick<
     DownloadItem,
     (typeof SETTLED_FIELDS)[number] | 'keptImages'
-> & {
-    /** What tells the film: the rest of its page is for its own sheet. */
-    readonly metadataSnapshot?: Pick<
-        DownloadMetadataSnapshot,
-        'tmdbId' | 'year'
-    >;
-};
+>;
 
 /** The download of a film or of an episode, in one list or the other. */
 export function rowOf<T extends SettledDownload>(
@@ -68,12 +61,8 @@ function sameSettledDownload(
     before: SettledDownload,
     after: SettledDownload
 ): boolean {
-    const page = before.metadataSnapshot;
-    const next = after.metadataSnapshot;
     return (
         SETTLED_FIELDS.every((field) => before[field] === after[field]) &&
-        page?.tmdbId === next?.tmdbId &&
-        page?.year === next?.year &&
         sameImages(before.keptImages, after.keptImages)
     );
 }

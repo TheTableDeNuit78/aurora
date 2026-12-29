@@ -1,9 +1,7 @@
 import type { PlaybackActivityEvents } from '@iptvnator/services/activity-events';
-import {
-    isRefusalClip,
-    leastTitleSeconds,
-    type PlaybackPositionData,
-    type ResolvedPortalPlayback,
+import type {
+    PlaybackPositionData,
+    ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
@@ -39,12 +37,6 @@ export class WebPlayerActivity {
     ): boolean {
         const info = playback?.contentInfo;
         if (!info?.activitySessionId || !this.activity?.active()) return true;
-        // A provider's refusal is not the title: nothing of it is shared, nor
-        // its end, and the page still hears it, to tell it apart too.
-        if (isRefusalClip(event.duration, leastTitleSeconds(playback))) {
-            this.latest = undefined;
-            return true;
-        }
         if (!this.resumeSettled) {
             const start = playback?.startTime ?? 0;
             const reachable = !(event.duration > 0) || start < event.duration;

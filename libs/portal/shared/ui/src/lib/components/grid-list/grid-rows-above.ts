@@ -1,4 +1,4 @@
-import { countColumns, gridCards } from './grid-window';
+import { countColumns } from './grid-window';
 
 /**
  * How far past the scroller's edges Chromium gives a `content-visibility:
@@ -32,12 +32,13 @@ export function layOutRowsAbove(
     card: HTMLElement
 ): void {
     const view = host.ownerDocument.defaultView;
-    const cards = gridCards(grid);
+    const list = grid.querySelectorAll<HTMLElement>(':scope > mat-card');
+    const cards = Array.from(list);
     const index = cards.indexOf(card);
     if (!view || index < 0) return;
     const columns = countColumns(
         view.getComputedStyle(grid).gridTemplateColumns,
-        cards
+        list
     );
     const rowStart = index - (index % columns);
     const laidOut: HTMLElement[] = [];

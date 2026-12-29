@@ -18,7 +18,6 @@ export const HIDDEN_TITLES_SHOWN = 12;
  * categories (`notes/ecrans-ancien/reglages-1.md` § 7): its screen on 58 px,
  * the name cut on one line, « Réafficher » — at once, as there —, the latest
  * first (the one just hidden is the one looked for), twelve, then the rest.
- * A channel of Direct (C704 A) is one row for all its versions.
  */
 @Component({
     selector: 'app-settings-hidden-titles',
@@ -43,7 +42,10 @@ export const HIDDEN_TITLES_SHOWN = 12;
                         data-test-id="hidden-title-row"
                     >
                         <span class="hidden-titles__family">{{
-                            families[title.type] | translate
+                            (title.type === 'vod'
+                                ? 'PORTALS.MOVIES'
+                                : 'PORTALS.SERIES'
+                            ) | translate
                         }}</span>
                         <span
                             class="hidden-titles__name"
@@ -167,12 +169,6 @@ export const HIDDEN_TITLES_SHOWN = 12;
 export class SettingsHiddenTitlesComponent {
     protected readonly hidden = inject(XtreamHiddenTitlesService);
     protected readonly all = signal(false);
-    /** The screen each one left, as the menu on the left names it. */
-    protected readonly families = {
-        vod: 'PORTALS.MOVIES',
-        series: 'PORTALS.SERIES',
-        live: 'WORKSPACE.DASHBOARD.TYPE_LIVE',
-    } as const;
 
     protected readonly latestFirst = computed(() =>
         [...this.hidden.titles()].reverse()

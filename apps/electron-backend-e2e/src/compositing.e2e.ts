@@ -137,7 +137,10 @@ test.describe('Compositing budget', () => {
             // A sheet opens a frame before its image is known to be under
             // the bar (`SheetUnderBarService`): the bar and the band where
             // Back hangs (`:host(.back-band)::after`) are born blurred, then
-            // clear. Read once both are; a blur that stays never gets there.
+            // clear over 220ms. The star is pressed sooner than that: the
+            // probe read the band in the middle of its fade (19 Dec 2026,
+            // « 1264x38 — ::after »). Read once both are clear; a blur that
+            // stays never gets there.
             const bar = page.locator('app-workspace-shell-rail');
             await expect(bar).toHaveClass(/\bback-band--clear\b/);
             await expect

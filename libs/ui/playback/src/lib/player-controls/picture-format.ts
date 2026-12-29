@@ -1,5 +1,4 @@
 import { InjectionToken, type Signal } from '@angular/core';
-import { hasPictureBars, type PictureBars } from './picture-bars';
 import type { PlayerPreset } from './player-controls.model';
 
 /**
@@ -18,9 +17,7 @@ export const PLAYER_START_PICTURE_FORMAT = new InjectionToken<Signal<string>>(
  *
  * - `no`: the whole picture, with its bars — the start;
  * - `cover`: it fills the player, its edges cut, never distorted;
- * - `zoom`: filled too, past the bars drawn inside the file itself: those
- *   measured in this film (`zoom:<height %>:<width %>`, idea 3), else those
- *   of the widest film;
+ * - `zoom`: filled too, past the bars drawn inside the file itself;
  * - `fill`: stretched to the player (distorts), `16:9` and `4:3`: stretched
  *   to that shape, for a file that announces a wrong one. ⚙ only.
  *
@@ -46,23 +43,7 @@ const LABEL_KEYS: Readonly<Record<string, string>> = {
 
 /** The translation key of a format, or null when its label is the word. */
 export function pictureFormatLabelKey(format: string): string | null {
-    return LABEL_KEYS[pictureFormatName(format)] ?? null;
-}
-
-/** One of {@link PICTURE_FORMATS}, whatever cut the format carries. */
-export function pictureFormatName(format: string): string {
-    return format.startsWith('zoom:') ? 'zoom' : format;
-}
-
-/** The enlarged format for the bars measured; unknown, the widest film's. */
-export function enlargedFormat(bars: PictureBars | null): string {
-    if (!bars) {
-        return 'zoom';
-    }
-    const { height, width } = hasPictureBars(bars)
-        ? bars
-        : { height: 0, width: 0 };
-    return `zoom:${(height * 100).toFixed(2)}:${(width * 100).toFixed(2)}`;
+    return LABEL_KEYS[format] ?? null;
 }
 
 /** The button's round; the formats that distort never come up in it. */
@@ -74,9 +55,6 @@ const BUTTON_ROUND = ['no', 'cover', 'zoom'];
  * the ones beside it too (enlarged 2.39 / 1.78 = 1.34 times, 1.33 needed).
  */
 const WIDEST_PICTURE = 2.39;
-
-/** From it on each side, in percent, no picture would be left. */
-const WHOLE_CUT = 50;
 
 /** Under 2 %, two formats look the same: the button skips the second. */
 const SEEN = 1.02;
@@ -141,13 +119,8 @@ export function drawnPictureFormat(
     wanted: string | undefined,
     formats: ReadonlyArray<PlayerPreset<string>>
 ): string | undefined {
-    if (wanted === undefined) {
-        return undefined;
-    }
-    const name = pictureFormatName(wanted);
-    return (name === 'zoom' ? [wanted, 'cover'] : [wanted]).find((step) =>
-        formats.some(({ value }) => value === pictureFormatName(step))
-    );
+    const steps = wanted === 'zoom' ? ['zoom', 'cover'] : [wanted];
+    return steps.find((step) => formats.some(({ value }) => value === step));
 }
 
 /** Width / height of the picture, once the element knows it. */
@@ -160,47 +133,25 @@ export function pictureRatioOf(video: HTMLVideoElement): number | undefined {
 
 /**
  * Tells the sheet which format to draw. The enlarged one also needs how much
- * of the file to leave out: what was measured, else what its size alone gives,
- * read again at each media event, since a stream can change size on the way.
+ * of the file's height to leave out, which its size alone gives: read again
+ * at each media event, since a stream can change size on the way.
  */
 export function applyPictureFormat(
     video: HTMLVideoElement,
     format: string
 ): void {
-    const name = pictureFormatName(format);
-    if (name === 'no') {
+    if (format === 'no') {
         delete video.dataset['pictureFormat'];
-    } else if (video.dataset['pictureFormat'] !== name) {
-        video.dataset['pictureFormat'] = name;
+    } else if (video.dataset['pictureFormat'] !== format) {
+        video.dataset['pictureFormat'] = format;
     }
+    const picture = format === 'zoom' ? pictureRatioOf(video) : undefined;
     const cut =
-        name === 'zoom' ? cutOf(video, format) : { height: 0, width: 0 };
-    setCut(video, '--picture-cut', cut.height);
-    setCut(video, '--picture-sides', cut.width);
-}
-
-/** The shares of the file to leave out on each side, in percent. */
-function cutOf(
-    video: HTMLVideoElement,
-    format: string
-): { height: number; width: number } {
-    const measured = /^zoom:(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(format);
-    if (measured) {
-        const [height, width] = [Number(measured[1]), Number(measured[2])];
-        if (height < WHOLE_CUT && width < WHOLE_CUT) {
-            return { height, width };
-        }
-    }
-    const picture = pictureRatioOf(video) ?? WIDEST_PICTURE;
-    return {
-        height: Math.max(0, (1 - picture / WIDEST_PICTURE) * 50),
-        width: 0,
-    };
-}
-
-function setCut(video: HTMLVideoElement, name: string, percent: number): void {
-    const wanted = percent > 0 ? `${percent.toFixed(2)}%` : '';
-    if (video.style.getPropertyValue(name) !== wanted) {
-        video.style.setProperty(name, wanted);
+        picture === undefined
+            ? 0
+            : Math.max(0, (1 - picture / WIDEST_PICTURE) / 2);
+    const wanted = cut > 0 ? `${(cut * 100).toFixed(2)}%` : '';
+    if (video.style.getPropertyValue('--picture-cut') !== wanted) {
+        video.style.setProperty('--picture-cut', wanted);
     }
 }

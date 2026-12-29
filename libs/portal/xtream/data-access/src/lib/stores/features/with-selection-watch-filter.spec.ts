@@ -201,10 +201,5 @@ describe('movie catalog watch filter', () => {
         store.resetSelection();
         expect(store.watchStateFilter()).toBeNull();
         expect(store.savedCatalogScrolls()).toEqual([]);
-        // Counted, never put back: an open sheet knows it was emptied.
-        const resets = store.selectionResets();
-        store.resetSelection();
-        store.resetSelection();
-        expect(store.selectionResets()).toBe(resets + 2);
     });
 });

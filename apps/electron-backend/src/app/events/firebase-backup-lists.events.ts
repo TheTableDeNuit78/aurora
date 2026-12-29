@@ -14,15 +14,12 @@ import {
     FIREBASE_BACKUP_READ_LISTS,
 } from '@iptvnator/shared/interfaces/ipc-commands';
 import { getDatabase } from '../database/connection';
-import { pcTitleListsChanged } from '../services/hosted-mirror-signal';
 import {
     keepListsForBackup,
     readKeptLists,
 } from '../services/firebase-backup/backup-lists-mirror';
 
 let registered = false;
-/** His lists of titles, as the window handed them last. */
-let titleLists: unknown;
 
 /** Never a list's text: the error's name and code only. */
 function log(message: string, error?: unknown): void {
@@ -42,11 +39,6 @@ export function registerFirebaseBackupListsEvents(): void {
         FIREBASE_BACKUP_KEEP_LISTS,
         async (_event, lists: unknown) => {
             await keepListsForBackup({ database: getDatabase, log }, lists);
-            // Idea 122: handed at each gesture, so the phone has them at once.
-            const next = (lists as { titleLists?: unknown } | null)?.titleLists;
-            if (next === titleLists) return;
-            titleLists = next;
-            pcTitleListsChanged();
         }
     );
     ipcMain.handle(FIREBASE_BACKUP_READ_LISTS, () =>

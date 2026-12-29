@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { request as httpRequest } from 'node:http';
 import {
     AURORA_PC_DOWNLOADS_PATH,
     AURORA_PC_FILM_STREAM_PATH,
@@ -12,14 +13,20 @@ import type {
 } from '../audio-relay/parent-audio-relay-link';
 import { clientAddress } from '../storage/access-attempts';
 import { createAccessGuard } from '../storage/access-guard';
-import { addPcLibraryRoutes } from './hosted-pc-library';
-import { filmOnThisMachine, passOnFromThisMachine } from './pc-loopback';
 
 /** The films the phones may read at once; the one left longest ago goes. */
 export const HOSTED_PC_FILMS_OPEN = 8;
 const TOKEN_BYTES = 18;
 /** An address this server gave for a film, whatever its own name. */
 const GIVEN = new RegExp(`${AURORA_PC_FILM_STREAM_PATH}/([\\w-]{24})/`);
+/** What the phone's <video> needs of the PC's answer: its jumps too. */
+const PASSED_HEADERS = [
+    'accept-ranges',
+    'cache-control',
+    'content-length',
+    'content-range',
+    'content-type',
+];
 
 interface OpenFilm {
     /** Where the PC serves it, on this machine alone. */
@@ -37,12 +44,22 @@ export interface HostedPcFilms {
     readonly link: AudioRelayLink;
 }
 
+/** The PC's answer when it is a film on this machine, else null. */
+function filmOnThisMachine(url: string | null): URL | null {
+    if (!url || !URL.canParse(url)) return null;
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' &&
+        parsed.hostname === '127.0.0.1' &&
+        parsed.pathname.startsWith('/film/')
+        ? parsed
+        : null;
+}
+
 /**
  * Idea 137: the films downloaded on the PC, for its phone. The list and the
  * opening ask for the access code like the rest. A <video> sends no code: the
  * film's own path is open to the phone that opened it only, and its token is
- * 144 random bits, as the sound relay's (C329 a). The films of the PC's
- * disks are given the same way (`hosted-pc-library.ts`).
+ * 144 random bits, as the sound relay's (C329 a).
  */
 export function createHostedPcFilms(options: {
     readonly accessToken: string;
@@ -60,22 +77,6 @@ export function createHostedPcFilms(options: {
             films.delete(films.keys().next().value as string);
     };
 
-    /** Gives a film the PC opened to the phone that asked for it. */
-    const give = (req: Request, res: Response, opened: string | null) => {
-        const url = filmOnThisMachine(opened);
-        if (!url) {
-            // Deleted since, or on a disk taken out.
-            res.status(404).json(null);
-            return;
-        }
-        const token = randomBytes(TOKEN_BYTES).toString('base64url');
-        keep(token, { url, address: clientAddress(req.socket.remoteAddress) });
-        // The player picks its engine by the extension.
-        const name = url.pathname.split('/').pop();
-        res.json({ path: `${AURORA_PC_FILM_STREAM_PATH}/${token}/${name}` });
-    };
-    addPcLibraryRoutes({ router, guard, link: options.link, give });
-
     router.get(AURORA_PC_FILMS_PATH, guard, async (_req, res) => {
         const answer = await options.link.ask({ kind: 'films' });
         res.set('Cache-Control', 'no-store');
@@ -89,8 +90,21 @@ export function createHostedPcFilms(options: {
             film: Number(req.params['film']),
         });
         res.set('Cache-Control', 'no-store');
-        if (answer?.kind === 'film') give(req, res, answer.url);
-        else res.status(503).json(null);
+        if (answer?.kind !== 'film') {
+            res.status(503).json(null);
+            return;
+        }
+        const url = filmOnThisMachine(answer.url);
+        if (!url) {
+            // Deleted since, or on a disk taken out.
+            res.status(404).json(null);
+            return;
+        }
+        const token = randomBytes(TOKEN_BYTES).toString('base64url');
+        keep(token, { url, address: clientAddress(req.socket.remoteAddress) });
+        // The player picks its engine by the extension.
+        const name = url.pathname.split('/').pop();
+        res.json({ path: `${AURORA_PC_FILM_STREAM_PATH}/${token}/${name}` });
     });
 
     // Idea 143: what the PC downloads, and its phone's press on it. Never an
@@ -134,7 +148,28 @@ export function createHostedPcFilms(options: {
             return;
         }
         keep(token, film);
-        passOnFromThisMachine(film.url, req, res);
+        const range = req.get('range');
+        const upstream = httpRequest(
+            film.url,
+            { method: req.method, headers: range ? { range } : {} },
+            (read) => {
+                res.status(read.statusCode ?? 502);
+                for (const name of PASSED_HEADERS) {
+                    const value = read.headers[name];
+                    if (typeof value === 'string') res.setHeader(name, value);
+                }
+                // Cut in the middle: said as cut, never as the film's end.
+                read.on('error', () => res.destroy());
+                read.pipe(res);
+            }
+        );
+        upstream.on('error', () => {
+            if (res.headersSent) res.destroy();
+            else res.sendStatus(502);
+        });
+        // The phone let go (a jump, another film): the file is let go too.
+        res.on('close', () => upstream.destroy());
+        upstream.end();
     }
 
     const onDisk = (url: string): string =>

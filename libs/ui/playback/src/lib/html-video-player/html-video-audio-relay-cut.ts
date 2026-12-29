@@ -38,7 +38,6 @@ export interface RelayCutTarget {
     timeline(): {
         readonly offsetSeconds: number;
         readonly durationSeconds: number;
-        readonly jumpsBlocked?: boolean;
     } | null;
     seek(seconds: number, resume?: boolean): boolean;
 }
@@ -68,7 +67,7 @@ export class RelayCutStream {
         filmUrl = ''
     ): boolean {
         const timeline = relay?.timeline();
-        if (!relay || !timeline || timeline.jumpsBlocked) return false;
+        if (!relay || !timeline) return false;
         const { offsetSeconds, durationSeconds } = timeline;
         const second = this.restartAt(
             offsetSeconds,

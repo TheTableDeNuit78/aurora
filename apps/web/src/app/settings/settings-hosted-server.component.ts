@@ -139,7 +139,7 @@ export class SettingsHostedServerComponent {
     async control(
         command: Exclude<
             HostedServerCommand,
-            'status' | 'prepare' | 'forget-previous-address'
+            'status' | 'forget-previous-address'
         >
     ): Promise<void> {
         if (this.busy()) return;
@@ -183,16 +183,6 @@ export class SettingsHostedServerComponent {
         } finally {
             this.busy.set(false);
         }
-    }
-
-    /**
-     * The pointer or the keyboard is on « Démarrer », or the press begins:
-     * the server gets ready, and nothing shows it; the click then only lets
-     * it listen (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8).
-     */
-    prepare(): void {
-        if (this.busy()) return;
-        window.electron.hostedServerControl!('prepare').catch(() => undefined);
     }
 
     start(): void {
