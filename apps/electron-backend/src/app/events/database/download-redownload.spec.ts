@@ -33,13 +33,10 @@ async function setup(options: SetupOptions = {}) {
     const where = jest.fn().mockResolvedValue(options.claim ?? { changes: 1 });
     const set = jest.fn(() => ({ where }));
     const db = {
-        select: jest.fn((selection?: object) => ({
+        select: jest.fn((selection?: unknown) => ({
             from: jest.fn(() => ({
                 where: jest.fn(() => ({
-                    limit:
-                        selection && 'type' in selection
-                            ? playlistLimit
-                            : downloadLimit,
+                    limit: selection ? playlistLimit : downloadLimit,
                 })),
             })),
         })),
@@ -50,11 +47,7 @@ async function setup(options: SetupOptions = {}) {
             throw options.accessError;
         }
     });
-    /** What the disk was asked without holding the app. */
-    const asked: string[] = [];
-    const lstatSync = jest.fn((path: string) => {
-        // In one go: a disk asleep would hold the app, unless asked before.
-        expect(asked).toContain(path);
+    const lstatSync = jest.fn(() => {
         if (!options.fileReappeared) {
             throw new Error('ENOENT');
         }
@@ -84,12 +77,6 @@ async function setup(options: SetupOptions = {}) {
         ...jest.requireActual<typeof import('node:fs')>('node:fs'),
         accessSync,
         lstatSync,
-    }));
-    jest.doMock('node:fs/promises', () => ({
-        ...jest.requireActual<typeof import('node:fs/promises')>(
-            'node:fs/promises'
-        ),
-        lstat: async (path: string) => void asked.push(path),
     }));
     jest.doMock('../../database/connection', () => ({
         getDatabase: jest.fn().mockResolvedValue(db),

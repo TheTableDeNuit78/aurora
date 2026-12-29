@@ -7,7 +7,6 @@ import {
     onCatalogImported,
 } from './catalog-imported-signal';
 import { databaseWorkerClient } from './database-worker-client';
-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
 import {
     getFrenchContentOnlySetting,
     onFrenchContentOnlySettingChange,
@@ -69,23 +68,11 @@ export function startFrenchAudioListening(): void {
     const delay = firstPassDelayMs();
     if (listening || delay === null) return;
     const current = new FrenchAudioListening({
-        // The choice reads every title of the catalog and every verdict in one
-        // go, a minute after the start, then every hour: in the app's worker,
-        // a click that needs the base waited for its end.
-        candidates: async () => {
-            const accounts = await askAWorkerOfItsOwn<FrenchAudioAccount[]>(
+        candidates: () =>
+            databaseWorkerClient.request<FrenchAudioAccount[]>(
                 'DB_FRENCH_AUDIO_CANDIDATES',
                 {}
-            );
-            // The French copies it wrote: the app's worker leaves out other
-            // titles, before the screens are told.
-            if (accounts.some((account) => account.copiesChanged))
-                await databaseWorkerClient.request<boolean>(
-                    'DB_RELOAD_HEARD_FRENCH',
-                    {}
-                );
-            return accounts;
-        },
+            ),
         writeHeard: (playlistId, entries) =>
             databaseWorkerClient.request<boolean>('DB_WRITE_HEARD_FRENCH', {
                 playlistId,

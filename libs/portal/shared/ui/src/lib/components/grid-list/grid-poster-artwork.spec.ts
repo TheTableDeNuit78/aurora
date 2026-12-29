@@ -53,11 +53,9 @@ describe('GridPosterArtwork.shown, the TMDB poster last', () => {
     const OWN = 'http://dead.example/poster.jpg';
     const TWIN = 'https://image.tmdb.org/t/p/w500/poster.jpg';
     const TMDB = 'https://image.tmdb.org/t/p/w500/fromPass.jpg';
-    const SIZED = 'https://image.tmdb.org/t/p/w342/fromPass.jpg';
     const artwork = () =>
         new GridPosterArtwork({
-            cardAddresses: (poster?: string) =>
-                poster === OWN ? [OWN, TWIN] : poster ? [SIZED, poster] : [],
+            addresses: (poster: string) => [poster, TWIN],
             broke: jest.fn(),
             drew: jest.fn(),
         } as unknown as PosterTwins);
@@ -79,17 +77,15 @@ describe('GridPosterArtwork.shown, the TMDB poster last', () => {
     it('draws the TMDB poster once both broke, or with no address', () => {
         const a = artwork();
         broken(a, OWN, TWIN);
-        expect(a.shown(OWN, false, () => TMDB)).toBe(SIZED);
-        expect(a.shown(undefined, false, () => TMDB)).toBe(SIZED);
-        broken(a, SIZED);
         expect(a.shown(OWN, false, () => TMDB)).toBe(TMDB);
+        expect(a.shown(undefined, false, () => TMDB)).toBe(TMDB);
     });
 
     it('falls to the letters when the TMDB poster breaks too, or is unknown', () => {
         const a = artwork();
         broken(a, OWN, TWIN);
         expect(a.shown(OWN, false, () => undefined)).toBeUndefined();
-        broken(a, SIZED, TMDB);
+        broken(a, TMDB);
         expect(a.shown(OWN, false, () => TMDB)).toBeUndefined();
     });
 

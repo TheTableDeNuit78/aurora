@@ -58,19 +58,6 @@ describe('createParentPcStops (C407 D, the other way)', () => {
         expect(pc.playing()).toEqual([]);
     });
 
-    it('takes the places the PC lost with its stops; absent, none (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', () => {
-        const pc = createParentPcStops();
-        expect(pc.lost()).toEqual([]);
-        pc.receive({
-            pcStops: [],
-            pcLost: [{ url: FILM, at: 3 }, { url: 'file:///C:/x', at: 4 }, 42],
-        });
-        expect(pc.lost()).toEqual([{ url: FILM, at: 3 }]);
-        expect(pc.stops()).toEqual([]);
-        pc.receive({ pcStops: [] });
-        expect(pc.lost()).toEqual([]);
-    });
-
     it('leaves the PC’s other messages to their readers, and keeps its list', () => {
         const pc = createParentPcStops();
         pc.receive({ pcStops: [{ url: FILM, at: 1 }] });

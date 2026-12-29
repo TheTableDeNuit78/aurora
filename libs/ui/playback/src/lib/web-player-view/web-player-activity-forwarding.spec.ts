@@ -35,10 +35,9 @@ function harness(enabled = true) {
         activity,
         playback: () => playback,
         recovery: { recordTimeUpdate: () => false },
-        cuts: { heard: jest.fn() },
         recoverySession: { recordTimeUpdate: jest.fn() },
         historyConfirmation: { record: jest.fn() },
-        hearTime: () => emit,
+        timeUpdate: { emit },
     } as unknown as WebPlayerViewInstance;
     const tick = (currentTime: number) =>
         WebPlayerViewComponent.prototype.handleTimeUpdate.call(

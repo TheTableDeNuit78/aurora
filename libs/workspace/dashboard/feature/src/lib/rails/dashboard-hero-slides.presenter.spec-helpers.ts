@@ -111,8 +111,6 @@ export let remember: jest.Mock;
 export let tmdbEnabled: ReturnType<typeof signal<boolean>>;
 export let tmdbLanguage: ReturnType<typeof signal<string>>;
 export let getExtras: jest.Mock;
-/** What TMDB answered before the showcase opened. */
-export let tmdbAnswers: Map<string, unknown>;
 export let decodeImage: jest.Mock;
 export let recentLoading: ReturnType<typeof signal<boolean>>;
 export let favoritesLoading: ReturnType<typeof signal<boolean>>;
@@ -122,6 +120,10 @@ export let starredIds: ReturnType<typeof signal<(string | number)[]>>;
 export let toggleXtreamFavorite: jest.Mock;
 /** D798: the keys a closing country tells apart; null, as written. */
 export let apartKeys: ReadonlySet<string> | null;
+/** D798: the calls to the countries' index (its 4th argument: asked yet). */
+export let apart: jest.Mock;
+/** The home page's own rows read (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1). */
+export let dashboardReady: ReturnType<typeof signal<boolean>>;
 const positions = new Map<string | number, PlaybackPositionData>([
     [
         1,
@@ -167,7 +169,6 @@ export function resetHeroSlidesPresenterState(): void {
     tmdbEnabled = signal(false);
     tmdbLanguage = signal('en-US');
     getExtras = jest.fn().mockResolvedValue(null);
-    tmdbAnswers = new Map();
     // Never decoded unless a test says so
     decodeImage = jest.fn(() => new Promise<void>(() => undefined));
     recentLoading = signal(false);
@@ -177,6 +178,8 @@ export function resetHeroSlidesPresenterState(): void {
     starredIds = signal([]);
     toggleXtreamFavorite = jest.fn().mockResolvedValue(true);
     apartKeys = null;
+    apart = jest.fn(() => apartKeys);
+    dashboardReady = signal(true);
 }
 
 export function create(
@@ -257,11 +260,14 @@ export function create(
                         { _id: 'p2', serverUrl: 'http://x', importDate: 1 },
                         { _id: 'p3', serverUrl: 'http://x', importDate: 1 },
                     ],
+                    dashboardReady: () => dashboardReady(),
                 },
             },
             {
                 provide: AccountTitleCountriesService,
-                useValue: { apart: () => apartKeys },
+                useValue: {
+                    apart: (...args: unknown[]) => apart(...args),
+                },
             },
             {
                 provide: DashboardHeroDraw,
@@ -274,7 +280,6 @@ export function create(
                     keyFor: (item: PortalActivityItem) =>
                         `${tmdbLanguage()}//${item.title}`,
                     getExtras,
-                    answers: tmdbAnswers,
                 },
             },
             {

@@ -162,13 +162,10 @@ describe('WindowEvents', () => {
             on: (event: string, listener: (...args: unknown[]) => void) =>
                 handlers.set(event, listener),
         };
-        attachMiniFloat(
-            {
-                webContents: sender,
-                on: jest.fn(),
-            } as never,
-            { keepWidth: jest.fn(), pointer: () => ({ x: 0, y: 0 }) }
-        );
+        attachMiniFloat({
+            webContents: sender,
+            on: jest.fn(),
+        } as never);
         let onTop = true;
         const float = {
             isDestroyed: () => false,

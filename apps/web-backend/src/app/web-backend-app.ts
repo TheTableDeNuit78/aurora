@@ -98,8 +98,6 @@ export interface WebBackendAppOptions {
      * now, sent with its stops, for its phone's « Compte plein ».
      */
     readonly pcPlaying?: () => readonly string[];
-    /** 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, sent with them. */
-    readonly pcLost?: () => readonly AuroraElsewhereStop[];
 }
 
 export function createWebBackendApp(
@@ -174,7 +172,6 @@ export function createWebBackendApp(
             options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES,
         pcStops: options.pcStops,
         pcPlaying: options.pcPlaying,
-        pcLost: options.pcLost,
     });
     // After the storage: under its access guard when there is a code.
     mountTmdbProxy(app, corsMiddleware, {

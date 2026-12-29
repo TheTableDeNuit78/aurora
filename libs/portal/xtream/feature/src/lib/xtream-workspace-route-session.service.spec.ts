@@ -340,57 +340,6 @@ describe('XtreamWorkspaceRouteSession', () => {
         );
     });
 
-    // 5-COMPTE-1RE-PAGE-SANS-ATTENDRE-LA-BASE-F7: both waited for the
-    // account's row, which the route already knew.
-    it("asks the provider and the catalog while the account's row is read", async () => {
-        const row = createDeferred<void>();
-        xtreamStore.fetchXtreamPlaylist.mockReturnValueOnce(row.promise);
-        xtreamStore.checkPortalStatus.mockImplementation(async () => {
-            portalStatus.set('active');
-            return 'active';
-        });
-
-        TestBed.inject(XtreamWorkspaceRouteSession);
-        await flushEffects();
-
-        expect(xtreamStore.checkPortalStatus).toHaveBeenCalledTimes(1);
-        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledWith('vod');
-        expect(xtreamStore.publishWarmContent).toHaveBeenCalledTimes(1);
-        expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
-
-        row.resolve();
-        await flushEffects();
-        await flushEffects();
-
-        expect(xtreamStore.checkPortalStatus).toHaveBeenCalledTimes(1);
-        expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
-    });
-
-    it('asks the provider again when the row names another connection', async () => {
-        xtreamStore.fetchXtreamPlaylist.mockImplementationOnce(async () => {
-            currentPlaylist.set({
-                ...XTREAM_PLAYLIST,
-                serverUrl: 'http://localhost:65530',
-            });
-        });
-        const asked: (string | undefined)[] = [];
-        xtreamStore.checkPortalStatus.mockImplementation(async () => {
-            asked.push(currentPlaylist()?.serverUrl);
-            const status = asked.length === 1 ? 'unavailable' : 'active';
-            await Promise.resolve();
-            portalStatus.set(status);
-            return status;
-        });
-
-        TestBed.inject(XtreamWorkspaceRouteSession);
-        await flushEffects();
-        await flushEffects();
-
-        expect(asked[asked.length - 1]).toBe('http://localhost:65530');
-        expect(asked).toHaveLength(2);
-        expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
-    });
-
     // C145 d1 (Hugo, 25 Nov 2026 at 21:00): the store's initialize() is not
     // the app's path — the sheets kept on disk are read back once the
     // route's sync, and the catalog it awaits, settle; never before.

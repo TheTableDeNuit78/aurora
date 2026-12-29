@@ -32,12 +32,10 @@ export function catalogSelectionIdentity(
         | 'watchStateFilter'
         | 'mergeDuplicates'
         | 'liveSortMode'
-        | 'platformFilter'
     >
 ): CatalogSelectionIdentity {
     const contentType = store.selectedContentType();
     const liveSortMode = store.liveSortMode();
-    const platform = store.platformFilter()?.key;
     return {
         contentType,
         categoryId: store.selectedCategoryId(),
@@ -49,7 +47,6 @@ export function catalogSelectionIdentity(
         ...(contentType === 'live' && liveSortMode !== 'server'
             ? { liveSortMode }
             : {}),
-        ...(platform === undefined ? {} : { platform }),
     };
 }
 

@@ -83,28 +83,6 @@ export function flushWorkerSqlStatementCount(): void {
     sqlStatementCount?.flush();
 }
 
-/**
- * 5-ACTUALISER-CATALOGUE-A-PART-F3: a transaction of this worker takes the
- * write lock as it begins (IMMEDIATE). Another worker writes the catalog
- * meanwhile, and one that reads before it writes (a star, a history row)
- * would be refused at once, « database is locked »: SQLite waits
- * (`busy_timeout`) for a transaction that begins, never for one that has read.
- */
-function takeWriteLockFirst(
-    connection: BetterSqlite3.Database,
-    app: AppDatabase
-): void {
-    const native = connection.transaction.bind(connection);
-    connection.transaction = ((run: Parameters<typeof native>[0]) =>
-        native(run).immediate) as typeof connection.transaction;
-    const drizzled = app.transaction.bind(app);
-    app.transaction = ((run, config) =>
-        drizzled(run, {
-            behavior: 'immediate',
-            ...config,
-        })) as typeof app.transaction;
-}
-
 export async function getWorkerDatabase(): Promise<AppDatabase> {
     if (db) {
         return db;
@@ -136,7 +114,6 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
     }
 
     db = getDrizzleFactory()(sqlite, { schema });
-    takeWriteLockFirst(sqlite, db);
     return db;
 }
 
@@ -145,7 +122,12 @@ export function closeWorkerDatabase(): void {
         return;
     }
 
-    // No `PRAGMA optimize`: `closeDatabase` (shared/database) says why.
+    try {
+        sqlite.pragma('optimize');
+    } catch {
+        // Optimize is advisory; never block close on it.
+    }
+
     sqlite.close();
 
     if (isSqlTraceEnabled()) {

@@ -13,8 +13,6 @@ export interface EpgListScrollDeps {
     readonly hasProgramsToday: () => boolean;
     /** Commit today as the viewed day (emits `selectedDateChange`). */
     readonly commitToday: () => void;
-    /** Run once the render under way or asked for is done, before its paint. */
-    readonly afterRender: (run: () => void) => void;
 }
 
 /**
@@ -26,9 +24,6 @@ export interface EpgListScrollDeps {
 export class EpgListScrollController {
     private autoScrollKey: string | null = null;
     private lastList: HTMLElement | null = null;
-    private lastChannelKey: string | null = null;
-    /** Where the last focus left the list; null once it glides elsewhere. */
-    private placedTop: number | null = null;
 
     constructor(private readonly deps: EpgListScrollDeps) {}
 
@@ -45,18 +40,12 @@ export class EpgListScrollController {
      * When a NEW programme set arrives while the user is parked on another day
      * (a channel switch), commit today first — otherwise the new channel opens
      * on the stale day, possibly with nothing to show (timeline parity).
-     *
-     * `channelKey` names the channel, when the host can: another set for the
-     * same one is its provider's guide taking over from this PC's
-     * (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5). A list the user moved stays
-     * where it is, and a day they chose stays too.
      */
     maybeAutoScroll(
         list: HTMLElement | undefined,
         programs: readonly EpgProgram[],
         today: boolean,
-        channel: string,
-        channelKey: string | null = null
+        channel: string
     ): void {
         const setKey = programsFocusKey(programs);
         if (!setKey) {
@@ -69,26 +58,12 @@ export class EpgListScrollController {
             }
             if (list !== this.lastList) {
                 this.lastList = list;
-                // Another copy of the channel can carry the same programmes.
-                this.lastChannelKey = channelKey;
                 this.focusNowAfterRender();
             } else {
                 // No scroll — but keep the now-strip honest: layout can change
                 // without scroll events (panel resize, rows re-render), and a
                 // non-scrollable list never fires scroll to self-correct.
                 this.updateNowStrip();
-            }
-            return;
-        }
-        const sameChannel = !!channelKey && channelKey === this.lastChannelKey;
-        if (sameChannel && list && list === this.lastList) {
-            this.autoScrollKey = key;
-            if (today && list.scrollTop === this.placedTop) {
-                // Untouched: back on the on-air row, however many rows the
-                // other guide has above it.
-                this.focusNowAfterRender();
-            } else {
-                this.deps.afterRender(() => this.updateNowStrip());
             }
             return;
         }
@@ -100,8 +75,7 @@ export class EpgListScrollController {
         }
         this.autoScrollKey = key;
         this.lastList = list ?? null;
-        this.lastChannelKey = channelKey;
-        if (!today && !sameChannel) {
+        if (!today) {
             this.deps.commitToday();
         }
         this.focusNowAfterRender();
@@ -132,20 +106,18 @@ export class EpgListScrollController {
     }
 
     /**
-     * Scroll to the now-row after the render, before its paint: a frame later,
-     * each channel opened would first show the top of its day. Public for the
-     * toolbar "Now" jump: committing today re-renders the rows, so a
-     * synchronous DOM query would still see the previous day's rows and find
-     * no now-row.
+     * Scroll to the now-row after the next render. Public for the toolbar
+     * "Now" jump: committing today re-renders the rows, so a synchronous DOM
+     * query would still see the previous day's rows and find no now-row —
+     * the deferral lets change detection paint today first.
      */
     focusNowAfterRender(animate = false): void {
-        this.deps.afterRender(() => {
-            this.scrollNowIntoView(animate);
-            this.placedTop = animate
-                ? null
-                : (this.deps.list()?.scrollTop ?? null);
-            this.updateNowStrip();
-        });
+        requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+                this.scrollNowIntoView(animate);
+                this.updateNowStrip();
+            })
+        );
     }
 
     scrollNowIntoView(animate: boolean): void {
@@ -191,9 +163,7 @@ export class EpgListScrollController {
         // Rect-based for the same reason as scrollNowIntoView.
         const listRect = list.getBoundingClientRect();
         const rowRect = nowRow.getBoundingClientRect();
-        // Shorter than a row, the panel is still unfolding: the row waits at
-        // its top, and no scroll event would clear a strip shown meanwhile.
-        if (rowRect.height <= 0 || list.clientHeight < rowRect.height) {
+        if (rowRect.height <= 0) {
             this.deps.setNowStripVisible(false);
             return;
         }

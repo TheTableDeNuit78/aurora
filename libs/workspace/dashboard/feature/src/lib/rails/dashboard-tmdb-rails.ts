@@ -1,12 +1,14 @@
 import { effect, inject, untracked } from '@angular/core';
-import { HeardFrenchTitles } from '@iptvnator/services';
+import {
+    HeardFrenchTitles,
+    contentLanguageRevision,
+} from '@iptvnator/services';
 import type {
     CatalogTitleMatch,
     DashboardRailsSettings,
     TitleCountries,
 } from '@iptvnator/shared/interfaces';
 import { playlistDisplayLabel } from '@iptvnator/shared/interfaces';
-import { libraryRevision } from '@iptvnator/workspace/dashboard/data-access';
 
 /** How a TMDB card that opens a catalog title is written. */
 export interface DashboardTmdbCardCatalog {
@@ -143,10 +145,9 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
         ) {
             return;
         }
-        // "Show French content only" changed, or the phone app kept new
-        // lists: the library matches are read again (the service keys its
-        // load by it).
-        libraryRevision();
+        // "Show French content only" changed: the library matches are
+        // read again (the service keys its load by it).
+        contentLanguageRevision();
         untracked(() => void host.trendingService.load());
     });
 
@@ -171,9 +172,9 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
         // A kept seed heard in French counts once its account is read (C142 a).
         heardFrench.titles();
         // Language feeds the service's load key (localized payloads), and
-        // so does what the library matches were read under
+        // so does "Show French content only" (the library matches)
         host.languageTick();
-        libraryRevision();
+        contentLanguageRevision();
         untracked(() => void host.recommendationsService.load());
     });
 }

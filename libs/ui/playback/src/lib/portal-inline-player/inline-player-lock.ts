@@ -1,5 +1,4 @@
 import { computed, linkedSignal, signal } from '@angular/core';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 
 /** How long a touch on the locked screen shows the round (lecteur.html:104). */
 export const LOCK_HINT_MS = 3000;
@@ -40,10 +39,6 @@ export function revealPlayerControls(root: ParentNode): void {
  * card shows: the request drops the moment either stops, so the mini, a
  * closed player and a failed one are never locked, and a player made big
  * again starts unlocked. Nothing is kept: a reload starts unlocked.
- *
- * In the phone app, it holds the phone too, Home and the recent apps
- * included (Hugo, 23 Dec 2026 at 03:13: « ça bloque tout, même les commandes
- * du téléphone, pour vraiment que ça ne bouge pas »): `PhoneLock.java`.
  */
 export class InlinePlayerLock {
     /** The error card shows in the watched player (`watch`). */
@@ -59,8 +54,6 @@ export class InlinePlayerLock {
     });
     private readonly hintShown = signal(false);
     private hintTimer: ReturnType<typeof setTimeout> | null = null;
-    /** What the phone app was last told; a page starts unlocked for it too. */
-    private told = false;
 
     readonly locked = computed(() => this.requested() && this.available());
     /** The unlock round, its words under it. */
@@ -74,7 +67,6 @@ export class InlinePlayerLock {
         }
         this.hideHint();
         this.requested.set(true);
-        this.tellApp(true);
     }
 
     /** The round touched: everything as before, the controls shown. */
@@ -93,7 +85,6 @@ export class InlinePlayerLock {
     release(): void {
         this.hideHint();
         this.requested.set(false);
-        this.tellApp(false);
     }
 
     /** A touch on the locked screen: the round for 3 s from this touch. */
@@ -148,14 +139,6 @@ export class InlinePlayerLock {
 
     dispose(): void {
         this.clearTimer();
-        this.tellApp(false);
-    }
-
-    private tellApp(closed: boolean): void {
-        if (closed !== this.told) {
-            this.told = closed;
-            phoneApp()?.tell('lock', closed);
-        }
     }
 
     private hideHint(): void {

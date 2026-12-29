@@ -4,7 +4,6 @@ import {
     AURORA_STORAGE_BACKEND_URL,
     newAuroraServerPage,
 } from './aurora-storage-backend.helpers';
-import { pictureForCase } from './case-picture.helpers';
 import { enterAccount } from './sources-pwa.helpers';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
 
@@ -125,11 +124,14 @@ const said = (banner: Locator) =>
         .then((texts) => texts.join(' '));
 
 /**
- * What a button of the card copies from now on, caught in the page before
- * the phone's clipboard (the CDK copies through `execCommand('copy')` on a
- * hidden textarea of its own).
+ * What « Copy diagnostic » copies, caught in the page before the phone's
+ * clipboard (the CDK copies through `execCommand('copy')` on a hidden
+ * textarea of its own) — never the address nor the account.
  */
-async function catchCopies(page: Page): Promise<() => Promise<string[]>> {
+async function copiedDiagnostic(
+    page: Page,
+    banner: Locator
+): Promise<Record<string, unknown>> {
     await page.evaluate(() => {
         const host = window as unknown as { copied: string[] };
         host.copied = [];
@@ -144,21 +146,13 @@ async function catchCopies(page: Page): Promise<() => Promise<string[]>> {
             return true;
         };
     });
-    return () =>
-        page.evaluate(() => (window as unknown as { copied: string[] }).copied);
-}
-
-/** What « Copy diagnostic » copies: never the address nor the account. */
-async function copiedDiagnostic(
-    page: Page,
-    banner: Locator
-): Promise<Record<string, unknown>> {
-    const copies = await catchCopies(page);
     await banner.getByTestId('playback-copy-diagnostic').click();
     await expect(
         banner.getByTestId('playback-copy-diagnostic-status')
-    ).toHaveText('Diagnostics copied');
-    const copied = await copies();
+    ).toContainText(/copied/i);
+    const copied = await page.evaluate(
+        () => (window as unknown as { copied: string[] }).copied
+    );
     expect(copied).toHaveLength(1);
     for (const secret of [
         new URL(MOCK_SERVER).host,
@@ -255,19 +249,6 @@ test.describe('phone probe through the PC @self-hosted', () => {
             // Only that episode, never another title.
             for (const { body } of asked)
                 expect(body['url']).toBe(first.body['url']);
-
-            // 5-CARTE-ERREUR-COPIER-URL-MUETTE-F8: « Copy stream URL » is
-            // answered as its neighbour is, in its own words.
-            const copies = await catchCopies(page);
-            await banner.getByTestId('playback-copy-url').click();
-            try {
-                await expect(
-                    banner.getByTestId('playback-copy-diagnostic-status')
-                ).toHaveText('Stream URL copied to clipboard');
-            } finally {
-                await pictureForCase(page, 'carte-erreur-copier-url');
-            }
-            await expect.poll(copies).toEqual([first.body['url']]);
 
             // 3R-DIAG-SANS-CAUSE-F5, on the phone: the copy says the server
             // let no connection in.

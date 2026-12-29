@@ -201,11 +201,11 @@ describe('ContentCardComponent', () => {
 
                 await breakPoster();
                 expect(poster()).toBe(
-                    `https://image.tmdb.org/t/p/w342/${FILE}`
+                    `https://image.tmdb.org/t/p/w500/${FILE}`
                 );
                 await breakPoster();
                 expect(poster()).toBe(
-                    'https://image.tmdb.org/t/p/w342/named.jpg'
+                    'https://image.tmdb.org/t/p/w500/named.jpg'
                 );
                 await breakPoster();
                 expect(poster()).toBeUndefined();

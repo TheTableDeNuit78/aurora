@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import {
     MatSnackBar,
     type MatSnackBarConfig,
+    type MatSnackBarDismiss,
 } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -14,7 +15,6 @@ import {
     DashboardDataService,
     DashboardRecommendationsService,
     DashboardTrendingService,
-    DashboardUpcomingService,
     type GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
 import {
@@ -53,8 +53,7 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
     interface OpenedToast {
         component: unknown;
         config: MatSnackBarConfig<DashboardClearedToastData>;
-        /** Its « Annuler », at the click: the toast is still leaving. */
-        action: Subject<void>;
+        dismissed: Subject<MatSnackBarDismiss>;
     }
 
     /** What « Retirer » answers, for its « Annuler » (C346 a). */
@@ -93,7 +92,6 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
             getPlaybackPositionForItem: () => null,
             getRecentItemLink: () => ['/workspace'],
             getRecentItemDetailNavigationState: () => undefined,
-            hasNewEpisode: () => false,
             getRecentItemResumeNavigation: () => null,
             removeGlobalRecentItem: jest.fn().mockResolvedValue(undefined),
             holdGlobalRecentItems: jest.fn(),
@@ -117,9 +115,9 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
                     component: unknown,
                     config: MatSnackBarConfig<DashboardClearedToastData>
                 ) => {
-                    const action = new Subject<void>();
-                    toasts.push({ component, config, action });
-                    return { onAction: () => action };
+                    const dismissed = new Subject<MatSnackBarDismiss>();
+                    toasts.push({ component, config, dismissed });
+                    return { afterDismissed: () => dismissed };
                 }
             ),
         };
@@ -135,7 +133,6 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
                     RuntimeCapabilitiesService,
                     DashboardTrendingService,
                     SettingsStore,
-                    DashboardUpcomingService,
                 ].map((provide) => ({ provide, useValue: {} })),
                 {
                     provide: DashboardRecommendationsService,
@@ -177,12 +174,15 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
     }
 
     /** The toast's 10 s ran out, or its cross closed it. */
-    const lapse = (toast: OpenedToast) => toast.action.complete();
+    const lapse = (toast: OpenedToast) => {
+        toast.dismissed.next({ dismissedByAction: false });
+        toast.dismissed.complete();
+    };
 
     /** Its « Annuler ». */
     const undo = (toast: OpenedToast) => {
-        toast.action.next();
-        toast.action.complete();
+        toast.dismissed.next({ dismissedByAction: true });
+        toast.dismissed.complete();
     };
 
     afterEach(() => TestBed.resetTestingModule());

@@ -26,11 +26,6 @@ import {
 } from './portal-mock-fixtures';
 
 const epgPortalName = 'Xtream EPG Fixture';
-/**
- * A row's two hours. Once its channel has played, what it really sends (idea
- * 50, « HD ») stands before them, drawn as they are.
- */
-const programmeHours = '.epg-time:not(.epg-seen)';
 const epgCredentials = {
     username: 'epg',
     password: 'epg',
@@ -154,8 +149,6 @@ test('@epg @xtream @electron opens the multi-channel guide without remounting th
             'data-guide-test-player',
             'original'
         );
-        const waiting = guide.locator('.epg-guide-row__loading');
-        await expect(waiting).toHaveCount(0);
         await anotherGroup.press('Escape');
         await expect(guide).toHaveCount(0);
         await expect(player).toHaveAttribute(
@@ -174,33 +167,6 @@ test('@epg @xtream @electron opens the multi-channel guide without remounting th
         ).toBeVisible();
         await openWorkspaceSection(page, 'Movies');
         await expect(shortcut).toHaveCount(0);
-
-        // 5-GUIDE-REVENU-AU-DIRECT-REMPLI-F4: back on Direct, the guide opens
-        // on what it read. The provider answers nothing any more: a row that
-        // asked it first would wait for ever.
-        await app.electronApp.evaluate(({ ipcMain }) => {
-            ipcMain.removeHandler('XTREAM_REQUEST');
-            ipcMain.handle(
-                'XTREAM_REQUEST',
-                () =>
-                    new Promise(() => {
-                        // Released when this isolated Electron test app closes.
-                    })
-            );
-        });
-        await openWorkspaceSection(page, 'Live TV');
-        await channelItemByTitle(page, first.name ?? '')
-            .first()
-            .click();
-        await shortcut.click();
-        await expect(secondRow).toBeVisible();
-        await expect(
-            guide.getByRole('button', { name: currentTitle, exact: true })
-        ).toBeVisible();
-        await expect(waiting).toHaveCount(0);
-        await page.screenshot({
-            path: test.info().outputPath('guide-revenu-au-direct.png'),
-        });
     } finally {
         await closeElectronApp(app);
     }
@@ -460,7 +426,7 @@ for (const timeZone of ['UTC', 'Europe/Berlin'] as const) {
             await expect
                 .poll(async () => {
                     return (
-                        await channelRow.locator(programmeHours).allInnerTexts()
+                        await channelRow.locator('.epg-time').allInnerTexts()
                     ).map((value) => value.trim());
                 })
                 .toEqual([
@@ -540,7 +506,7 @@ for (const timeZone of ['UTC', 'Europe/Berlin'] as const) {
             const favoriteAction = channelRow.locator('.favorite-button');
             const placeholder = noProgramRow.locator('.epg-placeholder');
             const logo = channelRow.locator('.channel-logo-shell');
-            const timeLabels = channelRow.locator(programmeHours);
+            const timeLabels = channelRow.locator('.epg-time');
 
             await setPortalChannelItemWidth(app.mainWindow, 300);
 
@@ -669,7 +635,7 @@ test('@epg @xtream @electron shifts the sidebar preview and the timeline "now" b
             .toBe(expectedProgram.title);
         await expect
             .poll(async () =>
-                (await channelRow.locator(programmeHours).allInnerTexts()).map(
+                (await channelRow.locator('.epg-time').allInnerTexts()).map(
                     (value) => value.trim()
                 )
             )
@@ -860,7 +826,7 @@ async function expectTimelineStartAndProgressAligned(
     row: ReturnType<typeof channelItemByTitle>
 ) {
     const [startTimeBox, progressBox] = await Promise.all([
-        row.locator(programmeHours).first().boundingBox(),
+        row.locator('.epg-time').first().boundingBox(),
         row.locator('.epg-progress-track').first().boundingBox(),
     ]);
     if (!startTimeBox || !progressBox) {

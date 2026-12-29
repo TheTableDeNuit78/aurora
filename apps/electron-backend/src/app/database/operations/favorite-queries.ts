@@ -35,7 +35,6 @@ export function selectFavoriteRows(db: AppDatabase, playlistId?: string) {
             >`CASE WHEN ${favoriteSnapshotMatchesContent()} THEN COALESCE(NULLIF(TRIM(${schema.content.originalTitle}), ''), ${schema.favorites.originalTitle}) ELSE ${schema.favorites.originalTitle} END`,
             xtream_id: schema.favorites.xtreamId,
             type: schema.favorites.type,
-            epg_channel_id: schema.content.epgChannelId,
             tv_archive: schema.content.tvArchive,
             tv_archive_duration: schema.content.tvArchiveDuration,
             playlist_id: schema.playlists.id,

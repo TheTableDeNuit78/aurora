@@ -1,6 +1,5 @@
 import type Database from 'better-sqlite3';
 import { BACKUP_KIND_MODULES } from './backup-kinds';
-import { preparedOnce } from './prepared-once';
 
 // The modules' contract and list, for the main process (this file is in the
 // lib's index).
@@ -18,7 +17,7 @@ export { BACKUP_KIND_MODULES, backupKindModule } from './backup-kinds';
  * One mark per item: a newer change replaces the older one under a bigger
  * `seq` (AUTOINCREMENT: never given twice, even once the table is empty), and
  * the backup reads the item's value when it sends it; it removes a mark only
- * if its `seq` is still the one it sent (`clearBackupMarks`). A `put` whose row
+ * if its `seq` is still the one it sent (`clearBackupMark`). A `put` whose row
  * is gone meanwhile (a cascade, below) is skipped by the sender, never sent as
  * a deletion.
  *
@@ -393,29 +392,21 @@ export function readBackupMarks(
     ).map((row) => ({ ...row }));
 }
 
-const CLEAR_SQL = `DELETE FROM ${BACKUP_OUTBOX_TABLE} WHERE kind = ? AND item_key = ? AND seq = ?`;
-
 /**
- * The marks sent: removed in one write, each unless its item changed
- * meanwhile (a bigger `seq`: the newer change stays, to be sent). The number
- * removed. One write each, 500 of them held the process that answers the
- * clicks for 31 ms (5-SAUVEGARDE-ENVOI-UN-PAR-UN-F1).
+ * The mark sent: removed, unless the item changed meanwhile (a bigger `seq`:
+ * the newer change stays, to be sent). True when it was removed.
  */
-export function clearBackupMarks(
+export function clearBackupMark(
     sqliteDb: Database.Database,
-    sent: readonly Pick<BackupMark, 'kind' | 'key' | 'seq'>[]
-): number {
-    if (sent.length === 0) return 0;
-    const clear = preparedOnce(sqliteDb, CLEAR_SQL);
-    return sqliteDb
-        .transaction(() => {
-            let cleared = 0;
-            for (const mark of sent) {
-                cleared += clear.run(mark.kind, mark.key, mark.seq).changes;
-            }
-            return cleared;
-        })
-        .immediate();
+    sent: Pick<BackupMark, 'kind' | 'key' | 'seq'>
+): boolean {
+    return (
+        sqliteDb
+            .prepare(
+                `DELETE FROM ${BACKUP_OUTBOX_TABLE} WHERE kind = ? AND item_key = ? AND seq = ?`
+            )
+            .run(sent.kind, sent.key, sent.seq).changes === 1
+    );
 }
 
 /** An item of the base, named as its mark names it. */

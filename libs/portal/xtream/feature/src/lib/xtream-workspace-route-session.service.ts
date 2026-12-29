@@ -25,7 +25,6 @@ import { SourceActivityService } from '@iptvnator/services';
 import { warmCatalogTitleKeysWhenIdle } from './tmdb-similar.util';
 import {
     toXtreamPlaylistData,
-    hasPlaylistConnectionChanges,
     shouldBootstrapXtreamPlaylist,
 } from './xtream-route-playlist';
 
@@ -324,11 +323,7 @@ export class XtreamWorkspaceRouteSession {
                 this.xtreamStore.prepareContentLoading(cacheScope);
             }
 
-            // 5-COMPTE-1RE-PAGE-SANS-ATTENDRE-LA-BASE-F7: the route already
-            // knows how to reach the account. Its row is read beside what the
-            // page waits for, no longer before.
-            const row = this.xtreamStore.fetchXtreamPlaylist();
-            if (routePlaylist?.id !== playlistId) await row;
+            await this.xtreamStore.fetchXtreamPlaylist();
             // A warm catalog is read from the database while the provider
             // answers (≈165 ms on Hugo's profile, fenêtre 4, 21 nov. 2026),
             // and the open page's own shows as soon as it is read
@@ -341,17 +336,7 @@ export class XtreamWorkspaceRouteSession {
                           .then(() => this.xtreamStore.publishWarmContent())
                           .catch(() => undefined)
                     : undefined,
-                row,
             ]);
-            // The row names another connection: that one is asked.
-            if (
-                hasPlaylistConnectionChanges(
-                    this.xtreamStore.currentPlaylist(),
-                    routePlaylist
-                )
-            ) {
-                portalStatus = await this.xtreamStore.checkPortalStatus();
-            }
             canUseCachedContent =
                 portalStatus !== 'active' && cacheScope
                     ? this.xtreamStore.isCachedContentScopeReady(cacheScope) ||

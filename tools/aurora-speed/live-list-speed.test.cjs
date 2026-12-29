@@ -1,15 +1,13 @@
 // node --test tools/aurora-speed/live-list-speed.test.cjs (3O-MESURES-VITESSE-RACCOURCIES-F3, window 3, 22 Dec 2026) — when
 // live-list-speed.sh builds, and when it does not, without Electron: a throwaway copy with one commit, a stand-in pnpm that counts its
 // builds and writes the two dist, a stand-in bureau-cache.ps1 that writes the essay's verdict, a stand-in mode-jeu.cjs that says free.
-// Then when it measures Direct while a channel plays (series 5, window 7, 23 Dec 2026), and what it says of it.
 // LIVE_LIST_SH_SOURCE: another live-list-speed.sh to test in its place (its mutants: a test that passes on them proves nothing).
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
-const { once } = require('node:events');
+const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 
 const SOURCE =
@@ -24,23 +22,13 @@ mkdir -p "$STANDIN_ROOT/dist/apps/web" "$STANDIN_ROOT/dist/apps/electron-backend
 date +%s%N | tee "$STANDIN_ROOT/dist/apps/web/index.html" > "$STANDIN_ROOT/dist/apps/electron-backend/main.js"
 `;
 const BUREAU = `param($Bureau, $Dossier, $Ligne)
-$sortie = [regex]::Match($Ligne, '> "([^"]+)"').Groups[1].Value
-[IO.File]::WriteAllText($sortie, "1 passed")
-$charge = 'machine charg' + [char]0xE9 + 'e'
-if ($Ligne -match 'aurora-live-playing-speed') {
-    $dit = if ($env:STANDIN_PLAYING) { $env:STANDIN_PLAYING } else { $charge }
-    $r = '{ "verdict": "' + $dit + '", "temoin": 9, "times": { "guide": { "reduit": 8, "normal": 9 } }, "fallen": [] }'
-    [IO.File]::WriteAllText("$env:AURORA_E2E_SORTIE-direct-joue.json", $r)
-} else {
-    $dit = if ($env:STANDIN_LIST) { $env:STANDIN_LIST } else { $charge }
-    $r = '{ "verdict": "' + $dit + '", "attente": {}, "temoin": {} }'
-    [IO.File]::WriteAllText("$env:AURORA_E2E_SORTIE-liste-vitesse.json", $r)
-}
-if ($dit -eq 'tombe') { exit 1 }
+[IO.File]::WriteAllText("$env:AURORA_E2E_SORTIE.txt", "1 passed")
+$r = '{ "verdict": "machine charg' + [char]0xE9 + 'e", "attente": {}, "temoin": {} }'
+[IO.File]::WriteAllText("$env:AURORA_E2E_SORTIE-liste-vitesse.json", $r)
 exit 0
 `;
 
-test('a run again on the same code does not build again; an edit, a commit, another build, other packages do; Direct while a channel plays follows, once it has ceilings', async () => {
+test('a run again on the same code does not build again; an edit, a commit, another build, other packages do', () => {
     const top = fs.mkdtempSync(path.join(os.tmpdir(), 'live-list-'));
     const main = path.join(top, 'main');
     const root = path.join(top, 'copie');
@@ -57,7 +45,6 @@ test('a run again on the same code does not build again; an edit, a commit, anot
         'GIT_WORK_TREE',
         'GIT_INDEX_FILE',
         'LIVE_LIST_BUILD',
-        'LIVE_PLAYING',
     ])
         delete env[k];
     Object.assign(env, {
@@ -145,68 +132,6 @@ test('a run again on the same code does not build again; an edit, a commit, anot
         const failed = run({ STANDIN_BUILD_CODE: '1' });
         assert.equal(failed.code, 2, failed.out);
         after(8, 'after a build that failed');
-
-        /** The list as told, on the build already there: the exit code, and whether Direct playing was measured. */
-        let outs = 0;
-        const then = async (want, measured, extra, last = 'verdict : ') => {
-            const child = spawn(
-                'bash',
-                [
-                    slash(
-                        path.join(root, 'tools/aurora-speed/live-list-speed.sh')
-                    ),
-                    slash(path.join(top, `out-${++outs}`)),
-                ],
-                { env: { ...env, LIVE_LIST_BUILD: '0', ...extra } }
-            );
-            let out = '';
-            for (const stream of [child.stdout, child.stderr])
-                stream.setEncoding('utf8').on('data', (text) => (out += text));
-            const [code] = await once(child, 'close');
-            const why = `${JSON.stringify(extra)}: ${out}`;
-            assert.equal(code, want, why);
-            assert.equal(/guide : 8 ms/.test(out), measured, why);
-            // The alert after a new exe reads the last line alone.
-            assert.ok(out.trim().split(/\r?\n/).pop().startsWith(last), why);
-        };
-        const list = { STANDIN_LIST: 'tient' };
-        const both = { ...list, STANDIN_PLAYING: 'tient' };
-        // Side by side, a few at a time: none depends on another.
-        await Promise.all([
-            then(0, false, both),
-            then(0, true, { ...both, LIVE_PLAYING: '1' }),
-        ]);
-        write(
-            path.join(root, 'tools/aurora-speed/live-playing-ceilings-f7.json'),
-            '{}'
-        );
-        await Promise.all([
-            then(0, true, both),
-            then(0, false, { ...both, LIVE_PLAYING: '0' }),
-            then(3, true, list),
-            then(
-                6,
-                true,
-                { ...list, STANDIN_PLAYING: 'Hugo joue' },
-                'Hugo a joué'
-            ),
-        ]);
-        // A list that falls keeps its code, the rest is measured all the same; his game stops there.
-        await Promise.all([
-            then(1, true, { ...list, STANDIN_PLAYING: 'tombe' }),
-            then(
-                1,
-                true,
-                { ...both, STANDIN_LIST: 'tombe' },
-                'verdict : tombe ; liste'
-            ),
-            then(
-                6,
-                false,
-                { ...both, STANDIN_LIST: 'Hugo joue' },
-                'Hugo a joué'
-            ),
-        ]);
     } finally {
         fs.rmSync(top, { recursive: true, force: true });
     }

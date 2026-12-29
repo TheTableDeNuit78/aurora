@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, Injector, signal } from '@angular/core';
+import { inject, Injectable, Injector, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -142,15 +142,6 @@ export class XtreamRefreshFlowService {
         new Set()
     );
 
-    private readonly runs = signal(0);
-
-    /**
-     * Whether « Actualiser » is at work on any account, from the bar or from
-     * the accounts page: the bar then shows its ring (idea 111). The day's
-     * update at launch is not one of them, and stays silent (R5).
-     */
-    readonly isWorking = computed(() => this.runs() > 0);
-
     /**
      * Whether a destructive run is in flight for the playlist. Opening the
      * playlist meanwhile would start its import against a half-deleted
@@ -251,7 +242,6 @@ export class XtreamRefreshFlowService {
             mode: 'update',
         };
         reporter.begin(run);
-        this.runs.update((runs) => runs + 1);
         let reimport = false;
         // C220 b: the ticked types whose import did not finish, imported on
         // their own once the finished ones are updated in place.
@@ -314,7 +304,6 @@ export class XtreamRefreshFlowService {
             announce = false;
         } finally {
             reporter.end(run);
-            this.runs.update((runs) => runs - 1);
             if (reimport) this.confirmAndRefresh(item, reporter);
             else if (importUnfinished)
                 await this.runRefresh(item, reporter, {
@@ -466,7 +455,6 @@ export class XtreamRefreshFlowService {
             mode: 'reimport',
         };
         reporter.begin(run);
-        this.runs.update((runs) => runs + 1);
         this.setRunning(item._id, true);
         const release = this.activity.begin([item._id]);
 
@@ -578,7 +566,6 @@ export class XtreamRefreshFlowService {
             this.setRunning(item._id, false);
             release();
             reporter.end(run);
-            this.runs.update((runs) => runs - 1);
         }
     }
 
@@ -593,7 +580,6 @@ export class XtreamRefreshFlowService {
                 databaseService: this.databaseService,
                 pendingRestoreService: this.pendingRestoreService,
                 injector: this.injector,
-                activity: this.activity,
             },
             item,
             types

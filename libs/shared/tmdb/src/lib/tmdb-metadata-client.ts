@@ -4,11 +4,7 @@ import {
     TmdbMediaType,
 } from '@iptvnator/shared/interfaces';
 import { TmdbApiClient, isTmdbNotFound } from './tmdb-api-client';
-import {
-    keepTmdbRow,
-    TmdbClientCache,
-    TmdbClientRuntime,
-} from './tmdb-client-contracts';
+import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
 import { trimDetailsForCache } from './tmdb-cache-payload';
 import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
 
@@ -293,8 +289,7 @@ export class TmdbMetadataClient {
             const fallback = await this.fetchDetails(
                 mediaType,
                 tmdbId,
-                fallbackLanguage,
-                true
+                fallbackLanguage
             );
             return fillDetailsFromFallback(details, fallback);
         } catch {
@@ -307,8 +302,7 @@ export class TmdbMetadataClient {
     private fetchDetails(
         mediaType: TmdbMediaType,
         tmdbId: number,
-        language: string,
-        original = false
+        language: string
     ): Promise<TmdbDetails | null> {
         const key = `${mediaType}|${tmdbId}|${language}`;
         const known = this.pagesAsked.get(key);
@@ -316,8 +310,7 @@ export class TmdbMetadataClient {
         const asked = this.readOrAskDetails(
             mediaType,
             tmdbId,
-            language,
-            original
+            language
         ).finally(() => this.pagesAsked.delete(key));
         this.pagesAsked.set(key, asked);
         return asked;
@@ -326,8 +319,7 @@ export class TmdbMetadataClient {
     private async readOrAskDetails(
         mediaType: TmdbMediaType,
         tmdbId: number,
-        language: string,
-        original: boolean
+        language: string
     ): Promise<TmdbDetails | null> {
         const { buildDetailsLookupKey } = await loadTmdbMatcher();
         const lookupKey = buildDetailsLookupKey(tmdbId);
@@ -378,7 +370,6 @@ export class TmdbMetadataClient {
         }
         this.classificationRetryAfter.delete(retryKey);
 
-        const page: [] | [original: true] = original ? [true] : [];
         let details: TmdbDetails;
         try {
             details =
@@ -386,14 +377,12 @@ export class TmdbMetadataClient {
                     ? await this.api.getMovieDetails(
                           tmdbId,
                           language,
-                          this.runtime.apiKey(),
-                          ...page
+                          this.runtime.apiKey()
                       )
                     : await this.api.getTvDetails(
                           tmdbId,
                           language,
-                          this.runtime.apiKey(),
-                          ...page
+                          this.runtime.apiKey()
                       );
         } catch (error) {
             // A failed optional capability upgrade must not cost the fresh
@@ -418,7 +407,7 @@ export class TmdbMetadataClient {
             throw error;
         }
 
-        keepTmdbRow(this.cache, {
+        await this.cache.set({
             mediaType,
             lookupKey,
             language,

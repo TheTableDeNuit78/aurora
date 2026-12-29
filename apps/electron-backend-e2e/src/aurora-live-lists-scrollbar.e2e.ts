@@ -116,7 +116,7 @@ test('@electron @aurora @stalker @m3u @xtream @epg Direct of a Stalker portal, o
         );
         measured.push(`tiles: ${tiles.width}px`);
         expect.soft(tiles.width, `the tiles ${tiles.raw}`).toBe(16);
-        await m3uChannels(page).nth(20).click();
+        await m3uChannels(page).first().click();
 
         const all = await barOf(
             page,
@@ -124,17 +124,6 @@ test('@electron @aurora @stalker @m3u @xtream @epg Direct of a Stalker portal, o
         );
         measured.push(`all: ${all.width}px`);
         expect.soft(all.width, `all channels ${all.raw}`).toBe(16);
-        // The list opens on that channel, three rows above it.
-        const rowsAbove = await page
-            .locator('app-all-channels-view .channel-list-item.active')
-            .evaluate((row) => {
-                const list = row.closest('.scroll-viewport');
-                const box = row.getBoundingClientRect();
-                const top = list?.getBoundingClientRect().top ?? 0;
-                // The playing row is lifted by 1px.
-                return Math.round((box.top - top) / box.height);
-            });
-        expect.soft(rowsAbove, 'the rows above the playing one').toBe(3);
 
         await openWorkspaceSection(page, 'Groups');
         await page.locator('app-groups-view .group-nav-item').first().click();

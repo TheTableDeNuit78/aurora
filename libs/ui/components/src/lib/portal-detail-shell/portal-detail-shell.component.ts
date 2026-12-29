@@ -380,19 +380,7 @@ export class PortalDetailShellComponent {
         // browser moves the scroll (400 → 117): once drawn, the reader is put
         // back where they stood, as a waiting shell's successor is (#32).
         let wasPending = false;
-        let shownKey: string | null = null;
         effect(() => {
-            // A sheet opened from another one (its saga, its creator, a
-            // similar title) keeps the shell, so its scroll: the page as tall
-            // as before, the answer already there, it opened in its middle.
-            // Another title starts at the top, and forgets where the last one
-            // stood; the same title, its detail landing, moves nothing.
-            const key = this.contentKey();
-            if (key !== null && shownKey !== null && key !== shownKey) {
-                stood = null;
-                this.scrollToTop();
-            }
-            shownKey = key ?? shownKey;
             const pending = this.pending();
             const top = stood?.top ?? 0;
             if (wasPending && !pending && top > 0) {

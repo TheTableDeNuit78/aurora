@@ -40,16 +40,8 @@ export class ControlsMenuState {
     readonly volumeOpen = signal(false);
     readonly settingsOpen = signal(false);
     readonly settingsFocus = signal<SettingsGroup | null>(null);
-    /**
-     * The right-click menu (idea 34). Out of {@link closeAll}: it lies outside
-     * the player, so the press on one of its rows is a press elsewhere, which
-     * would take the row away before its click. It closes itself.
-     */
-    readonly contextOpen = signal(false);
 
-    readonly anyOpen = computed(
-        () => this.volumeOpen() || this.settingsOpen() || this.contextOpen()
-    );
+    readonly anyOpen = computed(() => this.volumeOpen() || this.settingsOpen());
 
     toggle(menu: ControlsMenu): void {
         const target = this.signalFor(menu);
@@ -70,11 +62,6 @@ export class ControlsMenuState {
     openSettings(group: SettingsGroup | null = null): void {
         this.open('settings');
         this.settingsFocus.set(group);
-    }
-
-    openContext(): void {
-        this.closeAll();
-        this.contextOpen.set(true);
     }
 
     close(menu: ControlsMenu): void {

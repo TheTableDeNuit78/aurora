@@ -1,9 +1,5 @@
 import { MINI_FLOAT_FRAME_NAME } from '@iptvnator/shared/interfaces';
 import {
-    addPictureCue,
-    markPictureSubtitleTrack,
-} from '../web-video-support/web-video-subtitle-pictures';
-import {
     MINI_FLOAT_FEATURES,
     MINI_FLOAT_REDRAW_MS,
     MiniFloat,
@@ -25,7 +21,6 @@ function fakeChild() {
         document: doc,
         closed: false,
         innerWidth: 400,
-        innerHeight: 316,
         devicePixelRatio: 1,
         requestAnimationFrame: jest.fn((callback: FrameRequestCallback) => {
             frames.push(callback);
@@ -76,11 +71,6 @@ const TEXTS: MiniFloatTexts = {
     onTop: 'Toujours au-dessus',
     openApp: 'Ouvrir Aurora',
     close: 'Fermer le lecteur',
-    back: 'Reculer de 10 secondes',
-    forward: 'Avancer de 10 secondes',
-    nextEpisode: 'Épisode suivant',
-    nextChannel: 'Chaîne suivante',
-    subtitles: 'Sous-titres',
 };
 
 describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
@@ -93,10 +83,7 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
         readyState: number;
         videoWidth: number;
         videoHeight: number;
-        textTracks?: { mode: string; cues: object[] }[];
     };
-    let tellPointer: ((over: boolean) => void) | null;
-    const stopPointer = jest.fn();
     let actions: jest.Mocked<MiniFloatActions>;
     let context: { clearRect: jest.Mock; drawImage: jest.Mock };
     let opener: { open: jest.Mock; document: Document };
@@ -111,12 +98,7 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
             showProgress: true,
             progress: 0.47,
             time: '58:12 / 2:05:00',
-            canSeek: true,
-            next: 'episode',
-            subtitles: false,
         };
-        tellPointer = null;
-        stopPointer.mockClear();
         video = {
             paused: false,
             muted: false,
@@ -130,9 +112,6 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
             close: jest.fn(),
             openApp: jest.fn(),
             pin: jest.fn(async (onTop: boolean) => onTop),
-            seekBy: jest.fn(),
-            next: jest.fn(),
-            toggleSubtitles: jest.fn(),
         };
         context = { clearRect: jest.fn(), drawImage: jest.fn() };
         HTMLCanvasElement.prototype.getContext = jest.fn(
@@ -157,10 +136,6 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
             actions,
             progressColor,
             fontFamily,
-            onPointer: (tell) => {
-                tellPointer = tell;
-                return stopPointer;
-            },
         });
 
     it('opens about:blank under its name and size, and nothing when refused', () => {
@@ -216,11 +191,10 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
         );
         expect(doc.body.style.fontFamily).toContain('Familjen Grotesk');
         const style = doc.head.querySelector('style')?.textContent ?? '';
+        expect(style).toContain('width:400px;height:316px');
         expect(style).toContain('height:38px');
+        expect(style).toContain('height:220px');
         expect(style).toContain('height:56px');
-        // Idea 2: the picture takes the rest, whatever the window's size.
-        expect(style).toMatch(/\.image\{[^}]*flex:1;/);
-        expect(style).not.toContain('height:220px');
     });
 
     it('shows the « Direct » pill, and neither bar, time nor line when there are none', () => {
@@ -278,14 +252,6 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
         child.frame();
         expect([canvas.width, canvas.height]).toEqual([796, 440]);
         expect(context.drawImage).toHaveBeenCalledTimes(3);
-
-        // Idea 2 — the window pulled bigger: the picture alone grows.
-        child.devicePixelRatio = 1;
-        child.innerWidth = 640;
-        child.innerHeight = 449;
-        child.frame();
-        expect([canvas.width, canvas.height]).toEqual([638, 353]);
-        expect(context.drawImage).toHaveBeenCalledTimes(4);
     });
 
     it('draws a paused film again every 2 s: Chromium drops the picture of one left undrawn for 5 s', () => {
@@ -323,173 +289,15 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
         expect(context.drawImage).not.toHaveBeenCalled();
     });
 
-    // Idea 2 (« Dessus : reculer et avancer de 10 secondes, la chaîne ou
-    // l'épisode d'après, et les sous-titres »).
-    it('draws four more buttons on its picture, each only while it serves', () => {
+    it('undoes the page zoom: the mock-up at the pixel', () => {
+        child.innerWidth = 320;
         start();
-        const extras = Array.from(
-            child.document.querySelectorAll<HTMLElement>('.image button')
+        expect(child.part('mini-float-zoom').textContent).toBe(
+            'html{zoom:0.8}'
         );
-        const shown = () =>
-            extras
-                .filter((button) => !button.hidden)
-                .map((button) => button.getAttribute('aria-label'));
-        expect(shown()).toEqual([
-            'Reculer de 10 secondes',
-            'Avancer de 10 secondes',
-            'Épisode suivant',
-            'Sous-titres',
-        ]);
-        extras.forEach((button) => button.click());
-        expect(actions.seekBy.mock.calls).toEqual([[-10], [10]]);
-        expect(actions.next).toHaveBeenCalledTimes(1);
-        expect(actions.toggleSubtitles).toHaveBeenCalledTimes(1);
-
-        const subtitles = child.part('mini-float-subtitles');
-        expect(subtitles.getAttribute('aria-pressed')).toBe('false');
-        view = { ...view, canSeek: false, next: 'channel', subtitles: true };
+        child.innerWidth = 400;
         child.frame();
-        expect(shown()).toEqual(['Chaîne suivante', 'Sous-titres']);
-        expect(subtitles.getAttribute('aria-pressed')).toBe('true');
-
-        view = { ...view, next: null, subtitles: null };
-        child.frame();
-        expect(shown()).toEqual([]);
-    });
-
-    it('shows them while the mouse is over the window, told from outside, until it is gone', () => {
-        const float = start();
-        const root = child.document.documentElement;
-        const style =
-            child.document.head.querySelector('style')?.textContent ?? '';
-        expect(style).toMatch(/\.gestes\{[^}]*opacity:0/);
-        expect(style).toMatch(/\.souris \.gestes,[^}]*\{opacity:1\}/);
-        expect(root.classList).not.toContain('souris');
-        tellPointer?.(true);
-        expect(root.classList).toContain('souris');
-        tellPointer?.(false);
-        expect(root.classList).not.toContain('souris');
-
-        expect(stopPointer).not.toHaveBeenCalled();
-        float?.close();
-        child.fire('pagehide');
-        expect(stopPointer).toHaveBeenCalledTimes(1);
-    });
-
-    it('writes the subtitles shown over the picture, at the film’s own time and in the style chosen', () => {
-        localStorage.setItem(
-            'subtitleStyle',
-            JSON.stringify({ sizePercent: 150, color: '#ffe94f' })
-        );
-        let now = 1_000;
-        const clock = jest
-            .spyOn(performance, 'now')
-            .mockImplementation(() => now);
-        const at = (seconds: number) => {
-            video.currentTime = seconds;
-            now += 100;
-            child.frame();
-        };
-        const said = document.createElement('i');
-        said.textContent = 'Où es-tu ?';
-        const cue = (startTime: number, endTime: number, text: string) => ({
-            startTime,
-            endTime,
-            text,
-        });
-        video.textTracks = [
-            { mode: 'hidden', cues: [cue(0, 99, 'Where are you?')] },
-            {
-                mode: 'showing',
-                cues: [
-                    cue(8, 11, '— Bonjour.'),
-                    {
-                        ...cue(9, 12, '<i>Où es-tu ?</i>'),
-                        getCueAsHTML: () => {
-                            const lines = document.createDocumentFragment();
-                            lines.append(said.cloneNode(true));
-                            return lines;
-                        },
-                    },
-                    cue(20, 22, 'Plus tard.'),
-                ],
-            },
-        ];
-        try {
-            start();
-            const lines = child.part('mini-float-lines');
-            const read = () =>
-                Array.from(lines.children).map((line) => line.innerHTML);
-            expect(read()).toEqual(['— Bonjour.', '<i>Où es-tu ?</i>']);
-            expect(lines.style.getPropertyValue('--taille')).toBe('1.5');
-            expect(lines.style.getPropertyValue('--couleur')).toBe('#ffe94f');
-
-            const first = lines.firstChild;
-            at(10.5);
-            // The same lines: the page is not touched.
-            expect(lines.firstChild).toBe(first);
-            at(11);
-            expect(read()).toEqual(['<i>Où es-tu ?</i>']);
-            at(21);
-            expect(read()).toEqual(['Plus tard.']);
-            // Turned off in Aurora: gone here too.
-            video.textTracks[1].mode = 'disabled';
-            at(21.2);
-            expect(read()).toEqual([]);
-
-            // Idea 17: the subtitles that are pictures, the last one alone.
-            const cues: VTTCue[] = [];
-            const pictures = {
-                mode: 'showing',
-                cues,
-                addCue: (added: VTTCue) => cues.push(added),
-            } as unknown as TextTrack;
-            markPictureSubtitleTrack(pictures);
-            [1, 2].forEach((id) =>
-                addPictureCue(
-                    pictures,
-                    jest.fn(cue) as never,
-                    {
-                        track: 0,
-                        startSeconds: 29 + id,
-                        endSeconds: 60,
-                        text: '',
-                        picture: {
-                            id,
-                            planeWidth: 1920,
-                            planeHeight: 1080,
-                            x: 480,
-                            y: 900,
-                            width: 960,
-                            height: 108,
-                        },
-                    },
-                    0,
-                    'http://127.0.0.1:4100/film'
-                )
-            );
-            video.textTracks = [pictures as never];
-            at(32);
-            const [shown, ...others] = Array.from(
-                lines.children
-            ) as HTMLImageElement[];
-            expect(others).toEqual([]);
-            const alt = shown.getAttribute('alt');
-            expect([shown.tagName, shown.src, alt]).toEqual([
-                'IMG',
-                'http://127.0.0.1:4100/film/subtitle/2.png',
-                '',
-            ]);
-            // Half of a film 16:9, a tenth of its height.
-            const share = (name: string) =>
-                Number(shown.style.getPropertyValue(name));
-            expect(share('--film')).toBeCloseTo(16 / 9);
-            expect(share('--part')).toBeCloseTo(8 / 9);
-            expect(share('--forme')).toBeCloseTo(80 / 9);
-        } finally {
-            clock.mockRestore();
-            localStorage.removeItem('subtitleStyle');
-        }
+        expect(child.part('mini-float-zoom').textContent).toBe('html{zoom:1}');
     });
 
     it('reads pause and sound straight from the video, and its buttons act', () => {

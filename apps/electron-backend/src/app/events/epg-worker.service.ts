@@ -8,7 +8,6 @@ import {
 import { BrowserWindow } from 'electron';
 import { EpgWorkerRuntime } from './epg-worker-runtime';
 import { runEpgFetch } from './epg-fetch-operation';
-import { EpgFetchedSources } from './epg-fetched-sources';
 import { EpgFetchQueue } from './epg-fetch-queue';
 import {
     DENY_ALL_EPG_LOCAL_SOURCES,
@@ -53,7 +52,7 @@ export class EpgWorkerService {
         }
         await this.suspension;
     }
-    private readonly fetchedUrls = new EpgFetchedSources();
+    private readonly fetchedUrls = new Set<string>();
     private readonly fetchQueue = new EpgFetchQueue();
     private readonly workers = new Map<string, Worker>();
     private readonly inFlightFetches = new Map<string, Promise<void>>();
@@ -79,8 +78,8 @@ export class EpgWorkerService {
         return this.fetchedUrls.has(url);
     }
 
-    markFetchedUrl(url: string, readAt?: number): void {
-        if (!this.globalClear) this.fetchedUrls.add(url, readAt);
+    markFetchedUrl(url: string): void {
+        if (!this.globalClear) this.fetchedUrls.add(url);
     }
 
     sendProgressToRenderer(

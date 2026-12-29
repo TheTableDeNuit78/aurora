@@ -324,9 +324,6 @@ describe('HtmlVideoAudioRelay lines drawn across a load', () => {
         showCaptions = true;
         menu.refreshInputs();
         expect(french.mode).toBe('showing');
-        // The jump moved its lines while it was hidden: they take their
-        // place as Chromium says that it shows (idea 19).
-        film.list.emit('change');
         expect(film.drawn()).toEqual(['Bonjour 17']);
         menu.clear();
         film.relay.destroy();

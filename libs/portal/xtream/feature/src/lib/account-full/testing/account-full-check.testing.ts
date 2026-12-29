@@ -16,14 +16,9 @@ export function provideAccountFullHeld(): Provider {
             beforeStart: () => true,
             confirmStart: () => Promise.resolve(true),
             askAhead: () => undefined,
-            askChannelAhead: () => false,
         } satisfies Pick<
             AccountFullCheckService,
-            | 'holds'
-            | 'beforeStart'
-            | 'confirmStart'
-            | 'askAhead'
-            | 'askChannelAhead'
+            'holds' | 'beforeStart' | 'confirmStart' | 'askAhead'
         >,
     };
 }

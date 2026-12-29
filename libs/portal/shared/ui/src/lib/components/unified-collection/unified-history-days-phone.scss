@@ -7,8 +7,6 @@
 // changes. A sheet of its own, loaded after the PC's (Angular's budget per
 // sheet). « Reprendre » above the days is not in the mock: it stays as it is.
 
-@use '../../../../../../../ui/styles/touch-zone';
-
 // The PC sheet's colours (`unified-history-days.component.scss:7-22`): the
 // app's violet is the mock's (#7c5cff), its line and its blue bar its own.
 $accent: var(--app-favorites-focus, var(--mat-sys-primary));
@@ -161,9 +159,9 @@ $day-line: 1.35;
 
     // The bin (`.rond.mini.retirer`, `appareils.css:152-165`,
     // `historique.html:29`): a 30 px round button, its 14 px icon red — the
-    // PC's frame, ground, red and icon stay. 48 px under the finger, unseen.
+    // PC's frame, ground, red and icon stay. Its touch area reaches 44 px,
+    // unseen: 30 px is small under a finger.
     .hist-row .hist-remove {
-        @include touch-zone.zone;
         position: relative;
         display: grid;
         place-items: center;
@@ -172,6 +170,12 @@ $day-line: 1.35;
         height: 30px;
         padding: 0;
         border-radius: 50%;
+    }
+
+    .hist-row .hist-remove::before {
+        content: '';
+        position: absolute;
+        inset: -7px;
     }
 
     // Loading (`unified-history-days.component.html:1-13`): the same rows,

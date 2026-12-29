@@ -19,7 +19,7 @@ import { MetaChipComponent } from './meta-chip.component';
     imports: [MetaChipComponent, MatTooltipModule],
     templateUrl: './age-rating-chip.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    styleUrl: './age-rating-chip.component.scss',
+    styles: ':host { display: inline-flex; max-width: 100%; app-region: no-drag; }',
     // Nothing known, nothing shown — not even an empty host taking a gap
     // in the row of chips (C107 A, Hugo, 23 Nov 2026). `[hidden]` would lose
     // to the `display` above.

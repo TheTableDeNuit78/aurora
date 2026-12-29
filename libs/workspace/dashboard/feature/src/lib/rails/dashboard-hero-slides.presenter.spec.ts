@@ -20,9 +20,11 @@ import {
 import {
     addedItems,
     addedLoading,
+    apart,
     beta,
     channel,
     create,
+    dashboardReady,
     decodeImage,
     drawOrder,
     favoriteFilm,
@@ -301,6 +303,31 @@ describe('DashboardHeroSlidesPresenter', () => {
             });
         }
     );
+
+    // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: on the home page, the index of the
+    // countries is asked only once the home page's own rows are in (the
+    // database runs one query at a time); the slide is written again as soon
+    // as they are.
+    it('asks for the countries only once the home page’s rows are in', () => {
+        recentItems.set([]);
+        favorites.set([favoriteFilm]);
+        addedItems.set([]);
+        dashboardReady.set(false);
+        const presenter = create();
+
+        expect(presenter.slides()).toHaveLength(1);
+        expect(apart).toHaveBeenCalled();
+        expect(apart.mock.calls.every((call) => call[3] === false)).toBe(true);
+
+        dashboardReady.set(true);
+        presenter.slides();
+        expect(apart).toHaveBeenLastCalledWith(
+            'p2',
+            expect.any(String),
+            'series',
+            true
+        );
+    });
 
     it('resumes an unfinished series and offers a detail-only way in', () => {
         const resume = slideOfKind(create(), 'continue');

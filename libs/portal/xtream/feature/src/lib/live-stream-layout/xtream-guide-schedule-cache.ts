@@ -58,22 +58,16 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
     }
 
     /**
-     * Ends what is being read, and keeps what was read: the guide opens again
-     * on that. What was not worth keeping is asked again then.
+     * Ends what is being read, and keeps what was worth it: the guide opens
+     * again on that.
      */
     stop(): void {
         this.controller.abort();
         for (const entry of this.pending.values()) entry.abort();
         this.controller = new AbortController();
         this.pending.clear();
-        for (const entry of this.cached.values())
-            if (!this.worthKeeping(entry.value)) entry.expiresAt = 0;
-    }
-
-    /** Forgets all but the last `count` read. */
-    keepLast(count: number): void {
-        for (const id of [...this.cached.keys()].slice(0, -count))
-            this.cached.delete(id);
+        for (const [id, { value }] of this.cached)
+            if (!this.worthKeeping(value)) this.cached.delete(id);
     }
 
     expiresAt(id: string): number {
@@ -85,11 +79,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
         return cached && cached.expiresAt > Date.now()
             ? cached.value
             : undefined;
-    }
-
-    /** The last answer, even one to ask again: `expiresAt` says so. */
-    last(id: string): T | undefined {
-        return this.cached.get(id)?.value;
     }
 
     async load(
@@ -105,10 +94,12 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
             signals.forEach((signal) => signal.throwIfAborted());
             checkCurrent();
             const cached = this.cached.get(id);
-            if (cached && cached.expiresAt > Date.now()) {
+            if (cached) {
                 this.cached.delete(id);
-                this.cached.set(id, cached);
-                return cached.value;
+                if (cached.expiresAt > Date.now()) {
+                    this.cached.set(id, cached);
+                    return cached.value;
+                }
             }
             const entry = this.pending.get(id);
             if (entry) return this.consume(id, entry, signals);
@@ -170,7 +161,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
         if (this.pending.get(id) !== entry) return;
         this.pending.delete(id);
         if (value === undefined) return;
-        this.cached.delete(id);
         this.cached.set(id, {
             value,
             expiresAt: Date.now() + SCHEDULE_TTL_MS,

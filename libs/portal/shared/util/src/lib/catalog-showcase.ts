@@ -121,22 +121,19 @@ export class CatalogShowcaseLayoutService {
     readonly active = signal(false);
     /** Height, in px, of what runs above the categories (showcase + title). */
     readonly leadHeight = signal(0);
-    /** The categories column, which reads its own start (`attachColumn`). */
-    private column: HTMLElement | null = null;
+    /** The shell's element, where the column's start is read (`attachShell`). */
+    private shell: HTMLElement | null = null;
 
     /**
-     * The shell lends its categories column, which carries
-     * `--catalog-lead-height`, so a page's measure moves it in the very frame
-     * it is taken (`measureLead`). The column itself, not the shell's root:
-     * inherited from there, each measure restyled the whole app, a second
-     * time in the frame that opens Direct (5-DIRECT-F5). Returns the
-     * hand-back, for the column's teardown.
+     * The shell lends the element that carries `--catalog-lead-height`, so a
+     * page's measure moves the column in the very frame it is taken
+     * (`measureLead`). Returns the hand-back, for the shell's teardown.
      */
-    attachColumn(element: HTMLElement): () => void {
-        this.column = element;
+    attachShell(element: HTMLElement): () => void {
+        this.shell = element;
         return () => {
-            if (this.column === element) {
-                this.column = null;
+            if (this.shell === element) {
+                this.shell = null;
             }
         };
     }
@@ -149,7 +146,7 @@ export class CatalogShowcaseLayoutService {
      * kept the main thread busy: the column stood at the top, over the
      * showcase fading in (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4),
      * and 386px too low when a showcase's skeleton left
-     * (3R-COLONNE-CATEGORIES-UNE-IMAGE-EN-RETARD-F5). Written on the column
+     * (3R-COLONNE-CATEGORIES-UNE-IMAGE-EN-RETARD-F5). Written on the shell
      * here as well: a style set in a ResizeObserver's callback is laid out
      * and painted in that same frame. The variable is read only under the
      * shell's `catalog-showcase` class, and the shell's own binding keeps it
@@ -157,7 +154,7 @@ export class CatalogShowcaseLayoutService {
      */
     measureLead(height: number): void {
         this.leadHeight.set(height);
-        this.column?.style.setProperty('--catalog-lead-height', `${height}px`);
+        this.shell?.style.setProperty('--catalog-lead-height', `${height}px`);
     }
     /**
      * True when the page itself never scrolls, only its grid — the old

@@ -206,7 +206,12 @@
                 </div>
             }
             @case ('ribbon') {
-                <div #ribbon class="epg-timeline__ribbon">
+                <div
+                    #ribbon
+                    class="epg-timeline__ribbon"
+                    (scroll)="onRibbonScroll()"
+                    (wheel)="onRibbonWheel($event)"
+                >
                     <app-epg-timeline-track
                         [items]="ribbonWindow.items()"
                         [ticks]="ribbonWindow.ticks()"

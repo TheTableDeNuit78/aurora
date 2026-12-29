@@ -11,7 +11,6 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { SettingsLastStatus } from './settings-last-status.service';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -61,10 +60,7 @@ export class SettingsHostedServerComponent {
         port: 'HOSTED_SERVER.ERROR_port',
         startup: 'HOSTED_SERVER.ERROR_startup',
     };
-    private readonly last = inject(SettingsLastStatus);
-    readonly status = signal<HostedServerStatus>(
-        this.last.server ?? { state: 'unavailable' }
-    );
+    readonly status = signal<HostedServerStatus>({ state: 'unavailable' });
     readonly busy = signal(false);
     readonly lanChoice = signal<boolean | null>(null);
     readonly addressChoice = signal('');
@@ -122,18 +118,12 @@ export class SettingsHostedServerComponent {
         try {
             const status = await window.electron.hostedServerControl!('status');
             if (transition !== this.transition) return;
-            this.answered(status);
+            this.status.set(status);
             if (status.state !== 'running') this.qrCode.set('');
         } catch {
             if (transition === this.transition)
                 this.status.set({ state: 'error', error: 'startup' });
         }
-    }
-
-    /** What the main process answered; the next visit opens on it. */
-    private answered(status: HostedServerStatus): void {
-        this.last.server = status;
-        this.status.set(status);
     }
 
     async control(
@@ -153,7 +143,9 @@ export class SettingsHostedServerComponent {
             error: undefined,
         }));
         try {
-            this.answered(await window.electron.hostedServerControl!(command));
+            this.status.set(
+                await window.electron.hostedServerControl!(command)
+            );
         } catch {
             this.status.set({ state: 'error', error: 'startup' });
         } finally {
@@ -176,7 +168,7 @@ export class SettingsHostedServerComponent {
             const status = await window.electron.hostedServerControl!(
                 'forget-previous-address'
             );
-            this.answered(status);
+            this.status.set(status);
             if (status.state !== 'running') this.qrCode.set('');
         } catch {
             /* The notice stays. */

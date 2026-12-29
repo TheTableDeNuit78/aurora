@@ -98,11 +98,9 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         // its drawing, which only the channels not checked yet wore
         // (3R-ENLEVER-NE-REPONDENT-PAS-F4); then link_off, push_pin and
         // radio_button_unchecked, with their drawings, which only
-        // IPTVnator's TMDB match dialog and sources list drew; then
-        // drive_file_move and its drawing (folder-input), « Déplacer vers… »
-        // of a downloaded film (idea 145).
-        expect(AURORA_ICON_NAMES).toHaveLength(193);
-        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(158);
+        // IPTVnator's TMDB match dialog and sources list drew.
+        expect(AURORA_ICON_NAMES).toHaveLength(192);
+        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(157);
         expect(MATERIAL_TO_LUCIDE['autorenew']).toBe(
             MATERIAL_TO_LUCIDE['refresh']
         );

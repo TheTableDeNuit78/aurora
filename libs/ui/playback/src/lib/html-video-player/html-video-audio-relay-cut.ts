@@ -15,17 +15,7 @@
  * stream ending again without moving on is the film's real end (its last
  * seconds a provider's file may lack). A jump of the viewer's, or another
  * film, starts the relay elsewhere: its stream is a new one.
- *
- * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1 (Hugo, 22 Dec 2026, #2628: « il y
- * avait une deuxième personne sur le compte, donc un de mes parents »): on an
- * account, his provider keeps the most recent connection. Restarted at once,
- * the relay took the place back from whoever had just taken it. The cut is
- * told instead (`onCut`), as any film's: the view asks the account, and
- * {@link RelayCutStream.resume} restarts the same relay — the sound and the
- * subtitles chosen stay, and so does the guard above.
  */
-
-import { playsOnAccount } from '@iptvnator/shared/interfaces';
 
 /** A stream ending further than this from the film's known end was cut. */
 export const RELAY_CUT_END_MARGIN_SECONDS = 5;
@@ -42,64 +32,32 @@ export interface RelayCutTarget {
     seek(seconds: number, resume?: boolean): boolean;
 }
 
-/** The element, and who hears of a cut on an account (HtmlVideoAudioRelay). */
-export interface RelayCutPlayer {
-    readonly video: HTMLVideoElement;
-    /** The film's address. Left off, the relay restarts by itself. */
-    readonly onCut?: (url: string) => void;
-}
-
 export class RelayCutStream {
     /** The film second the relay's stream restarted at after a cut. */
     private restartedAt: number | null = null;
-    /** The cut told, not restarted yet: its stream's start, its second. */
-    private told: { offsetSeconds: number; second: number } | null = null;
 
     /**
-     * At `ended`: true when the relay's stream was cut short of the film —
-     * the film did not end (no next episode, no film written as finished).
-     * The relay restarts at the second reached; a film read on an account
-     * (`filmUrl`) waits for {@link resume}.
+     * At `ended`: true when the relay's stream was cut short of the film and
+     * the relay restarts at the second reached — the film did not end (no
+     * next episode, no film written as finished).
      */
     restart(
         relay: RelayCutTarget | null | undefined,
-        { video, onCut }: RelayCutPlayer,
-        filmUrl = ''
+        video: HTMLVideoElement
     ): boolean {
         const timeline = relay?.timeline();
         if (!relay || !timeline) return false;
-        const { offsetSeconds, durationSeconds } = timeline;
         const second = this.restartAt(
-            offsetSeconds,
+            timeline.offsetSeconds,
             video.currentTime,
-            durationSeconds
+            timeline.durationSeconds
         );
         if (second === null) return false;
-        if (onCut && playsOnAccount(filmUrl)) {
-            this.told = { offsetSeconds, second };
-            onCut(filmUrl);
-        } else this.startAgain(relay, second);
-        return true;
-    }
-
-    /**
-     * The account has a place: the relay restarts where it was cut. False
-     * when it plays no more, or from elsewhere: nothing of it to restart.
-     */
-    resume(relay: RelayCutTarget): boolean {
-        const { told } = this;
-        this.told = null;
-        if (!told || relay.timeline()?.offsetSeconds !== told.offsetSeconds)
-            return false;
-        this.startAgain(relay, told.second);
-        return true;
-    }
-
-    private startAgain(relay: RelayCutTarget, second: number): void {
         // Short of the film's end by more than the margin, the relay keeps
         // the second as its stream's start (relaySeekTarget clamps nothing).
         relay.seek(second, true);
         this.restartedAt = second;
+        return true;
     }
 
     /**

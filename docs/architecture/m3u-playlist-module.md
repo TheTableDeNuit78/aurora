@@ -336,7 +336,7 @@ The benchmark attributes these non-additive intervals:
 | `playlistSerializationMs`          | database-worker playlist JSON serialization                                                            |
 | `sqliteWriteMs`                    | SQLite upsert, including its autocommit                                                                |
 | `sqliteReadMs`                     | SQLite read of the newly persisted playlist                                                            |
-| `playlistDeserializationMs`        | database-worker decoding of the playlist: about 0, the page decodes the row it gets as stored          |
+| `playlistDeserializationMs`        | database-worker `parseAppPlaylist`, including playlist JSON parsing                                    |
 | `databaseWorkerToMainCloneProxyMs` | sum of the upsert and GET worker-response-post-to-main-response legs                                   |
 | `storePublishChannelsMs`           | renderer channel publication                                                                           |
 | `angularRenderingMs`               | publication end to the terminal two-frame paint proof                                                  |
@@ -949,8 +949,7 @@ action is reachable whichever view the setting selects.
   scroll the ribbon; the day label follows the scroll position.
 - **Auto-focus on channel select.** When a channel's EPG (re)loads or the ribbon
   (re)mounts, the timeline centres the **currently airing programme** in the
-  viewport **instantly** (`behavior: 'auto'`, no scroll animation), in the
-  render that shows it and before its paint (the list view too) — selecting a
+  viewport **instantly** (`behavior: 'auto'`, no scroll animation) — selecting a
   channel lands on "now" without the user pressing the Now button. The jump is
   deduped by programme-set identity (`programsFocusKey`), so the 30s now-tick,
   zoom changes, or a host re-emitting the same data never re-jump the viewport;
@@ -1564,9 +1563,7 @@ injection token (`epg-guide-source.ts`): the scope-resolved channel list
 for a provider-clock time window, the active channel and `activate(id)`. An
 optional `searchPrograms(query)` returns `EpgGuideSearchHit { channelId,
 program }`, where `channelId` is `null` when the host cannot say which row a
-hit belongs to. For a list, `EPG_DB_SEARCH_PROGRAMS` asks the guide's word
-index (accents folded; on now, then to come, then gone by) and reads the guide
-whole, a slice at a time, only when it finds nothing. The M3U adapter is `M3uEpgGuideSourceService`
+hit belongs to. The M3U adapter is `M3uEpgGuideSourceService`
 (`libs/playlist/m3u/feature-player/src/lib/epg-guide/`): channels come from
 NgRx, `epgKey` uses the `tvg.id → tvg.name → name` chain, and the two bridge
 reads `EPG_GET_PROGRAMS_FOR_CHANNELS` / `EPG_GET_PROGRAM_COVERAGE` resolve keys

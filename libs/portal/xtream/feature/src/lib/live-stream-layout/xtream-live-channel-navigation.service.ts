@@ -11,10 +11,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationStart, Router } from '@angular/router';
 import { LiveChannelPlaybackQueue } from '@iptvnator/portal/shared/data-access';
 import {
-    CATALOG_LIST_SEARCH,
-    injectListSearchTerm,
     LiveLayoutSidebarStateService,
     PortalChannelSortMode,
+    queryParamSignal,
     sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -122,11 +121,7 @@ export class XtreamLiveChannelNavigationService {
         item: XtreamLiveChannelItem;
     } | null>(null);
     readonly sortMode = signal<PortalChannelSortMode>('server');
-    private readonly listSearch = inject(CATALOG_LIST_SEARCH);
-    // What is typed: the store's list already follows each letter, and the
-    // address, written 0.3 s later, held back a word erased or replaced
-    // (5-DIRECT-MOT-EFFACE-ATTEND-F3).
-    private readonly query = injectListSearchTerm(this.route);
+    private readonly query = queryParamSignal(this.route, 'q', (q) => q ?? '');
     private readonly owner = computed(() =>
         this.store.selectedContentType() === 'live'
             ? `${this.store.currentPlaylist()?.id ?? ''}:live`
@@ -172,20 +167,13 @@ export class XtreamLiveChannelNavigationService {
             (item) => categories.has(Number(item.category_id))
         );
     });
-    // Apart from the queue, so that a channel change looks its channels up
-    // without indexing the whole account again
-    // (5-DIRECT-TABLE-DES-CHAINES-REFAITE-F3).
-    private readonly accessibleByCopy = computed(
-        () =>
-            new Map(
-                this.accessibleChannels().map((item) => [
-                    channelCopyKey(item),
-                    item,
-                ])
-            )
-    );
     readonly remoteChannels = computed(() => {
-        const available = this.accessibleByCopy();
+        const available = new Map(
+            this.accessibleChannels().map((item) => [
+                channelCopyKey(item),
+                item,
+            ])
+        );
         return this.queue
             .items(this.owner())
             .map((item) => available.get(channelCopyKey(item)))
@@ -332,13 +320,9 @@ export class XtreamLiveChannelNavigationService {
         const previousCategory = this.store.selectedCategoryId();
         const generation = this.navigationGeneration;
         const routeCategoryId = this.route.snapshot.params?.['categoryId'];
-        const termInAddress = this.route.snapshot.queryParamMap.has('q');
-        // Typed a moment ago, the word is not in the address yet: no
-        // navigation would take it off.
-        if (!termInAddress) this.listSearch?.input('');
         const needsNavigation =
             this.query() ||
-            termInAddress ||
+            this.route.snapshot.queryParamMap.has('q') ||
             (routeCategoryId && Number(routeCategoryId) !== categoryId);
         // Root category browsing is store-only: Angular reports a same-URL
         // navigation as false, even though there is nothing to cancel.

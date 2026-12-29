@@ -1,5 +1,3 @@
-import { localFilms } from '../../services/local-film/local-film.server';
-import { comingFilmOf } from './download-coming';
 import { nativeStrings } from '../../services/native-strings';
 import {
     clearCompletedDownloadsRequest,
@@ -8,12 +6,12 @@ import {
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import { eq } from 'drizzle-orm';
 import { app, dialog, ipcMain, net, shell } from 'electron';
-import { win32 } from 'node:path';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { join, win32 } from 'node:path';
 import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
-import { downloadDirectoryAuthorizer } from './download-directory-authorizer';
+import { DownloadDirectoryAuthorizer } from './download-directory-authorization';
 import { downloadFolderExists } from './download-folder-exists';
-import { diskSpaceRequest } from './download-space-request';
 import { deleteDownloadFilesRequest } from './download-file-deletion';
 import {
     redownloadDownloadFileRequest,
@@ -24,7 +22,6 @@ import {
     getDownloadFileAvailabilityWithTimeoutAsync,
 } from './download-file-availability';
 import { updateDownloadMetadataRequest } from './download-metadata-update';
-import { withKeptArtwork } from './download-kept-artwork';
 import { isDownloadMediaFile } from './download-media-file';
 import {
     resumeDownloadRequest,
@@ -35,10 +32,7 @@ import {
 import { redownloadMissingRequest } from './download-redownload';
 import { moveDownloadRequest } from './download-move-request';
 import { isMovePlacement, readQueueOrder } from './download-queue-order';
-import {
-    removeLeftPartials,
-    resetStaleDownloads as recoverStaleDownloads,
-} from './download-recovery';
+import { resetStaleDownloads as recoverStaleDownloads } from './download-recovery';
 import {
     forgetStartupResume,
     resumeDownloadsCutByRestart,
@@ -47,10 +41,49 @@ import { cancelSpeedTest, speedTestRequest } from './download-speed-test';
 import {
     broadcastDownloadUpdate,
     cancelDownload,
-    hasRuntimeDownload,
     pauseDownload,
     setMainWindow,
 } from './download-runtime';
+
+function getDownloadAuthorizationPath(): string {
+    return join(
+        app.getPath('userData'),
+        'download-directory-authorization.json'
+    );
+}
+
+const downloadDirectoryAuthorizer = new DownloadDirectoryAuthorizer({
+    getDefaultDirectory: () => app.getPath('downloads'),
+    loadSelectedDirectory: async () => {
+        try {
+            const stored = JSON.parse(
+                await readFile(getDownloadAuthorizationPath(), 'utf-8')
+            ) as { directory?: unknown };
+            return typeof stored.directory === 'string'
+                ? stored.directory
+                : null;
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+                console.warn(
+                    '[Downloads] Ignoring invalid folder authorization:',
+                    error
+                );
+            }
+            return null;
+        }
+    },
+    saveSelectedDirectory: async (directory) => {
+        const authorizationPath = getDownloadAuthorizationPath();
+        const temporaryPath = `${authorizationPath}.${process.pid}.tmp`;
+        await mkdir(app.getPath('userData'), { recursive: true });
+        await writeFile(
+            temporaryPath,
+            JSON.stringify({ directory, version: 1 }),
+            'utf-8'
+        );
+        await rename(temporaryPath, authorizationPath);
+    },
+});
 
 async function isManagedDownloadFile(filePath: string): Promise<boolean> {
     if (!filePath) {
@@ -225,10 +258,7 @@ ipcMain.handle('DOWNLOADS_GET_LIST', async (_event, playlistId?: string) => {
                   .where(eq(schema.downloads.playlistId, playlistId))
                   .orderBy(schema.downloads.createdAt)
             : query.orderBy(schema.downloads.createdAt));
-        return await withKeptArtwork(
-            Promise.all(rows.map((row) => decorateDownloadItemAsync(row))),
-            !playlistId
-        );
+        return Promise.all(rows.map((row) => decorateDownloadItemAsync(row)));
     } catch (error) {
         console.error('[Downloads] Error getting download list:', error);
         throw error;
@@ -271,13 +301,6 @@ ipcMain.handle('DOWNLOADS_GET_DEFAULT_FOLDER', async () => {
 // DOWNLOADS_GET_DEFAULT_FOLDER returns.
 ipcMain.handle('DOWNLOADS_FOLDER_EXISTS', (_event, folder: unknown) =>
     downloadFolderExists(folder)
-);
-
-// Idea 132: the room of the download folder's disk, and the waiting rows whose
-// disk has what they need again. The page resumes them: it alone knows whether
-// a film is playing.
-ipcMain.handle('DOWNLOADS_DISK_SPACE', () =>
-    diskSpaceRequest(() => downloadDirectoryAuthorizer.getPreferredDirectory())
 );
 
 /**
@@ -327,10 +350,7 @@ ipcMain.handle('DOWNLOADS_REVEAL_FILE', async (_event, filePath: string) => {
     return { success: true };
 });
 
-/** Why a file may not be played, `null` for a download still on the disk. */
-async function playRefusal(
-    filePath: string
-): Promise<{ error: string; success: false } | null> {
+ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
     if (!isDownloadMediaFile(filePath)) {
         return { error: 'Unsupported download media type', success: false };
     }
@@ -340,27 +360,6 @@ async function playRefusal(
     ) {
         return { error: 'File not found', success: false };
     }
-    return null;
-}
-
-// Idea 130: the same film in the app's own player, by an address of this PC.
-ipcMain.handle('DOWNLOADS_OPEN_FILE_HERE', async (_event, filePath: string) => {
-    // Idea 131: still downloading, it plays as it comes.
-    const coming = isDownloadMediaFile(filePath)
-        ? await comingFilmOf(filePath)
-        : null;
-    const refusal = coming ? null : await playRefusal(filePath);
-    return (
-        refusal ?? {
-            success: true,
-            url: await localFilms.open(filePath, coming),
-        }
-    );
-});
-
-ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
-    const refusal = await playRefusal(filePath);
-    if (refusal) return refusal;
     const error = await shell.openPath(filePath);
     if (!error) {
         return { success: true };
@@ -381,9 +380,7 @@ ipcMain.handle('DOWNLOADS_CLEAR_COMPLETED', (_event, playlistId?: string) =>
  * network — and in the folder « Resume » would use.
  */
 async function resetStaleDownloads(): Promise<void> {
-    const cutByRestart = await recoverStaleDownloads(hasRuntimeDownload);
-    // Not waited for: it asks the disk for every film it has.
-    void removeLeftPartials();
+    const cutByRestart = await recoverStaleDownloads();
     if (!Array.isArray(cutByRestart) || cutByRestart.length === 0) return;
     void resumeDownloadsCutByRestart(cutByRestart, {
         isOnline: () => net.isOnline(),

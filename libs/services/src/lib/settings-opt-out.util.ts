@@ -14,8 +14,6 @@ export const DEFAULT_ON_SETTINGS = [
     'seriesAutoplay',
     'showCoverTitles',
     'showFrenchContentOnly',
-    'subtitlesWhenMuted',
-    'subtitlesAfterBack',
 ] as const satisfies readonly (keyof Settings)[];
 
 export type DefaultOnSetting = (typeof DEFAULT_ON_SETTINGS)[number];

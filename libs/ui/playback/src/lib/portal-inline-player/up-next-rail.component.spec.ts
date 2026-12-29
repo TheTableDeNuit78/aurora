@@ -3,13 +3,9 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { UpNextRailComponent } from './up-next-rail.component';
 import type { UpNextRailItem } from './up-next-rail.util';
 
-function items(
-    count: number,
-    playingIndex: number,
-    firstId = 100
-): UpNextRailItem[] {
+function items(count: number, playingIndex: number): UpNextRailItem[] {
     return Array.from({ length: count }, (_, index) => ({
-        id: firstId + index,
+        id: 100 + index,
         label: `S01E${String(index + 1).padStart(2, '0')}`,
         episodeNumber: index + 1,
         title: `Some Show - Episode ${index + 1}`,
@@ -18,7 +14,7 @@ function items(
         progressPercent: null,
         watched: false,
         isPlaying: index === playingIndex,
-        episode: { id: firstId + index },
+        episode: { id: 100 + index },
     }));
 }
 
@@ -36,10 +32,7 @@ describe('UpNextRailComponent (S2-8)', () => {
         fixture = TestBed.createComponent(UpNextRailComponent);
     });
 
-    afterEach(() => {
-        fixture.destroy();
-        jest.restoreAllMocks();
-    });
+    afterEach(() => fixture.destroy());
 
     const list = (): HTMLElement =>
         fixture.nativeElement.querySelector('.up-next__list');
@@ -49,30 +42,21 @@ describe('UpNextRailComponent (S2-8)', () => {
                 '[data-testid="up-next-episode"]'
             )
         );
-    /** The room of the rows still to build, in px; 80 for a row. */
-    const tall = (child: Element): number =>
-        child.classList.contains('up-next__room')
-            ? parseFloat((child as HTMLElement).style.height)
-            : 80;
-    /** jsdom has no layout: 80 px rows, under what is above them. */
-    function layOut(listHeight = 240): void {
-        jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(
-            listHeight
-        );
-        jest.spyOn(
-            HTMLElement.prototype,
-            'offsetHeight',
-            'get'
-        ).mockReturnValue(80);
-        jest.spyOn(
-            HTMLElement.prototype,
-            'offsetTop',
-            'get'
-        ).mockImplementation(function (this: HTMLElement) {
-            const all = Array.from(this.parentElement?.children ?? []);
-            return all
-                .slice(0, all.indexOf(this))
-                .reduce((top, child) => top + tall(child), 0);
+    /** jsdom has no layout: 80 px rows in a 240 px list. */
+    function layOut(): void {
+        Object.defineProperty(list(), 'clientHeight', {
+            configurable: true,
+            value: 240,
+        });
+        rows().forEach((row, index) => {
+            Object.defineProperty(row, 'offsetTop', {
+                configurable: true,
+                value: index * 80,
+            });
+            Object.defineProperty(row, 'offsetHeight', {
+                configurable: true,
+                value: 80,
+            });
         });
     }
 
@@ -136,136 +120,6 @@ describe('UpNextRailComponent (S2-8)', () => {
         rows()[0].click();
 
         expect(selected.map((item) => item.label)).toEqual(['S01E01']);
-    });
-
-    // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7 — the lock of the cause: a click on
-    // an episode built the rows of its whole season before its first image.
-    // jsdom's window is 768 px high: 70% of it shows 7 rows.
-    describe('the rows it builds first', () => {
-        let frames: Map<number, FrameRequestCallback>;
-
-        beforeEach(() => {
-            let asked = 0;
-            frames = new Map();
-            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
-                (callback) => {
-                    frames.set(++asked, callback);
-                    return asked;
-                }
-            );
-            jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(
-                (frame) => {
-                    frames.delete(frame);
-                }
-            );
-            layOut(537);
-        });
-
-        afterEach(() => document.documentElement.classList.remove('tv-shell'));
-
-        /** A rail just docked beside the episode that starts. */
-        function open(count: number, playing: number): void {
-            fixture.destroy();
-            fixture = TestBed.createComponent(UpNextRailComponent);
-            show(items(count, playing));
-        }
-        function show(season: UpNextRailItem[]): void {
-            fixture.componentRef.setInput('items', season);
-            fixture.detectChanges();
-        }
-
-        /** The first and the last episode built; the others keep their room. */
-        function built(): [number, number] {
-            fixture.detectChanges();
-            const all = Array.from(list().children);
-            const numbers = rows().map((row) =>
-                Number(/E(\d+)/.exec(row.textContent ?? '')?.[1])
-            );
-            const first = numbers[0];
-            expect(numbers).toEqual(numbers.map((_, index) => first + index));
-            expect(rows()[0].offsetTop).toBe((first - 1) * 80);
-            expect(all.reduce((height, child) => height + tall(child), 0)).toBe(
-                fixture.componentInstance.items().length * 80
-            );
-            return [first, numbers[numbers.length - 1]];
-        }
-
-        /** The frame's callbacks, which run before the image is drawn. */
-        function runFrame(): void {
-            const due = [...frames.values()];
-            frames.clear();
-            due.forEach((frame) => frame(0));
-        }
-        const settle = () => new Promise((done) => setTimeout(done, 0));
-        async function drawImage(): Promise<void> {
-            runFrame();
-            await settle();
-            fixture.detectChanges();
-        }
-
-        it('those in sight around the one that plays, then the others a few at a time, each lot after an image', async () => {
-            open(300, 149);
-            expect(built()).toEqual([147, 153]);
-            // Centred at once, on the room of the rows above.
-            const centred = 149 * 80 - 537 / 2 + 80 / 2;
-            expect(list().scrollTop).toBe(centred);
-            const inSight = rows();
-
-            runFrame();
-            expect(built()).toEqual([147, 153]);
-            // The film moves on before the others come: nothing starts again.
-            show(
-                items(300, 149).map((item) =>
-                    item.isPlaying ? { ...item, progressPercent: 40 } : item
-                )
-            );
-            await settle();
-            expect(built()).toEqual([123, 177]);
-            await drawImage();
-            expect(built()).toEqual([99, 201]);
-
-            for (let lot = 0; lot < 5; lot++) await drawImage();
-            expect(built()).toEqual([1, 300]);
-            expect(list().children).toHaveLength(300);
-            // The rows in sight are still the ones first drawn, where they were.
-            const kept = rows().slice(146, 153);
-            expect(kept.map((row, index) => row === inSight[index])).toEqual(
-                Array(7).fill(true)
-            );
-            expect(list().scrollTop).toBe(centred);
-            await drawImage();
-            expect(frames.size).toBe(0);
-        });
-
-        it('leaves no hole at either end of the season, nor when another episode or season plays', async () => {
-            // In sight from the top, where the list stays.
-            open(300, 4);
-            expect(list().scrollTop).toBe(0);
-            expect(built()).toEqual([1, 8]);
-            open(300, 299);
-            expect(built()).toEqual([294, 300]);
-
-            open(300, 149);
-            await drawImage();
-            show(items(300, 150));
-            // The same season keeps the rows it has.
-            expect(built()).toEqual([123, 177]);
-            // Another one: a screenful on each side, since the list stays where
-            // it is when the row is in sight there.
-            show(items(40, 19, 900));
-            expect(built()).toEqual([13, 27]);
-
-            // The player closed: nothing left on its way.
-            fixture.destroy();
-            await settle();
-            expect(frames.size).toBe(0);
-        });
-
-        it('the TV draws them all at once', () => {
-            document.documentElement.classList.add('tv-shell');
-            open(300, 149);
-            expect(built()).toEqual([1, 300]);
-        });
     });
 
     // 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the rows of the

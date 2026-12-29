@@ -23,7 +23,7 @@
     // and pushing the actions out of the viewport.
     min-width: 0;
     opacity: 1;
-    transition: opacity 0.2s cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
+    transition: opacity 0.2s ease;
 }
 
 .player-shell__header--idle {

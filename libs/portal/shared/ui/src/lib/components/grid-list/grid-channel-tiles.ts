@@ -1,8 +1,11 @@
 import { computed, type Signal } from '@angular/core';
-import type { TitleCountries } from '@iptvnator/shared/interfaces';
-import { accountCountriesApart } from '@iptvnator/shared/m3u-utils';
+import {
+    channelsToldApartByCountry,
+    type TitleCountries,
+} from '@iptvnator/shared/interfaces';
 import {
     type GridChannelTile,
+    gridChannelName,
     gridChannelTile,
     type GridChannelTileSource,
 } from './grid-channel-tile';
@@ -18,26 +21,23 @@ export interface GridChannelTiles {
     /**
      * A tile's name (axe « label-content-name-mismatch », WCAG 2.5.3, 20 Nov
      * 2026): the words it shows, in their order — the framed country, the
-     * number, the name, its « 4K », what it really sent when it was watched
-     * (idea 50) —, then its programme. A voice user names a tile by what is
-     * written on it; the name alone left the number out.
+     * number, the name, its « 4K » —, then its programme. A voice user names
+     * a tile by what is written on it; the name alone left the number out.
      */
     tileLabel(
         item: GridChannelTileSource,
         title: string,
-        programme: string | null | undefined,
-        seen?: string | null
+        programme: string | null | undefined
     ): string;
     /**
      * A row's name, as {@link tileLabel}: the words it shows in their order —
      * the number, the framed country, the name (the old `.chNum` before
-     * `TitreMedia`), its « 4K », what it really sent —, then its programme.
+     * `TitreMedia`), its « 4K » —, then its programme.
      */
     rowLabel(
         item: GridChannelTileSource,
         title: string,
-        programme: string | null | undefined,
-        seen?: string | null
+        programme: string | null | undefined
     ): string;
 }
 
@@ -65,11 +65,21 @@ export function createGridChannelTiles(
     language: Signal<string>,
     categoryNames: () => ReadonlyMap<string, string> | null = () => null
 ): GridChannelTiles {
-    const countries = computed<TitleCountries | null>(() => {
+    // Worked out once per account list, not per language.
+    const apart = computed(() => {
         const channels = scope();
-        return channels
-            ? { apart: accountCountriesApart(channels), language: language() }
-            : null;
+        if (!channels) return null;
+        return channelsToldApartByCountry(
+            (function* () {
+                for (const item of channels) {
+                    yield gridChannelName(item as GridChannelTileSource);
+                }
+            })()
+        );
+    });
+    const countries = computed<TitleCountries | null>(() => {
+        const told = apart();
+        return told ? { apart: told, language: language() } : null;
     });
     const cache = new WeakMap<
         object,
@@ -109,17 +119,17 @@ export function createGridChannelTiles(
     };
     return {
         tile,
-        tileLabel(item, title, programme, seen) {
+        tileLabel(item, title, programme) {
             const shown = tile(item, title);
             return spoken(
-                [shown.prefix, shown.number, shown.name, ultraHd(shown), seen],
+                [shown.prefix, shown.number, shown.name, ultraHd(shown)],
                 programme
             );
         },
-        rowLabel(item, title, programme, seen) {
+        rowLabel(item, title, programme) {
             const shown = tile(item, title);
             return spoken(
-                [shown.number, shown.prefix, shown.name, ultraHd(shown), seen],
+                [shown.number, shown.prefix, shown.name, ultraHd(shown)],
                 programme
             );
         },

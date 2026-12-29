@@ -10,7 +10,6 @@ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
     DashboardTrendingService,
-    DashboardUpcomingService,
     DashboardRecommendationsService,
     type DashboardFavoriteItem,
     type GlobalRecentItem,
@@ -66,7 +65,6 @@ describe('dashboard rail lengths', () => {
                     SettingsStore,
                     DashboardTrendingService,
                     DashboardRecommendationsService,
-                    DashboardUpcomingService,
                 ].map((provide) => ({ provide, useValue: {} })),
                 {
                     provide: TranslateService,
@@ -97,7 +95,6 @@ describe('dashboard rail lengths', () => {
                         getPlaybackPositionForItem: () => null,
                         getRecentItemLink: () => [],
                         getRecentItemDetailNavigationState: () => undefined,
-                        hasNewEpisode: () => false,
                         getRecentItemResumeNavigation: () => null,
                         playlists: signal([]),
                         reloadGlobalRecentItems: jest.fn(),

@@ -1,7 +1,3 @@
-import { signal } from '@angular/core';
-import { isLiveSectionTitle } from './live-section-titles.util';
-import { type LiveTwinRow, readLiveTwinName } from './live-twin-channels.util';
-
 /**
  * Direct's streaming-platform categories go to the bottom (C84 A, Hugo,
  * 19 Nov 2026 at 17:41: « tout les trucs avec netflix ou il y en a 20 disney
@@ -387,7 +383,7 @@ interface IdleTime {
 type RequestIdle = (run: (idle: IdleTime) => void) => number;
 
 /** The browser's idle moments; without them (Safari, jest) a short slice. */
-export function whenIdle(run: (idle: IdleTime) => void): void {
+function whenIdle(run: (idle: IdleTime) => void): void {
     const requestIdle = (globalThis as { requestIdleCallback?: RequestIdle })
         .requestIdleCallback;
     if (requestIdle) {
@@ -403,15 +399,6 @@ export function whenIdle(run: (idle: IdleTime) => void): void {
 // Small enough that a slice never runs long past its idle moment.
 const AHEAD_SLICE = 250;
 let aheadList = 0;
-/** The lists read to their end, and the signal that one more is. */
-const READ_AHEAD = new WeakSet<object>();
-const readAheadLists = signal(0);
-
-/** Whether every name of `channels` was read in the idle moments (a signal). */
-export function channelNamesAreRead(channels: readonly ChannelLike[]): boolean {
-    readAheadLists();
-    return READ_AHEAD.has(channels);
-}
 
 /**
  * Reads the channels' names before « Tout » needs them, 250 at a time in the
@@ -433,9 +420,6 @@ export function readChannelNamesAhead(channels: readonly ChannelLike[]): void {
             for (; index < end; index++) {
                 const channel = channels[index];
                 verdictOf(String(channel.title || channel.name || ''));
-                // What each category counts (5-DIRECT-F5).
-                const row = channel as LiveTwinRow;
-                if (!isLiveSectionTitle(row)) readLiveTwinName(row);
             }
         } while (index < channels.length && idle.timeRemaining() > 2);
         if (index < channels.length) whenIdle(slice);
@@ -443,10 +427,7 @@ export function readChannelNamesAhead(channels: readonly ChannelLike[]): void {
         // counted (C155 b2), in an idle moment of their own.
         else
             whenIdle(() => {
-                if (list !== aheadList) return;
-                mostlySunkLiveCategoryIds(channels);
-                READ_AHEAD.add(channels);
-                readAheadLists.update((lists) => lists + 1);
+                if (list === aheadList) mostlySunkLiveCategoryIds(channels);
             });
     };
     if (channels.length > 0) whenIdle(slice);

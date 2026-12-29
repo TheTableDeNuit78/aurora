@@ -126,7 +126,7 @@ export function setupVodMultiSourceHost() {
     const vodAutoFailover = signal(false);
     const startPlayback = jest.fn();
     const discovery = { isAvailable: true, discover: jest.fn() };
-    const resolver = { resolve: jest.fn(), askAhead: jest.fn() };
+    const resolver = { resolve: jest.fn() };
     const pins = { get: jest.fn(), set: jest.fn(), clear: jest.fn() };
     const probes = { probe: jest.fn() };
 

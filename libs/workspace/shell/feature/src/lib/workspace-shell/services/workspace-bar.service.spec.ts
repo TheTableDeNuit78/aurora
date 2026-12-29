@@ -18,9 +18,7 @@ import {
     parseWorkspaceShellRoute,
     readStartupBar,
     WorkspacePortalContext,
-    WorkspaceScrollMemoryService,
 } from '@iptvnator/workspace/shell/util';
-import type { WorkspaceBarTabKey } from './helpers/workspace-bar-tabs';
 import { WorkspaceBarService } from './workspace-bar.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
@@ -43,7 +41,6 @@ describe('WorkspaceBarService', () => {
     let service: WorkspaceBarService;
     let router: Router;
     let navigate: jest.SpyInstance;
-    let toTop: jest.SpyInstance;
     const url = signal('/workspace/dashboard');
     const context = signal<WorkspacePortalContext | null>(XTREAM);
     const primary = signal<PortalRailLink[]>([]);
@@ -120,9 +117,6 @@ describe('WorkspaceBarService', () => {
         router = TestBed.inject(Router);
         sourcesView = TestBed.inject(SourcesViewStateService);
         navigate = jest.spyOn(router, 'navigate').mockResolvedValue(true);
-        toTop = jest
-            .spyOn(TestBed.inject(WorkspaceScrollMemoryService), 'toTop')
-            .mockImplementation();
     });
 
     // « Guide TV » is gone from the bar: the guide has no screen of its own
@@ -280,34 +274,6 @@ describe('WorkspaceBarService', () => {
             ['/workspace', 'xtreams', 'p1', 'vod'],
             { queryParams: undefined }
         );
-    });
-
-    // Idea 106: « tu es loin dans la liste des films, tu recliques sur
-    // « Films » : la page remonte tout en haut ».
-    it.each<[string, string, WorkspaceBarTabKey, boolean]>([
-        ['Films already open', '/workspace/xtreams/p1/vod', 'movies', true],
-        ['the home', '/workspace/dashboard', 'home', true],
-        ['Comptes', '/workspace/sources', 'accounts', true],
-        ['another screen', '/workspace/xtreams/p1/vod', 'series', false],
-        ['a category', '/workspace/xtreams/p1/vod/12', 'movies', false],
-        ['a typed word', '/workspace/downloads?q=neo', 'downloads', false],
-        // Direct keeps its own click (the guide).
-        ['Direct', '/workspace/xtreams/p1/live', 'live', false],
-    ])('brings the page of its own tab to the top: %s', (_, path, key, top) => {
-        url.set(path);
-        back.set(backTarget(true));
-        service.open(key);
-        expect(toTop).toHaveBeenCalledTimes(top ? 1 : 0);
-        // The router still hears each click (`setupListOnSameTab`).
-        expect(navigate).toHaveBeenCalledTimes(1);
-    });
-
-    it('leaves the list where it was under a title opened in its place', () => {
-        url.set('/workspace/global-recent');
-        back.set(backTarget(false));
-        service.open('history');
-        expect(toTop).not.toHaveBeenCalled();
-        expect(navigate).toHaveBeenCalledTimes(1);
     });
 
     // 3B-BIENVENUE-MAQUETTE: with no account, the greyed tabs lead nowhere;

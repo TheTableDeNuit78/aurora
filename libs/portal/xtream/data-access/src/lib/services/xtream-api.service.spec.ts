@@ -685,40 +685,4 @@ describe('XtreamApiService', () => {
         );
         expect(shortItems[0].stop_timestamp).toBe(fullItems[0].stop_timestamp);
     });
-
-    it('reads the texts of a full guide without taking every letter apart', async () => {
-        const plain = 'A long evening in the village, told by its guests. ';
-        const texts = [
-            plain.repeat(20).trim(),
-            'Été à la ferme, 100 % réel 🎬',
-            'not base64 at all!',
-        ];
-        dataService.sendIpcEvent.mockResolvedValue({
-            payload: {
-                epg_listings: texts.map((text, index) => ({
-                    id: String(index),
-                    title: index === 2 ? text : btoaUtf8(text),
-                    // A byte cut short: the text stays as the panel sent it.
-                    description: 'w6nD',
-                    start_timestamp: String(1_775_367_000 + index * 60),
-                    stop_timestamp: String(1_775_367_060 + index * 60),
-                })),
-            },
-        });
-        const lettersRead = jest.spyOn(String.prototype, 'charCodeAt');
-
-        const items = await service.getFullEpg(credentials, 101);
-        const read = lettersRead.mock.calls.length;
-        lettersRead.mockRestore();
-
-        expect(items.map(({ title }) => title)).toEqual(texts);
-        expect(items.map(({ description }) => description)).toEqual(
-            texts.map(() => 'w6nD')
-        );
-        expect(read).toBeLessThan(plain.length);
-    });
 });
-
-function btoaUtf8(text: string): string {
-    return Buffer.from(text).toString('base64');
-}

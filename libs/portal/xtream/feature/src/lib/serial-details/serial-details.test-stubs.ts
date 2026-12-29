@@ -23,7 +23,6 @@ export class StubSeasonContainerComponent {
     readonly playlistId = input('');
     readonly seriesTitle = input<string | undefined>(undefined);
     readonly playbackPositions = input<unknown>(null);
-    readonly positionsRead = input(true);
     readonly downloadAdapter = input<SeasonEpisodeDownloadAdapter | null>(null);
     readonly downloadsEnabled = input(true);
     readonly playingEpisodeId = input<number | null>(null);
@@ -63,9 +62,7 @@ export class StubPortalInlinePlayerComponent {
     readonly seasonPosters = input<unknown>(null);
     readonly episodePlaybackPositions = input<unknown>(null);
     readonly seasonLoadStates = input<unknown>(null);
-    readonly hearTime = input<
-        ((event: { currentTime: number; duration: number }) => void) | null
-    >(null);
+    readonly timeUpdate = output<unknown>();
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: its first picture, and a failure. */
     readonly playbackStarted = output<unknown>();
     readonly playbackFailed = output<unknown>();

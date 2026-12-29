@@ -448,15 +448,6 @@ one that does not exist — the chip simply does not appear. So:
 - **The current playlist is excluded in SQL**, not afterwards. It routinely
   lists a film in several categories, and those rows would otherwise spend the
   FTS window before a single other playlist was read.
-- **Its other copies there are read apart** (`title-sources-own-copies.ts`,
-  Aurora idea 118): the search shows a film the playlist lists twice once
-  (`search-one-per-film.ts`), so its sheet must offer every copy left out.
-  Both ask the same `filmCopyOf` — only the picture's quality may differ —
-  and this read has no window: a copy past it would be on no screen. Copies in
-  a hidden category stay apart in the search, since no sheet offers them.
-- **The title index is asked for whole words only** (`titleIndexWords`): the
-  name's folding cuts Arabic, Japanese and Korean words at marks the index
-  keeps, and a piece found nothing, not even its own title.
 - **Duplicates collapse in SQL too**, for the same reason. One playlist can
   list a film in dozens of categories, and those rows rank identically, so
   `GROUP BY cat.playlist_id, c.xtream_id` runs before the limit. Collapsing
@@ -535,18 +526,10 @@ live `get_vod_info` against a foreign playlist's credentials, which can fail
 offline, on an expired account, or behind Cloudflare.
 
 So: rows render instantly from the FTS match with `parsed` provenance, and a URL
-is resolved only when the user clicks play, pins, or checks, or when the pointer
-rests on that play button. Containers are memoised per `(playlistId, streamId)`
-for the session, and a container learned earlier is reused if the portal later
-goes unreachable. Resolution is never fanned out on page load, nor when the menu
-opens.
-
-A play button reached (`appSheetPrefetch`: 0.15 s of pointer or keyboard, or the
-press) asks its version ahead through `VOD_SOURCE_AHEAD`, which the VOD route
-gives the rows; the sheet's own play button does it for a pinned copy. The click
-takes that answer, on its way or here, for ten seconds. One answer of an account
-about one film serves a minute, so "check" followed by "play" asks it once; a
-failure, or an answer that names no file, is not kept.
+is resolved only when the user clicks play, pins, or checks. Containers are
+memoised per `(playlistId, streamId)` for the session, and a container learned
+earlier is reused if the portal later goes unreachable. Resolution is never
+fanned out on page load.
 
 ## Switching without losing the timecode
 

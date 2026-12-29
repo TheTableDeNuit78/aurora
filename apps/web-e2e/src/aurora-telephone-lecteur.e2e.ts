@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
-import { importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -343,13 +342,7 @@ async function erreurSousLaBarre(
                 r.x + r.width / 2,
                 r.y + r.height / 2
             );
-            if (d && e.contains(d)) return 'oui';
-            // Ce qui le couvre, et où : le nom seul dit d'où ça vient.
-            const nom = d
-                ? [d.tagName.toLowerCase(), ...d.classList].join('.')
-                : 'rien';
-            const lieu = [r.x, r.y, r.width, r.height].map(Math.round);
-            return `${s} (${lieu.join(' ')}) couvert par ${nom}`;
+            return d && e.contains(d) ? 'oui' : `${s} couvert`;
         }, selecteur);
     for (const selecteur of [
         '[data-testid="inline-player-phone-back"]',
@@ -640,24 +633,13 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         });
 
         // Debout, sans fermer : repliées dans ⚙ ; tourné, revenues.
-        // 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 déc. 2026 à 23:53 :
-        // « cache le bouton en vertical et horizontal le fair apparaitre ») :
-        // debout, ni bouton du format ni image agrandie ; tourné, les deux.
         await page.setViewportSize(DEBOUT);
         await expect(sousTitres).toHaveCount(0);
         await expect(vitesse).toHaveCount(0);
         await expect(lecteur(page)).toBeVisible();
-        await page.mouse.move(DEBOUT.width / 2, DEBOUT.height / 2);
-        await page.screenshot({
-            path: test.info().outputPath('format-debout.png'),
-        });
-        await expect(format).toHaveCount(0);
-        await expect(film).toHaveCSS('object-fit', 'contain');
         await page.setViewportSize(TOURNE);
         await expect(sousTitres).toBeVisible();
         await expect(vitesse).toBeVisible();
-        await expect(format).toBeVisible();
-        await expect(film).toHaveCSS('object-fit', 'cover');
 
         // Un toucher sur la vitesse : son réglage, dans la feuille du bas (le
         // panneau à côté de la vidéo reste au PC large). La souris montre
@@ -683,8 +665,6 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await fluxIllisible(page, 'movie');
         await page.reload();
         await expect(lire).toBeVisible({ timeout: 20_000 });
-        // Le compte relu : son écran de chargement s'ouvrirait par-dessus.
-        await importFini(page);
         await lire.click();
         await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
         await expect(
@@ -744,10 +724,6 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await page.reload();
         const premier = page.locator('.episode-item').first();
         await expect(premier).toBeVisible({ timeout: 20_000 });
-        // 5-SUITE-ENTIERE-DOUZE-ROUGES-F2 : la page rechargée relit le compte ;
-        // plus long que 450 ms, son écran de chargement s'ouvrait par-dessus le
-        // lecteur (3 tours sur 10, son logo devant Retour).
-        await importFini(page);
         await premier.click();
         await expect(
             page.getByTestId('playback-diagnostic-banner')

@@ -380,46 +380,6 @@ describe('SettingsTmdbSectionComponent', () => {
         expect(queryByTestId('tmdb-cache-size')?.textContent).toContain('42');
     });
 
-    // 5-GESTES-F1: TMDB may take seconds to answer; the click says so at once.
-    it('shows the key is being tried within the click, then what TMDB answered', async () => {
-        const validateApiKey = jest.mocked(
-            TestBed.inject(TmdbApiService).validateApiKey
-        );
-        const button = () =>
-            queryByTestId('tmdb-test-key') as HTMLButtonElement;
-        await settle();
-        expect(button().disabled).toBe(true);
-
-        const field = queryByTestId('tmdb-api-key') as HTMLInputElement;
-        field.value = ' v3-key ';
-        field.dispatchEvent(new Event('input'));
-        fixture.detectChanges();
-
-        for (const [valid, shown, hidden] of [
-            [true, 'tmdb-test-success', 'tmdb-test-error'],
-            [false, 'tmdb-test-error', 'tmdb-test-success'],
-        ] as const) {
-            let answer: (valid: boolean) => void = () => undefined;
-            validateApiKey.mockReturnValueOnce(
-                new Promise((resolve) => (answer = resolve))
-            );
-            button().click();
-            // Nothing awaited since the click.
-            fixture.detectChanges();
-            expect(button().querySelector('mat-spinner')).not.toBeNull();
-            expect(button().disabled).toBe(true);
-            expect(queryByTestId('tmdb-test-success')).toBeNull();
-            expect(queryByTestId('tmdb-test-error')).toBeNull();
-
-            answer(valid);
-            await settle();
-            expect(button().querySelector('mat-spinner')).toBeNull();
-            expect(queryByTestId(shown)).not.toBeNull();
-            expect(queryByTestId(hidden)).toBeNull();
-        }
-        expect(validateApiKey.mock.calls).toEqual([['v3-key'], ['v3-key']]);
-    });
-
     // Hugo, 6 Dec 2026 at 23:05: « le truc the movie db a sup » (choice C374 A
     // at 23:11) — neither the « THE MOVIE DB » badge nor its disclaimer, in
     // French or in English, with the app's real translations loaded.

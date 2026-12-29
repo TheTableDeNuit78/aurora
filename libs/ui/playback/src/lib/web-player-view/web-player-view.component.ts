@@ -1,8 +1,5 @@
 import { WebPlayerActivity } from './web-player-activity';
-import {
-    notePlayingStream,
-    PlayingStreamsService,
-} from './playing-streams.service';
+import { notePlayingStream } from './playing-streams.service';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import {
     Component,
@@ -17,7 +14,6 @@ import {
     output,
     signal,
     untracked,
-    viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import {
@@ -26,9 +22,7 @@ import {
     type PlaybackDiagnosticCode,
 } from '@iptvnator/playback/util';
 import {
-    ASK_PLACE_AFTER_CUT,
     NetworkStatusService,
-    NOTE_PLAYBACK_CUT,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
@@ -43,10 +37,7 @@ import { FullscreenChannelPanelComponent } from '../fullscreen-channel-panel/ful
 import { HtmlVideoPlayerComponent } from '../html-video-player/html-video-player.component';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
-import type {
-    HearPlayerTime,
-    PlayerTimeUpdate,
-} from '../playback-history/player-time-update';
+import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
     type PlayerMediaTitle,
     PlayerUpNextItem,
@@ -54,7 +45,6 @@ import {
 } from '../player-controls';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
-import { holdPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import {
     type PlaybackBinding,
     PlaybackRecoverySession,
@@ -66,14 +56,8 @@ import {
 } from './web-player-application-ownership';
 import { createWebPlayerApplicationState } from './web-player-application-state';
 import { resolveWebPlayerMediaTitle } from './web-player-playback-state';
-import {
-    createWebPlayerCutReturns,
-    hearFilm,
-    type WebPlayerCutReturns,
-} from './web-player-cut-returns';
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 import { whenOnline } from './web-player-online';
-import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
 import { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import { provideWebPlayerResumeOffer } from './web-player-resume-offer';
 import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
@@ -85,15 +69,11 @@ import { providePlayerTitleMemory } from './web-player-title-memory';
     selector: 'app-web-player-view',
     templateUrl: './web-player-view.component.html',
     styleUrls: ['./web-player-view.component.scss'],
-    host: {
-        class: 'web-player-view',
-        '[class.web-player-view--reconnecting]': 'reconnecting()',
-    },
+    host: { class: 'web-player-view' },
     imports: [
         FullscreenChannelPanelComponent,
         HtmlVideoPlayerComponent,
         PlaybackDiagnosticPanelComponent,
-        WebPlayerReconnectingComponent,
     ],
     providers: [
         provideWebPlayerSharedControls(),
@@ -153,7 +133,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     /** C425 B: the host's provider sends nothing for this film or episode. */
     readonly providerSilent = input(false);
 
-    readonly hearTime = input<HearPlayerTime | null>(null);
+    readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
@@ -182,8 +162,6 @@ export class WebPlayerViewComponent implements OnDestroy {
      * subtree, which used to be the fullscreen exit on every episode switch.
      */
     readonly channel = signal<Channel | undefined>(undefined);
-    /** The player on screen: a type alone here, it still loads later. */
-    private readonly player = viewChild<HtmlVideoPlayerComponent>('player');
 
     /**
      * The player the settings keep, read live rather than once at mount.
@@ -226,45 +204,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
     private readonly network = inject(NetworkStatusService);
-    private readonly places = inject(PlayingStreamsService);
-    /** IDEE-160: a paused download waits for the place of this film. */
-    readonly placeAwaited = computed(() =>
-        this.places.awaited().includes(this.streamUrl())
-    );
-    /** A cut film, or channel (IDEE-46), starts again by itself. */
-    private readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
-        isLive: this.resolvedIsLive,
-        offline: () => !this.network.check(),
-        stream: this.resolvedPlayback,
-        notedUrl: this.streamUrl,
-        ask: inject(ASK_PLACE_AFTER_CUT),
-        note: inject(NOTE_PLAYBACK_CUT),
-        places: this.places,
-        restart: () => {
-            this.recovery.syncSession();
-            // A film whose sound the PC converts goes on in the same player,
-            // the sound and the subtitles chosen with it; else a new one.
-            if (!this.player()?.restartCut()) {
-                holdPictureInPicture(this.fullscreenSurface);
-                return this.recovery.retryPlayback();
-            }
-            this.recovery.clearDiagnostic();
-            return true;
-        },
-        letGo: () => this.player()?.letGoOfCutFilm(),
-        giveUp: (issue) => this.recovery.showFailure(issue),
-    });
-    private readonly cutRestart = this.cuts.film;
-    private readonly liveReturn = this.cuts.channel;
-    /** The engine's own tries ask first, as the view's do. */
-    readonly askEnginePlace = () => this.liveReturn.engineAsks();
-    readonly channelDown = this.cuts.channelDown;
-    readonly channelAwaited = this.cuts.channelAwaited;
-    readonly reconnecting = this.cuts.reconnecting;
-    readonly accountFull = this.cuts.accountFull;
-    readonly cutFacts = this.cutRestart.facts;
-    /** No other address, version or source starts by itself meanwhile. */
-    readonly pausedByAurora = this.cuts.hushed;
     private readonly recovery = new WebPlayerRecoveryController({
         recoverySession: this.recoverySession,
         applicationHandoff: this.applicationHandoff,
@@ -281,13 +220,8 @@ export class WebPlayerViewComponent implements OnDestroy {
         offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
-            // A film's screen would start its next source. Direct, whose
-            // spinner this failure ends, asks `pausedByAurora` itself.
-            if (this.pausedByAurora() && !this.resolvedIsLive()) return;
             this.playbackFailed.emit(code);
         },
-        tryCutRestart: (issue) => this.cuts.take(issue),
-        recovered: () => this.cuts.recovered(),
     });
     readonly playbackDiagnostic = this.recovery.playbackDiagnostic;
     readonly hasStartedPlayback = this.recovery.hasStartedPlayback;
@@ -301,31 +235,24 @@ export class WebPlayerViewComponent implements OnDestroy {
         )
     );
     readonly playbackInteractionEnabled = computed(
-        () =>
-            this.visiblePlaybackDiagnostic() === null &&
-            this.cutRestart.phase() !== 'waiting'
+        () => this.visiblePlaybackDiagnostic() === null
     );
     readonly resolvedMediaTitle = computed(() =>
         resolveWebPlayerMediaTitle(this.mediaTitle(), this.resolvedPlayback())
     );
-    readonly renderedApplications = computed(() => {
+    readonly renderedApplications = computed<
+        readonly PlaybackApplicationOwnership[]
+    >(() => {
         if (this.liveAutoFormat.pending()) return [];
         const binding = this.activeBinding();
         if (!binding) return [];
 
-        const application: PlaybackApplicationOwnership = {
-            binding,
-            isLive: this.resolvedIsLive(),
-            sourceRevision: this.playbackSourceRevisionToken(),
-            token: this.playbackApplicationToken(),
-        };
         return [
             Object.freeze({
-                ...application,
-                // Made with its application, never in the template: a new
-                // function at each check would be a new input each time.
-                hearTime: (event: PlayerTimeUpdate) =>
-                    this.handleTimeUpdate(event, application),
+                binding,
+                isLive: this.resolvedIsLive(),
+                sourceRevision: this.playbackSourceRevisionToken(),
+                token: this.playbackApplicationToken(),
             }),
         ];
     });
@@ -342,15 +269,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.hasStartedPlayback
         );
         // Idea 37: the network back restarts what the cut broke, at once.
-        // Not under « Compte plein »: it would cut whoever took the place.
-        whenOnline(() => {
-            if (this.cuts.online()) return;
-            if (!this.accountFull()) this.retryFailedPlayback(true);
-        });
-        hearFilm(this.fullscreenSurface, this.cuts, () => [
-            this.streamUrl(),
-            this.resolvedPlayback().streamUrl,
-        ]);
+        whenOnline(() => this.retryFailedPlayback(true));
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
             // Run the session sync before tracking intent, so that a new
@@ -360,9 +279,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             void this.recovery.diagnosticIntentToken();
             const sourceRevision = this.playbackSourceRevisionToken();
             untracked(() =>
-                this.cuts.applied(
-                    this.recoverySession.syncSourceRevision(sourceRevision)
-                )
+                this.recoverySession.syncSourceRevision(sourceRevision)
             );
             const token = this.playbackApplicationToken();
             const playback = untracked(this.resolvedPlayback);
@@ -382,7 +299,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     }
 
     ngOnDestroy(): void {
-        this.cuts.cancel();
         this.activity.flush();
         this.liveAutoFormat.destroy();
         this.applicationHandoff.destroy();
@@ -403,19 +319,7 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     /** A replaced player's late notice says nothing of the stream shown. */
     handlePlaybackReconnecting(binding: PlaybackBinding): void {
-        if (!this.ownsBinding(binding)) return;
-        this.liveReturn.engineTries();
-        this.playbackReconnecting.emit();
-    }
-
-    /** The phone app hid, or a paused channel was cut: no connection left. */
-    handleConnectionLetGo(binding: PlaybackBinding): void {
-        if (this.ownsBinding(binding)) this.liveReturn.letGo();
-    }
-
-    /** « Arrêter »: the panel, and « Réessayer » with it. */
-    stopAwaitingChannel(): void {
-        this.liveReturn.stop();
+        if (this.ownsBinding(binding)) this.playbackReconnecting.emit();
     }
 
     handleTimeUpdate(
@@ -424,7 +328,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     ): void {
         if (!this.ownsApplication(ownership)) return;
 
-        this.cuts.heard(event);
         if (this.recovery.recordTimeUpdate(ownership.token, event.playing))
             this.playbackStarted.emit(
                 this.playback() ?? this.resolvedPlayback()
@@ -433,14 +336,12 @@ export class WebPlayerViewComponent implements OnDestroy {
             return;
         this.recoverySession.recordTimeUpdate(event, ownership.isLive);
         this.historyConfirmation.record(event, !ownership.isLive);
-        this.hearTime()?.(event);
+        this.timeUpdate.emit(event);
     }
 
     handleActivityEnded(ownership: PlaybackApplicationOwnership): void {
         if (!this.ownsApplication(ownership)) return;
         if (!ownership.isLive) this.activity.finish();
-        // Started again on a file with nothing left: it is over, not opening.
-        this.cutRestart.cancel();
         this.recovery.recordEnd(ownership.token);
         this.playbackEnded.emit();
     }
@@ -462,7 +363,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     }
 
     retryPlayback(): void {
-        this.cuts.startedByHand();
         this.recovery.syncSession();
         this.recovery.retryPlayback();
     }

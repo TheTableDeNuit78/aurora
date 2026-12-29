@@ -15,7 +15,7 @@ import type { TranslateService } from '@ngx-translate/core';
 const NO_BREAK_SPACE = '\u00a0';
 
 /** Every key written out, so the i18n usage check sees each of them. */
-export const KEPT_REASON_KEYS: Readonly<
+const KEPT_REASON_KEYS: Readonly<
     Record<ElectronDownloadFileKeptReason, string>
 > = {
     'not-found': 'DOWNLOADS.LIBRARY.DISK_RESULT.REASON.NOT_FOUND',

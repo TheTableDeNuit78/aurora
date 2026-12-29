@@ -2,7 +2,6 @@ import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
-import { createMiniParking } from './mini-player-parking';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
 @Component({
@@ -22,9 +21,7 @@ class StubWebPlayerViewComponent {
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
     readonly providerSilent = input(false);
-    readonly hearTime = input<
-        ((event: { currentTime: number; duration: number }) => void) | null
-    >(null);
+    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
     readonly alternativeSourceRequested = output<string>();
     readonly playbackFailed = output<unknown>();
     readonly playbackEnded = output<void>();
@@ -45,12 +42,8 @@ describe('PortalInlinePlayerComponent up next rail', () => {
             await import('../web-player-view/web-player-view.component'));
     });
 
-    const originalResizeObserver = globalThis.ResizeObserver;
-
     afterEach(() => {
         fixture?.destroy();
-        globalThis.ResizeObserver = originalResizeObserver;
-        jest.restoreAllMocks();
     });
 
     async function setup(railEnabled: boolean, cardEnabled = true) {
@@ -199,48 +192,6 @@ describe('PortalInlinePlayerComponent up next rail', () => {
         expect(selected).toHaveBeenCalledTimes(1);
     });
 
-    /**
-     * The stage laid out at that size, and the ResizeObserver jsdom lacks:
-     * the test speaks for it.
-     */
-    function layOutStage(width: number, height: number) {
-        const isStage = (element: Element) =>
-            element.classList.contains('player-shell__viewport');
-        const measure = Element.prototype.getBoundingClientRect;
-        const box = jest.spyOn(Element.prototype, 'getBoundingClientRect');
-        box.mockImplementation(function (this: Element) {
-            return isStage(this)
-                ? ({ width, height } as DOMRect)
-                : measure.call(this);
-        });
-        let speak: ResizeObserverCallback | null = null;
-        globalThis.ResizeObserver = class {
-            private stage = false;
-            constructor(private readonly callback: ResizeObserverCallback) {}
-            observe(element: Element): void {
-                if (isStage(element)) {
-                    this.stage = true;
-                    speak = this.callback;
-                }
-            }
-            unobserve(): void {
-                this.disconnect();
-            }
-            disconnect(): void {
-                if (this.stage) {
-                    speak = null;
-                }
-            }
-        };
-        return {
-            say: (inlineSize: number, blockSize: number) => {
-                const said = [{ borderBoxSize: [{ inlineSize, blockSize }] }];
-                speak?.(said as never, {} as never);
-            },
-            watched: () => speak !== null,
-        };
-    }
-
     /** Renders, then feeds a stage size as the ResizeObserver would. */
     function renderWithStage(width: number, height: number): void {
         fixture.detectChanges();
@@ -248,16 +199,12 @@ describe('PortalInlinePlayerComponent up next rail', () => {
         fixture.detectChanges();
     }
 
-    it('docks the rail for series playback on a wide stage, from its first image', async () => {
-        // 1600 - 500 * 16/9 = ~711px leftover — plenty for the rail.
-        const stage = layOutStage(1600, 500);
+    it('docks the rail for series playback on a wide stage', async () => {
         await setup(true);
         fixture.componentRef.setInput('playback', seriesPlayback);
         fixture.componentRef.setInput('upNextEpisodes', upNextItems);
-        // One render, and the ResizeObserver has said nothing yet: its word
-        // is only drawn on the image after (5-EPISODE-COLONNE-SUIVANTS-
-        // 1RE-IMAGE-F7).
-        fixture.detectChanges();
+        // 1600 - 500 * 16/9 = ~711px leftover — plenty for the rail.
+        renderWithStage(1600, 500);
 
         expect(component.upNextRailVisible()).toBe(true);
         expect(railEl()).toBeTruthy();
@@ -266,30 +213,6 @@ describe('PortalInlinePlayerComponent up next rail', () => {
                 '[data-testid="up-next-episode"]'
             ).length
         ).toBe(2);
-
-        // It then says the same size, which redraws nothing.
-        const measured = component.stageSize();
-        stage.say(1600, 500);
-        expect(component.stageSize()).toBe(measured);
-
-        // Small over another page, the player keeps its rail: hidden there,
-        // and beside it again on its first image back.
-        const player: HTMLElement = fixture.nativeElement;
-        const home = player.parentElement;
-        const parking = createMiniParking(document);
-        parking.appendChild(player);
-        stage.say(392, 220);
-        fixture.detectChanges();
-        expect(railEl()).toBeTruthy();
-        home?.appendChild(player);
-        parking.remove();
-
-        // The window's new size, until the player goes.
-        stage.say(1180, 500);
-        fixture.detectChanges();
-        expect(railEl()).toBeNull();
-        fixture.destroy();
-        expect(stage.watched()).toBe(false);
     });
 
     it('gates on the width the rail actually gets, after padding and gap', async () => {

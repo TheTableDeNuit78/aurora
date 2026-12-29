@@ -42,7 +42,6 @@ function setup(
 ) {
     localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'phone-1');
     const sent: string[][] = [];
-    const lost: (string[] | undefined)[] = [];
     const request = jest.fn(
         async (
             sentRequest: SourceServerRequest
@@ -51,7 +50,6 @@ function setup(
             const report = sentRequest.playing as AuroraPlayingReport;
             expect(report.device).toBe('phone-1');
             sent.push(report.urls);
-            lost.push(report.lost);
             return options.answer ? options.answer(report) : { status: 200 };
         }
     );
@@ -65,7 +63,6 @@ function setup(
         clearInterval: jest.fn(),
     };
     const playingNow = signal<readonly string[]>([]);
-    const withoutPlaceNow = signal<readonly string[]>([]);
     let instance: string | null = options.joined === false ? null : 'pc-1';
     const stop = startAuroraPlayingReport(
         win as unknown as Pick<Window, 'setInterval' | 'clearInterval'>,
@@ -74,17 +71,14 @@ function setup(
             request,
             instanceId: () => instance,
             playingNow,
-            withoutPlaceNow,
             injector: TestBed.inject(Injector),
         }
     );
     return {
         sent,
-        lost,
         request,
         win,
         playingNow,
-        withoutPlaceNow,
         stop,
         renew: () => renewal?.(),
         join: () => (instance = 'pc-1'),
@@ -156,23 +150,6 @@ describe('startAuroraPlayingReport (T3, step 5: « le téléphone lit »)', () =
         phone.playingNow.set([]);
         await settle();
         expect(phone.sent).toEqual([[], [TV], [TV, FILM], []]);
-    });
-
-    // 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (22 Dec 2026): a parent cut his film
-    // on the phone; closed there, the PC took its place for his.
-    it('says which film holds no place: at once, at each renewal, until he has it back', async () => {
-        const phone = setup();
-        phone.playingNow.set([TV, FILM]);
-        await settle();
-        phone.withoutPlaceNow.set([FILM, 'http://provider.test/closed.mkv']);
-        await settle();
-        phone.renew();
-        await settle();
-        phone.withoutPlaceNow.set([]);
-        await settle();
-        // The film stays among what it reads: the PC's downloads still wait.
-        expect(phone.sent).toEqual(Array(4).fill([TV, FILM]));
-        expect(phone.lost).toEqual([undefined, [FILM], [FILM], undefined]);
     });
 
     it('keeps the server rules: web addresses only, four at most', async () => {
@@ -298,7 +275,6 @@ describe('startAuroraPlayingReport (T3, step 5: « le téléphone lit »)', () =
                 request,
                 instanceId: () => 'pc-1',
                 playingNow: signal<readonly string[]>([TV]),
-                withoutPlaceNow: signal<readonly string[]>([]),
                 injector: TestBed.inject(Injector),
             }
         );

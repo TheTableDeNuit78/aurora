@@ -65,7 +65,6 @@
             "filter": ["**/*", "!**/*.map"]
         }
     ],
-    "beforePack": "./tools/packaging/electron-before-pack.cjs",
     "afterPack": "./tools/packaging/electron-after-pack.cjs",
     "win": {
         "appId": "com.hugo.aurora",

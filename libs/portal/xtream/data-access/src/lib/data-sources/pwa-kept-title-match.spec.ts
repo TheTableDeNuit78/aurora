@@ -1,25 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { PlaylistsService, SettingsStore } from '@iptvnator/services';
 import type { AuroraCatalog } from '@iptvnator/shared/interfaces';
-import { of } from 'rxjs';
-import { XtreamApiService } from '../services/xtream-api.service';
-import {
-    forgetProviderLists,
-    keepProviderLists,
-} from './provider-catalog-kept';
 import {
     IndexedDbPwaCatalogStore,
     pwaCatalogGeneration,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
 import { matchKeptCatalogTitles } from './pwa-kept-title-match';
-import {
-    PWA_CATALOG_STORE,
-    PwaXtreamDataSource,
-} from './pwa-xtream-data-source';
 
 /**
  * 3R-TEL-ACCUEIL-TMDB-F5: the phone finds TMDB titles in the catalogs it
@@ -256,7 +241,7 @@ describe('matchKeptCatalogTitles', () => {
 
 /**
  * The little of IndexedDB the store uses: a write lands when its transaction
- * completes — once its last request answered —, as in a browser.
+ * completes, as in a browser.
  */
 const copy = <T>(value: T): T =>
     value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
@@ -271,40 +256,38 @@ function fakeFactory(): IDBFactory {
         close: () => undefined,
         transaction: (_: string, mode: string) => {
             const staged: (() => void)[] = [];
-            let waiting = 0;
-            const answer = (result: () => unknown) => {
-                const request = {
-                    result: undefined as unknown,
-                    onsuccess: null as null | (() => void),
-                    onerror: null,
-                };
-                waiting++;
-                later(() => {
-                    request.result = result();
-                    request.onsuccess?.();
-                    if (--waiting > 0 || mode !== 'readwrite') return;
-                    for (const apply of staged) apply();
-                    transaction.oncomplete?.();
-                });
-                return request;
-            };
             const transaction = {
                 oncomplete: null as null | (() => void),
                 onerror: null,
                 onabort: null,
                 objectStore: () => ({
-                    get: (key: string) => answer(() => copy(records.get(key))),
+                    get: (key: string) => {
+                        const request = {
+                            result: undefined as unknown,
+                            onsuccess: null as null | (() => void),
+                            onerror: null,
+                        };
+                        later(() => {
+                            request.result = copy(records.get(key));
+                            request.onsuccess?.();
+                        });
+                        return request;
+                    },
                     put: (value: unknown, key: string) => {
                         const kept = copy(value);
                         staged.push(() => records.set(key, kept));
-                        return answer(() => key);
                     },
                     delete: (key: string) => {
                         staged.push(() => records.delete(key));
-                        return answer(() => undefined);
                     },
                 }),
             };
+            if (mode === 'readwrite') {
+                later(() => {
+                    for (const apply of staged) apply();
+                    transaction.oncomplete?.();
+                });
+            }
             return transaction;
         },
     };
@@ -327,11 +310,6 @@ function fakeFactory(): IDBFactory {
 }
 
 describe('the kept catalogs read again once the device wrote them', () => {
-    const app = globalThis as { AuroraPhone?: unknown };
-    afterEach(() => {
-        delete app.AuroraPhone;
-    });
-
     it('counts the writes and removals that land', async () => {
         const store = new IndexedDbPwaCatalogStore(fakeFactory);
         const before = pwaCatalogGeneration();
@@ -363,97 +341,5 @@ describe('the kept catalogs read again once the device wrote them', () => {
         await expect(
             matchKeptCatalogTitles(store, ['Dune Part Two'], one, true)
         ).resolves.toEqual([]);
-    });
-
-    // 3.51 — Hugo, 23 Dec 2026 at 03:13, on his phone's Home: « je n'ai pas […]
-    // recommandation pour toi, tendance de la semaine ». The app has no PC.
-    it('in the phone app, matches the provider’s own lists: every part, under the box, new ones once kept', async () => {
-        app.AuroraPhone = { tell: jest.fn() };
-        const store = new IndexedDbPwaCatalogStore(fakeFactory);
-        const account = {
-            _id: 'pl-1',
-            title: 'Mon compte',
-            serverUrl: 'http://provider.test',
-            username: 'user',
-            password: 'synthetic-password',
-        };
-        const frenchOnly = signal(true);
-        TestBed.configureTestingModule({
-            providers: [
-                provideHttpClient(),
-                provideHttpClientTesting(),
-                { provide: XtreamApiService, useValue: {} },
-                {
-                    provide: PlaylistsService,
-                    useValue: {
-                        getPlaylistById: () => of(account),
-                        transformPlaylistMeta: () => of(null),
-                    },
-                },
-                { provide: PWA_CATALOG_STORE, useValue: store },
-                {
-                    provide: SettingsStore,
-                    useValue: { showFrenchContentOnly: frenchOnly },
-                },
-            ],
-        });
-        const source = TestBed.inject(PwaXtreamDataSource);
-        const category = (category_id: string, category_name: string) => ({
-            category_id,
-            category_name,
-            parent_id: 0,
-        });
-        for (const type of ['vod', 'live'])
-            source.categoryCache.set(`pl-1-${type}-categories`, [
-                category('201', 'FR - Films'),
-                category('202', '|AS| ENGLISH'),
-            ]);
-        const film = (id: number, name: string, category_id = '201') => ({
-            stream_id: id,
-            name,
-            category_id,
-        });
-        const come = (type: 'movie' | 'live', rows: object[]) =>
-            keepProviderLists(source, store, 'pl-1', account, type, rows);
-        const match = (titles: string[]) =>
-            source.matchKeptTitles(titles, [accounts[0]]);
-
-        await expect(match(['Dune'])).resolves.toEqual([]);
-        await come('movie', [
-            film(1, 'FR - Arrival (2016)'),
-            ...Array.from({ length: 1_200 }, (_, index) =>
-                film(index + 10, `FR - Film ${index}`)
-            ),
-            film(5_001, 'FR - Dune (2021)'),
-            film(5_002, 'Polder', '202'),
-        ]);
-        await expect(match(['Arrival', 'Dune', 'Polder'])).resolves.toEqual([
-            expect.objectContaining({ queryTitle: 'Arrival', xtreamId: 1 }),
-            expect.objectContaining({
-                queryTitle: 'Dune',
-                playlistName: 'Mon compte',
-                type: 'movie',
-                xtreamId: 5_001,
-                categoryId: 201,
-            }),
-        ]);
-        frenchOnly.set(false);
-        await expect(match(['Polder'])).resolves.toEqual([
-            expect.objectContaining({ xtreamId: 5_002, categoryId: 202 }),
-        ]);
-
-        const read = pwaCatalogGeneration();
-        await come('live', [film(1, 'FR - Une chaîne')]);
-        expect(pwaCatalogGeneration()).toBe(read);
-        await come('movie', [film(5_003, 'FR - Tenet (2020)')]);
-        // A page that is not the app never meets these lists.
-        delete app.AuroraPhone;
-        await expect(match(['Tenet'])).resolves.toEqual([]);
-        app.AuroraPhone = { tell: jest.fn() };
-        await expect(match(['Dune', 'Tenet'])).resolves.toEqual([
-            expect.objectContaining({ xtreamId: 5_003 }),
-        ]);
-        await forgetProviderLists(source, store, 'pl-1');
-        await expect(match(['Tenet'])).resolves.toEqual([]);
     });
 });

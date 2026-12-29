@@ -8,7 +8,7 @@ import { contentLanguageRevision } from '@iptvnator/services';
  * here rather than imported: that service stays off the dashboard's chunk
  * (R-octets-initiaux).
  */
-export const XTREAM_CATALOG_CHANGED_EVENT = 'aurora-xtream-catalog-changed';
+const XTREAM_CATALOG_CHANGED_EVENT = 'aurora-xtream-catalog-changed';
 
 /** What the newest-titles reload reads from the dashboard. */
 export interface DashboardRecentlyAddedHost {

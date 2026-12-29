@@ -60,8 +60,6 @@
         <button
             type="button"
             class="source-row__action source-row__action--play"
-            appSheetPrefetch
-            (sheetPrefetch)="ahead?.askAhead(source().id)"
             (click)="onPlay($event)"
         >
             {{ 'PORTALS.MULTI_SOURCE.PLAY_HERE' | translate }}

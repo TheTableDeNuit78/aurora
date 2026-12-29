@@ -12,7 +12,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { channelInitials } from '@iptvnator/shared/m3u-utils';
-import { LogoLoadedDirective } from '@iptvnator/pipes';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
@@ -22,10 +21,9 @@ import {
     EpgGuideDayAxis,
     EpgGuideDensity,
     guideBlocksCutRight,
-    guideBlocksNear,
     guideTrackWidthPx,
 } from './epg-guide-layout.util';
-import type { EpgGuideRowStatus } from './epg-guide-rows';
+import { EpgGuideRowStatus } from './epg-guide-programs.service';
 import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
 
 /**
@@ -35,13 +33,7 @@ import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
  */
 @Component({
     selector: 'app-epg-guide-row',
-    imports: [
-        DatePipe,
-        LogoLoadedDirective,
-        MatIconModule,
-        MatTooltipModule,
-        TranslatePipe,
-    ],
+    imports: [DatePipe, MatIconModule, MatTooltipModule, TranslatePipe],
     templateUrl: './epg-guide-row.component.html',
     styleUrl: './epg-guide-row.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,8 +64,6 @@ export class EpgGuideRowComponent {
      * programmes crosses the edge (`rightCut`).
      */
     readonly visibleEnd = input<Signal<number>>();
-    /** Where it starts, the signal too: the row draws what is near (`drawn`). */
-    readonly visibleStart = input<Signal<number>>();
     /**
      * True when this row owns the grid's single `tabindex="0"` — the shell
      * hands it to the focused row, else the playing one, else the first, so
@@ -100,10 +90,10 @@ export class EpgGuideRowComponent {
      * to reset.
      */
     private readonly failedLogo = signal<string | null>(null);
-    /** The channel's logo; none if it failed to load: then its letters. */
-    readonly logoAddresses = computed(() => {
+    /** The channel's logo, unless it failed to load: then its letters. */
+    readonly logoUrl = computed(() => {
         const url = this.channel().logoUrl;
-        return url && url !== this.failedLogo() ? [url] : [];
+        return url && url !== this.failedLogo() ? url : null;
     });
     /** « TF1 », « DA1 », « EU » — the Direct list's rule (`channelInitials`). */
     readonly initials = computed(() => channelInitials(this.channel().name));
@@ -120,21 +110,6 @@ export class EpgGuideRowComponent {
                 ((program) => catchUp.canWatch(this.channel(), program)),
         });
     });
-    /** The programmes near the visible lane: a scroll draws the next ones. */
-    readonly drawn = computed(
-        () =>
-            guideBlocksNear(
-                this.blocks(),
-                this.visibleStart()?.() ?? 0,
-                this.visibleEnd()?.() ?? 0,
-                this.focusedBlock()
-            ),
-        {
-            equal: (a, b) =>
-                a.length === b.length &&
-                a.every(({ item }, i) => item === b[i].item),
-        }
-    );
     readonly trackWidthPx = computed(() =>
         guideTrackWidthPx(this.axis(), this.hourWidthPx())
     );

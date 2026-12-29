@@ -158,37 +158,6 @@ const WRITE_BODY = `
     out.writeOnDeletedRows = count(db, 'p2');
 `;
 
-const READS_BODY = `
-    const db = open();
-    store.ensureHeardFrenchTable(db);
-    let reads = 0;
-    const prepare = db.prepare.bind(db);
-    db.prepare = (sql) => {
-        if (/FROM heard_french WHERE playlist_id = \\? AND v <> 'other'/.test(sql)) reads += 1;
-        return prepare(sql);
-    };
-    const other = (id, t) => ['movie:' + id, { f: false, v: 'other', n: 'EN - Synthetic ' + id, t }];
-    const french = (id, t) => ['movie:' + id, { f: true, v: 'french', n: 'EN - Synthetic ' + id, t }];
-    const write = (id, ...batch) => {
-        const at = reads;
-        const value = store.writeHeardFrench(db, id, batch);
-        return [reads - at, value === null ? null : Object.keys(JSON.parse(value))];
-    };
-    // A row an older rule made: the first batch puts it right, whatever it holds.
-    db.exec("INSERT INTO app_state (key, value) VALUES ('aurora:heard-french:p1', '{\\"movie:9\\":{}}')");
-    out.first = write('p1', other(1, 1));
-    out.none = write('p1', other(1, 2), other(2, 2));
-    out.shown = write('p1', other(3, 3), french(4, 3));
-    out.renamed = write('p1', ['movie:4', { ...french(4, 4)[1], n: 'EN - Synthetic Four' }]);
-    out.noMore = write('p1', other(4, 5));
-    out.after = write('p1', other(4, 6));
-    out.otherAccount = write('p2', other(1, 1));
-    out.gone = write('p3', other(1, 1));
-    db.exec("INSERT INTO playlists (id, name, type) VALUES ('p3', 'Compte 3', 'xtream')");
-    out.back = write('p3', other(1, 1));
-    out.row = row(db, 'p1').value === store.shownHeardFrenchValue(db, 'p1');
-`;
-
 const COPIES_BODY = `
     const db = open();
     const copies = { 'movie:1': { n: 'NL - Heat (1995)', c: [[9, 'FR - Heat (1995)']] } };
@@ -254,23 +223,6 @@ describe('heard-french store (3R-ECOUTE-TOUT)', () => {
         expect(out['secondStartMoved']).toBe(0);
         expect(out['secondStartChanges']).toBe(0);
         expect(out['secondStartRowSame']).toBe(true);
-    });
-
-    // 5-ECOUTE-LOT-RELIT-TOUT-F3: in the worker the clicks wait for, every
-    // 14 s of a pass; most batches hold no French title.
-    it('reads the whole account again only when a title shown is in the batch, or was', () => {
-        expect(runOnSqlite<Out>(READS_BODY)).toEqual({
-            first: [1, []],
-            none: [0, null],
-            shown: [1, ['movie:4']],
-            renamed: [1, ['movie:4']],
-            noMore: [1, []],
-            after: [0, null],
-            otherAccount: [1, []],
-            gone: [0, null],
-            back: [1, []],
-            row: true,
-        });
     });
 
     // Hugo, 20 Dec 2026 at 01:25: which French copies a title heard has.

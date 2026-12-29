@@ -204,7 +204,7 @@
             [playback]="playback"
             [overview]="meta.description ?? null"
             [year]="meta.year ?? null"
-            [hearTime]="hearInlineTime()"
+            (timeUpdate)="onInlineTimeUpdate($event)"
             (closed)="closeInlinePlayback()"
             (streamUrlCopied)="onStreamUrlCopied()"
         />

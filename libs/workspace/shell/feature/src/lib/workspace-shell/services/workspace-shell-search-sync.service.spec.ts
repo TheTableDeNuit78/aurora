@@ -1,12 +1,6 @@
-import { BrowserPlatformLocation, PlatformLocation } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    NavigationEnd,
-    NavigationExtras,
-    NavigationStart,
-    Router,
-} from '@angular/router';
+import { NavigationEnd, NavigationExtras, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, NEVER, Subject } from 'rxjs';
@@ -27,7 +21,7 @@ const DOWNLOADS_URL = '/workspace/downloads';
 describe('WorkspaceShellSearchSyncService', () => {
     let service: WorkspaceShellSearchSyncService;
     let routeState: WorkspaceShellRouteStateService;
-    let events: Subject<NavigationStart | NavigationEnd>;
+    let events: Subject<NavigationEnd>;
     let searchService: WorkspaceShellSearchService;
     const xtreamCategoryId = signal<number | null>(null);
     const stalkerCategoryId = signal<string | null>(null);
@@ -42,7 +36,7 @@ describe('WorkspaceShellSearchSyncService', () => {
     const currentNavigation = signal<{ extras: NavigationExtras } | null>(null);
     let router: {
         url: string;
-        events: Subject<NavigationStart | NavigationEnd>;
+        events: Subject<NavigationEnd>;
         navigate: jest.Mock;
         navigateByUrl: jest.Mock;
         parseUrl: jest.Mock;
@@ -87,7 +81,7 @@ describe('WorkspaceShellSearchSyncService', () => {
         runtime.supportsXtreamSqliteDataSource = true;
         xtreamCategoryId.set(null);
         stalkerCategoryId.set(null);
-        events = new Subject<NavigationStart | NavigationEnd>();
+        events = new Subject<NavigationEnd>();
         trigger = 'imperative';
         navigationInfo = undefined;
         currentNavigation.set(null);
@@ -117,11 +111,6 @@ describe('WorkspaceShellSearchSyncService', () => {
                 WorkspaceShellSearchSyncService,
                 WorkspaceShellSearchService,
                 { provide: Router, useValue: router },
-                // The window's own address and history, not the test bed's.
-                {
-                    provide: PlatformLocation,
-                    useClass: BrowserPlatformLocation,
-                },
                 {
                     provide: Store,
                     useValue: {
@@ -395,84 +384,6 @@ describe('WorkspaceShellSearchSyncService', () => {
         jest.advanceTimersByTime(1);
         TestBed.flushEffects();
         expect(setTerm.mock.calls).toEqual([['amel']]);
-    });
-
-    // 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6: a list follows each letter, its
-    // address the pause after the last one only. A title opened in between
-    // left the list's entry without the term: Back gave it unfiltered.
-    describe('a title opened before the typing pauses', () => {
-        const LIST = '/workspace/xtreams/pl-1/vod';
-        const HISTORY = '/workspace/global-recent';
-        const VIEW = { collectionViewState: { scope: 'all' } };
-        const address = () => window.location.pathname + window.location.search;
-
-        function show(url: string): void {
-            window.history.replaceState(VIEW, document.title, url);
-            navigateTo(url);
-        }
-
-        /** The router starts on its way to `url`. */
-        function leaveFor(
-            url: string,
-            extras: NavigationExtras = {},
-            origin: 'imperative' | 'popstate' = 'imperative'
-        ): void {
-            currentNavigation.set({ extras });
-            events.next(new NavigationStart(2, url, origin));
-            currentNavigation.set(null);
-        }
-
-        afterEach(() => window.history.replaceState({}, document.title, '/'));
-
-        it.each([
-            [LIST, 'dune 2 ', `${LIST}?q=dune+2`],
-            [`${LIST}?q=dun`, 'dune', `${LIST}?q=dune`],
-            [`${LIST}?q=dune`, '', LIST],
-        ])(
-            'leaves what was typed in the entry of %s, for Back',
-            (url, typed, kept) => {
-                show(url);
-                service.onSearchInput(typed);
-                expect(address()).toBe(url);
-
-                leaveFor(`${LIST}/7/12`);
-
-                expect(address()).toBe(kept);
-                expect(window.history.state).toEqual(VIEW);
-            }
-        );
-
-        it('writes nothing for a way back, a page that takes this one’s place, the same page, or Settings', () => {
-            show(LIST);
-            service.onSearchInput('dune');
-            leaveFor('/workspace/dashboard', {}, 'popstate');
-            leaveFor('/workspace/dashboard', { replaceUrl: true });
-            leaveFor(`${LIST}?sort=name`);
-            expect(address()).toBe(LIST);
-
-            show('/workspace/settings');
-            service.onSearchInput('them');
-            leaveFor('/workspace/dashboard');
-            expect(address()).toBe('/workspace/settings');
-        });
-
-        it('keeps a title open over the list when the pause comes', () => {
-            show(HISTORY);
-            TestBed.flushEffects();
-            router.navigateByUrl.mockClear();
-            service.onSearchInput('dune');
-
-            searchService.listSearch.keep?.();
-            expect(address()).toBe(`${HISTORY}?q=dune`);
-            const open = { ...VIEW, openCollectionDetailItem: { item: {} } };
-            window.history.pushState(open, document.title);
-            jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS);
-            TestBed.flushEffects();
-
-            expect(router.navigateByUrl.mock.calls).toEqual([
-                [`${HISTORY}?q=dune`, { replaceUrl: true, state: open }],
-            ]);
-        });
     });
 
     it('keeps the letters typed while the URL was being given the term before them', () => {

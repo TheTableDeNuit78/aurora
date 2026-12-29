@@ -42,14 +42,6 @@ import {
 import { createHostedPcStops } from './hosted-pc-stops';
 import { getHostedServerAccessCode } from './hosted-server-session';
 import {
-    noteDownloadCut,
-    noteDownloadStop,
-    noteStops,
-    placeLostLately,
-    streamsLetGo,
-    streamsReading,
-} from './streams-let-go';
-import {
     HOSTED_MIRROR_LINKS,
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_LAN_ADDRESS,
@@ -71,9 +63,6 @@ jest.mock('@iptvnator/shared/database/path-utils', () => ({
 }));
 jest.mock('./database-worker-client', () => ({
     databaseWorkerClient: { request: jest.fn() },
-}));
-jest.mock('./local-film/hosted-pc-films', () => ({
-    hostedPcFilms: { list: async () => [17] },
 }));
 jest.mock('./store.service', () => ({
     HOSTED_MIRROR_ACTIVITY: 'HOSTED_MIRROR_ACTIVITY',
@@ -115,7 +104,6 @@ describe('desktop hosted server lifecycle', () => {
             ...more
         );
     };
-    const previousKept = () => settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS);
     const control = (command: unknown) =>
         invoke(HOSTED_SERVER_CONTROL, command);
 
@@ -127,32 +115,6 @@ describe('desktop hosted server lifecycle', () => {
             join(assets, 'index.html'),
             '<title>Synthetic PWA</title>'
         );
-    }
-
-    function addPackagedAssets() {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
-    }
-
-    /** The next server, ready: every message it gets. */
-    function listeningServer(): unknown[] {
-        addPackagedAssets();
-        const posted: unknown[] = [];
-        const worker = Object.assign(new EventEmitter(), {
-            postMessage: jest.fn((message: unknown) => {
-                posted.push(message);
-                if (message === 'stop')
-                    queueMicrotask(() => worker.emit('exit', 0));
-            }),
-            kill: jest.fn(),
-        });
-        jest.mocked(utilityProcess.fork).mockImplementationOnce(() => {
-            queueMicrotask(() => worker.emit('message', ready));
-            return worker as unknown as ReturnType<typeof utilityProcess.fork>;
-        });
-        return posted;
     }
 
     function nextWorker(message?: HostedServerWorkerMessage) {
@@ -180,7 +142,10 @@ describe('desktop hosted server lifecycle', () => {
         saved: string,
         message: HostedServerWorkerMessage = ready
     ) {
-        addPackagedAssets();
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
         settings.set(HOSTED_SERVER_ENABLED, true);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, saved);
         nextWorker(message);
@@ -376,31 +341,29 @@ describe('desktop hosted server lifecycle', () => {
         expect(getHostedServerAccessCode()).toBe('');
     });
 
-    // Idea 137: what is downloaded on the PC is asked for the same way.
     it("C329 a: answers the server's sound relay requests, and closes the phone's relays when it exits", async () => {
         const closeOwner = jest
             .spyOn(audioRelay, 'closeOwner')
             .mockImplementation(() => undefined);
         try {
-            addPackagedAssets();
+            addAssets(
+                join(directory, 'hosted-backend/main.cjs'),
+                join(directory, 'hosted-pwa')
+            );
             const worker = nextWorker(ready);
             await control({ start: true, lanAddress });
             const exited = new Promise<void>((resolve) =>
                 worker.once('exit', resolve)
             );
 
-            worker.postMessage.mockImplementationOnce(() => undefined);
-            for (const audioRelayRequest of [
-                { id: 9, kind: 'close', token: 'gone' },
-                { id: 10, kind: 'films' },
-            ])
-                worker.emit('message', { audioRelayRequest });
+            worker.emit('message', {
+                audioRelayRequest: { id: 9, kind: 'close', token: 'gone' },
+            });
             await exited;
 
-            expect(worker.postMessage.mock.calls).toEqual([
-                [{ audioRelayAnswer: { id: 9, kind: 'close' } }],
-                [{ audioRelayAnswer: { id: 10, kind: 'films', films: [17] } }],
-            ]);
+            expect(worker.postMessage).toHaveBeenCalledWith({
+                audioRelayAnswer: { id: 9, kind: 'close' },
+            });
             expect(closeOwner).toHaveBeenCalledWith(-1);
         } finally {
             closeOwner.mockRestore();
@@ -410,7 +373,10 @@ describe('desktop hosted server lifecycle', () => {
     // C233 a: the box gave the PC another address — the phone's QR keeps
     // working once rescanned, without choosing the address again.
     it('takes the closest private address in place of a gone one, and keeps it', async () => {
-        addPackagedAssets();
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
         settings.set(HOSTED_SERVER_ENABLED, true);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, '192.168.40.17');
         nextWorker(ready);
@@ -444,7 +410,9 @@ describe('desktop hosted server lifecycle', () => {
             lanUrl,
             previousLanAddress: '192.168.40.17',
         });
-        expect(previousKept()).toBe('192.168.40.17');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
         expect(control('status')).toMatchObject({
             previousLanAddress: '192.168.40.17',
         });
@@ -456,7 +424,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(
             (await restoreHostedServer()).previousLanAddress
         ).toBeUndefined();
-        expect(previousKept() ?? '').toBe('');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS) ?? '').toBe('');
     });
 
     it('keeps the oldest address across restarts until « C’est fait »', async () => {
@@ -467,7 +435,9 @@ describe('desktop hosted server lifecycle', () => {
             state: 'running',
             previousLanAddress: '192.168.40.17',
         });
-        expect(previousKept()).toBe('192.168.40.17');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
     });
 
     it('keeps the phone’s address when the box changes it twice', async () => {
@@ -487,7 +457,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(
             (await restoreHostedServer()).previousLanAddress
         ).toBeUndefined();
-        expect(previousKept()).toBe('');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
     });
 
     it('tells the phone’s address when the card starts the server on another one', async () => {
@@ -498,7 +468,9 @@ describe('desktop hosted server lifecycle', () => {
             lanUrl,
             previousLanAddress: '192.168.40.17',
         });
-        expect(previousKept()).toBe('192.168.40.17');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
     });
 
     it('tells nothing when the card starts the server on the saved address', async () => {
@@ -507,7 +479,7 @@ describe('desktop hosted server lifecycle', () => {
         const started = await control({ start: true, lanAddress });
         expect(started).toMatchObject({ state: 'running', lanUrl });
         expect(started.previousLanAddress).toBeUndefined();
-        expect(previousKept()).toBe('');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
     });
 
     it('tells the phone’s address when sharing comes back after being cut', async () => {
@@ -516,7 +488,9 @@ describe('desktop hosted server lifecycle', () => {
         expect(cut).toMatchObject({ state: 'running' });
         expect(cut.lanUrl).toBeUndefined();
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
-        expect(previousKept()).toBe('192.168.40.17');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
         expect(await control('stop')).toMatchObject({ state: 'stopped' });
         nextWorker(ready);
 
@@ -531,7 +505,9 @@ describe('desktop hosted server lifecycle', () => {
         expect(await control({ start: true })).toMatchObject({
             state: 'running',
         });
-        expect(previousKept()).toBe(lanAddress);
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            lanAddress
+        );
         expect(await control('stop')).toMatchObject({ state: 'stopped' });
         nextWorker(ready);
 
@@ -539,7 +515,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(utilityProcess.fork).toHaveBeenCalledTimes(2);
         expect(back).toMatchObject({ state: 'running', lanUrl });
         expect(back.previousLanAddress).toBeUndefined();
-        expect(previousKept()).toBe('');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
     });
 
     it('keeps the phone’s address when Aurora restarts with sharing cut', async () => {
@@ -550,7 +526,9 @@ describe('desktop hosted server lifecycle', () => {
         expect(restarted).toMatchObject({ state: 'running' });
         expect(restarted.lanUrl).toBeUndefined();
         expect(restarted.previousLanAddress).toBe('192.168.40.17');
-        expect(previousKept()).toBe('192.168.40.17');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
     });
 
@@ -561,7 +539,9 @@ describe('desktop hosted server lifecycle', () => {
             state: 'running',
         });
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
-        expect(previousKept()).toBe('192.168.40.9');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.9'
+        );
         expect(await control('stop')).toMatchObject({ state: 'stopped' });
         nextWorker(ready);
 
@@ -579,25 +559,27 @@ describe('desktop hosted server lifecycle', () => {
                 senderFrame: {},
             })
         ).toThrow('Invalid hosted server request');
-        expect(previousKept()).toBe('192.168.40.17');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
 
         const after = await control('forget-previous-address');
         expect(after).toMatchObject({ state: 'running', lanUrl });
         expect(after.previousLanAddress).toBeUndefined();
-        expect(previousKept()).toBe('');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
         expect(control('status')).toMatchObject({ state: 'running', lanUrl });
         expect(control('status').previousLanAddress).toBeUndefined();
         // Twice: still nothing, still running; and none after a restart.
         const twice = await control('forget-previous-address');
         expect(twice).toMatchObject({ state: 'running', lanUrl });
         expect(twice.previousLanAddress).toBeUndefined();
-        expect(previousKept()).toBe('');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
         await control('stop');
         nextWorker(ready);
         const again = await restoreHostedServer();
         expect(again).toMatchObject({ state: 'running', lanUrl });
         expect(again.previousLanAddress).toBeUndefined();
-        expect(previousKept()).toBe('');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
     });
 
     it('writes nothing of the phone’s address when the server fails to start', async () => {
@@ -612,7 +594,10 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('writes nothing of the phone’s address when the app quits during the start', async () => {
-        addPackagedAssets();
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
         settings.set(HOSTED_SERVER_ENABLED, true);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, '192.168.40.17');
         const worker = Object.assign(new EventEmitter(), {
@@ -702,7 +687,10 @@ describe('desktop hosted server lifecycle', () => {
     ] as const)(
         'reports a %s and lets the user disable automatic hosting',
         async (_label, message, error) => {
-            addPackagedAssets();
+            addAssets(
+                join(directory, 'hosted-backend/main.cjs'),
+                join(directory, 'hosted-pwa')
+            );
             settings.set(HOSTED_SERVER_ENABLED, true);
             nextWorker(message);
             expect(await restoreHostedServer()).toMatchObject({
@@ -722,7 +710,10 @@ describe('desktop hosted server lifecycle', () => {
         expect(await control({ start: true })).toEqual({
             state: 'unavailable',
         });
-        addPackagedAssets();
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
         const hostedDir = join(directory, 'hosted-server');
         mkdirSync(hostedDir);
         writeFileSync(join(hostedDir, 'access-code'), 'invalid');
@@ -748,7 +739,10 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('tells no address, shared or previous, before any is saved', () => {
-        addPackagedAssets();
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
         expect(control('status')).toEqual({
             state: 'stopped',
             autoStart: false,
@@ -763,7 +757,10 @@ describe('desktop hosted server lifecycle', () => {
     // 3R-TEL-CODE6 (Hugo, 1 Dec 2026 at 14:58-15:00): the 20-sign code of
     // before gives way to 6 fixed digits, and the server starts with them.
     it('replaces an access code of before by 6 digits and keeps them across restarts', async () => {
-        addPackagedAssets();
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
         const hostedDir = join(directory, 'hosted-server');
         mkdirSync(hostedDir);
         const oldCode = 'a1b2c3d4e5f6a7b8c9d0';
@@ -799,7 +796,23 @@ describe('desktop hosted server lifecycle', () => {
                 throw new Error(`The TMDB key reached store (${name})`);
             settings.set(name, value);
         });
-        const posted = listeningServer();
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+        const posted: unknown[] = [];
+        const worker = Object.assign(new EventEmitter(), {
+            postMessage: jest.fn((message: unknown) => {
+                posted.push(message);
+                if (message === 'stop')
+                    queueMicrotask(() => worker.emit('exit', 0));
+            }),
+            kill: jest.fn(),
+        });
+        jest.mocked(utilityProcess.fork).mockImplementationOnce(() => {
+            queueMicrotask(() => worker.emit('message', ready));
+            return worker as unknown as ReturnType<typeof utilityProcess.fork>;
+        });
         try {
             // Another window or a child frame: refused, nothing kept.
             for (const sender of [
@@ -840,7 +853,23 @@ describe('desktop hosted server lifecycle', () => {
 
     it('keeps the PC page’s stops in memory, for its server once ready, then at each change (C407 D)', async () => {
         const FILM = 'http://provider.test/movie/u/p/2.mp4';
-        const posted = listeningServer();
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+        const posted: unknown[] = [];
+        const worker = Object.assign(new EventEmitter(), {
+            postMessage: jest.fn((message: unknown) => {
+                posted.push(message);
+                if (message === 'stop')
+                    queueMicrotask(() => worker.emit('exit', 0));
+            }),
+            kill: jest.fn(),
+        });
+        jest.mocked(utilityProcess.fork).mockImplementationOnce(() => {
+            queueMicrotask(() => worker.emit('message', ready));
+            return worker as unknown as ReturnType<typeof utilityProcess.fork>;
+        });
         try {
             // Another window or a child frame: refused, nothing kept.
             for (const sender of [
@@ -866,14 +895,7 @@ describe('desktop hosted server lifecycle', () => {
                 { url: 'file:///C:/secret.txt', at: 2 },
                 { url: FILM, at: 3 },
             ]);
-            // What a download that starts must not take for somebody else's,
-            // the time the provider counts them.
-            const account = { username: 'u', password: 'p' };
-            expect(streamsLetGo(account, 4)).toBe(2);
-            expect(streamsLetGo({ ...account, password: 'x' }, 4)).toBe(0);
-            expect(streamsLetGo(account, 2 + 6 * 60_000)).toBe(1);
             invoke(HOSTED_SERVER_PC_STOPS, []);
-            expect(streamsLetGo(account, 4)).toBe(0);
             expect(posted).toEqual([
                 { pcStops: [{ url: FILM, at: 1 }] },
                 {
@@ -892,48 +914,10 @@ describe('desktop hosted server lifecycle', () => {
                 FILM,
                 'file:///C:/x',
             ]);
-            expect(streamsReading(account)).toBe(1);
-            // A download runs too: its players, apart (idea 146).
-            const pulled = FILM.replace('2.', '3.');
-            const both = [FILM, pulled];
-            invoke(HOSTED_SERVER_PC_STOPS, [], event, both, [], [FILM]);
-            expect(streamsReading(account)).toBe(1);
-            expect(streamsReading({ ...account, password: 'x' })).toBe(0);
             invoke(HOSTED_SERVER_PC_STOPS, []);
-            expect(streamsReading(account)).toBe(0);
-            expect(posted.slice(-3)).toEqual([
+            expect(posted.slice(-2)).toEqual([
                 { pcStops: [], pcPlaying: [FILM] },
-                { pcStops: [], pcPlaying: both },
                 { pcStops: [] },
-            ]);
-            // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, its third
-            // argument, for the phone; and a download that starts takes no
-            // stop from before for its own, the phone's included.
-            const stops = [1, 3].map((at) => ({ url: FILM, at }));
-            const lost = { url: FILM, at: 2 };
-            invoke(HOSTED_SERVER_PC_STOPS, stops, event, undefined, [lost, 42]);
-            expect(posted.pop()).toEqual({ pcStops: stops, pcLost: [lost] });
-            noteStops('phone', stops);
-            expect(streamsLetGo(account, 4)).toBe(2);
-            expect(placeLostLately(account, 4)).toBe(true);
-            const other = { ...account, password: 'x' };
-            expect(placeLostLately(other, 4)).toBe(false);
-            noteStops('phone', []);
-            invoke(HOSTED_SERVER_PC_STOPS, stops);
-            expect(streamsLetGo(account, 4)).toBe(2);
-            invoke(HOSTED_SERVER_PC_STOPS, []);
-            // Its answer: the downloads the provider cut, waiting or ended, for
-            // the page's own starts; not one that stopped by itself.
-            const now = Date.now();
-            const cut = 'http://provider.test/movie/cut/p/3.mp4';
-            const ended = 'http://provider.test/movie/cut/p/4.mp4';
-            noteDownloadCut(cut, now - 7 * 60_000);
-            noteDownloadCut(cut, now);
-            noteDownloadStop(ended, true, now);
-            noteDownloadStop('http://provider.test/movie/cut/p/5.mp4');
-            expect(invoke(HOSTED_SERVER_PC_STOPS, [])).toEqual([
-                { url: cut, at: now },
-                { url: ended, at: now },
             ]);
             // Never in the store, never in the server's environment.
             expect(JSON.stringify([...settings.values()])).not.toContain(FILM);
@@ -981,7 +965,10 @@ describe('desktop hosted server lifecycle', () => {
         };
 
         async function startServer() {
-            addPackagedAssets();
+            addAssets(
+                join(directory, 'hosted-backend/main.cjs'),
+                join(directory, 'hosted-pwa')
+            );
             const worker = nextWorker(ready);
             expect(await control({ start: true })).toMatchObject({
                 state: 'running',

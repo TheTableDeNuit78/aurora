@@ -30,7 +30,7 @@ import {
 // (here, 27 Nov 2026 at 07:01: 103-118 ms, 2 to 5 frames, on the fake server;
 // the debounce starts before the rows show). Now it shows what the cache
 // holds in its first render: 0 ms, the same frame
-// (`portal-channels-list.component.ts`, `showProgramsOnThisPc`;
+// (`portal-channels-list.component.ts`, `showCachedProgramsBeforeFirstRender`;
 // its jest lock: « a list born while a channel plays shows the programmes
 // already cached in its first render »).
 //

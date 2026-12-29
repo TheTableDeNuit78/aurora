@@ -9,8 +9,10 @@ import type { EpgItem } from '@iptvnator/shared/interfaces';
 import type { EpgGuideWindow } from '@iptvnator/ui/epg';
 import { sameXtreamLiveOwner, type XtreamLiveOwner } from './xtream-live-owner';
 import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
-import type { XtreamGuideSchedule } from './xtream-guide-schedule-memory';
-import { programmeOverlapsGuideWindow } from './xtream-guide-schedules';
+import {
+    programmeOverlapsGuideWindow,
+    type XtreamGuideSchedule,
+} from './xtream-guide-schedules';
 
 const DOCK_RETRY_MS = 30_000;
 

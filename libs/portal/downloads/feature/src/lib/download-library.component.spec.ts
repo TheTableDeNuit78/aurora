@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatIconRegistry } from '@angular/material/icon';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { DownloadItem } from '@iptvnator/services';
@@ -319,23 +318,9 @@ describe('DownloadLibraryComponent', () => {
     });
 
     it('puts the movie source ahead of its ordered overflow commands', async () => {
-        // Built at the click, a film's menu and a series' one: the library
-        // built one per card.
-        const icons = jest.spyOn(
-            TestBed.inject(MatIconRegistry),
-            'getNamedSvgIcon'
-        );
-        fixture.componentRef.setInput('entities', []);
-        await fixture.whenStable();
-        fixture.componentRef.setInput('entities', ENTITIES);
-        await fixture.whenStable();
-        expect(icons).toHaveBeenCalledWith('more_vert', '');
-        expect(icons).not.toHaveBeenCalledWith('content_copy', '');
-        expect(icons).not.toHaveBeenCalledWith('video_library', '');
         const card = byTestId('download-library-movie-9');
 
         await click(button(card, 'More actions: Moonrise'));
-        expect(icons).toHaveBeenCalledWith('content_copy', '');
 
         const header = document.querySelector<HTMLElement>(
             '.download-source-menu-header'
@@ -607,30 +592,14 @@ describe('DownloadLibraryComponent', () => {
         }
     });
 
-    it('replaces broken artwork with the next picture, then one semantic placeholder', async () => {
-        const poster = 'https://media.example.test/broken.jpg';
-        fixture.componentRef.setInput('entities', [
-            {
-                ...ENTITIES[2],
-                item: {
-                    ...FALLBACK_EPISODE,
-                    keptImages: { [poster]: 'file:///kept/broken' },
-                },
-            },
-        ]);
-        await fixture.whenStable();
+    it('replaces broken artwork with one semantic placeholder', async () => {
         const card = byTestId('download-library-episode-21');
-        const image = () => card.querySelector('img');
+        const image = card.querySelector('img') as HTMLImageElement;
 
-        // Kept on this PC (idea 138), then the one on the Internet.
-        expect(image()?.getAttribute('src')).toBe('file:///kept/broken');
-        image()?.dispatchEvent(new Event('error'));
-        await fixture.whenStable();
-        expect(image()?.getAttribute('src')).toBe(poster);
-        image()?.dispatchEvent(new Event('error'));
+        image.dispatchEvent(new Event('error'));
         await fixture.whenStable();
 
-        expect(image()).toBeNull();
+        expect(card.querySelector('img')).toBeNull();
         const placeholders = card.querySelectorAll(
             '[role="img"][aria-label="Artwork unavailable: Legacy episode"]'
         );

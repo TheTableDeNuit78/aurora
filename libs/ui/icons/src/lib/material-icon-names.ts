@@ -63,7 +63,6 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     download_for_offline: 'circle-arrow-down',
     downloading: 'cloud-download', // no « in progress » open circle
     drag_indicator: 'grip-vertical',
-    drive_file_move: 'folder-input',
     edit: 'pencil',
     edit_note: 'notebook-pen',
     equalizer: 'audio-lines',

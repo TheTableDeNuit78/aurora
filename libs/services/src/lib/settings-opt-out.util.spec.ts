@@ -17,8 +17,6 @@ describe('default-on settings coercion', () => {
             seriesAutoplay: true,
             showCoverTitles: true,
             showFrenchContentOnly: true,
-            subtitlesWhenMuted: true,
-            subtitlesAfterBack: true,
         });
     });
 

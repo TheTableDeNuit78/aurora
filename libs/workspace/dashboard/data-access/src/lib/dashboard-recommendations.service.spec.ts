@@ -5,7 +5,6 @@ import {
     TmdbEnrichmentService,
     announceContentLanguageChange,
 } from '@iptvnator/services';
-import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
 import { hiddenTitleKeysOf } from '@iptvnator/portal/xtream/data-access';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
@@ -832,17 +831,6 @@ describe('DashboardRecommendationsService', () => {
             recTitles[0]
         );
         expect(service.items()).toHaveLength(recTitles.length - 1);
-
-        // 3.51: the same load, after the phone app kept new lists.
-        const app = globalThis as { AuroraPhone?: unknown };
-        const again = matchTitles.mock.calls.length;
-        await service.load();
-        expect(matchTitles).toHaveBeenCalledTimes(again);
-        app.AuroraPhone = { tell: jest.fn() };
-        window.dispatchEvent(new Event(XTREAM_CATALOG_CHANGED_EVENT));
-        delete app.AuroraPhone;
-        await service.load();
-        expect(matchTitles.mock.calls.length).toBeGreaterThan(again);
     });
 
     it('picks the year-compatible row when the catalog holds several', async () => {

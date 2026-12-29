@@ -17,7 +17,6 @@ const base: AuroraLoadingStepsInput = {
     preparing: false,
     hadPreparation: false,
     ready: false,
-    inOrder: true,
 };
 
 const states = (input: Partial<AuroraLoadingStepsInput>) =>
@@ -71,33 +70,6 @@ describe('Aurora loading screen steps', () => {
                 activeType: 'live',
             })
         ).toEqual(['live:current', 'vod:done', 'series:waiting']);
-    });
-
-    // Idea 111: an account imported again starts with the open page, and
-    // what it still holds is about to be replaced.
-    it('takes only what is ready as done when the import starts with the open page', () => {
-        expect(states({ inOrder: false, activeType: 'series' })).toEqual([
-            'live:waiting',
-            'vod:waiting',
-            'series:current',
-        ]);
-        const preparing = buildAuroraLoadingSteps({
-            ...base,
-            inOrder: false,
-            loadStates: { live: 'ready', vod: 'ready', series: 'ready' },
-            received: { live: 64, vod: 250, series: 12 },
-            preparing: true,
-            current: 3,
-            total: 4,
-        });
-        expect(preparing.map((s) => `${s.key}:${s.state}`)).toEqual([
-            'prepare:current',
-            'live:waiting',
-            'vod:waiting',
-            'series:waiting',
-        ]);
-        // Three quarters of the first of four steps.
-        expect(auroraLoadingPercent(preparing, false)).toBe(18);
     });
 
     it('never shows a count it does not have', () => {

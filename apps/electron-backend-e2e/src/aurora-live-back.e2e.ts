@@ -123,34 +123,12 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
 
             // The mouse's Back button.
             await playFirstChannel(page);
-            // Idea 50: what it really sends, read on its picture, whatever
-            // its name says; the channels never watched say nothing.
-            const seen = /^\s*90p · 25 fps\s*$/;
-            await expect(page.getByTestId('channel-seen-quality')).toHaveText(
-                [seen],
-                { timeout: 30_000 }
-            );
-            await page.screenshot({
-                path: test.info().outputPath('direct-qualite-vue-liste.png'),
-            });
             await pressMouseBack(cdp, await backPoint(page));
             await expectDirectGrid(page);
-            await expect(page.getByTestId('channel-tile-seen')).toHaveText([
-                seen,
-            ]);
             await page.mouse.move(0, 0);
             await page.screenshot({
                 path: test.info().outputPath('direct-precedent-grille.png'),
             });
-            await page.getByTestId('live-view-list').click();
-            await expect(page.getByTestId('channel-row-seen')).toHaveText([
-                seen,
-            ]);
-            await page.screenshot({
-                path: test.info().outputPath('direct-qualite-vue-lignes.png'),
-            });
-            await page.getByTestId('live-view-grid').click();
-            await expect(tiles(page).first()).toBeVisible();
             await pressMouseBack(cdp, await backPoint(page));
             await expect(page).toHaveURL(/\/series$/);
 

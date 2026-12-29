@@ -15,7 +15,6 @@ import {
     HostListener,
     inject,
     Injector,
-    input,
     OnDestroy,
     output,
     untracked,
@@ -41,8 +40,10 @@ import {
     EpgGuideDensity,
     EpgGuideSpan,
 } from './epg-guide-layout.util';
-import { EpgGuideProgramsService } from './epg-guide-programs.service';
-import type { EpgGuideRowStatus } from './epg-guide-rows';
+import {
+    EpgGuideProgramsService,
+    EpgGuideRowStatus,
+} from './epg-guide-programs.service';
 import { EpgGuideRowComponent } from './epg-guide-row.component';
 import { EpgGuideCountPipe } from './epg-guide-count.pipe';
 import { createEpgGuideRowActivation } from './epg-guide-row-activation';
@@ -91,8 +92,6 @@ export class EpgGuideComponent implements OnDestroy {
     private readonly changeDetector = inject(ChangeDetectorRef);
     private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
 
-    /** Idea 57: the programme it opens on, instead of now. */
-    readonly arrival = input<EpgGuideSearchHit | null>(null);
     readonly close = output<void>();
     /**
      * Fired after `source.activate()` for hosts that want to observe a
@@ -204,7 +203,6 @@ export class EpgGuideComponent implements OnDestroy {
         channelColumnPx: () => this.channelColumnPx,
         blocksFor: (row) => this.blocksFor(row),
         activeRow: () => this.activeRowIndex(),
-        nowLeftPx: () => this.view.nowLeftPx(),
         ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),
         setScrollLeft: (left) => this.view.scrollLeft.set(left),
         setLaneWidth: (px) =>
@@ -267,7 +265,20 @@ export class EpgGuideComponent implements OnDestroy {
                 });
             });
         }
-        this.viewportController.follow(this.destroyRef, () => this.arrive());
+        effect(() => {
+            const viewport = this.viewport();
+            if (!viewport) {
+                return;
+            }
+            untracked(() => {
+                this.viewportController.watch(viewport, this.destroyRef);
+                this.viewportController.whenRowsRendered(
+                    viewport,
+                    this.destroyRef,
+                    () => this.afterNextGuideRender(() => this.jumpNow(false))
+                );
+            });
+        });
     }
 
     /**
@@ -333,17 +344,6 @@ export class EpgGuideComponent implements OnDestroy {
     jumpNow(animate = true): void {
         this.view.goToToday();
         this.viewportController.scrollToNow(this.view.nowLeftPx(), animate);
-    }
-
-    /** The first view: now, or the programme asked for and its sheet. */
-    private arrive(): void {
-        const hit = this.arrival();
-        if (!hit) return this.jumpNow(false);
-        this.viewportController.scrollToNow(
-            this.view.goToProgramme(hit.program, this.offsetMinutes()),
-            false
-        );
-        this.dialogs.openSearchResult(hit);
     }
 
     setScope(scopeId: string): void {

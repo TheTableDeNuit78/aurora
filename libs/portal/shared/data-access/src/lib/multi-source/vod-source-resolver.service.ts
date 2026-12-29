@@ -9,7 +9,6 @@ import {
 import type {
     ResolvedPortalPlayback,
     VodSourceCandidate,
-    XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
@@ -36,35 +35,6 @@ export interface ResolvedVodSource {
     candidate: VodSourceCandidate;
 }
 
-/**
- * 5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4: how long one answer of an account
- * about one film serves — « check », then « Play here », ask it once.
- */
-export const VOD_SOURCE_ANSWER_FRESH_MS = 60_000;
-
-/**
- * How long a version asked ahead waits for its click. Past it, the account's
- * row is read again: he may have edited the account in between.
- */
-export const VOD_SOURCE_AHEAD_FRESH_MS = 10_000;
-
-type SourcePlaylist = NonNullable<
-    Awaited<ReturnType<IXtreamDataSource['getPlaylist']>>
->;
-
-/** What a version needs to play: its account, and what the account says. */
-interface PreparedSource {
-    playlist: SourcePlaylist;
-    credentials: XtreamCredentials;
-    urlService: XtreamUrlService;
-    vodDetails: XtreamVodDetails;
-    metadata: ProviderVodMetadata;
-}
-
-function sourceKey(candidate: VodSourceCandidate): string {
-    return `${candidate.playlistId}:${candidate.contentId}`;
-}
-
 @Injectable({ providedIn: 'root' })
 export class VodSourceResolverService {
     // Redacting: a failed `get_vod_info` carries the foreign playlist's
@@ -79,8 +49,7 @@ export class VodSourceResolverService {
      * `XtreamApiService` pulls in `DataService`). Injecting them eagerly would
      * make merely *providing* multi-source throw outside a fully configured
      * Xtream route. Resolution only ever happens on an explicit user action —
-     * play, pin, or check, or the pointer resting on that play — so deferring
-     * costs nothing and cannot explode.
+     * play, pin, or check — so deferring costs nothing and cannot explode.
      */
     private readonly injector = inject(Injector);
 
@@ -109,96 +78,10 @@ export class VodSourceResolverService {
      */
     private readonly containerCache = new Map<string, string>();
 
-    /** What the accounts said this last minute, on its way or here. */
-    private readonly answers = new Map<
-        string,
-        { at: number; answer: Promise<XtreamVodDetails> }
-    >();
-
-    /** The version asked ahead: one, the one under the pointer. */
-    private ahead: {
-        key: string;
-        at: number;
-        prepared: Promise<PreparedSource | null>;
-    } | null = null;
-
-    /**
-     * A version asked before the click that plays it. The next `resolve` of
-     * that version takes what was read, on its way or here; one that failed
-     * before the click is asked again by it.
-     */
-    askAhead(candidate: VodSourceCandidate): void {
-        const key = sourceKey(candidate);
-        const at = Date.now();
-        if (
-            this.ahead?.key === key &&
-            at - this.ahead.at < VOD_SOURCE_AHEAD_FRESH_MS
-        ) {
-            return;
-        }
-        const prepared = this.prepare(candidate).catch(() => null);
-        const ahead = { key, at, prepared };
-        this.ahead = ahead;
-        void prepared.then((found) => {
-            if (!found && this.ahead === ahead) this.ahead = null;
-        });
-    }
-
-    private takeAhead(
-        candidate: VodSourceCandidate
-    ): Promise<PreparedSource | null> | null {
-        const { ahead } = this;
-        if (!ahead || ahead.key !== sourceKey(candidate)) return null;
-        this.ahead = null;
-        return Date.now() - ahead.at < VOD_SOURCE_AHEAD_FRESH_MS
-            ? ahead.prepared
-            : null;
-    }
-
     async resolve(
         candidate: VodSourceCandidate,
         options: { startTime?: number } = {}
     ): Promise<ResolvedVodSource | null> {
-        const prepared = await (this.takeAhead(candidate) ??
-            this.prepare(candidate));
-        if (!prepared) {
-            return null;
-        }
-
-        const { playlist } = prepared;
-        const streamUrl = prepared.urlService.constructVodUrl(
-            prepared.credentials,
-            prepared.vodDetails
-        );
-        if (!streamUrl) {
-            return null;
-        }
-
-        return {
-            playback: {
-                streamUrl,
-                title: candidate.rawTitle,
-                thumbnail: candidate.posterUrl ?? null,
-                isLive: false,
-                startTime: options.startTime,
-                contentInfo: {
-                    // The NEW source owns the position from here on — the
-                    // position key is (playlistId, contentXtreamId, type).
-                    playlistId: candidate.playlistId,
-                    contentXtreamId: candidate.contentId,
-                    contentType: 'vod',
-                },
-                userAgent: playlist.userAgent,
-                referer: playlist.referrer,
-                origin: playlist.origin,
-            },
-            candidate: applyApiMetadata(candidate, prepared.metadata),
-        };
-    }
-
-    private async prepare(
-        candidate: VodSourceCandidate
-    ): Promise<PreparedSource | null> {
         if (candidate.portalType !== 'xtream') {
             // v1 discovers Xtream only; the guard keeps a future Stalker
             // candidate from silently resolving to a broken Xtream URL.
@@ -235,48 +118,34 @@ export class VodSourceResolverService {
             return null;
         }
 
-        return {
-            playlist,
+        const streamUrl = deps.urlService.constructVodUrl(
             credentials,
-            urlService: deps.urlService,
-            ...details,
-        };
-    }
-
-    /**
-     * The account's answer about this film, asked once a minute at most. One
-     * that failed, or that names no file, is forgotten: the next one asks.
-     */
-    private askVodInfo(
-        api: XtreamApiService,
-        credentials: XtreamCredentials,
-        candidate: VodSourceCandidate
-    ): Promise<XtreamVodDetails> {
-        const now = Date.now();
-        for (const [key, { at }] of this.answers) {
-            if (now - at >= VOD_SOURCE_ANSWER_FRESH_MS)
-                this.answers.delete(key);
+            details.vodDetails
+        );
+        if (!streamUrl) {
+            return null;
         }
-        // An account edited meanwhile is another one.
-        const key = JSON.stringify([
-            sourceKey(candidate),
-            credentials.serverUrl,
-            credentials.username,
-            credentials.password,
-        ]);
-        const kept = this.answers.get(key);
-        if (kept) return kept.answer;
 
-        const answer = api.getVodInfo(credentials, candidate.contentId);
-        const asked = { at: now, answer };
-        this.answers.set(key, asked);
-        const forget = () => {
-            if (this.answers.get(key) === asked) this.answers.delete(key);
+        return {
+            playback: {
+                streamUrl,
+                title: candidate.rawTitle,
+                thumbnail: candidate.posterUrl ?? null,
+                isLive: false,
+                startTime: options.startTime,
+                contentInfo: {
+                    // The NEW source owns the position from here on — the
+                    // position key is (playlistId, contentXtreamId, type).
+                    playlistId: candidate.playlistId,
+                    contentXtreamId: candidate.contentId,
+                    contentType: 'vod',
+                },
+                userAgent: playlist.userAgent,
+                referer: playlist.referrer,
+                origin: playlist.origin,
+            },
+            candidate: applyApiMetadata(candidate, details.metadata),
         };
-        void answer.then((details) => {
-            if (!details?.movie_data?.container_extension) forget();
-        }, forget);
-        return answer;
     }
 
     private async loadPlaylist(
@@ -303,14 +172,13 @@ export class VodSourceResolverService {
         credentials: XtreamCredentials,
         candidate: VodSourceCandidate
     ) {
-        const cacheKey = sourceKey(candidate);
+        const cacheKey = `${candidate.playlistId}:${candidate.contentId}`;
         const cachedContainer = this.containerCache.get(cacheKey);
 
         try {
-            const vodDetails = await this.askVodInfo(
-                api,
+            const vodDetails = await api.getVodInfo(
                 credentials,
-                candidate
+                candidate.contentId
             );
 
             const container = vodDetails?.movie_data?.container_extension;
@@ -373,7 +241,8 @@ export function providerVodMetadataOf(
     const info = Array.isArray(vodDetails?.info)
         ? undefined
         : (vodDetails?.info as
-              { video?: unknown; audio?: unknown } | undefined);
+              | { video?: unknown; audio?: unknown }
+              | undefined);
     const video = readStreamInfo(info?.video);
     const audio = readStreamInfo(info?.audio);
 

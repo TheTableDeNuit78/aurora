@@ -1,7 +1,7 @@
 import { extname } from 'node:path';
 
 // OS-open is allowed only for media, including rows saved by older releases.
-export const DOWNLOAD_MEDIA_EXTENSIONS: ReadonlySet<string> = new Set([
+const MEDIA_EXTENSIONS = new Set([
     '3g2',
     '3gp',
     'aac',
@@ -42,9 +42,7 @@ export const DOWNLOAD_MEDIA_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 export function isDownloadMediaFile(filePath: string): boolean {
-    return DOWNLOAD_MEDIA_EXTENSIONS.has(
-        extname(filePath).slice(1).toLowerCase()
-    );
+    return MEDIA_EXTENSIONS.has(extname(filePath).slice(1).toLowerCase());
 }
 
 export function assertDownloadMediaFile(filePath: string): void {

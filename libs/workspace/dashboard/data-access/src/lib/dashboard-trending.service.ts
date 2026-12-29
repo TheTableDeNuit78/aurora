@@ -2,6 +2,7 @@ import { computed, Injectable, inject, signal } from '@angular/core';
 import {
     CatalogTitleMatchService,
     TmdbEnrichmentService,
+    contentLanguageRevision,
     groupTitleMatchesByKey,
     matchQueryTitles,
     pickTitleMatch,
@@ -14,7 +15,6 @@ import type {
 } from '@iptvnator/services';
 import { DashboardDataService } from './dashboard-data.service';
 import { hiddenTitleLookup } from './dashboard-hidden-titles.util';
-import { libraryRevision } from './dashboard-library-revision';
 
 /** One trending card: a TMDB entry found in the library */
 export interface DashboardTrendingItem extends TmdbTrendingEntry {
@@ -83,8 +83,8 @@ export class DashboardTrendingService {
     });
     readonly loading = signal(false);
 
-    /** The `libraryRevision` the matches were read under. */
-    private loadedRevision: string | null = null;
+    /** The "French content only" revision the matches were read under. */
+    private loadedRevision: number | null = null;
 
     get isAvailable(): boolean {
         return this.enrichment.isEnabled() && this.titleMatch.isAvailable;
@@ -93,14 +93,13 @@ export class DashboardTrendingService {
     /**
      * Runs once per app session on success, and again each time "Show
      * French content only" changes: the library matches were read under
-     * the other value (the trending list itself is cached for a day); in
-     * the phone app, also each time it kept new lists (3.51).
+     * the other value (the trending list itself is cached for a day).
      * Empty or failed loads (TMDB temporarily unreachable) do NOT latch, so
      * the next dashboard visit retries instead of hiding the rail until an
      * app restart.
      */
     async load(): Promise<void> {
-        const revision = libraryRevision();
+        const revision = contentLanguageRevision();
         if (
             this.loadedRevision === revision ||
             this.loading() ||
@@ -127,10 +126,10 @@ export class DashboardTrendingService {
         } finally {
             this.loading.set(false);
         }
-        // It changed while this load ran: its matches are stale.
+        // The option changed while this load ran: its matches are stale.
         if (
             this.loadedRevision === revision &&
-            libraryRevision() !== revision
+            contentLanguageRevision() !== revision
         ) {
             void this.load();
         }

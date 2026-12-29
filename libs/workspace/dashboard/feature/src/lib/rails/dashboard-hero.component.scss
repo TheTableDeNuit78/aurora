@@ -655,7 +655,7 @@
     background: rgba(238, 238, 242, 0.08);
     opacity: 0.62;
     outline: 1px solid rgba(238, 238, 242, 0.15);
-    transition: opacity 0.3s var(--hero-ease) -16ms;
+    transition: opacity 0.3s var(--hero-ease);
 
     img {
         display: block;

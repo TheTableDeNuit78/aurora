@@ -25,23 +25,20 @@ export interface XtreamNewTitlesShown {
     readonly categoryNames: ReadonlyMap<string, string> | null;
 }
 
-interface XtreamNewTitleSourceRow {
-    id: number;
-    category_id: number;
-    title: string;
-    rating: string;
-    poster_url: string;
-    xtream_id: number;
-}
-
 /** What the page reads of the database (`DatabaseService`). */
 export interface XtreamNewTitlesSource {
-    /** In the order asked: null for a title that is gone. */
-    getContentByXtreamIds(
-        xtreamIds: readonly number[],
+    getContentByXtreamId(
+        xtreamId: number,
         playlistId: string,
-        contentType: 'live' | 'movie' | 'series'
-    ): Promise<readonly (XtreamNewTitleSourceRow | null)[]>;
+        contentType?: 'live' | 'movie' | 'series'
+    ): Promise<{
+        id: number;
+        category_id: number;
+        title: string;
+        rating: string;
+        poster_url: string;
+        xtream_id: number;
+    } | null>;
     getXtreamCategories(
         playlistId: string,
         type: 'live' | 'movies' | 'series'
@@ -51,10 +48,8 @@ export interface XtreamNewTitlesSource {
 /**
  * 3R-NOUVEAUTES-ECRAN: the list's titles, read from the database in its
  * order (the provider's newest first), each account after the other. A title
- * the provider took away since is left out; one whose read fails too, only
- * that one (`DatabaseService.getContentByXtreamIds`). One request per kind,
- * asked with the language rule: never one per title. The categories are read
- * only for an account with titles.
+ * the provider took away since is left out; a read that fails leaves out its
+ * title only. The categories are read only for an account with titles.
  */
 export async function loadXtreamNewTitles(
     db: XtreamNewTitlesSource,
@@ -68,51 +63,49 @@ export async function loadXtreamNewTitles(
     const series: XtreamNewTitleCard[] = [];
     const categoryNames = new Map<string, string>();
     for (const account of list?.accounts ?? []) {
-        const read = (ids: readonly number[], type: 'movie' | 'series') =>
-            db
-                .getContentByXtreamIds(ids, account.playlistId, type)
-                .catch(() => []);
         // « Français seul » on: only what Films shows, as the message counted
         // (C372); off, every title. The list itself keeps them all.
-        const [shown, movieRows, seriesRows] = await Promise.all([
-            language
-                ? language(account.playlistId, account).catch(() => null)
-                : null,
+        const shown = language
+            ? await language(account.playlistId, account).catch(() => null)
+            : null;
+        const read = (ids: readonly number[], type: 'movie' | 'series') =>
+            Promise.all(
+                ids.map((id) =>
+                    db
+                        .getContentByXtreamId(id, account.playlistId, type)
+                        .catch(() => null)
+                )
+            ).then((rows) =>
+                rows
+                    .filter((row) => row !== null)
+                    .filter((row) => shown?.(type, row) ?? true)
+                    .map((row): XtreamNewTitleCard => ({
+                        id: row.id,
+                        playlist_id: account.playlistId,
+                        xtream_id: row.xtream_id,
+                        category_id: row.category_id,
+                        title: row.title,
+                        poster_url: row.poster_url,
+                        rating: row.rating,
+                        type,
+                    }))
+            );
+        const [accountMovies, accountSeries] = await Promise.all([
             read(account.movies, 'movie'),
             read(account.series, 'series'),
         ]);
-        const cards = (
-            rows: readonly (XtreamNewTitleSourceRow | null)[],
-            type: 'movie' | 'series'
-        ) =>
-            rows
-                .filter((row) => row !== null)
-                .filter((row) => shown?.(type, row) ?? true)
-                .map((row): XtreamNewTitleCard => ({
-                    id: row.id,
-                    playlist_id: account.playlistId,
-                    xtream_id: row.xtream_id,
-                    category_id: row.category_id,
-                    title: row.title,
-                    poster_url: row.poster_url,
-                    rating: row.rating,
-                    type,
-                }));
-        const accountMovies = cards(movieRows, 'movie');
-        const accountSeries = cards(seriesRows, 'series');
         movies.push(...accountMovies);
         series.push(...accountSeries);
         const kinds: Array<'movies' | 'series'> = [];
         if (accountMovies.length > 0) kinds.push('movies');
         if (accountSeries.length > 0) kinds.push('series');
-        const named = await Promise.all(
-            kinds.map((kind) =>
-                db.getXtreamCategories(account.playlistId, kind).catch(() => [])
-            )
-        );
-        for (const categories of named)
+        for (const kind of kinds) {
+            const categories = await db
+                .getXtreamCategories(account.playlistId, kind)
+                .catch(() => []);
             for (const category of categories)
                 categoryNames.set(String(category.id), category.name);
+        }
     }
     return {
         movies,

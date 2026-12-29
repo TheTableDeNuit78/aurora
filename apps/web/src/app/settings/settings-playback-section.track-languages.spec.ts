@@ -24,13 +24,6 @@ describe('SettingsPlaybackSectionComponent — preferred track languages', () =>
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('fr', {
             SETTINGS: { PREFERRED_LANGUAGE_NONE: 'Aucune' },
-            EMBEDDED_MPV: {
-                PLAYER: {
-                    ASPECT_DEFAULT: 'Entière',
-                    ASPECT_FILLED: 'Remplie',
-                    ASPECT_ENLARGED: 'Agrandie',
-                },
-            },
         });
         translate.setTranslation('en', {
             SETTINGS: { PREFERRED_LANGUAGE_NONE: 'None' },
@@ -118,44 +111,6 @@ describe('SettingsPlaybackSectionComponent — preferred track languages', () =>
         expect(form.value.preferredAudioLanguage).toBe('en');
         expect(form.value.preferredSubtitleLanguage).toBe('fr');
     });
-
-    // Idea 4: the same lists, for the picture format a title starts in.
-    it('offers the format films, series and channels start in, each its own', async () => {
-        const { fixture, form, select, labels } = await render();
-        const card = (fixture.nativeElement as HTMLElement).querySelector(
-            '[data-test-id="picture-format-card"]'
-        );
-        const kinds = ['film', 'series', 'channel'];
-        for (const kind of kinds) {
-            const list = `select-${kind}-picture-format`;
-            expect(
-                card?.querySelector(
-                    `[data-setting-id="${kind}-picture-format"] [data-test-id="${list}"]`
-                )
-            ).not.toBeNull();
-            expect(await (await select(list)).getValueText()).toBe('Entière');
-            // Nothing that distorts: those stay in the player's ⚙.
-            expect(await labels(list)).toEqual([
-                'Entière',
-                'Remplie',
-                'Agrandie',
-            ]);
-        }
-
-        await (
-            await select('select-film-picture-format')
-        ).clickOptions({ text: 'Remplie' });
-        await (
-            await select('select-series-picture-format')
-        ).clickOptions({ text: 'Agrandie' });
-        const chosen = () =>
-            kinds.map((kind) => form.value[`${kind}PictureFormat`]);
-        expect(chosen()).toEqual(['cover', 'zoom', 'no']);
-        await (
-            await select('select-channel-picture-format')
-        ).clickOptions({ text: 'Remplie' });
-        expect(chosen()).toEqual(['cover', 'zoom', 'cover']);
-    });
 });
 
 function createForm(player: VideoPlayer): FormGroup {
@@ -164,8 +119,6 @@ function createForm(player: VideoPlayer): FormGroup {
         webPlayerSharedControls: new FormControl(true),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
-        subtitlesWhenMuted: new FormControl(true),
-        subtitlesAfterBack: new FormControl(true),
         playerUpNextRail: new FormControl(true),
         seriesAutoplay: new FormControl(true),
         playerUpNextCard: new FormControl(true),
@@ -174,8 +127,5 @@ function createForm(player: VideoPlayer): FormGroup {
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),
-        filmPictureFormat: new FormControl('no'),
-        seriesPictureFormat: new FormControl('no'),
-        channelPictureFormat: new FormControl('no'),
     });
 }

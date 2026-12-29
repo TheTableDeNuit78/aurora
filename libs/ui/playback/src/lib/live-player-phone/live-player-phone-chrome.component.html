@@ -42,31 +42,7 @@
             >
                 <mat-icon svgIcon="chevron_left" />
             </button>
-            <div class="live-player-phone__name">
-                <div class="live-player-phone__title">{{ player.title() }}</div>
-                <!-- What is on, then what comes next (3.35): two lines, no
-                     guide on a phone. The error card takes the room. -->
-                @if (
-                    player.phone.chrome().diagnostic ? null : player.onAir();
-                    as onAir
-                ) {
-                    <div
-                        class="live-player-phone__guide"
-                        data-testid="live-player-phone-guide"
-                    >
-                        <span class="live-player-phone__now">{{
-                            onAir.title
-                        }}</span>
-                        @if (player.next(); as next) {
-                            <span class="live-player-phone__next"
-                                >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
-                                {{ next.startMs | date: 'HH:mm' }} ·
-                                {{ next.title }}</span
-                            >
-                        }
-                    </div>
-                }
-            </div>
+            <div class="live-player-phone__title">{{ player.title() }}</div>
             <!-- The corner always holds its place (its margin clears the
                  controls' own); in fullscreen the lock is in the fullscreen
                  element, and none under the error card. -->

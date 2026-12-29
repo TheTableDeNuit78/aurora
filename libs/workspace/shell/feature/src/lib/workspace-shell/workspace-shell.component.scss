@@ -62,26 +62,14 @@
 // only. Where the timeline is inactive (a grid too short to scroll, or none)
 // the column stays at its start. The column stays the shell's own element,
 // so nothing it holds is lost. Not on phones: there it is a drawer.
-//
-// Both measures live on the column and are never inherited: on the shell's
-// root, each one restyled the whole app, a second time in the frame that opens
-// Direct (835 elements, 27 to 30 ms, 5-DIRECT-F5). `*`, not `<length>`: a
-// typed variable would run the transition `styles.scss` gives everything when
-// Windows turns its animations off, and the column would land a frame late.
-@property --catalog-lead-height {
-    syntax: '*';
-    inherits: false;
-}
-
-@property --catalog-lift {
-    syntax: '*';
-    inherits: false;
-}
-
 @media (min-width: 641px) {
     .workspace-shell.catalog-showcase {
         // The old page's gutter, the home page's (`--dashboard-gutter`).
         --catalog-gutter: clamp(24px, 4.2vw, 100px);
+        --catalog-lift: max(
+            0px,
+            calc(var(--catalog-lead-height, 0px) - var(--workspace-bar-band))
+        );
 
         .workspace-body {
             grid-row: 1 / 3;
@@ -98,12 +86,6 @@
         }
 
         app-workspace-shell-context-sidebar {
-            --catalog-lift: max(
-                0px,
-                calc(
-                    var(--catalog-lead-height, 0px) - var(--workspace-bar-band)
-                )
-            );
             grid-area: 1 / 1;
             z-index: 1;
             justify-self: start;

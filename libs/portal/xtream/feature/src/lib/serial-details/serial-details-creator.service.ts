@@ -15,19 +15,18 @@ import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     TmdbEnrichmentService,
+    trackCrossPortalSimilar,
 } from '@iptvnator/services';
 import {
     normalizeTitleKeys,
+    TmdbEnrichedCastMember,
     TmdbRecommendation,
 } from '@iptvnator/shared/interfaces';
 import {
     mapPersonFilmography,
-    pickCreators,
-    type TmdbCreator,
     type TmdbPersonDetails,
 } from '@iptvnator/shared/tmdb';
 import type { SimilarRailItem } from '@iptvnator/ui/components';
-import { trackOtherAccountsSimilar } from '../other-accounts-similar';
 import { injectShownCredits } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
@@ -38,8 +37,15 @@ import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 
 /** Fourteen cards at most, as the film's saga row (RelatedRow.tsx:77). */
 const CREATOR_LIMIT = 14;
+/** One TMDB request per creator: the first two are enough for a row. */
+const MAX_CREATORS = 2;
 
 type CreatorKind = 'series' | 'movie';
+
+interface Creator {
+    readonly id: number;
+    readonly name: string;
+}
 
 interface CreatorPerson {
     readonly name: string;
@@ -65,7 +71,29 @@ export interface CreatorRowTitle {
     readonly params: Readonly<Record<string, string>>;
 }
 
-function sameCreators(a: TmdbCreator[], b: TmdbCreator[]): boolean {
+/** The first two creators TMDB names with a person id, each once. */
+export function pickCreators(
+    members: readonly TmdbEnrichedCastMember[] | null | undefined
+): Creator[] {
+    const creators: Creator[] = [];
+    for (const member of members ?? []) {
+        const id = Number(member?.tmdbPersonId);
+        const name = member?.name?.trim();
+        if (
+            !Number.isInteger(id) ||
+            id <= 0 ||
+            !name ||
+            creators.some((creator) => creator.id === id)
+        ) {
+            continue;
+        }
+        creators.push({ id, name });
+        if (creators.length === MAX_CREATORS) break;
+    }
+    return creators;
+}
+
+function sameCreators(a: Creator[], b: Creator[]): boolean {
     return (
         a.length === b.length &&
         a.every(
@@ -315,14 +343,22 @@ export class SerialDetailsCreatorService {
         };
     });
 
-    private readonly seriesInPortals = trackOtherAccountsSimilar(
-        'series',
-        () => this.credits().series
+    private readonly seriesInPortals = trackCrossPortalSimilar(
+        this.crossPortalSimilar,
+        () => ({
+            recommendations: this.credits().series,
+            type: 'series',
+            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
+        })
     );
 
-    private readonly filmsInPortals = trackOtherAccountsSimilar(
-        'movie',
-        () => this.credits().films
+    private readonly filmsInPortals = trackCrossPortalSimilar(
+        this.crossPortalSimilar,
+        () => ({
+            recommendations: this.credits().films,
+            type: 'movie',
+            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
+        })
     );
 
     /**

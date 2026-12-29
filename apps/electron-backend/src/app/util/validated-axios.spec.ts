@@ -270,10 +270,6 @@ describe('requestWithValidatedRedirects', () => {
                 'addRequest'
             )
         ).toBe(true);
-        // Its connection was opened for the addresses validated for THIS
-        // request: it is never kept for another one.
-        expect(requestConfig.httpsAgent.options.lookup).toBeDefined();
-        expect(requestConfig.httpsAgent.options.keepAlive).toBeFalsy();
     });
 
     it('observes the agent an explicit factory supplies instead of replacing it', async () => {

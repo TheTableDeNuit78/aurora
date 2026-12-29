@@ -55,11 +55,14 @@ export class GridPosterArtwork {
     ): string | undefined {
         const failed = this.failedUrls();
         if (ownOnly) return poster && !failed.has(poster) ? poster : undefined;
-        const alive = (url: string | undefined) =>
-            this.twins
-                .cardAddresses(url)
-                .find((address) => !failed.has(address));
-        return alive(poster) ?? alive(last?.());
+        const own = poster
+            ? this.twins
+                  .addresses(poster)
+                  .find((address) => !failed.has(address))
+            : undefined;
+        if (own) return own;
+        const tmdb = last?.();
+        return tmdb && !failed.has(tmdb) ? tmdb : undefined;
     }
 
     hasFailed(address: string): boolean {

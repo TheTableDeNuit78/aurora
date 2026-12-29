@@ -7,7 +7,7 @@
     [class.is-settings-route]="isSettingsRoute()"
     [appLayoutSlide]="leadingNavigationKey()"
     [layoutSlideRecordOn]="controlsLayoutKey()"
-    layoutSlideTargets=".context-drawer-toggle, .search-field, .search-loupe--page, .header-work-ring, .header-actions"
+    layoutSlideTargets=".context-drawer-toggle, .search-field, .search-loupe--page, .header-actions"
 >
     <!-- "Retour": a page's own Back, or the history one off the bar's
          screens. Under the bar at its left edge (in the header row on
@@ -149,31 +149,6 @@
                 <mat-icon svgIcon="search" />
             </span>
         </label>
-    }
-
-    <!-- An account at work, its pages left free (idea 111), in Settings
-         too: the import's ring opens the loading screen; an update in place
-         has no number, its ring only turns. -->
-    @if (shownWorkRing(); as ring) {
-        @if (ring.percent !== null) {
-            <button
-                type="button"
-                class="bar-round header-work-ring"
-                data-test-id="workspace-work-ring"
-                [style.--work-ring]="ring.percent + '%'"
-                (click)="workRingOpened.emit()"
-                [matTooltip]="workRingText()"
-                [attr.aria-label]="workRingText()"
-            ></button>
-        } @else {
-            <span
-                class="bar-round header-work-ring header-work-ring--turning"
-                role="progressbar"
-                data-test-id="workspace-work-ring"
-                [matTooltip]="workRingText()"
-                [attr.aria-label]="workRingText()"
-            ></span>
-        }
     }
 
     <div class="header-actions">

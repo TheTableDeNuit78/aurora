@@ -462,15 +462,15 @@ describe('StreamResolverService', () => {
         epgBridge.getEpgMappingsBatch = jest.fn().mockResolvedValue({
             'xtream:xtream-1:7': 'mapped.channel.id',
         });
-        epgBridge.getCurrentProgramsBatch = jest.fn().mockResolvedValue({
-            'mapped.channel.id': {
+        epgBridge.getChannelPrograms = jest.fn().mockResolvedValue([
+            {
                 channel: 'mapped.channel.id',
                 title: 'Mapped Program',
                 desc: 'From uploaded XMLTV',
                 start: new Date(nowMs - 60_000).toISOString(),
                 stop: new Date(nowMs + 60_000).toISOString(),
             },
-        });
+        ]);
 
         const epgMap = await service.loadEpgForItems([
             {
@@ -488,8 +488,6 @@ describe('StreamResolverService', () => {
         expect(epgBridge.getEpgMappingsBatch).toHaveBeenCalledWith(
             expect.arrayContaining(['xtream:xtream-1:7', 'Mapped Channel'])
         );
-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-        expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
         // The mapping resolved via XMLTV, so no provider EPG call is needed.
         expect(xtreamApi.getShortEpg).not.toHaveBeenCalled();
         expect(
@@ -513,15 +511,15 @@ describe('StreamResolverService', () => {
         epgBridge.getEpgMappingsBatch = jest.fn().mockResolvedValue({
             'stalker:stalker-1:77': 'mapped.channel.id',
         });
-        epgBridge.getCurrentProgramsBatch = jest.fn().mockResolvedValue({
-            'mapped.channel.id': {
+        epgBridge.getChannelPrograms = jest.fn().mockResolvedValue([
+            {
                 channel: 'mapped.channel.id',
                 title: 'Mapped Stalker Program',
                 desc: 'From uploaded XMLTV',
                 start: new Date(nowMs - 60_000).toISOString(),
                 stop: new Date(nowMs + 60_000).toISOString(),
             },
-        });
+        ]);
 
         const epgMap = await service.loadEpgForItems([
             {
@@ -543,8 +541,6 @@ describe('StreamResolverService', () => {
         ).toMatchObject({
             title: 'Mapped Stalker Program',
         });
-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-        expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
         // The mapped channel resolves from uploaded XMLTV — the portal
         // short-EPG request must be skipped entirely.
         expect(dataService.sendIpcEvent).not.toHaveBeenCalled();

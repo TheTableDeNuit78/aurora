@@ -1,17 +1,15 @@
 import {
-    MINI_FLOAT_CHROME,
     MINI_FLOAT_FRAME_NAME,
     MINI_FLOAT_HEIGHT,
     MINI_FLOAT_WIDTH,
 } from '@iptvnator/shared/interfaces';
-import type { PlayerRemoteNext } from '../player-controls/player-remote';
-import { MiniFloatLines } from './inline-player-mini-float-lines';
 import {
     MINI_FLOAT_ICON_MUTED,
     MINI_FLOAT_ICON_PAUSE,
     MINI_FLOAT_ICON_PLAY,
     MINI_FLOAT_ICON_SOUND,
-    MINI_FLOAT_POINTER_CLASS,
+    MINI_FLOAT_PICTURE_HEIGHT,
+    MINI_FLOAT_PICTURE_WIDTH,
     MiniFloatParts,
     MiniFloatTexts,
     buildMiniFloatPage,
@@ -51,12 +49,6 @@ export interface MiniFloatView {
     readonly progress: number;
     /** « 58:12 / 2:05:00 », or nothing yet. */
     readonly time: string;
-    /** Ten seconds back and on. */
-    readonly canSeek: boolean;
-    /** The next episode or channel; `null`: nothing after. */
-    readonly next: PlayerRemoteNext | null;
-    /** Shown or not; `null`: this title gives none. */
-    readonly subtitles: boolean | null;
 }
 
 export interface MiniFloatActions {
@@ -68,10 +60,6 @@ export interface MiniFloatActions {
     openApp(): void;
     /** The pin: the state the little window is in afterwards. */
     pin(onTop: boolean): Promise<boolean>;
-    /** The big player's own commands (idea 2, `player-remote.ts`). */
-    seekBy(seconds: number): void;
-    next(): void;
-    toggleSubtitles(): void;
 }
 
 export interface MiniFloatSource {
@@ -86,11 +74,6 @@ export interface MiniFloatSource {
     readonly progressColor: string;
     /** Aurora's font (`font-family` of the mini); empty: the mock-up's. */
     readonly fontFamily: string;
-    /**
-     * Whether the mouse is over the window, told by the main process: its
-     * page does not see it where the window is dragged by. Gives its end.
-     */
-    readonly onPointer: ((tell: (over: boolean) => void) => () => void) | null;
 }
 
 export const MINI_FLOAT_FEATURES = `popup,width=${MINI_FLOAT_WIDTH},height=${MINI_FLOAT_HEIGHT}`;
@@ -114,8 +97,7 @@ export class MiniFloat {
     private view: MiniFloatView | null = null;
     private paused: boolean | null = null;
     private muted: boolean | null = null;
-    private readonly lines: MiniFloatLines;
-    private stopPointer: (() => void) | null = null;
+    private zoom = 0;
     private pixels = '';
     private frameVideo: HTMLVideoElement | null = null;
     private frameTime = NaN;
@@ -163,21 +145,9 @@ export class MiniFloat {
                         }
                     },
                     openApp: () => actions.openApp(),
-                    back: () => actions.seekBy(-10),
-                    forward: () => actions.seekBy(10),
-                    next: () => actions.next(),
-                    subtitles: () => actions.toggleSubtitles(),
                 },
             }
         );
-        this.lines = new MiniFloatLines(this.parts.lines);
-        this.stopPointer =
-            source.onPointer?.((over) =>
-                child.document.documentElement.classList.toggle(
-                    MINI_FLOAT_POINTER_CLASS,
-                    over
-                )
-            ) ?? null;
         child.addEventListener('pagehide', this.onPageHide);
         this.frame();
     }
@@ -192,7 +162,8 @@ export class MiniFloat {
         if (this.done) {
             return;
         }
-        this.letGo();
+        this.done = true;
+        this.child.removeEventListener('pagehide', this.onPageHide);
         try {
             this.child.close();
         } catch {
@@ -205,16 +176,9 @@ export class MiniFloat {
         if (this.done) {
             return;
         }
-        this.letGo();
+        this.done = true;
         this.source.actions.close();
     };
-
-    private letGo(): void {
-        this.done = true;
-        this.child.removeEventListener('pagehide', this.onPageHide);
-        this.stopPointer?.();
-        this.stopPointer = null;
-    }
 
     private readonly frame = (): void => {
         if (this.done) {
@@ -224,10 +188,10 @@ export class MiniFloat {
             this.onPageHide();
             return;
         }
+        this.fitZoom();
         this.writeView(this.source.read());
         const video = this.source.video();
         this.writeButtons(video);
-        this.lines.write(video, performance.now());
         this.drawPicture(video);
         this.child.requestAnimationFrame(this.frame);
     };
@@ -254,6 +218,20 @@ export class MiniFloat {
             });
     }
 
+    /**
+     * About:blank may take the page's zoom: the root is scaled back
+     * (`innerWidth / 400`), the mock-up at the pixel whatever Hugo's zoom.
+     * Written in its own `<style>` (the CSP lets inline styles through).
+     */
+    private fitZoom(): void {
+        const inner = this.child.innerWidth;
+        const zoom = inner > 0 ? inner / MINI_FLOAT_WIDTH : 1;
+        if (zoom !== this.zoom) {
+            this.zoom = zoom;
+            this.parts.zoom.textContent = `html{zoom:${zoom}}`;
+        }
+    }
+
     private writeView(view: MiniFloatView): void {
         const before = this.view;
         this.view = view;
@@ -278,25 +256,6 @@ export class MiniFloat {
         const time = view.showProgress ? view.time : '';
         if (parts.time.textContent !== time) {
             parts.time.textContent = time;
-        }
-        if (before?.canSeek !== view.canSeek) {
-            parts.back.hidden = !view.canSeek;
-            parts.forward.hidden = !view.canSeek;
-        }
-        if (before?.next !== view.next) {
-            const { nextChannel, nextEpisode } = this.source.texts;
-            parts.next.hidden = !view.next;
-            parts.next.setAttribute(
-                'aria-label',
-                view.next === 'channel' ? nextChannel : nextEpisode
-            );
-        }
-        if (before?.subtitles !== view.subtitles) {
-            parts.subtitles.hidden = view.subtitles === null;
-            parts.subtitles.setAttribute(
-                'aria-pressed',
-                String(view.subtitles === true)
-            );
         }
     }
 
@@ -332,13 +291,12 @@ export class MiniFloat {
      */
     private drawPicture(video: HTMLVideoElement | null): void {
         const canvas = this.parts.canvas;
-        // All the window but its border, its top and its row (idea 2).
-        const { innerWidth, innerHeight, devicePixelRatio } = this.child;
-        const scale = devicePixelRatio || 1;
-        const width = Math.max(1, Math.round((innerWidth - 2) * scale));
+        // The page's zoom and the root's undone: the screen's own scale.
+        const scale = (this.child.devicePixelRatio || 1) * (this.zoom || 1);
+        const width = Math.max(1, Math.round(MINI_FLOAT_PICTURE_WIDTH * scale));
         const height = Math.max(
             1,
-            Math.round((innerHeight - MINI_FLOAT_CHROME) * scale)
+            Math.round(MINI_FLOAT_PICTURE_HEIGHT * scale)
         );
         const pixels = `${width}x${height}`;
         const resized = pixels !== this.pixels;

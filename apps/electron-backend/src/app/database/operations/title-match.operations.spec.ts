@@ -1,51 +1,24 @@
-import type { SQL } from 'drizzle-orm';
-import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
-import { frenchContentSql } from '../content-language-filter';
 import type { AppDatabase } from '../database.types';
 import { matchTitles } from './title-match.operations';
 
-jest.mock('../content-language-filter', () => {
-    const actual = jest.requireActual<
-        typeof import('../content-language-filter')
-    >('../content-language-filter');
-    return {
-        ...actual,
-        frenchContentSql: jest.fn(actual.frenchContentSql),
-    };
-});
-
-/** Every lookup goes through the one statement `prepare` gives. */
-function createDbMock(rowsPerCall: (unknown[] | Error)[]) {
+function createDbMock(rowsPerCall: unknown[][]) {
     let call = 0;
     const all = jest.fn().mockImplementation(() => {
         const rows = rowsPerCall[call] ?? [];
         call += 1;
-        if (rows instanceof Error) {
-            throw rows;
-        }
-        return rows;
+        return Promise.resolve(rows);
     });
-    const prepare = jest.fn(() => ({ all }));
-    const query: Record<string, jest.Mock> = { prepare };
-    for (const step of ['select', 'from', 'where', 'orderBy', 'limit']) {
-        query[step] = jest.fn(() => query);
-    }
-    return {
-        db: query as unknown as AppDatabase,
-        all,
-        prepare,
-        orderBy: query['orderBy'],
-    };
+    return { db: { all } as unknown as AppDatabase, all };
 }
 
 const matrixRow = {
     title: 'The Matrix [4K]',
-    xtreamId: 42,
+    xtream_id: 42,
     type: 'movie',
-    categoryRowId: 70,
-    categoryXtreamId: 7,
-    playlistId: 'playlist-1',
-    playlistName: 'My Portal',
+    category_row_id: 70,
+    category_xtream_id: 7,
+    playlist_id: 'playlist-1',
+    playlist_name: 'My Portal',
 };
 
 describe('title-match.operations', () => {
@@ -76,7 +49,7 @@ describe('title-match.operations', () => {
                     ...matrixRow,
                     title: 'FR - Claws (2017) (US)',
                     type: 'series',
-                    categoryRowId: 888,
+                    category_row_id: 888,
                 },
             ],
         ]);
@@ -130,54 +103,24 @@ describe('title-match.operations', () => {
     });
 
     it('skips titles that normalize to nothing usable and deduplicates', async () => {
-        const { db, all, prepare } = createDbMock([[matrixRow]]);
+        const { db, all } = createDbMock([[matrixRow]]);
 
         await matchTitles(db, ['', '  ', 'The Matrix', 'The Matrix']);
         expect(all).toHaveBeenCalledTimes(1);
-
-        // Nothing to look up: the base is not asked at all.
-        await expect(matchTitles(db, ['', '!!', 'M'])).resolves.toEqual([]);
-        expect(prepare).toHaveBeenCalledTimes(1);
     });
 
-    // 5-TITRES-TMDB-UN-PAR-UN-F1: a whole word reads every list of the index
-    // its letters fall in, and `rank` works out a relevance for each title.
-    it('asks the index for each word in pieces of three letters, once each, the shortest titles first', async () => {
-        const { db, all, orderBy } = createDbMock([]);
-
-        await matchTitles(db, [
-            'The Matrix',
-            'Chitty Chitty Bang Bang',
-            'Le Cœur a ses raisons',
-        ]);
-        expect(all.mock.calls.map(([asked]) => asked.words)).toEqual([
-            '"the" AND "mat" AND "rix"',
-            '"chi" AND "tty" AND "ban" AND "ang"',
-            '"coe" AND "eur" AND "ses" AND "rai" AND "son" AND "ons"',
-        ]);
-        expect(
-            (orderBy.mock.calls[0] as SQL[]).map(
-                (part) => new SQLiteSyncDialect().sqlToQuery(part).sql
-            )
-        ).toEqual(['LENGTH(c.title)', 'c.title']);
-    });
-
-    // 5-TITRES-TMDB-FILTRE-PESE-A-CHAQUE-TITRE-F6: the French rule asks the
-    // base for the copies listed each time it is built.
-    // 5-TITRES-TMDB-UN-PAR-UN-F1: preparing the lookup again for each title
-    // took as long as a third of its search.
-    it('survives a failing FTS query for one title, one statement and the French rule built once for them all', async () => {
-        jest.mocked(frenchContentSql).mockClear();
-        const { db, all, prepare } = createDbMock([
-            new Error('fts syntax'),
-            [matrixRow],
-        ]);
+    it('survives a failing FTS query for one title', async () => {
+        let call = 0;
+        const all = jest.fn().mockImplementation(() => {
+            call += 1;
+            return call === 1
+                ? Promise.reject(new Error('fts syntax'))
+                : Promise.resolve([matrixRow]);
+        });
+        const db = { all } as unknown as AppDatabase;
 
         const matches = await matchTitles(db, ['Weird "Title"', 'The Matrix']);
         expect(matches).toHaveLength(1);
         expect(matches[0].queryTitle).toBe('The Matrix');
-        expect(all).toHaveBeenCalledTimes(2);
-        expect(prepare).toHaveBeenCalledTimes(1);
-        expect(frenchContentSql).toHaveBeenCalledTimes(1);
     });
 });

@@ -40,7 +40,6 @@
             [appLivePlayerPhone]="currentStreamUrl()"
             [livePlayerTitle]="activeDetail()?.playback?.title ?? ''"
             [livePlayerProgramme]="liveEpgPanelSummary()"
-            [livePlayerSchedule]="phonePlayer() ? timelinePrograms() : []"
             [livePlayerEpgOffset]="epgOffsetMinutes()"
             [livePlayerArchive]="!!activeTimeshift()"
             [livePlayerSegments]="catchupTimelineSegments()"

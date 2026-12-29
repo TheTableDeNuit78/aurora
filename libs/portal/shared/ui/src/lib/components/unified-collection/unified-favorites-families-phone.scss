@@ -16,8 +16,6 @@
 // Apart from the PC's sheet and loaded after it. The query is the shell's
 // `TOUCH_PHONE_MEDIA` (`libs/workspace/shell/util/src/lib/touch-phone.ts`),
 // which this library cannot import.
-@use '../../../../../../../ui/styles/touch-zone';
-
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     // `--marge`: 16px each side, not the PC's 24px at least.
     :host {
@@ -114,10 +112,8 @@
 
         // The lit star top right, in a 30px glass round (`.rond.mini.verre
         // .actif`): 6px from the poster's edge (`.fav-affiche .rond`), the
-        // zone's 1px frame included, as the PC's 5px. 48px under the finger:
-        // up to the poster's corner, the rest over the poster.
+        // zone's 1px frame included, as the PC's 5px.
         .content-card .content-card__fav-zone .content-card__fav {
-            @include touch-zone.sides(-6px -6px -14px -14px);
             top: 5px;
             right: 5px;
             bottom: auto;

@@ -1,9 +1,5 @@
 import type { PlayerTrack } from '../player-controls/player-controls.model';
-import {
-    type SubtitleFrameRate,
-    clampSubtitleDelay,
-    subtitleFrameRateScale,
-} from '../player-controls/subtitle-style';
+import { clampSubtitleDelay } from '../player-controls/subtitle-style';
 import {
     type ExternalSubtitleFile,
     type ParsedSubtitleCue,
@@ -12,7 +8,6 @@ import {
     detectExternalSubtitleFormat,
     parseExternalSubtitleCues,
 } from './external-subtitle-cues.util';
-import { dialogueOnly } from './subtitle-dialogue-only.util';
 
 /**
  * External track IDs live far above every engine ID space (hls.js/Shaka list
@@ -25,19 +20,8 @@ interface ExternalSubtitleEntry {
     label: string;
     cues: ParsedSubtitleCue[];
     track: TextTrack | null;
-    /** On the track now, each with its line: a delay re-times exactly. */
-    placed: { readonly line: ParsedSubtitleCue; readonly cue: VTTCue }[];
-    /** Idea 19: what this file was made for; each file keeps its own. */
-    frameRate: SubtitleFrameRate;
-}
-
-/** Undefined where the runtime has no cues of its own. */
-function cueConstructor() {
-    return (
-        globalThis as {
-            VTTCue?: new (start: number, end: number, text: string) => VTTCue;
-        }
-    ).VTTCue;
+    /** Same order as `cues`; kept so delay changes can re-time exactly. */
+    trackCues: VTTCue[];
 }
 
 export interface WebVideoExternalSubtitlesConfig {
@@ -69,8 +53,6 @@ export interface WebVideoExternalSubtitlesConfig {
 export class WebVideoExternalSubtitles {
     private entries: ExternalSubtitleEntry[] = [];
     private delaySeconds = 0;
-    /** Idea 18: not a source's, it outlives them all. */
-    private onlyDialogue = false;
     /** The relay's start the cues were last placed for. */
     private offsetSeconds = 0;
     private nextId = EXTERNAL_SUBTITLE_TRACK_ID_BASE;
@@ -90,7 +72,7 @@ export class WebVideoExternalSubtitles {
 
     /** True while an external track is the one actually rendering. */
     hasSelectedTrack(): boolean {
-        return this.shownEntry() !== undefined;
+        return this.entries.some((entry) => entry.track?.mode === 'showing');
     }
 
     ownsTrack(track: TextTrack): boolean {
@@ -115,8 +97,7 @@ export class WebVideoExternalSubtitles {
             label: file.name,
             cues,
             track: null,
-            placed: [],
-            frameRate: 'film',
+            trackCues: [],
         };
         if (!this.attachEntry(entry)) {
             return false;
@@ -172,38 +153,6 @@ export class WebVideoExternalSubtitles {
         this.config.refresh();
     }
 
-    isDialogueOnly(): boolean {
-        return this.onlyDialogue;
-    }
-
-    /** Idea 18: the lines again, with the words only or as in the file. */
-    setDialogueOnly(on: boolean): void {
-        if (on === this.onlyDialogue) {
-            return;
-        }
-        this.onlyDialogue = on;
-        for (const entry of this.entries) {
-            this.unplace(entry);
-            this.place(entry);
-        }
-    }
-
-    /** Undefined while no loaded file is the subtitle shown. */
-    getFrameRate(): SubtitleFrameRate | undefined {
-        return this.shownEntry()?.frameRate;
-    }
-
-    /** Of the file shown; the delay stays what it was. */
-    setFrameRate(rate: SubtitleFrameRate): void {
-        const entry = this.shownEntry();
-        if (!entry) {
-            return;
-        }
-        entry.frameRate = rate;
-        this.applyDelayToEntry(entry);
-        this.config.refresh();
-    }
-
     /**
      * The element restarted (its `loadstart`): a relay that took the film,
      * jumped, or gave it back counts from another second of the film — the
@@ -250,16 +199,21 @@ export class WebVideoExternalSubtitles {
         this.delaySeconds = 0;
     }
 
-    private shownEntry(): ExternalSubtitleEntry | undefined {
-        return this.entries.find((entry) => entry.track?.mode === 'showing');
-    }
-
     private attachEntry(entry: ExternalSubtitleEntry): boolean {
         const video = this.config.getVideo();
+        const CueCtor = (
+            globalThis as {
+                VTTCue?: new (
+                    start: number,
+                    end: number,
+                    text: string
+                ) => VTTCue;
+            }
+        ).VTTCue;
         if (
             !video ||
             typeof video.addTextTrack !== 'function' ||
-            typeof cueConstructor() !== 'function'
+            typeof CueCtor !== 'function'
         ) {
             return false;
         }
@@ -268,7 +222,18 @@ export class WebVideoExternalSubtitles {
             const track = video.addTextTrack('subtitles', entry.label);
             this.createdTracks.add(track);
             entry.track = track;
-            this.place(entry);
+            // Push incrementally so the catch below can remove exactly the
+            // cues that made it onto the track before a mid-loop failure.
+            for (const cue of entry.cues) {
+                const shifted = this.shiftCueTimes(cue);
+                const vttCue = new CueCtor(
+                    shifted.startSeconds,
+                    shifted.endSeconds,
+                    cue.text
+                );
+                track.addCue(vttCue);
+                entry.trackCues.push(vttCue);
+            }
             return true;
         } catch {
             // A mid-loop failure leaves an unremovable track on the element:
@@ -281,65 +246,30 @@ export class WebVideoExternalSubtitles {
 
     private detachEntry(entry: ExternalSubtitleEntry): void {
         const track = entry.track;
+        entry.track = null;
         if (!track) {
             return;
         }
-        this.unplace(entry);
-        entry.track = null;
+        try {
+            for (const cue of entry.trackCues) {
+                track.removeCue(cue);
+            }
+        } catch {
+            // Removing cues is best-effort; disabling the track hides them.
+        }
+        entry.trackCues = [];
         track.mode = 'disabled';
     }
 
-    /**
-     * Every line of the file on its track, but one that only described
-     * sounds while just the dialogue is wanted. Noted one by one, so a
-     * failure half-way leaves exactly the cues to take off.
-     */
-    private place(entry: ExternalSubtitleEntry): void {
-        const CueCtor = cueConstructor();
-        if (!entry.track || !CueCtor) {
-            return;
-        }
-        for (const line of entry.cues) {
-            const text = this.onlyDialogue
-                ? dialogueOnly(line.text)
-                : line.text;
-            if (!text) {
-                continue;
-            }
-            const shifted = this.shiftCueTimes(line, entry.frameRate);
-            const cue = new CueCtor(
-                shifted.startSeconds,
-                shifted.endSeconds,
-                text
-            );
-            entry.track.addCue(cue);
-            entry.placed.push({ line, cue });
-        }
-    }
-
-    private unplace(entry: ExternalSubtitleEntry): void {
-        try {
-            for (const { cue } of entry.placed) {
-                entry.track?.removeCue(cue);
-            }
-        } catch {
-            // Best-effort: a track let go is disabled, which hides them.
-        }
-        entry.placed = [];
-    }
-
     private applyDelayToEntry(entry: ExternalSubtitleEntry): void {
-        for (const { line, cue } of entry.placed) {
-            const shifted = this.shiftCueTimes(line, entry.frameRate);
-            cue.startTime = shifted.startSeconds;
-            cue.endTime = shifted.endSeconds;
+        for (let index = 0; index < entry.trackCues.length; index += 1) {
+            const shifted = this.shiftCueTimes(entry.cues[index]);
+            entry.trackCues[index].startTime = shifted.startSeconds;
+            entry.trackCues[index].endTime = shifted.endSeconds;
         }
     }
 
-    private shiftCueTimes(
-        cue: ParsedSubtitleCue,
-        frameRate: SubtitleFrameRate
-    ): {
+    private shiftCueTimes(cue: ParsedSubtitleCue): {
         startSeconds: number;
         endSeconds: number;
     } {
@@ -348,10 +278,9 @@ export class WebVideoExternalSubtitles {
         // every pre-roll cue simultaneously at t=0 under a negative delay —
         // or, relayed, every line before the relay's start.
         const shift = this.delaySeconds - this.offsetSeconds;
-        const scale = subtitleFrameRateScale(frameRate);
         return {
-            startSeconds: cue.startSeconds * scale + shift,
-            endSeconds: cue.endSeconds * scale + shift,
+            startSeconds: cue.startSeconds + shift,
+            endSeconds: cue.endSeconds + shift,
         };
     }
 }

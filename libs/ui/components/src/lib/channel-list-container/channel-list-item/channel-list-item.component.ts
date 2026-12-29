@@ -4,17 +4,17 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
     inject,
     input,
-    linkedSignal,
     output,
+    signal,
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import { LogoLoadedDirective } from '@iptvnator/pipes';
 import { EpgProgrammeDialogService, getProgramTimeMs } from '@iptvnator/ui/epg';
 import {
     channelNameWithoutFrames,
@@ -34,7 +34,6 @@ import {
     imports: [
         DatePipe,
         DragDropModule,
-        LogoLoadedDirective,
         MatIcon,
         MatIconButton,
         MatProgressSpinnerModule,
@@ -45,21 +44,12 @@ import {
 })
 export class ChannelListItemComponent {
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
+    private readonly logoFailed = signal(false);
     private readonly settingsStore = inject(SettingsStore);
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
 
     readonly isDraggable = input(false);
     readonly logo = input<string | null | undefined>('');
-    /** The logo's address, or none: the template tracks its picture by it. */
-    readonly logoAddresses = computed(() => {
-        const address = this.logo();
-        return address ? [address] : [];
-    });
-    /** This address failed; another one starts afresh. */
-    readonly logoFailed = linkedSignal({
-        source: () => this.logo(),
-        computation: () => false,
-    });
     readonly name = input('');
     readonly disabled = input(false);
     /**
@@ -71,12 +61,6 @@ export class ChannelListItemComponent {
      */
     readonly starting = input(false);
     readonly statusLabel = input('');
-    /**
-     * Idea 50: what the channel really sent when it was watched here
-     * (« 1080p · 50 i/s »), at the start of the row's last line: the name's
-     * is cut already. Null: never watched, nothing is said.
-     */
-    readonly seenQuality = input<string | null>(null);
     /** The name without its frames (idea 7, C104 A: « FR - TF1 FHD ◉ »). */
     private readonly shownName = computed(() =>
         channelNameWithoutFrames(this.name())
@@ -93,8 +77,7 @@ export class ChannelListItemComponent {
     readonly showAuxActionButton = input(false);
     readonly showProgramInfoButton = input(true);
     readonly showDetailsContextMenu = input(false);
-    /** `null`: not read yet, the star's place is kept without it. */
-    readonly isFavorite = input<boolean | null>(false);
+    readonly isFavorite = input(false);
     readonly selected = input(false);
     readonly showEpg = input(true);
     /** Shows the provider catch-up (archive) badge next to the channel name */
@@ -118,6 +101,13 @@ export class ChannelListItemComponent {
     readonly favoriteToggled = output<MouseEvent>();
     readonly auxActionClicked = output<MouseEvent>();
     readonly contextMenuRequested = output<MouseEvent>();
+
+    constructor() {
+        effect(() => {
+            this.logo();
+            this.logoFailed.set(false);
+        });
+    }
 
     /**
      * Opens the dialog with details about the current EPG program
@@ -180,5 +170,13 @@ export class ChannelListItemComponent {
 
     showLogoFallback(): boolean {
         return !this.logo() || this.logoFailed();
+    }
+
+    onLogoError(event: Event): void {
+        this.logoFailed.set(true);
+        (event.target as HTMLImageElement | null)?.style.setProperty(
+            'display',
+            'none'
+        );
     }
 }

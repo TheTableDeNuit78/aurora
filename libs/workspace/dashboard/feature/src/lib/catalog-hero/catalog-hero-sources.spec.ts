@@ -1,17 +1,10 @@
-import {
-    computed,
-    EnvironmentInjector,
-    Injector,
-    type Signal,
-    signal,
-} from '@angular/core';
+import { computed, type Signal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     XtreamHiddenTitlesService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
-    DatabaseService,
     DownloadsService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
@@ -212,17 +205,6 @@ describe('CatalogHeroSources', () => {
             })
         ),
     };
-
-    /** The page opened again: its own reader, the app's memory kept. */
-    function openAgain(contentType: 'vod' | 'series' = 'vod') {
-        const sources = Injector.create({
-            providers: [{ provide: CatalogHeroSources }],
-            parent: TestBed.inject(EnvironmentInjector),
-        }).get(CatalogHeroSources);
-        sources.contentType.set(contentType);
-        sources.playlistId.set('p1');
-        return sources;
-    }
 
     function create(): CatalogHeroSources {
         TestBed.configureTestingModule({
@@ -581,69 +563,6 @@ describe('CatalogHeroSources', () => {
         await settleRead();
         expect(sources.loading()).toBe(false);
         expect(titles(sources.sources())).toEqual(['Film 3']);
-    });
-
-    // The lock of 5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4: each visit
-    // started from a skeleton and waited for the database.
-    it('opens again on the titles it showed, before the database, which has the last word', async () => {
-        const answers: ((items: PortalAddedItem[] | Error) => void)[] = [];
-        read.mockImplementation(
-            () =>
-                new Promise<PortalAddedItem[]>((resolve, reject) =>
-                    answers.push((items) =>
-                        items instanceof Error ? reject(items) : resolve(items)
-                    )
-                )
-        );
-        const answer = async (items: PortalAddedItem[] | Error) => {
-            answers.pop()?.(items);
-            await settleRead();
-        };
-        const first = create();
-        first.playlistId.set('p1');
-        await settleRead();
-        expect(first.loading()).toBe(true);
-        await answer([film(1, 'p1'), film(2, 'p1')]);
-
-        // The same titles read again: nothing is drawn again.
-        const back = openAgain();
-        await settleRead();
-        expect(read).toHaveBeenCalledTimes(2);
-        expect(back.loading()).toBe(false);
-        const shown = back.sources();
-        expect(titles(shown)).toEqual(['Film 1', 'Film 2']);
-        await answer([film(1, 'p1'), film(2, 'p1')]);
-        expect(back.sources()).toBe(shown);
-
-        // Others since: the database's; and Series never shows Films'.
-        const later = openAgain();
-        await settleRead();
-        await answer([film(3, 'p1')]);
-        expect(titles(later.sources())).toEqual(['Film 3']);
-        const series = openAgain('series');
-        await settleRead();
-        expect(series.loading()).toBe(true);
-        await answer([]);
-
-        // A read that fails leaves the titles on screen.
-        const warn = jest.spyOn(console, 'warn').mockImplementation();
-        const failed = openAgain();
-        await settleRead();
-        await answer(new Error('database closed'));
-        expect(titles(failed.sources())).toEqual(['Film 3']);
-        warn.mockRestore();
-
-        // A category hidden while a read runs, then its answer: what was
-        // asked before is not shown again.
-        const hiding = openAgain();
-        await settleRead();
-        TestBed.inject(DatabaseService).visibilityWrites += 1;
-        await answer([film(3, 'p1')]);
-        expect(titles(hiding.sources())).toEqual(['Film 3']);
-        const hidden = openAgain();
-        await settleRead();
-        expect(hidden.loading()).toBe(true);
-        expect(hidden.sources()).toEqual([]);
     });
 
     // Measured in the e2e (17 Nov 2026): an account just added is still being

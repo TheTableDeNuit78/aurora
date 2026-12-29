@@ -10,7 +10,6 @@ import {
 } from './electron-test-fixtures';
 import {
     routePlayableStreams,
-    shownFilmSecond,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
@@ -30,7 +29,13 @@ const video = (page: Page) => page.locator('app-web-player-view video').first();
 const currentTime = (page: Page) =>
     video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
 
-const place = (page: Page) => video(page).evaluate(shownFilmSecond);
+// The title's second, relayed or not: the sound relay's stream starts at its
+// `?start=` (`html-video-audio-relay.ts`), its element's time from 0.
+const place = (page: Page) =>
+    video(page).evaluate((element: HTMLVideoElement) => {
+        const start = /[?&]start=([\d.]+)/.exec(element.currentSrc)?.[1];
+        return (start ? Number(start) : 0) + element.currentTime;
+    });
 
 /** « 0:17 », as the bandeau writes a second. */
 const clock = (seconds: number) =>

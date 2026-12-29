@@ -29,7 +29,6 @@ import {
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
 import {
-    ActorPagePlaces,
     ActorViewComponent,
     ActorViewItem,
     ActorViewScope,
@@ -78,9 +77,7 @@ export class StalkerActorRouteComponent {
     readonly isLoading = signal(true);
 
     readonly showScopeToggle = this.titleMatch.isAvailable;
-    readonly scope = signal<ActorViewScope>(
-        inject(ActorPagePlaces).back?.scope ?? 'portal'
-    );
+    readonly scope = signal<ActorViewScope>('portal');
     readonly isMatchingGlobal = signal(false);
     private readonly globalMatches = signal<CatalogTitleMatch[] | null>(null);
     private readonly matchRequest = createLatestRequestGuard();

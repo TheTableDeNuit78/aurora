@@ -6,10 +6,12 @@ import {
     inject,
     input,
     output,
+    signal,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+    DbCategoryType,
     XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
@@ -23,16 +25,17 @@ import {
     xtreamCategoryLanguageExceptionsKey,
 } from '@iptvnator/shared/interfaces/xtream-category-language-exceptions';
 import {
-    type CategoryListRequest,
-    categoryListRequest,
-    EveryXtreamCategoryService,
-} from '../every-xtream-category.service';
-import {
     foreignHiddenInBase,
     foreignHiddenInPcList,
 } from './foreign-hidden-categories';
 
 const KEYS = 'WORKSPACE.CONTEXT.FOREIGN_HIDDEN';
+
+interface ChipRequest {
+    readonly key: string;
+    readonly playlistId: string;
+    readonly type: DbCategoryType;
+}
 
 /**
  * 4-3 (C119 4; Hugo, 24 Nov 2026: « oui »): under « Tout », the column of
@@ -77,7 +80,6 @@ export class ContextForeignHiddenChipComponent {
     private readonly dbService = inject(DatabaseService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
-    private readonly every = inject(EveryXtreamCategoryService);
     protected readonly KEYS = KEYS;
 
     readonly provider = input.required<string>();
@@ -87,18 +89,37 @@ export class ContextForeignHiddenChipComponent {
     readonly choose = output<void>();
 
     /** Direct's, Films' or Séries' list of an Xtream account, option on. */
-    private readonly request = computed(() =>
-        this.provider() !== 'xtreams' ||
-        !this.dataSource ||
-        this.settingsStore.showFrenchContentOnly?.() === false
-            ? null
-            : categoryListRequest(this.playlistId(), this.section())
-    );
+    private readonly request = computed((): ChipRequest | null => {
+        const section = this.section();
+        const type: DbCategoryType | null =
+            section === 'vod'
+                ? 'movies'
+                : section === 'series'
+                  ? 'series'
+                  : section === 'live'
+                    ? 'live'
+                    : null;
+        if (
+            !type ||
+            this.provider() !== 'xtreams' ||
+            !this.dataSource ||
+            this.settingsStore.showFrenchContentOnly?.() === false
+        ) {
+            return null;
+        }
+        const playlistId = this.playlistId();
+        return { key: `${playlistId}\n${type}`, playlistId, type };
+    });
 
-    /** What the last read said, from the first image; see the service. */
+    private readonly read = signal<{
+        readonly key: string;
+        readonly count: number;
+    } | null>(null);
+
     readonly count = computed(() => {
         const request = this.request();
-        return request ? this.every.foreignHidden(request.key) : 0;
+        const read = this.read();
+        return request && read?.key === request.key ? read.count : 0;
     });
 
     constructor() {
@@ -107,14 +128,14 @@ export class ContextForeignHiddenChipComponent {
         // loaded, a turn after the column (as its own count does).
         effect((onCleanup) => {
             const request = this.request();
-            const shown = this.xtreamStore.getCategoriesBySelectedType();
+            this.xtreamStore.getCategoriesBySelectedType();
             if (!request || this.xtreamStore.isLoadingCategories()) return;
             let current = true;
             const later = setTimeout(() =>
-                this.countHidden(request, shown).then(
+                this.countHidden(request).then(
                     (count) => {
-                        if (current) {
-                            this.every.keepForeignHidden(request.key, count);
+                        if (current && count !== null) {
+                            this.read.set({ key: request.key, count });
                         }
                     },
                     // Unread, the column stays as it is, without a word.
@@ -128,14 +149,13 @@ export class ContextForeignHiddenChipComponent {
         });
     }
 
-    /** The count, 0 where no list of hidden ones can be read. */
-    private async countHidden(
-        request: CategoryListRequest,
-        shown: object
-    ): Promise<number> {
+    /** The count, or null where no list of hidden ones can be read. */
+    private async countHidden(request: ChipRequest): Promise<number | null> {
+        const dataSource = this.dataSource;
+        if (!dataSource) return null;
         if (this.runtime.supportsXtreamSqliteDataSource) {
             const [rows, saved] = await Promise.all([
-                this.every.read(request, shown),
+                dataSource.getAllCategories(request.playlistId, request.type),
                 this.dbService.getAppState(
                     xtreamCategoryLanguageExceptionsKey(request.playlistId)
                 ),
@@ -147,8 +167,8 @@ export class ContextForeignHiddenChipComponent {
             );
             return foreignHiddenInBase(rows, shownByHand);
         }
-        const lists = await this.dataSource?.pcCategoryLists?.();
+        const lists = await dataSource.pcCategoryLists?.();
         const list = await lists?.read(request.playlistId, request.type);
-        return list ? foreignHiddenInPcList(list) : 0;
+        return list ? foreignHiddenInPcList(list) : null;
     }
 }

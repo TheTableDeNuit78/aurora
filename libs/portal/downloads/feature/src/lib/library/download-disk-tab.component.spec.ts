@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -381,52 +380,6 @@ describe('DownloadDiskTabComponent', () => {
             getItem.mockRestore();
             setItem.mockRestore();
         }
-    });
-
-    it('moves a film, a whole series or the ticked rows to another folder (idea 145)', async () => {
-        const moved: number[][] = [];
-        fixture.componentInstance.relocateMany.subscribe((items) =>
-            moved.push(items.map(({ id }) => id).sort((a, b) => a - b))
-        );
-        const click = async (element: Element | null | undefined) => {
-            (element as HTMLElement).click();
-            await fixture.whenStable();
-        };
-        const openMenuOf = (title: string) =>
-            click(
-                fixture.nativeElement.querySelector(
-                    `.download-library__more[aria-label$=": ${title}"]`
-                )
-            );
-        const inMenu = () =>
-            TestBed.inject(OverlayContainer)
-                .getContainerElement()
-                .querySelector('[data-test-id="download-library-relocate"]');
-
-        // Without the PC side, nowhere.
-        await openMenuOf('Orbite Basse');
-        expect(inMenu()).toBeNull();
-        fixture.componentRef.setInput('canRelocate', true);
-        await fixture.whenStable();
-        expect(text(inMenu())).toContain('Déplacer vers…');
-        await click(inMenu());
-        await openMenuOf('Canal Saint-Ours');
-        await click(inMenu());
-
-        await click(byTestId('downloads-disk-view-list'));
-        for (const key of [SERIES.key, OTHER_MOVIE.key])
-            await click(
-                byTestId(`library-list-row-${key}`)?.querySelector(
-                    '[data-test-id="library-list-check"]'
-                )
-            );
-        await click(byTestId('library-list-relocate-chosen'));
-        expect(moved).toEqual([[9], [11, 12], [10, 11, 12]]);
-
-        fixture.componentRef.setInput('canRelocate', false);
-        await fixture.whenStable();
-        expect(byTestId('library-list-bar')).not.toBeNull();
-        expect(byTestId('library-list-relocate-chosen')).toBeNull();
     });
 
     it('shows neither total nor pills before the list is read', async () => {

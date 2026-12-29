@@ -1,7 +1,5 @@
 import { effect, untracked, WritableSignal } from '@angular/core';
-import { onWallClock } from '@iptvnator/shared/epg';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { epgListen } from '../epg-listen';
 import { EpgListScrollController } from './epg-list-scroll.controller';
 import { EpgListRow } from './epg-list-view.utils';
 
@@ -13,8 +11,6 @@ export interface EpgListViewEffectsContext {
     readonly programs: () => readonly EpgProgram[];
     readonly isViewToday: () => boolean;
     readonly channelName: () => string;
-    /** The channel whose guide is shown, when the host names it. */
-    readonly channelKey: () => string | null;
     readonly scroll: EpgListScrollController;
 }
 
@@ -26,12 +22,15 @@ export interface EpgListViewEffectsContext {
 export function registerEpgListViewEffects(
     ctx: EpgListViewEffectsContext
 ): void {
-    // 30s tick, on the half minute of the clock, reclassifies past/now/future
-    // and refreshes progress. The list is a controlled component
-    // (activeProgram/isLivePlayback come from the host), so the tick never
-    // clobbers active archive playback.
+    // 30s tick reclassifies past/now/future and refreshes progress. The list
+    // is a controlled component (activeProgram/isLivePlayback come from the
+    // host), so the tick never clobbers active archive playback.
     effect((onCleanup) => {
-        onCleanup(onWallClock(30_000, () => ctx.nowMs.set(Date.now())));
+        const intervalId = window.setInterval(
+            () => ctx.nowMs.set(Date.now()),
+            30_000
+        );
+        onCleanup(() => clearInterval(intervalId));
     });
 
     // Auto-focus the on-air row when a channel's EPG (re)loads or the list
@@ -47,13 +46,7 @@ export function registerEpgListViewEffects(
         const today = ctx.isViewToday();
         const channel = ctx.channelName();
         untracked(() =>
-            ctx.scroll.maybeAutoScroll(
-                list,
-                programs,
-                today,
-                channel,
-                ctx.channelKey()
-            )
+            ctx.scroll.maybeAutoScroll(list, programs, today, channel)
         );
     });
 
@@ -61,8 +54,6 @@ export function registerEpgListViewEffects(
         const list = ctx.list();
         if (list) {
             onCleanup(ctx.scroll.observeReturn(list));
-            const onScroll = () => ctx.scroll.updateNowStrip();
-            onCleanup(epgListen(list, 'scroll', onScroll));
         }
     });
 }

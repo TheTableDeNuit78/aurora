@@ -38,12 +38,6 @@ const initialPortalState: PortalState = {
     portalStatus: 'unavailable',
 };
 
-/** What the provider said of an account, and the connection it was asked on. */
-interface ProviderAnswer {
-    readonly credentials: XtreamCredentials;
-    readonly learned: Partial<XtreamPlaylistData>;
-}
-
 /**
  * Portal feature store for managing the current Xtream playlist and status.
  * Handles:
@@ -63,12 +57,6 @@ export function withPortal() {
             // Explicit selection/metadata writes and newer reads supersede
             // pending storage reads, even when the playlist id is unchanged.
             let playlistRequestId = 0;
-            // 5-COMPTE-1RE-PAGE-SANS-ATTENDRE-LA-BASE-F7: the provider can
-            // answer while the account's row is read (then created, when the
-            // storage has none). What it said outlives that row, and its
-            // clock is written once the row is there.
-            let rowRead: Promise<void> = Promise.resolve();
-            let saidMeanwhile: ProviderAnswer | null = null;
 
             /**
              * Whether a playlist (the store's current one, or the stored
@@ -92,44 +80,6 @@ export function withPortal() {
                 candidate.password === credentials.password &&
                 (candidate.userAgent?.trim() || undefined) ===
                     credentials.userAgent;
-
-            const readRow = async (): Promise<void> => {
-                const playlistId = store.playlistId();
-                if (!playlistId) {
-                    return;
-                }
-                const requestId = ++playlistRequestId;
-                saidMeanwhile = null;
-
-                try {
-                    const playlist = await dataSource.getPlaylist(playlistId);
-                    if (requestId !== playlistRequestId) {
-                        return;
-                    }
-
-                    if (playlist) {
-                        // Set by the status check while the row was read,
-                        // which TypeScript cannot see from here.
-                        const said = saidMeanwhile as ProviderAnswer | null;
-                        patchState(store, {
-                            currentPlaylist:
-                                said && answersFor(playlist, said.credentials)
-                                    ? { ...playlist, ...said.learned }
-                                    : playlist,
-                        });
-                        return;
-                    }
-
-                    const currentPlaylist = store.currentPlaylist();
-                    if (!currentPlaylist || currentPlaylist.id !== playlistId) {
-                        return;
-                    }
-
-                    await dataSource.createPlaylist(currentPlaylist);
-                } catch (error) {
-                    logger.error('Error fetching playlist', error);
-                }
-            };
 
             /**
              * The Favorites / Recent catch-up resolver reads the STORED
@@ -171,11 +121,43 @@ export function withPortal() {
                 },
 
                 /**
-                 * Fetch playlist details from data source. The status can be
-                 * checked meanwhile: what it learns is kept.
+                 * Fetch playlist details from data source
                  */
-                fetchPlaylist(): Promise<void> {
-                    return (rowRead = readRow());
+                async fetchPlaylist(): Promise<void> {
+                    const playlistId = store.playlistId();
+                    if (!playlistId) {
+                        return;
+                    }
+                    const requestId = ++playlistRequestId;
+
+                    try {
+                        const playlist =
+                            await dataSource.getPlaylist(playlistId);
+                        if (requestId !== playlistRequestId) {
+                            return;
+                        }
+
+                        if (playlist) {
+                            patchState(store, { currentPlaylist: playlist });
+                            return;
+                        }
+
+                        const currentPlaylist = store.currentPlaylist();
+                        if (
+                            !currentPlaylist ||
+                            currentPlaylist.id !== playlistId
+                        ) {
+                            return;
+                        }
+
+                        await dataSource.createPlaylist(currentPlaylist);
+                        if (requestId !== playlistRequestId) {
+                            return;
+                        }
+                        patchState(store, { currentPlaylist });
+                    } catch (error) {
+                        logger.error('Error fetching playlist', error);
+                    }
                 },
 
                 setCurrentPlaylist(playlist: XtreamPlaylistData | null): void {
@@ -229,14 +211,15 @@ export function withPortal() {
                             current?.id === playlist.id &&
                             answersFor(current, credentials);
                         if (describesCurrent) {
-                            const learned = {
-                                allowedOutputFormats,
-                                ...(serverTimezone ? { serverTimezone } : {}),
-                            };
-                            saidMeanwhile = { credentials, learned };
                             patchState(store, {
                                 portalStatus,
-                                currentPlaylist: { ...current, ...learned },
+                                currentPlaylist: {
+                                    ...current,
+                                    allowedOutputFormats,
+                                    ...(serverTimezone
+                                        ? { serverTimezone }
+                                        : {}),
+                                },
                             });
                         }
                         // Always offered to storage, never gated on the
@@ -245,7 +228,6 @@ export function withPortal() {
                         // row-level check inside the transform knows whether
                         // the row does too.
                         if (serverTimezone) {
-                            await rowRead;
                             await rememberServerTimezone(
                                 playlist.id,
                                 credentials,

@@ -1,5 +1,5 @@
 import { ListRange } from '@angular/cdk/collections';
-import { DestroyRef, effect, untracked } from '@angular/core';
+import { DestroyRef } from '@angular/core';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, Subscription, take } from 'rxjs';
@@ -31,8 +31,6 @@ export interface EpgGuideViewportHost {
     channelColumnPx(): number;
     blocksFor(row: number): TimelineRenderBlock[];
     activeRow(): number;
-    /** « Now » on the track; null when the day shown is another. */
-    nowLeftPx(): number | null;
     ensureLoaded(channels: readonly EpgGuideChannel[]): void;
     /** Reports the viewport's horizontal offset; drives the ruler and now-line. */
     setScrollLeft(left: number): void;
@@ -57,23 +55,6 @@ export class EpgGuideViewportController {
     constructor(private readonly host: EpgGuideViewportHost) {}
 
     /**
-     * Watch the viewport from the moment it is there; `arrive` runs once, after
-     * its first rows are drawn. Call it in an injection context.
-     */
-    follow(destroyRef: DestroyRef, arrive: () => void): void {
-        effect(() => {
-            const viewport = this.host.viewport();
-            if (!viewport) return;
-            untracked(() => {
-                this.watch(viewport, destroyRef);
-                this.whenRowsRendered(viewport, destroyRef, () =>
-                    this.host.afterRender(arrive)
-                );
-            });
-        });
-    }
-
-    /**
      * Reload as the viewport renders new rows, mirror its horizontal offset and
      * re-measure it when the host resizes — all until the host is destroyed.
      * `elementScrolled()` runs outside the zone, and the signal write it feeds
@@ -95,21 +76,7 @@ export class EpgGuideViewportController {
                 this.host.setScrollLeft(element.scrollLeft);
             });
         this.reportLaneWidth(element);
-        this.expectNow(element);
         this.observeSize(viewport, element, destroyRef);
-    }
-
-    /**
-     * The rows draw only what is near the visible lane: the first ones already
-     * look where `arrive` is about to scroll, instead of drawing midnight.
-     */
-    private expectNow(element: HTMLElement): void {
-        const now = this.host.nowLeftPx();
-        const column = this.host.channelColumnPx();
-        if (now === null || element.clientWidth <= column) return;
-        this.host.setScrollLeft(
-            guideNowScrollLeft(element.clientWidth, now, column)
-        );
     }
 
     /**
@@ -256,8 +223,6 @@ export class EpgGuideViewportController {
             },
             animate
         );
-        // Its event comes with the next frame: the rows draw there in this one.
-        if (!animate) this.host.setScrollLeft(element.scrollLeft);
     }
 
     /**

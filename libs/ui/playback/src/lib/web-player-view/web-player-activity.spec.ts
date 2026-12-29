@@ -67,7 +67,6 @@ describe('owned web-player activity', () => {
             currentTime: 5.8,
             duration: 6,
             playing: true,
-            audioCodec: 'ac3',
         });
         expect(events.checkpoint).toHaveBeenCalledTimes(1);
         activity.flush();
@@ -76,7 +75,6 @@ describe('owned web-player activity', () => {
                 activitySessionId: 'a',
                 positionSeconds: 5.8,
                 durationSeconds: 6,
-                audioCodec: 'ac3',
             })
         );
         activity.flush();

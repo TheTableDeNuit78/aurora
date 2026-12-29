@@ -4,6 +4,7 @@ import {
     closeElectronApp,
     expect,
     goToDashboard,
+    launchElectronApp,
     openSettings,
     openSettingsSection,
     openWorkspaceSection,
@@ -13,15 +14,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import {
-    delayIpcChannel,
-    launchElectronWithChannelHolds,
-} from './ipc-channel-hold';
-import { watchPaintedText } from './painted-text.helpers';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
-
-/** What the page asks the database. */
-const TITLES_QUESTION = 'DB_GET_CONTENT_BY_XTREAM_IDS';
 
 /** Settings → General → « Français seul », saved. */
 async function setFrenchContentOnly(page: Page, on: boolean): Promise<void> {
@@ -69,9 +62,7 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
     }) => {
         test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
-        const app = await launchElectronWithChannelHolds(dataDir, [
-            TITLES_QUESTION,
-        ]);
+        const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
             await addXtreamPortal(page, {
@@ -165,24 +156,9 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
                     `/xtreams/${films.playlistId}/vod/[^/]+/(${movieIds.join('|')})$`
                 )
             );
-            // Its titles are in the first picture: it came empty, and waited
-            // for the database (5-NOUVEAUTES-REVENUE-DES-LA-1RE-IMAGE-F4). Two
-            // seconds away here: a test's small one answers before the first
-            // picture is painted.
-            await delayIpcChannel(app, TITLES_QUESTION, 2_000);
-            const counted = await watchPaintedText(page, {
-                items: '[data-test-id="new-titles-page"]',
-                named: 'New titles',
-                text: '[data-test-id="new-titles-chip-all"] b',
-            });
             await page.goBack();
             await expect(page).toHaveURL(/\/workspace\/new-titles$/);
             await expect(grids).toHaveCount(2);
-            await page.screenshot({
-                path: test.info().outputPath('nouveautes-revenue.png'),
-            });
-            await expect.poll(counted).toEqual(['3']);
-            await delayIpcChannel(app, TITLES_QUESTION, 0);
 
             // One « Retour », the header's (both showed in the exe at 21:48),
             // back to where we came from.

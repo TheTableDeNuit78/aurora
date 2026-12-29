@@ -1,6 +1,3 @@
-import type { Page } from '@playwright/test';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'path';
 import {
     addXtreamPortal,
@@ -28,10 +25,6 @@ import { openActiveAccount } from './support/open-active-account';
 // on at once (in e2e runs it is off unless its delay is set). The rows get
 // their list's backdrop, the account is marked, and a sheet opened while its
 // detail is held shows the list's backdrop.
-// The same three launches carry the other search done at rest (idea 55): fifty
-// logos on a site that no longer answers, the same ones on another site of the
-// account. The second launch searches, and the old addresses show their
-// pictures; the third searches nothing, and shows them from what was kept.
 // ---------------------------------------------------------------------------
 
 const ACCOUNT = { username: 'marketing', password: 'marketing' };
@@ -76,51 +69,6 @@ function firstBackdrop(value: unknown): string | undefined {
     return undefined;
 }
 
-/** The new site of the logos, and the address of one that is gone. */
-async function startLogoSites() {
-    const png = Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-        'base64'
-    );
-    const listen = async () => {
-        const server = createServer((request, response) => {
-            const held = /^\/logos\/\d+\.png$/.test(request.url ?? '');
-            response.writeHead(held ? 200 : 404, {
-                'content-type': held ? 'image/png' : 'text/plain',
-                'cache-control': 'no-store',
-            });
-            response.end(held ? png : undefined);
-        });
-        await new Promise<void>((resolve) =>
-            server.listen(0, '127.0.0.1', resolve)
-        );
-        const { port } = server.address() as AddressInfo;
-        const close = () =>
-            new Promise<void>((resolve) => {
-                server.closeAllConnections();
-                server.close(() => resolve());
-            });
-        return { origin: `http://127.0.0.1:${port}`, close };
-    };
-    // Both open at once: two ports.
-    const [now, gone] = await Promise.all([listen(), listen()]);
-    await gone.close();
-    return { now: now.origin, gone: gone.origin, close: now.close };
-}
-
-/** Whether the page shows the picture of this address. */
-const shows = (page: Page, address: string) =>
-    page.evaluate(
-        (src) =>
-            new Promise<boolean>((resolve) => {
-                const image = new Image();
-                image.onload = () => resolve(image.naturalWidth > 0);
-                image.onerror = () => resolve(false);
-                image.src = src;
-            }),
-        address
-    );
-
 type SeriesRow = { xtream_id: number; backdrop_url: string | null };
 
 test.describe('Aurora: the series imported before their list backdrops get them once (C158 a)', () => {
@@ -131,7 +79,6 @@ test.describe('Aurora: the series imported before their list backdrops get them 
         test.setTimeout(300_000);
         await resetMockServers(request, ['xtream']);
         const portal = await startSlowXtreamPortal();
-        const logos = await startLogoSites();
         try {
             const listed = (await (
                 await request.get(
@@ -202,23 +149,6 @@ test.describe('Aurora: the series imported before their list backdrops get them 
                     dataDir,
                     `DELETE FROM app_state WHERE key = '${FILL_KEY}${playlistId}'`
                 );
-                // Fifty channels with a logo of each site.
-                await sql(
-                    app,
-                    dataDir,
-                    `INSERT INTO content (category_id, xtream_id, title, type, poster_url)
-                     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100)
-                     SELECT (SELECT id FROM categories WHERE type = 'live' LIMIT 1), 900000 + i, 'Logo ' || i, 'live',
-                            CASE WHEN i > 50 THEN '${logos.now}' ELSE '${logos.gone}' END || '/logos/' || i || '.png' FROM n`
-                );
-                // read once: the picture itself settles it, loaded or failed
-                expect(await shows(page, `${logos.now}/logos/1.png`)).toBe(
-                    true
-                );
-                // read once: asked again, the new address could be known by then
-                expect(await shows(page, `${logos.gone}/logos/1.png`)).toBe(
-                    false
-                );
             } finally {
                 await closeElectronApp(app);
             }
@@ -228,9 +158,7 @@ test.describe('Aurora: the series imported before their list backdrops get them 
                 env: { AURORA_SERIES_BACKDROP_FILL_START_MS: '0' },
             };
             const launched = Date.now();
-            app = await launchElectronApp(dataDir, {
-                env: { ...fillOn.env, AURORA_MOVED_PICTURES_START_MS: '0' },
-            });
+            app = await launchElectronApp(dataDir, fillOn);
             let filledAfterMs = 0;
             try {
                 const page = app.mainWindow;
@@ -261,12 +189,6 @@ test.describe('Aurora: the series imported before their list backdrops get them 
                 console.log(
                     `[C158 a] ${rows.length} series filled, the account marked ${filledAfterMs} ms after the launch`
                 );
-                // The logos of the site that is gone, from the one that holds them.
-                await expect
-                    .poll(() => shows(page, `${logos.gone}/logos/2.png`), {
-                        timeout: 60_000,
-                    })
-                    .toBe(true);
 
                 // 4. A sheet opened while its detail is held: the list's backdrop.
                 // A restart shows the last view: the account opened again
@@ -320,15 +242,6 @@ test.describe('Aurora: the series imported before their list backdrops get them 
             // 6. Once per account, even after a restart: nothing asked again.
             app = await launchElectronApp(dataDir, fillOn);
             try {
-                // No search in this launch: what the last one kept.
-                // read once: a retry would let this launch find it by itself
-                expect(
-                    await shows(app.mainWindow, `${logos.gone}/logos/3.png`)
-                ).toBe(true);
-                // read once: the picture itself settles it, loaded or failed
-                expect(
-                    await shows(app.mainWindow, `${logos.gone}/none.png`)
-                ).toBe(false);
                 await openActiveAccount(app.mainWindow);
                 const waitMs = Math.max(5_000, filledAfterMs * 3);
                 await app.mainWindow.waitForTimeout(waitMs);
@@ -345,7 +258,6 @@ test.describe('Aurora: the series imported before their list backdrops get them 
             }
         } finally {
             await portal.close();
-            await logos.close();
         }
     });
 });

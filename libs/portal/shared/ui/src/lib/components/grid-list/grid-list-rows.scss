@@ -258,16 +258,6 @@
         white-space: nowrap;
     }
 
-    // Idea 50: what the channel really sent, kept whole after a long name.
-    .channel-row-seen {
-        flex: none;
-        color: var(--app-faint-color, #8b8b94);
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-        font-weight: 400;
-        white-space: nowrap;
-    }
-
     // `.titrePrefixe` (communs.md C8), as on the tile.
     .channel-row-prefix {
         flex: none;

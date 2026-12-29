@@ -132,10 +132,6 @@ describe('serverHealthRows (4-19)', () => {
         expect(cause(CHECKING_FACTS)).toBeNull();
         expect(oneRow(silent).usable).toBe(false);
         expect(oneRow(ok(30, 10)).usable).toBe(true);
-        // The date read last time is no answer: nothing to measure yet.
-        const { expiresAtSeconds } = ok(30, 10);
-        const asked = oneRow({ ...CHECKING_FACTS, expiresAtSeconds });
-        expect([asked.left.kind, asked.usable]).toEqual(['active', false]);
     });
 
     it('marks the principal: green, slow, silent with a backup serving, grey while read', () => {
