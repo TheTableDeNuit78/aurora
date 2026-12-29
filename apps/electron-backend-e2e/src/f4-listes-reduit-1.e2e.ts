@@ -39,28 +39,27 @@ import {
 } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
-// The gestures of a sheet on GitHub's machines (window 4, 29 Dec 2026, C731),
-// after the race of the lists: the PC's own probe, untouched,
-// tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs, its two
-// suites one after the other: « fiches » (a film's saga, an actor's page, the
-// other versions, a show's seasons and creator) and « vu » (seen, taken away,
-// the link copied). A measure played once, never committed.
+// The speed race of the lists on GitHub's machines (window 4, 29 Dec 2026,
+// C731), after window 1's race of the gestures: the PC's own probe,
+// tools/aurora-speed/measure-listes.cjs, untouched (Films, Series, Search: a
+// category, a sort, a filter, a sheet opened and left), on the real app opened
+// in turn with each side. A measure played once, never committed.
 //
 // The file's name says the mode and the machine. « voir »: one machine, the
 // app without its animations, the same slowed, then the app with them, to see
 // what the made-up profile lacks. « reduit », « normal »: three copies of one
 // build, C, the app; D, the same files; L, the app with 40 ms of work added to
-// every gesture. With f4-gestes-fiche-avant.json beside it, A, the app before a
+// every gesture. With f4-listes-avant.json beside it, A, the app before a
 // change the PC has already judged, takes the place of L. The judge:
 // juger.cjs, notes/.
 //
 // The machine has neither his account nor his TMDB key: a made-up catalog, and
-// a made-up TMDB that knows it. Nothing leaves the machine.
+// answers of TMDB made up from the words asked for. Nothing leaves the machine.
 // ---------------------------------------------------------------------------
 
 type Side = 'A' | 'C' | 'D' | 'L';
 /** The files as the app before had them; null: it did not have the file. */
-const BEFORE_FILE = join(__dirname, 'f4-gestes-fiche-avant.json');
+const BEFORE_FILE = join(__dirname, 'f4-listes-avant.json');
 const BEFORE = existsSync(BEFORE_FILE)
     ? (JSON.parse(readFileSync(BEFORE_FILE, 'utf8')) as {
           backend: boolean;
@@ -68,16 +67,16 @@ const BEFORE = existsSync(BEFORE_FILE)
       })
     : null;
 const THIRD: Side = BEFORE ? 'A' : 'L';
-/** Every order twice over the twelve machines. */
+/** Every order once over the six machines, each then played backwards. */
 const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
 const [, MODE = 'reduit', NUMBER = '1'] =
-    /-gestes-fiche-(voir|reduit|normal)-(\d+)\.e2e\./.exec(basename(__filename)) ?? [];
+    /-listes-(voir|reduit|normal)-(\d)\.e2e\./.exec(basename(__filename)) ?? [];
 const LOOK = MODE === 'voir';
 const MACHINE = Number(NUMBER);
 const ORDER = ORDERS[(MACHINE - 1) % ORDERS.length]
     .replace('L', THIRD)
     .split('') as Side[];
-/** One pass of the two suites: `still`, without the animations. */
+/** One pass of the probe: `still`, without the animations. */
 interface Turn {
     side: Side;
     still: boolean;
@@ -88,11 +87,14 @@ const TURNS: Turn[] = LOOK
           { side: 'L', still: true },
           { side: 'C', still: false },
       ]
-    : ORDER.map((side) => ({ side, still: MODE === 'reduit' }));
-const LAST_START_MS = 31 * 60_000;
+    : [...ORDER, ...[...ORDER].reverse()].map((side) => ({
+          side,
+          still: MODE === 'reduit',
+      }));
+const LAST_START_MS = 33 * 60_000;
 const SLOWER_MS = 40;
 const WEB = join(workspaceRoot, 'dist/apps/web');
-const HOME = join(workspaceRoot, 'dist/course-gestes-fiche');
+const HOME = join(workspaceRoot, 'dist/course-listes');
 const SIDES = join(HOME, 'cotes');
 /** Where the probe looks for the profile (AURORA_MAIN, SPEED_WINDOW). */
 const PROFILE = join(HOME, '.aurora/profil-mesure-speed-course');
@@ -110,10 +112,7 @@ const ELECTRON = join(
 );
 const TOOLS = join(workspaceRoot, 'tools/aurora-speed');
 const SCREENS = join(TOOLS, 'measure.cjs');
-const SHEETS = join(TOOLS, 'gestures-f4/gestes-fiche/measure-fiches.cjs');
-const CHOOSE = join(TOOLS, 'gestures-f4/gestes-fiche/choisir-fiches.cjs');
-const SUITES = ['fiches', 'vu'] as const;
-type Suite = (typeof SUITES)[number];
+const LISTS = join(TOOLS, 'measure-listes.cjs');
 /** TMDB's names lead nowhere: what the fake does not answer in time fails here. */
 const NOWHERE =
     '--host-resolver-rules=MAP api.themoviedb.org 127.0.0.1:9,MAP image.tmdb.org 127.0.0.1:9';
@@ -265,9 +264,11 @@ const named = (at: number) =>
         : word(at);
 
 /**
- * The lists of chargement-serveur.cjs with names of their own, that the made-up
- * TMDB below knows; one film in ten has the name of the one before it, and one
- * has six copies: its menu shows its other versions.
+ * The lists of chargement-serveur.cjs with what this probe looks for: titles
+ * without an « s » (its search of the list types that letter), « Star … » in
+ * the three kinds, one film in ten named like the one before it, categories
+ * that share a prefix (the column folds them by it), one in three with an
+ * « ac », and marks and dates that no two sorts give in the same order.
  */
 function dressed(lists: Record<string, Buffer>): Record<string, Buffer> {
     type Row = Record<string, string | number | null>;
@@ -295,8 +296,7 @@ function dressed(lists: Record<string, Buffer>): Record<string, Buffer> {
         row['name'] = `FR - ${named(at)} TV ${at}`;
     });
     change('get_vod_streams', (row, at) => {
-        const own =
-            at >= 7_000 && at < 7_006 ? 7_000 : at % 10 === 1 ? at - 1 : at;
+        const own = at % 10 === 1 ? at - 1 : at;
         row['title'] = `FR - ${named(own)} Film ${own}`;
         row['name'] = `${row['title']} (2021)`;
         row['added'] = date(at);
@@ -349,46 +349,13 @@ const POSTER = () =>
         )
     );
 
-/**
- * The film and the show whose sheets the probe opens (choisir-fiches.cjs takes
- * them in the base): only the ten titles around each have a saga, or a creator,
- * so every side of the race chooses the same two.
- */
-const FILM = 5_012;
-const SHOW = 3_012;
-const SAGA = 610_001;
-const CREATOR = 710_001;
-const filmName = (at: number) => `${named(at)} Film ${at}`;
-const showName = (at: number) => `${named(at)} ${at}`;
-/** The ten titles of one, without the second, that has the name of the first. */
-const around = (at: number) =>
-    [0, 2, 3, 4, 5, 6, 7, 8, 9].map((step) => at - (at % 10) + step);
-/** The twelve that TMDB says are like it: none of its ten. */
-const after = (at: number) =>
-    [...around(at + 10), ...around(at + 20)].slice(0, 12);
-const numberOf = (words: string) =>
-    [...words].reduce(
+/** TMDB, made up: five titles of the words asked for, the first one exactly. */
+function tmdb(url: URL): object {
+    const words = url.searchParams.get('query') ?? 'Tendance';
+    const start = [...words].reduce(
         (sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9_000_000,
         7
     );
-const PEOPLE = 'Alma Bruno Chloé David Emma Farid Gilda Hector'
-    .split(' ')
-    .map((name, order) => ({
-        character: `Rôle ${order + 1}`,
-        id: 720_001 + order,
-        name: `${name} Mesure`,
-        order,
-        profile_path: `/affiche-${order}.png`,
-    }));
-/** Longer than the page of an actor shows: its button unfolds the rest. */
-const BIOGRAPHY = Array.from(
-    { length: 6 },
-    (_, part) =>
-        `Partie ${part + 1}. ${'Une vie inventée pour la mesure, avec ses débuts, ses rôles et ses voyages. '.repeat(7).trim()}`
-).join('\n\n');
-
-/** TMDB, made up: the sheets, the saga, the people, and five titles of the words asked for, the first one exactly. */
-function tmdb(url: URL): object {
     const title = (id: number, name: string) => ({
         backdrop_path: `/fond-${id % 20}.png`,
         first_air_date: '2021-01-01',
@@ -405,134 +372,26 @@ function tmdb(url: URL): object {
         vote_average: 7.1,
         vote_count: 100,
     });
-    /** A title of the made-up catalog, under the number a search for it gives. */
-    const found = (name: string) => {
-        const id = numberOf(name);
-        known.set(id, name);
-        return title(id, name);
-    };
-    const films = () => around(FILM).map((at) => found(filmName(at)));
-    const shows = () => around(SHOW).map((at) => found(showName(at)));
-
-    const person = Number(/\/person\/(\d+)/.exec(url.pathname)?.[1]);
-    if (person) {
-        const credit = (media: string, popularity: number) => (row: object) => ({
-            ...row,
-            character: 'Un rôle',
-            media_type: media,
-            popularity,
-        });
-        // As a real career: most of it is in no list of the provider.
-        const elsewhere = Array.from({ length: 40 }, (_, at) =>
-            title(800_001 + at, `Ailleurs seulement ${at + 1}`)
-        );
-        return {
-            biography: BIOGRAPHY,
-            birthday: '1975-01-01',
-            combined_credits: {
-                cast: [
-                    ...films().map(credit('movie', 50)),
-                    ...shows().map(credit('tv', 40)),
-                    ...elsewhere.slice(0, 25).map(credit('movie', 20)),
-                    ...elsewhere.slice(25).map(credit('tv', 10)),
-                ],
-                crew:
-                    person === CREATOR
-                        ? shows().map((row) => ({
-                              ...row,
-                              department: 'Creator',
-                              job: 'Creator',
-                              media_type: 'tv',
-                          }))
-                        : [],
-            },
-            id: person,
-            name:
-                PEOPLE.find(({ id }) => id === person)?.name ??
-                'Inès Créatrice',
-            place_of_birth: 'Paris, France',
-            profile_path: '/affiche-9.png',
-        };
-    }
-    if (/\/collection\//.test(url.pathname))
-        return { id: SAGA, name: 'La saga de mesure', parts: films() };
-    const season = Number(/\/season\/(\d+)/.exec(url.pathname)?.[1]);
-    if (season)
-        return {
-            episodes: Array.from({ length: 10 }, (_, index) => ({
-                air_date: '2021-01-01',
-                episode_number: index + 1,
-                name: `Le chapitre ${index + 1} de la saison ${season}`,
-                overview: `Le résumé inventé du chapitre ${index + 1}.`,
-                runtime: 45,
-                season_number: season,
-                still_path: `/fond-${index}.png`,
-                vote_average: 7.1,
-                vote_count: 100,
-            })),
-            poster_path: `/affiche-${season}.png`,
-            season_number: season,
-        };
-    const [, kind, asked] =
-        /\/(movie|tv)\/(\d+)/.exec(url.pathname) ?? [];
+    const asked = /\/(?:movie|tv)\/(\d+)/.exec(url.pathname);
     if (asked) {
-        const id = Number(asked);
-        const name = known.get(id) ?? `Titre ${id}`;
-        const at = Number(/(\d+)$/.exec(name)?.[1]);
-        const film = kind === 'movie';
-        const ofTheTen = film
-            ? name === filmName(at) && around(FILM).includes(at)
-            : name === showName(at) && around(SHOW).includes(at);
+        const id = Number(asked[1]);
         return {
-            ...title(id, name),
-            aggregate_credits: {
-                cast: PEOPLE.map(({ character, ...one }) => ({
-                    ...one,
-                    roles: [{ character, episode_count: 20 }],
-                    total_episode_count: 20,
-                })),
-            },
-            belongs_to_collection:
-                film && ofTheTen
-                    ? { id: SAGA, name: 'La saga de mesure' }
-                    : null,
-            content_ratings: { results: [{ iso_3166_1: 'FR', rating: '12' }] },
-            created_by:
-                !film && ofTheTen
-                    ? [{ id: CREATOR, name: 'Inès Créatrice' }]
-                    : [],
-            credits: { cast: PEOPLE, crew: [] },
+            ...title(id, known.get(id) ?? `Titre ${id}`),
+            cast: [],
+            credits: { cast: [], crew: [] },
+            crew: [],
             external_ids: {},
             genres: [{ id: 18, name: 'Drame' }],
             number_of_seasons: 2,
-            recommendations: {
-                results: after(at || 0).map((next) =>
-                    found(film ? filmName(next) : showName(next))
-                ),
-            },
-            release_dates: {
-                results: [
-                    {
-                        iso_3166_1: 'FR',
-                        release_dates: [{ certification: '12', type: 3 }],
-                    },
-                ],
-            },
+            results: [],
             runtime: 100,
-            seasons: [1, 2].map((number) => ({
-                air_date: '2021-01-01',
-                episode_count: 10,
-                poster_path: `/affiche-${number}.png`,
-                season_number: number,
-            })),
             videos: { results: [] },
         };
     }
-    const words = url.searchParams.get('query') ?? 'Tendance';
     const results = Array.from({ length: 5 }, (_, at) => {
         const name = at === 0 ? words : `${words} ${at + 1}`;
-        known.set(numberOf(words) + at, name);
-        return title(numberOf(words) + at, name);
+        known.set(start + at, name);
+        return title(start + at, name);
     });
     return { page: 1, results, total_pages: 1, total_results: results.length };
 }
@@ -724,11 +583,7 @@ interface Read {
 async function probe(
     script: string,
     port: number,
-    {
-        launchOnly = false,
-        still,
-        suite,
-    }: { launchOnly?: boolean; still: boolean; suite?: Suite }
+    { still, launchOnly = false }: { launchOnly?: boolean; still: boolean }
 ): Promise<Read> {
     const result = join(SIDES, `passage-${port}.json`);
     const app = spawn(
@@ -765,7 +620,6 @@ async function probe(
                     AURORA_MAIN: HOME,
                     SPEED_WINDOW: 'course',
                     ...(launchOnly ? { MESURE_DEMARRAGE_SEUL: '1' } : {}),
-                    ...(suite ? { FICHES_SUITE: suite } : {}),
                 },
                 stdio: ['ignore', 'pipe', 'pipe'],
             }
@@ -776,8 +630,8 @@ async function probe(
         const tooLong = setTimeout(() => measure.kill(), 9 * 60_000);
         const code = await new Promise((done) => measure.once('exit', done));
         clearTimeout(tooLong);
-        // Code 1 of a suite: one of its gestures failed; the others are there.
-        if (!existsSync(result) || (code !== 0 && script !== SHEETS))
+        // Code 1 of the lists: one of its gestures failed; the others are there.
+        if (!existsSync(result) || (code !== 0 && script !== LISTS))
             throw new Error(
                 `${basename(script)}, code ${code}: ${said.slice(-400)}`
             );
@@ -906,12 +760,12 @@ async function drawSheet(path: string, pictures: Picture[]): Promise<void> {
         .toFile(path);
 }
 
-test(`@electron @aurora « gestes d'une fiche », ${LOOK ? 'ce qui manque au faux profil' : `la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}`}, ${MODE} (la 4, une mesure)`, async () => {
+test(`@electron @aurora « listes », ${LOOK ? 'ce qui manque au faux profil' : `la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}`}, ${MODE} (la 4, une mesure)`, async () => {
     test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
     const lines = [
-        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, partie: `gestes-fiche-${MODE}`, processeur: cpus()[0]?.model, tours: TURNS.map(({ side }) => side).join('') })}`,
+        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, partie: `listes-${MODE}`, processeur: cpus()[0]?.model, tours: TURNS.map(({ side }) => side).join('') })}`,
     ];
     const played: Pass[] = [];
     const missed: string[] = [];
@@ -972,37 +826,6 @@ test(`@electron @aurora « gestes d'une fiche », ${LOOK ? 'ce qui manque au fau
         }
         const app = await launchElectronApp(PROFILE, { args: [NOWHERE] });
         const page = app.mainWindow;
-        // Here alone, before anything is counted: a route turns the page's
-        // cache off (the passes are answered by answerTmdb).
-        await page.route(
-            /^https:\/\/(api\.themoviedb|image\.tmdb)\.org\//,
-            async (route) => {
-                const url = new URL(route.request().url());
-                const picture = url.hostname === 'image.tmdb.org';
-                await route.fulfill({
-                    body: picture ? POSTER() : JSON.stringify(tmdb(url)),
-                    contentType: picture ? 'image/png' : 'application/json',
-                    headers: { 'access-control-allow-origin': '*' },
-                });
-            }
-        );
-        /** A sheet by its address, as the probe opens it, until TMDB's row is there. */
-        const openSheet = async (address: string, row: string) => {
-            await page.evaluate((to) => {
-                history.pushState(
-                    null,
-                    '',
-                    location.href.replace(/workspace\/.*$/, to)
-                );
-                dispatchEvent(new PopStateEvent('popstate', { state: null }));
-            }, address);
-            await expect(
-                page.locator(`[data-test-id="${row}"] .similar-card`).first(),
-                `the row ${row}`
-            ).toBeAttached({ timeout: 60_000 });
-            // The base is written after the page is drawn.
-            await pause(3_000);
-        };
         try {
             await addXtreamPortal(page, {
                 password: 'mesure',
@@ -1058,41 +881,17 @@ test(`@electron @aurora « gestes d'une fiche », ${LOOK ? 'ce qui manque au fau
             await expect(
                 page.locator('.rails-page img').first()
             ).toBeVisible({ timeout: 60_000 });
-            // The provider numbers its titles from 1, and spreads them over
-            // its categories (chargement-serveur.cjs, « preparer »).
-            const at = `workspace/xtreams/${playlistId}`;
-            await openSheet(
-                `${at}/vod/${1 + ((FILM + 1) % 142)}/${FILM + 1}`,
-                'tmdb-saga'
+            // Three older searches (recent-searches.service.ts): the probe takes
+            // one away, then clears the others; its own « star » goes above them.
+            await page.evaluate(() =>
+                localStorage.setItem(
+                    'aurora-recent-searches',
+                    JSON.stringify(['star wa', 'star bo', 'babaco'])
+                )
             );
-            await goToDashboard(page);
-            await openSheet(
-                `${at}/series/${1 + ((SHOW + 1) % 97)}/${SHOW + 1}`,
-                'tmdb-creator'
-            );
-            await goToDashboard(page);
         } finally {
             await closeElectronApp(app);
         }
-        // What the probe will choose, said before the long part: without the
-        // three sheets, nothing below can be read.
-        const chosen = spawnSync(
-            process.execPath,
-            [
-                '--no-warnings',
-                CHOOSE,
-                join(PROFILE, 'databases', 'iptvnator.db'),
-            ],
-            { encoding: 'utf8' }
-        );
-        note(
-            `fiches ${(chosen.stdout || chosen.stderr).replace(/\s+/g, ' ').slice(0, 900)}`
-        );
-        expect(chosen.status, 'the sheets are chosen').toBe(0);
-        for (const sheet of ['film', 'versions', 'serie'])
-            expect(chosen.stdout, `a sheet « ${sheet} »`).toMatch(
-                new RegExp(`"${sheet}": \\{\\s*"compte"`)
-            );
         if (BEFORE) await place('A', false);
         else await makeSides();
 
@@ -1101,7 +900,7 @@ test(`@electron @aurora « gestes d'une fiche », ${LOOK ? 'ce qui manque au fau
             side: Side,
             from: string,
             script: string,
-            how: { launchOnly?: boolean; still: boolean; suite?: Suite }
+            how: { launchOnly?: boolean; still: boolean }
         ) => {
             copy(from, PROFILE);
             await place(side, true);
@@ -1135,47 +934,32 @@ test(`@electron @aurora « gestes d'une fiche », ${LOOK ? 'ce qui manque au fau
             }
             const from = Date.now();
             try {
-                const steps: Step[] = [];
-                let answers = 0;
-                for (const suite of SUITES) {
-                    const { etapes, images, tmdb, vue } = await play(
-                        side,
-                        kept(side),
-                        SHEETS,
-                        { still, suite }
-                    );
-                    answers += tmdb;
-                    // Both suites open the same page of Settings: the judge
-                    // reads the witness of the first one.
-                    steps.push(
-                        ...etapes.map((step) =>
-                            suite === 'vu' && step.ecran === 'reglages-page'
-                                ? { ...step, ecran: 'vu-reglages-page' }
-                                : step
-                        )
-                    );
-                    if (n > 0) continue;
-                    if (suite === 'fiches')
-                        lines.push(`VUE ${JSON.stringify(vue)}`);
-                    for (const { contenu, ecran, tour } of etapes)
-                        if (tour === 1)
-                            pictures.push({
-                                failed: typeof contenu !== 'number',
-                                file: `${images}${ecran}.png`,
-                                name: ecran,
-                            });
-                }
+                const { etapes, images, tmdb, vue } = await play(
+                    side,
+                    kept(side),
+                    LISTS,
+                    { still }
+                );
                 played.push({
                     cote: side,
                     // The mode in front of each gesture, as the judge names it.
-                    etapes: steps.map((step) => ({
+                    etapes: etapes.map((step) => ({
                         ...step,
                         ecran: `${still ? 'R' : 'N'} ${step.ecran}`,
                     })),
-                    tour: 1,
+                    tour: LOOK || n < 3 ? 1 : 2,
                 });
+                if (n === 0) {
+                    lines.push(`VUE ${JSON.stringify(vue)}`);
+                    for (const { contenu, ecran } of etapes)
+                        pictures.push({
+                            failed: typeof contenu !== 'number',
+                            file: `${images}${ecran}.png`,
+                            name: ecran,
+                        });
+                }
                 note(
-                    `${who}, en ${Math.round((Date.now() - from) / 1000)} s, TMDB ${answers}, sans temps ${steps.filter(({ contenu }) => typeof contenu !== 'number').length} sur ${steps.length}`
+                    `${who}, en ${Math.round((Date.now() - from) / 1000)} s, TMDB ${tmdb}, sans temps ${etapes.filter(({ contenu }) => typeof contenu !== 'number').length} sur ${etapes.length}`
                 );
             } catch (error) {
                 missed.push(`${who} : ${String(error).slice(0, 300)}`);
@@ -1200,7 +984,7 @@ test(`@electron @aurora « gestes d'une fiche », ${LOOK ? 'ce qui manque au fau
                 if (length === 0) throw error;
             }
         await drawSheet(
-            test.info().outputPath('gestes-fiche-planche.png'),
+            test.info().outputPath('listes-planche.png'),
             pictures
         );
         server.closeAllConnections();
