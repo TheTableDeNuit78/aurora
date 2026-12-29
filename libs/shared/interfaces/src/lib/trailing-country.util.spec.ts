@@ -4,6 +4,7 @@ import {
     channelsToldApartByCountry,
     channelTagShown,
     channelTrailingCountry,
+    createCountryComparison,
 } from './trailing-country.util';
 
 // The old Aurora's D798 (`src/shared/langue.ts:542-628`): the country at the
@@ -139,7 +140,7 @@ describe('the country at the end of a channel name', () => {
     });
 
     it('tells which names their country sets apart in the account', () => {
-        const apart = channelsToldApartByCountry([
+        const names = [
             // Two countries for one name.
             { prefix: 'FR', name: 'TF1 (FR)' },
             { prefix: 'FR', name: 'TF1 (BE)' },
@@ -158,13 +159,38 @@ describe('the country at the end of a channel name', () => {
             // « ^ » folds away as an accent (the old D810).
             { prefix: null, name: 'ca^nal (CH)' },
             { prefix: null, name: 'canal' },
-        ]);
-        expect([...apart].sort()).toEqual([
+            // No country, and no namesake with one.
+            { prefix: 'FR', name: 'W9' },
+            { prefix: null, name: 'Canal Plus' },
+        ];
+        const apart = (some: typeof names) =>
+            [...channelsToldApartByCountry(some)].sort();
+        expect(apart(names)).toEqual([
             'FR|tele matin',
             'FR|tf1',
             '|canal',
             '|m6',
         ]);
+
+        // The few that count, picked over the whole account: they alone say
+        // the same of any part of it (a category hidden, a line per channel).
+        const comparison = createCountryComparison();
+        for (const entry of names) comparison.add(entry);
+        const few = new Set(comparison.compared());
+        expect(names.filter((entry) => !few.has(entry))).toEqual(
+            names.slice(-2)
+        );
+        for (const one of names) {
+            for (const other of names) {
+                const two = names.filter((x) => x === one || x === other);
+                const rest = names.filter((x) => x !== one && x !== other);
+                for (const part of [two, rest]) {
+                    expect(apart(part.filter((x) => few.has(x)))).toEqual(
+                        apart(part)
+                    );
+                }
+            }
+        }
     });
 
     it('writes the country in full where it tells, and drops it elsewhere', () => {

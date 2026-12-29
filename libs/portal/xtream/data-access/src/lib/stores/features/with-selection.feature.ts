@@ -23,6 +23,7 @@ import {
     XtreamLiveSortMode,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
+    emptiedSelection,
     initialSelectionState,
     matchesCurrentSelection,
 } from './with-selection.models';
@@ -49,10 +50,12 @@ import {
     foundElsewhere,
 } from './with-selection-elsewhere.util';
 import { shownTitles } from './with-hidden-titles.feature';
-import { livePlatformsLast } from './with-selection-live-order.util';
+import {
+    injectLiveRowsShown,
+    livePlatformsLast,
+} from './with-selection-live-order.util';
 import { injectLiveLines } from './with-selection-live-lines.util';
 import { injectLiveList } from './with-selection-live-list';
-import { injectWithoutLiveSectionTitles } from '../../live-section-titles.util';
 export {
     CATALOG_INITIAL_WINDOW,
     CATALOG_WINDOW_CHUNK,
@@ -93,11 +96,6 @@ export function withSelection() {
             // show (C337 a) when this moves, never at each packet of names
             // a TMDB pass learns (`sortByMode` reads them untracked).
             const cardNames = inject(TmdbCardNamesTick);
-            // Direct's « ##### SPORT ##### » rows, out of its grid, lists,
-            // search, zapping, header and counts, unless the settings show
-            // them; kept in the database (idea 7, C104 B).
-            const withoutSections = injectWithoutLiveSectionTitles();
-
             const parent = store as ParentSelectionStoreLike;
             // Off the desktop database, "Show French content only" is applied
             // here: rows, counts and categories (3R-TEL-LANGUE-CONTENU-F5).
@@ -105,12 +103,16 @@ export function withSelection() {
                 parent,
                 () => runtime.supportsXtreamSqliteDataSource
             );
-            const getVisibleContentForType = keptByType((contentType) =>
-                withoutSections(contentType, shown.streams(contentType))
-            );
+            // Direct without its section titles nor the channels he hid.
+            const direct = injectLiveRowsShown(parent, shown);
+            const getVisibleContentForType = keptByType(direct.streams);
 
             // One line per channel, its versions in a menu (idea 44).
-            const live = injectLiveLines(store, () => liveInProviderOrder());
+            const live = injectLiveLines(
+                store,
+                direct.inProviderOrder,
+                direct.withHidden
+            );
 
             /** Titles of one type, in the order its screen asks for. */
             const inOrder = (
@@ -129,20 +131,12 @@ export function withSelection() {
                 return sortByMode(content, sortMode, contentType);
             };
 
-            // Direct's whole account in the provider's order, which no sort
-            // moves: what the header counts and the countries are read from.
-            // Reading the sorted list there sorted all the account again,
-            // and all that follows it, for a sort of one category.
-            const liveInProviderOrder = computed(() =>
-                livePlatformsLast(parent, getVisibleContentForType('live'))
-            );
-
             // Each type's sorted list, kept while another type is on screen:
             // Films, Séries, then Films again sorts nothing a second time
             // (5-FILMS-RETOUR-TRI-GARDE-F1).
             const inItsOrder = keptByType((type) => {
                 if (type === 'live' && store.liveSortMode() === 'server')
-                    return liveInProviderOrder();
+                    return direct.inProviderOrder();
                 const sorted = inOrder(getVisibleContentForType(type), type);
                 return type === 'live'
                     ? livePlatformsLast(parent, sorted)
@@ -158,12 +152,12 @@ export function withSelection() {
             // switching content tabs no longer triggers an O(n) full scan.
             // ---------------------------------------------------------------------------
             // A channel counts once in its category, as its tiles show it
-            // (ideas 3 and 44); a section title hidden from Direct, not at
-            // all (idea 7).
+            // (ideas 3 and 44); a section title hidden from Direct (idea 7)
+            // or a channel he hid (C704 A), not at all.
             const liveList = injectLiveList(live, {
                 streams: () => parent.liveStreams?.() ?? [],
-                counted: () => withoutSections('live', shown.counted('live')),
-                inProviderOrder: liveInProviderOrder,
+                counted: direct.counted,
+                inProviderOrder: direct.inProviderOrder,
             });
             const itemCounts = keptByType((type) =>
                 type === 'live'
@@ -201,12 +195,8 @@ export function withSelection() {
                 if (!categoryId) {
                     return sortedContent();
                 }
-                return inOrder(
-                    getVisibleContentForType(categoryType).filter(
-                        (item) => Number(item.category_id) === categoryId
-                    ),
-                    categoryType
-                );
+                const rows = getVisibleContentForType(categoryType);
+                return inOrder(live.filedIn(rows, categoryId), categoryType);
             });
             // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: a film answers to the name
             // its card shows too, and the search folds a list once: a new
@@ -353,6 +343,13 @@ export function withSelection() {
                  * through them before it makes its lines.
                  */
                 liveVersionRows: keptContent,
+
+                /**
+                 * The same before the word typed over the list, the very
+                 * array when there is none: the list over the picture has a
+                 * word of its own.
+                 */
+                liveRowsBeforeSearch: searchedContent,
 
                 /**
                  * Whether the filtered list extends beyond the current render
@@ -611,7 +608,7 @@ export function withSelection() {
              * Reset selection state
              */
             resetSelection(): void {
-                patchState(store, initialSelectionState);
+                patchState(store, emptiedSelection);
             },
         }))
     );

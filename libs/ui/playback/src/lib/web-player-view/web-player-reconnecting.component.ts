@@ -46,7 +46,11 @@ import { TranslateModule } from '@ngx-translate/core';
     styleUrl: './web-player-reconnecting.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [MatProgressSpinnerModule, TranslateModule],
-    host: { role: 'status', 'data-test-id': 'player-reconnecting' },
+    host: {
+        role: 'status',
+        'data-test-id': 'player-reconnecting',
+        '[class.web-player-reconnecting--channel]': 'channelDown()',
+    },
 })
 export class WebPlayerReconnectingComponent {
     /** A channel, not a film: its own words. */

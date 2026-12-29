@@ -61,9 +61,35 @@ describe('toXtreamRendererError', () => {
         }
     );
 
-    it('keeps the default toString for a code that is no timeout, after the connection', () => {
+    // DEFAUT-FICHE-COUPURE-FRANCHE-PC-F1: the sheet stopped asking for good.
+    it.each([
+        ['reset before the connection', failure('read', 'ECONNRESET'), false],
+        ['reset after it', failure('socket hang up', 'ECONNRESET'), true],
+        ['closed as it was written to', failure('write', 'EPIPE'), true],
+        [
+            'cut in the middle of its answer',
+            failure('stream has been aborted', 'ERR_BAD_RESPONSE', {
+                status: 200,
+            }),
+            true,
+        ],
+    ] as const)(
+        'reads the host-unreachable message for a connection %s — its fields as before',
+        (_label, error, connected) => {
+            const rejection = toXtreamRendererError(error, connected);
+
+            expect(String(rejection)).toBe(HOST_UNREACHABLE_MESSAGE);
+            expect(rejection).toEqual({
+                type: 'ERROR',
+                message: error.message,
+                status: error.response?.status ?? 500,
+            });
+        }
+    );
+
+    it('keeps the default toString for a code that is neither a timeout nor a cut', () => {
         const rejection = toXtreamRendererError(
-            failure('socket hang up', 'ECONNRESET'),
+            failure('certificate has expired', 'CERT_HAS_EXPIRED'),
             true
         );
 

@@ -320,12 +320,15 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
     // A focused download detail hides the context panel and route search:
     // /workspace/downloads/:downloadId (3 segments). No recording page is
     // left (C125): its old addresses, which the routes send to Downloads,
-    // are no detail.
+    // are no detail. « Mes fichiers » is a list; the sheet of its films and
+    // series is one: /workspace/downloads/files/:key (4 segments).
     const isFocusedDownloadDetail =
         kind === 'downloads' &&
-        segments.length === 3 &&
-        segments[2] !== 'recording' &&
-        Boolean(segments[2]);
+        (segments[2] === 'files'
+            ? segments.length === 4 && Boolean(segments[3])
+            : segments.length === 3 &&
+              segments[2] !== 'recording' &&
+              Boolean(segments[2]));
     const searchMode = isFocusedDownloadDetail
         ? 'none'
         : resolveRouteSearchMode(kind, null, null);

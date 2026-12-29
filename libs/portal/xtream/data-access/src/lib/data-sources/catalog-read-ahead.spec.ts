@@ -182,14 +182,24 @@ describe('the lists read ahead of a first visit', () => {
         await begin('a:movie', async () => rows);
         expect(ready).toHaveBeenCalledTimes(1);
         expect(ready.mock.calls[0][0]).toBe(rows);
-        expect(await ahead.take('a:movie')).toBe(rows);
+
+        // 5-AVANCE-REFAITE-A-CHAQUE-PAGE-F1: every page opened asks again;
+        // the same rows, still true, had all their names read again.
+        await begin('a:movie', async () => ['never read']);
+        expect(ready).toHaveBeenCalledTimes(1);
+        revision = 8;
+        const changed = ['new film'];
+        await begin('a:movie', async () => changed);
+        expect(ready).toHaveBeenCalledTimes(2);
+        expect(ready.mock.calls[1][0]).toBe(changed);
+        expect(await ahead.take('a:movie')).toBe(changed);
 
         await begin('b:movie', async () => {
             throw new Error('the database is busy');
         });
         revision = null;
-        await begin('c:movie', async () => rows);
-        expect(ready).toHaveBeenCalledTimes(1);
+        await begin('c:movie', async () => ['half a catalog']);
+        expect(ready).toHaveBeenCalledTimes(2);
     });
 
     it('leaves a failed read to the usual one', async () => {

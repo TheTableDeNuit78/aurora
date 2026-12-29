@@ -117,6 +117,7 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
 
         const pressed = service.start(film);
         expect(service.isAdding()).toBe(true);
+        expect(service.startKey()).toBe('DOWNLOADS.MOVIE_ADDING');
         await service.start(film);
         expect(startDownload).toHaveBeenCalledTimes(1);
         expect(open).not.toHaveBeenCalled();
@@ -159,16 +160,25 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
         expect(service.isAdding()).toBe(false);
     });
 
-    it('says what the copy to download weighs, when its provider scanned it (idea 133)', () => {
+    it('says what the copy to download weighs, when its provider scanned it (idea 133), « Réessayer » once it failed', () => {
         const scanned = { bitrate: 3594, duration: '02:43:26' };
-        expect(
-            setup(jest.fn(), undefined, {
-                ...film,
-                info: { ...film.info, ...scanned },
-            } as XtreamVodDetails).service.sizeText()
-        ).toBe('4,1\u00a0Go');
+        const rows = signal<readonly { status: string }[]>([]);
+        const { service } = setup(jest.fn(), rows, {
+            ...film,
+            info: { ...film.info, ...scanned },
+        } as XtreamVodDetails);
+        expect(service.sizeText()).toBe('4,1\u00a0Go');
+        expect(service.startKey()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
+        // It goes on from where it stopped: never the whole film's size. A
+        // canceled one starts over.
+        rows.set([{ status: 'failed' }]);
+        expect(service.startKey()).toBe('DOWNLOADS.RETRY');
+        rows.set([{ status: 'canceled' }]);
+        expect(service.startKey()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
         TestBed.resetTestingModule();
-        expect(setup(jest.fn(), undefined, film).service.sizeText()).toBeNull();
+        const unknown = setup(jest.fn(), undefined, film).service;
+        expect(unknown.sizeText()).toBeNull();
+        expect(unknown.startKey()).toBe('DOWNLOADS.DOWNLOAD');
     });
 
     it('names a film waiting its turn « Dans la file », not one downloading', () => {

@@ -4,7 +4,7 @@ import { registerAppDateLocale } from './app/app-date-locales';
 import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
 import { applyEarlyTheme } from './app/early-theme';
-import { shouldPlayStartupIntro } from './app/intro/intro-gate';
+import { dropSplash, shouldPlayStartupIntro } from './app/intro/intro-gate';
 import {
     prepareSourceConnection,
     sourceConnection,
@@ -171,9 +171,7 @@ Promise.all([
         // splash. requestAnimationFrame ensures the swap happens after the
         // first AppComponent paint, avoiding a flash of empty background
         // between splash removal and Angular's first frame.
-        requestAnimationFrame(() => {
-            document.getElementById('initial-splash')?.remove();
-        });
+        void dropSplash(window, startupIntro);
     })
     .catch((err) => {
         // A startup error must be readable: the intro goes at once.

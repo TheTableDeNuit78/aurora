@@ -208,6 +208,7 @@ describe('XtreamWorkspaceRouteSession', () => {
                 contentInitBlockReason.set(reason);
             }
         ),
+        setOpenScope: jest.fn(),
         prefetchWarmContent: jest.fn().mockResolvedValue(undefined),
         publishWarmContent: jest.fn().mockResolvedValue(undefined),
         releaseWarmContentPrefetch: jest.fn(),
@@ -259,6 +260,7 @@ describe('XtreamWorkspaceRouteSession', () => {
         xtreamStore.hydrateCachedContent.mockClear();
         xtreamStore.prepareContentLoading.mockClear();
         xtreamStore.setSelectedContentType.mockClear();
+        xtreamStore.setOpenScope.mockClear();
         xtreamStore.setSelectedCategory.mockClear();
         xtreamStore.setContentInitBlockReason.mockClear();
         xtreamStore.prefetchWarmContent
@@ -614,9 +616,20 @@ describe('XtreamWorkspaceRouteSession', () => {
         await flushEffects();
         expect(xtreamStore.resetStore).not.toHaveBeenCalled();
         expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+        expect(xtreamStore.setOpenScope).toHaveBeenLastCalledWith('vod');
 
-        router.url = `/workspace/xtreams/${PLAYLIST_ID}/live`;
-        routerEvents.next(new NavigationEnd(1, router.url, router.url));
+        // Each page is told at once, still waiting: the load on its way fills
+        // it first (idea 111). One without lists is none of them.
+        for (const [section, scope] of [
+            ['search', 'search'],
+            ['favorites', null],
+            ['live', 'live'],
+        ] as const) {
+            router.url = `/workspace/xtreams/${PLAYLIST_ID}/${section}`;
+            routerEvents.next(new NavigationEnd(1, router.url, router.url));
+            expect(xtreamStore.setOpenScope).toHaveBeenLastCalledWith(scope);
+        }
+        expect(xtreamStore.setSelectedContentType).not.toHaveBeenCalled();
         finishEdit();
         await flushEffects();
         await flushEffects();

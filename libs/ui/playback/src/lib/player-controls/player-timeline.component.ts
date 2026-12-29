@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { formatClock } from './controls-end-time';
 import { UNKNOWN_TIME_TEXT, formatTime } from './controls-format.utils';
 import { type LiveHeldView, liveBarOf } from './controls-live-held';
 import { ControlsLiveProgramme } from './controls-live-programme';
@@ -79,8 +80,20 @@ export class PlayerTimelineComponent {
 
     readonly formatTime = formatTime;
     readonly unknownTime = UNKNOWN_TIME_TEXT;
+    /**
+     * The total: no time of this film is wider. Rounded up, as the time left.
+     * Null while the length is unknown.
+     */
+    readonly widest = computed(() => {
+        const duration = this.timeline().duration();
+        return duration > 0 ? formatTime(Math.ceil(duration)) : null;
+    });
 
     private readonly translate = inject(TranslateService);
+    /** A time of day, never seen: the place « fini à » takes. */
+    anyClock(): string {
+        return formatClock(0, this.translate.currentLang || 'fr');
+    }
     /** The programme on air, on a live channel (C351 c). */
     readonly programme = new ControlsLiveProgramme({
         host: inject(PLAYER_LIVE_PROGRAMME, { optional: true }),

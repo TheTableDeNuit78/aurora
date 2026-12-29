@@ -208,7 +208,7 @@ export const routes: Routes = [
             {
                 path: 'sources',
                 loadComponent: () =>
-                    import('@iptvnator/workspace/shell/feature').then(
+                    import('@iptvnator/workspace/shell/feature/sources').then(
                         (c) => c.WorkspaceSourcesComponent
                     ),
             },
@@ -265,6 +265,20 @@ export const routes: Routes = [
                 redirectTo: 'downloads',
             },
             { path: 'downloads/recording', redirectTo: 'downloads' },
+            // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the sheet of a
+            // film or a series of the PC's disks, and its list, a tab of
+            // Downloads; ahead of `downloads/:downloadId` as well.
+            {
+                path: 'downloads/files/:key',
+                loadComponent: () =>
+                    import('@iptvnator/portal/downloads/feature').then(
+                        (c) => c.PcLibrarySheetComponent
+                    ),
+            },
+            {
+                path: 'downloads/files',
+                redirectTo: '/workspace/downloads?view=files',
+            },
             {
                 path: 'downloads/:downloadId',
                 loadComponent: () =>

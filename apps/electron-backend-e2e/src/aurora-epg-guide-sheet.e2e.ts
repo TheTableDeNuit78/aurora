@@ -223,6 +223,12 @@ test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))',
             // The tall sheet of Aurora's 288px image, which offers itself.
             await expect(dockTitle).toHaveCSS('font-size', '44px');
             await expect(dockChannel).toHaveText(playingName);
+            // On air, what is left of it said: this portal's programme starts
+            // the second it is first asked for, and the page, whose clock
+            // moves every half minute, may first show the one before it.
+            await expect(dock.locator('.now-playing__left')).toBeVisible({
+                timeout: 35_000,
+            });
             // Its letters whole: 2 to 3px of a « g » were hidden.
             await expect.poll(() => hiddenTail(dockTitle)).toBeLessThan(0.6);
             const playingTitle = (await dockTitle.textContent())?.trim() ?? '';
@@ -404,6 +410,31 @@ test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))',
             await expect(dialog).toHaveCount(0);
             await dock.getByRole('button', { name: 'Expand player' }).click();
             await expect(dockTitle).toHaveCSS('font-size', '44px');
+
+            // 5-GUIDE-ROUVRIR-PLEIN-F5: left far down its list, closed, then
+            // opened again after another channel: on that one, at now.
+            await guide
+                .locator('.epg-guide__viewport')
+                .evaluate((list) => list.scrollTo(4_000, 3_000));
+            await dock.getByRole('button', { name: /^Close guide/ }).click();
+            await expect(guide).toHaveCount(0);
+            await page
+                .locator('app-portal-channels-list')
+                .getByText(otherName, { exact: true })
+                .first()
+                .click();
+            await shortcut.click();
+            await expect(cellOf(otherName)).toHaveAttribute(
+                'aria-pressed',
+                'true'
+            );
+            await expect(cellOf(otherName)).toBeInViewport();
+            await expect(
+                guide.locator('.epg-guide__now-line')
+            ).toBeInViewport();
+            await expect(
+                other.locator('.epg-guide-row__block.is-now').first()
+            ).toBeInViewport();
         } finally {
             await closeElectronApp(app);
         }

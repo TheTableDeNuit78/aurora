@@ -90,6 +90,10 @@ export function relayTimeline(
               offsetSeconds: active.offsetSeconds,
               durationSeconds: active.durationSeconds,
               ...(active.audioCodec ? { audioCodec: active.audioCodec } : {}),
+              ...(active.resumedSeconds === undefined
+                  ? {}
+                  : { resumedSeconds: active.resumedSeconds }),
+              ...(active.jumpsBlocked ? { jumpsBlocked: true } : {}),
           }
         : null;
 }
@@ -99,6 +103,10 @@ export interface RelayTimeline {
     readonly offsetSeconds: number;
     readonly durationSeconds: number;
     readonly audioCodec?: string;
+    /** Where its resume really started, when not the second asked. */
+    readonly resumedSeconds?: number;
+    /** It can start nowhere else: no jump, and its end is believed. */
+    readonly jumpsBlocked?: boolean;
 }
 
 /**
@@ -225,15 +233,18 @@ export function giveFilmBack(
         | 'onPictureFailed'
         | 'sourceUnreachable'
         | 'onSourceUnreachable'
+        | 'giveBack'
     >,
     source: { readonly url: string; readonly mimeType?: string },
     position: number,
     isCurrent: () => boolean,
-    failed?: { readonly convertVideo?: boolean; readonly rewrapVideo?: boolean }
+    failed?: Pick<ActiveRelay, 'convertVideo' | 'rewrapVideo' | 'jumpsBlocked'>
 ): void {
     const giveBack = () => {
-        restoreElementSource(config.video, source, position, isCurrent);
-        config.play();
+        if (!config.giveBack?.(source.url, position, failed?.jumpsBlocked)) {
+            restoreElementSource(config.video, source, position, isCurrent);
+            config.play();
+        }
         if (failed?.convertVideo === true || failed?.rewrapVideo === true)
             config.onPictureFailed?.();
     };

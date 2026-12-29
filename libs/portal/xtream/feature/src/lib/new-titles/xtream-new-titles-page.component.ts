@@ -103,10 +103,11 @@ export class XtreamNewTitlesPageComponent {
         () => this.kind(),
         () => this.shown() !== null
     );
-    /** The cards of the chosen chip built so far: the window's first. */
+    /** The cards built so far, the window's first; a chip only hides them. */
     protected readonly built = newTitlesFirstCards(
-        computed(() => (this.kind() === 'series' ? [] : this.movies())),
-        computed(() => (this.kind() === 'movies' ? [] : this.series())),
+        this.movies,
+        this.series,
+        this.kind,
         this.left.place && this.left.place.scrollTop > 0
             ? this.left.place.before
             : null

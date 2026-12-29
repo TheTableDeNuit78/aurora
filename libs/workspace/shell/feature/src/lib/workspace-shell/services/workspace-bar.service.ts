@@ -24,6 +24,7 @@ import {
 } from '@iptvnator/services';
 import {
     keepStartupBar,
+    onceDrawn,
     WorkspaceScrollMemoryService,
 } from '@iptvnator/workspace/shell/util';
 import {
@@ -34,7 +35,6 @@ import {
     WorkspaceBarTabKey,
     WorkspaceBarTabsInput,
 } from './helpers/workspace-bar-tabs';
-import { onceDrawn } from './helpers/once-drawn';
 import { touchPhone } from './helpers/touch-phone';
 import { GUIDE_ACTION_IDS } from './helpers/workspace-shell-constants';
 import { BOTTOM_TAB_KEYS } from '../components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';

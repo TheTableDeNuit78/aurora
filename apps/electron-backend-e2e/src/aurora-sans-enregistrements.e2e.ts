@@ -18,6 +18,7 @@ import {
     waitForXtreamWorkspaceReady,
     workspaceRoot,
 } from './electron-test-fixtures';
+import { noonTimezone } from './epg-guide.helpers';
 import {
     expectRendererReloadedOnRoute,
     reloadFromRenderer,
@@ -68,7 +69,12 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
     }) => {
         test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
+        // The guide shows one day: a programme still to come that starts in its
+        // last minutes shows a few pixels, under the guide's right margin,
+        // where the click below lands.
+        const app = await launchElectronApp(dataDir, {
+            env: { TZ: noonTimezone() },
+        });
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 1000 });

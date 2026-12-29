@@ -196,7 +196,7 @@ export function serverHealthRows(
             // A date read last time is no answer yet: nothing to measure.
             const usable =
                 facts.reach === 'ok' &&
-                (left.kind === 'active' || left.kind === 'no-date');
+                ['active', 'overdue', 'no-date'].includes(left.kind);
             const { connections } = facts;
             return {
                 account,

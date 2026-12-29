@@ -158,6 +158,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     private readonly logger = createLogger('VodDetailsRoute');
     /** `playlistId:vodId` of the last initialized detail view */
     private readonly lastInitKey = signal<string | null>(null);
+    private lastSelectionResets = 0;
     /**
      * The home showcase's "Play" (the old Aurora's showcase played the film
      * at once — Hugo's choice C51 A, 17 Nov 2026), read once on arrival: from
@@ -311,6 +312,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly isQueuedDownload = this.downloads.isQueued;
     readonly isAddingDownload = this.downloads.isAdding;
     readonly downloadSize = this.downloads.sizeText;
+    readonly downloadKey = this.downloads.startKey;
     readonly downloadPercent = this.downloads.downloadPercent;
     readonly isOfflinePrimary = this.isDownloaded;
 
@@ -423,10 +425,19 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         effect(() => {
             const playlistId = this.xtreamStore.currentPlaylist()?.id;
             const vodId = this.selectedVodId();
+            const resets = this.xtreamStore.selectionResets();
             if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) return;
 
+            const emptied = resets !== this.lastSelectionResets;
+            this.lastSelectionResets = resets;
             const initKey = `${playlistId}:${vodId}`;
-            if (this.lastInitKey() === initKey) return;
+            if (this.lastInitKey() === initKey) {
+                // The account emptied under the sheet: its detail and the
+                // request for it went too. The detail alone is asked again,
+                // what plays goes on (DEFAUT-FICHE-CHARGE-SANS-FIN).
+                if (emptied) untracked(() => this.askVodDetails(vodId));
+                return;
+            }
             // The request was for the film the page opened on, never for one
             // a Similar card opens in its place.
             if (this.lastInitKey() !== null) this.playOnArrival = false;
@@ -840,12 +851,16 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         return true;
     }
 
-    private initializeVodDetails(playlistId: string, vodId: number): void {
+    private askVodDetails(vodId: number): void {
         const { categoryId } = this.route.snapshot.params;
         this.xtreamStore.fetchVodDetailsWithMetadata({
             vodId: String(vodId),
             categoryId,
         });
+    }
+
+    private initializeVodDetails(playlistId: string, vodId: number): void {
+        this.askVodDetails(vodId);
         this.xtreamStore.checkFavoriteStatus(vodId, playlistId, 'movie');
         void this.playback.loadPosition(playlistId, vodId);
         // Idée 22, C106 A: its « NOUVEAU » leaves once the sheet is open.
