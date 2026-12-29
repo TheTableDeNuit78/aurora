@@ -38,6 +38,11 @@ export function setPlaybackKeepAwake(
     syncBlocker();
 }
 
+/** Something plays in the app: a film or a channel. */
+export function isPlaybackKeptAwake(): boolean {
+    return activeSenders.size > 0;
+}
+
 /** Test-only: drop all votes and release the blocker. */
 export function resetPlaybackKeepAwakeForTesting(): void {
     for (const cleanup of senderCleanups.values()) {

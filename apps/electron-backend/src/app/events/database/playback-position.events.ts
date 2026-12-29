@@ -9,9 +9,6 @@ import {
     pcPositionSaved,
 } from '../../services/hosted-mirror-signal';
 
-/** A resume point or a watched mark: quitting waits for it (`held-writes.ts`). */
-const HELD_AT_QUIT = true;
-
 // T3 step 3 (Hugo, 30 Nov 2026 at 20:04: « au moment où je quitte […] ça
 // doit bien enregistrer la dernière position »): each resume point the PC
 // writes reaches its own server too — the last one included; while a title
@@ -24,8 +21,7 @@ handleWorkerRequest(
         data,
     }),
     undefined,
-    pcPositionSaved,
-    HELD_AT_QUIT
+    pcPositionSaved
 );
 
 handleWorkerRequest(
@@ -73,8 +69,7 @@ handleWorkerRequest(
         contentType,
     }),
     undefined,
-    pcActivityChanged,
-    HELD_AT_QUIT
+    pcActivityChanged
 );
 
 handleWorkerRequest(
@@ -84,8 +79,7 @@ handleWorkerRequest(
         items,
     }),
     undefined,
-    pcActivityChanged,
-    HELD_AT_QUIT
+    pcActivityChanged
 );
 
 handleWorkerRequest(
@@ -98,8 +92,7 @@ handleWorkerRequest(
         items,
     }),
     undefined,
-    pcActivityChanged,
-    HELD_AT_QUIT
+    pcActivityChanged
 );
 
 handleWorkerRequest(

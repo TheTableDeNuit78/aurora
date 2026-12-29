@@ -150,6 +150,7 @@
                     type="button"
                     mat-stroked-button
                     class="now-playing__watch"
+                    (pointerdown)="picked.data.ahead?.($event)"
                     (click)="choose('timeshift')"
                 >
                     <mat-icon aria-hidden="true" svgIcon="replay" />
@@ -165,6 +166,7 @@
                     type="button"
                     mat-button
                     data-testid="start-over"
+                    (pointerdown)="picked.data.ahead?.($event)"
                     (click)="choose('start-over')"
                 >
                     <mat-icon aria-hidden="true" svgIcon="replay" />
@@ -201,6 +203,7 @@
                     type="button"
                     mat-button
                     data-testid="start-over"
+                    (pointerdown)="startOverAhead($event)"
                     (click)="startOverPlaying()"
                 >
                     <mat-icon aria-hidden="true" svgIcon="replay" />

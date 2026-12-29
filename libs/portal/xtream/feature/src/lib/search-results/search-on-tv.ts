@@ -11,7 +11,12 @@ import {
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { buildXtreamNavigationTarget } from '@iptvnator/portal/shared/util';
-import { isHevcName, XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    isChannelHidden,
+    isHevcName,
+    XtreamHiddenTitlesService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     EpgPreferencesService,
     injectTranslationTick,
@@ -72,9 +77,9 @@ class OnTvLastFound {
  * The channel a programme opens on: the account's first, but not in HEVC when
  * another shows it too — not every player decodes that one.
  */
-function channelToOpen({
-    channels,
-}: ProgrammeSearchHit): ProgrammeSearchChannel {
+function channelToOpen(
+    channels: readonly ProgrammeSearchChannel[]
+): ProgrammeSearchChannel | undefined {
     return channels.find(({ title }) => !isHevcName(title)) ?? channels[0];
 }
 
@@ -102,6 +107,13 @@ export function injectSearchOnTv(
     const languageTick = injectTranslationTick();
     const answer = signal<Found | null>(null);
     const languageChanges = signal(0);
+    const hourTick = signal(0);
+    const hiddenChannels = inject(XtreamHiddenTitlesService).channels;
+    /** Those he hid by hand too, where the page leaves out what he hid. */
+    const channelsOf = ({ channels }: ProgrammeSearchHit) =>
+        page.excludeHidden()
+            ? channels.filter((row) => !isChannelHidden(row, hiddenChannels()))
+            : channels;
     onContentLanguageChange(() => languageChanges.update((n) => n + 1));
 
     const offsetMinutes = () =>
@@ -252,8 +264,34 @@ export function injectSearchOnTv(
             .navigate(target.link, { state: target.state });
     };
 
+    /**
+     * DEFAUT-RECHERCHE-EMISSION-FINIE-F3: « en ce moment, jusqu'à 22:05 »
+     * stayed after 22:05, until a letter was typed. The rows are said again
+     * when a programme found starts or ends, and at midnight, when « demain »
+     * becomes « aujourd'hui ». Nothing is asked again.
+     */
+    effect((onCleanup) => {
+        hourTick();
+        const said = found();
+        if (!said) return;
+        const offset = offsetMinutes();
+        const nowMs = Date.now();
+        let next = new Date(nowMs).setHours(24, 0, 0, 0);
+        for (const { start, stop } of said.hits)
+            for (const date of [start, stop]) {
+                const ms = epgDisplayTimeMs(Date.parse(date), offset);
+                if (ms > nowMs && ms < next) next = ms;
+            }
+        const timer = setTimeout(
+            () => hourTick.update((n) => n + 1),
+            next - nowMs
+        );
+        onCleanup(() => clearTimeout(timer));
+    });
+
     return computed(() => {
         languageTick();
+        hourTick();
         const said = found();
         if (!said || !isSearched() || said.playlistId !== page.playlistId())
             return null;
@@ -265,7 +303,8 @@ export function injectSearchOnTv(
             // A letter more is typed: what still holds it stays meanwhile.
             if (stopMs <= Date.now() || !titleMatchesTerm(hit.title, term))
                 continue;
-            const channel = channelToOpen(hit);
+            const channel = channelToOpen(channelsOf(hit));
+            if (!channel) continue;
             const startMs = epgDisplayTimeMs(Date.parse(hit.start), offset);
             rows.push({
                 id: `${channel.xtreamId}@${hit.start}`,

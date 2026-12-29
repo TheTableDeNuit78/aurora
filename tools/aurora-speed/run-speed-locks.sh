@@ -13,7 +13,7 @@
 # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture, cachee; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, vu, telechargement, direct, direct-abord, hors-accueil, chaine, defile, ts, premier-clic, programmes, chargement, noms, moteur, base, petite-image, ouverture, lancement-serveur, cachee; a part not asked for counts as held. Without it: all of them, as before.
 # Each part tells its passes the ceilings it will be judged on (SPEED_CEILINGS): the third pass is played only when it can still change what a
 # lock says (passes-enough.mjs; window 6, 25 Dec 2026). TROIS_PASSAGES=1: always, to read in a replay the time a ceiling will be set on.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
@@ -23,9 +23,10 @@
 # lock fell, 2 no e2e build, 3 loaded, 5 Hugo plays), else the import's when the list held too (1 a lock fell, 2 the bench failed,
 # 3 loaded, 5 Hugo plays, 6 he played meanwhile), else the backdrop fill's when the import held too (the same codes), else the
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
-# (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+# (the same codes), or 4 when a pass failed or parts were left out; 5 or 6 only when he plays and no part at all was measured, else 4; 64: an unknown
+# or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture,cachee
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,vu,telechargement,direct,direct-abord,hors-accueil,chaine,defile,ts,premier-clic,programmes,chargement,noms,moteur,base,petite-image,ouverture,lancement-serveur,cachee
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -41,7 +42,40 @@ for part in ${PARTS//,/ }; do
         *) echo "run-speed-locks.sh : partie inconnue « $part » (parmi : $ALL_PARTS) — rien lancé" >&2; exit 64 ;;
     esac
 done
-wanted() { case ",$PARTS," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+# A control that can give nothing more stops there (window 6, 26 Dec 2026, 5-MESURE-RIEN-ECRIT-CONTINUE-F6; Hugo at 01:32: « le but est de moins
+# perdre de temps possible »): pass.sh writes what each launch gave in $SPEED_SUITE, banc what each bench gave. He plays in two different parts in a row, or nothing measured in
+# two different parts in a row (the app does not open: a minute a pass, for some forty parts) — one part alone that measures nothing is its own
+# probe's trouble: the others go on. A game closed at once is kept a minute, long enough to refuse two parts: the control stops there too, and
+# the parts left out are played again after the next exe. The parts already judged keep their word: code 4, never 5, which rejeu-apres-exe.sh throws away whole (window 5's review, 26 Dec 2026). The ones left out are said at the end.
+ARRET="" PAS_JOUEES=""
+arret() {
+    local a="" b=""
+    [ -z "$ARRET" ] || return 0
+    # uniq: a part writes one line a refused pass; two lines left are two different parts
+    { read -r a; read -r b; } < <(uniq "$SPEED_SUITE" 2>/dev/null | tail -n 2)
+    case "$a|$b" in
+        joue\ *\|joue\ *) ARRET="Hugo joue" ;;
+        rien\ *\|rien\ *) ARRET="rien mesuré dans deux parties de suite, l'app ne s'ouvre pas ou la sonde tombe (voir $OUT/*/rien-1.txt)" ;;
+        # each pass played twice, then thrown away: the same waste (window 2's review, 26 Dec 2026)
+        ecran\ *\|ecran\ *) ARRET="écran éteint dans deux parties de suite" ;;
+        internet\ *\|internet\ *) ARRET="internet coupé dans deux parties de suite" ;;
+    esac
+    [ -n "$ARRET" ]
+}
+wanted() {
+    case ",$PARTS," in *",$1,"*) ;; *) return 1 ;; esac
+    arret || return 0
+    case ",$PAS_JOUEES," in *",$1,"*) ;; *) PAS_JOUEES=${PAS_JOUEES:+$PAS_JOUEES,}$1 ;; esac
+    return 1
+}
+# A bench has no pass: without its word in the same list, a stop after it would say that nothing was measured, and its lock that fell would be thrown
+# away with the series (window 4's review, 26 Dec 2026). 2, its own trouble, says nothing.
+banc() { # <part> <its code>
+    case "$2" in
+        0 | 1 | 3) echo "mesure $1" >> "$SPEED_SUITE" ;;
+        5 | 6) echo "joue $1" >> "$SPEED_SUITE" ;;
+    esac
+}
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 . "$HERE/main-folder.sh"
@@ -51,9 +85,25 @@ OUT=$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-${2:-exe}
 mkdir -p "$OUT"
 # A step that failed in a first pass does not stop the next ones here: the locks of every other step are judged (pass.sh, 23 Dec 2026).
 export PASS_MALGRE=1
+export SPEED_SUITE=$OUT/lancements.txt
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+# These parts play this copy's own code, never the exe given: said at the start, with a warning when the exe is another code. On 28 Dec 2026 at 10:26
+# « the app before », asked for by its exe from the new code's copy, was the new code once more (window 2, 5-VERROUS-LISTE-DIT-UN-EXE-PAS-JOUE-F2).
+COPY_PARTS=son,liste,import,telephone,fond,actualiser,guide,noms,moteur,base,petite-image
+here=""
+for part in ${PARTS//,/ }; do
+    case ",$COPY_PARTS," in *",$part,"*) here=${here:+$here,}$part ;; esac
+done
+if [ -n "$here" ]; then
+    own=$(git -C "$ROOT" rev-parse --short=10 HEAD 2>/dev/null)
+    given=$(tr -d '\r\n ' 2>/dev/null < "$EXE/resources/aurora-commit.txt")
+    echo "jouées sur le code de cette copie (${own:-commit inconnu}, $ROOT), jamais sur l'exe donné : $here"
+    if [ -n "$given" ] && ! git -C "$ROOT" diff --quiet "$given" HEAD -- apps libs patches package.json pnpm-lock.yaml ':!apps/*-e2e' ':!*.spec.ts' 2>/dev/null; then
+        echo "ATTENTION : l'exe donné est $given, un autre code : ces parties ne disent rien de lui"
+    fi
+fi
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0 cachee=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 vu=0 telechargement=0 direct=0 abord=0 hors=0 chaine=0 defile=0 ts=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 petiteimage=0 ouverture=0 serveur=0 cachee=0
 if wanted ecrans; then
     for n in 1 2 3; do
         SPEED_CEILINGS=all bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -77,6 +127,7 @@ fi
 if wanted son; then
     bash "$HERE/audio-relay-start.sh" "$OUT/son" | tee "$OUT/son.txt"
     son=${PIPESTATUS[0]}
+    banc son "$son"
 fi
 # The player's gestures (window 5's 5-LECTEUR-GESTES-F5, 22 Dec 2026): pause, ten seconds, volume, speed, picture, sound, full screen, the keys,
 # the small player — from the gesture to what it changes in the film and on the screen, in the exe, judged on lecteur-ceilings-f5.json. The film
@@ -122,12 +173,14 @@ fi
 if wanted liste; then
     bash "$HERE/live-list-speed.sh" "$OUT/liste" | tee "$OUT/liste.txt"
     liste=${PIPESTATUS[0]}
+    banc liste "$liste"
 fi
 # The series import (window 4's 4-R4, 27 Nov 2026): this copy's Electron as node on in-memory databases, judged on
 # import-ceilings-f4.json against a witness that runs none of the app's code. About 12 s more.
 if wanted import; then
     bash "$HERE/import-speed.sh" "$OUT/import" | tee "$OUT/import-verrou.txt"
     import=${PIPESTATUS[0]}
+    banc import "$import"
 fi
 # Four gestures on an M3U source (window 8's 5-M3U-NUMERO-TOUT-DE-SUITE-F8 and 5-M3U-CHAQUE-LETTRE-F8, 23 Dec 2026): a channel searched, the search
 # cleared, a channel started by its number, a film's link copied from the player — from the key to what it changes on the screen, in the exe. The source of the copy becomes a made-up list first
@@ -157,6 +210,7 @@ elif wanted telephone; then
             tee "$OUT/telephone.txt"
         telephone=${PIPESTATUS[0]}
     fi
+    banc telephone "$telephone"
 fi
 # The series backdrop fill (window 4's C158 a, 27 Nov 2026): the database worker's longest block while it fills the backdrops
 # once per account, the same way, judged on backdrop-fill-ceilings-f4.json. About 30 s more. Then, when it holds, what a click made
@@ -166,6 +220,7 @@ fi
 if wanted fond; then
     bash "$HERE/backdrop-fill-speed.sh" "$OUT/fond" | tee "$OUT/fond-verrou.txt"
     fond=${PIPESTATUS[0]}
+    banc fond "$fond"
     if [ ! -f "$HERE/background-click-ceilings-f3.json" ]; then
         echo "un clic pendant les travaux de fond : pas encore de plafonds (background-click-ceilings-f3.json) — pas mesuré"
     elif [ "$fond" = 0 ]; then
@@ -181,6 +236,7 @@ fi
 if wanted actualiser; then
     bash "$HERE/refresh-speed.sh" "$OUT/actualiser" | tee "$OUT/actualiser-verrou.txt"
     actualiser=${PIPESTATUS[0]}
+    banc actualiser "$actualiser"
     if [ ! -f "$HERE/refresh-click-ceilings-f3.json" ]; then
         echo "un clic pendant « Actualiser » : pas encore de plafonds (refresh-click-ceilings-f3.json) — pas mesuré"
     elif [ "$actualiser" = 0 ]; then
@@ -194,6 +250,7 @@ fi
 if wanted guide; then
     bash "$HERE/epg-refresh-speed.sh" "$OUT/guide" | tee "$OUT/guide-verrou.txt"
     guide=${PIPESTATUS[0]}
+    banc guide "$guide"
 fi
 # The gestures (window 1's 5-GESTES-F1, 22 Dec 2026): a star, a menu, a window that opens or closes, a setting — from the gesture to
 # what it changes on the screen, in the exe, judged on gestes-ceilings-f1.json (no ceilings-*.json glob takes it).
@@ -216,15 +273,20 @@ fi
 # ten pages opened again, from the click to what they show (rouvrir, window 4's 5-SONDE-PAGES-ROUVERTES-F4: its own data, gestes-rouvrir-semer.cjs). And the pages (window 2's probe, 5-DEPART-MESURES-F2): Favorites, History, Downloads, Accounts, Settings, an actor — from the
 # click to the page. The downloads of suites 3 and 5 are made up, written into the pass's copy before the exe opens (gestes-semer.cjs); nothing is played.
 # Each on its own ceilings (no ceilings-*.json glob takes them); until they are here the part says so and measures nothing, like the others.
+# A ceilings file that says « "tours": 4 » (window 7, 25 Dec 2026, 5-MESURE-TOURS-DE-PLUS-F7) is played in one launch of four rounds a side, in
+# place of three of two: as many warm times for fewer launches (about 20 s each, a round of gestures about 26). Only its probe can play more
+# rounds (measure-gestes.cjs); with another, the judge has too few values and says so (3).
 probe_part() { # <part> <its probe> <its ceilings>, and the probe's own variables before the call
-    local n
+    local n rounds launches="1 2 3"
     if [ ! -f "$HERE/$3" ]; then
         echo "partie $1 : pas encore de plafonds ($3) — rien mesuré"
         return 0
     fi
-    for n in 1 2 3; do
-        SPEED_CEILINGS=$3 SPEED_PROBE=$2 bash "$HERE/pass.sh" $n "$OUT/$1-normal" "$EXE" || failed=1
-        SPEED_CEILINGS=$3 SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
+    rounds=$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).tours || ''" "$HERE/$3")
+    [ -n "$rounds" ] && launches=1
+    for n in $launches; do
+        SPEED_ROUNDS=$rounds SPEED_CEILINGS=$3 SPEED_PROBE=$2 bash "$HERE/pass.sh" $n "$OUT/$1-normal" "$EXE" || failed=1
+        SPEED_ROUNDS=$rounds SPEED_CEILINGS=$3 SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/$1-normal" "$OUT/$1-reduit" "$HERE/$3" | tee "$OUT/$1.txt"
     return "${PIPESTATUS[0]}"
@@ -274,9 +336,9 @@ if wanted hors-accueil; then
     hors=$?
 fi
 # A sheet's gestures (window 4's 5-FICHES-F4, 22 Dec 2026): a season, an actor, a saga, the versions — opened, searched, left. Hugo's provider answers
-# its sheets only: no stream, his one place is not taken.
+# its sheets only: no stream, his one place is not taken. All its 33 gestures since 26 Dec 2026, no longer the short suite: about 2 min 30 a pass.
 if wanted fiches; then
-    FICHES_SUITE=cases probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
+    FICHES_SUITE=fiches probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
     fiches=$?
 fi
 # A sheet opened again after its film or its episode was played here (window 2's 5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3, 24 Dec 2026): how long the
@@ -316,12 +378,28 @@ if wanted listes; then
     probe_part listes measure-listes.cjs listes-ceilings-f3.json
     listes=$?
 fi
-# The wheel over the cards of Movies and Series (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8, 25 Dec
-# 2026): down a list never seen, then back up the same cards, the mouse over them — the ms its frames lose for 1 000 px. What the
-# animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
+# The wheel over the cards of Movies, Series and Nouveautés (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8,
+# window 3's 5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3, 25 Dec 2026), then over Home, Live's tiles and its categories' window
+# (5-MOLETTE-ACCUEIL-F3, 5-MOLETTE-TUILES-DU-DIRECT-F3, 5-MOLETTE-CATEGORIES-F8; no channel is played): down a list never seen, then back up the
+# same cards, the mouse over them — the ms its frames lose for 1 000 px. What the animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
 if wanted molette; then
-    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
+    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series|nouveautes|accueil|direct-tuiles|direct-categories)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
     molette=$?
+fi
+# « Vu », « Retirer » and « Copier le lien » (window 4's 5-VU-AU-CLIC-F4, 22 Dec 2026), on a sheet and on a card. No stream either.
+if wanted vu; then
+    FICHES_SUITE=vu probe_part vu gestures-f4/gestes-fiche/measure-fiches.cjs vu-ceilings-f4.json
+    vu=$?
+fi
+# A paused download resumed (window 4's 5-REPRENDRE-TELECHARGEMENT-AU-CLIC-F4, 22 Dec 2026): from the click to the button that changed. The file is
+# this PC's, written inside the pass's copy of the profile.
+if wanted telechargement && [ ! -f "$HERE/telechargement-ceilings-f4.json" ]; then
+    echo "partie telechargement : pas encore de plafonds (telechargement-ceilings-f4.json) — rien mesuré"
+elif wanted telechargement; then
+    SPEED_CEILINGS=telechargement-ceilings-f4.json bash "$HERE/f4-passages.sh" telechargement "$OUT" "$EXE" || failed=1
+    node "$HERE/check-speed-locks.mjs" "$OUT/telechargement-normal" "$OUT/telechargement-reduit" "$HERE/telechargement-ceilings-f4.json" |
+        tee "$OUT/telechargement.txt"
+    telechargement=${PIPESTATUS[0]}
 fi
 # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
 # channel is chosen, its stream stopped before it leaves (direct-guide-flux.cjs): the provider has one place, it is Hugo's.
@@ -359,6 +437,17 @@ elif wanted defile; then
     node "$HERE/check-speed-locks.mjs" "$OUT/defile-normal" "$OUT/defile-reduit" "$HERE/defile-ceilings-f3.json" |
         tee "$OUT/defile.txt"
     defile=${PIPESTATUS[0]}
+fi
+# A `.ts` channel opened, from the click to its first picture (window 3's 5-CHAINES-TS-DEPART-PLAFOND-F3, 29 Dec 2026): the first one, then from one to
+# the next, its pieces prepared in a worker of their own. The channels are this PC's (ts-serveur.cjs). Without its ceilings (set on the first
+# measure) the part says so and measures nothing.
+if wanted ts && [ ! -f "$HERE/ts-ceilings-f3.json" ]; then
+    echo "partie ts : pas encore de plafonds (ts-ceilings-f3.json) — rien mesuré"
+elif wanted ts; then
+    SPEED_CEILINGS=ts-ceilings-f3.json bash "$HERE/ts-passages.sh" "$OUT" "$EXE" || failed=1
+    node "$HERE/check-speed-locks.mjs" "$OUT/ts-normal" "$OUT/ts-reduit" "$HERE/ts-ceilings-f3.json" |
+        tee "$OUT/ts.txt"
+    ts=${PIPESTATUS[0]}
 fi
 # The first click on Movies, the pointer on its tab first, then Movies open while its lists are read again (window 3's
 # 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3, 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3 and 5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3, 24 Dec 2026). No stream.
@@ -398,6 +487,7 @@ if wanted noms && [ ! -f "$HERE/card-titles-ceilings-f5.json" ]; then
 elif wanted noms; then
     bash "$HERE/card-titles-speed.sh" "$OUT/noms" | tee "$OUT/noms-verrou.txt"
     noms=${PIPESTATUS[0]}
+    banc noms "$noms"
 fi
 # The engine's gestures without a screen (window 5's 5-PLAFONDS-DU-MOTEUR-F5, 23 Dec 2026): a full guide decoded, five requests in a
 # row, 600 titles read at once, what 500 channels show now, the phone's search and its catalog — this copy's Electron as node, a portal
@@ -407,6 +497,7 @@ if wanted moteur && [ ! -f "$HERE/engine-ceilings-f5.json" ]; then
 elif wanted moteur; then
     bash "$HERE/engine-speed.sh" "$OUT/moteur" | tee "$OUT/moteur-verrou.txt"
     moteur=${PIPESTATUS[0]}
+    banc moteur "$moteur"
 fi
 # Seven requests of the database worker (window 6's 5-DEUX-VERROUS-CONTROLE-F1, 24 Dec 2026): a search by the French names, « À la télé »,
 # the countries of Home's titles, a batch of TMDB names, « does the account hold films », 200 TMDB titles looked for, « French only » put on 100 reads — this copy's Electron
@@ -417,6 +508,17 @@ if wanted base && [ ! -f "$HERE/base-ceilings-f6.json" ]; then
 elif wanted base; then
     bash "$HERE/base-speed.sh" "$OUT/base" | tee "$OUT/base-verrou.txt"
     base=${PIPESTATUS[0]}
+    banc base "$base"
+fi
+# The small picture above the bar of a film kept on the PC (window 2, 29 Dec 2026, 5-PETITE-IMAGE-1RE-FOIS-FILM-FIGE-300MS-F6): the first one froze the
+# film 256 to 321 ms — the longest time the film stands still after each, a real 4K film of the disk in this copy's Electron, on the hidden desktop. No
+# Aurora.exe, no provider. About a minute. Without its ceilings the part says so and measures nothing.
+if wanted petite-image && [ ! -f "$HERE/film-picture-ceilings-f2.json" ]; then
+    echo "partie petite-image : pas encore de plafonds (film-picture-ceilings-f2.json) — rien mesuré"
+elif wanted petite-image; then
+    bash "$HERE/film-picture-speed.sh" "$OUT/petite-image" | tee "$OUT/petite-image-verrou.txt"
+    petiteimage=${PIPESTATUS[0]}
+    banc petite-image "$petiteimage"
 fi
 # The page the PC serves to a phone (window 4's 5-TELEPHONE-PAGE-COMPRESSEE-GARDEE-F4, 23 Dec 2026): the exe's page, this copy's server, a
 # browser with no window — the time to the first screen and what the PC sends, at the first opening and after Aurora started again.
@@ -426,6 +528,15 @@ if wanted ouverture && [ ! -f "$HERE/phone-page-ceilings-f4.json" ]; then
 elif wanted ouverture; then
     bash "$HERE/phone-page-speed.sh" "$OUT/ouverture" "$EXE" | tee "$OUT/ouverture-verrou.txt"
     ouverture=${PIPESTATUS[0]}
+    banc ouverture "$ouverture"
+fi
+# The launch with the phone's server on, as at Hugo's (window 4's 5-LANCEMENT-SERVEUR-TELEPHONE-SANS-ATTENDRE-F4, 25 Dec 2026): waited for again
+# before the page, it would keep the window hidden and no other part would see it — it is off in every copy of the profile, and their times start at
+# the page. The launch alone, from the open debugging port to the page; a pass that server never answered in is no measure (measure.cjs). It listens
+# on this PC alone (phone-server-on.cjs). About 10 s a pass.
+if wanted lancement-serveur; then
+    MESURE_DEMARRAGE_SEUL=1 MESURE_SERVEUR_TELEPHONE=1 SPEED_BEFORE_EXE=phone-server-on.cjs probe_part lancement-serveur measure.cjs lancement-serveur-ceilings-f4.json
+    serveur=$?
 fi
 # Aurora hidden by its cross, then brought back by its Desktop icon (window 3's 5-ROUVRIR-AURORA-CACHEE-F3, 25 Dec 2026): from the launch of the
 # second program to the window's first image. The probe starts that second program itself, on the exe's own hidden desktop
@@ -459,18 +570,30 @@ fi
 [ "$code" = 0 ] && code=$lecture
 [ "$code" = 0 ] && code=$listes
 [ "$code" = 0 ] && code=$molette
+[ "$code" = 0 ] && code=$vu
+[ "$code" = 0 ] && code=$telechargement
 [ "$code" = 0 ] && code=$direct
 [ "$code" = 0 ] && code=$abord
 [ "$code" = 0 ] && code=$hors
 [ "$code" = 0 ] && code=$chaine
 [ "$code" = 0 ] && code=$defile
+[ "$code" = 0 ] && code=$ts
 [ "$code" = 0 ] && code=$premierclic
 [ "$code" = 0 ] && code=$programmes
 [ "$code" = 0 ] && code=$chargement
 [ "$code" = 0 ] && code=$noms
 [ "$code" = 0 ] && code=$moteur
 [ "$code" = 0 ] && code=$base
+[ "$code" = 0 ] && code=$petiteimage
 [ "$code" = 0 ] && code=$ouverture
+[ "$code" = 0 ] && code=$serveur
 [ "$code" = 0 ] && code=$cachee
-[ $failed = 1 ] && { echo "UN PASSAGE A RATÉ : voir $OUT/*/passage-*.txt"; exit 4; }
+if [ -n "$PAS_JOUEES" ]; then
+    echo "ARRÊT : $ARRET ; parties pas jouées : $PAS_JOUEES"
+    [ "$ARRET" != "Hugo joue" ] || grep -q '^mesure ' "$SPEED_SUITE" || exit 5
+    failed=1
+fi
+# He refused a bench (5), or played beside it (6), once a part was measured: that part keeps its word too, and a lock that fell after it is read.
+case "$code" in 5 | 6) grep -q '^mesure ' "$SPEED_SUITE" && failed=1 ;; esac
+[ $failed = 1 ] && { echo "UN PASSAGE A RATÉ, OU N'EST PAS PARTI : voir $OUT/*/passage-*.txt"; exit 4; }
 exit $code

@@ -1,131 +1,71 @@
 {
- "source": "011008016b98095fb1adb406cf2b779dc3689df3",
+ "source": "d5a5dd9b36c8e6f795c3032c4526a09a8557b5ef",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
+ "base": "19db1e2a373c86ae2b14ff1a93b66cec4a3ea13b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "fiches-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "fiches-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "fiches-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "fiches-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "fiches-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "fiches-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-7.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 7,
-   "images": [
-    "sonde-mesures.png",
-    "fiches-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-8.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 8,
-   "images": [
-    "sonde-mesures.png",
-    "fiches-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-9.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 9,
-   "images": [
-    "sonde-mesures.png",
-    "fiches-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-10.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 10,
-   "images": [
-    "sonde-mesures.png",
-    "fiches-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-11.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 11,
-   "images": [
-    "sonde-mesures.png",
-    "fiches-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-fiches-reduit-12.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 12,
-   "images": [
-    "sonde-mesures.png",
-    "fiches-planche.png"
+    "lecteur-planche.png"
    ]
   }
  ],

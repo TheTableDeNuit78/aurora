@@ -1,0 +1,382 @@
+import { ElementRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { DownloadsService } from '@iptvnator/services';
+import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    forgetSoundlessFilms,
+    rememberSoundlessFilm,
+} from '../html-video-player/html-video-audio-relay-sound';
+import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
+import { FILM_KEPT_MS, FilmAhead, REQUEST_LEAVES_MS } from './film-ahead';
+
+const EPISODE = 'https://xtream.example/series/1001.mp4';
+const NEXT = 'https://xtream.example/series/1002.mp4';
+
+function film(
+    more: Partial<ResolvedPortalPlayback> = {}
+): ResolvedPortalPlayback {
+    return { streamUrl: EPISODE, title: 'Episode 1', ...more };
+}
+
+/** The player's own element, as Angular draws it. */
+function drawn(): { host: HTMLElement; own: ElementRef<HTMLVideoElement> } {
+    const host = document.createElement('div');
+    host.innerHTML = '<video id="video-player" autoplay _ngcontent-c1></video>';
+    const own = host.querySelector('video') as HTMLVideoElement;
+    return { host, own: new ElementRef(own) };
+}
+
+function setElectron(bridge: Record<string, unknown> | null): void {
+    const page = window as unknown as { electron?: unknown };
+    if (bridge) page.electron = bridge;
+    else delete page.electron;
+}
+
+describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
+    let ahead: FilmAhead;
+    /** What each `load()` asked for, `undefined` for an emptied element. */
+    let loaded: (string | undefined)[];
+    let elements: HTMLMediaElement[];
+    /** What the players of this app read, and its downloads. */
+    let playing: string[];
+    let downloads: { status: string }[];
+    /** The streams this app says it held, then closed. */
+    let stopped: string[];
+
+    /** A click whose start stands to the end. */
+    const ask = (playback: ResolvedPortalPlayback): void =>
+        void ahead.start(
+            playback,
+            () => true,
+            () => undefined
+        );
+
+    /** The player drawn for `url` takes the film; null: it keeps its own. */
+    const taken = (url: string): HTMLVideoElement | null => {
+        const { own } = drawn();
+        const video = ahead.take(url, own, true);
+        return video === own ? null : video.nativeElement;
+    };
+
+    beforeEach(() => {
+        loaded = [];
+        elements = [];
+        playing = [];
+        downloads = [];
+        stopped = [];
+        jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
+            function (this: HTMLMediaElement) {
+                elements.push(this);
+                loaded.push(this.querySelector('source')?.src);
+            }
+        );
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: PlayingStreamsService,
+                    useValue: {
+                        playingUrls: () => playing,
+                        begin: (url: string) => () => void stopped.push(url),
+                    },
+                },
+                {
+                    provide: DownloadsService,
+                    useValue: { downloads: () => downloads },
+                },
+            ],
+        });
+        ahead = TestBed.inject(FilmAhead);
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+        setElectron(null);
+        delete (HTMLVideoElement.prototype as { audioTracks?: unknown })
+            .audioTracks;
+    });
+
+    it.each([true, false])(
+        'gives the player the film asked in the click, asked once, dressed as its own element (shared controls: %s)',
+        (sharedControls) => {
+            ask(film());
+            // Clicked twice: on its way already.
+            ask(film());
+            // Silent until a player takes it.
+            expect((elements[0] as HTMLVideoElement).autoplay).toBe(false);
+
+            const { host, own } = drawn();
+            const video = ahead.take(
+                EPISODE,
+                own,
+                sharedControls
+            ).nativeElement;
+
+            expect(video).toBe(elements[0]);
+            expect(host.children).toHaveLength(1);
+            expect(host.firstElementChild).toBe(video);
+            expect(video.id).toBe('video-player');
+            expect(video.autoplay).toBe(true);
+            expect(video.hasAttribute('_ngcontent-c1')).toBe(true);
+            expect(video.hasAttribute('preload')).toBe(false);
+            expect(video.controls).toBe(!sharedControls);
+            expect(video.hasAttribute('disableremoteplayback')).toBe(
+                sharedControls
+            );
+            expect(loaded).toEqual([EPISODE]);
+            // Its player's, which says itself when it stops.
+            expect(stopped).toEqual([]);
+            // Taken once: the same episode again is asked by its player.
+            expect(taken(EPISODE)).toBeNull();
+        }
+    );
+
+    it('has its player drawn once its request has left, never in the task that asks', async () => {
+        jest.useFakeTimers();
+        const draw = jest.fn();
+        const start = (playback = film()) =>
+            ahead.start(playback, () => true, draw);
+        const first = start();
+        expect(draw).not.toHaveBeenCalled();
+        elements[0].dispatchEvent(new Event('loadstart'));
+        await first;
+        expect(draw).toHaveBeenCalledTimes(1);
+
+        // Nothing said: its player does not wait for ever.
+        taken(EPISODE);
+        const silent = start();
+        jest.advanceTimersByTime(REQUEST_LEAVES_MS - 1);
+        await Promise.resolve();
+        expect(draw).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(1);
+        await silent;
+        expect(draw).toHaveBeenCalledTimes(2);
+
+        // Refused: its player asks again, and says that answer.
+        taken(EPISODE);
+        const refused = start();
+        elements[2].dispatchEvent(new Event('error'));
+        await refused;
+        expect(draw).toHaveBeenCalledTimes(3);
+
+        // Nothing to ask ahead: drawn there and then.
+        expect(start(film({ isLive: true }))).toBeUndefined();
+        expect(draw).toHaveBeenCalledTimes(4);
+    });
+
+    it('goes at once when its start no longer stands, unless a newer one waits for it', async () => {
+        const older = jest.fn();
+        const newer = jest.fn();
+        let stands = true;
+        const first = ahead.start(film(), () => stands, older);
+        stands = false;
+        const second = ahead.start(film(), () => true, newer);
+        elements[0].dispatchEvent(new Event('loadstart'));
+        await Promise.all([first, second]);
+        expect(loaded).toEqual([EPISODE]);
+        expect(newer).toHaveBeenCalledTimes(1);
+
+        // Its page left, or its player closed, before it was drawn.
+        taken(EPISODE);
+        const left = ahead.start(film(), () => stands, older);
+        elements[1].dispatchEvent(new Event('loadstart'));
+        await left;
+        expect(loaded).toStrictEqual([EPISODE, EPISODE, undefined]);
+        expect(stopped).toEqual([EPISODE]);
+
+        // The film of a newer click is not this one's to drop.
+        const replaced = ahead.start(film(), () => stands, older);
+        ask(film({ streamUrl: NEXT }));
+        await replaced;
+        expect(loaded.slice(3)).toStrictEqual([EPISODE, undefined, NEXT]);
+        expect(older).not.toHaveBeenCalled();
+    });
+
+    it('is neither emptied nor asked again by the player that takes it, then lives as any other', async () => {
+        ask(film());
+        const video = taken(EPISODE) as HTMLVideoElement;
+        ahead.clear(video);
+        ahead.load(video, EPISODE, 'video/mp4');
+        expect(loaded).toEqual([EPISODE]);
+        expect(video.childElementCount).toBe(1);
+
+        await Promise.resolve();
+        ahead.clear(video);
+        expect(video.childElementCount).toBe(0);
+        ahead.load(video, NEXT, 'video/mp4');
+        expect(loaded).toEqual([EPISODE, NEXT]);
+    });
+
+    it('says again, in order, what the film said before its player listened', async () => {
+        const events = [
+            'loadstart',
+            'loadedmetadata',
+            'seeking',
+            'seeked',
+            'canplay',
+        ];
+        ask(film({ startTime: 1601 }));
+        for (const event of events) elements[0].dispatchEvent(new Event(event));
+        // Where it resumes, by itself.
+        expect(elements[0].currentTime).toBe(1601);
+        const video = taken(EPISODE);
+        const heard: string[] = [];
+        for (const event of events)
+            video?.addEventListener(event, () => heard.push(event));
+        expect(heard).toEqual([]);
+
+        await Promise.resolve();
+        expect(heard).toEqual(events);
+        // Its own events from here on, each once.
+        video?.dispatchEvent(new Event('canplay'));
+        await Promise.resolve();
+        expect(heard).toHaveLength(events.length + 1);
+    });
+
+    it('says nothing of a film its player replaced at once', async () => {
+        ask(film());
+        elements[0].dispatchEvent(new Event('loadedmetadata'));
+        const video = taken(EPISODE);
+        const heard = jest.fn();
+        video?.addEventListener('loadedmetadata', heard);
+        // The sound relay's stream, say.
+        video?.replaceChildren(document.createElement('source'));
+
+        await Promise.resolve();
+        expect(heard).not.toHaveBeenCalled();
+    });
+
+    it('leaves a film refused before its player to be asked again', () => {
+        ask(film());
+        // Chromium says it on the <source>, and it does not bubble.
+        elements[0].querySelector('source')?.dispatchEvent(new Event('error'));
+
+        expect(loaded).toStrictEqual([EPISODE, undefined]);
+        expect(taken(EPISODE)).toBeNull();
+        // Refused: it held no place.
+        expect(stopped).toEqual([]);
+    });
+
+    it('gives the place back, and says it: another film clicked, another one played, or no player at all', () => {
+        jest.useFakeTimers();
+        ask(film());
+        ask(film({ streamUrl: NEXT }));
+        expect(loaded).toStrictEqual([EPISODE, undefined, NEXT]);
+        expect(stopped).toEqual([EPISODE]);
+
+        expect(taken(EPISODE)).toBeNull();
+        expect(loaded).toStrictEqual([EPISODE, undefined, NEXT, undefined]);
+        expect(stopped).toEqual([EPISODE, NEXT]);
+
+        ask(film());
+        jest.advanceTimersByTime(FILM_KEPT_MS - 1);
+        expect(loaded).toHaveLength(5);
+        jest.advanceTimersByTime(1);
+        expect(loaded.slice(4)).toStrictEqual([EPISODE, undefined]);
+        expect(stopped).toEqual([EPISODE, NEXT, EPISODE]);
+
+        // Taken, it is its player's: nothing drops it any more.
+        ask(film());
+        expect(taken(EPISODE)).not.toBeNull();
+        jest.advanceTimersByTime(FILM_KEPT_MS);
+        expect(loaded).toHaveLength(7);
+        expect(stopped).toHaveLength(3);
+
+        // The same episode from another second: asked again, from there.
+        ask(film());
+        ask(film({ startTime: 90 }));
+        expect(loaded.slice(7)).toStrictEqual([EPISODE, undefined, EPISODE]);
+        expect(stopped).toHaveLength(4);
+    });
+
+    it.each<[string, Partial<ResolvedPortalPlayback>]>([
+        ['a channel', { isLive: true }],
+        ['a list hls.js reads', { streamUrl: 'https://x.example/1.m3u8' }],
+        ['a stream mpegts.js reads', { streamUrl: 'https://x.example/1.ts' }],
+        ['a file of this PC', { localFile: 'C:/films/1001.mp4' }],
+    ])('asks for nothing ahead: %s', (_, more) => {
+        ask(film(more));
+        expect(loaded).toEqual([]);
+    });
+
+    it('asks for nothing while this app reads: a player, the small one included, or a download', () => {
+        playing = [NEXT];
+        ask(film());
+        playing = [];
+        downloads = [{ status: 'completed' }, { status: 'downloading' }];
+        ask(film());
+        expect(loaded).toEqual([]);
+
+        // Waiting, or done, it holds no place.
+        downloads = [{ status: 'completed' }, { status: 'queued' }];
+        ask(film());
+        expect(loaded).toEqual([EPISODE]);
+    });
+
+    // APK-MOBILE.md, 4.19: one player reads a film, the page's or Android's.
+    it('in the phone app, asks where its player will, and never for a film Android’s player takes', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const film_ = (url: string, sound: string | null) =>
+            sound === 'vorbis' ? `${url}?read=${sound}` : url;
+        page.AuroraPhone = { tell: jest.fn(), player: true, film: film_ };
+        try {
+            ask(film({ audioCodec: 'ac3' }));
+            ask(film({ videoNalLengthSize: 3 }));
+            // Seen without a sound earlier in the session.
+            rememberSoundlessFilm(EPISODE);
+            ask(film());
+            expect(loaded).toEqual([]);
+
+            forgetSoundlessFilms();
+            ask(film({ audioCodec: 'vorbis' }));
+            expect(loaded).toEqual([`${EPISODE}?read=vorbis`]);
+            expect(taken(EPISODE)).toBe(elements[0]);
+        } finally {
+            forgetSoundlessFilms();
+            delete page.AuroraPhone;
+        }
+    });
+
+    describe('on the PC', () => {
+        const relay = { openAudioRelay: jest.fn(), closeAudioRelay: jest.fn() };
+
+        it('waits for no header at the first film of the session, once prepared', async () => {
+            setElectron({ setUserAgent: jest.fn().mockResolvedValue(true) });
+            // What the slot holds is not known yet.
+            ask(film());
+            expect(loaded).toEqual([]);
+
+            ahead.prepare();
+            await new Promise((answered) => setTimeout(answered));
+            // A header to set goes first: the player's own request has it.
+            ask(film({ userAgent: 'MAG250' }));
+            expect(loaded).toEqual([]);
+            ask(film());
+            expect(loaded).toEqual([EPISODE]);
+        });
+
+        it('leaves to the sound relay a film it takes before its file loads', () => {
+            Object.defineProperty(HTMLVideoElement.prototype, 'audioTracks', {
+                configurable: true,
+                value: [],
+            });
+            setElectron(relay);
+            ask(film({ videoNalLengthSize: 3 }));
+            expect(loaded).toEqual([]);
+
+            ask(film());
+            expect(loaded).toEqual([EPISODE]);
+        });
+
+        it('leaves to its player a film whose sounds the element does not list', () => {
+            // jsdom's own element has a list, empty.
+            Object.defineProperty(HTMLVideoElement.prototype, 'audioTracks', {
+                configurable: true,
+                value: undefined,
+            });
+            setElectron(relay);
+            ask(film());
+            expect(loaded).toEqual([]);
+        });
+    });
+});

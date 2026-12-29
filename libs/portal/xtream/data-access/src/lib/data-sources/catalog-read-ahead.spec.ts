@@ -182,14 +182,24 @@ describe('the lists read ahead of a first visit', () => {
         await begin('a:movie', async () => rows);
         expect(ready).toHaveBeenCalledTimes(1);
         expect(ready.mock.calls[0][0]).toBe(rows);
-        expect(await ahead.take('a:movie')).toBe(rows);
+
+        // 5-AVANCE-REFAITE-A-CHAQUE-PAGE-F1: every page opened asks again;
+        // the same rows, still true, had all their names read again.
+        await begin('a:movie', async () => ['never read']);
+        expect(ready).toHaveBeenCalledTimes(1);
+        revision = 8;
+        const changed = ['new film'];
+        await begin('a:movie', async () => changed);
+        expect(ready).toHaveBeenCalledTimes(2);
+        expect(ready.mock.calls[1][0]).toBe(changed);
+        expect(await ahead.take('a:movie')).toBe(changed);
 
         await begin('b:movie', async () => {
             throw new Error('the database is busy');
         });
         revision = null;
-        await begin('c:movie', async () => rows);
-        expect(ready).toHaveBeenCalledTimes(1);
+        await begin('c:movie', async () => ['half a catalog']);
+        expect(ready).toHaveBeenCalledTimes(2);
     });
 
     it('leaves a failed read to the usual one', async () => {
@@ -300,6 +310,39 @@ describe('what the first image of Films works out, done while the home rests', (
         rest();
         expect(open(rows, false).reads).toBe(0);
         expect(open(rows, true).reads).toBeGreaterThan(0);
+    });
+
+    // The mobile app, 4.76.
+    it('leaves the last list for later on a phone hot or short of battery', () => {
+        const phone = globalThis as { AuroraPhone?: unknown };
+        const say = (calm: boolean) => {
+            phone.AuroraPhone = { tell: jest.fn(), calm };
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', { detail: { order: 'calm' } })
+            );
+        };
+        const first = films(300);
+        const last = films(300);
+        try {
+            say(true);
+            workOutRowsAhead('movie', first);
+            workOutRowsAhead('movie', last);
+            expect(waiting).toHaveLength(0);
+            // Direct shows what its channels' names say: read all the same.
+            workOutRowsAhead('live', [
+                { title: 'FR - Calm 1', category_id: 1 },
+            ]);
+            expect(waiting).toHaveLength(1);
+            while (waiting.length > 0) rest();
+
+            say(false);
+            expect(waiting).toHaveLength(1);
+            rest();
+        } finally {
+            delete phone.AuroraPhone;
+        }
+        expect(open(last).reads).toBe(0);
+        expect(open(first).reads).toBeGreaterThan(0);
     });
 
     it('asks for no rest without a title', () => {

@@ -44,10 +44,41 @@ describe('the eager services barrel (R-octets-initiaux)', () => {
         '../../../shared/interfaces/src/index.ts',
         '../../../shared/m3u-utils/src/index.ts',
         '../../../shared/tmdb/src/index.ts',
+        // Read by the shell and the home page, before it can draw.
+        '../../../playback/util/src/index.ts',
+        '../../../portal/shared/data-access/src/index.ts',
+        '../../../portal/shared/util/src/index.ts',
+        '../../../portal/stalker/data-access/src/index.ts',
+        '../../../ui/components/src/index.ts',
+        '../../../ui/epg/src/index.ts',
+        '../../../workspace/shell/feature/src/index.ts',
     ])('%s, read at start, only re-exports whole files', (file) => {
         expect(codeOf(file)).toMatch(/export \* from/);
         expect(codeOf(file)).not.toMatch(/export\s*\{/);
     });
+
+    // The other half: without it, a whole-file barrel still keeps alive every
+    // file it names. The home page waited for the TV guide, hls.js and the
+    // sheets, 2.8 MB it never draws (5-ACCUEIL-CODE-DES-AUTRES-ECRANS-F5).
+    it.each([
+        'playback/util',
+        'portal/shared/data-access',
+        'portal/shared/util',
+        'portal/stalker/data-access',
+        'ui/components',
+        'ui/epg',
+    ])(
+        '%s, read before the home page draws, does nothing by loading',
+        (lib) => {
+            const { sideEffects } = JSON.parse(
+                readFileSync(
+                    resolve(__dirname, '../../..', lib, 'package.json'),
+                    'utf8'
+                )
+            ) as { sideEffects: unknown };
+            expect(sideEffects).toBe(false);
+        }
+    );
 
     it('the update has its own entry, which leads to the service', () => {
         const paths = JSON.parse(
@@ -59,6 +90,16 @@ describe('the eager services barrel (R-octets-initiaux)', () => {
         expect(paths['@iptvnator/services/xtream-daily-refresh']).toEqual([
             'libs/services/src/lib/xtream-daily-refresh.service.ts',
         ]);
+        // The accounts' page too: the shell's route opens the shell's whole
+        // barrel at every start.
+        expect(paths['@iptvnator/workspace/shell/feature/sources']).toEqual([
+            'libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts',
+        ]);
+        expect(
+            codeOf('../../../workspace/shell/feature/src/index.ts').trim()
+        ).toBe(
+            "export * from './lib/workspace-shell/workspace-shell.component';"
+        );
     });
 
     it('on the startup side, a token and its set: no service, no reaction', () => {

@@ -269,21 +269,13 @@ test.describe('@telephone le portail indisponible : le catalogue du PC reste aff
                     await expect(cartes).toHaveCount(FILMS.length, {
                         timeout: 30_000,
                     });
-                    // Sous la bande « Portal unavailable », la vitrine s'éteint
-                    // (category-content-showcase.ts : !layout.noticeAbove()) : les
-                    // cartes sont celles d'IPTVnator, sans `title` ; leur nom est
-                    // écrit sous l'affiche, ou sur elle quand seules les affiches
-                    // restent.
+                    // La page reste la nôtre sous la bande
+                    // (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7) : ses cartes
+                    // ont leur `title`, celles d'IPTVnator n'en ont pas.
                     expect(
                         (
                             await cartes.evaluateAll((liste) =>
-                                liste.map((c) =>
-                                    (
-                                        c.querySelector(
-                                            'mat-card-actions .title, .cover-title-overlay__text'
-                                        )?.textContent ?? ''
-                                    ).trim()
-                                )
+                                liste.map((c) => c.getAttribute('title') ?? '')
                             )
                         ).sort()
                     ).toEqual([...FILMS].sort());

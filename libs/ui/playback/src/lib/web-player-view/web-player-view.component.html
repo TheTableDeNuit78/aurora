@@ -1,42 +1,44 @@
+<!-- No `@defer` around the player: this view is itself loaded on demand, and
+     behind one the first film of a session waited one more turn. -->
 @for (application of renderedApplications(); track application.token) {
     @if (application.binding; as binding) {
-        @defer (on immediate) {
-            @if (channel(); as channel) {
-                <app-html-video-player
-                    #player
-                    [channel]="$any(channel)"
-                    [audioCodec]="resolvedPlayback().audioCodec ?? null"
-                    [videoNalLengthSize]="
-                        resolvedPlayback().videoNalLengthSize ?? null
-                    "
-                    [knownDurationSeconds]="
-                        resolvedPlayback().knownDurationSeconds ?? null
-                    "
-                    [fullscreenTarget]="fullscreenSurface"
-                    [mediaTitle]="resolvedMediaTitle()"
-                    [upNext]="upNext()"
-                    [timelineSegments]="timelineSegments()"
-                    [volume]="volume()"
-                    [showCaptions]="showCaptions()"
-                    [isLive]="resolvedIsLive()"
-                    [interactionEnabled]="playbackInteractionEnabled()"
-                    [reconnecting]="reconnecting()"
-                    [placeAwaited]="placeAwaited()"
-                    [askPlace]="askEnginePlace"
-                    [startTime]="effectiveStartTime"
-                    [seriesNavigation]="seriesNavigation()"
-                    [hearTime]="application.hearTime"
-                    (playbackIssue)="handlePlaybackIssue($event, binding)"
-                    (playbackStarted)="handlePlaybackStarted(binding)"
-                    (playbackReconnecting)="handlePlaybackReconnecting(binding)"
-                    (connectionLetGo)="handleConnectionLetGo(binding)"
-                    (playbackEnded)="handleActivityEnded(application)"
-                    (previousEpisodeRequested)="previousEpisodeRequested.emit()"
-                    (nextEpisodeRequested)="nextEpisodeRequested.emit()"
-                />
-            }
-        } @placeholder {
-            <div class="web-player-defer-placeholder" aria-hidden="true"></div>
+        @if (tunedChannel(); as channel) {
+            <app-html-video-player
+                #player
+                [channel]="$any(channel)"
+                [audioCodec]="resolvedPlayback().audioCodec ?? null"
+                [videoNalLengthSize]="
+                    resolvedPlayback().videoNalLengthSize ?? null
+                "
+                [knownDurationSeconds]="
+                    resolvedPlayback().knownDurationSeconds ?? null
+                "
+                [fullscreenTarget]="fullscreenSurface"
+                [mediaTitle]="resolvedMediaTitle()"
+                [upNext]="upNext()"
+                [timelineSegments]="timelineSegments()"
+                [volume]="volume()"
+                [showCaptions]="showCaptions()"
+                [isLive]="resolvedIsLive()"
+                [interactionEnabled]="playbackInteractionEnabled()"
+                [reconnecting]="reconnecting()"
+                [placeAwaited]="placeAwaited()"
+                [askPlace]="askEnginePlace"
+                [anotherVersion]="anotherVersion()"
+                [playTs]="application.playTs"
+                [startTime]="effectiveStartTime"
+                [seriesNavigation]="seriesNavigation()"
+                [hearTime]="application.hearTime"
+                (playbackIssue)="handlePlaybackIssue($event, binding)"
+                (playbackStarted)="handlePlaybackStarted(binding)"
+                (playbackReconnecting)="handlePlaybackReconnecting(binding)"
+                (connectionLetGo)="
+                    handleConnectionLetGo(binding, $event === 'silent')
+                "
+                (playbackEnded)="handleActivityEnded(application)"
+                (previousEpisodeRequested)="previousEpisodeRequested.emit()"
+                (nextEpisodeRequested)="nextEpisodeRequested.emit()"
+            />
         }
     }
 }
@@ -47,8 +49,9 @@
 
 @if (reconnecting()) {
     <app-web-player-reconnecting
-        [channelDown]="channelDown()"
-        [stoppable]="channelAwaited()"
+        [channelDown]="cuts.channelDown()"
+        [channelOffline]="cuts.channelOffline()"
+        [stoppable]="cuts.channelAwaited()"
         (stopRequested)="stopAwaitingChannel()"
     />
 }
@@ -58,6 +61,7 @@
         [diagnostic]="issue"
         [recommendations]="recommendations()"
         [playback]="resolvedPlayback()"
+        [startTime]="effectiveStartTime()"
         [isDesktop]="runtime.isElectron"
         [playbackExternallyTransferable]="playbackExternallyTransferable()"
         [alternativeSources]="alternativeSources()"

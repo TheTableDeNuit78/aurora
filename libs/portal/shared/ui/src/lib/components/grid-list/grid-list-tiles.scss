@@ -410,3 +410,10 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
     mat-card.grid-card--tile {
     transition: none;
 }
+
+// The dots beat when the page opens, no more once the list has moved: on its
+// first way down it lost twice as many pictures with them (189 ms for 1,000 px,
+// 93 without; paused on the way, still 150). They stay lit.
+:host-context(.has-scrolled).grid-list--tiles .channel-tile-live-dot {
+    animation: none;
+}

@@ -37,7 +37,9 @@ const EN = JSON.parse(
 function readTemplateRows(): TemplateRow[] {
     const rows: TemplateRow[] = [];
     const files = readdirSync(SETTINGS_DIR).filter((file) =>
-        /^settings-(?:.+-section|hosted-server)\.component\.html$/.test(file)
+        /^settings-(?:.+-section|hosted-server|firebase-phone)\.component\.html$/.test(
+            file
+        )
     );
 
     for (const file of files) {

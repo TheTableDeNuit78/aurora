@@ -1,4 +1,5 @@
 import type { AudioRelaySubtitlePicture } from '@iptvnator/shared/interfaces';
+import type { PictureBars } from '../player-controls/picture-bars';
 
 /**
  * Where a subtitle that is a picture goes on the film (idea 17). It was drawn
@@ -24,8 +25,8 @@ export interface FilmView {
     readonly ratio: number;
     /** The element's `object-fit`. */
     readonly fit: string;
-    /** The share of its height left out at the top, and at the bottom. */
-    readonly cut: number;
+    /** The shares of it left out on each side (`pictureCutOf`). */
+    readonly cut: PictureBars;
 }
 
 export interface PicturePlace {
@@ -86,12 +87,10 @@ function filmSize({ video, ratio, fit, cut }: FilmView): {
     height: number;
 } {
     if (fit === 'fill') return { width: video.width, height: video.height };
-    // Its width when the part of it that is seen is as high as the element.
-    const byHeight = (video.height * ratio) / (1 - 2 * cut);
-    const width =
-        fit === 'cover'
-            ? Math.max(video.width, byHeight)
-            : Math.min(video.width, byHeight);
+    // Its width when the part that is seen is as wide as the element, or as high.
+    const byWidth = video.width / (1 - 2 * cut.width);
+    const byHeight = (video.height * ratio) / (1 - 2 * cut.height);
+    const width = (fit === 'cover' ? Math.max : Math.min)(byWidth, byHeight);
     return { width, height: width / ratio };
 }
 

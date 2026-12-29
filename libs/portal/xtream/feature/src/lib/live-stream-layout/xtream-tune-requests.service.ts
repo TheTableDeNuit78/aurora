@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import type { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
+import type { XtreamReplayAhead } from './xtream-live-archive-actions';
 import {
     sameXtreamChannelCopy,
     type XtreamLiveChannelItem,
@@ -28,6 +29,7 @@ interface GuideTuneView {
         item: XtreamLiveChannelItem,
         channels: readonly XtreamLiveChannelItem[]
     ): void;
+    readonly replayAhead: XtreamReplayAhead;
 }
 
 /** Retires work when another tune, Stop or a playlist change supersedes it. */
@@ -55,7 +57,8 @@ export class XtreamTuneRequests {
                 view.confirmInline(onConfirmed);
             },
             (watchLive) => watchLive === true,
-            view.playArchive
+            view.playArchive,
+            view.replayAhead
         );
     }
 

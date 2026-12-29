@@ -2,10 +2,20 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import {
+    AccountTitleCountriesService,
+    setKeptTitles,
+} from '@iptvnator/portal/shared/util';
 import { PlaylistsService, SettingsStore } from '@iptvnator/services';
-import type { AuroraCatalog } from '@iptvnator/shared/interfaces';
+import { keepPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
+import {
+    titlesToldApartByCountry,
+    type AuroraCatalog,
+} from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
 import { XtreamApiService } from '../services/xtream-api.service';
+import { XtreamHiddenTitlesService } from '../services/xtream-hidden-titles.service';
+import { readProviderCategories } from './provider-catalog-head';
 import {
     forgetProviderLists,
     keepProviderLists,
@@ -15,7 +25,18 @@ import {
     pwaCatalogGeneration,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
-import { matchKeptCatalogTitles } from './pwa-kept-title-match';
+import {
+    credentials,
+    fakeIndexedDb,
+    loadCatalogPage,
+} from './pwa-catalog.spec-helpers';
+import { normalizePwaCatalogContent } from './pwa-content-metadata';
+import {
+    keptCategories,
+    keptTitleCountries,
+    matchKeptCatalogTitles,
+} from './pwa-kept-title-match';
+import { FILMS_COMPARED } from './pwa-one-per-film';
 import {
     PWA_CATALOG_STORE,
     PwaXtreamDataSource,
@@ -71,6 +92,25 @@ function series(): AuroraCatalog {
     };
 }
 
+/** Films named with a country: two « Yaga », the American one not in French. */
+function yagas(version = 'v1', american = 'Yaga (2026) (US)'): AuroraCatalog {
+    const row = (id: number, title: string, fr: number) => ({
+        id,
+        category_id: fr ? 1 : 2,
+        title,
+        xtream_id: id,
+        fr,
+    });
+    return {
+        ...films(version),
+        items: [
+            row(21, 'Yaga (2026) (CA)', 1),
+            row(22, american, 0),
+            row(23, 'Solo (2020) (CA)', 1),
+        ],
+    };
+}
+
 /** A store of the given catalogs, counting its reads. */
 function keptStore(
     kept: Record<string, AuroraCatalog | undefined>
@@ -122,6 +162,7 @@ describe('matchKeptCatalogTitles', () => {
                 type: 'series',
                 xtreamId: 51,
                 categoryId: 501,
+                catalogCategoryName: 'Séries',
             }),
         ]);
         expect(store.read.mock.calls).toEqual([
@@ -254,6 +295,56 @@ describe('matchKeptCatalogTitles', () => {
     });
 });
 
+// 4.35: what the PC's database answers there (`dbTitlesToldApartByCountry`).
+describe('keptTitleCountries', () => {
+    it('keeps a country that tells two listed titles apart, from the index the matcher read', async () => {
+        const store = keptStore({ 'pl-1:movie': yagas() });
+        await matchKeptCatalogTitles(store, ['Yaga'], [accounts[0]], false);
+        const reads = () =>
+            store.read.mock.calls.filter(([, type]) => type === 'movie').length;
+        expect(reads()).toBe(1);
+
+        const keys = await keptTitleCountries(store, accounts[0], false);
+        expect(keys?.movie).toHaveLength(1);
+        expect(keys).toEqual({
+            movie: [
+                ...titlesToldApartByCountry([
+                    'Yaga (2026) (CA)',
+                    'Yaga (2026) (US)',
+                ]),
+            ],
+            series: [],
+        });
+        expect(reads()).toBe(1);
+
+        // Ticked, the American one is not listed: nothing to tell apart.
+        await expect(
+            keptTitleCountries(store, accounts[0], true)
+        ).resolves.toEqual({ movie: [], series: [] });
+    });
+
+    it('answers null while neither its films nor its series are kept', async () => {
+        const store = keptStore({ 'pl-1:movie': yagas() });
+        await expect(
+            keptTitleCountries(store, accounts[1], true)
+        ).resolves.toBeNull();
+        await expect(
+            keptCategories(store, accounts[1], 'movie', true)
+        ).resolves.toBeNull();
+    });
+
+    it('names every category under the provider’s id, a hidden one too, never « Aussi en français »', async () => {
+        const store = keptStore({ 'pl-1:movie': films() });
+        await expect(
+            keptCategories(store, accounts[0], 'movie', true)
+        ).resolves.toEqual([
+            { id: '101', name: 'VOD | Action' },
+            { id: '102', name: 'NL | Docu' },
+            { id: '103', name: 'Cachée' },
+        ]);
+    });
+});
+
 /**
  * The little of IndexedDB the store uses: a write lands when its transaction
  * completes — once its last request answered —, as in a browser.
@@ -365,6 +456,47 @@ describe('the kept catalogs read again once the device wrote them', () => {
         ).resolves.toEqual([]);
     });
 
+    // 4.35: a phone its PC feeds hears of a new catalog by its write alone.
+    it('tells the countries apart again after a write and a removal of films, never for channels', async () => {
+        const store = new IndexedDbPwaCatalogStore(fakeFactory);
+        const bridge = Object.getOwnPropertyDescriptor(window, 'electron');
+        Reflect.deleteProperty(window, 'electron');
+        const read = jest.fn((account: string) =>
+            keptTitleCountries(store, { id: account, name: '' }, false)
+        );
+        setKeptTitles({
+            available: () => true,
+            shownUnder: () => 'false',
+            countries: read,
+            categories: async () => null,
+        });
+        try {
+            const countries = new AccountTitleCountriesService();
+            const settle = async () => {
+                countries.apart('pl-1', 'a', 'movie');
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                return countries.apart('pl-1', 'a', 'movie')?.size;
+            };
+            await store.write('pl-1', yagas('v1', 'Polder'));
+            await expect(settle()).resolves.toBe(0);
+            await store.write('pl-1', yagas('v2'));
+            await expect(settle()).resolves.toBe(1);
+            await store.write('pl-1', yagas('v3', 'Polder'));
+            await expect(settle()).resolves.toBe(0);
+            expect(read).toHaveBeenCalledTimes(3);
+
+            await store.write('pl-1', { ...yagas('v4'), type: 'live' });
+            await settle();
+            expect(read).toHaveBeenCalledTimes(3);
+            await store.remove('pl-1');
+            await settle();
+            expect(read.mock.calls.length).toBeGreaterThan(3);
+        } finally {
+            setKeptTitles(null);
+            if (bridge) Object.defineProperty(window, 'electron', bridge);
+        }
+    });
+
     // 3.51 — Hugo, 23 Dec 2026 at 03:13, on his phone's Home: « je n'ai pas […]
     // recommandation pour toi, tendance de la semaine ». The app has no PC.
     it('in the phone app, matches the provider’s own lists: every part, under the box, new ones once kept', async () => {
@@ -435,25 +567,395 @@ describe('the kept catalogs read again once the device wrote them', () => {
                 type: 'movie',
                 xtreamId: 5_001,
                 categoryId: 201,
+                catalogCategoryName: 'FR - Films',
             }),
         ]);
+        // 4.35: its categories come from the head of these lists alone.
+        await expect(source.keptCategories('pl-1', 'movie')).resolves.toEqual([
+            { id: '201', name: 'FR - Films' },
+            { id: '202', name: '|AS| ENGLISH' },
+        ]);
+        await expect(
+            source.keptCategories('pl-1', 'series')
+        ).resolves.toBeNull();
+        // The account edited to another provider: these are not its lists.
+        const { serverUrl } = account;
+        const head = () =>
+            readProviderCategories(source, store, 'pl-1', 'movie');
+        await expect(head()).resolves.toHaveLength(2);
+        account.serverUrl = 'http://other.test';
+        await expect(head()).resolves.toBeNull();
+        account.serverUrl = serverUrl;
         frenchOnly.set(false);
         await expect(match(['Polder'])).resolves.toEqual([
             expect.objectContaining({ xtreamId: 5_002, categoryId: 202 }),
         ]);
 
+        // His categories on this phone (4.5): none hidden is proposed; one of
+        // another language shown by hand is, whatever the box says.
+        const choose = (hidden: number[], shownByHand: number[]) =>
+            keepPhoneCategories(localStorage, 'pl-1', 'movies', {
+                hidden,
+                shownByHand,
+            });
+        choose([202], []);
+        await expect(match(['Polder', 'Dune'])).resolves.toEqual([
+            expect.objectContaining({ xtreamId: 5_001 }),
+        ]);
+        frenchOnly.set(true);
+        choose([], [202]);
+        await expect(match(['Polder'])).resolves.toEqual([
+            expect.objectContaining({ xtreamId: 5_002 }),
+        ]);
+        frenchOnly.set(false);
+
         const read = pwaCatalogGeneration();
         await come('live', [film(1, 'FR - Une chaîne')]);
         expect(pwaCatalogGeneration()).toBe(read);
-        await come('movie', [film(5_003, 'FR - Tenet (2020)')]);
+        await come('movie', [
+            film(5_003, 'FR - Tenet (2020)'),
+            film(5_004, 'FR - Yaga (2026) (CA)'),
+            film(5_005, 'FR - Yaga (2026) (US)'),
+        ]);
         // A page that is not the app never meets these lists.
         delete app.AuroraPhone;
         await expect(match(['Tenet'])).resolves.toEqual([]);
+        await expect(source.keptTitleCountries('pl-1')).resolves.toBeNull();
         app.AuroraPhone = { tell: jest.fn() };
+        await expect(source.keptTitleCountries('pl-1')).resolves.toEqual({
+            movie: [expect.any(String)],
+            series: [],
+        });
         await expect(match(['Dune', 'Tenet'])).resolves.toEqual([
             expect.objectContaining({ xtreamId: 5_003 }),
         ]);
         await forgetProviderLists(source, store, 'pl-1');
         await expect(match(['Tenet'])).resolves.toEqual([]);
+    });
+});
+
+// « Sources » in the phone app (4.34): the other copies of the film open,
+// found in the same indexes, by the PC's rule.
+describe('findFilmSources, in the phone app', () => {
+    const page = globalThis as { AuroraPhone?: object };
+    const frenchOnly = signal(false);
+    let source: PwaXtreamDataSource;
+    let store: IndexedDbPwaCatalogStore;
+
+    const film = (stream_id: number, name: string, category_id = '201') => ({
+        stream_id,
+        name,
+        category_id,
+    });
+    const hide = (playlistId: string, ...hidden: number[]) =>
+        keepPhoneCategories(localStorage, playlistId, 'movies', {
+            hidden,
+            shownByHand: [],
+        });
+    /** Of « Dune (2021) », open in the first account. */
+    const find = (
+        more: {
+            title?: string;
+            currentContentId?: number;
+            keepContentId?: number;
+        } = {}
+    ) =>
+        source.findFilmSources({
+            title: 'Dune (2021)',
+            currentPlaylistId: 'pl-1',
+            currentContentId: 1,
+            ...more,
+        });
+    const ids = async (...request: Parameters<typeof find>) =>
+        (await find(...request)).map((row) => row.xtreamId);
+
+    beforeEach(async () => {
+        localStorage.clear();
+        page.AuroraPhone = { tell: jest.fn() };
+        frenchOnly.set(false);
+        const { factory } = fakeIndexedDb();
+        store = new IndexedDbPwaCatalogStore(() => factory);
+        const account = { ...credentials, _id: 'pl-1', title: 'Mon compte' };
+        ({ dataSource: source } = loadCatalogPage({
+            apiService: { getStreams: jest.fn(), getCategories: jest.fn() },
+            account: () => account,
+            store,
+            frenchOnly,
+            playlists: [
+                { ...account, _id: 'pl-1' },
+                { ...account, _id: 'pl-2', title: 'Autre' },
+                // No list of its own is kept here.
+                { _id: 'm3u', title: 'Une liste M3U' },
+            ],
+        }));
+        const keep = (playlistId: string, rows: object[]) => {
+            source.categoryCache.set(
+                `${playlistId}-vod-categories`,
+                ['FR | Films', '|AS| ENGLISH', 'FR | Netflix'].map(
+                    (category_name, index) => ({
+                        category_id: String(201 + index),
+                        category_name,
+                        parent_id: 0,
+                    })
+                )
+            );
+            return keepProviderLists(
+                source,
+                store,
+                playlistId,
+                credentials,
+                'movie',
+                rows
+            );
+        };
+        await keep('pl-1', [
+            film(1, 'FR - Dune (2021)'),
+            film(2, 'FR - Dune (2021) 4K', '203'),
+            film(3, 'FR - Dune (1984) 4K'),
+            film(4, 'EN - Dune (2021)'),
+            film(5, 'Arrival (2016)'),
+            film(6, 'Arrival (2016) 4K', '203'),
+            film(7, 'Arrival (2016) HD', '202'),
+        ]);
+        await keep('pl-2', [
+            film(11, 'FR - Dune (2021)'),
+            film(11, 'FR - Dune (2021)', '203'),
+            film(12, 'DUNE'),
+            film(13, 'Dune (1984)'),
+            film(14, 'Arrival (2016)'),
+            film(15, 'Dune 2021', '202'),
+        ]);
+    });
+
+    afterEach(() => {
+        delete page.AuroraPhone;
+        localStorage.clear();
+    });
+
+    it('offers those of his other accounts, then its own of another quality; never the film of another year', async () => {
+        const found = await find();
+        expect(
+            found.map((row) => [
+                row.playlistName,
+                row.xtreamId,
+                row.matchConfidence,
+                row.year,
+            ])
+        ).toEqual([
+            ['Autre', 11, 'exact', 2021],
+            ['Autre', 12, 'exact', null],
+            ['Autre', 15, 'fuzzy', 2021],
+            ['Mon compte', 2, 'exact', 2021],
+        ]);
+        // One stream in two categories is one copy, and says both.
+        expect(found[0]).toMatchObject({
+            playlistId: 'pl-2',
+            categoryId: 201,
+            title: 'FR - Dune (2021)',
+            categoryNames: ['FR | Films', 'FR | Netflix'],
+        });
+        // The one he pinned in the account open, whatever its language.
+        await expect(ids({ keepContentId: 4 })).resolves.toEqual([
+            11, 12, 15, 4, 2,
+        ]);
+        // Titles that say no language have their category's.
+        await expect(
+            ids({ title: 'Arrival (2016)', currentContentId: 5 })
+        ).resolves.toEqual([14, 6]);
+        await expect(ids({ title: ' ' })).resolves.toEqual([]);
+    });
+
+    it('offers nothing of a category he hid, nor of another language under « Show French content only »', async () => {
+        frenchOnly.set(true);
+        await expect(ids()).resolves.toEqual([11, 12, 2]);
+        frenchOnly.set(false);
+        hide('pl-2', 201);
+        await expect(ids()).resolves.toEqual([11, 15, 2]);
+        // The open film's own is hidden: its sheet's name finds its copy.
+        hide('pl-1', 201);
+        await expect(ids({ title: 'FR - Dune (2021)' })).resolves.toEqual([
+            11, 15, 2,
+        ]);
+    });
+
+    it('gives each its poster, as the session holds it, else the open film’s', async () => {
+        const poster = (id: number) => `http://p.example/${id}.jpg`;
+        source.contentCache.set(
+            'pl-1-movie-content',
+            [1, 2].map((id) => ({ xtream_id: id, poster_url: poster(id) }))
+        );
+        expect((await find()).map((row) => row.posterUrl)).toEqual([
+            poster(1),
+            poster(1),
+            poster(1),
+            poster(2),
+        ]);
+    });
+
+    it('reads nothing in a browser', async () => {
+        delete page.AuroraPhone;
+        const read = jest.spyOn(store, 'read');
+        await expect(find()).resolves.toEqual([]);
+        expect(read).not.toHaveBeenCalled();
+    });
+
+    // 4.45: the search's answers, by the PC's rule (idea 118). `list` is what
+    // the session holds: the rows beforeEach kept on the phone, or others.
+    describe('the search shows a film once', () => {
+        const DUNES = [
+            film(1, 'FR - Dune (2021)'),
+            film(2, 'FR - Dune (2021) 4K', '203'),
+            film(3, 'FR - Dune (1984) 4K'),
+            film(4, 'EN - Dune (2021)'),
+        ];
+        const list = (
+            rows: readonly object[],
+            type: 'movie' | 'series' | 'live' = 'movie'
+        ) =>
+            source.contentCache.set(
+                `pl-1-${type}-content`,
+                normalizePwaCatalogContent(rows, type)
+            );
+        const search = async (term: string, withoutHidden?: boolean) =>
+            (
+                await source.searchContent(
+                    'pl-1',
+                    term,
+                    ['movie', 'series', 'live'],
+                    withoutHidden,
+                    true
+                )
+            ).map((row) => row.xtream_id);
+
+        const EVERY = [
+            ...DUNES,
+            film(5, 'Arrival (2016)'),
+            film(6, 'Arrival (2016) 4K', '203'),
+            film(7, 'Arrival (2016) HD', '202'),
+        ];
+
+        it('and each copy it leaves out is on the sheet of the one that stays', async () => {
+            list(EVERY);
+            const terms: [string, number[], number[]][] = [
+                ['dune', [1, 3, 4], [2]],
+                ['arrival', [5, 7], [6]],
+                // Found by its nearest name (idea 115).
+                ['arival', [5, 7], [6]],
+            ];
+            for (const [term, shown, left] of terms) {
+                expect([term, await search(term)]).toEqual([term, shown]);
+                const offered = await Promise.all(
+                    shown.map((currentContentId) =>
+                        ids({
+                            title: EVERY[currentContentId - 1].name,
+                            currentContentId,
+                        })
+                    )
+                );
+                expect([term, ...left]).toEqual([
+                    term,
+                    ...left.filter((id) =>
+                        offered.some((sheet) => sheet.includes(id))
+                    ),
+                ]);
+            }
+            // Only the app has these sheets.
+            delete page.AuroraPhone;
+            await expect(search('dune')).resolves.toEqual([1, 2, 3, 4]);
+        });
+
+        it('one stream in two categories is one; two streams of a series, or a channel, stay', async () => {
+            source.categoryCache.set('pl-1-series-categories', [
+                { category_id: '1', category_name: 'FR | A', parent_id: 0 },
+                { category_id: '2', category_name: 'FR | B', parent_id: 0 },
+            ]);
+            const serie = (
+                series_id: number,
+                name: string,
+                category_id: string
+            ) => ({ series_id, name, category_id });
+            list([
+                film(1, 'FR - Dune (2021)'),
+                film(1, 'FR - Dune (2021)', '203'),
+            ]);
+            list(
+                [
+                    serie(1, 'FR - Dune Prophecy', '1'),
+                    serie(1, 'FR - Dune Prophecy', '2'),
+                    serie(2, 'FR - Dune Prophecy 4K', '1'),
+                ],
+                'series'
+            );
+            list(
+                [film(1, 'FR - Dune TV'), film(1, 'FR - Dune TV', '203')],
+                'live'
+            );
+            await expect(search('dune')).resolves.toEqual([1, 1, 2, 1, 1]);
+        });
+
+        it('by the copy he played last, else his favorite', async () => {
+            const later = () => new Promise((done) => setTimeout(done, 5));
+            list([...DUNES, film(8, 'FR - Dune (2021) HD')]);
+            await source.addFavorite({ type: 'movie', id: 2 }, 'pl-1');
+            await expect(search('dune')).resolves.toEqual([2, 3, 4]);
+            await source.savePlaybackPosition('pl-1', {
+                contentXtreamId: 8,
+                contentType: 'vod',
+                positionSeconds: 60,
+            });
+            await expect(search('dune')).resolves.toEqual([8, 3, 4]);
+            await later();
+            await source.addRecentItem({ type: 'movie', id: 1 }, 'pl-1');
+            await expect(search('dune')).resolves.toEqual([1, 3, 4]);
+        });
+
+        it('but never a copy no sheet offers, nor one that would take the film away', async () => {
+            const every = [1, 2, 3, 4];
+            list(DUNES);
+            // A category he hid.
+            hide('pl-1', 203);
+            await expect(search('dune')).resolves.toEqual(every);
+            await expect(search('dune', true)).resolves.toEqual([1, 3, 4]);
+            hide('pl-1');
+            // A title he hid by hand: the page leaves it out by itself.
+            TestBed.inject(XtreamHiddenTitlesService).hide(
+                'vod',
+                'fr - dune (2021)'
+            );
+            await expect(search('dune', true)).resolves.toEqual(every);
+            await expect(search('dune')).resolves.toEqual([1, 3, 4]);
+            // Categories not read yet: none says its language.
+            const names = source.categoryCache.get('pl-1-vod-categories') ?? [];
+            source.categoryCache.delete('pl-1-vod-categories');
+            await expect(search('dune')).resolves.toEqual(every);
+            // Lists this phone no longer keeps: the sheets find nothing.
+            await forgetProviderLists(source, store, 'pl-1');
+            source.categoryCache.set('pl-1-vod-categories', names);
+            list(DUNES);
+            await expect(search('dune')).resolves.toEqual(every);
+        });
+
+        it('reads each title once, those of the best results, and nothing more when none is a copy', async () => {
+            let read = 0;
+            const rows = Array.from(
+                { length: FILMS_COMPARED + 3 },
+                (_, at) => ({
+                    type: 'movie',
+                    xtream_id: at + 1,
+                    category_id: '201',
+                    name: `Film ${at}`,
+                    get title() {
+                        read += 1;
+                        return `FR - Film ${at} (2020)`;
+                    },
+                })
+            );
+            const opened = jest.spyOn(store, 'open');
+            source.contentCache.set('pl-1-movie-content', rows);
+            await expect(search('film')).resolves.toHaveLength(rows.length);
+            await search('film');
+            expect(read).toBe(FILMS_COMPARED);
+            expect(opened).not.toHaveBeenCalled();
+        });
     });
 });

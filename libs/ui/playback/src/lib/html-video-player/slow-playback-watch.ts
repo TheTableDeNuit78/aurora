@@ -1,4 +1,8 @@
 import type { DecodedByteCounters } from './html-video-audio-relay.types';
+import {
+    NEEDED_BY_ANDROID,
+    PLAYED_BY_ANDROID,
+} from '../phone-player/phone-video.model';
 import { isNoPictureFilm } from './html-video-no-picture';
 
 /**
@@ -52,15 +56,18 @@ export interface SlowPlaybackWatchConfig {
 
 /** Megabits a second this film asks for; null: not known (yet). */
 export function neededSpeed(video: HTMLVideoElement): number | null {
-    const counters = video as DecodedByteCounters;
-    const picture = counters.webkitVideoDecodedByteCount;
-    const sound = counters.webkitAudioDecodedByteCount;
-    if (!picture || !video.played) return null;
+    if (!video.played) return null;
     let seconds = 0;
     for (let i = 0; i < video.played.length; i += 1) {
         seconds += video.played.end(i) - video.played.start(i);
     }
     if (seconds < NEED_PLAYED_SECONDS) return null;
+    const android = NEEDED_BY_ANDROID.get(video);
+    if (android) return android();
+    const counters = video as DecodedByteCounters;
+    const picture = counters.webkitVideoDecodedByteCount;
+    const sound = counters.webkitAudioDecodedByteCount;
+    if (!picture) return null;
     return ((picture + (sound ?? 0)) * 8) / 1_000_000 / seconds;
 }
 
@@ -132,8 +139,9 @@ export class SlowPlaybackWatch {
             now - this.settledFrom < SETTLED_MS ||
             video.paused ||
             !comesFromInternet(address()) ||
-            // The PC draws its picture again: the slowness may be ours.
-            isNoPictureFilm(address() ?? '')
+            // The PC draws its picture again: the slowness may be ours. The
+            // phone gives that same film to Android, which plays it as it is.
+            (!PLAYED_BY_ANDROID.has(video) && isNoPictureFilm(address() ?? ''))
         ) {
             return;
         }
@@ -160,8 +168,15 @@ export class SlowPlaybackWatch {
         if (!(Math.abs(moved) < NUDGE_SECONDS)) this.onChange();
     };
 
-    /** A pause waits for nothing; what was seen before it still counts. */
-    private readonly onPause = (): void => this.stop();
+    /**
+     * A pause waits for nothing; what was seen before it still counts. Android
+     * may close its film meanwhile (the app left, a long pause): the wait that
+     * follows is then its loading, as after a start.
+     */
+    private readonly onPause = (): void => {
+        if (PLAYED_BY_ANDROID.has(this.config.video)) this.settledFrom = null;
+        this.stop();
+    };
 
     private readonly listeners: ReadonlyArray<readonly [string, () => void]> = [
         ['playing', this.onPlaying],

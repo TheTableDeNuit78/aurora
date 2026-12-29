@@ -81,7 +81,9 @@ export class DashboardTrendingService {
         }
         return items;
     });
+    /** A first load runs: its waiting row may show (never for a retry). */
     readonly loading = signal(false);
+    private running: Promise<void | 'failed'> | null = null;
 
     /** The `libraryRevision` the matches were read under. */
     private loadedRevision: string | null = null;
@@ -95,45 +97,66 @@ export class DashboardTrendingService {
      * French content only" changes: the library matches were read under
      * the other value (the trending list itself is cached for a day); in
      * the phone app, also each time it kept new lists (3.51).
-     * Empty or failed loads (TMDB temporarily unreachable) do NOT latch, so
-     * the next dashboard visit retries instead of hiding the rail until an
-     * app restart.
+     * Empty or failed loads (TMDB temporarily unreachable, the library not
+     * read) do NOT latch, so the rail is not hidden until an app restart:
+     * they answer « failed », and the open Home asks again (a `retry`), as
+     * the next visit does.
      */
-    async load(): Promise<void> {
-        const revision = libraryRevision();
-        if (
-            this.loadedRevision === revision ||
-            this.loading() ||
-            !this.isAvailable
-        ) {
+    load(retry = false): Promise<void | 'failed'> {
+        // Asked while it runs (the Home left, then opened again): the same
+        // answer, so the page now open knows when it failed.
+        this.running ??= this.loadUntilCurrent(retry);
+        return this.running;
+    }
+
+    private async loadUntilCurrent(retry: boolean): Promise<void | 'failed'> {
+        try {
+            let revision = libraryRevision();
+            let answer = await this.loadOnce(revision, retry);
+            // It changed while this load ran: its matches are stale.
+            while (
+                this.loadedRevision === revision &&
+                libraryRevision() !== revision
+            ) {
+                revision = libraryRevision();
+                answer = await this.loadOnce(revision, false);
+            }
+            return answer;
+        } finally {
+            this.running = null;
+        }
+    }
+
+    private async loadOnce(
+        revision: string,
+        retry: boolean
+    ): Promise<void | 'failed'> {
+        if (this.loadedRevision === revision || !this.isAvailable) {
             return;
         }
-        this.loading.set(true);
+        this.loading.set(!retry);
 
+        let read = false;
         try {
             const entries =
                 await this.enrichment.getTrendingWeek(TRENDING_SEARCHED);
-            if (entries.length === 0) {
-                return;
+            const matches =
+                entries.length > 0
+                    ? await this.titleMatch.lookUpTitles(
+                          matchQueryTitles(entries)
+                      )
+                    : null;
+            if (matches) {
+                this.loaded.set({ entries, matches });
+                this.loadedRevision = revision;
+                read = true;
             }
-
-            const matches = await this.titleMatch.matchTitles(
-                matchQueryTitles(entries)
-            );
-            this.loaded.set({ entries, matches });
-            this.loadedRevision = revision;
         } catch (error) {
             console.warn('Dashboard trending load failed:', error);
         } finally {
             this.loading.set(false);
         }
-        // It changed while this load ran: its matches are stale.
-        if (
-            this.loadedRevision === revision &&
-            libraryRevision() !== revision
-        ) {
-            void this.load();
-        }
+        return read ? undefined : 'failed';
     }
 }
 

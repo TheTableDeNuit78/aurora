@@ -248,15 +248,17 @@ test.describe('Electron Catalog Sorting', () => {
             const vodSearchTitle = await firstVisibleGridTitle(app.mainWindow);
             await expectCatalogGrowsOnScroll(app.mainWindow);
 
-            // In-category search filters the whole list and resets the scroll
-            // — from the list's own field on Xtream's Films (C61 1 B).
+            // In-category search filters the whole list and starts it again
+            // — from the list's own field on Xtream's Films (C61 1 B). One
+            // title is enough for the page to reach a new list's place (4-11):
+            // it fell back to its top, the field going down as one typed.
             await expectCatalogSearchResetsToFirstPage(
                 app.mainWindow,
                 vodSearchTitle,
                 'list'
             );
             await expect
-                .poll(() => getCatalogGridScrollTop(app.mainWindow))
+                .poll(() => catalogListFromItsStart(app.mainWindow))
                 .toBeLessThan(2);
             await clearCatalogSearch(app.mainWindow, 'list');
 
@@ -869,7 +871,15 @@ async function firstVisibleGridTitle(page: Page): Promise<string> {
         .locator('.category-content-layout mat-card .title')
         .first();
     await expect(title).toBeVisible({ timeout: 20000 });
-    return (await title.innerText()).trim();
+    // Its box may be there before its words: read once, they were empty one
+    // night, and the test searched for nothing.
+    let words = '';
+    await expect
+        .poll(async () => (words = (await title.innerText()).trim()), {
+            timeout: 20000,
+        })
+        .not.toBe('');
+    return words;
 }
 
 async function goBackFromDetail(page: Page): Promise<void> {
@@ -921,6 +931,24 @@ async function getCatalogGridScrollTop(page: Page): Promise<number> {
     return catalogGrid(page).evaluate((element: HTMLElement) =>
         Math.round(element.scrollTop)
     );
+}
+
+/**
+ * How far the page is, either way, from where a new list starts (4-11): the
+ * lead gone under the bar, the first row right under the toolbar held there.
+ */
+async function catalogListFromItsStart(page: Page): Promise<number> {
+    return catalogGrid(page).evaluate((grid: HTMLElement) => {
+        const lead = grid.querySelector(
+            '[data-test-id="catalog-showcase-lead"]'
+        );
+        const toolbar = grid.querySelector('.catalog-showcase-header');
+        if (!lead || !toolbar) return Infinity;
+        const line =
+            grid.getBoundingClientRect().top +
+            parseFloat(getComputedStyle(toolbar).top);
+        return Math.abs(lead.getBoundingClientRect().bottom - line);
+    });
 }
 
 function escapeRegex(value: string): string {

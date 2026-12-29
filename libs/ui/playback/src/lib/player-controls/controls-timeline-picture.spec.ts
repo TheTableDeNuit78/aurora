@@ -150,6 +150,11 @@ describe('the film above the bar (idea 36)', () => {
             rest,
             timeline,
             video,
+            /** Its first data is there: it is about to show. */
+            open: () => {
+                TestBed.tick();
+                video.dispatchEvent(new Event('loadeddata'));
+            },
             /** The film plays there. */
             playAt: (seconds: number, change = {}) => {
                 video.currentTime = seconds;
@@ -173,6 +178,18 @@ describe('the film above the bar (idea 36)', () => {
     describe('of a film that streams', () => {
         it('shows what was already seen, one picture every ten seconds, and nothing elsewhere', () => {
             const film = bar();
+            // Resumed, it is still on its way there. One point of it, never
+            // shown nor emptied: the first picture froze the film that plays.
+            film.video.seeking = true;
+            film.open();
+            expect(drawn).toEqual([{ from: film.video, at: 0 }]);
+            const [point] = jest.mocked(HTMLCanvasElement.prototype.getContext)
+                .mock.contexts;
+            expect(point).toMatchObject({ width: 16, height: 9 });
+            expect(film.picture()).toBeNull();
+            film.video.seeking = false;
+            drawn = [];
+
             film.playAt(4);
             film.playAt(8);
             film.playAt(12);
@@ -209,6 +226,7 @@ describe('the film above the bar (idea 36)', () => {
             film.playAt(5);
             film.video.readyState = HTMLMediaElement.HAVE_CURRENT_DATA;
             film.playAt(6, { isLive: true });
+            film.open();
             film.canSeek.set(false);
             film.playAt(7, { isLive: false });
             expect(drawn).toEqual([]);
@@ -227,6 +245,7 @@ describe('the film above the bar (idea 36)', () => {
             window.matchMedia = (() => ({ matches: true })) as never;
             try {
                 const film = bar();
+                film.open();
                 film.playAt(4);
                 expect(film.pointAt(4)).toBeNull();
                 expect(drawn).toEqual([]);
