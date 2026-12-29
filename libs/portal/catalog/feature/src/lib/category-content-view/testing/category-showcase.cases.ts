@@ -20,7 +20,6 @@ import { registerCountryScopeCases } from './category-country-scope.cases';
 import { registerHiddenTitlesCases } from './category-hidden-titles.cases';
 import { registerOldPageFinishCases } from './category-old-page-finish.cases';
 import { registerShowcaseLoadingCases } from './category-showcase-loading.cases';
-import { registerShowcaseStripCases } from './category-showcase-strip.cases';
 import { registerShowcaseToolbarCases } from './category-showcase-toolbar.cases';
 import { registerShowcaseTopCases } from './category-showcase-top.cases';
 
@@ -53,7 +52,6 @@ export function registerShowcaseCases({
     catalog,
     playlist,
     isPaginatedContentLoading,
-    hasMore,
     queryParamMap$,
 }: {
     getFixture(): ComponentFixture<CategoryContentViewComponent>;
@@ -69,7 +67,6 @@ export function registerShowcaseCases({
         Parameters<typeof registerOldPageFinishCases>[0]['catalog'];
     playlist: WritableSignal<{ id: string } | null>;
     isPaginatedContentLoading: WritableSignal<boolean>;
-    hasMore: WritableSignal<boolean>;
     queryParamMap$: ReplaySubject<ParamMap> | ReplaySubject<unknown>;
 }) {
     const now = Math.floor(Date.now() / 1000);
@@ -162,17 +159,6 @@ export function registerShowcaseCases({
                 expect(query('[data-test-id="catalog-featured"]')).toBeNull();
                 expect(loader).toHaveBeenCalledTimes(1);
                 expect(auroraCards()).toBe(true);
-
-                // The page goes on as far as the categories column needs
-                // (`category-showcase.scss`) once its titles are all there:
-                // before, the next ones are asked for near the page's end.
-                const ended = 'category-content-grid--ended';
-                hasMore.set(true);
-                await render();
-                expect(query('app-grid-list')?.classList).not.toContain(ended);
-                hasMore.set(false);
-                await render();
-                expect(query('app-grid-list')?.classList).toContain(ended);
             });
 
             // C68 A: the star on each card, the facade's, made by the page.
@@ -312,7 +298,34 @@ export function registerShowcaseCases({
                 ).not.toBeNull();
             });
 
-            registerShowcaseStripCases(page);
+            // The account's "saved catalog" strip heads the page: under the
+            // bar it would hide, so the page stays IPTVnator's meanwhile.
+            it("keeps IPTVnator's page while the account's warning strip shows", async () => {
+                const layout = TestBed.inject(CatalogShowcaseLayoutService);
+                const strip = {};
+                layout.showNotice(strip, true);
+                try {
+                    await render();
+                    expect(
+                        query('[data-test-id="catalog-showcase-lead"]')
+                    ).toBeNull();
+                    expect(
+                        query(
+                            '.category-content-layout > .category-content-header'
+                        )
+                    ).not.toBeNull();
+                    expect(layout.active()).toBe(false);
+
+                    layout.showNotice(strip, false);
+                    await render();
+                    expect(
+                        query('[data-test-id="catalog-showcase-lead"]')
+                    ).not.toBeNull();
+                    expect(layout.active()).toBe(true);
+                } finally {
+                    layout.showNotice(strip, false);
+                }
+            });
 
             registerOldPageFinishCases({
                 render,

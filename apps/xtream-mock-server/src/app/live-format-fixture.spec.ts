@@ -69,7 +69,7 @@ test('a playable live .ts never ends on its own, as a provider’s does', async 
 
     // Until a cut breaks it off, as the network does.
     const cut = await fetch(`${running.origin}/cut-live`, { method: 'POST' });
-    expect(await cut.json()).toMatchObject({ cut: 1 });
+    expect(await cut.json()).toEqual({ cut: 1 });
     await expect(next).rejects.toThrow();
 });
 

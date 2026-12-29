@@ -407,39 +407,10 @@ describe('a guide that leaves the base to the other writers', () => {
         });
     });
 
-    it('keeps the programmes without a source, asked without walking the guide', () => {
+    it('drops one source among others in short transactions, a pause between two', () => {
         const result = runDatabaseScenario(`${prelude}
-            for (const sql of __databaseConnectionTestHooks.indexMigrationStatements)
-                if (/ ON epg_/.test(sql)) sqlite.exec(sql);
-            publish([programme('Mine')]);
-            sqlite.exec("INSERT INTO epg_programs (channel_id, start, stop, title) VALUES ('shared', '2099-01-02', '2099-01-03', 'Before the sources')");
-            const prepare = sqlite.prepare.bind(sqlite);
-            let asked = [];
-            sqlite.prepare = (sql) => {
-                if (sql.startsWith('SELECT 1 WHERE'))
-                    asked = prepare('EXPLAIN QUERY PLAN ' + sql).all({ sourceUrl: 'A' }).map(step => step.detail).filter(step => step.includes('epg_programs'));
-                return prepare(sql);
-            };
-            clear.run('A');
-            process.stdout.write(JSON.stringify({ asked: asked.map(step => step.split(' ')[0]), left: rows().map(row => row.title) }));
-        `);
-        expect(result).toEqual({
-            asked: ['SEARCH', 'SEARCH', 'SEARCH'],
-            left: ['Before the sources'],
-        });
-    });
-
-    it('drops one source among others in short transactions, a pause between two, its ids in order', () => {
-        const result = runDatabaseScenario(`${prelude}
-            for (const sql of __databaseConnectionTestHooks.indexMigrationStatements)
-                if (/ ON epg_/.test(sql)) sqlite.exec(sql);
             importSource('B');
             publish(Array.from({ length: 1200 }, (_, index) => programme('Row ' + index)));
-            // The index of the sources gives them by date: the other way round.
-            sqlite.exec("UPDATE epg_programs SET start = '2099-01-01 ' || (9999 - id) WHERE source_url = 'A'");
-            const gone = [];
-            sqlite.function('note_gone', (id) => void gone.push(id));
-            sqlite.exec('CREATE TEMP TRIGGER gone AFTER DELETE ON epg_programs BEGIN SELECT note_gone(old.id); END');
             let clock = 0;
             performance.now = () => (clock += 1000);
             const pauses = [];
@@ -449,15 +420,13 @@ describe('a guide that leaves the base to the other writers', () => {
             };
             clear.run('A');
             sound();
-            const inOrder = gone.length === 1200 && gone.every((id, index) => index === 0 || id > gone[index - 1]);
-            process.stdout.write(JSON.stringify({ pauses, inOrder, left: rows().map(row => row.title), source: channel().source_url }));
+            process.stdout.write(JSON.stringify({ pauses, left: rows().map(row => row.title), source: channel().source_url }));
         `);
         expect(result).toEqual({
             pauses: [
                 { open: false, long: true, left: 701 },
                 { open: false, long: true, left: 201 },
             ],
-            inOrder: true,
             left: ['B'],
             source: 'B',
         });

@@ -131,10 +131,9 @@ export class WorkspaceShellSearchSyncService {
      * a list already in memory (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and
      * its Recherche, on the PC, the app's own database
      * (5-RECHERCHE-FILTRES-F3): they follow every letter at once, and only
-     * the URL waits for the typing to pause. Direct's page, Favourites,
-     * History, Downloads and Accounts read what is typed
-     * (`injectListSearchTerm`); the other screens ask a server or read the
-     * URL.
+     * the URL waits for the typing to pause. Favourites and History read
+     * what is typed (`injectListSearchTerm`); the other screens ask a server
+     * or read the URL.
      */
     onSearchInput(value: string): void {
         this.searchQuery.set(value);

@@ -9,7 +9,6 @@ import {
     type Signal,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { onWallClock } from '@iptvnator/shared/epg';
 import { LIVE_EPG_TICK_MS } from './dashboard-live-epg.utils';
 
 /**
@@ -33,7 +32,7 @@ export class DashboardLiveEpgClock {
     private readonly running = computed(
         () => this.visible() && this.demands().some((demand) => demand())
     );
-    private stopTicks: (() => void) | null = null;
+    private timer: ReturnType<typeof setInterval> | null = null;
 
     /** Wall-clock ms of the latest tick. */
     readonly now: Signal<number> = this.nowMs.asReadonly();
@@ -61,15 +60,17 @@ export class DashboardLiveEpgClock {
     }
 
     private start(): void {
-        if (this.stopTicks !== null) return;
+        if (this.timer !== null) return;
         this.nowMs.set(Date.now());
-        this.stopTicks = onWallClock(LIVE_EPG_TICK_MS, () =>
-            this.nowMs.set(Date.now())
+        this.timer = setInterval(
+            () => this.nowMs.set(Date.now()),
+            LIVE_EPG_TICK_MS
         );
     }
 
     private stop(): void {
-        this.stopTicks?.();
-        this.stopTicks = null;
+        if (this.timer === null) return;
+        clearInterval(this.timer);
+        this.timer = null;
     }
 }

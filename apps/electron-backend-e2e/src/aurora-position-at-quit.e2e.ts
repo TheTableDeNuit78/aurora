@@ -1,8 +1,4 @@
 import type { Page } from '@playwright/test';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -43,39 +39,6 @@ const savedFilmSeconds = (page: Page, playlistId: string) =>
         playlistId
     );
 
-/**
- * A process that holds `Local Storage` for six seconds, as an Aurora still
- * ending does. Chromium tries that folder for four, a second at a time; let go
- * in between, it may find it whole. PowerShell: Node cannot open a file for
- * itself alone, and these tests run on Windows.
- */
-async function holdLocalStorage(dataDir: string) {
-    const holder = spawn(
-        'powershell.exe',
-        [
-            '-NoProfile',
-            '-Command',
-            "while (!$held) { try { $held = [IO.File]::Open($env:AURORA_E2E_LOCK, 'Open', 'ReadWrite', 'None') } catch { Start-Sleep -Milliseconds 50 } }; 'held'; Start-Sleep 6",
-        ],
-        {
-            env: {
-                ...process.env,
-                AURORA_E2E_LOCK: join(
-                    dataDir,
-                    'user-data',
-                    'Local Storage',
-                    'leveldb',
-                    'LOCK'
-                ),
-            },
-            stdio: ['ignore', 'pipe', 'inherit'],
-            windowsHide: true,
-        }
-    );
-    await once(holder.stdout, 'data');
-    return holder;
-}
-
 test.describe('Aurora: quitting during a film keeps its last second (3R-POSITION-ARRET)', () => {
     test('a film quit at 0:07 resumes at 0:07, not at its last 15 s write', async ({
         dataDir,
@@ -89,7 +52,6 @@ test.describe('Aurora: quitting during a film keeps its last second (3R-POSITION
         let playlistId: string | null;
         let quitAt: number;
         let beforeQuit: number;
-        let quitting: number;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             await addXtreamPortal(page, { name: 'Quit Source' });
@@ -121,10 +83,6 @@ test.describe('Aurora: quitting during a film keeps its last second (3R-POSITION
             beforeQuit = await savedFilmSeconds(page, playlistId);
             quitAt = Math.floor(await currentTime(page));
             expect(beforeQuit).toBeLessThan(quitAt - 3);
-            await page.evaluate(() =>
-                localStorage.setItem('e2e-kept-at-quit', 'kept')
-            );
-            quitting = await first.electronApp.evaluate(() => process.pid);
         } finally {
             // `ElectronApplication.close()` runs `app.quit()`: the real quit.
             await closeElectronApp(first);
@@ -132,24 +90,8 @@ test.describe('Aurora: quitting during a film keeps its last second (3R-POSITION
 
         if (!playlistId) throw new Error('Xtream playlist route is missing');
         const id = playlistId;
-        // DEFAUT-LOCALSTORAGE-FERMETURE-F3: opened again while the Aurora that
-        // quits holds `Local Storage` for more than a second, the app lost all
-        // the page keeps by itself. Another process holds it here, noted as
-        // that Aurora is.
-        const note = join(dataDir, 'user-data', 'aurora-quitting.json');
-        expect(JSON.parse(readFileSync(note, 'utf8')).pid).toBe(quitting);
-        const holder = await holdLocalStorage(dataDir);
-        writeFileSync(
-            note,
-            JSON.stringify({ pid: holder.pid, at: Date.now() })
-        );
         const second = await launchElectronApp(dataDir);
         try {
-            expect(
-                await second.mainWindow.evaluate(() =>
-                    localStorage.getItem('e2e-kept-at-quit')
-                )
-            ).toBe('kept');
             const afterQuit = await savedFilmSeconds(second.mainWindow, id);
             test.info().annotations.push({
                 type: 'positions',
@@ -158,7 +100,6 @@ test.describe('Aurora: quitting during a film keeps its last second (3R-POSITION
             // The last timeupdate (~4 per second) can trail `quitAt` by < 1 s.
             expect(afterQuit).toBeGreaterThanOrEqual(quitAt - 1);
         } finally {
-            holder.kill();
             await closeElectronApp(second);
         }
     });

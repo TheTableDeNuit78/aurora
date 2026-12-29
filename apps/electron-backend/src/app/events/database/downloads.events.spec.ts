@@ -6,7 +6,6 @@ import {
     getHandler,
     mockBroadcastDownloadUpdate,
     mockDownloadRow,
-    mockGetDatabase,
     mockRemoveDownloadFromRuntime,
     mockIsDownloadCommitting,
     mockHasRuntimeDownload,
@@ -528,59 +527,6 @@ describe('downloads events: a backup download folder on this PC', () => {
                 join(root, 'userData', 'download-directory-authorization.json')
             )
         ).rejects.toMatchObject({ code: 'ENOENT' });
-    });
-});
-
-// Idea 132: the page asks, and resumes only what fits again.
-describe('downloads events: the room on the disk', () => {
-    let root = '';
-
-    beforeEach(async () => {
-        await setupDownloadsEventsHarness();
-        root = await mkdtemp(join(tmpdir(), 'download-disk-space-'));
-    });
-
-    afterEach(async () => {
-        if (root) await rm(root, { recursive: true, force: true });
-        root = '';
-    });
-
-    it('answers the free bytes and the waiting rows whose own disk has room again, in queue order', async () => {
-        const { app } = jest.requireMock('electron') as {
-            app: { getPath: jest.Mock<string, [string]> };
-        };
-        app.getPath.mockImplementation((name) => join(root, name));
-        await mkdir(join(root, 'downloads'));
-        const row = (id: number, needed: number, filePath: string | null) => ({
-            errorMessage: `DOWNLOAD_WAITS_FOR_SPACE (${needed}): Free some`,
-            filePath,
-            id,
-            status: 'paused',
-        });
-        const orderBy = jest.fn(async () => [
-            row(7, 1, null),
-            row(3, 1, join(root, 'begun.mp4')),
-            row(4, Number.MAX_SAFE_INTEGER, null),
-            // Its disk is unplugged: it cannot tell, the film goes on waiting.
-            row(5, 1, join(root, 'gone', 'film.mp4')),
-            { ...row(6, 1, null), errorMessage: null },
-        ]);
-        mockGetDatabase.mockResolvedValue({
-            select: () => ({ from: () => ({ where: () => ({ orderBy }) }) }),
-        });
-
-        const answer = (await getHandler('DOWNLOADS_DISK_SPACE')(null)) as {
-            freeBytes: number;
-            ready: number[];
-        };
-        expect(answer.freeBytes).toBeGreaterThan(0);
-        expect(answer.ready).toEqual([7, 3]);
-
-        // No folder there: the page says nothing rather than something wrong.
-        await rm(join(root, 'downloads'), { recursive: true });
-        await expect(getHandler('DOWNLOADS_DISK_SPACE')(null)).resolves.toEqual(
-            { freeBytes: null, ready: [3] }
-        );
     });
 });
 

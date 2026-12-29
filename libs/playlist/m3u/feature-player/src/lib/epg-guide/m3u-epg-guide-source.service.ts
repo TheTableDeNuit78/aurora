@@ -11,7 +11,6 @@ import {
     EpgGuideChannel,
     EpgGuideScope,
     EpgGuideSearchHit,
-    EpgGuideSearchUpdate,
     EpgGuideSource,
     EpgGuideWindow,
 } from '@iptvnator/ui/epg';
@@ -285,13 +284,7 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     }
 
     /** Hits carry the row id only when an exact `epgKey` match exists in scope. */
-    async searchPrograms(
-        query: string,
-        signal?: AbortSignal,
-        report?: (update: EpgGuideSearchUpdate) => void,
-        typed?: Promise<void>
-    ): Promise<EpgGuideSearchHit[]> {
-        await typed;
+    async searchPrograms(query: string): Promise<EpgGuideSearchHit[]> {
         const programs =
             (await this.epgBridge.searchPrograms(query, SEARCH_LIMIT)) ?? [];
         const byKey = new Map<string, EpgGuideChannel>();

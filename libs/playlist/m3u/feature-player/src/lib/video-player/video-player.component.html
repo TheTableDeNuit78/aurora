@@ -127,7 +127,6 @@
                         [program]="guideNowPlayingProgram()"
                         [channelLogo]="timelineChannelLogo()"
                         [schedule]="epgPrograms()"
-                        [loading]="epgProgramsAwaited()"
                         [offsetMinutes]="epgOffsetMinutes()"
                         [collapsed]="guideDockCollapsed()"
                         (closeRequested)="closeGuide()"
@@ -148,7 +147,6 @@
                         @if (epgViewMode() === 'list') {
                             <app-epg-list-view
                                 [programs]="epgPrograms()"
-                                [loading]="epgProgramsAwaited()"
                                 [offsetMinutes]="epgOffsetMinutes()"
                                 [channelName]="timelineChannelName()"
                                 [channelLogo]="timelineChannelLogo()"
@@ -183,7 +181,6 @@
                         } @else {
                             <app-epg-timeline
                                 [programs]="epgPrograms()"
-                                [loading]="epgProgramsAwaited()"
                                 [offsetMinutes]="epgOffsetMinutes()"
                                 [channelName]="timelineChannelName()"
                                 [channelLogo]="timelineChannelLogo()"

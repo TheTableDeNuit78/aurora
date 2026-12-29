@@ -100,7 +100,6 @@
                 <button
                     type="button"
                     class="epg-timeline__livebtn"
-                    data-return-to-live
                     (click)="returnToLive.emit()"
                 >
                     {{ 'EPG.TIMELINE.RETURN_TO_LIVE' | translate }}
@@ -207,7 +206,12 @@
                 </div>
             }
             @case ('ribbon') {
-                <div #ribbon class="epg-timeline__ribbon">
+                <div
+                    #ribbon
+                    class="epg-timeline__ribbon"
+                    (scroll)="onRibbonScroll()"
+                    (wheel)="onRibbonWheel($event)"
+                >
                     <app-epg-timeline-track
                         [items]="ribbonWindow.items()"
                         [ticks]="ribbonWindow.ticks()"
@@ -219,7 +223,6 @@
                         [selectedKey]="selectedKey()"
                         [activeProgram]="activeProgram()"
                         [currentLocale]="currentLocale()"
-                        (blockPress)="onBlockPress($event)"
                         (blockClick)="onBlockClick($event)"
                         (watchClick)="onWatch($event)"
                         (infoClick)="openDetails($event)"

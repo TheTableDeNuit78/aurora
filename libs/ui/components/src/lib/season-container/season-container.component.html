@@ -14,12 +14,7 @@
             spellcheck="false"
             autocomplete="off"
             data-test-id="episode-search"
-            [placeholder]="
-                (phone()
-                    ? 'PORTALS.DETAIL.EPISODE_SEARCH_PHONE'
-                    : 'PORTALS.DETAIL.EPISODE_SEARCH'
-                ) | translate
-            "
+            [placeholder]="'PORTALS.DETAIL.EPISODE_SEARCH' | translate"
             [attr.aria-label]="'PORTALS.DETAIL.EPISODE_SEARCH' | translate"
             [value]="episodeSearch.query()"
             (input)="episodeSearch.search($any($event.target).value)"
@@ -173,8 +168,7 @@
         } @else if (!found && metaState() === 'loading') {
             <app-episode-skeleton
                 [layout]="effectiveViewMode()"
-                [count]="firstRows.built().length"
-                [room]="firstRows.room()"
+                [count]="selectedSeasonEpisodes().length"
             />
         } @else if (!found && showSeriesEmptyState()) {
             <div class="empty-state-panel" role="status">
@@ -214,7 +208,7 @@
                 @for (
                     episode of found
                         ? episodeSearch.episodes()
-                        : firstRows.built();
+                        : selectedSeasonEpisodes();
                     track $index
                 ) {
                     <app-episode-item
@@ -241,14 +235,6 @@
                         (watchedToggled)="toggleWatched(episode)"
                         (infoRequested)="openEpisodeInfo($event, episode)"
                     />
-                }
-                <!-- The place of the rows built right after the first image. -->
-                @if (found ? null : firstRows.room(); as room) {
-                    <div
-                        class="episodes-room"
-                        aria-hidden="true"
-                        [style.height.px]="room"
-                    ></div>
                 }
             </div>
         }

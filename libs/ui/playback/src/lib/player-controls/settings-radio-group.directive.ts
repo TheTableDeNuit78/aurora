@@ -75,11 +75,6 @@ export class SettingsRadioDirective implements FocusableOption {
     },
 })
 export class SettingsRadioGroupDirective {
-    /**
-     * Off, the arrows only move and Enter or Space checks: « Version » opens a
-     * stream at the provider, one per step crossed would be too many.
-     */
-    readonly checksOnMove = input(true);
     private readonly host: HTMLElement =
         inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly options = contentChildren(SettingsRadioDirective, {
@@ -120,7 +115,7 @@ export class SettingsRadioGroupDirective {
         const previous = this.keyManager.activeItem;
         this.keyManager.onKeydown(event);
         const next = this.keyManager.activeItem;
-        if (next && next !== previous && this.checksOnMove()) {
+        if (next && next !== previous) {
             next.check();
         }
     }

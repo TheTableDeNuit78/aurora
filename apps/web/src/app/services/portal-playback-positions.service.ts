@@ -74,15 +74,6 @@ export class AppPortalPlaybackPositionsService implements PortalPlaybackPosition
         return this.dataSource.getAllPlaybackPositions(playlistId);
     }
 
-    /** None under the shared activity: its rows are not the storage's own. */
-    knownPlaybackPositions(
-        playlistId: string
-    ): readonly PlaybackPositionData[] | undefined {
-        return this.useRuntimePersistence && !activityEnabled()
-            ? this.runtimeBridge.knownPlaybackPositions(playlistId)
-            : undefined;
-    }
-
     async clearPlaybackPosition(
         playlistId: string,
         contentXtreamId: number,

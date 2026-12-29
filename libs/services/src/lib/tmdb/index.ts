@@ -11,12 +11,6 @@ export type {
     TmdbMatchService,
 } from './tmdb-match.service';
 export * from './tmdb-runtime.service';
-export {
-    rowWideImage,
-    tellTmdbTitleChoice,
-    tmdbMatchTitleKey,
-    tmdbTitleChoice,
-} from './tmdb-title-choice';
 export * from './tmdb-pc-relay.service';
 export * from './tmdb-id-resolver.service';
 export * from './tmdb-episode-merge';

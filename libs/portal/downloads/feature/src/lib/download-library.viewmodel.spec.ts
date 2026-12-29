@@ -4,7 +4,6 @@ import {
     compareDownloadIds,
     deriveStandardizedSeriesTitle,
     isUsableDownloadOrderNumber,
-    libraryArtwork,
     type DownloadLibraryRow,
     type DownloadSeriesCardViewModel,
 } from './download-library.viewmodel';
@@ -218,53 +217,6 @@ describe('download library view model helpers', () => {
             'fractional-season',
             'unsafe-season',
         ]);
-    });
-
-    // Idea 138 (Hugo's pick, 23 Dec 2026): « hors ligne, tes films
-    // téléchargés gardent leur affiche au lieu d'une case vide ».
-    it('shows the poster kept on this PC first, then the one on the Internet, then none', () => {
-        const address = 'https://img.test/poster.jpg';
-        const file = 'file:///kept/poster';
-        const keptImages = { [address]: file };
-        const [movie] = buildDownloadLibrary([
-            row(
-                download(1, {
-                    contentType: 'vod',
-                    posterUrl: ` ${address} `,
-                    keptImages,
-                })
-            ),
-        ]);
-        // The newest episode names the poster, an older one has its file.
-        const series = buildSeries([
-            download(2, { posterUrl: address, keptImages }),
-            download(3, {
-                posterUrl: address,
-                createdAt: '2026-02-01T00:00:00Z',
-            }),
-        ]);
-
-        for (const entity of [movie, series]) {
-            expect(libraryArtwork(entity, new Set())).toBe(file);
-            const online = libraryArtwork(entity, new Set([file])) ?? '';
-            expect(online.trim()).toBe(address);
-            expect(
-                libraryArtwork(entity, new Set([file, online]))
-            ).toBeUndefined();
-        }
-        // Never another title's picture.
-        const [other] = buildDownloadLibrary([
-            row(
-                download(4, {
-                    contentType: 'vod',
-                    posterUrl: 'https://img.test/other.jpg',
-                    keptImages,
-                })
-            ),
-        ]);
-        expect(libraryArtwork(other, new Set())).toBe(
-            'https://img.test/other.jpg'
-        );
     });
 
     it('ignores fractional and unsafe seasons when deriving the range', () => {

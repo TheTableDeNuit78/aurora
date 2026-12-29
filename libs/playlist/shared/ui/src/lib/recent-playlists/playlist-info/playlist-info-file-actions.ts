@@ -6,7 +6,7 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import { phoneSaysCopied, PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
 
 type DesktopFileSaveBridge = Pick<
@@ -118,7 +118,7 @@ export class PlaylistInfoFileActions {
         const url = this.readUrl();
         if (url) {
             const success = this.clipboard.copy(url);
-            if (success && !phoneSaysCopied()) {
+            if (success) {
                 this.snackBar.open(
                     this.translate.instant(
                         'HOME.PLAYLISTS.INFO_DIALOG.URL_COPIED'

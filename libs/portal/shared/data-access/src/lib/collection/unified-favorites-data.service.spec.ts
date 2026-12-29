@@ -307,7 +307,6 @@ describe('UnifiedFavoritesDataService', () => {
                 poster_url: 'live.png',
                 tv_archive: 1,
                 tv_archive_duration: 7,
-                epg_channel_id: 'live-one.fr',
                 added_at: '2026-03-26T09:00:00.000Z',
                 position: 0,
             },
@@ -350,7 +349,6 @@ describe('UnifiedFavoritesDataService', () => {
                     // survive the global favorites mapping for catch-up.
                     tvArchive: 1,
                     tvArchiveDuration: 7,
-                    epgChannelId: 'live-one.fr',
                 }),
                 expect.objectContaining({
                     name: 'Movie One',
@@ -390,7 +388,6 @@ describe('UnifiedFavoritesDataService', () => {
                 type: 'movie',
                 poster_url: 'movie.png',
                 xtream_id: 202,
-                epg_channel_id: 'guide.fr',
                 added_at: '2026-05-21T12:00:00.000Z',
             },
         ]);
@@ -411,7 +408,6 @@ describe('UnifiedFavoritesDataService', () => {
                 name: 'Movie One',
                 playlistName: 'Xtream PWA',
                 posterUrl: 'movie.png',
-                epgChannelId: 'guide.fr',
             }),
         ]);
     });

@@ -5,7 +5,6 @@ import {
     backupKeyParts,
     type BackupMark,
 } from './backup-outbox';
-import { preparedOnce } from './prepared-once';
 
 /**
  * 3R-FIREBASE: the value a `put` mark of the outbox stands for, read from the
@@ -100,7 +99,7 @@ export function readBackupItem(
     mark: Pick<BackupMark, 'kind' | 'key'>
 ): BackupItemValue | null {
     if (mark.kind === 'account') {
-        return plain(preparedOnce(sqliteDb, ACCOUNT_SQL).get(mark.key));
+        return plain(sqliteDb.prepare(ACCOUNT_SQL).get(mark.key));
     }
     // 3R-FIREBASE-TOUT-PETIT: a kind of `backup-kinds.ts` reads its own.
     const module = backupKindModule(mark.kind);
@@ -110,7 +109,7 @@ export function readBackupItem(
         : undefined;
     const parts = backupKeyParts(mark.key);
     if (sql === undefined || parts.length !== 3) return null;
-    return plain(preparedOnce(sqliteDb, sql).get(...parts));
+    return plain(sqliteDb.prepare(sql).get(...parts));
 }
 
 /** A row as a plain object of its own columns; `null` for no row. */

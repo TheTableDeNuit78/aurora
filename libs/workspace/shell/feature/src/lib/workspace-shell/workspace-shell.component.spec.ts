@@ -4,7 +4,6 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import {
     Component,
     Directive,
-    forwardRef,
     input,
     output,
     signal,
@@ -35,7 +34,6 @@ import {
     SheetUnderBarService,
 } from '@iptvnator/portal/shared/util';
 import { LayoutSlideDirective } from './layout-slide.directive';
-import { WorkspaceShellContextSidebarComponent } from './components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component';
 import { WorkspaceShellComponent } from './workspace-shell.component';
 import { WorkspaceBarService } from './services/workspace-bar.service';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
@@ -63,7 +61,6 @@ class MockWorkspaceShellRailComponent {
     readonly overShowcase = input(false);
     readonly tabs = input<unknown[]>([]);
     readonly activeTab = input<string | null>(null);
-    readonly openingTab = input<string | null>(null);
     readonly moreLinks = input<unknown[]>([]);
     readonly downloadsCount = input(0);
     readonly isSettingsRoute = input(false);
@@ -97,8 +94,6 @@ class MockWorkspaceShellHeaderComponent {
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
     readonly headerSidebarToggle = input<unknown>(null);
-    readonly workRing = input<unknown>(null);
-    readonly workRingOpened = output<void>();
     readonly backRequested = output<void>();
     readonly searchChanged = output<string>();
     readonly searchSubmitted = output<string>();
@@ -117,15 +112,6 @@ class MockWorkspaceShellHeaderComponent {
     template: '',
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
-    // Found by the shell's own query, as the real column.
-    providers: [
-        {
-            provide: WorkspaceShellContextSidebarComponent,
-            useExisting: forwardRef(
-                () => MockWorkspaceShellContextSidebarComponent
-            ),
-        },
-    ],
 })
 class MockWorkspaceShellContextSidebarComponent {
     readonly variant = input<WorkspaceShellContextPanel>('none');
@@ -184,14 +170,12 @@ class MockWorkspaceShellImportOverlayComponent {}
 class MockWorkspaceShellBottomBarComponent {
     readonly tabs = input<unknown[]>([]);
     readonly activeTab = input<string | null>(null);
-    readonly openingTab = input<string | null>(null);
     readonly tabSelected = output<string>();
 }
 
 class MockWorkspaceBarService {
     readonly tabs = signal([]);
     readonly activeTab = signal(null);
-    readonly openingTab = signal<string | null>(null);
     readonly moreLinks = signal([]);
     readonly pageBack = signal<unknown>(null);
     readonly phoneTitle = signal<string | null>(null);
@@ -233,8 +217,6 @@ class MockWorkspaceShellFacade {
     readonly canRefreshPlaylist = signal(true);
     readonly isRefreshingPlaylist = signal(false);
     refreshCurrentPlaylist = jest.fn();
-    readonly workRing = signal(null);
-    openLoadingScreen = jest.fn();
 
     onSearchInput = jest.fn();
     onSearchEnter = jest.fn();
@@ -353,11 +335,6 @@ describe('WorkspaceShellComponent', () => {
         const header = child(fixture, MockWorkspaceShellHeaderComponent);
         const rail = child(fixture, MockWorkspaceShellRailComponent);
         expect(header.phoneTitle()).toBeNull();
-        // The tab just clicked reaches the bar before its page is open.
-        bar.openingTab.set('movies');
-        fixture.detectChanges();
-        expect(rail.openingTab()).toBe('movies');
-        expect(rail.activeTab()).toBeNull();
         expect(rail.pageTitled()).toBe(false);
         expect(header.showContextDrawerToggle()).toBe(true);
 
@@ -690,16 +667,6 @@ describe('WorkspaceShellComponent', () => {
             fixture.detectChanges();
             expect(shell().classList).not.toContain('sheet-under-bar');
             networkOnline.set(true);
-            // The account's strip heads the sheet too: it hid behind the bar
-            // (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
-            const layout = TestBed.inject(CatalogShowcaseLayoutService);
-            const strip = {};
-            layout.showNotice(strip, true);
-            fixture.detectChanges();
-            expect(shell().classList).not.toContain('sheet-under-bar');
-            layout.showNotice(strip, false);
-            fixture.detectChanges();
-            expect(shell().classList).toContain('sheet-under-bar');
             facade.isDashboardRoute.set(true);
             fixture.detectChanges();
             expect(shell().classList).not.toContain('sheet-under-bar');
@@ -744,9 +711,9 @@ describe('WorkspaceShellComponent', () => {
             expect(rail.overContent()).toBe(false);
 
             const scroller = document.createElement('div');
-            const content: HTMLElement =
-                fixture.nativeElement.querySelector('.workspace-content');
-            content.appendChild(scroller);
+            fixture.nativeElement
+                .querySelector('.workspace-content')
+                .appendChild(scroller);
             define(scroller, 'scrollHeight', 1000);
             define(scroller, 'clientHeight', 500);
             const scrollTo = (top: number) => {
@@ -758,14 +725,6 @@ describe('WorkspaceShellComponent', () => {
             expect(rail.overContent()).toBe(true);
             scrollTo(0);
             expect(rail.overContent()).toBe(false);
-
-            // The mark a page's box keeps never stays on the shell's own, which
-            // the next page gets too: Direct's red dots would no longer beat
-            // (5-POINTS-ROUGES-ETEINTS-APRES-UN-DEFILEMENT-F3).
-            content.dispatchEvent(new Event('scroll'));
-            expect(content.className).toContain('is-scrolling');
-            expect(content.className).not.toContain('has-scrolled');
-            expect(scroller.className).toContain('has-scrolled');
 
             // Scrolled, then left: the next page starts clear.
             scrollTo(200);
@@ -866,10 +825,6 @@ describe('WorkspaceShellComponent', () => {
         const fixture = await renderShell(facade);
         const shell = (): HTMLElement =>
             fixture.nativeElement.querySelector('.workspace-shell');
-        const column = (): HTMLElement =>
-            fixture.nativeElement.querySelector(
-                'app-workspace-shell-context-sidebar'
-            );
         const rail = child(fixture, MockWorkspaceShellRailComponent);
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
         const overlay = TestBed.inject(WorkspaceBarOverlayService);
@@ -896,7 +851,7 @@ describe('WorkspaceShellComponent', () => {
         expect(sidebarShowcase()).toBe(true);
         expect(shell().classList).toContain('catalog-showcase');
         expect(shell().classList).not.toContain('content-under-bar');
-        expect(column().style.getPropertyValue('--catalog-lead-height')).toBe(
+        expect(shell().style.getPropertyValue('--catalog-lead-height')).toBe(
             '640px'
         );
         expect(rail.overContent()).toBe(true);
@@ -909,36 +864,19 @@ describe('WorkspaceShellComponent', () => {
         layout.fixedLead.set(false);
         fixture.detectChanges();
 
-        // Under the offline banner or the account's strip, the page stays
-        // ours and starts below the bar, which rests: nothing passes under it
-        // (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
-        const strip = {};
-        for (const show of [
-            (shown: boolean) => networkOnline.set(!shown),
-            (shown: boolean) => layout.showNotice(strip, shown),
-        ]) {
-            show(true);
-            fixture.detectChanges();
-            expect(shell().classList).toContain('catalog-showcase');
-            expect(shell().classList).toContain('catalog-showcase--noticed');
-            expect(sidebarShowcase()).toBe(true);
-            expect(rail.overContent()).toBe(false);
-            expect(rail.overShowcase()).toBe(false);
-            show(false);
-            fixture.detectChanges();
-            expect(shell().classList).not.toContain(
-                'catalog-showcase--noticed'
-            );
-            expect(rail.overContent()).toBe(true);
-            expect(rail.overShowcase()).toBe(true);
-        }
+        // Under the offline banner, the page starts under the bar.
+        networkOnline.set(false);
+        fixture.detectChanges();
+        expect(shell().classList).not.toContain('catalog-showcase');
+        expect(rail.overShowcase()).toBe(false);
+        networkOnline.set(true);
 
         // The page left: the shell is IPTVnator's again.
         layout.active.set(false);
         fixture.detectChanges();
         expect(sidebarShowcase()).toBe(false);
         expect(shell().classList).not.toContain('catalog-showcase');
-        expect(column().style.getPropertyValue('--catalog-lead-height')).toBe(
+        expect(shell().style.getPropertyValue('--catalog-lead-height')).toBe(
             ''
         );
         overlay.setShowcaseUnderBar(showcase, false);
@@ -946,131 +884,42 @@ describe('WorkspaceShellComponent', () => {
 
     // 3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4: on an app start that
     // reopens Films, the column stood at the top, over the showcase fading
-    // in, until the next detection. The shell lends the column: the page's
-    // measure moves it at once, in the frame it is taken. On the column alone
-    // (5-DIRECT-F5): inherited from the shell's root, the measure restyled
-    // every element of the app a second time in the frame that opens Direct.
+    // in, until the next detection. The shell lends its element: the page's
+    // measure moves the column at once, in the frame it is taken.
     it("moves Films' column in the frame of the page's measure, before any detection", async () => {
         const facade = new MockWorkspaceShellFacade();
         const fixture = await renderShell(facade);
         const shell = (): HTMLElement =>
             fixture.nativeElement.querySelector('.workspace-shell');
-        const column = (): HTMLElement =>
-            fixture.nativeElement.querySelector(
-                'app-workspace-shell-context-sidebar'
-            );
         const lead = (element: HTMLElement): string =>
             element.style.getPropertyValue('--catalog-lead-height');
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
-        // Never resized: the pages' own fallback, there before any page.
-        expect(shell().style.getPropertyValue('--catalog-column-width')).toBe(
-            '260px'
-        );
 
         layout.active.set(true);
         facade.showContextPanel.set(true);
         fixture.detectChanges();
         expect(shell().classList).toContain('catalog-showcase');
-        expect(lead(column())).toBe('0px');
+        expect(lead(shell())).toBe('0px');
 
         // No detection between the measure and the read.
         layout.measureLead(500);
-        expect(lead(column())).toBe('500px');
+        expect(lead(shell())).toBe('500px');
         layout.measureLead(386);
-        expect(lead(column())).toBe('386px');
-        expect(lead(shell())).toBe('');
+        expect(lead(shell())).toBe('386px');
 
         // The detection that follows agrees; leaving the layout removes it.
         fixture.detectChanges();
-        expect(lead(column())).toBe('386px');
-        expect(lead(shell())).toBe('');
+        expect(lead(shell())).toBe('386px');
         layout.active.set(false);
         fixture.detectChanges();
-        expect(lead(column())).toBe('');
+        expect(lead(shell())).toBe('');
 
-        // The shell gone, its column is handed back.
-        const element = column();
+        // The shell gone, its element is handed back.
+        const element = shell();
         fixture.destroy();
         layout.measureLead(320);
         expect(lead(element)).toBe('');
         expect(layout.leadHeight()).toBe(320);
-    });
-
-    // 5-DIRECT-F5: the catalogue pages read the column's width from the
-    // shell's root, where each change restyles the whole app. Taken away with
-    // the page, it was put back a frame after the next one had been drawn.
-    it("keeps the column's measured width from one catalogue page to the next, and under an outage, whose banner it goes under", async () => {
-        const original = globalThis.ResizeObserver;
-        const measures = new Map<Element, (entries: object[]) => void>();
-        globalThis.ResizeObserver = class {
-            constructor(
-                private readonly measured: (entries: object[]) => void
-            ) {}
-            observe(target: Element) {
-                measures.set(target, this.measured);
-            }
-            unobserve() {
-                return undefined;
-            }
-            disconnect() {
-                measures.clear();
-            }
-        } as unknown as typeof ResizeObserver;
-        localStorage.setItem('catalog-categories-width', '900');
-        try {
-            const facade = new MockWorkspaceShellFacade();
-            const fixture = await renderShell(facade);
-            const layout = TestBed.inject(CatalogShowcaseLayoutService);
-            const column: HTMLElement = fixture.nativeElement.querySelector(
-                'app-workspace-shell-context-sidebar'
-            );
-            const width = (): string =>
-                fixture.nativeElement
-                    .querySelector('.workspace-shell')
-                    .style.getPropertyValue('--catalog-column-width');
-            Object.defineProperty(column, 'offsetWidth', { value: 312 });
-
-            // The kept width, within the column's limits, before any page:
-            // its first measure restyled the whole app for the same value
-            // (5-CATALOGUE-1ER-CLIC-APP-RESTYLEE-F7).
-            expect(width()).toBe('640px');
-
-            layout.active.set(true);
-            fixture.detectChanges();
-            measures.get(column)?.([]);
-            fixture.detectChanges();
-            expect(width()).toBe('312px');
-
-            // The home page, then a catalogue page again: never taken away.
-            layout.active.set(false);
-            fixture.detectChanges();
-            expect(width()).toBe('312px');
-            layout.active.set(true);
-            fixture.detectChanges();
-            expect(width()).toBe('312px');
-
-            // No network: the page stays ours, its column under the banner
-            // in the frame that measures it, before any detection.
-            const under = (): string =>
-                column.style.getPropertyValue('--catalog-notice-height');
-            const banner: HTMLElement = fixture.nativeElement.querySelector(
-                'app-workspace-shell-offline-banner'
-            );
-            networkOnline.set(false);
-            fixture.detectChanges();
-            expect(width()).toBe('312px');
-            measures.get(banner)?.([{ borderBoxSize: [{ blockSize: 40.6 }] }]);
-            expect(under()).toBe('40.6px');
-            fixture.detectChanges();
-            expect(under()).toBe('40.6px');
-            networkOnline.set(true);
-            fixture.detectChanges();
-            expect(under()).toBe('');
-        } finally {
-            localStorage.removeItem('catalog-categories-width');
-            networkOnline.set(true);
-            globalThis.ResizeObserver = original;
-        }
     });
 
     // workspace-route-swap.e2e.ts (red since 17 Nov 2026, 2a9c1e6ea): the
@@ -1349,31 +1198,13 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
         expect(films).toMatch(
             /\.workspace-body \{\s*grid-row: 1 \/ 3;[\s\S]*?overflow: clip;\s*timeline-scope: --catalog-scroll;/
         );
-        // Its start is its own: never inherited, by the shell's elements nor
-        // by its own categories (5-DIRECT-F5), and never typed, which would
-        // make it run a transition.
-        for (const measure of ['lead-height', 'lift', 'notice-height']) {
-            expect(scss).toMatch(
-                new RegExp(
-                    `@property --catalog-${measure} \\{\\s*syntax: '\\*';\\s*inherits: false;\\s*\\}`
-                )
-            );
-        }
-        expect(films).toMatch(
-            /app-workspace-shell-context-sidebar \{\s*--catalog-lift: max\(\s*0px,\s*calc\(\s*var\(--catalog-lead-height, 0px\) - var\(--workspace-bar-band\)\s*\)\s*\);/
-        );
         // At its start (below the lead) until the grid scrolls it up; where
         // the grid cannot scroll, it stays there.
         expect(films).toMatch(
-            /app-workspace-shell-context-sidebar \{[\s\S]*?margin: calc\(\s*var\(--workspace-bar-band\) \+\s*var\(--catalog-notice-height, 0px\)\s*\)\s*0 0 var\(--catalog-gutter\);\s*translate: 0 var\(--catalog-lift\);\s*animation: catalog-column-rise linear both;\s*animation-timeline: --catalog-scroll;\s*animation-range: 0px var\(--catalog-lift\);/
+            /app-workspace-shell-context-sidebar \{[\s\S]*?margin: var\(--workspace-bar-band\) 0 0 var\(--catalog-gutter\);\s*translate: 0 var\(--catalog-lift\);\s*animation: catalog-column-rise linear both;\s*animation-timeline: --catalog-scroll;\s*animation-range: 0px var\(--catalog-lift\);/
         );
         expect(scss).toMatch(
             /@keyframes catalog-column-rise \{\s*from \{\s*translate: 0 var\(--catalog-lift\);\s*\}\s*to \{\s*translate: 0 0;/
-        );
-        // Under a notice, the whole page from below the bar, Back's band
-        // kept: no bar band left for the page nor for the column.
-        expect(scss).toMatch(
-            /\.workspace-shell\.catalog-showcase\.catalog-showcase--noticed\s+\.workspace-body \{\s*--workspace-bar-band: 0px;\s*grid-row: 2;\s*&\.has-back \{\s*padding-top: var\(--workspace-back-band\);/
         );
     });
 
@@ -1437,7 +1268,7 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
     // scrolls, so the column stays under the header, as tall as what remains.
     it('keeps the categories under Direct’s header, never rising', () => {
         expect(scss).toMatch(
-            /\.workspace-shell\.catalog-showcase\.catalog-showcase--fixed\s+app-workspace-shell-context-sidebar \{\s*height: calc\(\s*100% - var\(--workspace-bar-band\) -\s*var\(\s*--catalog-notice-height,\s*0px\s*\)\s*-\s*var\(--catalog-lift\)\s*\);\s*animation: none;/
+            /\.workspace-shell\.catalog-showcase\.catalog-showcase--fixed\s+app-workspace-shell-context-sidebar \{\s*height: calc\(100% - var\(--workspace-bar-band\) - var\(--catalog-lift\)\);\s*animation: none;/
         );
     });
 });

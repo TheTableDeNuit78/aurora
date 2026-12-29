@@ -19,12 +19,9 @@ it('fetches combined credits once per person/language and forwards cancellation'
         .spyOn(globalThis, 'fetch')
         .mockImplementation(async (input, options) => {
             expect(options?.signal).toBe(abort.signal);
-            const asked = new URL(String(input)).searchParams;
-            expect(asked.get('append_to_response')).toBe(
-                asked.get('language') === 'en-US'
-                    ? 'combined_credits'
-                    : 'combined_credits,translations'
-            );
+            expect(
+                new URL(String(input)).searchParams.get('append_to_response')
+            ).toBe('combined_credits');
             return Response.json({ id: 10, name: 'Actor' });
         });
     const cache = new TmdbMemoryCache();
@@ -208,92 +205,9 @@ describe('a biography TMDB has not in the app language (Hugo, TESTS.md, 20 Nov 2
         });
         expect(await client.getPersonDetails(10)).toEqual(person);
         expect(requests(fetch)).toEqual([
-            ['fr-FR', 'combined_credits,translations'],
+            ['fr-FR', 'combined_credits'],
             ['en-US', null],
         ]);
-    });
-
-    // 5-TMDB-UNE-SEULE-DEMANDE-F6: the page waited for a second request.
-    it.each([
-        {
-            said: 'the English one that came with the page',
-            texts: [
-                ['fr', 'FR', ''],
-                ['en', 'GB', 'Born in Lyon (GB).'],
-                ['en', 'US', 'Born in Lyon.'],
-            ],
-            biography: 'Born in Lyon.',
-            mark: 'en',
-        },
-        {
-            said: 'nothing when no English one came with it',
-            texts: [
-                ['de', 'DE', 'Geboren in Lyon.'],
-                ['en', 'US', ' '],
-            ],
-            biography: '',
-            mark: '',
-        },
-    ])(
-        'shows $said, in one request, and keeps no translation',
-        async ({ texts, biography, mark }) => {
-            const fetch = jest
-                .spyOn(globalThis, 'fetch')
-                .mockImplementation(async () =>
-                    Response.json({
-                        id: 10,
-                        name: 'Actor',
-                        biography: '',
-                        translations: {
-                            translations: texts.map(
-                                ([iso_639_1, iso_3166_1, text]) => ({
-                                    iso_639_1,
-                                    iso_3166_1,
-                                    data: { biography: text },
-                                })
-                            ),
-                        },
-                    })
-                );
-            const cache = new TmdbMemoryCache();
-            const client = new TmdbPersonClient(
-                french,
-                new TmdbApiClient(),
-                cache
-            );
-            const person = {
-                id: 10,
-                name: 'Actor',
-                biography,
-                aurora_biography_language: mark,
-            };
-            expect(await client.getPersonDetails(10)).toEqual(person);
-            const kept = await cache.get('person', 'person:10', 'fr-FR');
-            expect(JSON.parse(kept?.payload ?? '')).toEqual(person);
-            expect(await client.getPersonDetails(10)).toEqual(person);
-            expect(fetch).toHaveBeenCalledTimes(1);
-        }
-    );
-
-    it('keeps the French one when the English one comes with it', async () => {
-        jest.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-            Response.json({
-                id: 10,
-                biography: 'Née à Lyon.',
-                translations: {
-                    translations: [
-                        { iso_639_1: 'en', data: { biography: 'Born.' } },
-                    ],
-                },
-            })
-        );
-        expect(
-            await new TmdbPersonClient(
-                french,
-                new TmdbApiClient(),
-                new TmdbMemoryCache()
-            ).getPersonDetails(10)
-        ).toEqual({ id: 10, biography: 'Née à Lyon.' });
     });
 
     // A reply without any biography field (the first test above) asks
@@ -315,7 +229,7 @@ describe('a biography TMDB has not in the app language (Hugo, TESTS.md, 20 Nov 2
             new TmdbMemoryCache()
         ).getPersonDetails(11);
         expect(requests(fetch)).toEqual([
-            ['fr-FR', 'combined_credits,translations'],
+            ['fr-FR', 'combined_credits'],
             ['en-US', 'combined_credits'],
         ]);
     });

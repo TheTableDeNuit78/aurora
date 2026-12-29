@@ -1,7 +1,7 @@
 import {
     normalizeStartupWindowMode,
     StartupWindowMode,
-} from '@iptvnator/shared/interfaces/settings';
+} from '@iptvnator/shared/interfaces';
 
 /**
  * Command-line switch that forces one fullscreen launch:

@@ -11,7 +11,6 @@ import { assertDownloadMediaFile } from './download-media-file';
 import { resolveStoredDownloadHeaders } from './download-request-headers';
 import { enqueueDownload, hasRuntimeDownload } from './download-runtime';
 import { NEXT_QUEUE_POSITION } from './download-queue-order';
-import { hasNoChanges } from './download-task';
 
 export async function retryDownloadRequest(
     downloadId: number,
@@ -185,4 +184,13 @@ export async function resumeDownloadRequest(
         url: item.url,
     });
     return { success: true };
+}
+
+function hasNoChanges(result: unknown): boolean {
+    return (
+        typeof result === 'object' &&
+        result !== null &&
+        'changes' in result &&
+        (result as { changes: number }).changes === 0
+    );
 }

@@ -12,7 +12,6 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import { PlatformTitlesService } from './platforms/platform-titles.service';
 import {
     XTREAM_CATALOG_SORT_STATE,
     XtreamCatalogFacadeService,
@@ -37,15 +36,6 @@ const PLAYLIST_TWO: XtreamPlaylistData = {
 
 describe('XtreamCatalogFacadeService', () => {
     const sheetPrefetch = { prefetch: jest.fn() };
-    const platformTitles = {
-        available: () => true,
-        platforms: async () => [{ key: 'netflix', label: 'Netflix', ids: [8] }],
-        titles: jest.fn(),
-    };
-    const platformFilter = signal<{
-        key: string;
-        ranks: ReadonlyMap<number, number>;
-    } | null>(null);
     let service: XtreamCatalogFacadeService;
     const contentType = signal<'live' | 'vod' | 'series'>('vod');
     const selectedCategory = signal<Record<string, unknown> | null>({
@@ -119,12 +109,6 @@ describe('XtreamCatalogFacadeService', () => {
         hasSeriesProgress: jest.fn().mockReturnValue(false),
         getProgressPercent: jest.fn().mockReturnValue(40),
         seriesPositions: signal(new Map<number, PlaybackPositionData[]>()),
-        vodStreams: signal<object[]>([]),
-        serialStreams: signal<object[]>([]),
-        visibleCount: signal(50),
-        platformFilter,
-        setPlatformFilter: (next: ReturnType<typeof platformFilter>) =>
-            platformFilter.set(next),
     };
 
     beforeEach(() => {
@@ -146,7 +130,6 @@ describe('XtreamCatalogFacadeService', () => {
         isPaginatedContentLoading.set(false);
         contentSortMode.set('date-desc');
         currentPlaylist.set(PLAYLIST_ONE);
-        platformFilter.set(null);
 
         xtreamStore.loadAllPositions.mockClear();
         xtreamStore.setCategorySearchTerm.mockClear();
@@ -167,20 +150,11 @@ describe('XtreamCatalogFacadeService', () => {
                     useValue: xtreamStore,
                 },
                 { provide: XtreamSheetPrefetch, useValue: sheetPrefetch },
-                { provide: PlatformTitlesService, useValue: platformTitles },
             ],
         });
 
         service = TestBed.inject(XtreamCatalogFacadeService);
     });
-
-    /** Lets TMDB's promises land, then the effects they wake. */
-    const settle = async () => {
-        for (let turn = 0; turn < 3; turn += 1) {
-            await Promise.resolve();
-            TestBed.tick();
-        }
-    };
 
     // C145 d2 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
     // ect »): a card of Films or Series asks its sheet ahead; Live, nothing.
@@ -314,77 +288,9 @@ describe('XtreamCatalogFacadeService', () => {
         expect(service.consumeSavedScrollPosition()).toBe(420);
         expect(service.consumeSavedScrollPosition()).toBeNull();
 
-        // In-memory appends never surface async tail states.
+        // Synchronous in-memory appends never surface async tail states.
         expect(service.isAppending()).toBe(false);
         expect(service.appendError()).toBe(false);
-    });
-
-    // Idea 65: TMDB's titles come in parts, the page's own load and error
-    // states say so, and the platform's order leaves no sort to choose.
-    it('tells the page a platform on its way, its failure, and lets it go for an order asked', async () => {
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        platformTitles.titles.mockRejectedValue(new Error('429'));
-        TestBed.tick();
-        await settle();
-
-        service.platforms.choose('netflix');
-        expect(service.contentSortMode()).toBeNull();
-        expect(service.isAppending()).toBe(true);
-        expect(service.isPaginatedContentLoading()).toBe(false);
-        selectedCategoryItems.set([]);
-        expect(service.isAppending()).toBe(false);
-        expect(service.isPaginatedContentLoading()).toBe(true);
-
-        await settle();
-        expect(service.isPaginatedContentLoading()).toBe(false);
-        expect(service.contentError()).toBe(true);
-        service.retryContent();
-        expect(service.contentError()).toBe(false);
-        await settle();
-        selectedCategoryItems.set([{ xtream_id: 1, title: 'A' }]);
-        expect(service.appendError()).toBe(true);
-        service.retryAppend();
-        expect(service.appendError()).toBe(false);
-        expect(platformTitles.titles).toHaveBeenCalledTimes(3);
-
-        // Back from a sheet, the platform stays; « Nouveautés » drops it.
-        service.initialize('42');
-        expect(service.platforms.chosen()?.key).toBe('netflix');
-        history.replaceState({ [XTREAM_CATALOG_SORT_STATE]: 'date-desc' }, '');
-        service.initialize('42');
-        expect(platformFilter()).toBeNull();
-        expect(service.contentSortMode()).toBe('date-desc');
-        history.replaceState(null, '');
-    });
-
-    // APK-MOBILE.md, 4.46: the phone app keeps what narrows the list, and
-    // gives it back to the page opened after Android closed it.
-    it('says what narrows its list, and takes it back without writing an order of the user’s', async () => {
-        platformTitles.titles.mockResolvedValue({ titles: [], more: false });
-        localStorage.setItem('xtream-category-sort-mode', 'name-asc');
-        service.initialize('42');
-        const whole = { sort: 'name-asc', watch: null, platform: null };
-        expect(service.refinements()).toEqual(whole);
-
-        const kept = {
-            sort: 'rating-desc',
-            watch: 'unwatched',
-            platform: 'netflix',
-        } as const;
-        service.restoreRefinements(kept);
-        expect(service.refinements()).toEqual(kept);
-        TestBed.tick();
-        await settle();
-        expect(service.platforms.chosen()?.key).toBe('netflix');
-        expect(service.refinements()).toEqual(kept);
-        expect(localStorage.getItem('xtream-category-sort-mode')).toBe(
-            'name-asc'
-        );
-
-        // Written by an older version: an order it does not know is ignored.
-        service.restoreRefinements({ ...kept, sort: 'oops' as 'name-asc' });
-        expect(service.refinements().sort).toBe('rating-desc');
-        localStorage.removeItem('xtream-category-sort-mode');
     });
 
     it("reads each screen's « Sans doublons » back on each catalog entry (C61 2 B)", () => {

@@ -1,4 +1,4 @@
-import { Component, Injector } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, type Route } from '@angular/router';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
@@ -25,7 +25,6 @@ describe('app routes', () => {
     }> = [];
     let resolveGlobalSearchAddress: AppRoutesModule['resolveGlobalSearchAddress'];
     let resolveCatalogShowcase: AppRoutesModule['resolveCatalogShowcase'];
-    let resolveBarPageAhead: AppRoutesModule['resolveBarPageAhead'];
 
     beforeAll(async () => {
         jest.unstable_mockModule(
@@ -73,7 +72,6 @@ describe('app routes', () => {
         workspaceChildren = workspaceRoute?.children ?? [];
         resolveGlobalSearchAddress = appRoutes.resolveGlobalSearchAddress;
         resolveCatalogShowcase = appRoutes.resolveCatalogShowcase;
-        resolveBarPageAhead = appRoutes.resolveBarPageAhead;
     });
 
     afterEach(() => {
@@ -241,19 +239,6 @@ describe('app routes', () => {
         }
     });
 
-    // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): its sheets, and their
-    // list, a tab of Downloads; never taken for the sheet of a download.
-    it('opens the sheet of a file of the PC, and its list in Downloads', async () => {
-        const { asked, router } = standInRouter();
-
-        await router.navigateByUrl('/workspace/downloads/files/serie-lost');
-        expect(asked).toEqual(['page « downloads/files/:key »']);
-
-        await router.navigateByUrl('/workspace/downloads/files');
-        expect(router.url).toBe('/workspace/downloads?view=files');
-        expect(asked.slice(1)).toEqual(['page « downloads »']);
-    });
-
     // C531 (Hugo, 16 Dec 2026 at 17:58: « 531 fait tes avis » — « Jeton
     // d'accès requis » → « Remplacer par la case du code »).
     it('leads IPTVnator’s sign-in address to the code field and loads no page for it', () => {
@@ -326,51 +311,6 @@ describe('app routes', () => {
         ).not.toBeNull();
     });
 
-    // 5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3.
-    it('reads Favoris and Historique ahead in the desktop app alone', async () => {
-        const { GlobalCollectionAhead } =
-            await import('./global-collection-ahead');
-        const ask = jest.fn(async () => undefined);
-        const injector = Injector.create({
-            providers: [{ provide: GlobalCollectionAhead, useValue: { ask } }],
-        });
-        const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
-        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3.
-        const { CatalogTabAhead } = await import('./catalog-tab-ahead');
-        const askCatalog = jest.fn(async () => undefined);
-        resolveBarPageAhead(
-            { supportsPortalActivityStorage: true },
-            Injector.create({
-                providers: [
-                    { provide: CatalogTabAhead, useValue: { ask: askCatalog } },
-                ],
-            })
-        )('catalog');
-        await settled();
-        expect(askCatalog).toHaveBeenCalledTimes(1);
-
-        const elsewhere = resolveBarPageAhead(
-            { supportsPortalActivityStorage: false },
-            injector
-        );
-        elsewhere('recent');
-        await settled();
-        expect(ask).not.toHaveBeenCalled();
-
-        const ahead = resolveBarPageAhead(
-            { supportsPortalActivityStorage: true },
-            injector
-        );
-        ahead('recent');
-        await settled();
-        expect(ask.mock.calls).toEqual([['recent']]);
-        // Refused: the click asks again, nothing is said.
-        ask.mockRejectedValueOnce(new Error('busy'));
-        ahead('favorites');
-        await settled();
-        expect(ask).toHaveBeenLastCalledWith('favorites');
-    });
-
     it('asks whether it is a phone held upright as the workspace opens', () => {
         const factory = (
             (workspaceRoute?.providers ?? []) as unknown as Array<{
@@ -423,11 +363,10 @@ describe('app routes', () => {
         expect(catchAll?.redirectTo).toBe('/workspace');
     });
 
-    /**
-     * The app's own routes in their order, each loader replaced by one that
-     * says it was asked.
-     */
-    function standInRouter() {
+    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+    // de l'application est réduit »): the app's own routes in their order,
+    // each loader replaced by one that says it was asked.
+    it('opens the Settings on their own code alone, neither portal’s first', async () => {
         const asked: string[] = [];
         const withStandIns = (route: Route): Route => ({
             ...route,
@@ -458,13 +397,6 @@ describe('app routes', () => {
             ],
         });
         const router = TestBed.inject(Router);
-        return { asked, router };
-    }
-
-    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
-    // de l'application est réduit »).
-    it('opens the Settings on their own code alone, neither portal’s first', async () => {
-        const { asked, router } = standInRouter();
 
         await router.navigateByUrl('/workspace/settings');
 
@@ -479,22 +411,6 @@ describe('app routes', () => {
             'children of «  »',
             'children of «  »',
         ]);
-    });
-
-    // 5-PAGES-CODE-AU-REPOS-F3: `loadBarPages` finds these pages' code by
-    // their address; one that moves would be read by its first click again.
-    it('keeps the pages loaded at idle at the addresses they are found by', () => {
-        const at = (routes: Route[] | undefined, path: string) =>
-            routes?.find((route) => route.path === path);
-        const children = workspaceRoute?.children;
-        for (const route of [
-            at(at(children, 'settings')?.children, ':section'),
-            at(children, 'downloads'),
-            at(children, 'global-favorites'),
-            at(children, 'sources'),
-        ]) {
-            expect(route?.loadComponent).toEqual(expect.any(Function));
-        }
     });
 
     it('uses a dynamic redirect for the default /workspace child route', async () => {
@@ -513,7 +429,7 @@ describe('app routes', () => {
         expect(dashboardRoute?.canActivate).toHaveLength(1);
     });
 
-    it('keeps the place of the home page and of Downloads on a Back, and no other page’s of the shell’s own', () => {
+    it('keeps the home page’s place on a Back, and only the home page’s for now', () => {
         // Hugo, 18 Nov 2026 at 02:13: Back from a film's page lands where he was.
         const flagged = workspaceChildren
             .filter(
@@ -521,6 +437,6 @@ describe('app routes', () => {
             )
             .map((route) => route.path);
 
-        expect(flagged.sort()).toEqual(['dashboard', 'downloads']);
+        expect(flagged).toEqual(['dashboard']);
     });
 });

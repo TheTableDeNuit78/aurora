@@ -1,16 +1,10 @@
 import { type Signal, computed } from '@angular/core';
 import type { TranslateService } from '@ngx-translate/core';
-import { hasPictureBars } from './picture-bars';
-import { choosePictureFormat } from './picture-enlarged';
 import { nextPictureFormat, pictureFormatLabelKey } from './picture-format';
 import type {
     PlayerControlsCapabilities,
-    PlayerControlsCommands,
     PlayerControlsState,
 } from './player-controls.model';
-
-/** Said when the film has no bar to cut: nothing changes on the screen. */
-const NO_BARS = 'EMBEDDED_MPV.PLAYER.ASPECT_NO_BARS';
 
 export interface ControlsPictureFormatDeps {
     readonly state: Signal<PlayerControlsState>;
@@ -19,7 +13,7 @@ export interface ControlsPictureFormatDeps {
     readonly host: HTMLElement;
     readonly translate: (key: string) => string;
     /** Through the memory per title: the format comes back with the title. */
-    readonly commands: () => PlayerControlsCommands;
+    readonly apply: (format: string) => void;
     readonly flash: (icon: string, label: string) => void;
     readonly reveal: () => void;
 }
@@ -29,7 +23,9 @@ export interface PictureFormatControls {
     readonly state: Signal<PlayerControlsState>;
     readonly capabilities: Signal<PlayerControlsCapabilities>;
     readonly titleMemory: {
-        controller(): { readonly commands: PlayerControlsCommands };
+        controller(): {
+            readonly commands: { setAspectRatio(format: string): void };
+        };
     };
     readonly feedback: { flash(icon: string, label: string): void };
     reveal(): void;
@@ -40,8 +36,6 @@ export interface PictureFormatControls {
  * Hugo, 22 Dec 2026 at 09:27: « Il faudrait mettre un bouton directement sur
  * le lecteur […] quand j'appuie ça change le format correctement »). Each
  * press goes to the next format that changes something, and says its name.
- * A film without bars has nothing to enlarge (idea 3): its round goes on to
- * the whole picture, and says why when it was there already.
  */
 export class ControlsPictureFormat {
     readonly available = computed(() => this.deps.capabilities().aspectRatio);
@@ -65,20 +59,11 @@ export class ControlsPictureFormat {
             pictureRatio,
             clientWidth / clientHeight
         );
-        const commands = this.deps.commands();
-        choosePictureFormat(commands, format, (chosen, bars) => {
-            const nothing = bars !== null && !hasPictureBars(bars);
-            const drawn = nothing ? 'no' : chosen;
-            commands.setAspectRatio(drawn);
-            this.deps.flash(
-                'aspect_ratio',
-                this.deps.translate(
-                    nothing && aspectRatio === 'no'
-                        ? NO_BARS
-                        : this.keyOf(drawn)
-                )
-            );
-        });
+        this.deps.apply(format);
+        this.deps.flash(
+            'aspect_ratio',
+            this.deps.translate(this.keyOf(format))
+        );
     }
 
     /** An unknown key translates to itself: « 16:9 » stays « 16:9 ». */
@@ -101,7 +86,8 @@ export function pictureFormatOf(
         capabilities: controls.capabilities,
         host,
         translate: (key) => translate.instant(key),
-        commands: () => controls.titleMemory.controller().commands,
+        apply: (format) =>
+            controls.titleMemory.controller().commands.setAspectRatio(format),
         flash: (icon, label) => controls.feedback.flash(icon, label),
         reveal: () => controls.reveal(),
     });

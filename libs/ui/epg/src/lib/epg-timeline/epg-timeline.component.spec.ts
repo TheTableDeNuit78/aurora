@@ -1,11 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { By } from '@angular/platform-browser';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, NEVER, of } from 'rxjs';
-import { EpgTimelineTrackComponent } from './epg-timeline-track.component';
 import { EpgTimelineComponent } from './epg-timeline.component';
 import { TimelineBlock } from './epg-timeline.utils';
 import { TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN } from './epg-timeline.utils';
@@ -34,12 +32,11 @@ function localDateKey(iso: string): string {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-// jsdom has no Element.scrollTo. The ribbon centres today's programme as it
-// renders, and goes to another day one frame after the click
-// (TimelineScrollController.scrollToOffset), which can land after a test has
-// ended: a missing scrollTo would throw from that frame, outside any test.
-// Kept for the whole file, never removed after a test (as in
-// epg-timeline-window.controller.spec.ts).
+// jsdom has no Element.scrollTo. The ribbon centres today's programme one
+// frame after rendering (EpgTimelineScrollController.scrollToOffset), which
+// can land after a test has ended: a missing scrollTo would throw from that
+// frame, outside any test. Kept for the whole file, never removed after a
+// test (as in epg-timeline-window.controller.spec.ts).
 beforeAll(() => {
     if (typeof HTMLElement.prototype.scrollTo !== 'function') {
         HTMLElement.prototype.scrollTo = (() =>
@@ -190,12 +187,9 @@ describe('EpgTimelineComponent', () => {
         expect(component.canCatchUp(past as TimelineBlock)).toBe(false);
     });
 
-    it('emits a timeshift activation when a catch-up block is clicked, told before as the button goes down on it', () => {
-        const earlier = programAt(-180, 60, 'Earlier');
+    it('emits a timeshift activation when a catch-up block is clicked', () => {
         setInputs({
-            programs: [earlier],
-            // Drawn: just after midnight, it is on the day before.
-            selectedDate: localDateKey(earlier.start),
+            programs: [programAt(-180, 60, 'Earlier')],
             archivePlaybackAvailable: true,
             archiveDownloadAvailable: true,
             archiveDays: 7,
@@ -207,42 +201,17 @@ describe('EpgTimelineComponent', () => {
 
         component.onBlockClick(past as TimelineBlock);
         expect(events).toEqual(['timeshift']);
-
-        // 5-EMISSION-PASSEE-DEMARRE-F5: what the click plays, asked before.
-        fixture.detectChanges();
-        const track: EpgTimelineTrackComponent = fixture.debugElement.query(
-            By.directive(EpgTimelineTrackComponent)
-        ).componentInstance;
-        const told: unknown[] = [];
-        component.programPressed.subscribe((press) => told.push(press));
-        const press = {
-            event: new MouseEvent('pointerdown') as PointerEvent,
-            block: past as TimelineBlock,
-        };
-        track.blockPress.emit(press);
-        expect(told).toEqual([{ event: press.event, program: earlier }]);
-        setInputs({ archivePlaybackAvailable: false });
-        track.blockPress.emit(press);
-        expect(told).toHaveLength(1);
     });
 
-    it('emits returnToLive when the on-now block, or its button, is clicked', () => {
-        setInputs({
-            programs: [programAt(-30, 60, 'Live')],
-            isLivePlayback: false,
-        });
+    it('emits returnToLive when the on-now block is clicked', () => {
+        setInputs({ programs: [programAt(-30, 60, 'Live')] });
         const now = component.blocks().find((b) => b.when === 'now');
         expect(now).toBeDefined();
-        let returned = 0;
-        component.returnToLive.subscribe(() => returned++);
+        let returned = false;
+        component.returnToLive.subscribe(() => (returned = true));
 
         component.onBlockClick(now as TimelineBlock);
-        expect(returned).toBe(1);
-
-        // Direct asks for the channel as the button goes down on it.
-        fixture.detectChanges();
-        fixture.nativeElement.querySelector('[data-return-to-live]').click();
-        expect(returned).toBe(2);
+        expect(returned).toBe(true);
     });
 
     it.each(['copy-catchup-url', 'download-catchup'])(
@@ -393,34 +362,30 @@ describe('EpgTimelineComponent', () => {
         expect(component.scale()).toBe(3.4);
     });
 
-    /** Turned over the ribbon, as the mouse does. */
     function wheel(init: WheelEventInit): WheelEvent {
-        const event = new WheelEvent('wheel', { cancelable: true, ...init });
-        fixture.nativeElement
-            .querySelector('.epg-timeline__ribbon')
-            .dispatchEvent(event);
-        return event;
+        return new WheelEvent('wheel', { cancelable: true, ...init });
     }
 
     it('zooms the ribbon with Ctrl/⌘ + wheel and blocks page zoom', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
-        fixture.detectChanges();
         const before = component.scale();
 
         const zoomIn = wheel({ deltaY: -100, ctrlKey: true });
+        component.onRibbonWheel(zoomIn);
         expect(zoomIn.defaultPrevented).toBe(true);
         expect(component.scale()).toBeGreaterThan(before);
 
-        wheel({ deltaY: 300, metaKey: true });
+        const zoomOut = wheel({ deltaY: 300, metaKey: true });
+        component.onRibbonWheel(zoomOut);
         expect(component.scale()).toBeLessThan(before);
         expect(component.scale()).toBeGreaterThanOrEqual(TIMELINE_ZOOM_MIN);
     });
 
     it('leaves a plain wheel to native scrolling', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
-        fixture.detectChanges();
         const before = component.scale();
         const plain = wheel({ deltaY: -100 });
+        component.onRibbonWheel(plain);
         expect(plain.defaultPrevented).toBe(false);
         expect(component.scale()).toBe(before);
     });

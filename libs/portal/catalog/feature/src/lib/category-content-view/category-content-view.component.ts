@@ -55,12 +55,10 @@ import { createCatalogTopTitleReturn } from './catalog-top-title-return';
 import { createStalkerCatalogHandoff } from './stalker-catalog-handoff';
 import { createCategoryContentShowcase } from './category-content-showcase';
 import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
-import { createCatalogPhoneRefinements } from './catalog-phone-refinements';
 import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
 import { createCatalogListPlace } from './catalog-list-place';
 import { createCatalogListBack } from './catalog-list-back';
-import { keepCatalogPlaceUnderNotice } from './catalog-notice-place';
 
 @Component({
     selector: 'app-category-content-view',
@@ -239,7 +237,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.searchTerm(),
             this.contentSortMode() ?? '',
             this.watchFilter.value() ?? '',
-            this.catalog.platforms?.chosen()?.key ?? '',
         ].join('|');
     });
     /** The list on show, on its account: what outlives the page is kept by it. */
@@ -260,10 +257,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.listKey,
         this.catalog
     );
-    /** Closed by Android, the phone app opens the list as narrowed as it was. */
-    private readonly phoneRefinements = createCatalogPhoneRefinements(
-        this.catalog
-    );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {
         category: { id: string | null };
@@ -272,7 +265,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     } | null = null;
 
     constructor() {
-        keepCatalogPlaceUnderNotice(() => this.gridList());
         effect(() => {
             const category = this.routeCategory();
             if (!category || this.catalog.routeReady?.() === false) {
@@ -304,7 +296,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
                     this.catalog.clearSelectedItem();
                 } else {
                     this.catalog.initialize(category.id);
-                    this.phoneRefinements.listOpened();
                     this.catalog.setSearchQuery?.(this.routeTerm());
                 }
                 this.stalkerHandoff.open(

@@ -7,20 +7,19 @@
     <div class="web-player-diagnostic__content">
         <div class="web-player-diagnostic__badge">
             <mat-icon aria-hidden="true" svgIcon="warning" />
-            <span>{{ wordsFor(titleKey(issue)) | translate }}</span>
+            <span>{{ titleKey(issue) | translate }}</span>
         </div>
 
         <h2 class="web-player-diagnostic__headline">
-            {{ wordsFor(diagnosticHeadlineKey()) | translate }}
+            {{ diagnosticHeadlineKey() | translate }}
         </h2>
 
         <div class="web-player-diagnostic__description">
-            {{ wordsFor(getDiagnosticDescriptionKey(issue)) | translate }}
+            {{ getDiagnosticDescriptionKey(issue) | translate }}
         </div>
 
         @if (
             !offline() &&
-                !refused() &&
                 !providerSilent() &&
                 !providerUnreachable() &&
                 getDiagnosticCodecHint(issue);
@@ -31,7 +30,7 @@
                 data-test-id="playback-codec-hint"
             >
                 {{
-                    wordsFor('PLAYBACK_DIAGNOSTICS.CODEC_HINT')
+                    'PLAYBACK_DIAGNOSTICS.CODEC_HINT'
                         | translate: { codecs: codecHint }
                 }}
             </div>
@@ -124,31 +123,10 @@
                             </span>
                         </span>
                         <span class="web-player-diagnostic__player-hint">
-                            {{
-                                wordsFor(reasonKeyFor(recommendation))
-                                    | translate
-                            }}
+                            {{ reasonKeyFor(recommendation) | translate }}
                         </span>
                     </button>
                 }
-            }
-            @if (localFile(); as filePath) {
-                <button
-                    type="button"
-                    class="web-player-diagnostic__player-card"
-                    data-test-id="playback-open-outside"
-                    (click)="openOutside(filePath)"
-                >
-                    <span class="web-player-diagnostic__player-pill">
-                        <mat-icon aria-hidden="true" svgIcon="open_in_new" />
-                        <span class="web-player-diagnostic__player-label">
-                            {{ 'DOWNLOADS.OPEN_IN_SYSTEM' | translate }}
-                        </span>
-                    </span>
-                    <span class="web-player-diagnostic__player-hint">
-                        {{ 'DOWNLOADS.OPEN_IN_SYSTEM_HINT' | translate }}
-                    </span>
-                </button>
             }
             @if (offersDownloads()) {
                 <button
@@ -181,47 +159,23 @@
                 class="web-player-diagnostic__utility-button"
                 type="button"
                 [cdkCopyToClipboard]="diagnosticReport()"
-                (cdkCopyToClipboardCopied)="
-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
-                "
+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
                 data-test-id="playback-copy-diagnostic"
             >
                 <mat-icon aria-hidden="true" svgIcon="content_copy" />
                 {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_DIAGNOSTIC' | translate }}
             </button>
-            @if (inApp) {
-                @if (
-                    !playback().localFile && playbackExternallyTransferable()
-                ) {
-                    <button
-                        class="web-player-diagnostic__utility-button"
-                        type="button"
-                        (click)="openInAnotherPlayer()"
-                        data-test-id="playback-other-player"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="open_in_new" />
-                        {{
-                            'PLAYBACK_DIAGNOSTICS.APP.ACTION_OTHER_PLAYER'
-                                | translate
-                        }}
-                    </button>
-                }
-            } @else if (!playback().localFile) {
-                <button
-                    class="web-player-diagnostic__utility-button"
-                    type="button"
-                    [cdkCopyToClipboard]="playback().streamUrl"
-                    (cdkCopyToClipboardCopied)="
-                        onCopied($event, 'PORTALS.STREAM_URL_COPIED')
-                    "
-                    [matTooltip]="'PORTALS.COPY_STREAM_URL' | translate"
-                    data-test-id="playback-copy-url"
-                >
-                    <mat-icon aria-hidden="true" svgIcon="content_copy" />
-                    {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL' | translate }}
-                </button>
-            }
+            <button
+                class="web-player-diagnostic__utility-button"
+                type="button"
+                [cdkCopyToClipboard]="playback().streamUrl"
+                [matTooltip]="playback().streamUrl"
+                data-test-id="playback-copy-url"
+            >
+                <mat-icon aria-hidden="true" svgIcon="content_copy" />
+                {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL' | translate }}
+            </button>
 
             <details
                 class="web-player-diagnostic__details"
@@ -241,8 +195,7 @@
                             <dd>
                                 {{
                                     detail.valueKey
-                                        ? (wordsFor(detail.valueKey)
-                                          | translate)
+                                        ? (detail.valueKey | translate)
                                         : detail.value
                                 }}
                             </dd>

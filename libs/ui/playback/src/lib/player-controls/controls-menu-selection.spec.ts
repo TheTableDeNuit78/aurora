@@ -48,31 +48,6 @@ describe('ControlsMenuSelection', () => {
         expect(commands[command]).toHaveBeenCalledWith(value);
     });
 
-    // Idea 3 (Hugo, 22 Dec 2026 at 17:40): the bars of the film, measured.
-    it.each([
-        [
-            'the bars of the film',
-            { height: 0.0556, width: 0 },
-            [['zoom:5.56:0.00']],
-        ],
-        ['nothing without bars', { height: 0, width: 0 }, [['zoom:0.00:0.00']]],
-        ['the widest film’s when it does not tell', null, [['zoom']]],
-        ['nothing more once another was chosen', 'keep', []],
-    ] as const)('enlarged: it cuts %s', async (_name, bars, drawn) => {
-        const measured = Promise.resolve(bars);
-        commands.measurePictureBars = jest.fn(() => measured);
-
-        selection.aspect('zoom');
-        expect(commands.setAspectRatio).not.toHaveBeenCalled();
-        await measured;
-        expect(commands.setAspectRatio.mock.calls).toEqual(drawn);
-
-        commands.setAspectRatio.mockClear();
-        selection.aspect('cover');
-        expect(commands.setAspectRatio.mock.calls).toEqual([['cover']]);
-        expect(commands.measurePictureBars).toHaveBeenCalledTimes(1);
-    });
-
     it('opens the subtitle file picker', () => {
         selection.externalSubtitle();
 

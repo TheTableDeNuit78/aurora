@@ -26,12 +26,6 @@ export type XtreamFavoriteRemovalRef = number | { favoriteId: number };
 export const XTREAM_FAVORITE_IDENTITY_CONFLICT =
     'XTREAM_FAVORITE_IDENTITY_CONFLICT';
 
-/**
- * How many favorites the reading of every account's gives at most: a list
- * this long may be cut short, so what it leaves out is unknown.
- */
-export const GLOBAL_FAVORITES_LIMIT = 500;
-
 export function isCatalogUnavailable(item: {
     catalogStatus?: XtreamFavoriteCatalogStatus;
 }): boolean {

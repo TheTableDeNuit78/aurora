@@ -128,7 +128,7 @@ async function newPhone(browser: Browser): Promise<Page> {
         })
     );
     // Rien vers Internet : ni TMDB ni affiches.
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     return page;
 }
 

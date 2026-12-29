@@ -44,6 +44,5 @@ it.each([
         expect(write.mock.calls).toEqual([
             explicit ? [[22], false, true] : [[22], false, undefined],
         ]);
-        expect(service.visibilityWrites).toBe(1);
     }
 );

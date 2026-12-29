@@ -1,9 +1,9 @@
-import { ratingChipLabel } from '@iptvnator/portal/shared/util';
 import {
     XtreamVodDetails,
     XtreamVodInfo,
     XtreamVodStream,
     getXtreamVodInfo,
+    readProviderRating,
 } from '@iptvnator/shared/interfaces';
 
 type XtreamCategoryContext = {
@@ -125,11 +125,10 @@ export function buildXtreamVodFallbackViewModel(
         sanitizeText(info?.cover_big) ??
         undefined;
     const rating =
-        ratingChipLabel(detailItem?.rating_imdb) ??
-        ratingChipLabel(detailItem?.rating) ??
-        ratingChipLabel(catalogItem?.rating_imdb) ??
-        ratingChipLabel(catalogItem?.rating) ??
-        undefined;
+        formatRating(detailItem?.rating_imdb) ??
+        formatRating(detailItem?.rating) ??
+        formatRating(catalogItem?.rating_imdb) ??
+        formatRating(catalogItem?.rating);
     const added = formatUnixDate(
         movieData?.added ??
             detailItem?.added_at ??
@@ -210,6 +209,18 @@ function numericValue(value: unknown): number | undefined {
     }
 
     return undefined;
+}
+
+/**
+ * Provider stand-ins and an unrated zero read as no rating, so the next
+ * candidate is reached — see `readProviderRating`.
+ */
+function formatRating(value: unknown): string | undefined {
+    const text = readProviderRating(value);
+    if (text === undefined) {
+        return undefined;
+    }
+    return typeof value === 'number' ? value.toFixed(1) : text;
 }
 
 function extractYear(value: string | undefined): string | undefined {

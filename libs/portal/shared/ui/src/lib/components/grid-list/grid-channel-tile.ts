@@ -1,16 +1,13 @@
 import {
     channelNameShown,
-    channelNameWithoutQuality,
+    channelNameWithoutFrames,
     channelTagShown,
     type TitleCountries,
     titleQualityTags,
 } from '@iptvnator/shared/interfaces';
 import {
     channelInitials,
-    type ChannelNameSource,
-    channelShownName,
-    channelTagAndName,
-    longProviderTag,
+    splitCountryPrefix,
 } from '@iptvnator/shared/m3u-utils';
 import { withCategoryUltraHd } from './grid-card-labels';
 
@@ -37,17 +34,65 @@ export interface GridChannelTile {
      * 4K and its name writes no definition of its own — Films' rule.
      */
     readonly ultraHd: boolean;
-    /**
-     * Idea 44: « FHD », the button that opens the channel's versions, '' when
-     * this one says no quality — the name then leaves its own quality to it.
-     * Null for a channel with a single version: no button.
-     */
-    readonly version: string | null;
 }
 
-export interface GridChannelTileSource extends ChannelNameSource {
+export interface GridChannelTileSource {
     readonly num?: unknown;
+    readonly title?: unknown;
+    readonly o_name?: unknown;
+    readonly name?: unknown;
     readonly category_id?: unknown;
+}
+
+/** "[FR] TF1": the bracket tag the shared prefix rule does not know. */
+const BRACKET_TAG = /^\s*\[([^\]]{1,10})\]\s*/u;
+
+/**
+ * The 4-letter codes providers write before « - » (#18, 22 Nov 2026).
+ * IPTVnator's rule takes any bare 2-3 letter word for a tag, but a 4-letter
+ * one for a title's first word (« DUNE - Part Two »), so 221 of Hugo's
+ * channels kept their code in their name: « CAFR - » 145 (French Canada,
+ * written « Québec », D820), « GOBX - » 31, « KIDS - » 31, « ETHO - » 14
+ * (`notes/fenetre-4-travail/cadres/prefixes-longs.cjs`, none on a film or
+ * a series). The list is closed, as the old Aurora's was
+ * (`src/shared/text.ts:147-163`, whose 4-letter codes these are): any other
+ * word keeps its title. The separators are IPTVnator's dashes; « | » it
+ * already cuts.
+ */
+const LONG_PROVIDER_TAGS: ReadonlySet<string> = new Set([
+    'CAFR',
+    'ETHO',
+    'GOBX',
+    'KIDS',
+    'LIVE',
+    'NEXT',
+    'UEFA',
+]);
+const LONG_TAG = /^([A-Z]{4})(?: - |- | -)/u;
+
+/** « CAFR - LCN HD » → « CAFR » and « LCN HD »; null for anything else. */
+function longProviderTag(
+    raw: string
+): { readonly prefix: string; readonly name: string } | null {
+    const match = LONG_TAG.exec(raw);
+    if (!match || !LONG_PROVIDER_TAGS.has(match[1])) return null;
+    const name = raw.slice(match[0].length).trim();
+    return name ? { prefix: match[1], name } : null;
+}
+
+function rawName(item: GridChannelTileSource): string {
+    for (const value of [item.title, item.o_name, item.name]) {
+        if (typeof value === 'string') return value;
+    }
+    return '';
+}
+
+/**
+ * The provider's name without its frames (idea 7, C104 A): « ##### SPORT
+ * ##### » reads « SPORT », « FR - TF1 FHD ◉ » reads « FR - TF1 FHD ».
+ */
+function shownName(item: GridChannelTileSource): string {
+    return channelNameWithoutFrames(rawName(item).trim());
 }
 
 function channelNumber(value: unknown): string | null {
@@ -61,8 +106,28 @@ function channelNumber(value: unknown): string | null {
 }
 
 /**
+ * The framed tag and the name after it: IPTVnator's own rule
+ * (`splitCountryPrefix`, the one behind « strip country prefix »), the
+ * bracket tag and the 4-letter codes it does not know — read on the name
+ * without its frames (« ##### |CA| CANADA ##### » → « CA » and « CANADA »).
+ */
+export function gridChannelName(item: GridChannelTileSource): {
+    readonly prefix: string | null;
+    readonly name: string;
+} {
+    const raw = shownName(item);
+    const bracket = BRACKET_TAG.exec(raw);
+    return bracket && raw.slice(bracket[0].length).trim()
+        ? {
+              prefix: bracket[1].trim() || null,
+              name: raw.slice(bracket[0].length).trim(),
+          }
+        : (longProviderTag(raw) ?? splitCountryPrefix(raw));
+}
+
+/**
  * Adapted to IPTVnator's grid item: the tag and the name from
- * {@link channelTagAndName}, the initials from its `channelInitials`. The tag
+ * {@link gridChannelName}, the initials from its `channelInitials`. The tag
  * stays on screen, framed, whatever « strip country prefix » says; the
  * country at the end goes where it tells no channel of the account apart
  * (`countries`, D798 — none given: the name stays whole). Quebec is written
@@ -77,20 +142,17 @@ export function gridChannelTile(
     item: GridChannelTileSource,
     fallback: string,
     countries: TitleCountries | null = null,
-    categoryName: string | null = null,
-    version: string | null = null
+    categoryName: string | null = null
 ): GridChannelTile {
-    const split = channelTagAndName(item);
-    const raw = channelShownName(item);
+    const split = gridChannelName(item);
+    const raw = shownName(item);
     const tags = categoryName ? titleQualityTags(raw) : null;
-    const name = split.name
-        ? channelNameShown(split.prefix, split.name, countries)
-        : fallback;
     return {
         prefix: split.prefix ? channelTagShown(split.prefix) : null,
         number: channelNumber(item.num),
-        name: version === null ? name : channelNameWithoutQuality(name),
-        version,
+        name: split.name
+            ? channelNameShown(split.prefix, split.name, countries)
+            : fallback,
         // IPTVnator's initials cut the 2-3 letter tags themselves; a 4-letter
         // code is cut here (« CAFR - LCN HD » → « LCN », not « CA »), and
         // nothing more, so « ES - A3 - Sports » still reads « A3 ».

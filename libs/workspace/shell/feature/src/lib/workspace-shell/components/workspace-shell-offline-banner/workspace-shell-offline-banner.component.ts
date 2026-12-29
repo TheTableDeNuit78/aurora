@@ -7,7 +7,6 @@ import {
     NetworkStatusService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 
 /**
  * 4-29 (idea 65; Hugo, 9 Dec 2026 at 20:50: « un bandeau « Hors ligne »
@@ -30,26 +29,12 @@ import { phoneApp } from '@iptvnator/shared/interfaces';
             >
                 <mat-icon aria-hidden="true" svgIcon="wifi_off" />
                 <span class="server-banner__text">{{
-                    (network.signIn()
-                        ? 'WORKSPACE.SHELL.OFFLINE_BANNER.SIGN_IN'
-                        : downloads
-                          ? 'WORKSPACE.SHELL.OFFLINE_BANNER.WITH_DOWNLOADS'
-                          : 'WORKSPACE.SHELL.OFFLINE_BANNER.TEXT'
+                    (downloads
+                        ? 'WORKSPACE.SHELL.OFFLINE_BANNER.WITH_DOWNLOADS'
+                        : 'WORKSPACE.SHELL.OFFLINE_BANNER.TEXT'
                     ) | translate
                 }}</span>
-                @if (network.signIn()) {
-                    <button
-                        mat-stroked-button
-                        type="button"
-                        data-test-id="network-open-wifi"
-                        (click)="openWifi()"
-                    >
-                        {{
-                            'WORKSPACE.SHELL.OFFLINE_BANNER.OPEN_WIFI'
-                                | translate
-                        }}
-                    </button>
-                } @else if (downloads) {
+                @if (downloads) {
                     <a
                         mat-stroked-button
                         routerLink="/workspace/downloads"
@@ -69,9 +54,4 @@ export class WorkspaceShellOfflineBannerComponent {
     readonly network = inject(NetworkStatusService);
     /** The downloads live in the desktop app only (the bar's tab too). */
     readonly downloads = inject(RuntimeCapabilitiesService).supportsDownloads;
-
-    /** Android's list of Wi-Fi: its hotel opens its own page there. */
-    openWifi(): void {
-        phoneApp()?.tell('openWifi');
-    }
 }

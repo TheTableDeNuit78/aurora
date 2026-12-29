@@ -17,19 +17,15 @@ const DISK_FULL_CODES = new Set(['EDQUOT', 'ENOSPC']);
  * the next byte too. `progress` is null when there is nothing to keep.
  */
 export class DiskWriteError extends Error {
-    readonly diskFull: boolean;
-
     constructor(
         readonly progress: TransferProgress | null,
         diskCode: string
     ) {
-        const diskFull = DISK_FULL_CODES.has(diskCode);
         super(
-            diskFull
+            DISK_FULL_CODES.has(diskCode)
                 ? `DOWNLOAD_DISK_FULL (${diskCode}): Free some space, then Retry`
                 : `DOWNLOAD_DISK_WRITE_FAILED (${diskCode}): Check the disk, then Retry`
         );
-        this.diskFull = diskFull;
     }
 }
 

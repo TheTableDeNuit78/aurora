@@ -10,17 +10,12 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { channelTunedAgain } from './channel-tuned-again';
 import {
     PLAYER_PREFERRED_LANGUAGES,
     type PlayerPreferredLanguages,
     findPreferredAudioTrack,
     findPreferredSubtitleTrack,
 } from './preferred-language';
-import {
-    PLAYER_START_PICTURE_FORMAT,
-    drawnPictureFormat,
-} from './picture-format';
 import type {
     PlayerController,
     PlayerControlsCapabilities,
@@ -28,20 +23,12 @@ import type {
     PlayerControlsState,
     PlayerTrack,
 } from './player-controls.model';
-import { titleMemoryKeys } from './title-memory-keys';
-import { keptLabel, trackByLabel } from './track-by-label';
-
-export { sessionKeyParts, titleMemoryKeys } from './title-memory-keys';
+import { trackByLabel } from './track-by-label';
 
 /** What the player view gives its controls: the title that plays. */
 export interface PlayerTitleSource {
     /** `createPlaybackSessionKey` of the content: source and content scoped. */
     readonly playbackSessionKey: Signal<string>;
-    /** What it reads: tells an M3U film from a channel (idea 4). */
-    readonly resolvedPlayback?: Signal<{
-        readonly streamUrl: string;
-        readonly title: string;
-    }>;
 }
 
 /** Provided by the player view; absent, the controls remember nothing. */
@@ -134,12 +121,52 @@ export function localTitleMemoryStore(
     };
 }
 
+/**
+ * The parts of a `createPlaybackSessionKey` key (`<length>:<part>|…`), or
+ * null for any other string.
+ */
+export function sessionKeyParts(key: string): string[] | null {
+    const parts: string[] = [];
+    let index = 0;
+    while (index < key.length) {
+        const colon = key.indexOf(':', index);
+        const length = Number(key.slice(index, colon));
+        if (colon < 0 || !Number.isInteger(length) || length < 0) {
+            return null;
+        }
+        parts.push(key.slice(colon + 1, colon + 1 + length));
+        index = colon + 1 + length;
+        if (index < key.length) {
+            if (key[index] !== '|') {
+                return null;
+            }
+            index++;
+        }
+    }
+    return parts;
+}
+
+/**
+ * Where a title's choices live. The episodes of a series share theirs — the
+ * English track picked on one episode plays the next one in English —,
+ * except the subtitle delay, which belongs to one file.
+ */
+export function titleMemoryKeys(sessionKey: string): {
+    title: string;
+    file: string;
+} {
+    const parts = sessionKeyParts(sessionKey);
+    if (parts?.[0] === 'episode' && parts[3]) {
+        return { title: `series|${parts[1]}|${parts[3]}`, file: sessionKey };
+    }
+    return { title: sessionKey, file: sessionKey };
+}
+
 /** Tests pass these; the controls read them from the player view. */
 export interface ControlsTitleMemoryOptions {
     readonly sessionKey?: Signal<string | null>;
     readonly store?: TitleMemoryStore;
     readonly preferredLanguages?: PlayerPreferredLanguages;
-    readonly startFormat?: Signal<string>;
 }
 
 /**
@@ -152,9 +179,6 @@ export interface ControlsTitleMemoryOptions {
  * subtitles, the sound decides (3R-ST-PREFERE-FORCEE): the full track over a
  * sound in another language, only a forced one over a sound in theirs.
  *
- * Idea 4: a title that remembers no picture format starts in the one the
- * settings give films, series or channels; it is not written down as its own.
- *
  * The controls' menus run their commands through {@link controller}, which
  * writes each choice down; when a title starts, each remembered choice is
  * applied once, as soon as the engine can take it (tracks listed, playback
@@ -163,8 +187,6 @@ export interface ControlsTitleMemoryOptions {
 export class ControlsTitleMemory {
     private readonly store: TitleMemoryStore;
     private readonly preferred: PlayerPreferredLanguages;
-    /** The format of the settings for what plays, `no` for the whole one. */
-    readonly startFormat: Signal<string>;
     private readonly sessionKey: Signal<string | null>;
     private readonly keys: Signal<{ title: string; file: string } | null>;
     private applied = new Set<ChoiceField>();
@@ -180,9 +202,6 @@ export class ControlsTitleMemory {
         source: PlayerController;
         result: PlayerController;
     } | null = null;
-    private readonly subtitleChoices = signal(0);
-    /** Counts the subtitles chosen by hand, « none » too (idea 16). */
-    readonly subtitlesChosen = this.subtitleChoices.asReadonly();
 
     constructor(
         /** The engine's controller, as the controls receive it. */
@@ -196,10 +215,6 @@ export class ControlsTitleMemory {
                 audio: none,
                 subtitles: none,
             };
-        this.startFormat =
-            options.startFormat ??
-            inject(PLAYER_START_PICTURE_FORMAT, { optional: true }) ??
-            signal('no').asReadonly();
         this.sessionKey =
             options.sessionKey ??
             inject(PLAYER_TITLE_SOURCE, { optional: true })
@@ -209,10 +224,8 @@ export class ControlsTitleMemory {
             const key = this.sessionKey();
             return key ? titleMemoryKeys(key) : null;
         });
-        const tunedAgain = channelTunedAgain(this.sessionKey);
         effect(() => {
             const keys = this.keys();
-            const anew = tunedAgain();
             if (keys?.file !== this.appliedFor) {
                 // A new title: each of its choices may be applied once.
                 this.appliedFor = keys?.file ?? null;
@@ -221,11 +234,6 @@ export class ControlsTitleMemory {
                 this.memory = keys
                     ? untracked(() => this.readMemory(keys))
                     : NO_MEMORY;
-            } else if (keys && anew) {
-                // Its engine starts by the settings, its tracks not listed yet.
-                this.applied.delete('audio');
-                this.applied.delete('subtitles');
-                this.memory = untracked(() => this.readMemory(keys));
             }
             // Nothing left to apply: the effect stops following the engine
             // (it reads no state) until the next title.
@@ -274,10 +282,7 @@ export class ControlsTitleMemory {
                 raw.chooseFilmSubtitle?.(index);
             },
             setPlaybackSpeed: (speed) => {
-                // APK-MOBILE.md, 4.24: a channel opens at the pace it comes
-                // in. Faster, it would run dry each time.
-                const kept = source.state().isLive ? undefined : speed;
-                this.remember('speed', kept);
+                this.remember('speed', speed);
                 raw.setPlaybackSpeed(speed);
             },
             setAspectRatio: (value) => {
@@ -319,7 +324,6 @@ export class ControlsTitleMemory {
     ): void {
         // Chosen by hand: neither the memory nor a preference replaces it.
         this.applied.add(field);
-        if (field === 'subtitles') this.subtitleChoices.update((n) => n + 1);
         const keys = untracked(this.keys);
         if (!keys || value === undefined) {
             return;
@@ -337,23 +341,13 @@ export class ControlsTitleMemory {
         };
     }
 
-    /** What a field restores: the title's choice, else the settings'. */
+    /** What a field restores: the title's choice, else the preferred language. */
     private wanted(field: (typeof TITLE_FIELDS)[number]): unknown {
-        if (field === 'aspect') {
-            return this.wantedFormat();
-        }
         const remembered = this.memory.title?.[field];
-        return remembered === undefined && field !== 'speed'
+        return remembered === undefined &&
+            (field === 'audio' || field === 'subtitles')
             ? this.preferred[field]() || undefined
             : remembered;
-    }
-
-    /** « Whole » in the settings asks for nothing: a player starts with it. */
-    private wantedFormat(): string | undefined {
-        const start = this.startFormat();
-        return (
-            this.memory.title?.aspect ?? (start === 'no' ? undefined : start)
-        );
     }
 
     /** Whether a remembered choice still waits for the engine. */
@@ -398,9 +392,9 @@ export class ControlsTitleMemory {
                 return false;
             }
             if (title?.subtitles === '') {
-                // Even with none on: the settings' own may be on its way, and
-                // told on a moment later (Android's player).
-                commands.setSubtitleTrack(-1);
+                if (state.subtitlesEnabled) {
+                    commands.setSubtitleTrack(-1);
+                }
                 return true;
             }
             const kept = trackByLabel(state.subtitleTracks, title?.subtitles);
@@ -426,10 +420,7 @@ export class ControlsTitleMemory {
             if (!capabilities.playbackSpeed || !running) {
                 return false;
             }
-            // Nor one kept for a channel before that. A programme of its
-            // past plays under the same key, and has its speed.
             if (
-                !state.isLive &&
                 title?.speed !== undefined &&
                 state.playbackSpeed !== title.speed
             ) {
@@ -437,17 +428,17 @@ export class ControlsTitleMemory {
             }
             return true;
         });
-        const wantedFormat = this.wantedFormat();
-        this.once('aspect', wantedFormat, () => {
+        this.once('aspect', title?.aspect, () => {
             // Before the first picture, so it never shows in two sizes.
             if (!capabilities.aspectRatio) {
                 return false;
             }
-            const aspect = drawnPictureFormat(
-                wantedFormat,
-                state.aspectPresets
-            );
-            if (aspect !== undefined && state.aspectRatio !== aspect) {
+            const aspect = title?.aspect;
+            if (
+                aspect !== undefined &&
+                state.aspectRatio !== aspect &&
+                state.aspectPresets.some((preset) => preset.value === aspect)
+            ) {
                 commands.setAspectRatio(aspect);
             }
             return true;
@@ -480,6 +471,5 @@ export class ControlsTitleMemory {
 }
 
 function labelOf(tracks: PlayerTrack[], id: number): string | undefined {
-    const track = tracks.find((one) => one.id === id);
-    return track && keptLabel(track);
+    return tracks.find((track) => track.id === id)?.label;
 }

@@ -64,31 +64,6 @@ describe('buildCastCrewEntries', () => {
         expect(roles()).toEqual(['Uncle Jules', 'Self (voice)']);
     });
 
-    // Idea 116: the search finds people by their name alone.
-    it('keeps two people of one name, each with the title they are known for, as it is written', () => {
-        const found = [
-            ['Steve McQueen', 'La Grande Évasion', 13565],
-            ['Steve McQueen', 'Uncle Jules', 72983],
-        ] as const;
-        const entries = buildCastCrewEntries(
-            found.map(([name, knownFor, tmdbPersonId]) => ({
-                name,
-                knownFor,
-                tmdbPersonId,
-                profileUrl: null,
-            })),
-            [],
-            'Réalisation',
-            'fr'
-        );
-        expect(entries.map(({ key, name, role }) => [key, name, role])).toEqual(
-            [
-                ['p13565', 'Steve McQueen', 'La Grande Évasion'],
-                ['p72983', 'Steve McQueen', 'Uncle Jules'],
-            ]
-        );
-    });
-
     it('wraps provider names without photos', () => {
         expect(castMembersFromNames(['A B'])).toEqual([
             { name: 'A B', profileUrl: null },

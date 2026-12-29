@@ -41,16 +41,19 @@ const startBuild = (count: number): FoldedTextBuild => ({
 });
 
 /** The text a row or a term is searched by; a U+0000 in it is dropped. */
-const foldedWithoutSeparator = (value: string): string => {
-    const folded = foldSearchText(value);
+const foldedWithoutSeparator = (
+    value: string,
+    fold: (text: string) => string = foldSearchText
+): string => {
+    const folded = fold(value);
     return folded.indexOf(ROW_SEPARATOR) < 0
         ? folded
         : folded.split(ROW_SEPARATOR).join('');
 };
 
 /**
- * Folds the build's rows by slices of `ROWS_PER_SLICE` while `goOn()` says
- * so (asked after each slice); true once every row is folded.
+ * Lays the build's rows, given folded, by slices of `ROWS_PER_SLICE` while
+ * `goOn()` says so (asked after each slice); true once every row is laid.
  */
 function foldRows(
     build: FoldedTextBuild,
@@ -60,7 +63,7 @@ function foldRows(
     while (build.next < texts.length) {
         const end = Math.min(texts.length, build.next + ROWS_PER_SLICE);
         for (let row = build.next; row < end; row += 1) {
-            const text = foldedWithoutSeparator(texts.text(row));
+            const text = texts.text(row);
             build.folded[row] = text;
             build.starts[row] = build.at;
             build.at += text.length + 1;
@@ -85,7 +88,10 @@ export function buildFoldedTextIndex(
     const build = startBuild(texts.length);
     foldRows(
         build,
-        { length: texts.length, text: (row) => texts[row] },
+        {
+            length: texts.length,
+            text: (row) => foldedWithoutSeparator(texts[row]),
+        },
         () => true
     );
     return finishBuild(build);
@@ -147,6 +153,16 @@ export type FoldedTextSource<T> = readonly T[] | (() => readonly T[]);
 /** Lists waiting to be folded ahead, at most; an older one is dropped. */
 const MAX_WAITING_LISTS = 2;
 
+/** What a filter may do its own way (`createFoldedTextFilter`). */
+export interface FoldedTextFilterOptions {
+    /** How a row's text is folded: `foldSearchText` by default. */
+    readonly fold?: (text: string) => string;
+    /** How a term is folded: as the rows by default. */
+    readonly foldTerm?: (term: string) => string;
+    /** Lists kept waiting: `MAX_WAITING_LISTS` by default. */
+    readonly waiting?: number;
+}
+
 /** A filter of lists by a typed term (`createFoldedTextFilter`). */
 export interface FoldedTextFilter<T> {
     (items: readonly T[], term: string): readonly T[];
@@ -158,6 +174,11 @@ export interface FoldedTextFilter<T> {
      * already, is left as it is.
      */
     prepare(source: FoldedTextSource<T>): void;
+    /**
+     * `to` takes the place of `from` with the same texts, row for row: what
+     * was folded of the one, all of it or a part, serves the other.
+     */
+    follow(from: readonly T[], to: readonly T[]): void;
 }
 
 /**
@@ -170,13 +191,18 @@ export interface FoldedTextFilter<T> {
  * same array).
  */
 export function createFoldedTextFilter<T>(
-    textOf: (item: T) => string
+    textOf: (item: T) => string,
+    {
+        fold = foldSearchText,
+        foldTerm = fold,
+        waiting: maxWaiting = MAX_WAITING_LISTS,
+    }: FoldedTextFilterOptions = {}
 ): FoldedTextFilter<T> {
     const indexes = new WeakMap<readonly T[], FoldedTextIndex>();
     const builds = new WeakMap<readonly T[], FoldedTextBuild>();
     const textsOf = (items: readonly T[]) => ({
         length: items.length,
-        text: (row: number) => textOf(items[row]),
+        text: (row: number) => foldedWithoutSeparator(textOf(items[row]), fold),
     });
     const waiting: FoldedTextSource<T>[] = [];
     let scheduled = false;
@@ -235,7 +261,7 @@ export function createFoldedTextFilter<T>(
     };
 
     const filter = ((items: readonly T[], term: string): readonly T[] => {
-        const folded = foldedWithoutSeparator(term.trim());
+        const folded = foldedWithoutSeparator(term.trim(), foldTerm);
         if (!folded || items.length === 0) {
             return items;
         }
@@ -254,11 +280,26 @@ export function createFoldedTextFilter<T>(
         }
         if (!waiting.includes(source)) {
             waiting.push(source);
-            if (waiting.length > MAX_WAITING_LISTS) {
+            if (waiting.length > maxWaiting) {
                 waiting.shift();
             }
         }
         scheduleFolding();
+    };
+    filter.follow = (from, to) => {
+        const index = indexes.get(from);
+        const build = builds.get(from);
+        if (index) {
+            indexes.set(to, index);
+        } else if (build) {
+            // Moved, not shared: one list goes on filling it.
+            builds.set(to, build);
+            builds.delete(from);
+        }
+        const place = waiting.indexOf(from);
+        if (place >= 0) {
+            waiting[place] = to;
+        }
     };
     return filter;
 }

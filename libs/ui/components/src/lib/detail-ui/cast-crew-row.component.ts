@@ -11,7 +11,6 @@ import { injectTranslationTick } from '@iptvnator/services';
 import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
 import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
 import { buildCastCrewEntries, type CastCrewEntry } from './cast-crew.util';
-import { createCastFirstPeople } from './cast-first-people';
 import { DetailRailComponent } from './detail-rail.component';
 
 /** Scrolls the page to the Cast & crew row ("and more" in the credits). */
@@ -33,13 +32,10 @@ export function scrollToCastCrewRow(): void {
     templateUrl: './cast-crew-row.component.html',
     styleUrl: './cast-crew-row.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { '[class.cast-crew--names-only]': 'namesOnly()' },
 })
 export class CastCrewRowComponent {
     readonly cast = input<readonly TmdbEnrichedCastMember[]>([]);
     readonly directors = input<readonly TmdbEnrichedCastMember[]>([]);
-    /** The translation key of its title. */
-    readonly heading = input('PORTALS.DETAIL.CAST_AND_CREW');
     readonly headingId = input<string | null>('detail-cast-crew');
     /** False when the host has no actor page: nobody becomes a button that does nothing. */
     readonly interactive = input(true);
@@ -67,22 +63,6 @@ export class CastCrewRowComponent {
             this.translate.currentLang || this.translate.defaultLang
         );
     });
-
-    /** Those built: the first ones, then everyone after the image. */
-    readonly built = createCastFirstPeople(this.entries);
-
-    /**
-     * Nobody has a photo nor a page: the provider's own names, without TMDB.
-     * On a phone, where nothing hovers, their round initials looked like
-     * buttons that do nothing (the mobile app, 3.41; Hugo, 23 Dec 2026 at
-     * 02:54: « Quand je clique sur les acteurs, ça fait rien »).
-     */
-    readonly namesOnly = computed(
-        () =>
-            !this.entries().some(
-                (entry) => entry.profileUrl || this.isClickable(entry)
-            )
-    );
 
     isClickable(entry: CastCrewEntry): boolean {
         return this.interactive() && !!entry.member.tmdbPersonId;

@@ -3,7 +3,6 @@ import type {
     StreamProbeAnswer,
     StreamProbeService,
 } from '@iptvnator/services';
-import { isLocalFilmUrl } from '@iptvnator/shared/interfaces';
 
 /**
  * 4-27 (idea 57, Hugo, 9 Dec 2026 at 20:50: « 57. » — « Hors ligne, le
@@ -20,11 +19,10 @@ export const DOWNLOADS_PAGE = '/workspace/downloads';
 
 /**
  * An address read over the network: `http` or `https`. A downloaded file (a
- * disk path, `file://`, or this PC’s own address for it) needs none, and is
- * never told « no connection ».
+ * disk path, `file://`) needs none, and is never told « no connection ».
  */
 export function readsOverNetwork(url: string | undefined): boolean {
-    return /^https?:\/\//i.test(url ?? '') && !isLocalFilmUrl(url);
+    return /^https?:\/\//i.test(url ?? '');
 }
 
 /**

@@ -7,7 +7,6 @@ import {
 } from './player-controls-defaults';
 import { PlayerControlsComponent } from './player-controls.component';
 import type {
-    PlayerControlsCapabilities,
     PlayerControlsCommands,
     PlayerControlsState,
     PlayerController,
@@ -15,7 +14,7 @@ import type {
 
 // Idea 10 (CHOISIES.md:43-47): the old player's « ⏱ −1:23 · Revenir au
 // direct » in place of « ● DIRECT » (`PlayerHost.tsx:3402-3414`).
-function createFakeController(withGoToLive: boolean, liveBack: boolean) {
+function createFakeController(withGoToLive: boolean) {
     const state: WritableSignal<PlayerControlsState> = signal({
         ...createEmptyControlsState(),
         status: 'loading',
@@ -38,18 +37,12 @@ function createFakeController(withGoToLive: boolean, liveBack: boolean) {
         togglePictureInPicture: jest.fn(),
         ...(withGoToLive ? { goToLive } : {}),
     } as jest.Mocked<PlayerControlsCommands>;
-    const capabilities = signal<PlayerControlsCapabilities>({
-        ...DEFAULT_PLAYER_CAPABILITIES,
-        liveBack,
-    });
-    const controller: PlayerController = { capabilities, state, commands };
-    return {
-        controller,
-        capabilities,
+    const controller: PlayerController = {
+        capabilities: signal(DEFAULT_PLAYER_CAPABILITIES),
         state,
-        goToLive,
-        seekBy: commands.seekBy,
+        commands,
     };
+    return { controller, state, goToLive };
 }
 
 describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => {
@@ -66,15 +59,7 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
             '.player-controls__live-badge:not(.player-controls__live-badge--behind)'
         );
 
-    const jump = (way: 'BACK' | 'FORWARD') =>
-        fixture.nativeElement.querySelector(
-            `button[aria-label$="${way}_10_SECONDS"]`
-        ) as HTMLButtonElement;
-
-    async function render(
-        withGoToLive = true,
-        liveBack = false
-    ): Promise<void> {
+    async function render(withGoToLive = true): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
         }).compileComponents();
@@ -93,7 +78,7 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
 
         surface = document.createElement('div');
         document.body.appendChild(surface);
-        fake = createFakeController(withGoToLive, liveBack);
+        fake = createFakeController(withGoToLive);
         fixture = TestBed.createComponent(PlayerControlsComponent);
         fixture.componentRef.setInput('controller', fake.controller);
         fixture.componentRef.setInput('playerSurface', surface);
@@ -112,26 +97,11 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
         fixture.detectChanges();
     }
 
-    /** The place and what is held around it, as the adapter reads them. */
-    function moveInWhatIsHeld(): void {
-        fake.seekBy.mockImplementation((step) =>
-            fake.state.update((current) => ({
-                ...current,
-                positionSeconds: current.positionSeconds + step,
-                liveHeld: current.liveHeld && {
-                    behindSeconds: current.liveHeld.behindSeconds + step,
-                    aheadSeconds: current.liveHeld.aheadSeconds - step,
-                },
-            }))
-        );
-    }
-
     beforeEach(() => localStorage.removeItem('volume'));
 
     afterEach(() => {
         fixture?.destroy();
         surface?.remove();
-        Reflect.deleteProperty(document, 'exitFullscreen');
         jest.useRealTimers();
     });
 
@@ -183,114 +153,5 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
         wait(30);
         expect(backToLive()).toBeNull();
         expect(liveBadge()?.textContent).toContain('DIRECT');
-        // Nor does it go back (idea 43): no ±10 s at all.
-        expect(jump('BACK')).toBeNull();
-        expect(jump('FORWARD')).toBeNull();
-    });
-
-    // Idea 43: a channel goes back in the minutes the player still holds.
-    it('goes back 10 s in what is held, says how late it is, and comes back no nearer than it was', async () => {
-        await render(true, true);
-        moveInWhatIsHeld();
-        const click = (way: 'BACK' | 'FORWARD') => {
-            jump(way).click();
-            fixture.detectChanges();
-        };
-
-        // Nothing held yet: the buttons keep their place, greyed.
-        update({ status: 'playing', positionSeconds: 30 });
-        expect([jump('BACK').disabled, jump('FORWARD').disabled]).toEqual([
-            true,
-            true,
-        ]);
-
-        // The seconds an engine keeps ahead are no place to go to.
-        update({ liveHeld: { behindSeconds: 13, aheadSeconds: 4 } });
-        expect([jump('BACK').disabled, jump('FORWARD').disabled]).toEqual([
-            false,
-            true,
-        ]);
-
-        click('BACK');
-        expect(backToLive()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-            '−0:10 · Revenir au direct'
-        );
-        click('BACK');
-        expect(backToLive()?.textContent).toContain('−0:13');
-        expect(jump('BACK').disabled).toBe(true);
-
-        click('FORWARD');
-        click('FORWARD');
-        expect(fake.seekBy.mock.calls).toEqual([[-10], [-3], [10], [3]]);
-        expect(jump('FORWARD').disabled).toBe(true);
-        expect(liveBadge()?.textContent).toContain('DIRECT');
-    });
-
-    // 3.56 (Hugo, 23 Dec 2026, on his phone: ±10 s work on a channel, two
-    // touches on the picture did not).
-    it('two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before', async () => {
-        await render(true, true);
-        moveInWhatIsHeld();
-        fake.capabilities.update((all) => ({ ...all, fullscreen: true }));
-        const requestFullscreen = jest.fn(async () => undefined);
-        surface.requestFullscreen = requestFullscreen;
-        // jsdom has none, and without one the player offers no fullscreen.
-        Object.assign(document, { exitFullscreen: jest.fn() });
-        surface.getBoundingClientRect = () =>
-            ({ left: 0, width: 300 }) as DOMRect;
-        /** So many touches in a row, and what the bubble says at the last. */
-        const touch = (x: number, times: number) => {
-            for (let detail = 1; detail <= times; detail += 1) {
-                const click = new MouseEvent('click', {
-                    bubbles: true,
-                    clientX: x,
-                    detail,
-                });
-                Object.defineProperty(click, 'pointerType', { value: 'touch' });
-                surface.dispatchEvent(click);
-                wait(0.2);
-            }
-            const said = fixture.componentInstance.feedback.current()?.label;
-            wait(2);
-            return said;
-        };
-        const [left, right] = [10, 290];
-
-        update({ status: 'playing', positionSeconds: 30 });
-        touch(left, 2);
-        expect(requestFullscreen).toHaveBeenCalledTimes(1);
-
-        // At the broadcast: something behind, nothing ahead.
-        update({ liveHeld: { behindSeconds: 13, aheadSeconds: 1 } });
-        touch(right, 2);
-        expect(requestFullscreen).toHaveBeenCalledTimes(2);
-        expect(fake.seekBy).not.toHaveBeenCalled();
-
-        // The fourth and fifth touches find nothing left: no fullscreen.
-        expect(touch(left, 5)).toBe('-13s');
-        expect(touch(right, 2)).toBe('+10s');
-        expect(fake.seekBy.mock.calls).toEqual([[-10], [-3], [10]]);
-        expect(requestFullscreen).toHaveBeenCalledTimes(2);
-    });
-
-    it('keeps ← for itself on such a channel, even with nothing to go back to', async () => {
-        await render(true, true);
-        const left = () => {
-            const event = new KeyboardEvent('keydown', {
-                key: 'ArrowLeft',
-                bubbles: true,
-                cancelable: true,
-            });
-            document.body.dispatchEvent(event);
-            fixture.detectChanges();
-            return event.defaultPrevented;
-        };
-        update({ status: 'playing', positionSeconds: 30 });
-        expect(left()).toBe(true);
-        expect(fake.seekBy).not.toHaveBeenCalled();
-
-        update({ liveHeld: { behindSeconds: 40, aheadSeconds: 1 } });
-        expect(left()).toBe(true);
-        expect(fake.seekBy).toHaveBeenCalledWith(-5);
     });
 });

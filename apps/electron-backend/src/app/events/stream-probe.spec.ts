@@ -58,51 +58,7 @@ describe('stream probe', () => {
         expect(request.method).toBe('HEAD');
         // No Range header on HEAD — that is only the GET fallback's job.
         expect(request.headers?.['Range']).toBeUndefined();
-        // The answer is taken at its headers: see the next test.
-        expect(request.responseType).toBe('stream');
-    });
-
-    // 5-FICHE-VERSIONS-DISPONIBLES-TOUJOURS-VIDE-F4 (26 Dec 2026): the real
-    // axios against a real socket, the mock above cannot fail this way.
-    it('keeps the answer of a server that sends a body to a HEAD', async () => {
-        const { createServer } = await import('node:net');
-        const cuts: (() => void)[] = [];
-        const server = createServer((socket) => {
-            cuts.push(() => socket.destroy());
-            socket.on('error', () => undefined);
-            socket.once('data', () =>
-                socket.write(
-                    Buffer.concat([
-                        Buffer.from(
-                            'HTTP/1.1 200 OK\r\nContent-Type: video/x-matroska\r\nContent-Length: 1300000000\r\n\r\n'
-                        ),
-                        Buffer.alloc(4096, 0x1a),
-                    ])
-                )
-            );
-        });
-        await new Promise<void>((resolve) =>
-            server.listen(0, '127.0.0.1', resolve)
-        );
-        try {
-            const { port } = server.address() as { port: number };
-            const url = `http://127.0.0.1:${port}/movie/1.mkv`;
-            axiosMock.mockImplementation(jest.requireActual('axios').default);
-
-            const result = await registeredHandlers.get('STREAM_PROBE_URL')?.(
-                {},
-                { url }
-            );
-
-            expect(result).toEqual({
-                status: 200,
-                url,
-                latencyMs: expect.any(Number),
-            });
-        } finally {
-            for (const cut of cuts) cut();
-            await new Promise<void>((resolve) => server.close(() => resolve()));
-        }
+        expect(request.responseType).toBeUndefined();
     });
 
     it('probes with the playlist headers the stream needs', async () => {

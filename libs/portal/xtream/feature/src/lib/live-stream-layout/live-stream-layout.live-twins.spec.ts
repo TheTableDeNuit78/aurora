@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
@@ -55,14 +54,14 @@ describe('Direct hands a stopped channel to its twin', () => {
             component.onInlinePlaybackFailed('network-error');
             await settle();
         };
-        const player = fixture.debugElement.query(
-            By.directive(StubWebPlayerViewComponent)
-        ).componentInstance as StubWebPlayerViewComponent;
-        return { fixture, component, fail, player };
+        return { fixture, component, fail };
     }
 
     it('plays the twin’s stream under the channel, once no other address answers', async () => {
-        const { component, player } = playing([sampleChannel, other, twin]);
+        const { fixture, component } = playing([sampleChannel, other, twin]);
+        const player = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
 
         player.playbackFailed.emit('network-error');
         await settle();
@@ -197,42 +196,6 @@ describe('Direct hands a stopped channel to its twin', () => {
         );
     });
 
-    // DEFAUT-CHAINE-MUETTE-SANS-RELEVE (25 Dec 2026): a channel that sends
-    // nothing is waited for less when another version of it may follow.
-    it('tells the player whether another version may follow, always by the same function', async () => {
-        const { fixture, component, fail, player } = playing([
-            sampleChannel,
-            twin,
-            other,
-        ]);
-        const follows = player.anotherVersion();
-        expect(follows?.()).toBe(true);
-
-        // As its failure would be answered: nothing takes over here.
-        player.pausedByAurora.mockReturnValue(true);
-        expect(follows?.()).toBe(false);
-        player.pausedByAurora.mockReturnValue(false);
-        player.accountFull.mockReturnValue(true);
-        expect(follows?.()).toBe(false);
-        player.accountFull.mockReturnValue(false);
-        component['panelCatchupProgram'].set({
-            title: 'Journal',
-        } as EpgProgram);
-        expect(follows?.()).toBe(false);
-        component['panelCatchupProgram'].set(null);
-        expect(follows?.()).toBe(true);
-
-        // The twin plays, and it is the last.
-        await fail();
-        fixture.detectChanges();
-        expect(follows?.()).toBe(false);
-        expect(player.anotherVersion()).toBe(follows);
-
-        // A channel with a single version.
-        component.playLive(other, true);
-        expect(follows?.()).toBe(false);
-    });
-
     // 3R-JUMELLES-MORTES-WARN (the 5th window, 5 Dec 2026, case
     // jumelle-1209 in the exe): both versions of Hugo's « PPV 132 » answered
     // and sent nothing; the second alone was known dead, and each click lost
@@ -240,17 +203,6 @@ describe('Direct hands a stopped channel to its twin', () => {
     describe('3R-JUMELLES-MORTES-WARN: each dead version is known dead', () => {
         const answered = (id: number) =>
             TestBed.inject(PlayingStreamsService).answered(urlOf(id));
-        /** Its player gave up waiting (DEFAUT-CHAINE-MUETTE-SANS-RELEVE). */
-        const silent = (id: number) =>
-            TestBed.inject(PlayingStreamsService).silences.note(urlOf(id), {
-                hls: { failure: 'timeout' },
-            } as PlaybackDiagnostic);
-        const started = (component: LiveStreamLayoutComponent, id: number) => {
-            const playback = component.activePlayback();
-            if (playback?.streamUrl !== urlOf(id))
-                throw new Error(`${id} does not play.`);
-            component.onInlinePlaybackStarted(playback);
-        };
 
         it('the versions tried before too, once none is left', async () => {
             const { component, fail } = playing([sampleChannel, twin]);
@@ -270,39 +222,24 @@ describe('Direct hands a stopped channel to its twin', () => {
             expect(startOf(twin.xtream_id)).toBe(false);
         });
 
-        it.each([
-            ['answered', answered],
-            ['silent', silent],
-        ])(
-            'the version tried before (%s), once its twin plays: the next click starts the twin at once',
-            async (_, failed) => {
-                const { component, fail } = playing([sampleChannel, twin]);
-
-                failed(sampleChannel.xtream_id);
-                await fail();
-                expect(startOf(sampleChannel.xtream_id)).toBeNull();
-                started(component, twin.xtream_id);
-
-                expect(startOf(sampleChannel.xtream_id)).toBe(false);
-                expect(startOf(twin.xtream_id)).toBe(true);
-
-                component.playLive(sampleChannel, true);
-
-                expect(component.activePlayback()?.streamUrl).toBe(
-                    urlOf(twin.xtream_id)
-                );
-            }
-        );
-
-        it('never a version whose picture had come, silent since', async () => {
+        it('the version tried before, once its twin plays: the next click starts the twin at once', async () => {
             const { component, fail } = playing([sampleChannel, twin]);
 
-            started(component, sampleChannel.xtream_id);
-            silent(sampleChannel.xtream_id);
+            answered(sampleChannel.xtream_id);
             await fail();
-            started(component, twin.xtream_id);
+            const playback = component.activePlayback();
+            if (playback?.streamUrl !== urlOf(twin.xtream_id))
+                throw new Error('The twin does not play.');
+            component.onInlinePlaybackStarted(playback);
 
-            expect(startOf(sampleChannel.xtream_id)).toBe(true);
+            expect(startOf(sampleChannel.xtream_id)).toBe(false);
+            expect(startOf(twin.xtream_id)).toBe(true);
+
+            component.playLive(sampleChannel, true);
+
+            expect(component.activePlayback()?.streamUrl).toBe(
+                urlOf(twin.xtream_id)
+            );
         });
 
         it('a version tried before, even when the last sent no answer', async () => {
@@ -310,26 +247,21 @@ describe('Direct hands a stopped channel to its twin', () => {
 
             answered(sampleChannel.xtream_id);
             await fail();
-            silent(twin.xtream_id);
             await fail();
 
             expect(startOf(sampleChannel.xtream_id)).toBe(false);
             expect(startOf(twin.xtream_id)).toBeNull();
         });
 
-        it('never a version that sent no answer (a 407 or nothing), while no other plays', async () => {
-            const { fail } = playing([sampleChannel, twin, third]);
+        it('never a version that sent no answer (a 407 or nothing)', async () => {
+            const { fail } = playing([sampleChannel, twin]);
 
             await fail();
-            // All silent: the provider is down, not each channel.
-            silent(twin.xtream_id);
-            await fail();
-            answered(third.xtream_id);
+            answered(twin.xtream_id);
             await fail();
 
             expect(startOf(sampleChannel.xtream_id)).toBeNull();
-            expect(startOf(twin.xtream_id)).toBeNull();
-            expect(startOf(third.xtream_id)).toBe(false);
+            expect(startOf(twin.xtream_id)).toBe(false);
         });
 
         it('none when another address of the account takes over', async () => {
