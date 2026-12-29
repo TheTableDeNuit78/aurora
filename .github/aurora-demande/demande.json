@@ -1,5 +1,5 @@
 {
- "source": "875c25bd93b313147b6890e49d021d2523497c67",
+ "source": "f05a41cfe79b519e6e2a0a7e4e79ffdcfccad256",
  "lots": [
   "commit",
   "petits.json",
@@ -9,63 +9,63 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "gestes-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-premier-normal-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-3-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "premier-planche.png"
+    "gestes-planche.png"
    ]
   }
  ],
