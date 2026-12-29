@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
-const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
+const { gesteDansLaPage, jouer, SUITE_1 } = require('./measure-gestes.cjs');
 const { TOUT, amener, gesteDansLaListe } = require('./measure-listes.cjs');
 const { lire } = require('./measure-vitrine.cjs');
 const { missingSteps } = require('./missing-steps.cjs');
@@ -595,7 +595,7 @@ test('a list changes by its own words, never by the showcase turning above it; i
     );
 });
 
-test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor a box nobody sees that leaves the page, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
+test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor a box nobody sees that leaves the page, nor the words a message gives to the screen readers, nor what comes behind a window; no place is asked for while the page works', async () => {
     // Material's own message: 150 ms after it opens, its words go from one part to the other.
     const comes =
         '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
@@ -650,6 +650,24 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
             },
         ])
     );
+    // The box of the categories « ended » at 864 ms on the programmes of the tiles behind it, then at 358 on the empty room of its rows to
+    // come: nothing of it moved after 34 (29 Dec 2026).
+    const already =
+        '<section class="box"><b class="in">x</b><div class="rows-to-come"></div></section>';
+    const [room, behind, inside] = await Promise.all([
+        play(300, { already, gone: '.rows-to-come' }),
+        play(300, { already, gone: 'p', dans: '.box' }),
+        play(300, { already, gone: '.in', dans: '.box' }),
+    ]);
+    const box = JSON.stringify({ room, behind, inside });
+    assert.ok(room.complet < room.cale, box);
+    assert.equal(behind.complet, behind.contenu, box);
+    assert.ok(inside.complet >= inside.contenu + 200, box);
+    // The effect it waits for is in that box, or « complet » would only ever repeat « contenu ».
+    const boxed = SUITE_1.filter((e) => e.dans);
+    assert.ok(boxed.length > 0);
+    for (const { geste, vu, dans } of boxed)
+        assert.ok(vu.startsWith(`${dans} `), geste);
     for (const [name, { line, below, ahead }, grid] of said) {
         const heard = `${name}: ${JSON.stringify({ line, below, ahead, grid })}`;
         assert.ok(line.complet >= line.contenu + 200, heard);
@@ -1034,7 +1052,7 @@ test('what the page does as soon as the handle is taken counts too: its first fr
     assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
 });
 
-test('no ceiling of this probe reads « complet », which the short wait no longer says; one alone of the TV guide waits for the provider', () => {
+test('no ceiling of this probe reads « complet », which the short wait no longer says, but for a gesture that keeps its long one; one alone of the TV guide waits for the provider', () => {
     const at = (name) => path.join(__dirname, name);
     const files = new Set(
         fs
@@ -1049,6 +1067,7 @@ test('no ceiling of this probe reads « complet », which the short wait no long
             .flatMap((line) => line.match(/[\w-]+-ceilings-f\d\.json/g) ?? [])
     );
     assert.ok(files.size >= 6, [...files].join(' '));
+    const long = SUITE_1.filter((e) => e.jusquAuBout).map((e) => e.geste);
     // Some are not measured yet: their part says so, and judges nothing.
     const read = [...files]
         .filter((name) => fs.existsSync(at(name)))
@@ -1056,7 +1075,12 @@ test('no ceiling of this probe reads « complet », which the short wait no long
             const { temoin, verrous } = JSON.parse(
                 fs.readFileSync(at(name), 'utf8')
             );
-            return [name, [temoin, ...verrous].map(({ mesure }) => mesure)];
+            return [
+                name,
+                [temoin, ...verrous]
+                    .filter(({ ecran }) => !long.includes(ecran))
+                    .map(({ mesure }) => mesure),
+            ];
         });
     assert.ok(read.length > 0);
     for (const [name, measures] of read)

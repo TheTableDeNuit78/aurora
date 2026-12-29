@@ -1856,6 +1856,58 @@ test("today's ceilings are the ones posed then, or lower: what fell on a frozen 
     }
 });
 
+// 5-SONDE-LECTURE-DEUX-GESTES-AU-HASARD-F3 (window 3, 29 Dec 2026): changing the season in the full screen writes its text before or after
+// the drawing, by luck, and its image always comes after. Each pass of 29 Dec 2026 at 07:06: its text, its image. An app 40 ms slower is
+// read before the drawing most of the time (its fast round, 13 ms, plus 40), as GitHub's machines read it 10 times out of 12.
+const SEASON = {
+    normal: [
+        [48, 58],
+        [63, 74],
+        [77, 89],
+    ],
+    reduced: [
+        [12, 51],
+        [17, 82],
+        [13, 51],
+    ],
+};
+
+test('changing the season is judged on its image: 40 ms more make its lock fall on both sides, where its text hid them', () => {
+    const { temoin, verrous } = JSON.parse(
+        fs.readFileSync(path.join(HERE, 'lecture-ceilings-f4.json'), 'utf8')
+    );
+    // Its own ceilings go down with the app: those of that day here, only to see what it reads.
+    const today = {
+        ...verrous.find((v) => v.ecran === 'panneau-saison'),
+        normalMax: 94,
+        reduitMax: 71,
+    };
+    const text = { ...today, mesure: 'contenu', normalMax: 79, reduitMax: 79 };
+    const passes = (side, slower) =>
+        side.map(([contenu, apresImage]) => ({
+            etapes: [
+                { ecran: temoin.ecran, tour: temoin.tour, contenu: 18 },
+                {
+                    ecran: today.ecran,
+                    tour: today.tour,
+                    contenu: slower ? 13 + slower : contenu,
+                    apresImage: apresImage + slower,
+                },
+            ],
+        }));
+    const faults = (lock, slower) =>
+        judge(passes(SEASON.normal, slower), passes(SEASON.reduced, slower), {
+            temoin,
+            verrous: [lock],
+        }).rows[0].faults;
+    assert.deepEqual(faults(today, 0), []);
+    assert.deepEqual(faults(today, 40), [
+        'sans animations 91 > 71',
+        'normal 114 > 94',
+    ]);
+    assert.deepEqual(faults(text, 40), [], 'the text hides them');
+});
+
 // passes-enough.mjs (window 6, 25 Dec 2026): two passes there, can a third one still change what a lock says?
 const lap = (witness, ms) => ({
     etapes: [
