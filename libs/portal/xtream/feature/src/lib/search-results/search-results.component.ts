@@ -48,7 +48,9 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     injectLiveSectionTitlesShown,
     isLiveSectionTitle,
+    SEARCH_EXCLUDE_HIDDEN_KEY,
     SearchFilters,
+    tickedTypes,
     withoutTitlesHiddenByHand,
 } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -160,9 +162,6 @@ export class SearchResultsComponent implements AfterViewInit {
     /** Search filters from store */
     readonly filters = this.xtreamStore.searchFilters;
 
-    private static readonly EXCLUDE_HIDDEN_STORAGE_KEY =
-        'xtream-search-exclude-hidden';
-
     /** A term shorter than this searches nothing: « M6 » does (idea 117). */
     readonly minSearchLength = GLOBAL_SEARCH_MIN_LENGTH;
     /**
@@ -184,9 +183,7 @@ export class SearchResultsComponent implements AfterViewInit {
      * database, and the titles hidden by hand (`shownSearchResults`).
      */
     readonly excludeHidden = signal(
-        localStorage.getItem(
-            SearchResultsComponent.EXCLUDE_HIDDEN_STORAGE_KEY
-        ) === 'true'
+        localStorage.getItem(SEARCH_EXCLUDE_HIDDEN_KEY) === 'true'
     );
 
     readonly filterConfig = [
@@ -744,16 +741,10 @@ export class SearchResultsComponent implements AfterViewInit {
 
     executeSearch(completesAnswer = false) {
         this.completesAnswer.set(completesAnswer);
-        const filters = this.filters();
-        const types = Object.entries(filters)
-            .filter(([, enabled]) => enabled)
-            .map(([type]) => type);
-        const excludeHidden = this.excludeHidden();
-
         this.xtreamStore.searchContent({
             term: this.searchTerm(),
-            types,
-            excludeHidden,
+            types: tickedTypes(this.filters()),
+            excludeHidden: this.excludeHidden(),
             // The very title may still be on its way with the catalog.
             nearly: this.isCatalogReady(),
         });
@@ -847,10 +838,7 @@ export class SearchResultsComponent implements AfterViewInit {
 
     toggleExcludeHidden(value: boolean) {
         this.excludeHidden.set(value);
-        localStorage.setItem(
-            SearchResultsComponent.EXCLUDE_HIDDEN_STORAGE_KEY,
-            String(value)
-        );
+        localStorage.setItem(SEARCH_EXCLUDE_HIDDEN_KEY, String(value));
         if (this.searchTerm().length >= this.minSearchLength) {
             this.executeSearch();
         }

@@ -1053,26 +1053,33 @@ test('no ceiling of this probe reads « complet », which the short wait no long
     const { verrous } = JSON.parse(
         fs.readFileSync(at('direct-guide-ceilings-f5.json'), 'utf8')
     );
-    const judged = (measure) =>
+    const judged = (measure, from = '') =>
         [
             ...new Set(
                 verrous
                     .filter(
                         ({ ecran, mesure }) =>
-                            ecran.startsWith('guide-') && mesure === measure
+                            ecran.startsWith(from) && mesure === measure
                     )
                     .map(({ ecran }) => ecran)
             ),
         ].sort();
-    assert.deepEqual(judged('complet'), [
+    assert.deepEqual(judged('complet', 'guide-'), [
         'guide-chercher',
         'guide-chercher-autre',
     ]);
     assert.deepEqual(
-        judged('duPC'),
-        SUITE.filter((e) => e.duPC)
+        judged('duPC', 'guide-'),
+        SUITE.filter((e) => e.duPC && !e.cle)
             .map((e) => e.geste)
             .sort()
+    );
+    // Direct's very first opening has its own ceiling elsewhere: here, how long after the page the last thing this PC knows may come.
+    assert.deepEqual(
+        verrous
+            .filter(({ mesure }) => mesure === 'retardDuPC')
+            .map(({ ecran, normalMax }) => [ecran, normalMax]),
+        [['direct-ouvrir-1re', 48]]
     );
 });
 
@@ -1109,10 +1116,13 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         const db = new DatabaseSync(
             path.join(folder, name, 'databases/iptvnator.db')
         );
-        db.exec(`CREATE TABLE content (type TEXT, xtream_id INTEGER, epg_channel_id TEXT);
+        db.exec(`CREATE TABLE content (id INTEGER PRIMARY KEY, type TEXT, xtream_id INTEGER, epg_channel_id TEXT);
             CREATE TABLE epg_programs (channel_id TEXT, start TEXT, stop TEXT);
             BEGIN`);
-        const channel = db.prepare("INSERT INTO content VALUES ('live', ?, ?)");
+        // The id of a channel is its number plus one.
+        const channel = db.prepare(
+            "INSERT INTO content (type, xtream_id, epg_channel_id) VALUES ('live', ?, ?)"
+        );
         for (let id = 0; id < 1000; id++) channel.run(id, ` tv.${id} `);
         // Another account gives that number to a channel without a guide.
         channel.run(434, null);
@@ -1323,6 +1333,65 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
             less.duPC >= 230 && less.duPC <= less.complet - 50,
             `${less.duPC} ms, the provider at ${less.complet}`
         );
+
+        // Direct's very first opening: a tile says its id in this PC's base, never its number at the provider, whose answer comes last, for a
+        // channel this PC does not know (id 433, number 432; number 433 is known).
+        const opening = SUITE.find((e) => e.cle);
+        const tiles = fs.readFileSync(
+            path.join(
+                __dirname,
+                '../../libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html'
+            ),
+            'utf8'
+        );
+        for (const name of [`[attr.${opening.cle}]`, opening.plein.slice(1)])
+            assert.ok(tiles.includes(name), name);
+        window.document.body.insertAdjacentHTML(
+            'beforeend',
+            '<b data-test-id="bar-tab-live"></b><app-grid-list></app-grid-list>'
+        );
+        const grid = window.document.querySelector('app-grid-list');
+        const name = (id) =>
+            grid
+                .querySelector(`[${opening.cle}="${id}"]`)
+                .insertAdjacentHTML(
+                    'beforeend',
+                    `<b class="${opening.plein.slice(1)}"></b>`
+                );
+        window.document.querySelector(opening.sur).onclick = () => {
+            grid.innerHTML = `<b data-test-id="live-view-toggle"></b>${[
+                434, 433,
+            ]
+                .map((id) => `<mat-card ${opening.cle}="${id}"></mat-card>`)
+                .join('')}`;
+            window.setTimeout(() => {
+                if (!grid.querySelector(opening.plein)) name(434);
+            }, 120);
+            window.setTimeout(() => name(433), 400);
+        };
+        const opened = await jump(page, opening, known);
+        assert.ok(opened.duPC >= 100 && opened.duPC < 350, `${opened.duPC} ms`);
+        assert.ok(opened.complet >= 380, `${opened.complet} ms`);
+        assert.ok(opened.retardDuPC >= 80, `${opened.retardDuPC} ms late`);
+        assert.equal(opened.retardDuPC, opened.duPC - opened.contenu);
+        // There in the page's first picture: nothing is late, whatever the provider says after it, for a channel this PC does not know.
+        const click = window.document.querySelector(opening.sur).onclick;
+        window.document.querySelector(opening.sur).onclick = () => {
+            click();
+            name(434);
+        };
+        grid.replaceChildren();
+        const ready = await jump(page, opening, known);
+        assert.equal(ready.retardDuPC, 0);
+        assert.ok(ready.complet >= 380, `${ready.complet} ms`);
+        // No tile this PC knows: no zero that would say all is well.
+        grid.replaceChildren();
+        const unknown = await jump(
+            page,
+            opening,
+            profile('others', [[1, -1, 1]])
+        );
+        assert.equal(unknown.retardDuPC, null);
 
         // A list that cannot scroll shows its first rows, ready before.
         end = 400;

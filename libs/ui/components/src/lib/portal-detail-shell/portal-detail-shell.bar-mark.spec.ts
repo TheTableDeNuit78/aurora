@@ -144,26 +144,37 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () => 
     });
 });
 
-// 5-FICHE-REPRENDRE-UNE-SERIE-283MS-ANIMATIONS-F6: folding by fractions of a
-// pixel, the hero had every row of a long season walked again at each frame,
-// while the episode's video loaded.
+// 5-LECTEUR-IMAGE-REMONTE-139MS-F6 and 5-FICHE-REPRENDRE-UNE-SERIE-283MS-
+// ANIMATIONS-F6: folding over 300ms, the hero had the page (and every row of a
+// long season) laid out again at each frame, while the video loaded.
 describe('PortalDetailShellComponent — the hero’s fold', () => {
-    const FOLD = 'transition: --shell-hero-open 300ms ease, opacity 250ms';
-
-    it('takes whole steps off the hero’s own height, none when it is open', () => {
-        expect(css).toMatch(
-            /@property --shell-hero-open \{[^}]*initial-value: 1;/
-        );
-        expect(declarations('.shell__hero')).toContain(
-            'height: calc-size(auto, size - round(up, size * (1 - var(--shell-hero-open)), 4px));'
-        );
-        expect(declarations('.shell__hero')).toContain(FOLD);
+    it('gives the player its place in one frame: the head only fades', () => {
         const folded = declarations('.shell__hero--collapsed');
-        expect(folded).toContain('--shell-hero-open: 0;');
-        expect(folded).toContain(FOLD);
-        // Without `calc-size`, the rows' own fold stays.
-        expect(folded).toContain('grid-template-rows: 0fr;');
-        expect(css).toContain('@supports (height: calc-size(auto, size))');
+        for (const hero of [declarations('.shell__hero'), folded]) {
+            const animated = [...hero.matchAll(/transition: ([^;]+);/g)]
+                .map(([, value]) => value.split(/,(?![^(]*\))/))
+                .reduce((all, parts) => all.concat(parts), [])
+                .map((part) => part.trim().split(' ')[0]);
+            expect(animated).toContain('opacity');
+            // Nothing that lays the page out: no height, row, margin or
+            // custom property a height is made of.
+            expect(
+                animated.filter(
+                    (name) => !['opacity', 'visibility', 'none'].includes(name)
+                )
+            ).toEqual([]);
+        }
+        // Its room goes; the head keeps its own height while it fades…
+        expect(folded).toContain('height: 0;');
+        expect(folded).toContain('grid-template-rows: max-content;');
+        expect(folded).not.toContain('overflow');
+        // … then no longer counts in the height the page scrolls.
+        expect(
+            declarations('.shell__hero--collapsed .shell__hero-inner')
+        ).toContain('animation: shell-head-gone 0s linear 300ms forwards;');
+        expect(css).toMatch(
+            /@keyframes shell-head-gone \{\s*to \{\s*height: 0;\s*\}\s*\}/
+        );
     });
 
     it('moves the episodes and the rows under it as one box each', () => {

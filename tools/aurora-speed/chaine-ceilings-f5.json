@@ -148,9 +148,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 28,
-            "reduitMax": 86,
-            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 04:25 : normal 53 (50–57), sans animations 74 (51–78)",
-            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+            "reduitMax": 58,
+            "mesure_du": "exe 1073165e0, 29 déc. 2026, 03:24 et 03:43 : sans animations 38, plafond 86 → 58. Avant : exe aa1bd8b1e9, 2026-12-28 04:25 : normal 53 (50–57), sans animations 74 (51–78)",
+            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Guide TV en lecture, l’ouvrir",

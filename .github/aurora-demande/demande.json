@@ -1,88 +1,18 @@
 {
- "source": "52804ac5f3c2c704e85ecd9fb7961b69fb19656e",
+ "source": "19550ca91063afc8b0ae064648f370378b7f1725",
  "lots": [
   "commit",
-  "portal-sheet-prefetch.spec.ts",
-  "demande-tenue.json"
+  "run-speed-locks.test.cjs"
  ],
- "base": "9d5d9381a871dfbfa742c40a9cd14b2d60f351c3",
+ "base": "47c35aff81adb4307fd5db5e39ff7fc9cd71cba3",
  "copie": null,
  "verts": [],
- "fausses": [
-  {
-   "id": "tenue-ancien",
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "une demande tenue sans fin, l'ancien essai : il tombe comme les deux nuits",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-    "de": 103,
-    "a": 104
-   }
-  },
-  {
-   "id": "tenue-neuf",
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "nom": "la même demande tenue, l'essai corrigé : il doit PASSER (« le défaut passe » est ici le vert attendu)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-    "de": 105,
-    "a": 106
-   }
-  },
-  {
-   "id": "muette-neuf",
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "nom": "une demande que le serveur laisse sans réponse, même refaite : l'essai corrigé tombe et la nomme",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-    "de": 105,
-    "a": 106
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/util/src/lib/portal-sheet-prefetch.spec.ts"
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [],
   "formes": []
- },
- "tours": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 219,
-   "fois": 20,
-   "workers": 2,
-   "machine": 4
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 219,
-   "fois": 20,
-   "workers": 2,
-   "machine": 5
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 219,
-   "fois": 20,
-   "workers": 3,
-   "machine": 6
-  }
- ]
+ }
 }
