@@ -51,14 +51,9 @@ export class AgeRatingChipComponent {
     readonly description = computed(() => {
         const selected = this.selected();
         if (!selected) return this.label();
-        const source =
-            selected.source === 'tmdb'
-                ? 'TMDB'
-                : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER');
         const parts = [
             this.text('PORTALS.DETAIL.AGE_RATING_DESCRIPTION', {
                 rating: this.label(),
-                source,
             }),
         ];
         if (selected.isCountryFallback) {
@@ -67,7 +62,7 @@ export class AgeRatingChipComponent {
                     country: this.ratings.countryName(this.ratings.country()),
                     fallback: selected.countryCode
                         ? this.ratings.countryName(selected.countryCode)
-                        : source,
+                        : this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER'),
                 })
             );
         }

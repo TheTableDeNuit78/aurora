@@ -11,12 +11,14 @@ import {
     PlaybackPositionRuntimeBridgeService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
+import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { AppPortalPlaybackPositionsService } from './portal-playback-positions.service';
 
 interface PersistenceMocks {
     clearDataSource: jest.Mock;
     clearRuntime: jest.Mock;
+    knownRuntime: jest.Mock;
     saveDataSource: jest.Mock;
     saveRuntime: jest.Mock;
 }
@@ -42,6 +44,7 @@ describe('AppPortalPlaybackPositionsService strict persistence', () => {
         const mocks: PersistenceMocks = {
             clearDataSource: jest.fn().mockResolvedValue(undefined),
             clearRuntime: jest.fn().mockResolvedValue(undefined),
+            knownRuntime: jest.fn(),
             saveDataSource: jest.fn().mockResolvedValue(undefined),
             saveRuntime: jest.fn().mockResolvedValue(undefined),
         };
@@ -61,6 +64,7 @@ describe('AppPortalPlaybackPositionsService strict persistence', () => {
                     provide: PlaybackPositionRuntimeBridgeService,
                     useValue: {
                         clearPlaybackPositionOrThrow: mocks.clearRuntime,
+                        knownPlaybackPositions: mocks.knownRuntime,
                         savePlaybackPositionOrThrow: mocks.saveRuntime,
                     },
                 },
@@ -78,18 +82,13 @@ describe('AppPortalPlaybackPositionsService strict persistence', () => {
 
     describe.each([
         {
-            dataSourceMock: (mocks: PersistenceMocks) =>
-                mocks.saveDataSource,
+            dataSourceMock: (mocks: PersistenceMocks) => mocks.saveDataSource,
             invoke: (service: AppPortalPlaybackPositionsService) =>
-                service.savePlaybackPositionOrThrow(
-                    'playlist-1',
-                    position
-                ),
+                service.savePlaybackPositionOrThrow('playlist-1', position),
             runtimeMock: (mocks: PersistenceMocks) => mocks.saveRuntime,
         },
         {
-            dataSourceMock: (mocks: PersistenceMocks) =>
-                mocks.clearDataSource,
+            dataSourceMock: (mocks: PersistenceMocks) => mocks.clearDataSource,
             invoke: (service: AppPortalPlaybackPositionsService) =>
                 service.clearPlaybackPositionOrThrow(
                     'playlist-1',
@@ -124,5 +123,42 @@ describe('AppPortalPlaybackPositionsService strict persistence', () => {
             expect(operation.dataSourceMock(mocks)).toHaveBeenCalledTimes(1);
             expect(operation.runtimeMock(mocks)).not.toHaveBeenCalled();
         });
+    });
+
+    it('knows the storage’s own rows at the PC only, never under the shared activity', async () => {
+        const browser = createHarness(false);
+        browser.mocks.knownRuntime.mockReturnValue([position]);
+        expect(
+            browser.service.knownPlaybackPositions('playlist-1')
+        ).toBeUndefined();
+        injector.destroy();
+
+        const { mocks, service } = createHarness(true);
+        mocks.knownRuntime.mockReturnValue([position]);
+        expect(service.knownPlaybackPositions('playlist-1')).toEqual([
+            position,
+        ]);
+        expect(mocks.knownRuntime).toHaveBeenCalledWith('playlist-1');
+
+        localStorage.setItem(
+            'iptvnator:source-server',
+            JSON.stringify({
+                apiUrl: 'http://synthetic.invalid/api',
+                instanceId: 'synthetic-nas',
+            })
+        );
+        localStorage.setItem(
+            'iptvnator-server:synthetic-nas:activity-consent-v1',
+            JSON.stringify({ enabled: true })
+        );
+        try {
+            await prepareSourceConnection();
+            expect(
+                service.knownPlaybackPositions('playlist-1')
+            ).toBeUndefined();
+        } finally {
+            localStorage.clear();
+            await prepareSourceConnection();
+        }
     });
 });

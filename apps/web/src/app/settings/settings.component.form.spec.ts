@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
+    DASHBOARD_RAIL_DEFAULT_ORDER,
     Language,
     StartupBehavior,
     VideoPlayer,
@@ -59,6 +60,16 @@ describe('SettingsComponent form', () => {
     afterEach(() => {
         window.electron = originalElectron;
     });
+
+    /** The page closed, then a new one. */
+    const reopen = async () => {
+        fixture.destroy();
+        fixture = TestBed.createComponent(SettingsComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+        await fixture.whenStable();
+    };
+    const restarts = () => component.form.restartPendingControls();
 
     // C99 A (Hugo, 20 Nov 2026 at 20:49: « c99 A »): Aurora is the only
     // theme. Appearance keeps the cover size, the titles and the order of the
@@ -207,11 +218,20 @@ describe('SettingsComponent form', () => {
             false
         );
         expect(settingsStore.updateSettings).not.toHaveBeenCalled();
+        // Idea 16: turned off on the Playback page, saved with the rest.
+        component.settingsForm.patchValue({
+            subtitlesWhenMuted: false,
+            subtitlesAfterBack: false,
+        });
 
         await component.form.save(() => undefined);
 
         expect(settingsStore.updateSettings).toHaveBeenCalledWith(
-            expect.objectContaining({ showCoverTitles: false }),
+            expect.objectContaining({
+                showCoverTitles: false,
+                subtitlesWhenMuted: false,
+                subtitlesAfterBack: false,
+            }),
             expect.anything()
         );
     });
@@ -226,6 +246,23 @@ describe('SettingsComponent form', () => {
                 '[data-test-id="portal-connectivity-setting"]'
             )
         ).toBeNull();
+    });
+
+    // 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3
+    it('asks how the backup and the phone’s server are as it opens, before their pages are', () => {
+        fixture.destroy();
+        const firebaseBackupStatus = jest.fn(
+            () => new Promise(() => undefined)
+        );
+        const hostedServerControl = jest.fn(() => new Promise(() => undefined));
+        window.electron = Object.assign(createElectronStub(), {
+            firebaseBackupStatus,
+            hostedServerControl,
+        }) as unknown as typeof window.electron;
+        fixture = TestBed.createComponent(SettingsComponent);
+        fixture.detectChanges();
+        expect(firebaseBackupStatus).toHaveBeenCalledTimes(1);
+        expect(hostedServerControl.mock.calls).toEqual([['status']]);
     });
 
     describe('Get and set settings on component init', () => {
@@ -441,6 +478,87 @@ describe('SettingsComponent form', () => {
                 component.settingsForm.get('dashboardRails.hero')?.enabled
             ).toBe(true);
         });
+
+        // Idea 195: « dans les Réglages, tu montes ou descends chaque rangée ».
+        describe('the order of the rails', () => {
+            const at = <T extends HTMLElement>(name: string) =>
+                (fixture.nativeElement as HTMLElement).querySelector<T>(
+                    `[data-test-id="dashboard-rail-order-${name}"]`
+                );
+            const listed = () =>
+                Array.from(
+                    at('list')?.querySelectorAll<HTMLElement>('li') ?? []
+                ).map((line) => line.dataset['orderKey']);
+            const staged = () =>
+                component.settingsForm.value.dashboardRailOrder;
+            const click = (name: string) => {
+                at<HTMLButtonElement>(name)?.click();
+                fixture.detectChanges();
+            };
+            const rails = (values: Record<string, boolean>) => {
+                component.settingsForm
+                    .get('dashboardRails')
+                    ?.patchValue(values as never);
+                fixture.detectChanges();
+            };
+            const origin = [...DASHBOARD_RAIL_DEFAULT_ORDER];
+
+            beforeEach(() => {
+                setSettingsSection('dashboard');
+                fixture.detectChanges();
+            });
+
+            it('moves a rail by its arrows, then puts back the order of origin', () => {
+                expect(listed()).toEqual(origin);
+                expect(at<HTMLButtonElement>('reset')?.disabled).toBe(true);
+                expect(at<HTMLButtonElement>(`up-${origin[0]}`)?.disabled).toBe(
+                    true
+                );
+
+                click(`down-${origin[0]}`);
+                const moved = [origin[1], origin[0], ...origin.slice(2)];
+                expect(staged()).toEqual(moved);
+                expect(listed()).toEqual(moved);
+                // One change, on the page that holds it.
+                expect(component.form.changedPaths()).toEqual([
+                    'dashboardRailOrder',
+                ]);
+
+                click('reset');
+                expect(listed()).toEqual(origin);
+                expect(component.form.changedPaths()).toEqual([]);
+            });
+
+            it('lists the rails switched on; one switched off keeps its place', () => {
+                rails({ [origin[1]]: false });
+                expect(listed()).toEqual([origin[0], ...origin.slice(2)]);
+
+                // Its neighbours change places over it.
+                click(`up-${origin[2]}`);
+                expect(staged()).toEqual([
+                    origin[2],
+                    origin[1],
+                    origin[0],
+                    ...origin.slice(3),
+                ]);
+            });
+
+            it('shows no list with nothing to put in order', () => {
+                rails(
+                    Object.fromEntries(
+                        origin.slice(1).map((key) => [key, false])
+                    )
+                );
+                expect(at('list')).toBeNull();
+
+                rails({ [origin[1]]: true });
+                expect(listed()).toEqual(origin.slice(0, 2));
+
+                component.settingsForm.get('showDashboard')?.setValue(false);
+                fixture.detectChanges();
+                expect(at('list')).toBeNull();
+            });
+        });
     });
 
     describe('Unsaved-changes bar', () => {
@@ -521,9 +639,7 @@ describe('SettingsComponent form', () => {
                     'detailTrailerBackdrop',
                     'startupWindowMode',
                 ]);
-                expect(component.form.restartPendingControls()).toEqual([
-                    'startupWindowMode',
-                ]);
+                expect(restarts()).toEqual(['startupWindowMode']);
                 expect(window.electron.updateSettings).toHaveBeenCalledWith(
                     expect.objectContaining({
                         detailTrailerBackdrop: true,
@@ -590,7 +706,7 @@ describe('SettingsComponent form', () => {
 
                 expect(component.settingsForm.pristine).toBe(true);
                 expect(component.form.changedPaths()).toEqual([]);
-                expect(component.form.restartPendingControls()).toEqual([]);
+                expect(restarts()).toEqual([]);
                 expect(changeLanguage).toHaveBeenLastCalledWith(
                     Language.FRENCH
                 );
@@ -839,9 +955,7 @@ describe('SettingsComponent form', () => {
             await fixture.whenStable();
             fixture.detectChanges();
 
-            expect(component.form.restartPendingControls()).toEqual([
-                'startupWindowMode',
-            ]);
+            expect(restarts()).toEqual(['startupWindowMode']);
             expect(notice()).not.toBeNull();
 
             // Saving the launch value back withdraws the notice: nothing
@@ -852,7 +966,7 @@ describe('SettingsComponent form', () => {
             await fixture.whenStable();
             fixture.detectChanges();
 
-            expect(component.form.restartPendingControls()).toEqual([]);
+            expect(restarts()).toEqual([]);
             expect(notice()).toBeNull();
 
             component.settingsForm
@@ -904,27 +1018,19 @@ describe('SettingsComponent form', () => {
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
-            expect(component.form.restartPendingControls()).toEqual([
-                'startupWindowMode',
-            ]);
+            expect(restarts()).toEqual(['startupWindowMode']);
 
             // Leave settings and come back: the page and its form are new,
             // but the app still runs with the launch value.
-            fixture.destroy();
-            fixture = TestBed.createComponent(SettingsComponent);
-            component = fixture.componentInstance;
-            fixture.detectChanges();
-            await fixture.whenStable();
-            expect(component.form.restartPendingControls()).toEqual([
-                'startupWindowMode',
-            ]);
+            await reopen();
+            expect(restarts()).toEqual(['startupWindowMode']);
 
             // Saving the launch value back withdraws the notice here too.
             component.settingsForm.get('startupWindowMode')?.setValue('normal');
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
-            expect(component.form.restartPendingControls()).toEqual([]);
+            expect(restarts()).toEqual([]);
         });
 
         it('discard reverts a staged cover size (regression: eager persist made it stick)', () => {
@@ -1007,6 +1113,98 @@ describe('SettingsComponent form', () => {
             expect(component.form.savedLook().coverSize).toBe('large');
             expect(trial()).toBeNull();
             expect(unsavedBar()).toBeNull();
+        });
+    });
+
+    // The mobile app, 4.61: Android closes the app without asking.
+    describe('in the phone app, closed by Android', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const DRAFT = 'aurora.settings.draft';
+
+        const stage = (path: string, value: unknown) => {
+            component.settingsForm.get(path)?.markAsDirty();
+            component.settingsForm.get(path)?.setValue(value);
+        };
+        const captions = () => component.settingsForm.value.showCaptions;
+
+        beforeEach(async () => {
+            page.AuroraPhone = { tell: jest.fn() };
+            await reopen();
+        });
+
+        afterEach(() => {
+            delete page.AuroraPhone;
+            localStorage.removeItem(DRAFT);
+        });
+
+        it('finds again what was changed and not saved', async () => {
+            const changes = {
+                showCaptions: !captions(),
+                showDashboard: false,
+                'dashboardRails.hero': false,
+                'tmdb.apiKey': 'a-key',
+            };
+            for (const [path, value] of Object.entries(changes))
+                stage(path, value);
+            // A setting another version had.
+            const kept = localStorage.getItem(DRAFT);
+            localStorage.setItem(DRAFT, `{"gone.away":1,${kept?.slice(1)}`);
+
+            await reopen();
+
+            expect([...component.form.changedPaths()].sort()).toEqual(
+                Object.keys(changes).sort()
+            );
+            for (const [path, value] of Object.entries(changes))
+                expect(component.settingsForm.get(path)?.value).toBe(value);
+            expect(component.settingsForm.dirty).toBe(true);
+            expect(component.settingsForm.get('dashboardRails')?.disabled).toBe(
+                true
+            );
+
+            // A browser has its own question on closing, and keeps nothing.
+            delete page.AuroraPhone;
+            await reopen();
+            expect(component.settingsForm.pristine).toBe(true);
+            localStorage.removeItem(DRAFT);
+            stage('showCaptions', !captions());
+            expect(localStorage.getItem(DRAFT)).toBeNull();
+        });
+
+        it('opens and counts on, whatever its storage does', async () => {
+            localStorage.setItem(DRAFT, '{');
+            await reopen();
+            expect(component.settingsForm.pristine).toBe(true);
+
+            const full = jest.spyOn(Storage.prototype, 'setItem');
+            full.mockImplementation(() => {
+                throw new Error('QuotaExceededError');
+            });
+            stage('showCaptions', !captions());
+            full.mockRestore();
+            expect(component.form.changedPaths()).toEqual(['showCaptions']);
+        });
+
+        it.each<[string, () => unknown]>([
+            ['saved', () => component.onSubmit()],
+            ['discarded', () => component.discardChanges()],
+            ['put back by hand', () => stage('showCaptions', !captions())],
+            [
+                'saved just before the app closed',
+                () =>
+                    settingsStore._setSettings({ showCaptions: !!captions() }),
+            ],
+        ])('brings back nothing once %s', async (_, settle) => {
+            stage('showCaptions', !captions());
+            expect(localStorage.getItem(DRAFT)).not.toBeNull();
+
+            settle();
+            await fixture.whenStable();
+            await reopen();
+
+            expect(component.form.changedPaths()).toEqual([]);
+            expect(component.settingsForm.pristine).toBe(true);
+            expect(localStorage.getItem(DRAFT)).toBeNull();
         });
     });
 

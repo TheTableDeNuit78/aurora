@@ -54,6 +54,8 @@ export interface CastServiceDeps {
     ) => string | null | Promise<string | null>;
     /** The stream's address when the main process may fetch it, else null. */
     readonly validateUrl: (raw: string) => Promise<string | null>;
+    /** Where a poster is now: its site may have moved (idea 55). */
+    readonly pictureAddress?: (url: string) => string;
     /** Sends to the page; false when there is no page to receive it. */
     readonly sendToPage: (channel: string, payload: unknown) => boolean;
     readonly saveDirect: (
@@ -353,6 +355,7 @@ export class CastService {
     private toItem(entry: CastQueueItem, url: string, key: number): QueuedItem {
         const text = (value: unknown) =>
             typeof value === 'string' ? value : null;
+        const poster = text(entry.poster);
         const start = Number(entry.startSeconds);
         const duration = Number(entry.durationSeconds);
         return {
@@ -365,7 +368,7 @@ export class CastService {
             },
             title: text(entry.title) ?? '',
             subtitle: text(entry.subtitle),
-            poster: text(entry.poster),
+            poster: poster && (this.deps.pictureAddress?.(poster) ?? poster),
             startSeconds: Number.isFinite(start) && start > 0 ? start : 0,
             durationSeconds:
                 Number.isFinite(duration) && duration > 0 ? duration : null,

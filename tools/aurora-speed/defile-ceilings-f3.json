@@ -1,0 +1,24 @@
+{
+    "_lire": "Le plafond de Films défilé pendant qu'une chaîne joue en petit (measure-defile.cjs), fenêtre 3 seule à écrire ce fichier. Jugé par la partie « defile » de run-speed-locks.sh. Le chiffre : le plus grand écart entre deux images de l'app à l'arrivée d'un morceau de la chaîne, le milieu des morceaux d'un passage. La règle : le temps mesuré au calme plus un sixième, sans les 20 ms au moins : c'est le temps d'une image, pas l'attente d'un geste. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Le même défilement, 1,5 s avant chaque morceau",
+        "ecran": "films-defile-chaine-en-petit",
+        "tour": 1,
+        "mesure": "calme",
+        "reduitMax": 7.7,
+        "mesure_du": "24 déc. 2026, 10:53, exe bd39e9139 : 6,5 ; 6,5 ; 6,6"
+    },
+    "verrous": [
+        {
+            "nom": "Films défilé, une chaîne en petit : l'écart entre deux images à l'arrivée d'un morceau",
+            "ecran": "films-defile-chaine-en-petit",
+            "tour": 1,
+            "mesure": "morceau",
+            "reduitMax": 19.95,
+            "normalMax": 26.72,
+            "commit": "5-DIRECT-DECOUPE-HORS-DE-L-AFFICHAGE-F3 ; le verrou de sa cause : hls-worker-config.spec.ts et html-video-player.component.shared-controls.sources.spec.ts (les morceaux se découpent dans un travail à part)",
+            "mesure_du": "24 déc. 2026, 10:53, exe bd39e9139 : sans animations 16,8 ; 17,1 ; 17,5, avec 23,6 ; 22,6 ; 22,9 ; la lenteur remise exprès (DEFILE_SUR_LE_FIL=1) : 27,9",
+            "raison": "24 déc. 2026, 10:53 : premier plafond (la fenêtre 3)."
+        }
+    ]
+}

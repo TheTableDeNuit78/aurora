@@ -7,18 +7,16 @@ import {
     type Signal,
     type WritableSignal,
 } from '@angular/core';
+import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import {
-    isSourceBackendRequest,
-    sourceConnection,
-} from '@iptvnator/services/source-sync/connection';
-import {
-    AURORA_CATALOG_PATH,
     parseAuroraCatalogCounts,
+    phoneApp,
     type AuroraCatalogCounts,
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, timeout } from 'rxjs';
 import type { AccountCatalogue } from './account-poster.component';
+import { pcCatalogueUrl } from './pc-catalogue-url';
 
 /**
  * T-TEL-COMPTES-CATALOGUE (Hugo, 8 Dec 2026; C400 2 A): on the phone served by
@@ -26,7 +24,8 @@ import type { AccountCatalogue } from './account-poster.component';
  * and channels as the PC counted them — each catalog it puts on its server
  * opens on its count, and the server answers the three
  * (`GET ${AURORA_CATALOG_PATH}/:account`). The PC counts in its own database
- * and never asks here.
+ * and never asks here. The phone app has no PC: it counts the provider's lists
+ * it keeps (3.54).
  */
 
 /** A few bytes from the PC on the Wi-Fi: past this, « — », never « … » for good. */
@@ -42,29 +41,21 @@ export interface PcCataloguePage {
     readonly openAccount: Signal<PlaylistMeta | null>;
     /** The PC counts the account in its database itself. */
     readonly canPrepareOpen: Signal<boolean>;
+    /** « Préparer » of the phone app is at work on the account (4.15). */
+    readonly phonePreparing: Signal<boolean>;
 }
 
-/**
- * Where this page asks the PC for the account's counts; `null`: not an Xtream
- * account (the PC puts catalogs of those only), or no PC's server to ask (the
- * PC itself, a plain web page) — found as `PwaXtreamDataSource` finds its
- * catalogs, so the same interceptor signs it.
- */
-export function pcCatalogueUrl(
+/** Counted without a database: by the PC's server, or by the phone app. */
+export function isCatalogueAsked(
     account: Pick<PlaylistMeta, '_id' | 'serverUrl'>
-): string | null {
-    if (!account.serverUrl) return null;
-    try {
-        const connection = sourceConnection();
-        if (!connection) return null;
-        const url = `${connection.apiUrl}${AURORA_CATALOG_PATH}/${encodeURIComponent(account._id)}`;
-        return isSourceBackendRequest(url) ? url : null;
-    } catch {
-        return null;
-    }
+): boolean {
+    return (
+        !!account.serverUrl &&
+        (phoneApp() !== null || pcCatalogueUrl(account) !== null)
+    );
 }
 
-/** The PC's three counts as the box shows them; one missing: `unknown`, « — ». */
+/** The three counts as the box shows them; one missing: `unknown`, « — ». */
 export function catalogueOfCounts(
     counts: AuroraCatalogCounts | null
 ): AccountCatalogue | 'unknown' {
@@ -97,10 +88,21 @@ export async function readPcCatalogue(
     }
 }
 
+/** Until its three lists came once, « — »: a count needs them all. */
+async function readKeptCatalogue(
+    injector: Injector,
+    id: string
+): Promise<AccountCatalogue | 'unknown'> {
+    const phone = injector.get(PwaXtreamDataSource, null);
+    return catalogueOfCounts((await phone?.countKeptLists(id)) ?? null);
+}
+
 /**
- * On the phone, the open account's catalogue is asked of the PC each time the
- * account is opened (no cache: it is a few bytes); an answer for an account
- * left meanwhile is dropped. Where the PC counts it itself, nothing is asked.
+ * On the phone, the open account's catalogue is asked of the PC, or counted in
+ * the lists the app keeps, each time the account is opened (no cache: it is a
+ * few bytes), and once the phone app's « Préparer » ends; an answer for an
+ * account left meanwhile is dropped. Where the PC counts it itself, nothing is
+ * asked.
  */
 export function keepPcCatalogueCounted(
     page: PcCataloguePage,
@@ -111,11 +113,20 @@ export function keepPcCatalogueCounted(
     const asked = computed(
         () => {
             const open = page.openAccount();
-            if (!open || page.canPrepareOpen()) return null;
-            const url = pcCatalogueUrl(open);
-            return url ? { id: open._id, url } : null;
+            if (!open || page.canPrepareOpen() || !isCatalogueAsked(open))
+                return null;
+            return {
+                id: open._id,
+                url: pcCatalogueUrl(open),
+                preparing: page.phonePreparing(),
+            };
         },
-        { equal: (a, b) => a?.id === b?.id && a?.url === b?.url }
+        {
+            equal: (a, b) =>
+                a?.id === b?.id &&
+                a?.url === b?.url &&
+                a?.preparing === b?.preparing,
+        }
     );
     effect(
         () => {
@@ -124,9 +135,13 @@ export function keepPcCatalogueCounted(
             const { id, url } = target;
             untracked(
                 () =>
-                    void readPcCatalogue(
-                        injector.get(HttpClient, null),
+                    void (
                         url
+                            ? readPcCatalogue(
+                                  injector.get(HttpClient, null),
+                                  url
+                              )
+                            : readKeptCatalogue(injector, id)
                     ).then((counts) => {
                         if (page.openAccount()?._id === id)
                             counted.set({ id, counts });

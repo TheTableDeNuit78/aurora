@@ -114,6 +114,20 @@ function epgItemSeconds(item: EpgItem, side: 'start' | 'stop'): number {
     return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : Number.NaN;
 }
 
+/** Whether one of these programmes is on at the provider clock. */
+export function hasEpgItemOnAirAtProviderClock(
+    items: readonly EpgItem[],
+    offsetMinutes: number,
+    nowMs = Date.now()
+): boolean {
+    const nowSeconds = epgProviderClockMs(nowMs, offsetMinutes) / 1000;
+    return items.some(
+        (item) =>
+            epgItemSeconds(item, 'start') <= nowSeconds &&
+            nowSeconds < epgItemSeconds(item, 'stop')
+    );
+}
+
 /**
  * Cuts the same window a short-EPG request would return — the first `limit`
  * programmes still airing or upcoming — out of a full guide, but at the

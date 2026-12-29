@@ -102,7 +102,10 @@ test('POST /cut-live breaks the live a player is reading', async () => {
         createXtreamMockApp({ host: '127.0.0.1', port: 0 })
     );
     try {
-        const live = await fetch(`${running.origin}/live/debut/debut/10000.ts`);
+        const live = await fetch(
+            `${running.origin}/live/debut/debut/10000.ts`,
+            { headers: { 'user-agent': 'the player' } }
+        );
         expect(live.status).toBe(200);
         const reader = live.body?.getReader();
         expect((await reader?.read())?.done).toBe(false);
@@ -110,7 +113,17 @@ test('POST /cut-live breaks the live a player is reading', async () => {
         const cut = await fetch(`${running.origin}/cut-live`, {
             method: 'POST',
         });
-        expect(await cut.json()).toEqual({ cut: 1 });
+        // Who was reading, so that a second reader names itself.
+        expect(await cut.json()).toEqual({
+            cut: 1,
+            readers: [
+                {
+                    agent: 'the player',
+                    port: expect.any(Number),
+                    openedMsAgo: expect.any(Number),
+                },
+            ],
+        });
         // The body breaks off: no clean end, as a cut leaves it.
         await expect(
             (async () => {

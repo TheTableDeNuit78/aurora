@@ -32,7 +32,7 @@ const DEFAULT_LIMIT = 12;
 
 /**
  * Matches TMDB recommendations against ALL imported Xtream playlists via
- * one batched `matchTitles` call (DB-worker requests of five titles) —
+ * one batched `matchTitles` call (DB-worker requests of ten titles) —
  * powers the "Similar" rail for portals
  * without a matchable local catalog (Stalker) and supplements the Xtream
  * rail with titles available in the user's other portals. Electron-only:
@@ -118,7 +118,7 @@ export class CrossPortalSimilarService {
     }
 
     /** Route array for one match: the item's detail view in its portal */
-    buildLink(item: CrossPortalSimilarItem): string[] {
+    buildLink(item: Pick<CrossPortalSimilarItem, 'match'>): string[] {
         return [
             '/workspace/xtreams',
             item.match.playlistId,
@@ -164,7 +164,11 @@ export function trackCrossPortalSimilar(
                 shown.excludePlaylistId === excludePlaylistId;
             shown = { recommendations, type, excludePlaylistId };
             const token = ++latest;
-            if (!sameTitle || !recommendations?.length || !service.isAvailable) {
+            if (
+                !sameTitle ||
+                !recommendations?.length ||
+                !service.isAvailable
+            ) {
                 matched.set([]);
             }
             if (!recommendations?.length || !service.isAvailable) {

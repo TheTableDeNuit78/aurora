@@ -24,7 +24,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import {
     GridPosterArtwork,
-    tmdbPosterOf,
+    drawnCardPoster,
 } from '../grid-list/grid-poster-artwork';
 import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
 import {
@@ -101,6 +101,9 @@ export class ContentCardComponent {
     /** Tooltip text for the remove button; empty means the generic "Remove" */
     readonly removeTooltip = input<string>('');
 
+    /** What the Aurora card's Remove takes off: a star, or a bookmark. */
+    readonly removeIcon = input<'star' | 'bookmark'>('star');
+
     /** Whether to show placeholder when no poster */
     readonly showPlaceholder = input<boolean>(true);
 
@@ -147,12 +150,13 @@ export class ContentCardComponent {
      * every one broke.
      */
     protected readonly poster = computed(() =>
-        this.artwork.shown(this.posterUrl(), this.type() === 'live', () =>
-            tmdbPosterOf(
-                this.tmdbPosters,
-                { title: this.title() },
-                this.type() ?? ''
-            )
+        drawnCardPoster(
+            this.artwork,
+            this.tmdbPosters,
+            { title: this.title() },
+            this.type() ?? '',
+            this.posterUrl(),
+            this.type() === 'live'
         )
     );
     protected readonly artworkMissing = computed(() => !this.poster());

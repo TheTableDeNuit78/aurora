@@ -89,6 +89,10 @@ describe('worker performance integration order', () => {
         expect(getCase).toContain('captureWorkerPerformancePhase');
         expect(getCase).toContain('performanceCapture');
         expect(getCase).toContain('getAppPlaylist');
+        // Asked for the row as stored, the worker decodes nothing.
+        expect(getCase).toMatch(
+            /payload\.asStored\s*\?\s*getStoredAppPlaylist\(/
+        );
     });
 
     it('preserves success and business errors when the finish seam throws once', async () => {

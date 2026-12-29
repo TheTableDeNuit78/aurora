@@ -17,6 +17,7 @@ import {
     foldSearchText,
     isCatalogUnavailable,
 } from '@iptvnator/shared/interfaces';
+import { onWallClock } from '@iptvnator/shared/epg';
 import {
     collectionEpgKey,
     FavoritesChannelSortMode,
@@ -196,11 +197,12 @@ export class UnifiedFavoritesFamiliesComponent {
                 this.epg.clear();
             }
         });
-        const interval = setInterval(
-            () => this.tick.update((value) => value + 1),
-            30_000
+        inject(DestroyRef).onDestroy(
+            onWallClock(30_000, () => {
+                this.tick.update((value) => value + 1);
+                this.epg.refreshEnded();
+            })
         );
-        inject(DestroyRef).onDestroy(() => clearInterval(interval));
     }
 
     private channelOf(tile: GridListItem): UnifiedCollectionItem | undefined {

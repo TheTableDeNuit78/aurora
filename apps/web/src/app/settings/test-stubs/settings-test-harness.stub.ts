@@ -39,6 +39,7 @@ import {
 import { PlaylistBackupService } from '@iptvnator/services/playlist-backup';
 import {
     BAR_SCREEN_DEFAULT_ORDER,
+    DASHBOARD_RAIL_DEFAULT_ORDER,
     Language,
     PlaylistMeta,
     StartupBehavior,
@@ -46,7 +47,10 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import {
+    WORKSPACE_HISTORY_NAVIGATION,
+    WorkspaceBackNavigationService,
+} from '@iptvnator/portal/shared/data-access';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -72,6 +76,7 @@ export const DEFAULT_DASHBOARD_RAILS = {
     continueWatching: true,
     liveFavorites: true,
     recentlyWatchedLive: true,
+    upcomingEpisodes: true,
     favoriteMoviesAndSeries: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
@@ -89,26 +94,34 @@ export const DEFAULT_SETTINGS = {
     vodAutoFailover: false,
     preferredAudioLanguage: '',
     preferredSubtitleLanguage: '',
+    filmPictureFormat: 'no',
+    seriesPictureFormat: 'no',
+    channelPictureFormat: 'no',
     m3uVodDetails: true,
     ageRatingCountry: 'auto',
     streamFormat: StreamFormat.AutoStreamFormat,
     language: Language.ENGLISH,
     showCaptions: false,
+    subtitlesWhenMuted: true,
+    subtitlesAfterBack: true,
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
     stripCountryPrefix: false,
     showLiveSectionTitles: false,
+    oneLinePerChannel: true,
     showStalkerPortals: false,
     epgEnabled: true,
     epgUrl: [] as string[],
     portalConnectivityGuard: true,
+    waitDuringGames: true,
     showFrenchContentOnly: true,
     xtreamUpdatePeriod: '1h',
     coverSize: 'medium',
     showCoverTitles: true,
     barOrder: [...BAR_SCREEN_DEFAULT_ORDER],
     dashboardRails: DEFAULT_DASHBOARD_RAILS,
+    dashboardRailOrder: [...DASHBOARD_RAIL_DEFAULT_ORDER],
     preferUploadedEpgOverXtream: false,
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,
@@ -124,6 +137,19 @@ export class MockRouter {
 
     navigateByUrl(url: string): string {
         return url;
+    }
+}
+
+/** The history as the Navigation API reports it, the page on screen last. */
+export class MockHistory extends EventTarget {
+    urls: string[] = [];
+
+    entries() {
+        return this.urls.map((url, index) => ({ url, index }));
+    }
+
+    get currentEntry() {
+        return this.entries().at(-1) ?? null;
     }
 }
 
@@ -302,6 +328,12 @@ export function settingsTestProviders(
             register: jest.fn(() => () => undefined),
             back: jest.fn(),
         }),
+        // A factory: jsdom's `EventTarget` comes from another realm, and
+        // Angular does not take a class made from it for a class.
+        {
+            provide: WORKSPACE_HISTORY_NAVIGATION,
+            useFactory: () => new MockHistory(),
+        },
         MockProvider(WorkspaceStartupPreferencesService, {
             resolveDashboardPath: jest
                 .fn()

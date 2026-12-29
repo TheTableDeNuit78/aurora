@@ -1,8 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { getTestBed, TestBed } from '@angular/core/testing';
 import { MatIcon, MatIconRegistry } from '@angular/material/icon';
 import { firstValueFrom } from 'rxjs';
-import { DomSanitizer } from '@angular/platform-browser';
 import {
     assertNoRefusedIcons,
     drawnIcon,
@@ -11,9 +10,9 @@ import {
     takeRefusedIconNames,
     textWithIconNames,
 } from '../testing';
+import { AuroraIconDirective } from './aurora-icon.directive';
 import {
     AURORA_ICON_NAMES,
-    auroraIconHtml,
     auroraIconSvg,
     provideAuroraIcons,
 } from './aurora-icons';
@@ -50,13 +49,24 @@ class WordsAndIconsHost {}
 @Component({
     template: `<span
             class="mat-icon notranslate mat-icon-no-color"
-            [innerHTML]="star"
+            libAuroraIcon="star"
         ></span
         ><mat-icon svgIcon="star" />`,
-    imports: [MatIcon],
+    imports: [AuroraIconDirective, MatIcon],
 })
-class InlineStarHost {
-    readonly star = auroraIconHtml(inject(DomSanitizer), 'star');
+class InlineStarHost {}
+
+/** As many cards as asked, each its chevron and its star. */
+@Component({
+    template: `@for (card of cards(); track card) {
+        <span class="chevron" libAuroraIcon="chevron_right"></span
+        ><span class="star" [libAuroraIcon]="star()"></span>
+    }`,
+    imports: [AuroraIconDirective],
+})
+class CardsHost {
+    readonly cards = signal([1, 2, 3]);
+    readonly star = signal('star_border');
 }
 
 /** A body as the DOM serialises it back (`<path …></path>`). */
@@ -98,9 +108,12 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         // its drawing, which only the channels not checked yet wore
         // (3R-ENLEVER-NE-REPONDENT-PAS-F4); then link_off, push_pin and
         // radio_button_unchecked, with their drawings, which only
-        // IPTVnator's TMDB match dialog and sources list drew.
-        expect(AURORA_ICON_NAMES).toHaveLength(192);
-        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(157);
+        // IPTVnator's TMDB match dialog and sources list drew; then
+        // drive_file_move and its drawing (folder-input), « Déplacer vers… »
+        // of a downloaded film (idea 145); then his own lists' bookmark, full
+        // and empty, one drawing for both (idea 122).
+        expect(AURORA_ICON_NAMES).toHaveLength(195);
+        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(159);
         expect(MATERIAL_TO_LUCIDE['autorenew']).toBe(
             MATERIAL_TO_LUCIDE['refresh']
         );
@@ -160,10 +173,16 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
             expect(svg.querySelector('parsererror')).toBeNull();
             expect(svg.children.length).toBeGreaterThan(0);
         }
-        expect([...FILLED_MATERIAL_ICONS].sort()).toEqual(['favorite', 'star']);
-        expect(
-            parse(auroraIconSvg('star_border') as string).getAttribute('fill')
-        ).toBe('none');
+        expect([...FILLED_MATERIAL_ICONS].sort()).toEqual([
+            'bookmark',
+            'favorite',
+            'star',
+        ]);
+        for (const empty of ['bookmark_border', 'star_border']) {
+            expect(
+                parse(auroraIconSvg(empty) as string).getAttribute('fill')
+            ).toBe('none');
+        }
     });
 
     it('draws nothing to record with (C125)', () => {
@@ -266,7 +285,7 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         });
     });
 
-    describe('auroraIconHtml, for the spans drawn without a MatIcon (C99 A)', () => {
+    describe('libAuroraIcon, for the spans drawn without a MatIcon (C99 A)', () => {
         installAuroraIconsInTests();
 
         it('draws in a plain span what <mat-icon svgIcon> draws, with the svg attributes MatIconRegistry sets', async () => {
@@ -304,16 +323,46 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
             }
         });
 
-        it('gives the same value for a name each time, so Angular leaves the DOM alone', () => {
-            const sanitizer = TestBed.inject(DomSanitizer);
-            expect(auroraIconHtml(sanitizer, 'star')).toBe(
-                auroraIconHtml(sanitizer, 'star')
-            );
-            expect(auroraIconHtml(sanitizer, 'star')).not.toBe(
-                auroraIconHtml(sanitizer, 'star_border')
-            );
-            expect(auroraIconHtml(sanitizer, 'not_an_icon')).toBeNull();
-            expect(auroraIconHtml(sanitizer, 'constructor')).toBeNull();
+        // The cause of 16 to 30 ms at every opening of Films or Series
+        // (25 Dec 2026): the same text read again for each card's icons.
+        it('reads a drawing once, however many cards draw it, and draws the new one when its name changes', () => {
+            const written = jest.spyOn(Element.prototype, 'innerHTML', 'set');
+            try {
+                const fixture = TestBed.createComponent(CardsHost);
+                const host = fixture.componentInstance;
+                const root = fixture.nativeElement as HTMLElement;
+                const drawn = (selector: string) =>
+                    Array.from(root.querySelectorAll(selector), drawnIcon);
+                fixture.detectChanges();
+                expect(drawn('.chevron')).toEqual(
+                    Array(3).fill(iconDrawing('chevron_right'))
+                );
+                expect(drawn('.star')).toEqual(
+                    Array(3).fill(iconDrawing('star_border'))
+                );
+
+                written.mockClear();
+                host.cards.set(Array.from({ length: 40 }, (_, at) => at));
+                fixture.detectChanges();
+                expect(root.querySelectorAll('.chevron > svg')).toHaveLength(
+                    40
+                );
+                expect(written).not.toHaveBeenCalled();
+
+                // A star clicked: the full one alone, never both.
+                host.star.set('star');
+                fixture.detectChanges();
+                expect(root.querySelectorAll('.star > *')).toHaveLength(40);
+                expect(drawnIcon(root.querySelector('.star'))).toEqual(
+                    iconDrawing('star')
+                );
+
+                host.star.set('constructor');
+                fixture.detectChanges();
+                expect(root.querySelectorAll('.star > *')).toHaveLength(0);
+            } finally {
+                written.mockRestore();
+            }
         });
 
         it('tells a full star from an empty one, and an element that draws nothing', () => {

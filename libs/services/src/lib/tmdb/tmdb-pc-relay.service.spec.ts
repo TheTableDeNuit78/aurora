@@ -101,7 +101,7 @@ describe('the phone follows its PC TMDB (3R-TEL-ACTEUR-TMDB-F5)', () => {
         expect(url.startsWith(connection.apiUrl)).toBe(true);
         expect(url).not.toContain('api_key');
         expect(url).toBe(
-            `${connection.apiUrl}/tmdb/3/person/31?language=fr-FR&append_to_response=combined_credits`
+            `${connection.apiUrl}/tmdb/3/person/31?language=fr-FR&append_to_response=combined_credits%2Ctranslations`
         );
         expect(calls[1].headers).toEqual({
             accept: 'application/json',
@@ -143,7 +143,7 @@ describe('the phone follows its PC TMDB (3R-TEL-ACTEUR-TMDB-F5)', () => {
             runtime.apiKey()
         );
         expect(calls[calls.length - 1].url).toBe(
-            'https://api.themoviedb.org/3/person/31?language=fr-FR&append_to_response=combined_credits&api_key=own-key'
+            'https://api.themoviedb.org/3/person/31?language=fr-FR&append_to_response=combined_credits%2Ctranslations&api_key=own-key'
         );
         // Its own switch still rules it: off is off.
         tmdb.set({ enabled: false, apiKey: 'own-key' });

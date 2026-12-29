@@ -26,6 +26,7 @@ const expectedDashboardRails = (
     continueWatching: true,
     liveFavorites: true,
     recentlyWatchedLive: true,
+    upcomingEpisodes: true,
     favoriteMoviesAndSeries: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
@@ -295,6 +296,39 @@ describe('SettingsStore dashboard rail settings', () => {
             expect.objectContaining({
                 preferredAudioLanguage: '',
                 preferredSubtitleLanguage: 'fr',
+            })
+        );
+    });
+
+    // Idea 4: the format a film, a series or a channel starts in.
+    it('keeps the start picture formats, whole by default and only from the list', async () => {
+        storedSettings = {
+            filmPictureFormat: 'cover',
+            seriesPictureFormat: '4:3',
+        } as unknown as Partial<Settings>;
+        const store = injector.get(SettingsStore);
+        const formats = () => {
+            const settings = store.getSettings();
+            return [
+                settings.filmPictureFormat,
+                settings.seriesPictureFormat,
+                settings.channelPictureFormat,
+            ];
+        };
+        expect(formats()).toEqual(['no', 'no', 'no']);
+        await store.loadSettings();
+        // The one that distorts is not a start; the one never saved is whole.
+        expect(formats()).toEqual(['cover', 'no', 'no']);
+
+        // One changed alone leaves the others.
+        await store.updateSettings({ channelPictureFormat: 'zoom' });
+        expect(formats()).toEqual(['cover', 'no', 'zoom']);
+        expect(storage.set).toHaveBeenLastCalledWith(
+            STORE_KEY.Settings,
+            expect.objectContaining({
+                filmPictureFormat: 'cover',
+                seriesPictureFormat: 'no',
+                channelPictureFormat: 'zoom',
             })
         );
     });
@@ -953,6 +987,19 @@ describe('SettingsStore dashboard rail settings', () => {
         await store.loadSettings();
 
         expect(store.getSettings().playerUpNextCard).toBe(false);
+    });
+
+    // Idea 16: on until turned off, each on its own.
+    it('keeps the help subtitles on until they are turned off', async () => {
+        storedSettings = { subtitlesAfterBack: false };
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.getSettings()).toMatchObject({
+            subtitlesWhenMuted: true,
+            subtitlesAfterBack: false,
+        });
     });
 
     it('defaults the fullscreen channel panel to true when the stored field is missing', async () => {

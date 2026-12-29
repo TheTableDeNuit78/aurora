@@ -11,6 +11,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
+import { SettingsLastStatus } from './settings-last-status.service';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -60,7 +61,10 @@ export class SettingsHostedServerComponent {
         port: 'HOSTED_SERVER.ERROR_port',
         startup: 'HOSTED_SERVER.ERROR_startup',
     };
-    readonly status = signal<HostedServerStatus>({ state: 'unavailable' });
+    private readonly last = inject(SettingsLastStatus);
+    readonly status = signal<HostedServerStatus>(
+        this.last.server ?? { state: 'unavailable' }
+    );
     readonly busy = signal(false);
     readonly lanChoice = signal<boolean | null>(null);
     readonly addressChoice = signal('');
@@ -102,6 +106,8 @@ export class SettingsHostedServerComponent {
     });
     readonly feedback = signal('');
     private transition = 0;
+    /** The main process answered once since the page opened. */
+    private heard = false;
     private readonly clipboard = inject(Clipboard);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -118,7 +124,7 @@ export class SettingsHostedServerComponent {
         try {
             const status = await window.electron.hostedServerControl!('status');
             if (transition !== this.transition) return;
-            this.status.set(status);
+            this.answered(status);
             if (status.state !== 'running') this.qrCode.set('');
         } catch {
             if (transition === this.transition)
@@ -126,10 +132,24 @@ export class SettingsHostedServerComponent {
         }
     }
 
+    /**
+     * What the main process answered; the next visit opens on it. The first
+     * answer of a visit says « stopped »: the server gets ready at once, for
+     * a click that comes with the pointer (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8).
+     * Never later in the visit: stopped on purpose, nothing starts again.
+     */
+    private answered(status: HostedServerStatus): void {
+        const first = !this.heard;
+        this.heard = true;
+        this.last.server = status;
+        this.status.set(status);
+        if (first && status.state === 'stopped') this.prepare();
+    }
+
     async control(
         command: Exclude<
             HostedServerCommand,
-            'status' | 'forget-previous-address'
+            'status' | 'prepare' | 'forget-previous-address'
         >
     ): Promise<void> {
         if (this.busy()) return;
@@ -143,9 +163,7 @@ export class SettingsHostedServerComponent {
             error: undefined,
         }));
         try {
-            this.status.set(
-                await window.electron.hostedServerControl!(command)
-            );
+            this.answered(await window.electron.hostedServerControl!(command));
         } catch {
             this.status.set({ state: 'error', error: 'startup' });
         } finally {
@@ -168,13 +186,23 @@ export class SettingsHostedServerComponent {
             const status = await window.electron.hostedServerControl!(
                 'forget-previous-address'
             );
-            this.status.set(status);
+            this.answered(status);
             if (status.state !== 'running') this.qrCode.set('');
         } catch {
             /* The notice stays. */
         } finally {
             this.busy.set(false);
         }
+    }
+
+    /**
+     * The pointer or the keyboard is on « Démarrer », or the press begins:
+     * the server gets ready, and nothing shows it; the click then only lets
+     * it listen (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8).
+     */
+    prepare(): void {
+        if (this.busy()) return;
+        window.electron.hostedServerControl!('prepare').catch(() => undefined);
     }
 
     start(): void {

@@ -215,6 +215,11 @@
     background: var(--app-series-episodes-bg, var(--app-widget-bg));
 }
 
+// The rows still to build (`season-first-rows.ts`): never squeezed.
+.episodes-room {
+    flex: none;
+}
+
 // ============================================================================
 // A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
 // ============================================================================
@@ -235,6 +240,8 @@
     .season-actions {
         order: -1;
         display: grid;
+        // Not centred: a name on two lines leaves every round on top.
+        align-items: stretch;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 16px 4px;
         margin: 0 0 32px;

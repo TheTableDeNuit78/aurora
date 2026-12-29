@@ -32,6 +32,15 @@ export interface GridTopTitleKeeper {
     restore(anchor: GridTopTitleAnchor): boolean;
 }
 
+/** What it asks of the grid's rows: the ones it needs may not be drawn. */
+export interface GridTopTitleRows {
+    synchronize(): void;
+    /** Draws the row of the title with that key, on the line. */
+    showKey(key: string): void;
+    /** The cards drawn at another size: the rows around that title too. */
+    settle(): void;
+}
+
 /** The title a change kept, and the key it showed then. */
 interface KeptTitle {
     readonly card: HTMLElement;
@@ -43,7 +52,7 @@ const keyOf = (card: HTMLElement) => card.dataset['catalogFocusKey'];
 /** Built in the grid's injection context: `afterNextRender` needs it. */
 export function createGridTopTitleKeeper(
     host: HTMLElement,
-    synchronize: () => void
+    rows: () => GridTopTitleRows
 ): GridTopTitleKeeper {
     const injector = inject(Injector);
     /*
@@ -82,10 +91,11 @@ export function createGridTopTitleKeeper(
             change();
             afterNextRender(
                 () => {
+                    rows().settle();
                     scrollGridCardToLine(host, card);
                     host.style.overflowAnchor = '';
                     if (card.isConnected) kept = { card, key };
-                    synchronize();
+                    rows().synchronize();
                 },
                 { injector }
             );
@@ -95,13 +105,14 @@ export function createGridTopTitleKeeper(
             return grid ? gridTopTitleAnchor(host, grid, topCard(grid)) : null;
         },
         restore(anchor) {
+            rows().showKey(anchor.key);
             const grid = host.querySelector<HTMLElement>('.grid-list__grid');
             const card = grid ? restoreGridTopTitle(host, grid, anchor) : null;
             if (!card) return false;
             // The title brought back is the one the next change keeps, as
             // after a change of its own: seldom the first of its row.
             kept = { card, key: anchor.key };
-            synchronize();
+            rows().synchronize();
             return true;
         },
     };

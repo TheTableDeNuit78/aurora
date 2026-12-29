@@ -2,6 +2,7 @@ import {
     afterNextRender,
     computed,
     linkedSignal,
+    untracked,
     type AfterRenderRef,
     type Injector,
     type Signal,
@@ -14,8 +15,32 @@ import {
     type ResolvedPortalPlayback,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
+import {
+    forgetSoundlessFilm,
+    isSoundlessFilm,
+    rememberSoundlessFilm,
+} from '../html-video-player/html-video-audio-relay-sound';
+import type { ListedSound } from '../html-video-player/html-video-list-sound';
+import { rememberNoPictureFilm } from '../html-video-player/html-video-no-picture';
 
-/** One source-format attempt per mounted logical live session, never an engine switch. */
+interface AutoFormatState {
+    readonly tried: readonly string[];
+    readonly started: boolean;
+    readonly pending: boolean;
+    readonly useTs: boolean;
+    /** The list shows its picture too, mute: better than a `.ts` that fails. */
+    readonly listPlays: boolean;
+}
+
+/**
+ * One source-format attempt per TS address in a mounted logical live session,
+ * never an engine switch. The other versions of a channel, tried under the
+ * same tile, each have their own (DEFAUT-CHAINE-MUETTE-SANS-RELEVE).
+ *
+ * DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: a list whose sound hls.js leaves out
+ * has its attempt too, though its picture plays: the TS goes through the
+ * relay, which gives the sound back.
+ */
 export class WebPlayerLiveAutoFormat {
     private callback?: AfterRenderRef;
     private destroyed = false;
@@ -37,28 +62,37 @@ export class WebPlayerLiveAutoFormat {
         void this.deps.autoEnabled();
         return Symbol();
     });
+    // On its own, so that a metadata refresh leaves the running TS alone.
+    private readonly ts = computed(() => this.deps.playback()?.liveAutoTsUrl);
     private readonly state = linkedSignal({
-        source: () => ({ key: this.deps.sessionKey(), origin: this.origin() }),
+        source: () => ({
+            key: this.deps.sessionKey(),
+            origin: this.origin(),
+            ts: this.ts(),
+        }),
         computation: (
             source,
             previous?: {
-                source: { key: string; origin: symbol };
-                value: {
-                    attempted: boolean;
-                    started: boolean;
-                    pending: boolean;
-                    useTs: boolean;
-                };
+                source: { key: string; origin: symbol; ts?: string };
+                value: AutoFormatState;
             }
-        ) => ({
-            attempted:
-                previous?.source.key === source.key &&
-                !!previous.value.attempted,
-            started:
-                previous?.source.key === source.key && !!previous.value.started,
-            pending: false,
-            useTs: false,
-        }),
+        ): AutoFormatState => {
+            const tried =
+                previous?.source.key === source.key ? previous.value.tried : [];
+            // Its list was mute this session: not opened again for nothing.
+            const ts = untracked(() => this.readable());
+            const useTs = ts !== null && isSoundlessFilm(ts);
+            return {
+                tried: useTs ? [...tried, ts] : tried,
+                started:
+                    previous?.source.key === source.key &&
+                    previous.source.ts === source.ts &&
+                    previous.value.started,
+                pending: false,
+                useTs,
+                listPlays: useTs,
+            };
+        },
     });
     readonly pending = computed(() => this.state().pending);
     private readonly useTs = computed(() => this.state().useTs);
@@ -89,21 +123,19 @@ export class WebPlayerLiveAutoFormat {
     }
 
     tryFallback(issue: PlaybackDiagnostic): boolean {
-        const source = this.deps.playback();
         const state = this.state();
+        if (this.destroyed || state.started || state.pending) return false;
+        const played = this.ts();
+        if (played && state.useTs && state.listPlays) {
+            // Tuned to again, the channel asks its list first, as always.
+            forgetSoundlessFilm(played);
+            return this.remount(false, state.tried);
+        }
+        const ts = this.readable();
         const status = issue.httpStatus;
         if (
-            this.destroyed ||
-            !this.deps.autoEnabled() ||
-            state.attempted ||
-            state.started ||
-            !this.deps.sessionKey() ||
-            !source?.liveAutoTsUrl ||
-            source.isLive !== true ||
-            source.contentInfo ||
-            source.drm ||
-            resolvePlaybackUrlSourceKind(source.streamUrl) !== 'hls' ||
-            resolvePlaybackUrlSourceKind(source.liveAutoTsUrl) !== 'mpegts' ||
+            !ts ||
+            state.tried.includes(ts) ||
             issue.code !== 'network-error' ||
             status === undefined ||
             status < 400 ||
@@ -113,7 +145,53 @@ export class WebPlayerLiveAutoFormat {
                 !['manifest', 'level', 'segment'].includes(issue.hls.stage))
         )
             return false;
-        this.state.set({ ...state, attempted: true, pending: true });
+        return this.remount(true, [...state.tried, ts]);
+    }
+
+    /**
+     * The list has a sound, and none that plays, or a picture of an old kind:
+     * its TS, when it has one.
+     */
+    playTs({ relayed, black, oldPicture }: ListedSound): boolean {
+        const { tried, pending } = this.state();
+        const ts = this.readable();
+        if (this.destroyed || pending || !ts || tried.includes(ts))
+            return false;
+        // Its engine then asks the relay at once.
+        if (relayed) rememberSoundlessFilm(ts);
+        if (oldPicture) rememberNoPictureFilm(ts);
+        return this.remount(true, [...tried, ts], !black);
+    }
+
+    /** The TS of the channel, when « Auto » may read it. */
+    private readable(): string | null {
+        const source = this.deps.playback();
+        const ts = source?.liveAutoTsUrl;
+        return ts &&
+            this.deps.autoEnabled() &&
+            this.deps.sessionKey() &&
+            source?.isLive === true &&
+            !source.contentInfo &&
+            !source.drm &&
+            resolvePlaybackUrlSourceKind(source.streamUrl) === 'hls' &&
+            resolvePlaybackUrlSourceKind(ts) === 'mpegts'
+            ? ts
+            : null;
+    }
+
+    private remount(
+        useTs: boolean,
+        tried: readonly string[],
+        listPlays = false
+    ): true {
+        // Another address, which has played nothing yet.
+        this.state.update((state) => ({
+            ...state,
+            tried,
+            listPlays,
+            started: false,
+            pending: true,
+        }));
         const origin = this.origin();
         const key = this.deps.sessionKey();
         const intent = this.intent();
@@ -132,7 +210,7 @@ export class WebPlayerLiveAutoFormat {
                 this.state.update((current) => ({
                     ...current,
                     pending: false,
-                    useTs: intent === this.intent(),
+                    useTs: useTs && intent === this.intent(),
                 }));
             },
             { injector: this.deps.injector }

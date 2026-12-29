@@ -78,13 +78,15 @@ export function sourceStatusBucket(
  * Folds one check into the kept history. An inconclusive check keeps the
  * previous entry; a failure keeps the start of the current failing run, so
  * a source that has not answered for three days still says three days after
- * every later failed check.
+ * every later failed check. The day the account ends is kept only while it
+ * serves: a failed or ended account says nothing of its next one.
  */
 export function nextSourceHealthHistory(
     kept: SourceHealthHistoryEntry | undefined,
     reachability: SourceReachability,
     checkedAt: number,
-    connection?: string
+    connection?: string,
+    expiresAtSeconds?: number
 ): SourceHealthHistoryEntry | undefined {
     // A check of another connection starts the history over.
     const previous =
@@ -96,7 +98,12 @@ export function nextSourceHealthHistory(
     }
     const checked = connection ? { connection } : {};
     if (reachability === 'ok') {
-        return { state: 'ok', checkedAt, ...checked };
+        return {
+            state: 'ok',
+            checkedAt,
+            ...checked,
+            ...(expiresAtSeconds ? { expiresAtSeconds } : {}),
+        };
     }
     const wasFailing = previous !== undefined && previous.state !== 'ok';
     return {

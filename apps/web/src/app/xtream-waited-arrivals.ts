@@ -197,18 +197,32 @@ export function waitedArrivalNotices(
     };
 }
 
-/** What the arrivals' toast needs of the app. */
-export interface WaitedToastDeps {
+/** What a toast of arrivals needs of the app (idea 76 has its own). */
+export interface ArrivalToastDeps {
     readonly snackBar: { resolve(): Promise<MatSnackBar> };
     readonly translate: Say;
-    readonly router: { navigateByUrl(url: string): Promise<boolean> };
-    readonly waited: Pick<WaitedSearchesService, 'markSeen'>;
     /**
      * Windows' notification: when not given, the PC's own
      * ({@link waitedArrivalNotices}, none in the browser or the phone) — so
      * both callers, the day's update and « Préparer », have it; null, none.
      */
     readonly notices?: WaitedArrivalNotices | null;
+}
+
+/** What the waited arrivals' toast needs of the app. */
+export interface WaitedToastDeps extends ArrivalToastDeps {
+    readonly router: { navigateByUrl(url: string): Promise<boolean> };
+    readonly waited: Pick<WaitedSearchesService, 'markSeen'>;
+}
+
+/** What a toast of arrivals says, in the app and in Windows' notification. */
+export interface ArrivalSaid {
+    readonly text: string;
+    readonly notice: WaitedArrivalNotice;
+    /** « Voir », in the app or on the notification. */
+    readonly view: () => void;
+    /** The toast is on screen. */
+    readonly shown?: () => void;
 }
 
 /**
@@ -229,6 +243,23 @@ export async function openWaitedArrivalsToast(
     arrivals: readonly WaitedSearch[]
 ): Promise<void> {
     if (arrivals.length === 0) return;
+    await openArrivalToast(deps, {
+        text: waitedArrivalsText(deps.translate, arrivals),
+        notice: waitedArrivalNotice(deps.translate, arrivals),
+        view: () => {
+            deps.waited.markSeen(arrivals);
+            void deps.router.navigateByUrl(
+                waitedSearchUrl(arrivals[0], arrivals.length === 1)
+            );
+        },
+    });
+}
+
+/** The toast itself, one look for every arrival; resolves once it is gone. */
+export async function openArrivalToast(
+    deps: ArrivalToastDeps,
+    said: ArrivalSaid
+): Promise<void> {
     let bar: MatSnackBar;
     let component: typeof import('./xtream-new-titles-toast.component').XtreamNewTitlesToastComponent;
     try {
@@ -247,26 +278,20 @@ export async function openWaitedArrivalsToast(
     }
     const ref = bar.openFromComponent(component, {
         data: {
-            text: signal(waitedArrivalsText(deps.translate, arrivals)),
+            text: signal(said.text),
             viewLabel: String(deps.translate.instant(`${WAIT_KEYS}.VIEW`)),
             closeLabel: String(deps.translate.instant('CLOSE')),
             close: () => ref.dismiss(),
         },
         duration: 0,
     });
-    ref.onAction().subscribe(() => {
-        deps.waited.markSeen(arrivals);
-        void deps.router.navigateByUrl(
-            waitedSearchUrl(arrivals[0], arrivals.length === 1)
-        );
-    });
+    said.shown?.();
+    ref.onAction().subscribe(said.view);
     const notices =
         deps.notices === undefined ? waitedArrivalNotices() : deps.notices;
     // Listening before it shows: no click can come first.
     const stopListening = notices?.onClicked(() => ref.dismissWithAction());
-    void notices
-        ?.show(waitedArrivalNotice(deps.translate, arrivals))
-        .catch(() => false);
+    void notices?.show(said.notice).catch(() => false);
     await firstValueFrom(ref.afterDismissed()).catch(() => undefined);
     stopListening?.();
     void notices?.close().catch(() => undefined);

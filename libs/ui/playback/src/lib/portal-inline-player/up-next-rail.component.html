@@ -1,7 +1,15 @@
 <aside class="up-next" [attr.aria-label]="'PORTALS.UP_NEXT' | translate">
     <h4 class="up-next__heading">{{ 'PORTALS.UP_NEXT' | translate }}</h4>
     <div #list class="up-next__list" role="list">
-        @for (item of items(); track item.id) {
+        <!-- The place of the rows built right after the first image. -->
+        @if (rows.above(); as room) {
+            <div
+                class="up-next__room"
+                aria-hidden="true"
+                [style.height.px]="room"
+            ></div>
+        }
+        @for (item of rows.built(); track item.id) {
             <button
                 type="button"
                 role="listitem"
@@ -71,6 +79,13 @@
                     }
                 </span>
             </button>
+        }
+        @if (rows.below(); as room) {
+            <div
+                class="up-next__room"
+                aria-hidden="true"
+                [style.height.px]="room"
+            ></div>
         }
     </div>
 </aside>

@@ -8,7 +8,20 @@ const mockAppData = join('/fake', 'AppData', 'Roaming');
 const mockGetPath = jest.fn((name: string) =>
     name === 'appData' ? mockAppData : join(mockAppData, 'IPTVnator')
 );
-jest.mock('electron', () => ({ app: { getPath: mockGetPath } }));
+const mockApp = {
+    getPath: mockGetPath,
+    setPath: jest.fn(),
+    requestSingleInstanceLock: jest.fn(() => true),
+    quit: jest.fn(),
+};
+jest.mock('electron', () => ({ app: mockApp }));
+
+/** Whether an Aurora runs in this profile: Chromium's file is there. */
+const mockRunning = jest.fn((_path: string) => false);
+jest.mock('node:fs', () => ({
+    ...jest.requireActual('node:fs'),
+    existsSync: mockRunning,
+}));
 
 const mockEnable = jest.fn((_options: unknown) => ({ status: 'enabled' }));
 const mockPublish = jest.fn();
@@ -19,13 +32,19 @@ jest.mock('./app/services/compile-cache', () => ({
 
 const requireBundle = jest.fn();
 
+function launch(): void {
+    jest.isolateModules(() => {
+        require('./main.entry');
+    });
+}
+
 describe('process entry', () => {
-    beforeAll(() => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockRunning.mockReturnValue(false);
         (globalThis as Record<string, unknown>)['__non_webpack_require__'] =
             requireBundle;
-        jest.isolateModules(() => {
-            require('./main.entry');
-        });
+        launch();
     });
 
     afterAll(() => {
@@ -48,5 +67,23 @@ describe('process entry', () => {
         expect(mockEnable.mock.invocationCallOrder[0]).toBeLessThan(
             requireBundle.mock.invocationCallOrder[0]
         );
+    });
+
+    // 5-ROUVRIR-AURORA-CACHEE-F3: the Desktop icon, Aurora hidden by its
+    // close button. The second process loaded the whole main process only to
+    // learn that the window was already there.
+    it('loads nothing when a running Aurora takes the launch over', () => {
+        jest.clearAllMocks();
+        mockRunning.mockReturnValue(true);
+        mockApp.requestSingleInstanceLock.mockReturnValueOnce(false);
+        launch();
+
+        expect(mockApp.setPath).toHaveBeenCalledWith(
+            'userData',
+            join(mockAppData, 'nouvelle-aurora')
+        );
+        expect(mockApp.quit).toHaveBeenCalledTimes(1);
+        expect(mockEnable).not.toHaveBeenCalled();
+        expect(requireBundle).not.toHaveBeenCalled();
     });
 });

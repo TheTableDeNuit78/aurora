@@ -1,3 +1,4 @@
+import { startDuringGame } from './download-game';
 import { moveDownloadRequest } from './download-move-request';
 import { readWaitingDownloads, writeQueueOrder } from './download-queue-order';
 import { resumeDownloadRequest } from './download-resume-requests';
@@ -9,6 +10,7 @@ import {
 jest.mock('../../database/connection', () => ({
     getDatabase: jest.fn(async () => ({ synthetic: true })),
 }));
+jest.mock('./download-game', () => ({ startDuringGame: jest.fn() }));
 jest.mock('./download-queue-order', () => ({
     ...jest.requireActual('./download-queue-order'),
     readWaitingDownloads: jest.fn(),
@@ -27,6 +29,7 @@ const writeOrder = jest.mocked(writeQueueOrder);
 const resume = jest.mocked(resumeDownloadRequest);
 const yieldActive = jest.mocked(yieldActiveDownloadTo);
 const broadcast = jest.mocked(broadcastDownloadUpdate);
+const duringGame = jest.mocked(startDuringGame);
 const authorizer = {} as never;
 
 // 4-22, monter ou descendre un téléchargement (Hugo, 9 Dec 2026 at 20:29:
@@ -101,6 +104,7 @@ describe('moveDownloadRequest', () => {
 
         expect(yieldActive).not.toHaveBeenCalled();
         expect(resume).not.toHaveBeenCalled();
+        expect(duringGame).not.toHaveBeenCalled();
         expect(broadcast).toHaveBeenCalledTimes(2);
     });
 
@@ -127,6 +131,12 @@ describe('moveDownloadRequest', () => {
         );
 
         expect(resume).toHaveBeenCalledWith(20, '/downloads', authorizer);
+        // Idea 148: known before it is queued again, or it would wait for
+        // the end of his game.
+        expect(duringGame.mock.calls).toEqual([[20]]);
+        expect(duringGame.mock.invocationCallOrder[0]).toBeLessThan(
+            resume.mock.invocationCallOrder[0]
+        );
         expect(resume.mock.invocationCallOrder[0]).toBeLessThan(
             yieldActive.mock.invocationCallOrder[0]
         );

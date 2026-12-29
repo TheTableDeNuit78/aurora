@@ -4,18 +4,15 @@
  * answered; a read never does (a pass for nothing).
  */
 const mockRegistered = new Map<string, unknown>();
-const mockHeldAtQuit = new Map<string, unknown>();
 
 jest.mock('./worker-events.utils', () => ({
     handleWorkerRequest: (
         channel: string,
         _build: unknown,
         _before?: unknown,
-        after?: unknown,
-        heldAtQuit?: unknown
+        after?: unknown
     ) => {
         mockRegistered.set(channel, after);
-        mockHeldAtQuit.set(channel, heldAtQuit);
     },
 }));
 
@@ -68,31 +65,6 @@ describe('the PC’s writes reach its server mirror (T3 step 3)', () => {
         );
         for (const channel of reads)
             expect([channel, mockRegistered.get(channel)]).toEqual([
-                channel,
-                undefined,
-            ]);
-    });
-});
-
-describe('quitting waits for a resume point on its way (3R-POSITION-ARRET)', () => {
-    it('holds the quit for each resume point and watched mark, and for nothing else', () => {
-        const held = [...mockHeldAtQuit.entries()]
-            .filter(([, heldAtQuit]) => heldAtQuit === true)
-            .map(([channel]) => channel)
-            .sort();
-        expect(held).toEqual([
-            'DB_CLEAR_PLAYBACK_POSITION',
-            'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
-            'DB_SAVE_PLAYBACK_POSITION',
-            'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
-        ]);
-        // A read, a favourite or a whole-list replace never holds it.
-        for (const channel of [
-            'DB_GET_PLAYBACK_POSITION',
-            'DB_ADD_FAVORITE',
-            'DB_REPLACE_ALL_PLAYBACK_POSITIONS',
-        ])
-            expect([channel, mockHeldAtQuit.get(channel)]).toEqual([
                 channel,
                 undefined,
             ]);

@@ -46,7 +46,7 @@ export function answer(
  * listens.
  */
 export function makeBridge(initial: FirebaseBackupStatus) {
-    let push: ((next: FirebaseBackupStatus) => void) | null = null;
+    const listeners = new Set<(next: FirebaseBackupStatus) => void>();
     const unsubscribe = jest.fn();
     const bridge = {
         firebaseBackupStatus: jest.fn(() => Promise.resolve(initial)),
@@ -62,16 +62,23 @@ export function makeBridge(initial: FirebaseBackupStatus) {
             Promise<FirebaseBackupAnswer>,
             [FirebaseBackupPasswordChange]
         >(() => answer(true, null, SIGNED_IN)),
+        firebaseBackupForgotPassword: jest.fn(() =>
+            answer(true, null, SIGNED_IN)
+        ),
         onFirebaseBackupStatus: jest.fn(
             (callback: (next: FirebaseBackupStatus) => void) => {
-                push = callback;
-                return unsubscribe;
+                listeners.add(callback);
+                return () => {
+                    listeners.delete(callback);
+                    unsubscribe();
+                };
             }
         ),
     };
     return {
         bridge,
         unsubscribe,
-        push: (next: FirebaseBackupStatus) => push?.(next),
+        push: (next: FirebaseBackupStatus) =>
+            listeners.forEach((listener) => listener(next)),
     };
 }

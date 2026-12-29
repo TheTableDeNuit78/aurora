@@ -9,7 +9,7 @@
             <a
                 class="bottom-tab"
                 [attr.data-test-id]="'bottom-tab-' + tab.key"
-                [class.is-active]="isActive"
+                [class.is-active]="litTab() === tab.key && !tab.disabled"
                 [class.is-disabled]="tab.disabled"
                 [attr.aria-current]="isActive ? 'page' : null"
                 [attr.aria-disabled]="tab.disabled ? 'true' : null"

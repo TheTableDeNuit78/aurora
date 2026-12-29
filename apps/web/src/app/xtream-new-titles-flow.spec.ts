@@ -162,8 +162,8 @@ describe('the new titles, from his use to the message (3R-NOUVEAUTES-NOTIF-PAS-V
     const host = window as unknown as { electron?: Bridge };
     const original = host.electron;
     type PlayingAnywhere =
-        import('@iptvnator/ui/playback/playing-streams').PlayingAnywhereService;
-    let playingToken: typeof import('@iptvnator/ui/playback/playing-streams').PlayingAnywhereService;
+        import('@iptvnator/ui/playback/playing-anywhere').PlayingAnywhereService;
+    let playingToken: typeof import('@iptvnator/ui/playback/playing-anywhere').PlayingAnywhereService;
     let playing: Pick<PlayingAnywhere, 'playingNow'> & {
         playingNow: WritableSignal<readonly string[]>;
     };
@@ -216,7 +216,7 @@ describe('the new titles, from his use to the message (3R-NOUVEAUTES-NOTIF-PAS-V
 
     beforeAll(async () => {
         ({ PlayingAnywhereService: playingToken } =
-            await import('@iptvnator/ui/playback/playing-streams'));
+            await import('@iptvnator/ui/playback/playing-anywhere'));
         // Loaded once here: the notice's own import() of the message then
         // resolves at once.
         await import('./xtream-new-titles-toast.component');

@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { restoreScreens } = require('./electron-before-pack.cjs');
 
 // C318 c (3b3b2b): the embedded MPV player and its runtime left Aurora. No
 // package carries an electron-backend/native folder any more — no addon, no
@@ -151,6 +152,7 @@ async function assertNodePackages(resourceDir) {
 }
 
 async function afterPackHook(params) {
+    restoreScreens();
     assertNoEmbeddedMpvNativeFolder(getResourceDir(params));
     assertOnlyTheWindowsSqliteEngine(getResourceDir(params));
     assertSoundRelayFfmpeg(getResourceDir(params));

@@ -1,0 +1,22 @@
+{
+    "temoin": {
+        "nom": "Séries sans animations (2e tour du passage court), que A ne touche pas",
+        "ecran": "series",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 45
+    },
+    "verrous": [
+        {
+            "nom": "#11 Séries visitée en premier : la 1re visite de Séries, avec les catalogues publiés avant elle (le direct, les films) lus d'avance (A)",
+            "ecran": "series",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 1100,
+            "calme": {
+                "temoinMax": 33,
+                "reduitMax": 500
+            }
+        }
+    ]
+}

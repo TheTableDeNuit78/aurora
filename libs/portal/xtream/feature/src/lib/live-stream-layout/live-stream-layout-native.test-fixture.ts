@@ -30,6 +30,8 @@ import { AccountFullCheckService } from '../account-full/account-full-check.serv
 import { LiveSessionStarts } from './live-session-failures';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
+import { eachRowItsLine } from './live-lines.test-fixture';
+import { replayForms } from './replay-forms.spec-data';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import {
     playlist,
@@ -66,6 +68,7 @@ export function setupLiveStreamLayoutNativeFixture() {
         confirmStart: jest.fn(
             async (_account: unknown, _wanted?: unknown) => true
         ),
+        askChannelAhead: jest.fn((_playlist: unknown) => false),
     };
     // C96-2 B: by default no other address of the account answers, so a
     // failed channel keeps the player's own error, as before.
@@ -117,6 +120,9 @@ export function setupLiveStreamLayoutNativeFixture() {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        liveVersionRows: (): unknown[] =>
+            xtreamStore.selectItemsFromSelectedCategory(),
+        liveLines: jest.fn(() => eachRowItsLine()),
     };
 
     beforeEach(async () => {
@@ -134,6 +140,7 @@ export function setupLiveStreamLayoutNativeFixture() {
         onRemoteControlCommand.mockClear();
         accountFull.holds.mockReset().mockReturnValue(true);
         accountFull.confirmStart.mockReset().mockResolvedValue(true);
+        accountFull.askChannelAhead.mockReset().mockReturnValue(false);
         streamFailover.moveOn.mockReset().mockResolvedValue(false);
         xtreamStore.currentPlaylist.set(playlist);
         xtreamStore.selectedItem.set(sampleChannel);
@@ -193,8 +200,8 @@ export function setupLiveStreamLayoutNativeFixture() {
                     provide: XtreamUrlService,
                     useValue: {
                         constructAutoLiveTsUrl: jest.fn(() => undefined),
-                        resolveCatchupUrl: jest.fn(
-                            async () => 'https://example.com/timeshift.ts'
+                        startCatchup: jest.fn(async () =>
+                            replayForms(['https://example.com/timeshift.ts'])
                         ),
                     },
                 },

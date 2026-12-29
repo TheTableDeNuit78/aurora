@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
@@ -81,5 +82,40 @@ describe('ContentHeroComponent — under the top bar (C263 a)', () => {
         expect(tops.map((rule) => rule.body)).toEqual([
             expect.stringContaining(`calc(20px + ${COVER})`),
         ]);
+    });
+});
+
+// 26 Dec 2026: the player left, a film's sheet came back at times without its
+// buttons nor its credits. Hidden by its parent alone, a part kept « hidden »
+// in the copy its glides start from; the rule must name every part that
+// glides (`content-hero.component.ts`: the poster, the details' children).
+describe('ContentHeroComponent — folded under its player', () => {
+    const parts = ['.details > *', '.poster'].map(
+        (part) => `:host-context(.shell__hero--collapsed) ${part}`
+    );
+
+    it('hides each gliding part by its own name, when the shell hides the head', () => {
+        const shell = readFileSync(
+            resolve(
+                ROOT,
+                'libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss'
+            ),
+            'utf8'
+        );
+        const when = /&--collapsed \{[^}]*?(visibility 0s linear \d+ms);/.exec(
+            shell
+        )?.[1];
+        expect(when).toBeDefined();
+        for (const part of parts)
+            expect(declarations(part)).toContain(
+                `visibility: hidden; transition: ${when};`
+            );
+    });
+
+    it('hides them at once when the system asks for less motion', () => {
+        const calm = css.slice(css.indexOf('@media (prefers-reduced-motion'));
+        for (const part of parts) expect(calm).toContain(part);
+        for (const part of parts)
+            expect(declarations(part)).toMatch(/transition: none;$/);
     });
 });

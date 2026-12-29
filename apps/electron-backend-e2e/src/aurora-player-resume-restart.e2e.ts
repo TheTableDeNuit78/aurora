@@ -10,6 +10,7 @@ import {
 } from './electron-test-fixtures';
 import {
     routePlayableStreams,
+    shownFilmSecond,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
@@ -29,13 +30,7 @@ const video = (page: Page) => page.locator('app-web-player-view video').first();
 const currentTime = (page: Page) =>
     video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
 
-// The title's second, relayed or not: the sound relay's stream starts at its
-// `?start=` (`html-video-audio-relay.ts`), its element's time from 0.
-const place = (page: Page) =>
-    video(page).evaluate((element: HTMLVideoElement) => {
-        const start = /[?&]start=([\d.]+)/.exec(element.currentSrc)?.[1];
-        return (start ? Number(start) : 0) + element.currentTime;
-    });
+const place = (page: Page) => video(page).evaluate(shownFilmSecond);
 
 /** « 0:17 », as the bandeau writes a second. */
 const clock = (seconds: number) =>
@@ -200,16 +195,21 @@ test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a
             // Not `startAndConfirmPlayback`: it counts the element's time from
             // its first frame, and the relay starts its stream at 0.
             await firstEpisode.click();
-            // Within 5 s: started at 0:00, it could not get to 0:14 by playing.
+            // Within 5 s: started at 0:00, it could not get to 0:10 by playing.
             await expect
                 .poll(() => place(page), { timeout: 5_000 })
-                .toBeGreaterThanOrEqual(14);
+                .toBeGreaterThanOrEqual(10);
             await expect(bandeau).toBeVisible({ timeout: 10_000 });
-            // The second kept on closing, give or take the one it rounds.
+            // The mock's film comes in 10 s pieces (`local-vod.ts`), and the
+            // relay starts on the one that holds the second kept (C658 B): the
+            // bandeau says that start, the bar's second, not the one kept
+            // (DEFAUT-REPRISE-BARRE-TROIS-SECONDES-AVANT-F4) — give or take
+            // the second it rounds.
+            const starts = [saved, saved + 1].map((second) =>
+                clock(Math.floor(second / 10) * 10)
+            );
             await expect(bandeau).toContainText(
-                new RegExp(
-                    `Resumed at (${[saved - 1, saved, saved + 1].map(clock).join('|')})\\b`
-                )
+                new RegExp(`Resumed at (${starts.join('|')})\\b`)
             );
             // Its 10 s count while it shows only: it showed on the first
             // frame, hid while the relay loaded, and is still there 7 s after

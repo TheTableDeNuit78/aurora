@@ -15,6 +15,8 @@ export interface ControlsViewModelDeps {
     /** Whether the auto-hide layer currently wants the bar visible. */
     autoHideVisible: Signal<boolean>;
     anyMenuOpen: Signal<boolean>;
+    /** A load the finger's own jump started (`ControlsFingerJumps.quiet`). */
+    quietLoading?: Signal<boolean>;
 }
 
 /**
@@ -80,7 +82,7 @@ export function createControlsViewModel(deps: ControlsViewModelDeps) {
         }
         return (
             deps.autoHideVisible() ||
-            isLoading() ||
+            (isLoading() && !deps.quietLoading?.()) ||
             isPaused() ||
             deps.anyMenuOpen() ||
             Boolean(state().statusMessage)

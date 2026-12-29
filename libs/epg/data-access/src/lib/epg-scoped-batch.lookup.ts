@@ -65,13 +65,11 @@ export class EpgScopedBatchLookup {
             ).pipe(
                 this.ctx.guard(),
                 tap((fetchedMap) => {
-                    const cacheTimestamp = Date.now();
                     channelsToFetch.forEach((channelId) => {
                         this.ctx.cache.set(
                             this.ctx.cache.keyFor(channelId, sourceUrls),
                             fetchedMap.get(channelId) ?? null,
-                            start,
-                            cacheTimestamp
+                            start
                         );
                     });
                 }),

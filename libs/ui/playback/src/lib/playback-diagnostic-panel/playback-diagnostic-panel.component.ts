@@ -32,6 +32,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+    PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
     type PlaybackRecommendation,
 } from '@iptvnator/playback/util';
@@ -39,12 +40,19 @@ import {
     DownloadsService,
     NetworkStatusService,
     StreamProbeService,
+    StreamRefusalService,
 } from '@iptvnator/services';
-import type {
-    ResolvedPortalPlayback,
-    VodSourceDescriptor,
+import { PcLibraryService } from '@iptvnator/services/pc-library';
+import {
+    comingFilmRest,
+    internetWorks,
+    pcLibraryFileId,
+    phoneApp,
+    type ResolvedPortalPlayback,
+    type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
+import { wordsFor } from './playback-diagnostic-app-words.util';
 import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey,
@@ -53,8 +61,10 @@ import {
     namesAccountInUse,
     ACCOUNT_FULL,
     ACCOUNT_IN_USE,
+    PC_SILENT,
     PROVIDER_SILENT,
     PROVIDER_UNREACHABLE,
+    REFUSAL,
 } from './playback-diagnostic-view.util';
 import {
     missesConnection,
@@ -99,6 +109,8 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly isDesktop = input.required<boolean>();
     readonly playbackExternallyTransferable = input.required<boolean>();
+    /** In seconds, where « Réessayer » starts again; 0 for a channel. */
+    readonly startTime = input(0);
     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
     readonly pending = input(false);
     /**
@@ -126,6 +138,28 @@ export class PlaybackDiagnosticPanelComponent {
      * 3R-LECTEURS-HTML5-SEUL-F5 no offer names them.)
      */
     readonly providerSilent = input(false);
+
+    /**
+     * Idea 137: on the phone, a film read from its PC no longer comes: the PC
+     * sleeps, Aurora was closed there, or the Wi-Fi went. The provider has no
+     * part in it.
+     */
+    readonly pcSilent = computed(
+        () =>
+            !!this.playback().localFile &&
+            !this.downloads.isAvailable() &&
+            this.diagnostic().code === PlaybackDiagnosticCode.NetworkError
+    );
+
+    private readonly refusals = inject(StreamRefusalService);
+    /**
+     * 4.29: the provider refused this title, and its account, asked after the
+     * failure, says why — the key of its words. Said before « Rien reçu ».
+     */
+    readonly refused = computed(() => {
+        const reason = this.refusals.reasonOf(this.playback().streamUrl);
+        return reason && REFUSAL[reason];
+    });
 
     private readonly probes = inject(StreamProbeService);
     /**
@@ -187,6 +221,20 @@ export class PlaybackDiagnosticPanelComponent {
                 )
     );
 
+    /**
+     * Idea 130: the file this player could not read, for the system's — once
+     * the whole of it is there (idea 131). Idea 137: a file of its PC, the
+     * phone cannot open outside.
+     */
+    readonly localFile = computed(() => {
+        const file = this.playback().localFile;
+        if (!file || !this.downloads.isAvailable()) return undefined;
+        const coming = this.downloads
+            .downloads()
+            .some((row) => row.filePath === file && !!comingFilmRest(row));
+        return coming ? undefined : file;
+    });
+
     readonly retryRequested = output<void>();
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
@@ -194,14 +242,19 @@ export class PlaybackDiagnosticPanelComponent {
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
         // The phone app offers the video to another player (mobile-shell, phone.js):
-        // it opens this address, under this title.
+        // it opens this address, under this title, where this one had stopped.
         afterRenderEffect(() => {
             const { code } = this.diagnostic();
             const { streamUrl, title } = untracked(this.playback);
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
-                    detail: { code, url: streamUrl, title },
+                    detail: {
+                        code,
+                        url: streamUrl,
+                        title,
+                        startTime: untracked(this.startTime),
+                    },
                 })
             );
         });
@@ -239,10 +292,36 @@ export class PlaybackDiagnosticPanelComponent {
         void this.injector.get(Router).navigateByUrl(DOWNLOADS_PAGE);
     }
 
+    /**
+     * 4.50: in the phone app, the address goes straight to the phone's other
+     * player, never through what it copies: it carries the account's password.
+     */
+    readonly inApp = phoneApp() !== null;
+    readonly wordsFor = wordsFor;
+    openInAnotherPlayer(): void {
+        const { streamUrl, title } = this.playback();
+        phoneApp()?.tell(
+            'openExternal',
+            streamUrl,
+            title ?? '',
+            this.startTime()
+        );
+    }
+
+    openOutside(localFile: string): void {
+        const id = pcLibraryFileId(localFile);
+        if (id === null) {
+            void this.downloads.playDownload(localFile);
+        } else {
+            void this.injector.get(PcLibraryService).openOutside(id);
+        }
+    }
+
     private readonly document = inject(DOCUMENT);
     private readonly copyResult = signal<{
         issue: PlaybackDiagnostic;
-        success: boolean;
+        /** What was copied, in its own words; null when it was not. */
+        copied: string | null;
     } | null>(null);
     /**
      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
@@ -253,6 +332,7 @@ export class PlaybackDiagnosticPanelComponent {
         const known = {
             silent: this.providerSilent(),
             accountInUse: this.accountInUse(),
+            refusal: this.refusals.reasonOf(this.playback().streamUrl),
             deviceOffline: this.offline(),
             cut: this.cut(),
         };
@@ -300,13 +380,14 @@ export class PlaybackDiagnosticPanelComponent {
     readonly copyStatusKey = computed(() => {
         const result = this.copyResult();
         if (!result || result.issue !== this.diagnostic()) return '';
-        return result.success
-            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
     });
 
-    onReportCopied(success: boolean): void {
-        this.copyResult.set({ issue: this.diagnostic(), success });
+    onCopied(success: boolean, copied: string): void {
+        this.copyResult.set({
+            issue: this.diagnostic(),
+            copied: success ? copied : null,
+        });
     }
 
     readonly visibleAlternatives = computed(() =>
@@ -326,8 +407,14 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly shownRecommendations = this.recommendations;
     readonly diagnosticHeadlineKey = computed(() => {
-        if (this.offline()) return `${PLAYBACK_OFFLINE}.HEADLINE`;
+        if (this.offline())
+            return this.network.signIn()
+                ? `${PLAYBACK_OFFLINE}.HEADLINE_SIGN_IN`
+                : `${PLAYBACK_OFFLINE}.HEADLINE`;
+        if (this.pcSilent()) return `${PC_SILENT}.HEADLINE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.HEADLINE`;
+        const refused = this.refused();
+        if (refused) return `${refused}.HEADLINE`;
         if (this.providerSilent())
             return this.playback().contentInfo?.contentType === 'episode'
                 ? `${PROVIDER_SILENT}.EPISODE`
@@ -343,7 +430,10 @@ export class PlaybackDiagnosticPanelComponent {
 
     titleKey(issue: PlaybackDiagnostic): string {
         if (this.offline()) return `${PLAYBACK_OFFLINE}.TITLE`;
+        if (this.pcSilent()) return `${PC_SILENT}.TITLE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.TITLE`;
+        const refused = this.refused();
+        if (refused) return `${refused}.TITLE`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.TITLE`;
         if (this.providerUnreachable()) return `${PROVIDER_UNREACHABLE}.TITLE`;
         return namesAccountInUse(issue, this.accountInUse())
@@ -360,10 +450,15 @@ export class PlaybackDiagnosticPanelComponent {
             return this.offersDownloads()
                 ? `${PLAYBACK_OFFLINE}.DESCRIPTION_DOWNLOADS`
                 : `${PLAYBACK_OFFLINE}.DESCRIPTION`;
+        if (this.pcSilent()) return `${PC_SILENT}.DESCRIPTION`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
+        const refused = this.refused();
+        if (refused) return `${refused}.DESCRIPTION`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
         if (this.providerUnreachable())
-            return `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
+            return internetWorks()
+                ? `${PROVIDER_UNREACHABLE}.DESCRIPTION_ONLY`
+                : `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
         if (namesAccountInUse(issue, this.accountInUse()))
             return `${ACCOUNT_IN_USE}.DESCRIPTION`;
         return getDiagnosticDescriptionKey(
@@ -383,7 +478,10 @@ export class PlaybackDiagnosticPanelComponent {
     reasonKeyFor(offer: PlaybackRecommendation): string {
         if (offer.action === 'retry') {
             if (this.offline()) return `${PLAYBACK_OFFLINE}.RETRY_HINT`;
+            if (this.pcSilent()) return `${PC_SILENT}.RETRY_HINT`;
             if (this.accountFull()) return `${ACCOUNT_FULL}.RETRY_HINT`;
+            const refused = this.refused();
+            if (refused) return `${refused}.RETRY_HINT`;
             if (this.providerSilent()) return `${PROVIDER_SILENT}.RETRY_HINT`;
             if (this.providerUnreachable())
                 return `${PROVIDER_UNREACHABLE}.RETRY_HINT`;

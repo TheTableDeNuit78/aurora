@@ -15,20 +15,24 @@ export interface CollectionViewState {
      * `selectedContentType` alone.
      */
     showAll?: true;
+    /** The list of his own open on Favourites (idea 122). */
+    list?: string;
 }
 
 export function buildCollectionViewState(params: {
     selectedContentType?: CollectionContentType | null;
     scope?: CollectionScope | null;
     showAll?: boolean | null;
+    list?: unknown;
 }): CollectionViewState | null {
     const selectedContentType = normalizeCollectionContentType(
         params.selectedContentType
     );
     const scope = normalizeCollectionScope(params.scope);
     const showAll = params.showAll === true;
+    const list = typeof params.list === 'string' ? params.list : '';
 
-    if (!selectedContentType && !scope && !showAll) {
+    if (!selectedContentType && !scope && !showAll && !list) {
         return null;
     }
 
@@ -36,6 +40,7 @@ export function buildCollectionViewState(params: {
         ...(selectedContentType ? { selectedContentType } : {}),
         ...(scope ? { scope } : {}),
         ...(showAll ? { showAll: true as const } : {}),
+        ...(list ? { list } : {}),
     };
 }
 
@@ -51,6 +56,7 @@ export function getCollectionViewState(
         ] as CollectionContentType | null,
         scope: candidate?.['scope'] as CollectionScope | null,
         showAll: candidate?.['showAll'] === true,
+        list: candidate?.['list'],
     });
 }
 

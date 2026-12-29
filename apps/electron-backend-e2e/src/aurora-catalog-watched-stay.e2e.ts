@@ -111,19 +111,24 @@ test.describe('Aurora: no « Masquer les vus » in Films and Series', () => {
                 )
             ).toEqual([null, null]);
 
-            // A status without any film keeps its toolbar inside the window
-            // (its count ran to the right edge, cut there).
+            // A status without any film keeps its toolbar where the list's
+            // was: inside the window (its count ran to the right edge, cut
+            // there), beside the page's scrollbar (16px), which the
+            // categories column needs with films or without. The bar's
+            // gutter, 4.2 % of the window, as in the grid.
+            const countEnd = async () => {
+                const box = await page
+                    .getByTestId('catalog-result-count')
+                    .boundingBox();
+                return Math.round((box?.x ?? 0) + (box?.width ?? 0));
+            };
+            const gutter = Math.round(1600 - 16 - 1600 * 0.042);
+            await expect.poll(countEnd).toBe(gutter);
             const list = page.getByTestId('catalog-watch-select');
             await list.selectOption('in-progress');
             await expect(list).toHaveClass(/is-on/);
             await expect(page.locator('.watch-filter-state')).toBeVisible();
-            const resultCount = await page
-                .getByTestId('catalog-result-count')
-                .boundingBox();
-            // The bar's gutter, 4.2 % of the window, as in the grid.
-            expect(
-                Math.round((resultCount?.x ?? 0) + (resultCount?.width ?? 0))
-            ).toBe(Math.round(1600 - 1600 * 0.042));
+            expect(await countEnd()).toBe(gutter);
             await page.screenshot({
                 path: test.info().outputPath('films-statut-vide.png'),
             });

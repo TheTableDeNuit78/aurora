@@ -6,6 +6,7 @@ import {
     XtreamSerieEpisode,
     XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
+import type { ReplayTry } from '@iptvnator/portal/shared/util';
 import { DatabaseService, SettingsStore } from '@iptvnator/services';
 import { XtreamCredentials } from './xtream-api.service';
 import { XtreamServerMirrorsService } from './xtream-server-mirrors.service';
@@ -53,7 +54,8 @@ type XtreamProbeApi = {
     ) => Promise<{ status: number }>;
 };
 
-const XTREAM_CATCHUP_VARIANT_KEY_PREFIX = 'xtream-catchup-variant:v4:';
+// v5: v4 also kept forms no probe had accepted, and does not say which.
+const XTREAM_CATCHUP_VARIANT_KEY_PREFIX = 'xtream-catchup-variant:v5:';
 
 /**
  * Service for constructing Xtream stream URLs.
@@ -197,6 +199,10 @@ export class XtreamUrlService {
         return `${normalizedCredentials.serverUrl}/timeshift/${normalizedCredentials.username}/${normalizedCredentials.password}/${durationMinutes}/${timeString}/${streamId}.${extension ?? XTREAM_CATCHUP_EXTENSIONS.TS}`;
     }
 
+    /**
+     * An address to copy or to download: no picture tells its form, so it is
+     * asked for. Never to play one: see {@link startCatchup}.
+     */
     async resolveCatchupUrl(
         playlistId: string,
         credentials: XtreamCredentials,
@@ -224,6 +230,67 @@ export class XtreamUrlService {
         );
     }
 
+    /**
+     * A replay to play: nothing is asked here, its picture tells which form
+     * is the provider's (`ReplayTries`). Known already, that one alone; else
+     * each in its turn, then the first again: what the player says of a
+     * programme none of them gives is the answer to the usual one.
+     */
+    async startCatchup(
+        playlistId: string,
+        credentials: XtreamCredentials,
+        streamId: number,
+        startTimestamp: number,
+        stopTimestamp: number,
+        serverTimezone?: string
+    ): Promise<ReplayTry> {
+        const cacheKey = this.getCatchupVariantCacheKey(
+            playlistId,
+            credentials
+        );
+        const kept = await this.keptCatchupVariant(cacheKey);
+        const forms = kept
+            ? [kept]
+            : this.getCatchupVariantCandidates(credentials);
+        const turn = (index: number): ReplayTry => {
+            const form = forms[index % forms.length];
+            return {
+                url: this.constructCatchupUrl(
+                    credentials,
+                    streamId,
+                    startTimestamp,
+                    stopTimestamp,
+                    form,
+                    serverTimezone
+                ),
+                seen: () => {
+                    if (kept) return;
+                    this.catchupSchemeCache.set(cacheKey, form);
+                    void this.databaseService.setAppState(cacheKey, form);
+                },
+                next: () =>
+                    kept || index === forms.length ? null : turn(index + 1),
+            };
+        };
+        return turn(0);
+    }
+
+    private async keptCatchupVariant(
+        cacheKey: string
+    ): Promise<XtreamCatchupVariant | null> {
+        const cached = this.catchupSchemeCache.get(cacheKey);
+        if (cached) {
+            return this.normalizeCatchupVariant(cached);
+        }
+
+        const persisted = await this.databaseService.getAppState(cacheKey);
+        const persistedVariant = this.parseCatchupVariant(persisted);
+        if (persistedVariant) {
+            this.catchupSchemeCache.set(cacheKey, persistedVariant);
+        }
+        return persistedVariant;
+    }
+
     private async getCatchupVariant(
         playlistId: string,
         credentials: XtreamCredentials,
@@ -236,16 +303,9 @@ export class XtreamUrlService {
             playlistId,
             credentials
         );
-        const cached = this.catchupSchemeCache.get(cacheKey);
-        if (cached) {
-            return this.normalizeCatchupVariant(cached);
-        }
-
-        const persisted = await this.databaseService.getAppState(cacheKey);
-        const persistedVariant = this.parseCatchupVariant(persisted);
-        if (persistedVariant) {
-            this.catchupSchemeCache.set(cacheKey, persistedVariant);
-            return persistedVariant;
+        const kept = await this.keptCatchupVariant(cacheKey);
+        if (kept) {
+            return kept;
         }
 
         const inFlightRequest = this.catchupSchemeRequests.get(cacheKey);
@@ -297,11 +357,8 @@ export class XtreamUrlService {
             }
         }
 
-        this.catchupSchemeCache.set(cacheKey, XTREAM_CATCHUP_VARIANT.REST_TS);
-        await this.databaseService.setAppState(
-            cacheKey,
-            XTREAM_CATCHUP_VARIANT.REST_TS
-        );
+        // None answered — the account's place taken, the server down: tried
+        // once, never kept, so the next replay asks again.
         return XTREAM_CATCHUP_VARIANT.REST_TS;
     }
 

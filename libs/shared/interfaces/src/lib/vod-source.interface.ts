@@ -84,6 +84,7 @@ export interface AudioRelayOpenPayload extends StreamProbeHeaders {
      * C367 C: the player saw the film arrive without a single frame decoded
      * (an H.264 Baseline picture Chromium's D3D11 decoder never gives back):
      * the relay converts the picture to H.264 Main too. Absent: copied.
+     * With `live`, a channel in MPEG-2, which no engine of the page reads.
      */
     convertVideo?: boolean;
     /**
@@ -92,6 +93,18 @@ export interface AudioRelayOpenPayload extends StreamProbeHeaders {
      * copies it re-wrapped with 4-byte ones. Absent: copied as it is.
      */
     rewrapVideo?: boolean;
+    /**
+     * DEFAUT-CHAINE-SON-AC3-F7: a channel, read from now on and given back
+     * as MPEG-TS. Opened without being listed: that would take a second
+     * connection of the account. Absent: a film.
+     */
+    live?: boolean;
+    /**
+     * 5-REPRISE-RELAYEE-PISTES-RELUES-F4: the second a resume starts at.
+     * Relayed before, the film opens from what the PC kept of it, its
+     * provider asked for that second alone. Absent: the film is listed first.
+     */
+    startSeconds?: number;
 }
 
 export type AudioRelayOpenResult =
@@ -100,6 +113,12 @@ export type AudioRelayOpenResult =
           token: string;
           /** Loopback URL; `?start=<seconds>` starts the relay there. */
           url: string;
+          /**
+           * Opened from what the PC kept of the film: its provider was asked
+           * nothing yet. A start that fails is opened once more without
+           * `startSeconds`, the film listed again.
+           */
+          fromKept?: true;
           /**
            * The film's length as the relay's listing read it, in seconds,
            * when it read one: a relay opened before the file ever loaded
@@ -111,6 +130,12 @@ export type AudioRelayOpenResult =
            * read more than one — the phone's browser lists none of its own.
            */
           audioTracks?: AudioRelayAudioTrack[];
+          /**
+           * 5-FILM-SON-RETENU-APRES-FERMETURE: every sound's codec (`ac3`…),
+           * in the file's order, when the listing read one: the film's resume
+           * row keeps the one that sends it here, the provider naming none.
+           */
+          audioCodecs?: string[];
           /**
            * 3R-TEL-SOUS-TITRES-EMBLEE-F5: its text subtitle tracks, when the
            * listing read the film — a relay closed before its stream (C423 B)
@@ -132,11 +157,11 @@ export type AudioRelayOpenResult =
       };
 
 /**
- * A text subtitle track inside a relayed film (C291 b, Hugo, 3 Dec 2026 at
+ * A subtitle track inside a relayed film (C291 b, Hugo, 3 Dec 2026 at
  * 01:10: « pareil pour les sous titres »). Chromium shows none of a file's
- * own subtitles; the relay's ffmpeg writes them out as WebVTT on the same
- * connection as the picture. Picture subtitles (DVD, PGS) are left out: ffmpeg
- * cannot turn them into text.
+ * own subtitles; the relay's ffmpeg writes the text ones out as WebVTT on the
+ * same connection as the picture, and copies a Blu-ray's or a DVD's, which are
+ * pictures (idea 17). A TV's or a DivX's are left out.
  */
 export interface AudioRelaySubtitleTrack {
     /** Its place among the film's subtitle tracks (`-map 0:s:<index>`). */
@@ -145,7 +170,12 @@ export interface AudioRelaySubtitleTrack {
     language: string;
     /** The track's own title (`SDH`, `Forced`), or '' when none. */
     title: string;
+    /** Its lines are pictures, not text; absent: text. */
+    picture?: AudioRelayPictureSubtitles;
 }
+
+/** A Blu-ray's subtitles (PGS) or a DVD's (VobSub): two ways to write one. */
+export type AudioRelayPictureSubtitles = 'bluray' | 'dvd';
 
 /**
  * A sound track inside a film the PC's relay reads (C416 A — Hugo, 8 Dec 2026
@@ -172,8 +202,9 @@ export interface AudioRelayFilmTracks {
      */
     subtitleTracks?: AudioRelaySubtitleTrack[];
     /**
-     * 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: no text subtitle, but picture
-     * ones (PGS, DVD, DVB) — ⚙ says so, instead of « no subtitles ».
+     * 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: no subtitle to show, but
+     * picture ones that cannot be (DVB, DivX) — ⚙ says so, instead of « no
+     * subtitles ».
      */
     pictureSubtitlesOnly?: true;
 }
@@ -184,7 +215,28 @@ export interface AudioRelaySubtitleCue {
     track: number;
     startSeconds: number;
     endSeconds: number;
+    /** '' for a picture. */
     text: string;
+    /**
+     * Idea 17: the line is this picture. Sent again with the same `id`, only
+     * its end changed: a Blu-ray tells it with the next subtitle.
+     */
+    picture?: AudioRelaySubtitlePicture;
+}
+
+/**
+ * A subtitle that is a picture: its PNG is at
+ * `<the relay's url>/subtitle/<id>.png`, and goes on the film at `x`, `y`
+ * of a plane of `planeWidth` × `planeHeight` (1920 × 1080, 720 × 576…).
+ */
+export interface AudioRelaySubtitlePicture {
+    id: number;
+    planeWidth: number;
+    planeHeight: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
 }
 
 /** What the relay read of the film's subtitles since `after`. */
@@ -214,6 +266,12 @@ export interface VodSourceProbeResult {
      * (3R-PC-REPRENDRE-CONTENEUR-F5) — the provider is down, not the title.
      */
     unreachable?: true;
+    /**
+     * With « unknown » only: the server answers nothing without opening the
+     * film, and it was not opened — a place of its account is in use, or not
+     * given back yet (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
+     */
+    placeTaken?: true;
 }
 
 /**

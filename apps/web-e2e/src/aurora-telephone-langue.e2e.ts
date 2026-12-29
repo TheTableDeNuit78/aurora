@@ -1,7 +1,8 @@
 import type { APIRequestContext, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
-import { importFini } from './telephone-import.fixture';
+import { filmsGardes, importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -33,6 +34,8 @@ const CARTES = 'app-grid-list.grid-list--aurora .grid-list__grid > mat-card';
 /** `langues` : 2 titres « FR - » sur 6, par type (scenario-fixtures.ts). */
 const FRANCAIS = 2;
 const TOUS = 6;
+/** « Aussi en français », sa catégorie de films (french-audio.util.ts). */
+const AUSSI_EN_FRANCAIS = '2000000001';
 
 /**
  * Le nom de chaque carte tel que le fournisseur l'écrit : la carte montre
@@ -142,6 +145,50 @@ async function toutRevient(page: Page): Promise<void> {
         .toBe(TOUS - FRANCAIS);
 }
 
+/** Les derniers mots d'un film « DE - … » du compte, qu'aucun film français ne porte. */
+async function motsAllemands(request: APIRequestContext): Promise<string> {
+    const acces = `username=${LANGUES.username}&password=${LANGUES.password}`;
+    const films = (await (
+        await request.get(
+            `${MOCK_SERVER}/player_api.php?${acces}&action=get_vod_streams`
+        )
+    ).json()) as Array<{ name: string }>;
+    const allemand = films.find((f) => f.name.startsWith('DE - '));
+    const mots = (allemand?.name.split(': ').pop() ?? '').toLowerCase();
+    expect(mots.length).toBeGreaterThan(3);
+    expect(
+        films.filter(
+            (f) =>
+                f.name.startsWith('FR - ') &&
+                f.name.toLowerCase().includes(mots)
+        )
+    ).toEqual([]);
+    return mots;
+}
+
+/**
+ * Les films que la Recherche montre pour ces mots, le compte relu en entier
+ * (`importFini`) : 0 veut dire « rien trouvé », jamais « pas encore arrivé ».
+ */
+async function filmsTrouves(
+    page: Page,
+    portail: string,
+    mots: string,
+    capture: string
+): Promise<number> {
+    await page.goto(`${portail}/search?q=${encodeURIComponent(mots)}`);
+    await importFini(page);
+    const cartes = page
+        .getByTestId('search-phone-group-movie')
+        .locator('app-content-card');
+    const rien = page.locator(
+        '.results-container app-empty-state .empty-icon-container'
+    );
+    await expect(cartes.or(rien).first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath(capture) });
+    return cartes.count();
+}
+
 /** L'id de la catégorie de films « … [NL] » du compte `ecoute`. */
 async function categorieNeerlandaise(
     request: APIRequestContext
@@ -160,6 +207,27 @@ async function categorieNeerlandaise(
     expect(neerlandaise).toHaveLength(1);
     expect(categories.length).toBeGreaterThan(1);
     return String(neerlandaise[0].category_id);
+}
+
+/** Un film de cette catégorie, comme le fournisseur le donne. */
+async function filmDe(
+    request: APIRequestContext,
+    categorie: string
+): Promise<{ id: number; nom: string }> {
+    const acces = `username=${ECOUTE.username}&password=${ECOUTE.password}`;
+    const films = (await (
+        await request.get(
+            `${MOCK_SERVER}/player_api.php?${acces}&action=get_vod_streams`
+        )
+    ).json()) as Array<{
+        stream_id: number;
+        name: string;
+        category_id: string;
+    }>;
+    const siens = films.filter((f) => String(f.category_id) === categorie);
+    // Plusieurs : un seul doit venir.
+    expect(siens.length).toBeGreaterThan(1);
+    return { id: siens[0].stream_id, nom: siens[0].name };
 }
 
 /** Les ids des pastilles des catégories (Tout compris, sans id). */
@@ -182,7 +250,7 @@ test.beforeEach(async ({ page, request }) => {
             `${MOCK_SERVER}/reset?username=${compte.username}&password=${compte.password}`
         );
     }
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -199,12 +267,16 @@ test.describe('@telephone « Français seul » au téléphone', () => {
     // `goBack`) : 3 à 5 démarrages par essai, chacun caché derrière
     // « Préparation de la bibliothèque » (app-startup-status). Seul, 16,6 s
     // pour 5 ; sous la charge d'un passage, 30 s n'ont pas suffi
-    // (3R-E2E-AURORA-TELEPHONE-LANGUE-INSTABLE-F1).
-    test('Films et Séries : coché, seul le français ; décoché, tout revient ; recoché, seul le français', async ({
+    // (3R-E2E-AURORA-TELEPHONE-LANGUE-INSTABLE-F1). La Recherche (3.38 : elle
+    // trouvait les films d'une autre langue, la case cochée) : 3 démarrages de plus.
+    test('Films, Séries et la Recherche : coché, seul le français ; décoché, tout revient ; recoché, seul le français', async ({
         page,
+        request,
     }) => {
-        test.setTimeout(90_000);
+        test.setTimeout(150_000);
+        const mots = await motsAllemands(request);
         await ouvrirFilms(page, LANGUES);
+        const portail = new URL(page.url()).pathname.replace(/\/vod.*$/, '');
         await seulementLeFrancais(page);
         await page.getByTestId('bottom-tab-series').tap();
         await expect(page).toHaveURL(/\/series/);
@@ -216,16 +288,26 @@ test.describe('@telephone « Français seul » au téléphone', () => {
         await page.getByTestId('bottom-tab-movies').tap();
         await expect(page).toHaveURL(/\/vod/);
         await toutRevient(page);
+        // read once: filmsTrouves attend les films, ou « rien »
+        expect(
+            await filmsTrouves(page, portail, mots, 'recherche-decoche.png')
+        ).toBeGreaterThan(0);
+        await page.goBack();
+        await page.waitForURL(/\/vod/);
 
         await francaisSeul(page, true);
         await seulementLeFrancais(page);
+        // read once: filmsTrouves attend les films, ou « rien »
+        expect(
+            await filmsTrouves(page, portail, mots, 'recherche-coche.png')
+        ).toBe(0);
     });
 
     test('une catégorie d’une autre langue quitte les pastilles, et revient décoché', async ({
         page,
         request,
     }) => {
-        test.setTimeout(90_000);
+        test.setTimeout(120_000);
         const neerlandaise = await categorieNeerlandaise(request);
         await ouvrirFilms(page, ECOUTE);
         await expect
@@ -237,5 +319,55 @@ test.describe('@telephone « Français seul » au téléphone', () => {
         await expect
             .poll(() => pastilles(page), { timeout: 20_000 })
             .toContain(neerlandaise);
+
+        // 3.39 (Hugo, 23 déc. 2026 à 02:54 : « C'est vraiment tout le temps
+        // l'écran de chargement ») : dans l'app du téléphone, que son petit
+        // serveur dit par `AuroraPhone`, une page neuve montre les listes
+        // gardées, sans rien redemander au fournisseur.
+        await page.addInitScript(() => {
+            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+        });
+        await page.reload();
+        await expect.poll(() => filmsGardes(page), { timeout: 20_000 }).toBe(1);
+        const demandes: string[] = [];
+        page.on('request', (demande) => {
+            const action = /action=(get_vod_\w+)/.exec(demande.url())?.[1];
+            if (action) demandes.push(action);
+        });
+        await page.reload();
+        await expect
+            .poll(() => pastilles(page), { timeout: 20_000 })
+            .toContain(neerlandaise);
+        await expect(page.locator(CARTES).first()).toBeVisible();
+        await importFini(page);
+        expect(demandes).toEqual([]);
+
+        // 4.7 (Hugo, 23 déc. 2026 à 03:22 : « Tout doit se gérer directement
+        // dans l'application ») : un film de cette catégorie que ses PC ont
+        // trouvé français, gardé ici comme l'app le prend dans sa sauvegarde
+        // (`phone-heard.ts`). Coché, il est seul sous « Aussi en français »,
+        // en tête ; sa catégorie reste cachée.
+        const film = await filmDe(request, neerlandaise);
+        await page.evaluate(({ id, nom }) => {
+            const compte = /\/xtreams\/([^/]+)/.exec(location.pathname)?.[1];
+            const entendu = { f: true, v: 'french', n: nom, t: Date.now() };
+            localStorage.setItem(
+                `aurora:heard-french:${compte}`,
+                JSON.stringify({ [`movie:${id}`]: entendu })
+            );
+        }, film);
+        await francaisSeul(page, true);
+        await importFini(page);
+        await pictureForCase(page, 'tel-aussi-en-francais');
+        await expect
+            .poll(async () => (await pastilles(page))[0], { timeout: 20_000 })
+            .toBe(AUSSI_EN_FRANCAIS);
+        await expect.poll(() => pastilles(page)).not.toContain(neerlandaise);
+        await page
+            .getByTestId('catalog-category-pills')
+            .locator(`[data-category-id="${AUSSI_EN_FRANCAIS}"]`)
+            .tap();
+        await expect.poll(() => textesDesCartes(page)).toEqual([film.nom]);
+        await pictureForCase(page, 'tel-aussi-en-francais-liste');
     });
 });
