@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { createPwaMockIdentity } from './pwa-mock-state';
@@ -26,6 +26,10 @@ import {
  * 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3 (25 Dec 2026): under that rule every
  * element started a transition at each change of its style. Only those that name
  * one do now.
+ *
+ * 5-FAVORIS-RANGER-SANS-ANIMATIONS-CASSE-F6 (26 Dec 2026): under that rule a
+ * channel dragged in Favoris stayed in the air, its new place lost. One is
+ * dragged there, and lands.
  */
 test.use({
     serviceWorkers: 'block',
@@ -87,11 +91,29 @@ function watchAnimations(): void {
 /**
  * Every request of the screen over — its lists, its posters, its fonts —
  * before the hunt: a poster that lands late starts its own fade, and no one
- * element says « all of it is in ».
+ * element says « all of it is in ». One that never ends is named: once out
+ * of three, two tests at a time, the 180 s ran out here without a word.
  */
 async function settled(page: Page): Promise<void> {
-    // eslint-disable-next-line playwright/no-networkidle -- the screen's every request, not one element (see above)
-    await page.waitForLoadState('networkidle');
+    try {
+        // eslint-disable-next-line playwright/no-networkidle -- the screen's every request, not one element (see above)
+        await page.waitForLoadState('networkidle', { timeout: 30_000 });
+    } catch {
+        const urls = [...(waiting.get(page) ?? [])].map((r) => r.url());
+        throw new Error(`still waited for: ${urls.join(' ') || 'nothing'}`);
+    }
+}
+
+/** What each page asked and has not had yet. */
+const waiting = new WeakMap<Page, Set<Request>>();
+
+/** Asked for before the page opens. */
+function watchRequests(page: Page): void {
+    const asked = new Set<Request>();
+    waiting.set(page, asked);
+    page.on('request', (request) => asked.add(request));
+    page.on('requestfinished', (request) => asked.delete(request));
+    page.on('requestfailed', (request) => asked.delete(request));
 }
 
 async function moved(page: Page): Promise<Moved[]> {
@@ -152,6 +174,23 @@ async function hoverCards(page: Page, selector: string): Promise<void> {
     await page.waitForTimeout(250);
 }
 
+/** What follows the pointer while a row is dragged. */
+const DRAGGED = '.cdk-drag-preview';
+
+/** Takes the last channel of the list by its grip, lets it go over the first. */
+async function dragLastOverFirst(page: Page): Promise<void> {
+    const rows = page.locator('app-global-favorites-list .channel-list-item');
+    const first = await rows.first().boundingBox();
+    if (!first) throw new Error('the first row has no box');
+    await rows.last().locator('.drag-icon').hover();
+    await page.mouse.down();
+    await page.mouse.move(first.x + 20, first.y + first.height / 2, {
+        steps: 15,
+    });
+    await expect(page.locator(DRAGGED)).toHaveCount(1);
+    await page.mouse.up();
+}
+
 const CATEGORY = 'app-workspace-context-panel .category-item:visible';
 
 test('@xtream nothing moves on the four screens when Windows turns animations off', async ({
@@ -161,6 +200,7 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
     const { username, password } = createPwaMockIdentity(
         testInfo.parallelIndex
     );
+    watchRequests(page);
     await page.addInitScript(watchAnimations);
     await configureMockProviderBackend(page);
     await page.goto('/');
@@ -227,6 +267,31 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
         found['Direct'] = await moved(page);
     });
 
+    await test.step('Favoris: a channel dragged to another place', async () => {
+        const tiles = page.locator('#live-channel-tiles mat-card');
+        for (const nth of [0, 1, 2]) {
+            const star = tiles.nth(nth).getByTestId('grid-card-fav');
+            await tiles.nth(nth).hover();
+            await star.click();
+            await expect(star).toHaveAttribute('aria-pressed', 'true');
+        }
+        await page.goto(`${base}/favorites`);
+        await page
+            .locator('.fav-pill[data-pill="live"]')
+            .click({ timeout: 20_000 });
+        const names = page.locator('app-global-favorites-list .channel-name');
+        await expect(names).toHaveCount(3, { timeout: 20_000 });
+        await settled(page);
+        const before = await names.allTextContents();
+        await dragLastOverFirst(page);
+        await expect(page.locator(DRAGGED)).toHaveCount(0);
+        await expect(names).toHaveText([
+            ...before.slice(2),
+            ...before.slice(0, 2),
+        ]);
+        found['Favoris'] = await moved(page);
+    });
+
     await test.step('named transitions alone start', async () => {
         expect(await transitions(page)).toEqual({
             started: ['names one: color'],
@@ -243,5 +308,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
         Films: [],
         Séries: [],
         Direct: [],
+        Favoris: [],
     });
 });

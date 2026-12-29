@@ -41,7 +41,7 @@ import {
 // de mettre des verrous, surtout sur les chiffres. Pas mettre des verrous trop
 // hauts. »): the side list scrolled and searched, the ribbon under the player
 // scrolled, the mouse across the player's bar, the guide scrolled and walked
-// with the arrows, the channels in full screen (open, search, choose),
+// with the arrows, the channels in full screen (open, search, choose, close),
 // the previous channel, the programme from its start and the way back to the
 // broadcast. Jest holds the cause of each; it cannot see the milliseconds.
 //
@@ -53,6 +53,10 @@ import {
 // without animations; the median is judged.
 // Its ceilings: tools/aurora-speed/live-playing-ceilings-f7.json, judged while
 // the witness (lines drawn without the app's code) says the machine is calm.
+// They are those of Hugo's PC: on GitHub, which sets GITHUB_ACTIONS itself, no
+// time is judged.
+//   AURORA_LISTE_VITESSE_MESURE_SEULE=1  no time judged either, as for
+//                                        aurora-live-list-speed.e2e.ts
 //   AURORA_MODE_JEU_CJS=<mode-jeu.cjs>   a run taken while Hugo plays is not judged
 //   AURORA_E2E_SORTIE=<path>             also write <path>-direct-joue.json
 // ---------------------------------------------------------------------------
@@ -355,6 +359,15 @@ test.describe('Aurora: Direct while a channel plays, its speed locks (series 5)'
                             on: `${PANEL} ${ROW}:not(.active)`,
                             effect: { kind: 'picture', on: VIDEO },
                         });
+                        // Its class goes with the click, the panel slides away after it.
+                        await run({
+                            name: 'plein-chaines-fermer',
+                            on: '[data-test-id="fullscreen-channel-panel-close"]',
+                            effect: {
+                                kind: 'gone',
+                                on: '.fullscreen-channel-panel',
+                            },
+                        });
                         await page.evaluate(() => document.exitFullscreen());
                         await expect(page.locator(PANEL)).toHaveCount(0);
                     });
@@ -433,7 +446,9 @@ test.describe('Aurora: Direct while a channel plays, its speed locks (series 5)'
             measured,
             witness,
             ceilings,
-            duringGame
+            duringGame,
+            process.env['AURORA_LISTE_VITESSE_MESURE_SEULE'] === '1' ||
+                process.env['GITHUB_ACTIONS'] === 'true'
         );
         const times = Object.fromEntries(
             [...new Set(measured.map(({ name }) => name))].map((name) => [

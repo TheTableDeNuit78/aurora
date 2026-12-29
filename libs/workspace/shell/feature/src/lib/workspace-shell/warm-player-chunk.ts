@@ -1,4 +1,4 @@
-import type { Injector } from '@angular/core';
+import type { Injector, NgZone } from '@angular/core';
 import { NavigationEnd, type Router } from '@angular/router';
 import { filter, take } from 'rxjs';
 import { BLACK_PICTURE } from './black-picture';
@@ -71,13 +71,55 @@ export function warmPlayerPicture(
 ): void {
     const black = () =>
         Object.assign(doc.createElement('video'), { muted: true });
-    const afterIntro = (run: () => void) => {
+    warmMedia(
+        black,
+        BLACK_PICTURE,
+        'loadeddata',
+        router,
+        afterIntro(intro, schedule)
+    );
+}
+
+/**
+ * 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8: the drawing programs that the first
+ * wheel down Films asked the graphics card for, 35 ms each, asked for at rest,
+ * then where the cards are (`poster-places.ts`, read from the disk then:
+ * nothing at startup).
+ */
+export function warmPosterPaint(
+    router: Pick<Router, 'events' | 'navigated'>,
+    doc: Document,
+    intro: Promise<unknown> | null,
+    zone: Pick<NgZone, 'runOutsideAngular'>,
+    schedule: (run: () => void) => void = afterSettling,
+    load: () => Promise<{
+        keepPostersPainted: (
+            doc: Document,
+            events: Router['events'],
+            zone: Pick<NgZone, 'runOutsideAngular'>
+        ) => void;
+    }> = () => import('./poster-places')
+): void {
+    // The PC only: a phone's browser paints its own way.
+    if (!window.electron) return;
+    warmPlayerChunk(
+        router,
+        async () => (await load()).keepPostersPainted(doc, router.events, zone),
+        afterIntro(intro, schedule)
+    );
+}
+
+/** The card draws each image of the startup intro: its end, then that rest. */
+function afterIntro(
+    intro: Promise<unknown> | null,
+    schedule: (run: () => void) => void
+): (run: () => void) => void {
+    return (run) => {
         const rest = () => schedule(run);
         // An intro that failed never holds it.
         if (intro) void intro.then(rest, rest);
         else rest();
     };
-    warmMedia(black, BLACK_PICTURE, 'loadeddata', router, afterIntro);
 }
 
 /** The PC only: on a phone, the browser plays by itself. */
@@ -110,7 +152,8 @@ type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
  * Then the code of the bar's other pages, which the first click on each read
  * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
  * then, takes them one by one. Then their grid, drawn once (`drawGridAhead`),
- * and the titles of « Nouveautés » (`keepNewTitlesReady`).
+ * the player, once too (`drawPlayerAhead`), and the titles of « Nouveautés »
+ * (`keepNewTitlesReady`).
  */
 export function warmBarPages(
     router: Pick<Router, 'config' | 'events' | 'navigated'>,
@@ -120,6 +163,7 @@ export function warmBarPages(
             XtreamFeature,
             | 'barPageLoaders'
             | 'drawGridAhead'
+            | 'drawPlayerAhead'
             | 'keepNewTitlesReady'
             | 'loadBarPages'
         >
@@ -130,11 +174,13 @@ export function warmBarPages(
         const {
             barPageLoaders,
             drawGridAhead,
+            drawPlayerAhead,
             keepNewTitlesReady,
             loadBarPages,
         } = await feature();
         await loadBarPages(barPageLoaders(router.config));
         await drawGridAhead(injector);
+        await drawPlayerAhead(injector);
         keepNewTitlesReady(injector);
     };
     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).

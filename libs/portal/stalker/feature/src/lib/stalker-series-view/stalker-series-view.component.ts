@@ -1102,6 +1102,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     }
 
     handleInlinePlaybackEnded(): void {
+        // The provider refused this episode: it is not over.
+        if (this.positionWriter.playsRefusalClip()) return;
         const navigation = this.inlineSeriesNavigation();
         if (!navigation?.autoplayEnabled || !navigation.canNext) {
             return;

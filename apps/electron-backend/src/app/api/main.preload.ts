@@ -769,7 +769,11 @@ const electronApi: ElectronBridgeApi = {
             referer: payload.referer,
             origin: payload.origin,
             ...(payload.convertVideo === true ? { convertVideo: true } : {}),
+            ...(payload.startSeconds
+                ? { startSeconds: payload.startSeconds }
+                : {}),
             ...(payload.rewrapVideo === true ? { rewrapVideo: true } : {}),
+            ...(payload.live === true ? { live: true } : {}),
         }),
     closeAudioRelay: (token: string) =>
         ipcRenderer.invoke('AUDIO_RELAY_CLOSE', token),

@@ -302,6 +302,15 @@ export class EpgQueueService implements OnDestroy {
         this.retireStateOfPreviousOffset();
         const generation = ++this.enqueueGeneration;
 
+        // The latest viewport at once, before anything is awaited: a running
+        // queue drops the rows scrolled past, and a list that closes while its
+        // request still waits below stays closed (`forgetVisible`). Set once
+        // the mappings were back, it returned the tiles of a Direct just left,
+        // and each was asked for; an older request, back last, emptied the
+        // queue of the newer one.
+        this.visibleSet = new Set(visibleIds);
+        this.queue = [];
+
         const normalized: EpgQueueEntry[] = streams.map((entry) =>
             typeof entry === 'number' ? { streamId: entry } : { ...entry }
         );
@@ -316,12 +325,6 @@ export class EpgQueueService implements OnDestroy {
         if (typeof window.electron?.getEpgMappingsBatch === 'function') {
             await resolveManualMappings(normalized);
         }
-
-        // Make the latest viewport visible to any currently running queue
-        // before the async XMLTV prefetch returns, so stale queued provider
-        // requests are dropped immediately on fast scroll.
-        this.visibleSet = new Set(visibleIds);
-        this.queue = [];
 
         const programmes = await programmesOnThisPc(
             this.fallbackService,

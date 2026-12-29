@@ -10,13 +10,9 @@
                 {{ 'PORTALS.MULTI_SOURCE.SOURCE' | translate }}
             }
         </h3>
-        <span class="sources-menu__hint">
-            @if (resumeLabel(); as resume) {
-                {{ resume }}
-            } @else {
-                {{ matchKindLabelKey() | translate }}
-            }
-        </span>
+        @if (resumeLabel(); as resume) {
+            <span class="sources-menu__hint">{{ resume }}</span>
+        }
     </div>
 
     @if (showFilter() || uncheckedCount() > 0) {
@@ -155,6 +151,12 @@
             </mat-menu>
         }
     </div>
+
+    @if (unconfirmed()) {
+        <p class="sources-menu__unconfirmed" role="status">
+            {{ 'PORTALS.MULTI_SOURCE.NOT_CONFIRMED' | translate }}
+        </p>
+    }
 
     <div class="sources-menu__list">
         @for (group of groups(); track group.key) {

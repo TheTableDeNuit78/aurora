@@ -27,6 +27,7 @@ import type {
 // `lumen:player:prefs`). Here, behind the shared controls of every engine.
 
 const FILM = '4:vod|2:p1|2:42|0:|0:|0:';
+const CHANNEL = '4:live|2:p1|2:42|0:|0:|0:';
 const EPISODE_1 = '7:episode|2:p1|3:501|2:77|1:1|1:1';
 const EPISODE_2 = '7:episode|2:p1|3:502|2:77|1:1|1:2';
 
@@ -331,6 +332,23 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         key.set(FILM);
         TestBed.tick();
         expect(calls).toEqual(['speed 1.5']);
+    });
+
+    // APK-MOBILE.md, 4.24: opened faster than it comes in, it runs dry.
+    it('keeps no speed of a channel, nor gives back one kept before; a programme of its past has it', () => {
+        const store = memoryStore();
+        store.write(CHANNEL, { speed: 1.5, aspect: '16:9' });
+        const { memory, state, calls } = player(store, CHANNEL);
+        playing(state, { isLive: true });
+        expect(calls).toEqual(['aspect 16:9']);
+
+        memory.controller().commands.setPlaybackSpeed(2);
+        expect(calls).toEqual(['aspect 16:9', 'speed 2']);
+        expect(store.all.get(CHANNEL)?.['speed']).toBe(1.5);
+
+        const past = player(store, CHANNEL);
+        playing(past.state, { isLive: false });
+        expect(past.calls).toEqual(['aspect 16:9', 'speed 1.5']);
     });
 
     it('reads the device memory once per title, not on each snapshot', () => {

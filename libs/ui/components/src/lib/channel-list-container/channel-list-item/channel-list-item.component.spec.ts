@@ -404,7 +404,26 @@ describe('ChannelListItemComponent', () => {
         fixture.detectChanges();
         expect(letters()).toBe('TF1');
         expect(waiting()).toBeNull();
-        expect(logo()?.style.display).toBe('none');
+        expect(logo()).toBeNull();
+
+        // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: another picture asks
+        // for it once a missing network is back.
+        const onLine = jest.spyOn(navigator, 'onLine', 'get');
+        const network = (there: boolean) => {
+            onLine.mockReturnValue(there);
+            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+            TestBed.tick();
+            fixture.detectChanges();
+        };
+        network(false);
+        expect(logo()).toBeNull();
+        network(true);
+        expect(logo()?.getAttribute('src')).toBe(
+            'http://example.invalid/tf1.png'
+        );
+        expect(letters()).toBeUndefined();
+        expect(waiting()).not.toBeNull();
+        onLine.mockRestore();
     });
 
     // The M3U lists reuse their rows as they scroll: the last channel's logo

@@ -1,0 +1,35 @@
+{
+    "_lire": "Les plafonds en ms de « Reprendre » un téléchargement (5-REPRENDRE-TELECHARGEMENT-AU-CLIC-F4) ; la fenêtre 4 seule écrit ce fichier. Médiane de 3 passages avec les animations, tous sous 80 ms (Hugo #2910), du geste à ce qu'il change à l'écran (gestures-f4). Jugés par run-speed-locks.sh, partie « telechargement » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. normalMax : avec les animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Réglages, ouvrir la page Général, sans animations, que cette série ne touche pas",
+        "ecran": "reglages-page",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 53,
+        "mesure_du": "le milieu de ses 8 plafonds déjà posés, sans animations ; ici exe 73f97395e9, 2026-12-26 02:51 : normal 21 (16–27), 3 passages normaux seuls, sous 80 ms (#2910)"
+    },
+    "verrous": [
+        {
+            "nom": "Fiche, reprendre le téléchargement d’un film",
+            "ecran": "film-dl-reprendre",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 22,
+            "ligne": 57,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:51 : normal 2 (1–3), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche, reprendre le téléchargement d’un épisode",
+            "ecran": "episode-dl-reprendre",
+            "tour": 2,
+            "mesure": "contenu",
+            "seulAvecAnimations": true,
+            "normalMax": 30,
+            "ligne": 57,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 02:51 : normal 10 (7–11), 3 passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        }
+    ]
+}

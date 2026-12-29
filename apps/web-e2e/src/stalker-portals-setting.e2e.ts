@@ -1,4 +1,5 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { setSwitch } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import { showStalkerPortals, STALKER_METHOD } from './stalker-portals.helpers';
@@ -227,6 +228,20 @@ test.describe('@stalker « Portails Stalker » (C546 D)', () => {
             await expect
                 .soft(removeAll.locator('.danger-zone__summary-pill'))
                 .toHaveCount(2);
+
+            // « Delete all » opened, nothing confirmed: what it says goes too
+            // is never the downloads (DEFAUT-TOUT-SUPPRIMER-TELECHARGEMENTS-F2).
+            await removeAll
+                .getByRole('button', { name: 'Delete all', exact: true })
+                .click();
+            const box = page.getByRole('dialog');
+            await expect(box).toContainText('Saved playback positions');
+            await expect(box).not.toHaveClass(/mdc-dialog--opening/);
+            await pictureForCase(
+                page,
+                'DEFAUT-TOUT-SUPPRIMER-TELECHARGEMENTS-F2'
+            );
+            await expect(box).not.toContainText(/download/i);
         });
     });
 });

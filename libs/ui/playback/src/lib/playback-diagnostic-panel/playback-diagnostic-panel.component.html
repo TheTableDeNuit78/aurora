@@ -194,7 +194,7 @@
                     (cdkCopyToClipboardCopied)="
                         onCopied($event, 'PORTALS.STREAM_URL_COPIED')
                     "
-                    [matTooltip]="playback().streamUrl"
+                    [matTooltip]="'PORTALS.COPY_STREAM_URL' | translate"
                     data-test-id="playback-copy-url"
                 >
                     <mat-icon aria-hidden="true" svgIcon="content_copy" />

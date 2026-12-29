@@ -483,10 +483,15 @@ describe('PortalDetailShellComponent', () => {
         expect(backTarget()).toBeNull();
     });
 
-    it('keeps focus on the page after Escape closes the player', async () => {
+    // The ring: DEFAUT-FICHE-LISERE-APRES-ECHAP-F6.
+    it('keeps focus on the page after Escape closes the player, without its ring', async () => {
         host.playbackActive.set(true);
         fixture.detectChanges();
         const shell = requiredQuery('app-portal-detail-shell');
+        // After a key, Chromium shows any focus given by code as the keyboard's.
+        jest.spyOn(shell, 'matches').mockImplementation(
+            (selector: string) => selector === ':focus-visible'
+        );
         const player = requiredQuery('.fake-player');
         player.tabIndex = 0;
         player.focus();
@@ -502,6 +507,7 @@ describe('PortalDetailShellComponent', () => {
         expect(host.closeRequests).toBe(1);
         expect(host.backRequests).toBe(0);
         expect(document.activeElement).toBe(shell);
+        expect(shell.classList).toContain('shell-host--pointer-focus');
     });
 
     it('has no dead-end browse action for a host without back navigation', () => {

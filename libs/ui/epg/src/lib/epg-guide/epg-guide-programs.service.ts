@@ -20,6 +20,7 @@ import {
     type EpgGuideRowEntry,
     EpgGuideRows,
     type EpgGuideRowStatus,
+    guideChunks,
     hasEpgKey,
 } from './epg-guide-rows';
 import {
@@ -179,6 +180,13 @@ export class EpgGuideProgramsService {
         this.rows.refreshExpiry();
     }
 
+    /** Closed, its rows are full of what the host already read, no more. */
+    showAtRest(channels: readonly EpgGuideChannel[]): void {
+        if (!this.range || !this.isResting) return;
+        this.visibleRows = new Set(channels.map(({ id }) => id));
+        this.showKnown(channels, this.range, Date.now());
+    }
+
     /** Request programmes for rows that are idle, discarding obsolete per-stream work. */
     ensureLoaded(channels: readonly EpgGuideChannel[]): void {
         const range = this.range;
@@ -205,8 +213,7 @@ export class EpgGuideProgramsService {
         this.rows.reading(pending.map(({ id }) => id));
         this.readKnown(pending, range);
         const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
-        for (let start = 0; start < pending.length; start += batchSize) {
-            const chunk = pending.slice(start, start + batchSize);
+        for (const chunk of guideChunks(pending, batchSize)) {
             const request = new AbortController();
             this.programRequests.set(request, chunk);
             this.loadChunk(
@@ -377,15 +384,10 @@ export class EpgGuideProgramsService {
         this.coverageRequest = scan;
         this.coverageStatus.set('loading');
         const channels = recheck ?? this.source.channels();
-        const keyed = channels.filter(hasEpgKey);
-        const chunks: EpgGuideChannel[][] = [];
-        for (
-            let start = 0;
-            start < keyed.length;
-            start += EPG_GUIDE_COVERAGE_CHUNK
-        ) {
-            chunks.push(keyed.slice(start, start + EPG_GUIDE_COVERAGE_CHUNK));
-        }
+        const chunks = guideChunks(
+            channels.filter(hasEpgKey),
+            EPG_GUIDE_COVERAGE_CHUNK
+        );
         Promise.all(
             chunks.map((channels) =>
                 this.source

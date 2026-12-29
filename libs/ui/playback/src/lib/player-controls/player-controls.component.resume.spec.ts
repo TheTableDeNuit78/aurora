@@ -103,24 +103,34 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
     it('waits for the resumed title to play, then says where it resumed', async () => {
         const offer = await configure();
         offer?.observe('film-42', 5025, false);
-        const { find, play, refresh } = mount();
+        const { find, play, refresh, state } = mount();
         refresh();
         expect(find('player-resume-offer')).toBeNull();
 
         play();
+        const time = () =>
+            find('player-resume-offer-time')?.textContent?.trim();
         const bandeau = find('player-resume-offer');
         expect(bandeau?.textContent).toContain(
             'EMBEDDED_MPV.PLAYER.RESUMED_AT'
         );
-        expect(find('player-resume-offer-time')?.textContent?.trim()).toBe(
-            '1:23:45'
-        );
+        expect(time()).toBe('1:23:45');
         expect(find('player-resume-restart')?.textContent).toContain(
             'EMBEDDED_MPV.PLAYER.RESTART_FROM_START'
         );
         expect(find('player-resume-close')?.getAttribute('aria-label')).toBe(
             'CLOSE'
         );
+
+        // Its sound converted, it started on the keyframe before: the second
+        // the bar shows, not the one asked.
+        state.update((s) => ({
+            ...s,
+            positionSeconds: 5022,
+            resumedSeconds: 5022,
+        }));
+        refresh();
+        expect(time()).toBe('1:23:42');
     });
 
     it('« Recommencer depuis le début » goes back to 0, and the bandeau leaves', async () => {

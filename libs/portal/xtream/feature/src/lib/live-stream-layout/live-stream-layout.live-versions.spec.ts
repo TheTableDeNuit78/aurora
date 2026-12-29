@@ -502,6 +502,16 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         const choices = fixture.debugElement.queryAll(
             By.css('[data-test-id="live-version-choice"]')
         );
+        // What `askListAhead` reads as the button goes down
+        // (5-CHAINE-VERSIONS-DES-L-APPUI-F5).
+        expect(
+            choices.map(
+                (choice) =>
+                    (choice.nativeElement as HTMLElement).dataset['liveChannel']
+            )
+        ).toEqual(
+            [france2Hd, belgian, african].map((row) => String(row.xtream_id))
+        );
         // DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): « fhd »,
         // still typed, found the channel that failed, not Belgium’s: its
         // category would empty the list he searched, which stays.

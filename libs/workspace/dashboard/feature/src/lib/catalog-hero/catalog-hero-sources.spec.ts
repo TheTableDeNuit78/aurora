@@ -770,6 +770,19 @@ describe('CatalogHeroSources', () => {
             }
             expect(extras).toHaveBeenCalledTimes(2 + CATALOG_HERO_TITLES);
             expect(loaded.size).toBe(0);
+
+            // The player drawn ahead (`player-rehearsal.ts`) plays nothing:
+            // an image left out for it would be the click's to load.
+            const box = document.createElement('div');
+            box.dataset['rehearsal'] = '';
+            box.append(player);
+            document.body.append(box);
+            try {
+                await hero.prepare('p1', 'series', () => true);
+            } finally {
+                box.remove();
+            }
+            expect(loaded.size).toBe(CATALOG_HERO_TITLES);
         });
     });
 

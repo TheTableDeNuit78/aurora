@@ -271,15 +271,14 @@ test('le banc des chaînes rend une liste au temps du vrai fournisseur, jamais d
 // mesurerait plus que ce que Hugo attend, et ses plafonds tomberaient à tort.
 test('le banc des chaînes les lance comme à la main, la souris appuyée 80 ms', () => {
     const { SUITE } = require('./measure-chaine.cjs');
+    // Chaque geste qui lance une image, ceux à venir compris (la liste écrite à la main était restée rouge, sans que personne la joue).
+    const lancent = SUITE.filter(
+        (e) => e.image || e.geste === 'direct-changer-programme'
+    );
+    assert.ok(lancent.length >= 11, `${lancent.length} gestes`);
     assert.deepEqual(
-        SUITE.filter((e) => e.appui).map((e) => `${e.geste} ${e.appui}`),
-        [
-            'direct-changer 80',
-            'direct-changer-encore 80',
-            'direct-changer-programme 80',
-            'guide-cliquer-une-chaine 80',
-            'direct-chaine-precedente 80',
-        ]
+        lancent.filter((e) => e.appui !== 80).map((e) => e.geste),
+        []
     );
     // « Chaîne précédente », puis le retour, pas mesuré : la chaîne muette d'après reste la même.
     const ici = SUITE.findIndex((e) => e.geste === 'direct-chaine-precedente');

@@ -50,6 +50,17 @@ let lectures = 0;
 let demandes = [];
 /** The note the last `joue` left for the next pass (null: none). */
 let laissee = null;
+/** The game kept by the last `joue`, by its program's name (null: none). */
+let retenu = null;
+
+const MILFHEIM =
+    '{"jeu":true,"qui":"Milfheim","raison":"Milfheim en plein écran exclusif"}';
+// The programs open on this PC (STANDIN_OUVERTS), and only the one it is asked, as tasklist.exe does.
+const TASKLIST = `#!/usr/bin/env bash
+for p in $STANDIN_OUVERTS; do
+    [ "$2" != "IMAGENAME eq $p.exe" ] || echo "\\"$p.exe\\",\\"4242\\",\\"Console\\",\\"1\\",\\"100 K\\""
+done
+`;
 
 // The stand-in of .claude/hooks/verrou-lourd.cjs: notes what it is asked, says the line it is given, leaves with the code it is given.
 const VERROU = `'use strict';
@@ -67,6 +78,7 @@ const PAUSE =
 // fenetre: the window that measures (AURORA_FENETRE); sansPause: PASS_SANS_PAUSE=1
 // muet: what the stand-in writes on stderr, leaving with code 1 (its lines, if any, are still given)
 // suite: what is asked, in a row, in one shell; libre: the age in s of the note left by the read after a pass, or a string written as it is
+// ouverts: the programs open, « a b »; ouvertS: HUGO_JOUE_OUVERT_S
 function joue(
     lignes,
     {
@@ -80,6 +92,8 @@ function joue(
         suite = ['joue'],
         libre,
         muet,
+        ouverts = '',
+        ouvertS,
     } = {}
 ) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hugo-joue-'));
@@ -99,7 +113,17 @@ function joue(
         delete env.SPEED_WINDOW;
         delete env.HUGO_JOUE_LIBRE_S;
         delete env.STANDIN_MUET;
+        delete env.HUGO_JOUE_OUVERT_S;
         if (muet) env.STANDIN_MUET = muet;
+        if (ouvertS !== undefined) env.HUGO_JOUE_OUVERT_S = String(ouvertS);
+        env.STANDIN_OUVERTS = ouverts;
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(path.join(bin, 'tasklist'), TASKLIST, { mode: 0o755 });
+        // the name the PATH already has on this machine: an object keeps « Path » and « PATH » apart, a Windows program does not
+        const chemin =
+            Object.keys(env).find((k) => /^path$/i.test(k)) ?? 'PATH';
+        env[chemin] = `${bin}${path.delimiter}${env[chemin] ?? ''}`;
         fs.mkdirSync(path.join(dir, '.aurora'));
         const aLaSuite = path.join(dir, '.aurora', 'joue-libre-main');
         if (libre !== undefined)
@@ -159,6 +183,10 @@ function joue(
         lectures = c.lues;
         laissee = fs.existsSync(aLaSuite)
             ? fs.readFileSync(aLaSuite, 'utf8').trim()
+            : null;
+        const vu = path.join(dir, '.aurora', 'jeu-vu-mesures.txt');
+        retenu = fs.existsSync(vu)
+            ? fs.readFileSync(vu, 'utf8').trim().split('\n')[1]
             : null;
         demandes = fs.existsSync(env.STANDIN_DEMANDES)
             ? fs
@@ -426,6 +454,43 @@ test('a note older than 5 s, ahead of the clock or unreadable: the games are rea
         lus: 0,
     });
     assert.match(pourquoi, /^joue : un jeu gardé il y a moins de 60 s/);
+});
+
+// 5-MESURE-JEU-LEGER-PAS-VU-F6 (window 6, 26 Dec 2026): Milfheim, 2.2 % of the GPU, is not seen once out of full screen; a measure left while he
+// wrote to us, and was thrown away when he went back to it.
+test('a game seen in full screen, then left open: he still plays while its program lives, 30 min at most', () => {
+    const suite = ['joue', 'joue'];
+    const lignes = [MILFHEIM, LIBRE];
+    const ouverts = 'Aurora Milfheim';
+    const libre = { dit: 'joue\nlibre', lus: 3 };
+    const encore = joue(lignes, {
+        suite: [...suite, 'joue_dit joue'],
+        ouverts,
+    });
+    assert.deepEqual(encore.dit.split('\n').slice(0, 3), [
+        'joue',
+        'joue',
+        'Hugo joue',
+    ]);
+    assert.match(
+        pourquoi,
+        /\njoue : Milfheim, vu il y a 0 min, est encore ouvert$/
+    );
+    // closed: free, and forgotten; seen too long ago: free
+    assert.deepEqual(joue(lignes, { suite, ouverts: 'Aurora' }), libre);
+    assert.equal(retenu, null);
+    assert.deepEqual(joue(lignes, { suite, ouverts, ouvertS: 0 }), libre);
+    // seen by its GPU alone (a browser can be): not kept
+    assert.deepEqual(
+        joue([JEU, LIBRE], { suite, ouverts: 'RocketLeague' }),
+        libre
+    );
+    // seen by another command, in mode-jeu's guard: kept too
+    const garde = JSON.stringify({ t: Date.now(), ...JSON.parse(MILFHEIM) });
+    joue([LIBRE], { garde });
+    assert.equal(retenu, 'Milfheim');
+    joue([LIBRE], { garde: 10_000 });
+    assert.equal(retenu, null);
 });
 
 test('no pause while he plays, without a window, nor with PASS_SANS_PAUSE', () => {
