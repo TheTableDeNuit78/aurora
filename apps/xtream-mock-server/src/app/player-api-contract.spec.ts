@@ -160,20 +160,16 @@ describe('the Xtream mock player_api contract', () => {
         expect(Array.isArray(body.user_info.allowed_output_formats)).toBe(true);
     });
 
-    // One date, two answers: the app believes the status, not the date.
-    it.each([
-        ['expired', 'Expired'],
-        ['overdue', 'Active'],
-    ])(
-        'get_account_info — the %s account says %s with a 2020 exp_date',
-        async (user, status) => {
-            const response = await playerApi('', user, user);
-            expect(response.ok).toBe(true);
-            const body = await response.json();
-            expect(body.user_info.status).toBe(status);
-            expect(body.user_info.exp_date).toBe('1577836800');
-        }
-    );
+    it('get_account_info — the expired account says Active with a 2020 exp_date', async () => {
+        const response = await playerApi('', 'expired', 'expired');
+        expect(response.ok).toBe(true);
+        const body = await response.json();
+        // The app's portal-status.service.ts detects expiry via exp_date,
+        // not the status string.
+        expect(body.user_info.status).toBe('Active');
+        const expDate = new Date(parseInt(body.user_info.exp_date) * 1000);
+        expect(expDate.getFullYear()).toBe(2020);
+    });
 
     it('get_live_categories — returns the 8 categories of the default scenario', async () => {
         const response = await playerApi('&action=get_live_categories');

@@ -17,30 +17,6 @@
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
-// The total, the widest time of a film, keeps its place unseen on each side
-// of the bar: under a drag, 59:59 becomes 1:00:00 and the bar stays where it
-// was pressed (DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC). Its real text, not a count
-// of `ch`: a colon is narrower than a digit.
-.player-controls__time[data-widest] {
-    display: grid;
-
-    &::after {
-        content: attr(data-widest);
-        height: 0;
-        overflow: hidden;
-        visibility: hidden;
-    }
-}
-
-// The time left keeps to « fini à », its spare room to the bar.
-.player-controls__time--end {
-    text-align: end;
-}
-
-.player-controls__time--unseen {
-    visibility: hidden;
-}
-
 // « fini à 21:32 » (idea 25): beside the time left, quieter than it, as
 // the old player's `.phFin` was beside its duration.
 .player-controls__time--ends-at {

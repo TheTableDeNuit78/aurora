@@ -84,9 +84,6 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
         'DB_SEARCH_CONTENT',
         'DB_SEARCH_PROGRAMMES',
         'DB_SERIES_BACKDROP_FILL_ACCOUNTS',
-        // What a sheet opened fills of its title's row (the wide image, the
-        // TMDB number, the year, the original title): no list carries it.
-        'DB_SET_CONTENT_METADATA_IF_MISSING',
         'DB_SET_TMDB_CARD_TITLES',
         'DB_SET_TMDB_METADATA',
         'DB_SET_VOD_SOURCE_PIN',

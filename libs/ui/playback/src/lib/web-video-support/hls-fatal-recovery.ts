@@ -1,14 +1,5 @@
-import Hls, { ErrorDetails, type ErrorData } from 'hls.js';
+import Hls, { ErrorDetails, ErrorTypes, type ErrorData } from 'hls.js';
 import { isServerBusyHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
-import {
-    decideHlsFatalRecovery,
-    hlsReloadDelayMs,
-    isRecoverableMediaError,
-    MEDIA_RECOVERED_AFTER_PLAYED_S,
-    MEDIA_RECOVERY_WINDOW_MS,
-    segmentRefusalPatienceMs,
-} from './hls-fatal-decision';
-import type { HlsListAgain } from './hls-list-again';
 import type { PausedCut } from './paused-cut';
 import {
     PlaceBeforeRestart,
@@ -35,41 +26,166 @@ import {
  * the same playlist, up to 30 times for a live channel. This does better:
  * a live channel reloads from the source URL the provider gave, so a playlist
  * whose token expired is asked again rather than refused again; a refusal of
- * that source itself stops after a few tries instead of 30. And while it still
- * holds some picture, only its list is asked again ({@link HlsListAgain}).
+ * that source itself stops after a few tries instead of 30.
  *
  * What does not change: before the first segment plays, a failure still goes
  * straight to the panel (a refused segment too, see {@link
- * segmentRefusalPatienceMs}) — the provider has said why (a refused channel, a
+ * REFUSED_SEGMENT_PATIENCE_MS}) — the provider has said why (a refused channel, a
  * saturated account, a dead stream), the live format fallback (`.m3u8` →
  * `.ts`) and the « ne répondent pas » marks read it, and its retry button is
  * there.
  */
 
+/** A live channel can come back after a long cut; a film that does not come
+ * back after a few tries will not (the old Aurora's numbers, `maxEssais`). */
+export const LIVE_MAX_NETWORK_ATTEMPTS = 30;
+export const VOD_MAX_NETWORK_ATTEMPTS = 6;
+/** The source itself refused while the channel was playing: an account taken
+ * elsewhere, a channel withdrawn. A few tries cover a provider that still
+ * counts the dropped connection for some seconds. */
+export const REFUSED_SOURCE_MAX_ATTEMPTS = 6;
+/** Media recoveries allowed within {@link MEDIA_RECOVERY_WINDOW_MS}; past
+ * them, the stream itself cannot be decoded here. */
+export const MEDIA_MAX_RECOVERIES = 3;
+export const MEDIA_RECOVERY_WINDOW_MS = 30_000;
 /**
- * DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: loaded again after a silence, a
- * channel came back once a piece reaches the buffer this long after. A piece,
- * then silence again, is not a channel that came back.
+ * 3R-HLS-REPRISE-IMAGE-SANS-FIN-F5 (Hugo, 19 Dec 2026 at 21:35): how long the
+ * picture must have played since the last media recovery for the older ones to
+ * be forgotten. Time alone forgot them: hls.js calls a frozen picture fatal
+ * 2 to 3 s after its media is back, so a provider slow enough to take 7 s more
+ * to send it again never reached three in 30 s, and a film that never moved
+ * was attached again and again, with no message. A choice, not a measure.
  */
-export const SILENT_CAME_BACK_MS = 10_000;
+export const MEDIA_RECOVERED_AFTER_PLAYED_S = 5;
 
 /**
- * DEFAUT-CHAINE-REFUSEE-RECHARGEE-TROP-TOT-F3: a channel whose list is refused
- * goes on with the picture it holds (20 s of TF1, 28 Dec 2026), and loads again
- * in the last second of it: the time to ask for its place first.
+ * 3R-HLS-MORCEAU-REFUSE-ATTENTE-31S-F4: how long segments may be refused
+ * before anything has played. hls.js asks the last one again for 31 s (1 + 2 +
+ * 4 + 8 + 8 + 8) on a black picture, and a live playlist that moves on starts
+ * that wait anew each time; a refused playlist, it gives up after about 3 s.
+ * The third try of a segment comes 3 s after the first: the same patience.
  */
-export const LAST_OF_THE_PICTURE_MS = 1_000;
+export const REFUSED_SEGMENT_PATIENCE_MS = 2_500;
+/** A live segment announced a little early answers 404 until it is written:
+ * it is given about the length of one. */
+export const MISSING_SEGMENT_PATIENCE_MS = 10_000;
+/** Request Timeout, Too Early, Too Many Requests: these ask to come back, and
+ * hls.js does. */
+const COME_BACK_HTTP_STATUSES: ReadonlySet<number> = new Set([408, 425, 429]);
 
-/** A channel's list, read again, refused or silent. */
-const LIST_DETAILS: ReadonlySet<string> = new Set([
-    ErrorDetails.LEVEL_LOAD_ERROR,
-    ErrorDetails.LEVEL_LOAD_TIMEOUT,
+const RETRY_STEP_MS = 1_000;
+const RETRY_MAX_MS = 8_000;
+const BUSY_STEP_MS = 3_000;
+const BUSY_MAX_MS = 15_000;
+
+/** What these errors carry no recovery for: a codec or a key the browser
+ * lacks fails the same way every time. */
+const NOT_RECOVERABLE_DETAILS: ReadonlySet<string> = new Set([
+    ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR,
+    ErrorDetails.BUFFER_ADD_CODEC_ERROR,
+    ErrorDetails.BUFFER_INCOMPATIBLE_CODECS_ERROR,
+    ErrorDetails.FRAG_DECRYPT_ERROR,
+    ErrorDetails.KEY_LOAD_ERROR,
+    ErrorDetails.KEY_LOAD_TIMEOUT,
 ]);
 
-type CutData = Pick<
-    ErrorData,
-    'type' | 'details' | 'fatal' | 'response' | 'errorAction'
->;
+const SOURCE_DETAILS: ReadonlySet<string> = new Set([
+    ErrorDetails.MANIFEST_LOAD_ERROR,
+    ErrorDetails.MANIFEST_LOAD_TIMEOUT,
+    ErrorDetails.MANIFEST_PARSING_ERROR,
+]);
+
+export type HlsFatalRecoveryAction =
+    | { readonly kind: 'give-up' }
+    | { readonly kind: 'recover-media'; readonly swapAudioCodec: boolean }
+    | { readonly kind: 'reload'; readonly delayMs: number };
+
+export interface HlsFatalRecoveryInput {
+    readonly type: unknown;
+    readonly details: unknown;
+    readonly httpStatus: number | undefined;
+    readonly isLive: boolean;
+    /** A segment reached the buffer since this source was loaded. */
+    readonly played: boolean;
+    /** Reloads since the last segment that reached the buffer. */
+    readonly networkAttempts: number;
+    /** Media recoveries within the last {@link MEDIA_RECOVERY_WINDOW_MS}, and
+     * older ones the picture has not played again since. */
+    readonly recentMediaRecoveries: number;
+}
+
+/** The delay before the n-th reload (1-based): the first at once — a
+ * segment that left the window is best replaced by the live edge now —,
+ * then growing; slower when the provider said it is saturated. */
+export function hlsReloadDelayMs(attempt: number, busy: boolean): number {
+    const n = Math.max(1, Math.floor(attempt));
+    return busy
+        ? Math.min(BUSY_MAX_MS, BUSY_STEP_MS * n)
+        : Math.min(RETRY_MAX_MS, RETRY_STEP_MS * (n - 1));
+}
+
+/** How long a segment refused with this status is worth asking for before
+ * anything has played; none when hls.js alone decides. */
+export function segmentRefusalPatienceMs(
+    httpStatus: number | undefined
+): number | undefined {
+    if (
+        httpStatus === undefined ||
+        httpStatus < 400 ||
+        httpStatus > 499 ||
+        COME_BACK_HTTP_STATUSES.has(httpStatus)
+    ) {
+        return undefined;
+    }
+    return httpStatus === 404
+        ? MISSING_SEGMENT_PATIENCE_MS
+        : REFUSED_SEGMENT_PATIENCE_MS;
+}
+
+export function decideHlsFatalRecovery(
+    input: HlsFatalRecoveryInput
+): HlsFatalRecoveryAction {
+    if (
+        typeof input.details === 'string' &&
+        NOT_RECOVERABLE_DETAILS.has(input.details)
+    ) {
+        return { kind: 'give-up' };
+    }
+    if (input.type === ErrorTypes.MEDIA_ERROR) {
+        return input.recentMediaRecoveries >= MEDIA_MAX_RECOVERIES
+            ? { kind: 'give-up' }
+            : {
+                  kind: 'recover-media',
+                  // hls.js's documented second step: the audio codec it
+                  // guessed may be the wrong one.
+                  swapAudioCodec: input.recentMediaRecoveries === 1,
+              };
+    }
+    if (input.type !== ErrorTypes.NETWORK_ERROR || !input.played) {
+        return { kind: 'give-up' };
+    }
+    const sourceRefused =
+        typeof input.details === 'string' &&
+        SOURCE_DETAILS.has(input.details) &&
+        input.httpStatus !== undefined &&
+        input.httpStatus >= 400 &&
+        input.httpStatus <= 499;
+    const maxAttempts = sourceRefused
+        ? REFUSED_SOURCE_MAX_ATTEMPTS
+        : input.isLive
+          ? LIVE_MAX_NETWORK_ATTEMPTS
+          : VOD_MAX_NETWORK_ATTEMPTS;
+    if (input.networkAttempts >= maxAttempts) {
+        return { kind: 'give-up' };
+    }
+    return {
+        kind: 'reload',
+        delayMs: hlsReloadDelayMs(
+            input.networkAttempts + 1,
+            isServerBusyHttpStatus(input.httpStatus)
+        ),
+    };
+}
 
 export type HlsRecoveryEngine = Pick<
     Hls,
@@ -101,8 +217,6 @@ export interface HlsFatalRecoveryOptions {
     readonly askPlace?: AskPlaceBeforeRestart | null;
     /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
     readonly pausedCut?: PausedCut;
-    /** A channel's: its list is asked again with it, the picture going on. */
-    readonly list?: Pick<HlsListAgain, 'askSource'>;
     readonly now?: () => number;
     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
     readonly clearTimer?: (handle: unknown) => void;
@@ -117,18 +231,8 @@ export interface HlsFatalRecoveryOptions {
 export class HlsFatalRecovery {
     private played = false;
     private networkAttempts = 0;
-    /** The last silence, then its reload; null once the channel came back. */
-    private silentAt: number | null = null;
     private mediaRecoveries: number[] = [];
     private timer: unknown = null;
-    /** What that timer does, when a picture that stops brings it forward. */
-    private pictureStopped: (() => void) | null = null;
-    /** The list is asked again: the end of the picture it has to come before. */
-    private listTimer: unknown = null;
-    /** Times it was, since the last segment that reached the buffer. */
-    private listTries = 0;
-    /** Cut in pause: « Lecture » goes to the broadcast, not to what it holds. */
-    private cutInPause = false;
     /** The media failed too while a reload waits: see {@link reload}. */
     private mediaFailedWhileWaiting = false;
     /** When the first segment was refused, nothing having played. */
@@ -138,16 +242,8 @@ export class HlsFatalRecovery {
 
     private readonly onFragBuffered = (): void => {
         this.played = true;
-        if (
-            this.silentAt !== null &&
-            this.now() - this.silentAt < SILENT_CAME_BACK_MS
-        )
-            return;
-        this.silentAt = null;
-        this.networkAttempts = this.listTries = 0;
+        this.networkAttempts = 0;
     };
-
-    private readonly onListRead = (): void => this.dropListTimer();
 
     constructor(
         private readonly hls: HlsRecoveryEngine,
@@ -155,34 +251,20 @@ export class HlsFatalRecovery {
     ) {
         this.place = new PlaceBeforeRestart(options.askPlace);
         hls.on(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
-        hls.on(Hls.Events.LEVEL_UPDATED, this.onListRead);
-    }
-
-    /** A reload is already on its way, or its place is taken. */
-    get inCharge(): boolean {
-        return this.waiting || this.listTimer !== null;
-    }
-
-    /** hls.js is stopped: a timer or a question runs, or the place is taken. */
-    private get waiting(): boolean {
-        return this.timer !== null || this.place.inCharge;
-    }
-
-    /** {@link handle}, for a channel that receives nothing any more. */
-    handleSilence(data: ErrorData, fail: () => void): boolean {
-        this.silentAt = this.now();
-        return this.handle(data, fail);
     }
 
     /** True when the error is taken in charge: no failure to show. */
-    handle(data: CutData, fail: () => void = () => undefined): boolean {
+    handle(
+        data: Pick<
+            ErrorData,
+            'type' | 'details' | 'fatal' | 'response' | 'errorAction'
+        >,
+        fail: () => void = () => undefined
+    ): boolean {
         if (this.disposed) {
             return false;
         }
-        if (
-            data.fatal !== true &&
-            (this.refusedTooLong(data) || this.listRefusedAgain(data))
-        ) {
+        if (data.fatal !== true && this.refusedTooLong(data)) {
             // What hls.js does itself once its own tries are spent.
             data.fatal = true;
             this.hls.stopLoad();
@@ -190,15 +272,14 @@ export class HlsFatalRecovery {
         if (data.fatal !== true) {
             return false;
         }
-        if (this.waiting) {
-            // hls.js stopped after its fatal.
+        if (this.timer !== null || this.place.inCharge) {
+            // A reload is already on its way, or its place is taken; hls.js
+            // stopped after its fatal.
             if (isRecoverableMediaError(data)) {
                 this.mediaFailedWhileWaiting = true;
-                this.pictureStopped?.();
             }
             return true;
         }
-        this.dropListTimer();
         const now = this.now();
         if (secondsPlayed(this.hls.media) >= MEDIA_RECOVERED_AFTER_PLAYED_S) {
             this.mediaRecoveries = this.mediaRecoveries.filter(
@@ -226,11 +307,19 @@ export class HlsFatalRecovery {
                 return true;
             case 'reload':
                 if (this.waitsForPlay(data, fail)) return true;
-                if (this.keepsPicture(data, fail, action.delayMs)) return true;
                 this.networkAttempts += 1;
                 this.timer = this.setTimer(() => {
                     this.timer = null;
-                    this.openAgain(data, fail, () => this.reload());
+                    if (this.disposed) return;
+                    // Paused since: here, or during the question.
+                    if (this.waitsForPlay(data, fail)) return;
+                    this.place.before({
+                        restart: () => {
+                            if (!this.waitsForPlay(data, fail)) this.reload();
+                        },
+                        tryLater: () => this.handle(data, fail),
+                        fail,
+                    });
                 }, action.delayMs);
                 // After the timer: a host that moves to another address at
                 // once disposes this recovery, and its reload with it.
@@ -239,162 +328,31 @@ export class HlsFatalRecovery {
         }
     }
 
-    /** `restart`, once the place is asked; never for a channel in pause. */
-    private openAgain(
-        data: CutData,
-        fail: () => void,
-        restart: () => void
-    ): void {
-        if (this.disposed) return;
-        // Paused since: here, or during the question.
-        if (this.waitsForPlay(data, fail)) return;
-        this.place.before({
-            restart: () => {
-                if (!this.waitsForPlay(data, fail)) restart();
-            },
-            tryLater: () => this.handle(data, fail),
-            fail,
-        });
-    }
-
-    /**
-     * True when only its list is refused to a channel that still has a picture
-     * to show: the list is asked again meanwhile, at the pace of the reloads,
-     * and the channel loads again when that picture ends. `reloadDelayMs`: what
-     * a reload waits for at least.
-     */
-    private keepsPicture(
-        data: CutData,
-        fail: () => void,
-        reloadDelayMs: number
-    ): boolean {
-        const leftMs = this.pictureLeftMs(data);
-        if (leftMs === 0) return false;
-        this.listTries += 1;
-        const delayMs = hlsReloadDelayMs(
-            this.listTries,
-            isServerBusyHttpStatus(readHttpStatus(data.response?.code))
-        );
-        const asksAgain = delayMs < leftMs;
-        const go = (): void => {
-            this.timer = this.pictureStopped = null;
-            this.openAgain(data, fail, () =>
-                asksAgain
-                    ? this.askListAgain(data, fail)
-                    : this.pictureEnds(data, fail)
-            );
-        };
-        this.timer = this.setTimer(
-            go,
-            asksAgain ? delayMs : Math.max(leftMs, reloadDelayMs)
-        );
-        this.pictureStopped = () => {
-            if (this.timer !== null) this.clearTimer(this.timer);
-            go();
-        };
-        return true;
-    }
-
-    private askListAgain(data: CutData, fail: () => void): void {
-        const leftMs = this.pictureLeftMs(data);
-        if (leftMs === 0) {
-            this.pictureEnds(data, fail);
-            return;
-        }
-        this.options.list?.askSource();
-        // Silent, the list would let the picture end.
-        this.listTimer = this.setTimer(() => {
-            this.listTimer = null;
-            this.hls.stopLoad();
-            this.openAgain(data, fail, () => this.pictureEnds(data, fail));
-        }, leftMs);
-        this.hls.startLoad(this.hls.media?.currentTime ?? -1);
-    }
-
-    /**
-     * Loads the channel again, unless he went back in what it holds since: up
-     * to a second before its last one is only a timer that came early.
-     */
-    private pictureEnds(data: CutData, fail: () => void): void {
-        if (this.pictureLeftMs(data) > LAST_OF_THE_PICTURE_MS) {
-            if (!this.handle(data, fail)) fail();
-            return;
-        }
-        this.networkAttempts += 1;
-        this.options.onReconnecting?.();
-        // Its host may have moved to another address.
-        if (!this.disposed) this.reload();
-    }
-
-    /** What a refused list leaves to show, but its last second; 0: nothing. */
-    private pictureLeftMs(data: CutData): number {
-        const kept =
-            this.options.list !== undefined &&
-            LIST_DETAILS.has(data.details) &&
-            !this.cutInPause &&
-            !this.mediaFailedWhileWaiting;
-        return kept
-            ? Math.max(0, msAhead(this.hls.media) - LAST_OF_THE_PICTURE_MS)
-            : 0;
-    }
-
-    /** Asked again, it is refused once more: hls.js's own tries are over. */
-    private listRefusedAgain(data: CutData): boolean {
-        return this.listTimer !== null && LIST_DETAILS.has(data.details);
-    }
-
-    private dropListTimer(): void {
-        if (this.listTimer !== null) this.clearTimer(this.listTimer);
-        this.listTimer = null;
-    }
-
-    /**
-     * Its pause lasts (`LongPause`): a channel stops loading, what it holds
-     * kept, and gives its place up until « Lecture ». `data`: the cut it
-     * becomes if its account does not answer then.
-     */
-    rest(data: CutData, fail: () => void): void {
-        const { isLive, pausedCut } = this.options;
-        if (this.disposed || !isLive()) return;
-        if (this.waiting) return;
-        const rests = pausedCut?.rests(this.place, {
-            restart: () => this.reload(),
-            tryLater: () => this.handle(data, fail),
-            fail,
-        });
-        if (!rests) return;
-        this.cutInPause = true;
-        this.dropListTimer();
-        this.hls.stopLoad();
-    }
-
     dispose(): void {
         this.disposed = true;
         this.place.drop();
         this.options.pausedCut?.drop();
         if (this.timer !== null) {
             this.clearTimer(this.timer);
-            this.timer = this.pictureStopped = null;
+            this.timer = null;
         }
-        this.dropListTimer();
         this.hls.off(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
-        this.hls.off(Hls.Events.LEVEL_UPDATED, this.onListRead);
     }
 
     /**
      * True for a channel in pause: « Lecture » takes this cut in charge, as if
      * it had just come. A film reloads without playing.
      */
-    private waitsForPlay(data: CutData, fail: () => void): boolean {
+    private waitsForPlay(
+        data: Parameters<HlsFatalRecovery['handle']>[0],
+        fail: () => void
+    ): boolean {
         const { isLive, pausedCut } = this.options;
         if (!isLive() || !pausedCut) return false;
         const waits = pausedCut.holds(() => {
             if (!this.handle(data, fail)) fail();
         }, true);
-        if (waits) {
-            this.networkAttempts = 0;
-            this.cutInPause = true;
-        }
+        if (waits) this.networkAttempts = 0;
         return waits;
     }
 
@@ -423,9 +381,8 @@ export class HlsFatalRecovery {
 
     private reload(): void {
         const mediaFailed = this.mediaFailedWhileWaiting;
-        this.mediaFailedWhileWaiting = this.cutInPause = false;
+        this.mediaFailedWhileWaiting = false;
         if (this.options.isLive()) {
-            if (this.silentAt !== null) this.silentAt = this.now();
             // From the source again: a fresh playlist (and token) at the live
             // edge, where the stopped one would be refused again.
             this.hls.loadSource(this.options.url);
@@ -484,23 +441,13 @@ export function secondsPlayed(
     return seconds;
 }
 
-/** How long the picture goes on with what the element holds, at its speed. */
-export function msAhead(
-    media: Pick<
-        HTMLMediaElement,
-        'buffered' | 'currentTime' | 'playbackRate'
-    > | null
-): number {
-    const ranges = media?.buffered;
-    if (!ranges) return 0;
-    const { currentTime, playbackRate } = media;
-    for (let i = 0; i < ranges.length; i++) {
-        if (ranges.start(i) <= currentTime && currentTime < ranges.end(i))
-            return (
-                ((ranges.end(i) - currentTime) * 1_000) / (playbackRate || 1)
-            );
-    }
-    return 0;
+function isRecoverableMediaError(
+    data: Pick<ErrorData, 'type' | 'details'>
+): boolean {
+    return (
+        data.type === ErrorTypes.MEDIA_ERROR &&
+        !NOT_RECOVERABLE_DETAILS.has(data.details)
+    );
 }
 
 function readHttpStatus(value: unknown): number | undefined {

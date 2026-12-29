@@ -106,7 +106,7 @@ describe('the Home page, in the old one’s words', () => {
             /class="hero__dots"[\s\S]*?'WORKSPACE\.DASHBOARD\.HERO_THUMBNAILS_LABEL'/
         );
         expect(hero).toMatch(
-            /'WORKSPACE\.DASHBOARD\.HERO_SHOW_SLIDE'\s*\| translate\s*: \{\s*index: thumbnail\.place \+ 1,\s*count: thumbnails\.count\(\),\s*title: thumbnail\.title,/
+            /'WORKSPACE\.DASHBOARD\.HERO_SHOW_SLIDE'\s*\| translate\s*: \{\s*index: \$index \+ 1,\s*count: \$count,\s*title: slide\.title,/
         );
     });
 });

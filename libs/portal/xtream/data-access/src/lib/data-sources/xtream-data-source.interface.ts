@@ -345,13 +345,6 @@ export interface IXtreamDataSource {
     ): Promise<boolean>;
 
     /**
-     * « Réessayer »: the lists of a type this session looked for and did not
-     * find — on the PC, or on this phone — are looked for again. Those it has
-     * stay. Only the phone's data source remembers that it found none.
-     */
-    forgetMissingLists?(playlistId: string): void;
-
-    /**
      * Get content/streams for a playlist and type
      * @param onProgress - Optional callback for import progress (count)
      * @param onTotal - Optional callback for total items to import

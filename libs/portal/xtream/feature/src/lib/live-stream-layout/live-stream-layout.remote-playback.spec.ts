@@ -10,7 +10,6 @@ import {
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
-import { XtreamLiveChannelRecall } from './xtream-live-channel-recall';
 
 describe('Xtream live playback in the app', () => {
     const {
@@ -172,20 +171,6 @@ describe('Xtream live playback in the app', () => {
             expect(tuned()).toBe(103);
             expect(component.zapChannel('previous')).toBe(true);
             expect(tuned()).toBe(102);
-        });
-
-        // DEFAUT-CHAINE-SUIVANTE-EN-RAFALE-F6.
-        it('pressed in a row, leaves ⌫ the channel he watched', () => {
-            const { fixture, component } = playingInList(5);
-            const recall = fixture.debugElement.injector.get(
-                XtreamLiveChannelRecall
-            );
-
-            component.zapChannel('next', false);
-            component.zapChannel('next', true);
-            component.zapChannel('next', true);
-            expect(tuned()).toBe(104);
-            expect(recall.previousId()).toBe(101);
         });
 
         it('tunes nothing, and retries nothing, with a single channel', () => {

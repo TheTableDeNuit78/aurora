@@ -26,8 +26,6 @@ export class CatalogReadAhead {
     private readonly lists = new Map<string, ListAhead>();
     /** The store holds these until it leaves their account: no more reads. */
     private readonly taken = new Set<string>();
-    /** Already handed to their `ready`: every page opened asks again. */
-    private readonly handedOver = new WeakSet<readonly unknown[]>();
     /** The revision answered as the pointer reached a tab. */
     private asked: { readonly at: number; readonly revision: number } | null =
         null;
@@ -53,7 +51,7 @@ export class CatalogReadAhead {
             this.lists.set(key, { revision, rows });
             // Its taker sees a failure; one never taken is never unhandled.
             before = rows
-                .then((read) => read && this.handOver(read, ready))
+                .then((read) => read && ready?.(read))
                 .catch(() => undefined);
         }
         await before;
@@ -106,16 +104,6 @@ export class CatalogReadAhead {
                 this.taken.delete(key);
             }
         }
-    }
-
-    /** Once: the same rows, still true, have their work done. */
-    private handOver(
-        rows: readonly unknown[],
-        ready: ListToRead['ready']
-    ): void {
-        if (!ready || this.handedOver.has(rows)) return;
-        ready(rows);
-        this.handedOver.add(rows);
     }
 
     private askedAtTheTab(): number | null {

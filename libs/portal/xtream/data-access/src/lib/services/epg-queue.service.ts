@@ -9,9 +9,8 @@ import {
     EpgSourceSettingsService,
     SettingsStore,
 } from '@iptvnator/services';
-import { hasRunOut, KeptEpgAnswers } from './epg-kept-answers';
+import { KeptEpgAnswers } from './epg-kept-answers';
 import {
-    askedFirst,
     type EpgQueueEntry,
     programmeOf,
     programmesOnThisPc,
@@ -69,18 +68,15 @@ export class EpgQueueService implements OnDestroy {
     );
     /**
      * A source's programmes are in: « nothing on this channel », answered or
-     * on its way, may be wrong now, and so may a guide that has stopped. The
-     * programmes on or to come stay.
+     * on its way, may be wrong now. The programmes known stay.
      */
     private readonly importSubscription = this.sources.imported$.subscribe(
         () => {
-            const offsetMinutes = this.epgOffsetMinutes();
             for (const id of new Set([
                 ...this.answers.streamIds(),
                 ...this.inFlight,
             ])) {
-                const items = this.answers.last(id) ?? [];
-                if (hasRunOut(items, offsetMinutes)) this.invalidate(id);
+                if (!this.answers.last(id)?.length) this.invalidate(id);
             }
         }
     );
@@ -302,15 +298,6 @@ export class EpgQueueService implements OnDestroy {
         this.retireStateOfPreviousOffset();
         const generation = ++this.enqueueGeneration;
 
-        // The latest viewport at once, before anything is awaited: a running
-        // queue drops the rows scrolled past, and a list that closes while its
-        // request still waits below stays closed (`forgetVisible`). Set once
-        // the mappings were back, it returned the tiles of a Direct just left,
-        // and each was asked for; an older request, back last, emptied the
-        // queue of the newer one.
-        this.visibleSet = new Set(visibleIds);
-        this.queue = [];
-
         const normalized: EpgQueueEntry[] = streams.map((entry) =>
             typeof entry === 'number' ? { streamId: entry } : { ...entry }
         );
@@ -325,6 +312,12 @@ export class EpgQueueService implements OnDestroy {
         if (typeof window.electron?.getEpgMappingsBatch === 'function') {
             await resolveManualMappings(normalized);
         }
+
+        // Make the latest viewport visible to any currently running queue
+        // before the async XMLTV prefetch returns, so stale queued provider
+        // requests are dropped immediately on fast scroll.
+        this.visibleSet = new Set(visibleIds);
+        this.queue = [];
 
         const programmes = await programmesOnThisPc(
             this.fallbackService,
@@ -368,15 +361,13 @@ export class EpgQueueService implements OnDestroy {
             }
         }
 
-        for (const { streamId } of shown) this.awaitingProvider.add(streamId);
-        // Each one asked before a row that waits keeps it empty 0.2 s more
-        // (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
-        this.queue = askedFirst(ids, normalized, this.awaitingProvider);
+        this.queue = [...ids];
 
         // The provider is asked two channels at a time, 0.2 s apart; what
         // is known of all of them is here now
         // (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
         for (const preview of shown) {
+            this.awaitingProvider.add(preview.streamId);
             this.epgResult$.next(preview);
         }
 
@@ -506,13 +497,13 @@ export class EpgQueueService implements OnDestroy {
                 return;
             }
 
-            // Run out, this PC's guide stands in, as in Favorites.
-            const { items } = outcome;
+            if (outcome.items.length > 0) {
+                this.recordSuccess(streamId, outcome.items);
+                return;
+            }
+
             const xmltv = this.xmltvPreviewByStreamId.get(streamId);
-            this.recordSuccess(
-                streamId,
-                xmltv && hasRunOut(items, offsetMinutes) ? [xmltv] : items
-            );
+            this.recordSuccess(streamId, xmltv ? [xmltv] : []);
         } finally {
             // Only release the in-flight marker if this request still owns it.
             // When invalidate() cleared it mid-flight, a later re-enqueue may

@@ -268,7 +268,6 @@ describe('FirebaseBackupService', () => {
         });
         await signIn(service);
         await ready(service);
-        const flushes = jest.spyOn(FirebaseBackupRunner.prototype, 'flushNow');
         // A first send: the next one waits for the cadence (60 s here).
         base.put('favorite', k(ACCOUNT_ID, 'movie', '7'), {
             type: 'movie',
@@ -276,10 +275,7 @@ describe('FirebaseBackupService', () => {
             title: 'Ran',
         });
         expect((await service.sendNow()).ok).toBe(true);
-        // The watch may have seen « Ran » meanwhile and asked one more send:
-        // it ends first, else it takes the position along, nothing to flush.
-        await Promise.all(flushes.mock.results.map((call) => call.value));
-        flushes.mockClear();
+        const flushes = jest.spyOn(FirebaseBackupRunner.prototype, 'flushNow');
         base.put('position', k(ACCOUNT_ID, 'episode', '303'), position(2718));
         await waitFor(
             () => JSON.stringify(fake.snapshot()).includes('2718'),

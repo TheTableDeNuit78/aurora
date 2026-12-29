@@ -43,7 +43,6 @@ import { BehaviorSubject, NEVER, of } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { provideAccountFullHeld } from '../account-full/testing/account-full-check.testing';
-import { provideFilmNotAsked } from './vod-details-route.harness';
 import { provideSheetCountriesNotRead } from '../xtream-sheet-countries.testing';
 
 // The actor's page, loaded with the person asked ahead.
@@ -66,6 +65,7 @@ class StubPortalInlinePlayerComponent {
     readonly alternativeSources = input<unknown>([]);
     readonly providerSilent = input(false);
     readonly allSources = input<unknown>([]);
+    readonly sourcesMatchKind = input<unknown>(null);
     readonly sourcesAutoFailoverEnabled = input(false);
     readonly sourcesPlaybackLive = input(false);
     readonly sourcesAutoFailoverToggled = output<boolean>();
@@ -231,7 +231,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             imports: [VodDetailsRouteComponent],
             providers: [
                 provideAccountFullHeld(),
-                provideFilmNotAsked(),
                 provideSheetCountriesNotRead(),
                 {
                     provide: ActivatedRoute,
@@ -274,7 +273,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                         vodCategories,
                         vodStreamsPlaylistId,
                         vodCategoriesPlaylistId,
-                        selectionResets: signal(0),
                         fetchVodDetailsWithMetadata: jest.fn(),
                         cancelDetailsRequest: jest.fn(),
                         checkFavoriteStatus: jest.fn(),

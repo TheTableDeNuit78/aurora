@@ -8,7 +8,6 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { Subject } from 'rxjs';
-import { CatalogHiddenToastComponent } from '@iptvnator/portal/shared/ui';
 import type {
     PortalCatalogCardActions,
     PortalCatalogGridFavorites,
@@ -17,6 +16,7 @@ import type {
     PortalCatalogTitleLists,
 } from '@iptvnator/portal/shared/util';
 import { CatalogCardMenuComponent } from './catalog-card-menu.component';
+import { CatalogHiddenToastComponent } from './catalog-hidden-toast.component';
 
 // C73 B (Hugo, 18 Nov 2026 at 20:05): the old card's « Masquer ce titre »
 // (`MediaCard.tsx:236-263`): its right-click menu, then « Masqué » and its

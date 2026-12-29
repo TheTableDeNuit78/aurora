@@ -9,7 +9,10 @@ import {
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
-import type { PortalActivityItem } from '@iptvnator/shared/interfaces';
+import {
+    resolvePortalActivityWatchKind,
+    type PortalActivityItem,
+} from '@iptvnator/shared/interfaces';
 import {
     DashboardDataService,
     isHiddenDashboardTitle,
@@ -37,7 +40,6 @@ import {
 import {
     dashboardHeroFirstPlaces,
     dashboardHeroThumbnailRow,
-    dashboardHeroTitleAhead,
 } from './dashboard-hero-places';
 import { dashboardHeroSkeleton } from './dashboard-hero-skeleton';
 import {
@@ -54,33 +56,29 @@ import {
     DASHBOARD_HERO_SOURCES,
     DashboardHeroShownTitles,
 } from './dashboard-hero-sources';
+import { dashboardTitleDisplay } from './dashboard-title-display.util';
 import {
     DASHBOARD_HERO_TYPE_LABEL_KEYS,
     dashboardHeroAddedThisWeek,
     dashboardHeroFavorite,
-    dashboardHeroNaming,
     dashboardHeroReasonLabelKey,
     dashboardHeroSlideId,
+    dashboardHeroSlideTitle,
     dashboardHeroSourceLabel,
     dashboardHeroTechnicalLine,
     type DashboardHeroTranslate,
 } from './dashboard-hero-slide-fields';
 import { DashboardHeroDraw } from './dashboard-hero-draw';
 import { dashboardHeroSecondImages } from './dashboard-hero-second-image';
-import {
-    dashboardHeroSlidesDrawn,
-    injectDashboardHeroStills,
-} from './dashboard-hero-still';
-import {
-    dashboardHeroWideCandidates,
-    dashboardHeroWideImages,
-} from './dashboard-hero-wide-images';
 import { injectDashboardTitleCountries } from './dashboard-rail-countries';
 import {
     dashboardHeroBackdropUrl,
     dashboardPosterUrl,
 } from './dashboard-image-quality';
-import { playbackProgressPercent } from './dashboard-playback.utils';
+import {
+    buildDashboardEpisodeBadge,
+    playbackProgressPercent,
+} from './dashboard-playback.utils';
 
 const isFilmOrSeries = (item: Pick<PortalActivityItem, 'type'>) =>
     item.type === 'movie' || item.type === 'series';
@@ -110,19 +108,12 @@ export class DashboardHeroSlidesPresenter {
         this.translate.instant(key, params);
     private readonly languageTick = injectTranslationTick();
 
+    private readonly images = new DashboardHeroImages(
+        inject(DASHBOARD_HERO_IMAGE_DECODER)
+    );
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     /** Films and Series: every wide image decoded apart before it shows (#11). */
     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
-    /** And the first title's kept drawn: the next visit decodes nothing for it. */
-    private readonly stills = injectDashboardHeroStills(this.decodeFirst, () =>
-        this.postersOnly() || this.slides().length < this.sources().length
-            ? null
-            : (this.slides()[0]?.backdropUrl ?? null)
-    );
-    private readonly images = new DashboardHeroImages(
-        inject(DASHBOARD_HERO_IMAGE_DECODER),
-        this.stills.keys()
-    );
     /** Films' own titles, when the hero is the old Aurora's Films showcase. */
     private readonly ownSources = inject(DASHBOARD_HERO_SOURCES, {
         optional: true,
@@ -251,25 +242,14 @@ export class DashboardHeroSlidesPresenter {
               )
     );
 
-    readonly slides = dashboardHeroSlidesDrawn(this.stills, () =>
-        this.shownSources().map((source) => this.toSlide(source))
-    );
+    readonly slides = computed<DashboardHeroSlide[]>(() => {
+        this.languageTick();
+        return this.shownSources().map((source) => this.toSlide(source));
+    });
 
-    /**
-     * The thumbnails' places: a title still off screen keeps its own, its
-     * picture and its name there as soon as its wide image is known.
-     */
+    /** The thumbnails' places: a title still off screen keeps its own. */
     readonly thumbnails = computed(() =>
-        dashboardHeroThumbnailRow(
-            this.sources(),
-            this.shownSources(),
-            (source) =>
-                dashboardHeroTitleAhead(
-                    source,
-                    this.wideImageOf(source.item),
-                    () => this.namingOf(source.item).title
-                )
-        )
+        dashboardHeroThumbnailRow(this.sources(), this.shownSources())
     );
 
     /**
@@ -330,12 +310,17 @@ export class DashboardHeroSlidesPresenter {
         });
 
         if (this.decodeFirst) {
-            // Each place's best wide image that has not failed, decoded
-            // apart, and that one only; a failed one hands the decode to the
-            // next (#11). Each title decoded two, and showed one of them.
+            // Each place's first wide image that has not failed, decoded
+            // apart; a failed one hands the decode to the next (#11).
             effect(() => {
+                const failed = this.failedImages();
                 const urls = this.sources()
-                    .map((source) => this.wideImageOf(source.item))
+                    .map((source) =>
+                        this.wideCandidates(
+                            source.item,
+                            this.extrasFor(source.item)
+                        ).find((url) => !failed[url])
+                    )
                     .filter((url): url is string => !!url);
                 untracked(() =>
                     urls.forEach((url) => this.images.prepare(url))
@@ -364,14 +349,9 @@ export class DashboardHeroSlidesPresenter {
         });
     }
 
-    /**
-     * The home page shows a wide image at once, and switches to the one with
-     * no text when it is decoded. Films and Series ask for it in the order
-     * of their places (the constructor's effect).
-     */
     private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
         const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        if (textless && !this.decodeFirst) {
+        if (textless) {
             this.images.prepare(textless);
         }
     }
@@ -388,15 +368,6 @@ export class DashboardHeroSlidesPresenter {
         return this.heroTmdb.isEnabled()
             ? (this.tmdbExtras().get(this.heroTmdb.keyFor(item)) ?? null)
             : null;
-    }
-
-    /** Its best wide image that has not failed: the one it shows. */
-    private wideImageOf(item: PortalActivityItem): string | undefined {
-        return dashboardHeroWideImages(
-            item,
-            this.extrasFor(item),
-            this.screenPixels
-        ).find((url) => !this.failedImages()[url]);
     }
 
     /**
@@ -419,11 +390,7 @@ export class DashboardHeroSlidesPresenter {
             {
                 backdropUrls: [
                     textless && ready[textless] ? textless : null,
-                    ...dashboardHeroWideCandidates(
-                        item,
-                        extras,
-                        this.screenPixels
-                    ).map(drawable),
+                    ...this.wideCandidates(item, extras).map(drawable),
                 ],
                 posterUrl: dashboardPosterUrl(item.poster_url),
             },
@@ -456,7 +423,7 @@ export class DashboardHeroSlidesPresenter {
             return 'ready';
         }
         const failed = this.failedImages();
-        const urls = dashboardHeroWideImages(item, extras, this.screenPixels);
+        const urls = this.wideCandidates(item, extras);
         // Its wide image still decoding apart, or TMDB yet to answer: it
         // keeps its place, off screen.
         if (
@@ -466,20 +433,22 @@ export class DashboardHeroSlidesPresenter {
         ) {
             return 'pending';
         }
-        return urls.length > 0 && urls.every((url) => failed[url])
+        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
+        const known = textless ? [textless, ...urls] : urls;
+        return known.length > 0 && known.every((url) => failed[url])
             ? 'broken'
             : 'none';
     }
 
-    private namingOf(
+    /** The wide images that may carry text, in Hugo's order: the provider's, then TMDB's. */
+    private wideCandidates(
         item: PortalActivityItem,
-        position = this.data.getPlaybackPositionForItem(item)
-    ) {
-        // For a slide and for a thumbnail ahead of its own: both follow the
-        // app's language.
-        this.languageTick();
-        const countries = this.titleCountries(item.playlist_id, item.type);
-        return dashboardHeroNaming(item, position, countries, this.instant);
+        extras: DashboardHeroTmdbExtras | null
+    ): string[] {
+        return [
+            this.sharpBackdrop(item.backdrop_url),
+            this.sharpBackdrop(extras?.backdropUrl),
+        ].filter((url): url is string => !!url);
     }
 
     private toSlide(source: DashboardHeroSource): DashboardHeroSlide {
@@ -494,16 +463,28 @@ export class DashboardHeroSlidesPresenter {
               )
             : this.artworkFor(item, extras);
 
-        const { watchKind, episodeBadge, display, title } = this.namingOf(
+        // Watch kind: a Stalker embedded-VOD show routes as a movie
+        const watchKind = resolvePortalActivityWatchKind(item) ?? item.type;
+        const episodeBadge = buildDashboardEpisodeBadge(
             item,
-            position
+            position,
+            this.instant
         );
+        // A film or a series is written as the old Aurora wrote it ("FR -
+        // Trance" → "Trance" under a framed "FR"), its closing country kept
+        // only where it tells two of its account's titles apart (D798).
+        const countries = this.titleCountries(item.playlist_id, item.type);
+        const display = dashboardTitleDisplay(item.title, countries);
         return {
             ...artwork,
             id: dashboardHeroSlideId(source),
             kind: source.kind,
             contentType: item.type,
-            title,
+            title: dashboardHeroSlideTitle(
+                display.name,
+                watchKind,
+                episodeBadge
+            ),
             language: display.language,
             newThisWeek: dashboardHeroAddedThisWeek(source),
             technical: dashboardHeroTechnicalLine(

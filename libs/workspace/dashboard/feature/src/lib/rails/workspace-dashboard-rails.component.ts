@@ -49,11 +49,12 @@ import {
     dashboardXtreamFavoriteTarget,
     GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
-import { dashboardPosterUrl } from './dashboard-image-quality';
-import { injectDashboardWideCards } from './dashboard-wide-cards';
+import {
+    dashboardPosterUrl,
+    dashboardWideCardImages,
+} from './dashboard-image-quality';
 import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
-import { injectDashboardRailsBelow } from './dashboard-rails-below';
 import {
     injectDashboardCategoryNames,
     injectDashboardTitleCountries,
@@ -83,11 +84,7 @@ import { DashboardHeroComponent } from './dashboard-hero.component';
 import { DashboardPcFilmComponent } from './dashboard-pc-film.component';
 import { DashboardProviderNoticeComponent } from './dashboard-provider-notice.component';
 import { DashboardOfflineRailComponent } from './dashboard-offline-rail.component';
-import {
-    injectPcFilmCards,
-    injectPcLibraryCards,
-    PC_LIBRARY_LINK,
-} from './dashboard-pc-film-cards';
+import { injectPcFilmCards } from './dashboard-pc-film-cards';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';
@@ -189,27 +186,19 @@ export class WorkspaceDashboardRailsComponent {
     readonly railOrder = computed(() =>
         normalizeDashboardRailOrder(this.settingsStore.dashboardRailOrder?.())
     );
-    /** The height kept for the rows under the window, until the first image. */
-    protected readonly roomBelow = injectDashboardRailsBelow();
-
-    private readonly continueWatchingShown = computed(() =>
-        this.data
-            .continueWatchingItems()
-            .filter(isContinueWatchingRecentItem)
-            .slice(0, CONTINUE_WATCHING_RAIL_LIMIT)
-    );
-    private readonly wideCardImages = injectDashboardWideCards(
-        this.continueWatchingShown
-    );
 
     readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
         this.languageTick();
-        return this.continueWatchingShown().map((item) => ({
-            ...this.toRecentCard(item),
-            // A 16:9 card: the wide image, framed for it, when the
-            // title has one (Hugo, 17 Nov 2026 at 20:30: « bien cadre »).
-            ...this.wideCardImages(item),
-        }));
+        return this.data
+            .continueWatchingItems()
+            .filter(isContinueWatchingRecentItem)
+            .slice(0, CONTINUE_WATCHING_RAIL_LIMIT)
+            .map((item) => ({
+                ...this.toRecentCard(item),
+                // A 16:9 card: the wide image, framed for it, when the
+                // title has one (Hugo, 17 Nov 2026 at 20:30: « bien cadre »).
+                ...dashboardWideCardImages(item),
+            }));
     });
 
     readonly continueWatchingCards = computed<DashboardRailCard[]>(() =>
@@ -355,10 +344,6 @@ export class WorkspaceDashboardRailsComponent {
     /** Idea 137: on the phone, what is downloaded on its PC. */
     readonly pcFilmCards = injectPcFilmCards();
 
-    /** « Mes fichiers »: on the phone, the films of its PC's disks. */
-    readonly pcLibraryCards = injectPcLibraryCards();
-    readonly pcLibraryLink = PC_LIBRARY_LINK;
-
     readonly xtreamRecentSeriesSeeAllLink = computed(() =>
         recentlyAddedSeeAllLink(this.data.xtreamRecentlyAddedSeries(), 'series')
     );
@@ -420,7 +405,6 @@ export class WorkspaceDashboardRailsComponent {
             // Each as its block in the template decides it.
             railsShown: [
                 () => this.pcFilmCards().length > 0,
-                () => this.pcLibraryCards().length > 0,
                 () =>
                     rails.continueWatching &&
                     this.continueWatchingCards().length > 0,

@@ -200,32 +200,15 @@ interface CountryEntry {
 }
 
 /** {@link channelsToldApartByCountry}, its names given one at a time. */
-export function createCountryComparison<
-    T extends CountryEntry = CountryEntry,
->(): {
-    add(entry: T): void;
+export function createCountryComparison(): {
+    add(entry: CountryEntry): void;
     /** Once every name is given. */
     apart(): ReadonlySet<string>;
-    /**
-     * Once every name is given: the few that count, those that end with a
-     * country and their namesakes. Of any part of the account, they alone
-     * give the same answer as the whole part.
-     */
-    compared(): readonly T[];
 } {
     const codes = new Map<string, string>();
     const firstWords = new Set<string>();
     const apart = new Set<string>();
-    const withCountry: T[] = [];
-    const others: T[] = [];
-    const namesakes = () =>
-        codes.size === 0
-            ? []
-            : others.filter(
-                  ({ prefix, name }) =>
-                      firstWords.has(firstWord(name)) &&
-                      codes.has(keyOf(prefix, name))
-              );
+    const others: CountryEntry[] = [];
     return {
         add(entry) {
             const country = entry.name.includes('(')
@@ -235,7 +218,6 @@ export function createCountryComparison<
                 others.push(entry);
                 return;
             }
-            withCountry.push(entry);
             const base = country.before + country.after;
             const key = keyOf(entry.prefix, base);
             const seen = codes.get(key);
@@ -244,11 +226,14 @@ export function createCountryComparison<
             firstWords.add(firstWord(base));
         },
         apart() {
-            for (const { prefix, name } of namesakes())
-                apart.add(keyOf(prefix, name));
+            if (codes.size === 0) return apart;
+            for (const { prefix, name } of others) {
+                if (!firstWords.has(firstWord(name))) continue;
+                const key = keyOf(prefix, name);
+                if (codes.has(key)) apart.add(key);
+            }
             return apart;
         },
-        compared: () => [...withCountry, ...namesakes()],
     };
 }
 

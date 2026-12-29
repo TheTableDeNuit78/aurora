@@ -43,7 +43,6 @@ import type { DownloadSeriesCardViewModel } from './download-manager.viewmodel';
 import { DownloadsComponent } from './downloads.component';
 import { LIBRARY_RESCAN_MIN_MS } from './library/library-rescan';
 import { deferred, download } from './testing/download-item.fixture';
-import { registerFilesTabCases } from './testing/downloads-files-tab.cases';
 import { registerOpeningCases } from './testing/downloads-opening.cases';
 import { registerRelocationCases } from './testing/downloads-relocation.cases';
 import type { ThroughputPanelData } from './throughput/download-throughput-panel.component';
@@ -60,7 +59,6 @@ interface ExpectedDownloadsComponent {
     readonly categories: () => readonly XtreamCategory[];
     readonly model: () => {
         readonly active: readonly { readonly item: DownloadItem }[];
-        readonly disk: readonly unknown[];
         readonly activeCount: number;
         readonly trackedBytes: number;
     };
@@ -102,7 +100,7 @@ describe('DownloadsComponent', () => {
     let dialogConfigs: ConfirmConfig[];
     let dialogActionListener:
         ((action: { type: string; item: DownloadItem }) => void) | undefined;
-    let dialogClosed: Subject<boolean | undefined>;
+    let dialogClosed: Subject<void>;
     let dialogActionUnsubscribe: jest.Mock;
     let dialogSetInput: jest.Mock;
     let dialogClose: jest.Mock;
@@ -176,7 +174,7 @@ describe('DownloadsComponent', () => {
             navigate: jest.fn(async () => true),
         };
         dialogConfigs = [];
-        dialogClosed = new Subject<boolean | undefined>();
+        dialogClosed = new Subject<void>();
         dialogActionUnsubscribe = jest.fn();
         dialogSetInput = jest.fn();
         dialogClose = jest.fn();
@@ -961,24 +959,20 @@ describe('DownloadsComponent', () => {
     // the list alone — « Retirer » asks to delete it, the row goes with it.
     it('removes a finished file on the disk from the disk, never from the list alone', () => {
         const item = download(8, { status: 'completed' });
-        downloads.set([item, download(9, { status: 'completed' })]);
 
         component.runAction({ type: 'remove', item });
 
         expect(dialogConfigs).toEqual([]);
-        expect(matDialog.open.mock.calls).toMatchObject([
-            [
-                expect.any(Function),
-                { data: { files: [{ title: 'Download 8' }] } },
-            ],
-        ]);
+        expect(matDialog.open).toHaveBeenCalledTimes(1);
+        expect(matDialog.open).toHaveBeenCalledWith(
+            expect.any(Function),
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    files: [expect.objectContaining({ title: 'Download 8' })],
+                }),
+            })
+        );
         expect(downloadsService.removeDownload).not.toHaveBeenCalled();
-
-        // Confirmed, its row is out at once, the disk's answer not yet there
-        // (5-SUR-LE-DISQUE-OTER-101MS-F8); the other one stays.
-        downloadsService.isAvailable.set(false);
-        dialogClosed.next(true);
-        expect(component.model().disk).toHaveLength(1);
     });
 
     it.each(['remove', 'clear'])(
@@ -1233,7 +1227,7 @@ describe('DownloadsComponent', () => {
         downloads.set([]);
         expect(membersInput?.()).toEqual([]);
 
-        dialogClosed.next(undefined);
+        dialogClosed.next();
         expect(dialogActionUnsubscribe).toHaveBeenCalledTimes(1);
     });
 
@@ -1251,7 +1245,6 @@ describe('DownloadsComponent', () => {
     });
     registerOpeningCases(suite);
     registerRelocationCases(suite);
-    registerFilesTabCases(suite);
 
     it('renders one scroll owner with fixed controls and the two lists of rows', () => {
         downloads.set([download(14, { status: 'downloading' }), download(15)]);
@@ -1263,7 +1256,9 @@ describe('DownloadsComponent', () => {
         const named =
             '.downloads__content[data-workspace-scroll-key="downloads-active"]';
         expect(root.querySelector(named)).not.toBeNull();
-        expect(byTestId('downloads-filters')).toBeTruthy();
+        expect(
+            root.querySelector('[data-test-id="downloads-filters"]')
+        ).toBeTruthy();
         expect(root.querySelector('app-download-queue')).toBeTruthy();
         // The old Aurora: « En cours (N) » then « Historique », no posters.
         const section = (name: string) =>
@@ -1273,7 +1268,10 @@ describe('DownloadsComponent', () => {
         // The finished file is in « Sur le disque », counted on its tab.
         expect(section('history') ?? '').not.toContain('Download 15');
         expect(root.querySelector('app-download-library')).toBeNull();
-        expect(byTestId('downloads-tab-disk')?.textContent).toContain('1');
+        expect(
+            root.querySelector('[data-test-id="downloads-tab-disk"]')
+                ?.textContent
+        ).toContain('1');
     });
 
     /*
