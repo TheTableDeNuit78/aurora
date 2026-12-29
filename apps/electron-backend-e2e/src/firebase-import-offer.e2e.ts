@@ -243,6 +243,29 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
         await expect(card).toBeVisible();
         await expect(toast).toHaveCount(0);
         await expect(dot).toBeVisible();
+
+        // For one run only: the pictures of « Mot de passe oublié ? ».
+        await app.electronApp.evaluate(
+            ({ BrowserWindow }, { channel, status }) => {
+                for (const window of BrowserWindow.getAllWindows())
+                    window.webContents.send(channel, status);
+            },
+            { channel: FIREBASE_BACKUP_STATUS_CHANGED, status: stopped }
+        );
+        await expect(card.locator('[data-test="password"]')).toBeVisible();
+        await card.screenshot({
+            path: testInfo.outputPath('mdp-carte.png'),
+        });
+        const forgotten = card.locator('[data-test="forgot-password"]');
+        if ((await forgotten.count()) > 0) {
+            await forgotten.click();
+            await expect(
+                card.locator('app-settings-firebase-forgotten')
+            ).toBeVisible();
+            await card.screenshot({
+                path: testInfo.outputPath('mdp-boite.png'),
+            });
+        }
     } finally {
         await closeElectronApp(app);
     }

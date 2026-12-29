@@ -62,9 +62,6 @@ export function makeBridge(initial: FirebaseBackupStatus) {
             Promise<FirebaseBackupAnswer>,
             [FirebaseBackupPasswordChange]
         >(() => answer(true, null, SIGNED_IN)),
-        firebaseBackupForgotPassword: jest.fn(() =>
-            answer(true, null, SIGNED_IN)
-        ),
         onFirebaseBackupStatus: jest.fn(
             (callback: (next: FirebaseBackupStatus) => void) => {
                 listeners.add(callback);

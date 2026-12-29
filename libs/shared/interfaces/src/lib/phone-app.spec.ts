@@ -1,9 +1,4 @@
-import {
-    phoneApp,
-    phoneFilmAddress,
-    phoneListsSounds,
-    phoneSaysCopied,
-} from './phone-app';
+import { phoneApp, phoneFilmAddress, phoneSaysCopied } from './phone-app';
 
 describe('phoneApp', () => {
     const page = globalThis as { AuroraPhone?: unknown };
@@ -36,22 +31,7 @@ describe('phoneApp', () => {
         const film = jest.fn().mockReturnValue('/film?u=it');
         page.AuroraPhone = { tell: jest.fn(), film };
         expect(phoneFilmAddress(url, 'vorbis')).toBe('/film?u=it');
-        expect(film).toHaveBeenLastCalledWith(url, 'vorbis', 0);
-        phoneFilmAddress(url, 'vorbis', 2);
-        expect(film).toHaveBeenLastCalledWith(url, 'vorbis', 2);
-    });
-
-    it('knows an app that says the sounds of the films it reads', () => {
-        const url = 'http://provider.example/film.mkv';
-        const film = (its: string, sound: string | null) =>
-            sound === 'vorbis' ? '/film?u=it' : its;
-        expect(phoneListsSounds(url, 'vorbis')).toBe(false);
-        // An app from before reads them, and says nothing of their sounds.
-        page.AuroraPhone = { tell: jest.fn(), film };
-        expect(phoneListsSounds(url, 'vorbis')).toBe(false);
-        page.AuroraPhone = { tell: jest.fn(), film, filmTracks: jest.fn() };
-        expect(phoneListsSounds(url, 'vorbis')).toBe(true);
-        expect(phoneListsSounds(url, 'aac')).toBe(false);
+        expect(film).toHaveBeenCalledWith(url, 'vorbis');
     });
 
     it('leaves « Copié » to Android from its version 13, and to us elsewhere', () => {

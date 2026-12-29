@@ -265,9 +265,8 @@ export class HtmlVideoAudioRelay {
      */
     filmSubtitlesState(): PlayerFilmSubtitlesState | null {
         if (!this.source) return null;
-        const listed = this.filmSubtitles.listedCount();
-        // Listed without a relay: the phone app reads them (`PhoneFilmSounds`).
-        if (this.active || listed !== null) {
+        if (this.active) {
+            const listed = this.filmSubtitles.listedCount();
             if (listed === 0) return this.filmSubtitles.noSubtitleState();
             return listed === null && this.subtitlesAsked ? 'loading' : null;
         }

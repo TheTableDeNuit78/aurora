@@ -206,7 +206,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     private readonly phone = new HtmlVideoPhoneFilms(
         this.engineConfig,
         this,
-        this.wanted,
+        this.wanted.languages,
         (session) => this.bindControlsSource({ kind: 'phone', session })
     );
     /** The phone app, hidden: a channel gives its connection back (3.19). */
@@ -263,8 +263,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 ...htmlVideoRelayControls(
                     () => this.getAudioRelay(),
                     () => this.audioRelay,
-                    () => this.videoSession?.announceJump(),
-                    this.phone.sounds
+                    () => this.videoSession?.announceJump()
                 ),
             });
             this.controlsBridge.attach();
@@ -389,10 +388,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 this.bindControlsSource({ kind: 'native' });
                 // C329 a: a sound announced as dropped goes to the relay first.
                 if (relay.openBeforeLoad()) return;
-                this.phone.sounds.open(url, relay.filmSubtitles, (address) => {
-                    this.filmAhead.load(video, address, mimeType);
-                    this.handlePlayOperation();
-                });
+                const address = this.phone.films.address(url);
+                this.filmAhead.load(video, address, mimeType);
+                this.handlePlayOperation();
             }
         }
     }
