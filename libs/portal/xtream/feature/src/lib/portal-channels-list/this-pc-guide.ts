@@ -1,26 +1,19 @@
 import type { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
 import type { EpgItem } from '@iptvnator/shared/interfaces';
-import type { epgQueueEntryFor } from './epg-refresh-coordinator.service';
+import { epgQueueEntryFor } from './epg-refresh-coordinator.service';
 
 interface OnScreenChannel {
     readonly xtream_id: number;
+    readonly epg_channel_id?: string | null;
 }
 
 /** The rows or the tiles that show what {@link ThisPcGuide} finds. */
 export interface ThisPcGuideView<T extends OnScreenChannel> {
-    readonly queue: Pick<
-        EpgQueueService,
-        'enterAccount' | 'getCached' | 'recall' | 'showFromThisPc'
-    >;
+    readonly queue: Pick<EpgQueueService, 'getCached' | 'showFromThisPc'>;
     /** The account on screen; null while no programme may be shown. */
     playlistId(): string | null;
     /** The channels on screen now, a scroll still under way or not. */
     onScreen(): readonly T[];
-    /** What the queue is asked for it: its own guide, or its sister's. */
-    entryOf(
-        channel: T,
-        playlistId: string
-    ): ReturnType<typeof epgQueueEntryFor>;
     /** Nothing under it yet, or a programme that is over. */
     lacks(streamId: number): boolean;
     /** Shows them in one render; false when none was worth one. */
@@ -34,10 +27,8 @@ export interface ThisPcGuideView<T extends OnScreenChannel> {
  * What this PC knows of Direct's channels as they come on screen, the
  * provider never asked (5-DIRECT-LIGNES-PROGRAMME-300-MS-F6 for the rows,
  * 5-DIRECT-TUILES-PROGRAMME-300-MS-F6 for the tiles): an answer still in
- * memory shows at once, a too old one too while its programme is on
- * (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4). The others share one read
- * of the guide, one read at a time: the channels that only went past while it
- * ran are never asked for.
+ * memory shows at once. The others share one read of the guide, one read at a
+ * time: the channels that only went past while it ran are never asked for.
  */
 export class ThisPcGuide<T extends OnScreenChannel> {
     /** Asked for since the view last stood still. */
@@ -64,21 +55,14 @@ export class ThisPcGuide<T extends OnScreenChannel> {
         const playlistId = this.view.playlistId();
         if (playlistId === null) return;
 
-        const { queue } = this.view;
-        queue.enterAccount(playlistId);
         const known = new Map<number, EpgItem[]>();
         const unread: T[] = [];
         for (const channel of this.view.onScreen()) {
             const streamId = channel.xtream_id;
             if (!this.view.lacks(streamId)) continue;
-            const cached = queue.getCached(streamId);
-            const items = cached ?? queue.recall(streamId);
-            if (items) known.set(streamId, items);
-            // Behind an old answer, this PC's guide is read all the same: it
-            // stands in when the provider has nothing to say any more.
-            if (cached === null && !this.asked.has(streamId)) {
-                unread.push(channel);
-            }
+            const cached = this.view.queue.getCached(streamId);
+            if (cached !== null) known.set(streamId, cached);
+            else if (!this.asked.has(streamId)) unread.push(channel);
         }
         this.show(known);
         if (unread.length > 0 && !this.reading) {
@@ -105,9 +89,7 @@ export class ThisPcGuide<T extends OnScreenChannel> {
         for (const { xtream_id } of channels) this.asked.add(xtream_id);
         try {
             const programs = await this.view.queue.showFromThisPc(
-                channels.map((channel) =>
-                    this.view.entryOf(channel, playlistId)
-                )
+                channels.map((channel) => epgQueueEntryFor(channel, playlistId))
             );
             // Another account's channels bear the same numbers.
             if (!this.stopped && this.view.playlistId() === playlistId) {

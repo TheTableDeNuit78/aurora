@@ -39,12 +39,7 @@ const playbackHeaders = {
     origin: 'https://relay-origin.example',
 };
 
-/**
- * 2 min of 320×240 H.264 with an AC-3 sound, as many panels serve films. Its
- * sound alone is 80 KB a second: from 40 s on, a place is over 3 MB away, past
- * the head the relay keeps from the listing (1 MB read,
- * 5-REPRISE-RELAYEE-TROIS-DEMANDES-F3), so a jump there asks the provider.
- */
+/** 30 s of 320×240 H.264 with an AC-3 sound, as many panels serve films. */
 function makeAc3Film(): Buffer {
     const ffmpeg = require('ffmpeg-static') as string;
     const dir = mkdtempSync(join(tmpdir(), 'aurora-ac3-'));
@@ -65,7 +60,7 @@ function makeAc3Film(): Buffer {
                 '-i',
                 'sine=frequency=440:sample_rate=48000',
                 '-t',
-                '120',
+                '30',
                 '-c:v',
                 'libx264',
                 '-preset',
@@ -77,7 +72,7 @@ function makeAc3Film(): Buffer {
                 '-c:a',
                 'ac3',
                 '-b:a',
-                '640k',
+                '128k',
                 file,
             ],
             { windowsHide: true, stdio: 'ignore' }
@@ -126,10 +121,13 @@ async function createAc3Portal(film: Buffer) {
             }
             // Armed by `refuseNextFfmpeg()`: a panel that has not yet freed the
             // previous stream's connection turns the next ffmpeg away, once
-            // (3R-ST-SAUT-LECTEUR-FERME), at whatever byte: a jump no longer
-            // opens the film again from 0 (5-REPRISE-RELAYEE-TROIS-DEMANDES-F3),
-            // and a relay on an account never reconnects by itself.
-            if (refuseFfmpeg && entry.fromFfmpeg) {
+            // (3R-ST-SAUT-LECTEUR-FERME). Only an opening (no Range, or from byte
+            // 0): the previous relay's reconnection asks from a later byte, and passes.
+            if (
+                refuseFfmpeg &&
+                entry.fromFfmpeg &&
+                (entry.range ?? 'bytes=0-') === 'bytes=0-'
+            ) {
                 refuseFfmpeg = false;
                 entry.refused = true;
                 response.writeHead(403).end();
@@ -186,8 +184,8 @@ async function createAc3Portal(film: Buffer) {
         mediaRequests,
         /**
          * ffmpeg's next request for a film or an episode that carries the
-         * playlist's headers gets a 403, once (two calls before it still refuse
-         * one request).
+         * playlist's headers and opens it (no Range, or `bytes=0-`) gets a 403,
+         * once (two calls before it still refuse one request).
          */
         refuseNextFfmpeg: (): void => {
             refuseFfmpeg = true;
@@ -281,12 +279,16 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
         const video = page.locator('app-portal-inline-player video').first();
         const read = () => video.evaluate(readVideo);
         const filmTime = () => read().then((r) => r.currentTime);
-        /** What ffmpeg asked the provider for, at any byte. */
-        const askings = () =>
-            portal.mediaRequests.filter((entry) => entry.fromFfmpeg).length;
+        /** ffmpeg opening a film (a reconnection asks from a later byte). */
+        const openings = () =>
+            portal.mediaRequests.filter(
+                (entry) =>
+                    entry.fromFfmpeg &&
+                    (entry.range ?? 'bytes=0-') === 'bytes=0-'
+            ).length;
         /**
          * Ten seconds back, past where the relay started: nothing converted
-         * covers it, so ffmpeg asks for that place. The button, not the arrow
+         * covers it, so ffmpeg opens the film again. The button, not the arrow
          * (5 s): the film goes on, and a slow machine must still land before
          * that start. One click: two would be a burst, restarted twice.
          */
@@ -346,9 +348,7 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
 
             // A jump moves the relay to the film second it aims at.
             await expect.poll(filmTime).toBeGreaterThan(0.5);
-            // The listing, then what follows the head it kept.
-            await expect.poll(askings).toBeGreaterThanOrEqual(2);
-            const asked = askings();
+            const opened = openings();
             await video.hover();
             await page.keyboard.press('ArrowRight');
             await expect
@@ -365,7 +365,7 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
                 .toBeGreaterThan(0);
             // 5-LECTEUR-GESTES-F5: that second was already converted, so the
             // provider was not asked for the film again.
-            expect(askings()).toBe(asked);
+            expect(openings()).toBe(opened);
         });
 
         // Another film: the one before keeps its own saved position.
@@ -383,8 +383,8 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
                     window.electron.dbSavePlaybackPosition(playlistId, {
                         contentXtreamId: id,
                         contentType: 'vod',
-                        positionSeconds: 60,
-                        durationSeconds: 120,
+                        positionSeconds: 15,
+                        durationSeconds: 30,
                     }),
                 { playlistId, id }
             );
@@ -392,12 +392,12 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
             await expectRendererReloadedOnRoute(page, SHEET);
             // The relay took over from the resume point.
             const relayed = await playThroughRelay();
-            expect(relayed.start).toBeGreaterThanOrEqual(60);
-            expect(relayed.start).toBeLessThan(61);
+            expect(relayed.start).toBeGreaterThanOrEqual(15);
+            expect(relayed.start).toBeLessThan(16);
             // 5-REPRISE-RELAYEE-IMAGE-CLE-F3: on the keyframe there (one per
             // second), which Chromium reads in the picture track's name.
             expect(relayed.src).toContain('&near=1');
-            expect((await read()).said).toBe('aurora-start:000060.000');
+            expect((await read()).said).toBe('aurora-start:000015.000');
         });
 
         // 3R-ST-SAUT-LECTEUR-FERME (the 5th window, 5 Dec 2026 at 00:47): a
@@ -442,14 +442,15 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
                 .filter((r) => r.fromFfmpeg);
             const refusedAt = ffmpegSince.findIndex((r) => r.refused === true);
             expect(refusedAt).toBeGreaterThanOrEqual(0);
-            // The jump's new try: another ffmpeg, with the playlist's headers,
-            // served after the refusal.
+            // The jump's new try: an opening of ffmpeg, with the playlist's
+            // headers, served after the refusal (a reconnection asks further).
             expect(
                 ffmpegSince
                     .slice(refusedAt + 1)
                     .some(
                         (r) =>
                             r.refused !== true &&
+                            (r.range ?? 'bytes=0-') === 'bytes=0-' &&
                             r.userAgent === playbackHeaders.userAgent &&
                             r.referer === playbackHeaders.referrer &&
                             r.origin === playbackHeaders.origin

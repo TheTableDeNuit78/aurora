@@ -90,24 +90,6 @@ describe(SettingsHostedPhoneCodeComponent.name, () => {
         answer('123456');
         await serverRuns(fixture, false);
         expect(shown(fixture)).toBeUndefined();
-        // Nor at the next visit, before it is read again.
-        fixture.destroy();
-        accessCode.mockReturnValue(new Promise<string>(() => undefined));
-        expect(shown(await open(true))).toBe('');
-    });
-
-    // 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3
-    it('opens again on the digits read last, until they are read again', async () => {
-        (await open(true)).destroy();
-        let answer: (code: string) => void = () => undefined;
-        accessCode.mockReturnValue(
-            new Promise<string>((resolve) => (answer = resolve))
-        );
-        const fixture = await open(true);
-        expect(shown(fixture)).toBe('123 456');
-        answer('000042');
-        await serverRuns(fixture, true);
-        expect(shown(fixture)).toBe('000 042');
     });
 
     it('shows nothing when the code cannot be read', async () => {

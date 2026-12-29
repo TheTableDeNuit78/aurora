@@ -122,7 +122,6 @@ describe('matchKeptCatalogTitles', () => {
                 type: 'series',
                 xtreamId: 51,
                 categoryId: 501,
-                catalogCategoryName: 'Séries',
             }),
         ]);
         expect(store.read.mock.calls).toEqual([
@@ -436,7 +435,6 @@ describe('the kept catalogs read again once the device wrote them', () => {
                 type: 'movie',
                 xtreamId: 5_001,
                 categoryId: 201,
-                catalogCategoryName: 'FR - Films',
             }),
         ]);
         frenchOnly.set(false);

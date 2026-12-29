@@ -12,10 +12,10 @@ describe('Xtream database-worker request inventory', () => {
         // the real smokes of 30 Nov 2026 (s24, s27, s30).
         const expectedTotals = new Map([
             [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 45],
-            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 14],
+            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 11],
             [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
             [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 35],
-            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 31],
+            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 28],
         ]);
 
         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {
@@ -47,10 +47,7 @@ describe('Xtream database-worker request inventory', () => {
                 inventory.map(({ count, operation }) => [operation, count])
             );
 
-            // Written in a worker of its own: this one gets the marks only.
-            assert.equal(counts.get('DB_BEGIN_CATALOG_SYNC_APART'), 3);
-            assert.equal(counts.get('DB_END_CATALOG_SYNC_APART'), 3);
-            assert.equal(counts.has('DB_SYNC_XTREAM_CATALOG'), false);
+            assert.equal(counts.get('DB_SYNC_XTREAM_CATALOG'), 3);
             assert.equal(counts.get('DB_UPDATE_PLAYLIST'), 1);
             assert.equal(counts.get('DB_GET_APP_STATE'), 6);
             // The account poster counts the catalogue again afterwards —
@@ -98,9 +95,7 @@ describe('Xtream database-worker request inventory', () => {
     });
 
     it('attributes Aurora’s reads to a cancelled import only as far as the import got', () => {
-        const operations = (
-            scenarioId: (typeof XTREAM_SCENARIO_ID)[keyof typeof XTREAM_SCENARIO_ID]
-        ) =>
+        const operations = (scenarioId: (typeof XTREAM_SCENARIO_ID)[keyof typeof XTREAM_SCENARIO_ID]) =>
             new Map(
                 expectedXtreamWorkerRequestInventory(scenarioId).map(
                     ({ count, operation }) => [operation, count]

@@ -20,6 +20,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
 import { PortalDetailShellComponent } from '@iptvnator/ui/components';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     loadedCatalogSizes,
     UnifiedCollectionDetailDirective,
@@ -31,19 +32,17 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import {
     CollectionScope,
+    PortalProvider,
     SeriesResumeTarget,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import {
-    BAR_PAGE_AHEAD,
-    WORKSPACE_SHELL_ACTIONS,
-} from '@iptvnator/workspace/shell/util';
+import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     CollectionDetailComponents,
     whenIdle,
 } from './collection-detail-components';
-import { injectCollectionAccount } from './global-collection-ahead';
 
+type UnifiedPortalType = 'm3u' | 'xtream' | 'stalker';
 type CollectionMode = 'favorites' | 'recent';
 
 interface ComponentOutputRef {
@@ -69,6 +68,12 @@ const EMPTY_STATE_BY_MODE: Record<
         descriptionKey: 'WORKSPACE.GLOBAL_RECENT.NO_PLAYLISTS_BODY',
     },
 };
+
+function providerToPortalType(provider: PortalProvider): UnifiedPortalType {
+    if (provider === 'playlists') return 'm3u';
+    if (provider === 'xtreams') return 'xtream';
+    return 'stalker';
+}
 
 @Component({
     selector: 'app-global-collection-detail-host',
@@ -233,7 +238,6 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                         [replaceUrl]="true"
                         [class.is-active]="favorites"
                         [attr.aria-current]="favorites ? 'page' : null"
-                        (pointerenter)="favorites || readAhead('favorites')"
                         data-test-id="collection-switch-favorites"
                         >{{ 'WORKSPACE.SHELL.BAR.FAVORITES' | translate }}</a
                     >
@@ -243,7 +247,6 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                         [replaceUrl]="true"
                         [class.is-active]="!favorites"
                         [attr.aria-current]="favorites ? null : 'page'"
-                        (pointerenter)="favorites && readAhead('recent')"
                         data-test-id="collection-switch-recent"
                         >{{ 'WORKSPACE.SHELL.BAR.HISTORY' | translate }}</a
                     >
@@ -356,9 +359,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
     providers: [provideWorkspaceSheetPrefetch()],
 })
 export class GlobalCollectionRouteComponent {
-    private readonly account = injectCollectionAccount();
-    /** The other list, as the pointer reaches its button: like the bar's tab. */
-    protected readonly readAhead = inject(BAR_PAGE_AHEAD);
+    private readonly playlistContext = inject(PlaylistContextFacade);
     private readonly store = inject(Store);
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly router = inject(Router);
@@ -386,8 +387,13 @@ export class GlobalCollectionRouteComponent {
 
     readonly emptyState = computed(() => EMPTY_STATE_BY_MODE[this.mode()]);
 
-    readonly activePlaylistId = this.account.id;
-    readonly activePortalType = this.account.portalType;
+    readonly activePlaylistId = computed(
+        () => this.playlistContext.activePlaylist()?._id ?? null
+    );
+    readonly activePortalType = computed<UnifiedPortalType | null>(() => {
+        const provider = this.playlistContext.activeProvider();
+        return provider ? providerToPortalType(provider) : null;
+    });
     readonly effectiveDefaultScope = computed<CollectionScope | undefined>(
         () =>
             this.activePlaylistId()

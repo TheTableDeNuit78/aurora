@@ -88,13 +88,6 @@ describe('ControlsUpNext', () => {
         at(0, 20);
         expect(upNext.visible()).toBe(true);
         expect(upNext.remainingSeconds()).toBe(20);
-
-        // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: not one sent in place of a
-        // longer episode, whose end starts nothing.
-        item.set({ ...next, playingTitleSeconds: 2601 });
-        expect(upNext.visible()).toBe(false);
-        at(2601 - 20, 2601);
-        expect(upNext.visible()).toBe(true);
     });
 
     it('stays dismissed for this next episode and returns for the following one', () => {

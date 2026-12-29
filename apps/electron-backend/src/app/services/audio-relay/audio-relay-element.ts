@@ -8,9 +8,7 @@ import {
     keyframeSeek,
 } from './audio-relay-args';
 import { KeptRelayRun, RELAY_KEPT_LIMITS } from './audio-relay-kept';
-import { processOver } from './audio-relay-live';
 import type { RelayReach } from './audio-relay-reach';
-import type { RelayWay } from './audio-relay-source';
 import type { AudioRelaySessionSubtitles } from './audio-relay-subtitles';
 import type { RelayProcess, SpawnRelayProcess } from './audio-relay.server';
 
@@ -31,11 +29,6 @@ export interface RelayElementRunner {
     readonly keepConverted?: boolean;
     /** `AudioRelayServerDeps.endsWhenCut`. */
     readonly endsWhenCut?: boolean;
-    /** `AudioRelayServerDeps.sources`; null: straight to the film. */
-    readonly through?: (
-        source: AudioRelaySource,
-        lost: () => void
-    ) => RelayWay | null;
 }
 
 /** The film the player reads, and its one ffmpeg at a time. */
@@ -44,8 +37,6 @@ export interface RelayElementSession {
     /** Null without `filmSubtitles`: then nothing changes. */
     readonly subtitles: AudioRelaySessionSubtitles | null;
     process: RelayProcess | null;
-    /** {@link processOver} of its last ffmpeg. */
-    over: Promise<void>;
     /** What its ffmpeg converted, with `keepConverted`; else null. */
     kept: KeptRelayRun | null;
 }
@@ -74,14 +65,8 @@ export function serveRelayElement(
         runner.keepConverted === true &&
         !entersBetweenKeyframes(source.url);
     const readFrom = fromKeyframe ? keyframeSeek(start) : start;
-    // A place refused past the film's head: as if ffmpeg had not opened it.
-    const lost = () => {
-        child.kill();
-        fail();
-    };
-    const way = runner.through?.(source, lost) ?? null;
     const args = buildAudioRelayArgs(
-        way?.source ?? source,
+        source,
         start,
         sounds,
         tracks,
@@ -94,7 +79,6 @@ export function serveRelayElement(
             ? runner.spawnProcess(binary, args, tracks.length)
             : runner.spawnProcess(binary, args);
     session.process = child;
-    session.over = processOver(child);
     session.subtitles?.readPipes(child, readFrom);
     const kept = runner.keepConverted
         ? new KeptRelayRun(
@@ -125,12 +109,10 @@ export function serveRelayElement(
         response.end();
     };
     child.once('error', (error) => {
-        way?.close();
         runner.warn?.(`Audio relay could not start ffmpeg: ${error.message}`);
         fail();
     });
     child.once('close', (code) => {
-        way?.close();
         if (session.process === child) session.process = null;
         if (code && asking()?.destroyed === false) {
             runner.warn?.(

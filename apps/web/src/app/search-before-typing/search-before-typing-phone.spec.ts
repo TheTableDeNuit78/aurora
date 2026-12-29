@@ -187,7 +187,6 @@ describe('SearchBeforeTypingComponent on a phone held upright', () => {
                 {
                     provide: TonightOnFavoritesService,
                     useValue: {
-                        known: () => [],
                         load: jest.fn().mockResolvedValue([]),
                         offsetMinutes: () => 0,
                     },

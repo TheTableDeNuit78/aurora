@@ -1,10 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import {
-    LiveLayoutSidebarStateService,
-    REPLAY_SILENT_MS,
-} from '@iptvnator/portal/shared/util';
-import { XtreamUrlService } from '@iptvnator/portal/xtream/data-access';
+import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
@@ -14,7 +10,6 @@ import {
     sampleChannel,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
-import { replayForms } from './replay-forms.spec-data';
 
 /**
  * Catch-up programmes on the player's seek bar. Split from
@@ -122,103 +117,5 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
         component.playLive(sampleChannel);
         fixture.detectChanges();
         expect(webPlayer().timelineSegments()).toBeNull();
-    });
-
-    // DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1 (26 Dec 2026): the form of the
-    // address was asked for while the channel played on the account's only
-    // place. It plays now, and the next one only when no picture comes.
-    describe('the forms of a replay’s address', () => {
-        const FORMS = ['a', 'b', 'c'].map((n) => `https://example.com/${n}.ts`);
-        const seen = jest.fn();
-
-        beforeEach(() => seen.mockClear());
-        afterEach(() => jest.useRealTimers());
-
-        async function replay(): Promise<void> {
-            epgItems.set([epgItem('Archived Show', 0, 1)]);
-            const { startCatchup } = TestBed.inject(XtreamUrlService);
-            (startCatchup as jest.Mock).mockResolvedValueOnce(
-                replayForms(FORMS, seen)
-            );
-            component.playLive(sampleChannel, true);
-            fixture.detectChanges();
-            await component.onProgramActivated({
-                type: 'timeshift',
-                program: { ...component.controlledEpgPrograms()[0] },
-            });
-            fixture.detectChanges();
-        }
-        const fail = (code: 'network-error' | 'unsupported-codec') => {
-            webPlayer().playbackFailed.emit(code);
-            fixture.detectChanges();
-        };
-        const picture = () => {
-            const playback = component.activePlayback();
-            if (!playback) throw new Error('Nothing is playing.');
-            webPlayer().playbackStarted.emit(playback);
-        };
-
-        it('plays the next in the place of one without a picture, and keeps the one seen', async () => {
-            await replay();
-            expect(component.activeStreamUrl()).toBe(FORMS[0]);
-
-            fail('network-error');
-            expect(component.activeStreamUrl()).toBe(FORMS[1]);
-            expect(component.activeCatchupProgram()?.title).toBe(
-                'Archived Show'
-            );
-            expect(seen).not.toHaveBeenCalled();
-
-            picture();
-            expect(seen.mock.calls).toEqual([[FORMS[1]]]);
-            // Cut once it played: its address is not at fault.
-            fail('network-error');
-            expect(component.activeStreamUrl()).toBe(FORMS[1]);
-        });
-
-        it('stops at the last one, and at a codec every form would send', async () => {
-            await replay();
-            for (let turn = 0; turn < 5; turn++) fail('network-error');
-            expect(component.activeStreamUrl()).toBe(FORMS[2]);
-
-            await replay();
-            fail('unsupported-codec');
-            fail('network-error');
-            expect(component.activeStreamUrl()).toBe(FORMS[0]);
-            expect(seen).not.toHaveBeenCalled();
-        });
-
-        it('leaves a form that stays silent, but never while Aurora is paused, nor for a channel clicked since', async () => {
-            jest.useFakeTimers();
-            await replay();
-            webPlayer().pausedByAurora.mockReturnValue(true);
-            jest.advanceTimersByTime(REPLAY_SILENT_MS);
-            expect(component.activeStreamUrl()).toBe(FORMS[0]);
-
-            webPlayer().pausedByAurora.mockReturnValue(false);
-            jest.advanceTimersByTime(REPLAY_SILENT_MS);
-            expect(component.activeStreamUrl()).toBe(FORMS[1]);
-
-            // Slow, but its programme comes: this form is the right one.
-            fixture.detectChanges();
-            const video = document.createElement('video');
-            const reads = jest
-                .spyOn(video, 'readyState', 'get')
-                .mockReturnValue(HTMLMediaElement.HAVE_METADATA);
-            jest.spyOn(video, 'paused', 'get').mockReturnValue(false);
-            fixture.debugElement
-                .query(By.directive(StubWebPlayerViewComponent))
-                .nativeElement.append(video);
-            jest.advanceTimersByTime(3 * REPLAY_SILENT_MS);
-            expect(component.activeStreamUrl()).toBe(FORMS[1]);
-            reads.mockReturnValue(HTMLMediaElement.HAVE_NOTHING);
-
-            component.playLive(sampleChannel, true);
-            fixture.detectChanges();
-            const channel = component.activeStreamUrl();
-            jest.advanceTimersByTime(3 * REPLAY_SILENT_MS);
-            expect(component.activeStreamUrl()).toBe(channel);
-            expect(FORMS).not.toContain(channel);
-        });
     });
 });

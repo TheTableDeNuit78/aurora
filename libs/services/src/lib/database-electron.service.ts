@@ -486,9 +486,6 @@ export class DatabaseService {
         return await window.electron.dbGetAllCategories(playlistId, type);
     }
 
-    /** Raised once categories were hidden or shown: what was read before is old. */
-    visibilityWrites = 0;
-
     /**
      * Update category visibility (show/hide categories)
      */
@@ -510,8 +507,6 @@ export class DatabaseService {
         } catch (error) {
             console.error('Error updating category visibility:', error);
             return false;
-        } finally {
-            this.visibilityWrites += 1;
         }
     }
 
@@ -542,11 +537,6 @@ export class DatabaseService {
             console.error('Error counting content:', error);
             return null;
         }
-    }
-
-    /** The saved catalogs' revision; null: nothing sure, read them again. */
-    async getCatalogRevision(): Promise<number | null> {
-        return (await window.electron?.dbGetCatalogRevision?.()) ?? null;
     }
 
     /**

@@ -1,7 +1,7 @@
 import {
+    DestroyRef,
     effect,
     inject,
-    Injectable,
     signal,
     untracked,
     type Signal,
@@ -173,53 +173,18 @@ function firstInOrder(items: readonly DownloadItem[]): DownloadItem {
 }
 
 /**
- * What each source last answered, kept when the page is left
- * (5-TELECHARGEMENTS-DISQUE-PROGRESSION-DES-LA-1RE-IMAGE-F4): read again from
- * nothing at each visit, every « Où tu en es » cell and « Choisir ce qui est
- * fini » came after the page's first image. The whole index is kept, not the
- * rows on the screen: a file downloaded since is never « pas encore vu » on a
- * guess. The database keeps the last word: each visit reads it again.
- */
-@Injectable({ providedIn: 'root' })
-export class LibraryPositionsKept {
-    private readonly store = inject(PORTAL_PLAYBACK_POSITIONS, {
-        optional: true,
-    });
-    private readonly kept = signal<ReadonlyMap<string, LibraryPositionIndex>>(
-        new Map()
-    );
-    readonly sources = this.kept.asReadonly();
-    private reads = 0;
-    /** The read each source's index comes from: an older one never follows. */
-    private readonly shownRead = new Map<string, number>();
-
-    /** Reads a source; a read that fails leaves what is shown. */
-    async read(playlistId: string): Promise<void> {
-        if (!this.store) return;
-        const read = ++this.reads;
-        try {
-            const rows = await this.store.getAllPlaybackPositions(playlistId);
-            if (read < (this.shownRead.get(playlistId) ?? 0)) return;
-            this.shownRead.set(playlistId, read);
-            this.kept.update((previous) =>
-                new Map(previous).set(playlistId, indexLibraryPositions(rows))
-            );
-        } catch {
-            // Never read: its cells stay empty.
-        }
-    }
-}
-
-/**
- * The positions of each source the library shows: at once those of the last
- * visit, then what the database says, asked once per source and per visit of
- * the page (the page is rebuilt when one comes back to it).
+ * Reads the positions of each source the library shows, once per source and
+ * per visit of the page (the page is rebuilt when one comes back to it). A
+ * source whose read fails stays out of the map: its cells stay empty.
  */
 export function injectLibraryPositions(
     entities: Signal<readonly DownloadLibraryEntity[]>
 ): Signal<ReadonlyMap<string, LibraryPositionIndex>> {
-    const kept = inject(LibraryPositionsKept);
+    const store = inject(PORTAL_PLAYBACK_POSITIONS, { optional: true });
+    const loaded = signal<ReadonlyMap<string, LibraryPositionIndex>>(new Map());
     const asked = new Set<string>();
+    let destroyed = false;
+    inject(DestroyRef).onDestroy(() => (destroyed = true));
 
     effect(() => {
         const ids = new Set<string>();
@@ -231,12 +196,24 @@ export function injectLibraryPositions(
             }
         }
         untracked(() => {
+            if (!store) return;
             for (const id of ids) {
                 if (asked.has(id)) continue;
                 asked.add(id);
-                void kept.read(id);
+                store
+                    .getAllPlaybackPositions(id)
+                    .then((rows) => {
+                        if (destroyed) return;
+                        loaded.update((previous) =>
+                            new Map(previous).set(
+                                id,
+                                indexLibraryPositions(rows)
+                            )
+                        );
+                    })
+                    .catch(() => undefined);
             }
         });
     });
-    return kept.sources;
+    return loaded.asReadonly();
 }

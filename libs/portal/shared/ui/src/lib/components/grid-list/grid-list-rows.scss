@@ -8,8 +8,6 @@
 // #38d18a (its soft at 14 %), `--accent` #7c5cff — the iris only Aurora
 // declares (`--app-iris-focus-ring`); the other themes take their own
 // call-to-action colour, made for white on it.
-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
-
 :host.grid-list--rows {
     .grid-list__grid {
         grid-template-columns: minmax(0, 1fr);
@@ -32,7 +30,7 @@
         color: var(--app-heading-color, var(--mat-sys-on-surface));
         contain-intrinsic-size: auto 56px;
 
-        &#{at-rest.hover('.mat-mdc-card')} {
+        &:hover {
             transform: none;
             box-shadow: none;
         }
@@ -52,7 +50,7 @@
         line-height: 1.5;
         text-align: start;
 
-        &#{at-rest.hover('.grid-row-main')} {
+        &:hover {
             background: var(--app-card-hover-bg, #24242e);
         }
     }
@@ -195,7 +193,7 @@
     .grid-list__grid mat-card.grid-card--row {
         transition: none;
 
-        &#{at-rest.hover('.mat-mdc-card')} {
+        &:hover {
             background: transparent;
         }
     }

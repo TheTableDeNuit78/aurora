@@ -1,71 +1,71 @@
 {
- "source": "e26b176db67215f9fa19207ec82ee2bc787d1601",
+ "source": "48a55349c6579414c610288c4c86d06c3245c640",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "acd27b91bf3737e4a6dcb2643ffd87a0779212d7",
+ "base": "190b4b997507ab5df07025dcf235d75952760f4b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-tache-paire-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "gestes-planche.png"
+    "tache-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-tache-paire-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "gestes-planche.png"
+    "tache-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-tache-paire-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "gestes-planche.png"
+    "tache-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-tache-paire-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "gestes-planche.png"
+    "tache-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-tache-paire-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "gestes-planche.png"
+    "tache-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-tache-paire-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "gestes-planche.png"
+    "tache-planche.png"
    ]
   }
  ],

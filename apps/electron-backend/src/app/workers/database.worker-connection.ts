@@ -4,7 +4,6 @@ import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils'
 import { parentPort, workerData } from 'worker_threads';
 import type { AppDatabase } from '../database/database.types';
 import { registerContentLanguageFunctions } from '../database/content-language-filter';
-import { DB_WRITE_LOCK_WAIT_MS } from './database-worker.types';
 import {
     getNativeModuleSearchPaths,
     getWorkerDataNativeModuleSearchPaths,
@@ -84,28 +83,6 @@ export function flushWorkerSqlStatementCount(): void {
     sqlStatementCount?.flush();
 }
 
-/**
- * 5-ACTUALISER-CATALOGUE-A-PART-F3: a transaction of this worker takes the
- * write lock as it begins (IMMEDIATE). Another worker writes the catalog
- * meanwhile, and one that reads before it writes (a star, a history row)
- * would be refused at once, « database is locked »: SQLite waits
- * (`busy_timeout`) for a transaction that begins, never for one that has read.
- */
-function takeWriteLockFirst(
-    connection: BetterSqlite3.Database,
-    app: AppDatabase
-): void {
-    const native = connection.transaction.bind(connection);
-    connection.transaction = ((run: Parameters<typeof native>[0]) =>
-        native(run).immediate) as typeof connection.transaction;
-    const drizzled = app.transaction.bind(app);
-    app.transaction = ((run, config) =>
-        drizzled(run, {
-            behavior: 'immediate',
-            ...config,
-        })) as typeof app.transaction;
-}
-
 export async function getWorkerDatabase(): Promise<AppDatabase> {
     if (db) {
         return db;
@@ -124,7 +101,7 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
     registerContentLanguageFunctions(sqlite);
     sqlite.pragma('foreign_keys = ON');
     sqlite.pragma('journal_mode = WAL');
-    sqlite.pragma(`busy_timeout = ${DB_WRITE_LOCK_WAIT_MS}`);
+    sqlite.pragma('busy_timeout = 5000');
     sqlite.pragma('synchronous = NORMAL');
     sqlite.pragma('cache_size = -64000');
     sqlite.pragma('temp_store = MEMORY');
@@ -137,7 +114,6 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
     }
 
     db = getDrizzleFactory()(sqlite, { schema });
-    takeWriteLockFirst(sqlite, db);
     return db;
 }
 

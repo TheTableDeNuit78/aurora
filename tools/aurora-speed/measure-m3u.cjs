@@ -11,9 +11,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const T = (id) => `[data-test-id="${id}"]`;
-const LIGNE = 'app-channel-list-container [data-test-id="channel-item"]';
-const MENU = '.mat-mdc-menu-panel';
-const FENETRE = 'mat-dialog-container';
 
 // { va, jusqua } : y aller, pas mesuré. Sinon un geste : ses lignes d'INVENTAIRE.md, sur quoi, par quoi, et l'effet attendu —
 //   vu : ce sélecteur se voit ; parti : il ne se voit plus ; bascule : cet attribut de l'élément touché change ; compte : ce nombre change ; change : son texte change.
@@ -81,35 +78,6 @@ const MES_GESTES = [
         sur: 'app-m3u-vod-detail .player-shell__actions button:has(mat-icon[svgicon="content_copy"])',
         vu: 'mat-snack-bar-container',
         papiers: true,
-    },
-    // 77, EN DERNIER : une fenêtre restée ouverte n'arrêterait qu'eux. Les détails d'une chaîne, au clic droit, n'existent que pour une source M3U ;
-    // son programme est celui que semer-m3u.cjs lui donne. Jamais un clic sur la ligne : elle se lancerait.
-    { va: LIGNE, par: 'menu', jusqua: MENU },
-    {
-        geste: 'm3u-chaine-details',
-        ligne: 77,
-        sur: `${MENU} [mat-menu-item]:has([data-mat-icon-name="info"])`,
-        vu: FENETRE,
-    },
-    {
-        geste: 'm3u-chaine-details-fermer',
-        ligne: 77,
-        sur: FENETRE,
-        par: 'Escape',
-        parti: FENETRE,
-    },
-    {
-        geste: 'm3u-chaine-programme',
-        ligne: 77,
-        sur: `${LIGNE} .program-info-button:not([disabled])`,
-        vu: FENETRE,
-    },
-    {
-        geste: 'm3u-chaine-programme-fermer',
-        ligne: 77,
-        sur: FENETRE,
-        par: 'Escape',
-        parti: FENETRE,
     },
 ];
 // Le témoin, au début de chaque tour de chaque suite : une page des Réglages qu'on ouvre, que la série 5 ne change pas (vu dans git par la 4, 22 déc., 22:52).
@@ -221,7 +189,6 @@ function gesteDansLaPage({
             changements: 0,
         };
         let dernier = 0;
-        const bouges = [];
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n) => {
@@ -233,25 +200,13 @@ function gesteDansLaPage({
                 !e.matches('mat-snack-bar-container')
             )
                 return;
-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
-            if (e && r.contenu !== null) bouges.push([e, ms()]);
+            if (e && vis(e)) {
+                dernier = ms();
+                r.changements++;
+            }
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
-                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
-                if (
-                    m.target === document.body &&
-                    !m.addedNodes.length &&
-                    m.removedNodes.length &&
-                    [...m.removedNodes].every(
-                        (n) =>
-                            n.hasAttribute?.('inert') ||
-                            (n.getAttribute?.('aria-hidden') === 'true' &&
-                                n.style.left === '-9999px')
-                    )
-                )
-                    continue;
                 if (m.type !== 'childList') noter(m.target);
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
@@ -262,15 +217,8 @@ function gesteDansLaPage({
         });
         const tour = () => {
             const t = ms();
-            for (const [e, quand] of bouges.splice(0))
-                if (vis(e)) {
-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
-                    dernier = quand + ms() - t;
-                    r.changements++;
-                }
             if (r.contenu === null && fait()) {
                 r.contenu = Math.round(t);
-                suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
@@ -299,20 +247,18 @@ function gesteDansLaPage({
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
-        const suivre = () =>
-            guet.observe(document.body, {
-                subtree: true,
-                childList: true,
-                characterData: true,
-                attributes: true,
-                attributeFilter: [
-                    'aria-pressed',
-                    'aria-checked',
-                    'aria-expanded',
-                    'aria-selected',
-                ],
-            });
+        guet.observe(document.body, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: [
+                'aria-pressed',
+                'aria-checked',
+                'aria-expanded',
+                'aria-selected',
+            ],
+        });
         t0 = performance.now();
         if (par === 'menu') {
             const b = element.getBoundingClientRect();

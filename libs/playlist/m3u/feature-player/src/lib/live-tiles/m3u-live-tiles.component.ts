@@ -245,14 +245,12 @@ export class M3uLiveTilesComponent {
         ),
         { initialValue: 0 }
     );
-    private readonly scope = computed(() =>
-        this.playlistGuides().length > 0
-            ? { sourceUrls: this.playlistGuides() }
-            : undefined
-    );
     private readonly reading = computed(() => ({
         on: this.guide(),
-        scope: this.scope(),
+        scope:
+            this.playlistGuides().length > 0
+                ? { sourceUrls: this.playlistGuides() }
+                : undefined,
         // Read again at each of them: a minute gone, a guide just imported,
         // the display offset changed.
         again: [
@@ -293,78 +291,49 @@ export class M3uLiveTilesComponent {
         ),
         { initialValue: NO_METADATA }
     );
-    /**
-     * What the guide said last of the tiles on screen, under its answer: the
-     * page opened again came without a programme, then filled
-     * (5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4).
-     */
-    private readonly known = computed(() => {
-        const channels = this.visible();
-        const programs = this.epg.lastProgramsForChannels(
-            lookupKeys(channels),
-            this.scope()
-        );
-        return { channels, programs };
-    });
     /** By address, as the tiles; a progress is in the guide's own clock. */
     readonly tilePrograms = computed<ReadonlyMap<
         string,
         GridTileProgram
     > | null>(() => {
         if (!this.guide()) return null;
+        const { channels, programs } = this.answers();
         const now = epgProviderClockMs(
             Date.now(),
             this.settings.resolvedEpgOffsetMinutes()
         );
         const tiles = new Map<string, GridTileProgram>();
-        for (const { channels, programs } of [this.known(), this.answers()]) {
-            for (const channel of channels) {
-                const key = resolveChannelEpgLookupKey(channel);
-                const program = programs.get(key);
-                if (program) {
-                    tiles.set(channel.url, {
-                        program,
-                        progress: calculateEpgProgress(program, now),
-                    });
-                } else if (program === null) {
-                    // Nothing on, says the answer: it has the last word.
-                    tiles.delete(channel.url);
-                }
+        for (const channel of channels) {
+            const key = resolveChannelEpgLookupKey(channel);
+            const program = key ? programs.get(key) : null;
+            if (program) {
+                tiles.set(channel.url, {
+                    program,
+                    progress: calculateEpgProgress(program, now),
+                });
             }
         }
         return tiles;
     });
 
-    /**
-     * The logos its guides gave last, for every tile at once: the page opened
-     * again came with the channels' letters, then took its logos
-     * (5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4).
-     */
-    private readonly lastLogos = computed(() =>
-        this.guide() ? this.epg.lastChannelLogos(this.scope()) : NO_LOGOS
-    );
     /** The guide's logos, kept as the tiles scroll: a tile is redrawn for a new one only. */
     private readonly icons = linkedSignal<
-        {
-            last: ReadonlyMap<string, string>;
-            found: ReadonlyMap<string, { iconUrl?: string | null } | null>;
-        },
+        ReadonlyMap<string, { iconUrl?: string | null } | null>,
         ReadonlyMap<string, string>
     >({
-        source: () => ({ last: this.lastLogos(), found: this.metadata() }),
-        computation: ({ last, found }, previous) => {
-            // Read once: what the guide answers after it is newer.
-            let icons =
-                previous?.source.last === last
-                    ? previous.value
-                    : new Map([...(previous?.value ?? NO_LOGOS), ...last]);
-            for (const [key, channel] of found) {
+        source: this.metadata,
+        computation: (metadata, previous) => {
+            const kept = previous?.value ?? new Map<string, string>();
+            const next = new Map(kept);
+            let changed = false;
+            for (const [key, channel] of metadata) {
                 const icon = channel?.iconUrl?.trim();
-                if (icon && icons.get(key) !== icon) {
-                    icons = new Map(icons).set(key, icon);
+                if (icon && kept.get(key) !== icon) {
+                    next.set(key, icon);
+                    changed = true;
                 }
             }
-            return icons;
+            return changed ? next : kept;
         },
     });
     readonly tileOf = computed(() => {
@@ -428,7 +397,6 @@ export class M3uLiveTilesComponent {
 
 const NO_PROGRAMS: ReadonlyMap<string, EpgProgram | null> = new Map();
 const NO_METADATA: ReadonlyMap<string, EpgChannelMetadata | null> = new Map();
-const NO_LOGOS: ReadonlyMap<string, string> = new Map();
 
 function lookupKeys(channels: readonly Channel[]): string[] {
     const keys = channels.map((channel) => resolveChannelEpgLookupKey(channel));

@@ -164,7 +164,7 @@
                     @if (group.kind === 'live') {
                         <!-- A channel in a line: what its card shows (logo,
                              name); no guide to read here. -->
-                        <ul class="search-phone-channels" data-search-titles>
+                        <ul class="search-phone-channels">
                             @for (item of group.items; track item.id) {
                                 <li>
                                     <button
@@ -200,7 +200,7 @@
                             }
                         </ul>
                     } @else {
-                        <div class="results-grid" data-search-titles>
+                        <div class="results-grid">
                             @for (item of group.items; track item.id) {
                                 <app-content-card
                                     [allowPostersOnly]="false"
@@ -222,7 +222,7 @@
             }
         } @else {
             <!-- Playlist-level Search Results (windowed; grows via nearEnd) -->
-            <div class="results-grid" data-search-titles>
+            <div class="results-grid">
                 @for (item of visibleInPortalResults(); track item.id) {
                     <app-content-card
                         [allowPostersOnly]="false"

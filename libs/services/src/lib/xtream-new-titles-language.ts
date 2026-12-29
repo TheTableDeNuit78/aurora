@@ -220,11 +220,6 @@ export class XtreamNewTitlesLanguage {
     private readonly db = inject(DatabaseService);
     private readonly settings = inject(SettingsStore);
 
-    /** What the rule follows now: another answer, and it may leave out other titles. */
-    follows(): string {
-        return `${this.frenchOnly()}|${this.db.visibilityWrites}`;
-    }
-
     /** Null when every new title shows: « Français seul » off, nothing hidden. */
     async rule(
         playlistId: string,
@@ -233,7 +228,7 @@ export class XtreamNewTitlesLanguage {
         return xtreamNewTitlesLanguageRule(
             this.db,
             playlistId,
-            this.frenchOnly(),
+            this.settings.showFrenchContentOnly?.() !== false,
             among
         );
     }
@@ -270,9 +265,5 @@ export class XtreamNewTitlesLanguage {
             kept(ids.series, 'series'),
         ]);
         return { movies, series };
-    }
-
-    private frenchOnly(): boolean {
-        return this.settings.showFrenchContentOnly?.() !== false;
     }
 }

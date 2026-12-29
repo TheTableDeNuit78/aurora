@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The speed lock of what the background work costs a click (window 3, 23 Dec 2026, 5-PLAFONDS-TRAVAUX-DE-FOND-F3): the choice of the
-# titles to listen to, the choice of the files to read, the read-back of the titles heard, and ten batches of 25 of them —
+# titles to listen to, the choice of the files to read, the read-back of the titles heard, and a batch of 25 of them —
 # background-click-speed.mts in this copy's Electron as node (better-sqlite3 is built for Electron), judged on
 # background-click-ceilings-f3.json. No window, no Aurora.exe, no network: a synthetic catalog the size of Hugo's movies in a database
 # of the temporary folder, removed at the end. Refuses while Hugo plays (hugo-joue.sh) and says so when he started meanwhile.
@@ -18,7 +18,7 @@ ROUNDS=${2:-7}
 AVANT=${3:-}
 mkdir -p "$OUT"
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
+if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
 echo "un clic pendant les travaux de fond : $(date +%T) ; $ROUNDS tours ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
 # Electron is a Windows program: every path it gets is written C:/… (`pwd` gives /c/…).
 W=$(cygpath -m "$ROOT")

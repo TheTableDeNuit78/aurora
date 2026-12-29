@@ -1,21 +1,16 @@
 import { gridTopLine } from './grid-top-title';
-import {
-    countColumns,
-    GRID_WINDOW_KILL_SWITCH_KEY,
-    gridCards,
-} from './grid-window';
+import { countColumns, GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
 
 /**
  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3 (Hugo, 22 Dec 2026: every answer of the
- * app as short as it can be): on the PC, Films and Series come back with only
- * the rows near the screen. Leaving a sheet built every card again, the ones
- * far above included: 300 of them after five screens. The others join them
- * while the list rests (`grid-held-rows.ts`).
+ * app as short as it can be): on the PC, Films and Series keep in the page
+ * only the rows near the screen. Leaving a sheet built every card again, the
+ * ones far above included: 300 of them after five screens.
  *
  * The TV shell has its own (`grid-window.ts`): one height for every row, so
  * every title there takes two lines. Here nothing may look different: a row
  * of short titles stays a line lower than the others, so each row keeps the
- * height it was drawn with, and spacers stand for the rows not drawn.
+ * height it was drawn with, and two spacers stand for the rows not drawn.
  *
  * By touch too (APK-MOBILE.md, 3.28; Hugo, 22 Dec 2026, #316): on a phone the
  * same grid scrolls, and it kept every card gone past, their posters with
@@ -56,16 +51,6 @@ export interface GridRowsLayout {
 export interface NearRows {
     readonly start: number;
     readonly end: number;
-}
-
-/** What the page shows: its cards, in one part or two, and the spacers. */
-export interface GridRowsWindow {
-    /** The cards of each part, by their places in the list. */
-    readonly parts: readonly NearRows[];
-    /** The spacer before each part, then the one after the last; 0: none. */
-    readonly spacers: readonly number[];
-    /** The row of the grid the spacer between two parts stands on. */
-    readonly middleRow: number;
 }
 
 /** Whether a finger scrolls this page: a phone, a tablet. */
@@ -147,41 +132,6 @@ export class GridRowHeights {
         return true;
     }
 
-    /**
-     * The `tracks` read for the rows `drawn`, spacers included. True when one
-     * of them is news; null when they are not those rows.
-     */
-    learnRows(
-        { look, columns }: GridRowsLayout,
-        tracks: readonly number[],
-        drawn: { items: readonly object[]; window: GridRowsWindow }
-    ): boolean | null {
-        const { items } = drawn;
-        const { parts, spacers } = drawn.window;
-        const rows = parts.reduce(
-            (sum, { start, end }) => sum + Math.ceil((end - start) / columns),
-            spacers.filter((px) => px > 0).length
-        );
-        if (tracks.length !== rows) return null;
-        let news = false;
-        let row = 0;
-        for (const [part, { start, end }] of parts.entries()) {
-            if (spacers[part] > 0) row++;
-            for (let at = start; at < end; at += columns) {
-                const height = tracks[row++];
-                // Other columns: the cards there are no whole rows.
-                const isRow =
-                    start % columns === 0 &&
-                    Math.min(items.length, at + columns) <= end;
-                const told = isRow
-                    ? this.learn(look, gridRowName(items, at, columns), height)
-                    : this.guess(look, height);
-                news ||= told;
-            }
-        }
-        return news;
-    }
-
     of(look: string, row: string): number {
         return (
             this.heights.get(`${look}|${row}`) ?? this.tallest.get(look) ?? 0
@@ -220,29 +170,17 @@ export function gridRowAt(tops: readonly number[], y: number): number {
     return low;
 }
 
-/** The rows on screen, even in part: all of them without a height to fill. */
-export function screenGridRows(
-    tops: readonly number[],
-    y: number,
-    viewportHeight: number
-): NearRows {
-    const rows = Math.max(0, tops.length - 1);
-    if (!rows || !Number.isFinite(viewportHeight))
-        return { start: 0, end: rows };
-    return {
-        start: gridRowAt(tops, y),
-        end: gridRowAt(tops, y + viewportHeight) + 1,
-    };
-}
-
 /**
- * The rows on screen, and a screen more on each side. By `touch`, more below
- * and less above ({@link GRID_TOUCH_AHEAD_PX}).
+ * The rows on screen, and a screen more on each side; `kept`, the row that
+ * holds the focus, stays drawn with all that parts it from them: the next
+ * Tab goes where it would with every card there. By `touch`, more below and
+ * less above ({@link GRID_TOUCH_AHEAD_PX}).
  */
 export function nearGridRows(
     tops: readonly number[],
     y: number,
     viewportHeight: number,
+    kept: number | null = null,
     touch = false
 ): NearRows {
     const rows = tops.length - 1;
@@ -255,69 +193,35 @@ export function nearGridRows(
     const below = touch
         ? Math.max(viewportHeight, GRID_TOUCH_AHEAD_PX)
         : viewportHeight;
-    const start = Math.min(
+    let start = Math.min(
         gridRowAt(tops, y - above),
         first - GRID_NEAR_MIN_ROWS
     );
-    const end = Math.max(
+    let end = Math.max(
         gridRowAt(tops, y + viewportHeight + below),
         last + GRID_NEAR_MIN_ROWS
     );
+    if (kept !== null && kept < rows) {
+        start = Math.min(start, kept);
+        end = Math.max(end, kept);
+    }
     return { start: Math.max(0, start), end: Math.min(rows, end + 1) };
 }
 
 /**
- * Those rows (`near`), and `kept`, the row that holds the focus, with one on
- * each side: the next Tab goes where it would with every card there. Two
- * parts when rows part them, and never those rows: back from a sheet the
- * focus is on its card, and the wheel up built 200 cards without dropping
- * one, its pictures up to twice as long (23 Dec 2026).
- */
-export function drawnGridRows(
-    near: NearRows,
-    kept: number | null,
-    rows: number
-): readonly NearRows[] {
-    if (kept === null || kept >= rows) return [near];
-    const own = { start: Math.max(0, kept - 1), end: Math.min(rows, kept + 2) };
-    if (own.end < near.start) return [own, near];
-    if (near.end < own.start) return [near, own];
-    return [
-        {
-            start: Math.min(near.start, own.start),
-            end: Math.max(near.end, own.end),
-        },
-    ];
-}
-
-/**
- * The spacers' heights, one before each part and one after the last: the
- * rows each stands for with the gaps between them. The grid puts its own gap
- * between a spacer and the cards.
+ * The two spacers' heights: the rows they stand for with the gaps between
+ * them. The grid puts its own gap between a spacer and the cards.
  */
 export function gridSpacers(
     tops: readonly number[],
     gap: number,
-    parts: readonly NearRows[]
-): readonly number[] {
-    const starts = [...parts.map(({ start }) => start), tops.length - 1];
-    const ends = [0, ...parts.map(({ end }) => end)];
-    return starts.map((start, at) =>
-        start > ends[at] ? tops[start] - gap - tops[ends[at]] : 0
-    );
-}
-
-export function sameGridRows(a: GridRowsWindow, b: GridRowsWindow): boolean {
-    return (
-        a === b ||
-        (a.middleRow === b.middleRow &&
-            a.parts.length === b.parts.length &&
-            a.parts.every(
-                ({ start, end }, at) =>
-                    start === b.parts[at].start && end === b.parts[at].end
-            ) &&
-            a.spacers.every((px, at) => px === b.spacers[at]))
-    );
+    { start, end }: NearRows
+): { readonly topPx: number; readonly bottomPx: number } {
+    const rows = tops.length - 1;
+    return {
+        topPx: start > 0 ? tops[start] - gap : 0,
+        bottomPx: end < rows ? tops[rows] - gap - tops[end] : 0,
+    };
 }
 
 /** Top of the grid's first row within the scroll content. */
@@ -336,7 +240,7 @@ export function readGridRows(
     grid: HTMLElement
 ): { layout: GridRowsLayout; tracks: readonly number[] } | null {
     const view = host.ownerDocument.defaultView;
-    const cards = gridCards(grid);
+    const cards = grid.querySelectorAll<HTMLElement>(':scope > mat-card');
     if (!view || !(cards[0]?.offsetHeight > 0)) return null;
     const style = view.getComputedStyle(grid);
     const rows = style.gridTemplateRows?.trim().split(/\s+/) ?? [];
@@ -360,48 +264,6 @@ export function readGridRows(
             ? rows.map((row) => Number.parseFloat(row))
             : [],
     };
-}
-
-/**
- * 5-FILMS-RETOUR-GRILLE-DEJA-CONNUE-F3 (Hugo, 25 Dec 2026: what takes more
- * than 80 ms, as short as it can be). A page made anew drew one card and had
- * the browser lay the whole page out for it, only to learn its columns, then
- * lay it out again with the rows: 7 to 18 ms of every way back to Films. The
- * layout the last page had is taken instead, and read again once the rows are
- * drawn: a wrong one costs one more draw, as a window made wider does.
- */
-export class LastGridLayout {
-    private last: {
-        readonly drawnFor: string;
-        readonly layout: GridRowsLayout;
-    } | null = null;
-
-    keep(host: HTMLElement, layout: GridRowsLayout): void {
-        this.last = { drawnFor: this.of(host), layout };
-    }
-
-    /** Null in another window size, cover size or look than the last one. */
-    take(host: HTMLElement): GridRowsLayout | null {
-        return this.last?.drawnFor === this.of(host) ? this.last.layout : null;
-    }
-
-    /**
-     * What the columns come from, read without laying the page out. A grid
-     * drawn ahead of the click (`grid-rehearsal.ts`) is no page: its box has
-     * its own width.
-     */
-    private of(host: HTMLElement): string {
-        const { ownerDocument, classList } = host;
-        const view = ownerDocument.defaultView;
-        return [
-            view?.outerWidth,
-            view?.outerHeight,
-            view?.devicePixelRatio,
-            ownerDocument.documentElement.dataset['coverSize'],
-            !!host.closest('[data-rehearsal]'),
-            ...LOOK_CLASSES.filter((name) => classList.contains(name)),
-        ].join('|');
-    }
 }
 
 export function sameGridRowsLayout(

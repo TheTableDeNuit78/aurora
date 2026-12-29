@@ -1,8 +1,3 @@
-import type {
-    PlaceBeforeRestart,
-    PlaceBeforeRestartSteps,
-} from './place-before-restart';
-
 export interface PausedCutDeps {
     /** The element, read when something happens (a static view child). */
     readonly video: () => HTMLVideoElement;
@@ -50,20 +45,6 @@ export class PausedCut {
             this.deps.onHeld?.();
         }
         return true;
-    }
-
-    /**
-     * True when a channel left in pause (`LongPause`) may close its own
-     * connection now: « Lecture » asks for its place, then opens it at once.
-     * False for one already cut: it has none left to close.
-     */
-    rests(place: PlaceBeforeRestart, steps: PlaceBeforeRestartSteps): boolean {
-        if (this.placeGiven) return false;
-        const restart = (): void => {
-            // Paused again during the question.
-            if (!this.rests(place, steps)) steps.restart();
-        };
-        return this.holds(() => place.before({ ...steps, restart }), true);
     }
 
     /** Another channel, or the player closed: nothing waits any more. */

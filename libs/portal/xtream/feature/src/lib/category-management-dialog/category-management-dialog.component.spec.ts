@@ -99,7 +99,6 @@ describe('CategoryManagementDialogComponent', () => {
         db.setAppState.mockResolvedValue(true);
         settings.showFrenchContentOnly.set(false);
         data.contentType = 'live';
-        data.known = null;
         await createDialog(true);
     });
 
@@ -200,74 +199,6 @@ describe('CategoryManagementDialogComponent', () => {
             expect(db.getAppState).not.toHaveBeenCalled();
             expect(db.setAppState).not.toHaveBeenCalled();
             expect(contentLanguageRevision()).toBe(before);
-        });
-
-        // 5-CATEGORIES-OUVRE-SUR-LA-LISTE-DEJA-LUE-F3: the page under the
-        // dialog had read the list to count it; the dialog opened on a
-        // spinner and read it again.
-        describe('on the list its page has read', () => {
-            let answer: (read: XCategoryFromDb[]) => void;
-            const checked = () =>
-                component.categories().map((c) => [c.id, c.selected]);
-            const rows = () =>
-                fixture.nativeElement.querySelectorAll('.category-item').length;
-
-            async function openKnown(sqlite: boolean): Promise<void> {
-                TestBed.resetTestingModule();
-                dataSource.getAllCategories.mockReturnValue(
-                    new Promise((resolve) => (answer = resolve))
-                );
-                data.known = { categories: mixed, shown: new Set([21, 23]) };
-                await createDialog(sqlite);
-            }
-
-            it('opens on it, then the base has the last word, but for the boxes changed meanwhile', async () => {
-                await openKnown(true);
-                expect(rows()).toBe(4);
-                expect(
-                    fixture.nativeElement.querySelector('mat-spinner')
-                ).toBeNull();
-                expect(checked()).toEqual([
-                    [21, true],
-                    [22, false],
-                    [23, true],
-                    [24, false],
-                ]);
-
-                component.toggleCategory(component.categories()[1]); // DE: shown
-                const saved = component.save();
-                await new Promise((resolve) => setTimeout(resolve));
-                expect(db.setAppState).not.toHaveBeenCalled();
-                expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
-
-                // Hidden from another PC, and one more at the provider.
-                answer([
-                    { ...mixed[0], hidden: true },
-                    ...mixed.slice(1),
-                    { ...mixed[0], id: 25, xtream_id: 205, name: 'FR | Kids' },
-                ]);
-                await saved;
-                expect(checked()).toEqual([
-                    [21, false],
-                    [22, true],
-                    [23, true],
-                    [24, false],
-                    [25, true],
-                ]);
-                expect(db.updateCategoryVisibility.mock.calls).toEqual([
-                    [[21, 24], true, true],
-                    [[22, 23, 25], false, true],
-                ]);
-            });
-
-            it("reads first where the PC's base is not at hand", async () => {
-                await openKnown(false);
-                expect(rows()).toBe(0);
-                answer(mixed);
-                await new Promise((resolve) => setTimeout(resolve));
-                fixture.detectChanges();
-                expect(rows()).toBe(4);
-            });
         });
 
         // The worker applies a category shown by hand at once; the rows the
@@ -1112,13 +1043,6 @@ describe('CategoryManagementDialogComponent', () => {
                 'padding: 5px 7px; border-radius: 9px; color: var(--app-muted-color, #9494a4); font-size: 13px; line-height: 1.5;'
             );
             expect(row).toBe(29.5);
-            // Off screen it is neither laid out nor drawn: 8,700 elements were
-            // gone through at each notch of the wheel (window 3, 24 Dec 2026).
-            // It counts for that same height, its two paddings of 5px added by
-            // the browser: `${row}px` made 300 rows 2,520px too tall.
-            expect(sheet).toContain(
-                `content-visibility: auto; contain-intrinsic-size: auto ${row - 10}px;`
-            );
         });
     });
 });

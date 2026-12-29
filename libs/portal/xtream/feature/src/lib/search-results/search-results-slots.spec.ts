@@ -6,25 +6,18 @@ import { FormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
-import {
-    ActivatedRoute,
-    convertToParamMap,
-    NavigationStart,
-    Router,
-} from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import {
     TranslateModule,
     TranslatePipe,
     TranslateService,
 } from '@ngx-translate/core';
-import { of, Subject } from 'rxjs';
+import { of } from 'rxjs';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
 import {
-    type HiddenTitle,
     hiddenTitleKeysOf,
     SearchFilters,
     XtreamContentItem,
-    XtreamHiddenTitlesService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -65,9 +58,6 @@ const tmdb = {
     askPersonAhead: jest.fn(),
 };
 const navigate = jest.fn();
-const routerEvents = new Subject<NavigationStart>();
-/** How the page on screen was reached: `popstate`, a Back. */
-let trigger: 'imperative' | 'popstate';
 /** Idea 57: the guide's offset, as the Settings say it. */
 const epgOffset = signal(0);
 
@@ -103,7 +93,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
 
     beforeEach(() => {
         navigate.mockReset();
-        trigger = 'imperative';
         tmdb.isEnabled.set(true);
         tmdb.findPeople.mockReset().mockResolvedValue([]);
         tmdb.askPersonAhead.mockReset();
@@ -121,8 +110,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     useValue: {
                         navigate,
                         url: '/workspace/xtreams/p1/search',
-                        events: routerEvents,
-                        currentNavigation: () => ({ trigger }),
                     },
                 },
                 {
@@ -171,14 +158,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
         });
         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
         store.searchResultsTerm.set(foundBefore);
-        fixture = TestBed.createComponent(SearchResultsComponent);
-        fixture.detectChanges();
-        return fixture.nativeElement as HTMLElement;
-    }
-
-    /** The page left, then opened again on its term: Back. */
-    function reopen(): HTMLElement {
-        fixture.destroy();
         fixture = TestBed.createComponent(SearchResultsComponent);
         fixture.detectChanges();
         return fixture.nativeElement as HTMLElement;
@@ -312,32 +291,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             // The next search holds again.
             answer(page, ['Amélie']);
             expect(type(page, 'amelie')).toBe('1 cards for « ameli »');
-
-            // The lists read meanwhile, the same question runs again: its
-            // titles stay, however long that takes.
-            answer(page, ['Amélie']);
-            const store = TestBed.inject(
-                XtreamStore
-            ) as unknown as MockXtreamStore;
-            store.searchContent.mockClear();
-            store.isLoadingContent.set(true);
-            fixture.detectChanges();
-            store.isLoadingContent.set(false);
-            fixture.detectChanges();
-            expect(store.searchContent).toHaveBeenCalledTimes(1);
-            type(page, 'amelie');
-            jest.advanceTimersByTime(SEARCH_HOLD_MS * 2);
-            fixture.detectChanges();
-            expect(shown(page)).toBe('1 cards for « amelie »');
-
-            // Another letter then is a question of its own, held as long.
-            type(page, 'amelie p');
-            jest.advanceTimersByTime(SEARCH_HOLD_MS - 1);
-            fixture.detectChanges();
-            expect(shown(page)).toBe('1 cards for « amelie »');
-            jest.advanceTimersByTime(1);
-            fixture.detectChanges();
-            expect(shown(page)).toBe('spinner for « amelie p »');
         });
 
         // Idea 116: « tu tapes « Jason Statham » : sa photo sort en haut des
@@ -441,35 +394,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 fixture.detectChanges();
                 await pause(page, 0);
                 expect(tmdb.findPeople.mock.calls).toEqual([[TERM]]);
-            });
-
-            // 5-RECHERCHE-REVENUE-TELE-ET-PHOTO-TARD-F3: come after the list,
-            // the photo pushed it down.
-            it('has them from the first image when the page opens again on their name, TMDB’s next answer the last word', async () => {
-                const KNOWN = { ...STATHAM, name: 'Zorglub Introuvable' };
-                const THEM = `Zorglub Introuvable (Snatch) + 1 cards for « ${TERM} »`;
-                tmdb.findPeople.mockResolvedValue([KNOWN]);
-                const page = render();
-                answer(page, ['Le film']);
-                expect(await pause(page, 0)).toBe(THEM);
-
-                tmdb.findPeople.mockResolvedValue([]);
-                const back = reopen();
-                expect(shown(back)).toBe(THEM);
-                // Another name is asked before anyone is shown.
-                type(back, 'zorglub introuv');
-                expect(answer(back, ['Le film'])).toBe(
-                    '1 cards for « zorglub introuv »'
-                );
-                type(back, TERM);
-                expect(answer(back, ['Le film'])).toBe(THEM);
-                expect(await pause(back)).toBe(`1 cards for « ${TERM} »`);
-
-                // TMDB turned off since: nobody.
-                tmdb.findPeople.mockResolvedValue([KNOWN]);
-                await pause(reopen(), 0);
-                tmdb.isEnabled.set(false);
-                expect(shown(reopen())).toBe(`1 cards for « ${TERM} »`);
             });
 
             it('never pushes a list already scrolled', async () => {
@@ -630,28 +554,15 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     page.querySelector('[data-test-id="search-on-tv"]')
                 ).toBeNull();
 
-                // Then never at each letter, and never before the titles: once
-                // they answer, at once when the typing has paused meanwhile.
+                // Then never at each letter, and never before the titles.
                 type(page, 'koh lanta');
                 await pause(page);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 answer(page, []);
-                expect(await pause(page, 0)).toEqual(KOH_LANTA);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
-
-                // 5-RECHERCHE-TELE-ATTENTE-APRES-LES-TITRES-F6: the pause runs
-                // from the last letter. Counted from the titles' answer, the
-                // group came after their time and then the pause.
-                type(page, 'koh');
-                answer(page, []);
                 await pause(page, TYPING_PAUSE_MS - 1);
-                type(page, 'koh l');
-                await pause(page, 100);
-                answer(page, []);
-                await pause(page, TYPING_PAUSE_MS - 101);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
+                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 expect(await pause(page, 1)).toEqual(KOH_LANTA);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(3);
+                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
 
                 // An answer come after the next letters' is no longer theirs.
                 let late: (hits: unknown[]) => void = () => undefined;
@@ -676,47 +587,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                         .querySelector('[data-test-id="search-near"]')
                         ?.textContent?.trim()
                 ).toBe('PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO');
-
-                // DEFAUT-RECHERCHE-EMISSION-FINIE-F3: left open, nothing typed
-                // and nothing asked, the rows follow the hour.
-                dbSearchProgrammes.mockClear();
-                const until = (date: string) => Date.parse(date) - Date.now();
-                expect(await pause(page, until(at(23, 22, 5)) - 1)).toEqual(
-                    KOH_LANTA
-                );
-                expect(await pause(page, 1)).toEqual([KOH_LANTA[1]]);
-                expect(await pause(page, until(at(24, 0)))).toEqual([
-                    'Koh-Lanta : le choc: W9, aujourd’hui à 20:55',
-                ]);
-                expect(await pause(page, until(at(24, 20, 55)))).toEqual([
-                    'Koh-Lanta : le choc: W9, jusqu’à 23:00',
-                ]);
-                expect(await pause(page, until(at(24, 23)))).toEqual([]);
-                expect(dbSearchProgrammes).not.toHaveBeenCalled();
-            });
-
-            it('opens on no channel hidden by hand where « Sans ce que tu as caché » is ticked (C704 A)', async () => {
-                const page = open(TERM);
-                const hiding = TestBed.inject(XtreamHiddenTitlesService);
-                type(page, 'koh');
-                answer(page, []);
-                expect(await pause(page)).toEqual(KOH_LANTA);
-                const hiddenOnes = ['TF1 FHD', 'W9'].map((name) =>
-                    hiding.hide('live', name)
-                );
-                try {
-                    // Unticked, the search answers all that is typed.
-                    fixture.detectChanges();
-                    expect(onTv(page)).toEqual(KOH_LANTA);
-                    fixture.componentInstance.excludeHidden.set(true);
-                    fixture.detectChanges();
-                    expect(await pause(page)).toEqual([]);
-                    hiding.unhide(hiddenOnes[1] as HiddenTitle);
-                    fixture.detectChanges();
-                    expect(onTv(page)).toEqual([KOH_LANTA[1]]);
-                } finally {
-                    hiding.unhideAll('live');
-                }
             });
 
             it('reads the guide at once when the page opens on what was found before: Back from the channel finds the group there', async () => {
@@ -735,65 +605,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
             });
 
-            // 5-RECHERCHE-REVENUE-TELE-ET-PHOTO-TARD-F3: « Aucun résultat »
-            // showed first, until the guide was read again.
-            it('is there from the first image when the page opens again on its term, the guide’s next answer the last word', async () => {
-                const SAID = ['Zorglub introuvable: TF1, jusqu’à 22:05'];
-                const hit = programme(
-                    'Zorglub introuvable',
-                    at(23, 20),
-                    at(23, 22, 5),
-                    'TF1'
-                );
-                dbSearchProgrammes.mockResolvedValue([hit]);
-                const page = open(TERM);
-                expect(await pause(page, 0)).toEqual(SAID);
-
-                dbSearchProgrammes.mockRejectedValue(new Error('locked'));
-                const back = reopen();
-                expect(onTv(back)).toEqual(SAID);
-                expect(shown(back)).toBe(`alert + 0 cards for « ${TERM} »`);
-                expect(await pause(back, 0)).toEqual(SAID);
-
-                // Never for another search: a term, an account, what he hid.
-                type(back, 'zorglub');
-                answer(back, []);
-                expect(onTv(back)).toEqual([]);
-                type(back, TERM);
-                expect(onTv(back)).toEqual([]);
-                answer(back, []);
-                expect(onTv(back)).toEqual(SAID);
-                fixture.componentInstance.excludeHidden.set(true);
-                fixture.detectChanges();
-                expect(onTv(back)).toEqual([]);
-                const store = TestBed.inject(
-                    XtreamStore
-                ) as unknown as MockXtreamStore;
-                store.playlistId.set('p2');
-                expect(onTv(reopen())).toEqual([]);
-                store.playlistId.set('p1');
-                expect(onTv(reopen())).toEqual(SAID);
-
-                // Over since, gone from the guide, or no guide any more.
-                jest.setSystemTime(Date.parse(at(23, 22, 6)));
-                expect(onTv(reopen())).toEqual([]);
-                jest.setSystemTime(NOW);
-                TestBed.inject(EpgPreferencesService).beginLoad();
-                expect(onTv(reopen())).toEqual([]);
-            });
-
-            it('goes at the next answer of the guide that no longer has it', async () => {
-                dbSearchProgrammes.mockResolvedValue([
-                    programme(TERM, at(23, 20), at(23, 22, 5), 'TF1'),
-                ]);
-                await pause(open(TERM), 0);
-                dbSearchProgrammes.mockResolvedValue([]);
-                const back = reopen();
-                expect(onTv(back)).toHaveLength(1);
-                expect(await pause(back, 0)).toEqual([]);
-                expect(onTv(reopen())).toEqual([]);
-            });
-
             it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {
                 const page = open();
                 type(page, 'koh');
@@ -806,14 +617,9 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
 
                 type(page, 'koh');
                 answer(page, []);
-                await pause(page);
-                dbSearchProgrammes.mockClear();
                 fixture.componentInstance.excludeHidden.set(true);
                 fixture.detectChanges();
-                // Its titles are asked again too, and go first.
-                await pause(page, TYPING_PAUSE_MS - 1);
-                expect(dbSearchProgrammes).not.toHaveBeenCalled();
-                await pause(page, 1);
+                await pause(page);
                 expect(dbSearchProgrammes).toHaveBeenLastCalledWith(
                     expect.objectContaining({
                         term: 'koh',
@@ -995,70 +801,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             store.isImporting.set(false);
             fixture.detectChanges();
             expect(asked()).toEqual([false, true]);
-        });
-
-        // DEFAUT-RECHERCHE-PLACE: Back from a sheet drew the first 60 titles
-        // again, wherever the page was left: its place was not there yet.
-        it('opens on a Back with the titles it takes down to where it was left, and no more', () => {
-            // Ten titles a row, each 300 px high, in a page of 900.
-            let scrollTop = 0;
-            const mocks = [
-                jest
-                    .spyOn(Element.prototype, 'scrollHeight', 'get')
-                    .mockReturnValue(99_000),
-                jest
-                    .spyOn(Element.prototype, 'getBoundingClientRect')
-                    .mockImplementation(function (this: Element) {
-                        const row = this.matches('.results-grid > *')
-                            ? [...(this.parentElement?.children ?? [])].indexOf(
-                                  this
-                              ) / 10
-                            : null;
-                        const top =
-                            row === null
-                                ? 0
-                                : Math.floor(row) * 300 - scrollTop;
-                        const height = row === null ? 900 : 300;
-                        return { top, bottom: top + height } as DOMRect;
-                    }),
-            ];
-            const titles = Array.from({ length: 400 }, (_, n) => `Film ${n}`);
-            const cards = (count: number) => `${count} cards for « ${TERM} »`;
-            const leaveAt = (top: number) => {
-                scrollTop = top;
-                routerEvents.next(new NavigationStart(2, '/sheet'));
-            };
-            try {
-                const page = render();
-                // The box the shell's memory puts back, by its name.
-                expect(
-                    page
-                        .querySelector('.results-container')
-                        ?.getAttribute('data-workspace-scroll-key')
-                ).toBe('search-results');
-                expect(answer(page, titles)).toBe(cards(60));
-                for (let i = 0; i < 3; i++)
-                    fixture.componentInstance.onResultsNearEnd();
-                fixture.detectChanges();
-                expect(shown(page)).toBe(cards(240));
-
-                leaveAt(2000);
-                trigger = 'popstate';
-                const back = reopen();
-                expect(shown(back)).toBe(cards(120));
-                // The same search, read again behind it, changes nothing.
-                expect(answer(back, titles)).toBe(cards(120));
-
-                // Left at its top, then a new visit: the first 60.
-                leaveAt(0);
-                expect(shown(reopen())).toBe(cards(60));
-                fixture.componentInstance.onResultsNearEnd();
-                leaveAt(2000);
-                trigger = 'imperative';
-                expect(shown(reopen())).toBe(cards(60));
-            } finally {
-                mocks.forEach((mock) => mock.mockRestore());
-            }
         });
 
         it('waits at once when nothing was answered yet', () => {

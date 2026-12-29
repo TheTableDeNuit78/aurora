@@ -135,21 +135,11 @@ export class HtmlVideoElementSession {
         ) {
             return;
         }
-        this.sayFailure(target === video ? video.error : SOURCE_FAILURE);
-    };
-
-    /** The source's failure: the element's, or one it will never say. */
-    sayFailure(
-        error: {
-            readonly code: number;
-            readonly message?: string;
-        } | null = SOURCE_FAILURE
-    ): void {
         this.stopStallCount();
         const url = this.sourceUrl();
         this.config.emitPlaybackIssue(
             classifyNativePlaybackIssue(
-                error,
+                target === video ? video.error : SOURCE_FAILURE,
                 createPlaybackSourceMetadata({
                     url,
                     player: InlinePlaybackPlayer.Html5,
@@ -160,7 +150,7 @@ export class HtmlVideoElementSession {
                 }
             )
         );
-    }
+    };
 
     /** The film's own address: the playlist's, else what the element plays. */
     private sourceUrl(): string {
@@ -338,10 +328,7 @@ export class HtmlVideoElementSession {
             rememberReadSource(this.sourceUrl());
         }
         const startTime = this.config.getStartTime();
-        const past = this.config.video.currentTime - startTime;
-        // Asked in the click, the film is there already, or plays from there
-        // (`FilmAhead`): the same jump again would load that second twice.
-        if (startTime > 0 && (past < -0.01 || past > 1)) {
+        if (startTime > 0) {
             this.config.video.currentTime = startTime;
         }
     };

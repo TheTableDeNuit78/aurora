@@ -50,7 +50,7 @@ type Awaitable<T> = T | Promise<T>;
 export interface BackupBase {
     readMarks(limit: number): Awaitable<readonly BackupMark[]>;
     readItem(mark: BackupMark): Awaitable<Record<string, unknown> | null>;
-    clearMarks(marks: readonly BackupMark[]): Awaitable<unknown>;
+    clearMark(mark: BackupMark): Awaitable<boolean>;
     localAccountIds(): readonly string[];
     /** A `sealed` kind's keys on this PC (`readBackupKeys`). */
     localKeys?(kind: string): readonly string[];
@@ -492,7 +492,7 @@ export class FirebaseBackupService {
             createClient: (project) => this.deps.createClient(project),
             readMarks: (limit) => base.readMarks(limit),
             readItem: (mark) => base.readItem(mark),
-            clearMarks: (marks) => base.clearMarks(marks),
+            clearMark: (mark) => base.clearMark(mark),
             localAccountIds: () => base.localAccountIds(),
             localKeys: (kind) => base.localKeys?.(kind) ?? [],
             apply: (items, offsetMs) => base.apply(items, offsetMs),

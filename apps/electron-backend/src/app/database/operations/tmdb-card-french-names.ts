@@ -263,20 +263,7 @@ export async function selectContentNamedInFrench(
         .where(
             and(
                 ...conditions,
-                // 5-RECHERCHE-NOMS-FRANCAIS-TOUS-LES-TITRES-F6: their rows
-                // come from the titles' index. Named beside the types, SQLite
-                // read every title of those types for these few (33 to 54 ms
-                // a search, 133,048 of them). The rows keep their order: the
-                // type, then the row.
-                inArray(
-                    schema.content.id,
-                    db
-                        .select({ id: schema.content.id })
-                        .from(schema.content)
-                        .where(
-                            inArray(schema.content.title, [...titles.keys()])
-                        )
-                )
+                inArray(schema.content.title, [...titles.keys()])
             )
         )
         .limit(FRENCH_NAME_SEARCH_LIMIT);

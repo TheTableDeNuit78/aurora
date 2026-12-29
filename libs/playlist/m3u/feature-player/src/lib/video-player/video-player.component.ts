@@ -62,6 +62,7 @@ import {
     selectActivePlaylist,
     selectChannels,
     selectChannelsLoading,
+    selectCurrentEpgProgram,
     selectFavorites,
 } from '@iptvnator/m3u-state';
 import {
@@ -72,7 +73,6 @@ import {
     filter,
     map,
     of,
-    startWith,
     switchMap,
     take,
 } from 'rxjs';
@@ -388,17 +388,6 @@ export class VideoPlayerComponent
     readonly epgPrograms = toSignal(this.epgService.currentEpgPrograms$, {
         initialValue: [] as EpgProgram[],
     });
-    private readonly epgAnswerAwaited = toSignal(
-        this.epgService.currentEpgProgramsAwaited$,
-        { initialValue: false }
-    );
-    /**
-     * They are on their way: the panels wait, they do not say « none ».
-     * Without any guide to wait for, they say so at once.
-     */
-    readonly epgProgramsAwaited = computed(
-        () => this.epgAnswerAwaited() && this.liveEpgEmptyReason() === 'none'
-    );
     /** Catch-up programmes from `utc` up to `lutc` as seek-bar segments. */
     readonly catchupTimelineSegments = computed(() => {
         const playbackUrl = this.activePlaybackUrl();
@@ -429,12 +418,7 @@ export class VideoPlayerComponent
             this.settingsStore.stripCountryPrefix?.()
         )
     );
-    /**
-     * Channel logo from the EPG feed (M3U playlists often lack tvg-logo): the
-     * one its tile or its row just showed, until the guide answers. It came
-     * late, the previous channel's in its place meanwhile
-     * (5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4).
-     */
+    /** Channel logo from the EPG feed (M3U playlists often lack tvg-logo). */
     private readonly epgChannelLogo = toSignal(
         toObservable(this.activeChannel).pipe(
             switchMap((channel) => {
@@ -442,19 +426,14 @@ export class VideoPlayerComponent
                 if (!key) {
                     return of('');
                 }
-                const sourceUrls = this.activePlaylistMeta()?.epgUrls ?? [];
-                const last =
-                    this.epgService.lastChannelLogos({ sourceUrls }).get(key) ??
-                    '';
                 return this.epgService
                     .getChannelMetadataForChannels([key])
                     .pipe(
                         map(
                             (metadata) =>
-                                metadata.get(key)?.iconUrl?.trim() || last
+                                metadata.get(key)?.iconUrl?.trim() || ''
                         ),
-                        catchError(() => of(last)),
-                        startWith(last)
+                        catchError(() => of(''))
                     );
             })
         ),
@@ -563,8 +542,11 @@ export class VideoPlayerComponent
     ) as Observable<Channel[]>;
 
     /** Current epg program */
+    readonly epgProgram = this.store.selectSignal(selectCurrentEpgProgram);
     readonly liveEpgPanelSummary = computed(() =>
-        this.toLiveEpgPanelSummary(this.guideNowPlayingProgram())
+        this.toLiveEpgPanelSummary(
+            this.activeEpgProgramOrNull() ?? this.epgProgram()
+        )
     );
     readonly liveEpgPanelSummaryLabelKey = computed(() =>
         this.activeEpgProgramOrNull()

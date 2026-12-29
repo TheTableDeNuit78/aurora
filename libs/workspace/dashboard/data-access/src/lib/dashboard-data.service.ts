@@ -57,7 +57,6 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamHiddenTitlesService,
     XtreamRecentItem,
-    XtreamSeenFavorites,
 } from '@iptvnator/portal/xtream/data-access';
 import { withoutHiddenDashboardTitles } from './dashboard-hidden-titles.util';
 import {
@@ -466,22 +465,6 @@ export class DashboardDataService {
         this.globalRecentItems().filter(
             (item) => item.type === 'movie' || item.type === 'series'
         )
-    );
-
-    /**
-     * The films and series watched, those « Vider » took off the Home page
-     * included, here or on the phone: the history still has them, and they
-     * go on seeding « Parce que tu as regardé… » (Hugo, 18 Nov 2026 at
-     * 02:23: « les trucs dans reprendre ne doit pas faire disparaitre la
-     * 4eme categorie »).
-     */
-    readonly watchedVodItems = computed<GlobalRecentItem[]>(() =>
-        withoutForeignLanguageTitles(
-            this.allGlobalRecentItems(),
-            this.frenchContentOnly(),
-            (item) => item.title,
-            this.isHeardFrench
-        ).filter((item) => item.type === 'movie' || item.type === 'series')
     );
 
     readonly globalRecentLiveItems = computed<GlobalRecentItem[]>(() =>
@@ -1061,13 +1044,7 @@ export class DashboardDataService {
         }
 
         try {
-            const stamp = this.seenFavorites.stamp();
             const favorites = await this.dbService.getAllGlobalFavorites();
-            this.seenFavorites.keepAll(
-                this.getXtreamPlaylists().map((playlist) => playlist._id),
-                favorites,
-                stamp
-            );
             const normalized = favorites.map((item) =>
                 mapDbFavoriteToItem(item)
             );
@@ -1512,8 +1489,6 @@ export class DashboardDataService {
     );
     private readonly clickedStars = new ClickedStars();
     private readonly starNotes = inject(ClickedStarNotes);
-    /** What the sheets and the pages show of a star before the base answers. */
-    private readonly seenFavorites = inject(XtreamSeenFavorites);
     /** The star being written; the next click waits for it. */
     private starWriting: Promise<void> = Promise.resolve();
     private favoritesReload: Promise<void> = Promise.resolve();

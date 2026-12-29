@@ -21,11 +21,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-    leastTitleSeconds,
     PlaybackPositionData,
     PlayerContentInfo,
     ResolvedPortalPlayback,
     type VodSourceDescriptor,
+    type VodSourceMatchKind,
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
@@ -64,7 +64,6 @@ import {
 } from './portal-inline-player-aspect';
 import { inlinePlayerHeading } from './inline-player-heading';
 import { inlinePauseDetails } from './inline-player-pause';
-import { tellPcFilm } from './inline-player-pc-film';
 import { UpNextRailComponent } from './up-next-rail.component';
 import type { UpNextRailItem } from './up-next-rail.util';
 import { IdleControlsVisibility } from './idle-controls-visibility';
@@ -263,7 +262,7 @@ export class PortalInlinePlayerComponent {
                 seriesTitle: this.seriesTitle(),
                 seriesProviderName: this.seriesProviderName(),
                 metadata,
-                episodeOverview: this.episodePanel.playingOverview(),
+                episodeOverview: this.playingEpisodeOverview(),
                 overview: this.overview(),
                 year: this.year(),
             }),
@@ -316,9 +315,7 @@ export class PortalInlinePlayerComponent {
             return null;
         }
         const navigation = this.seriesNavigation();
-        const playingTitleSeconds = leastTitleSeconds(this.playback());
         return {
-            ...(playingTitleSeconds > 0 ? { playingTitleSeconds } : {}),
             label: next.label,
             title: next.name,
             thumbnailUrl: next.thumbnailUrl,
@@ -345,6 +342,20 @@ export class PortalInlinePlayerComponent {
         seriesProviderName: this.seriesProviderName,
         fallbackTitle: this.title,
     });
+    /** The playing episode's summary; a string, so a moving position
+     * does not rebuild the title. A loop, not `flatMap`: the web app
+     * compiles against es2018. */
+    private readonly playingEpisodeOverview = computed(() => {
+        for (const season of this.episodePanel.seasons()) {
+            const playing = season.episodes.find(
+                (episode) => episode.isPlaying
+            );
+            if (playing) {
+                return playing.overview ?? '';
+            }
+        }
+        return '';
+    });
 
     /** The now-playing bar's Close button: back to browse, no navigation.
      * Leaving the page is the detail shell's sticky Back, not this bar's. */
@@ -365,6 +376,8 @@ export class PortalInlinePlayerComponent {
     readonly allSources = input<VodSourceDescriptor[]>([]);
     /** Formatted resume timecode shown in the picker header. */
     readonly sourcesResumeLabel = input<string | null>(null);
+    /** How the sources were matched — the picker states it, so it must be true. */
+    readonly sourcesMatchKind = input<VodSourceMatchKind>('title-year');
     /**
      * Auto-failover is one persisted setting, and this picker is the same
      * picker as the detail page's. Without these two the in-player copy would
@@ -410,12 +423,13 @@ export class PortalInlinePlayerComponent {
         });
         effect((onCleanup) => {
             const element = this.stageViewport()?.nativeElement;
-            if (!element) return;
-            onCleanup(
-                observeVideoAspect(element, (aspect) =>
-                    this.videoAspect.set(aspect)
-                )
-            );
+            if (element) {
+                onCleanup(
+                    observeVideoAspect(element, (aspect) =>
+                        this.videoAspect.set(aspect)
+                    )
+                );
+            }
         });
         effect((onCleanup) => {
             const element = this.stageViewport()?.nativeElement;
@@ -443,8 +457,6 @@ export class PortalInlinePlayerComponent {
                 this.miniLink.holdBack(locked ? () => this.lock.touch() : null)
             );
         });
-        // Idea 174: on the PC, what plays is its phone's to go on with.
-        tellPcFilm(this.playback, this.heading);
         inject(DestroyRef).onDestroy(() => {
             this.headerControls.dispose();
             this.phone.dispose();

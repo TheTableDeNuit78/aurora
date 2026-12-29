@@ -19,7 +19,7 @@
         </div>
         <!-- What the page says while its channels arrive. -->
         <ng-content select="[liveTilesNotice]" />
-        @if (!loading()) {
+        @if (showcase.toolbar()) {
             <app-live-showcase-toolbar
                 class="live-showcase-toolbar"
                 [count]="rows().length"
@@ -32,6 +32,8 @@
                 [view]="liveView.view()"
                 (viewChange)="liveView.set($event)"
             />
+        } @else if (searchField() && !loading()) {
+            <app-live-list-search class="live-root-list-search" />
         }
     </ng-template>
     <!-- On a phone held upright the head scrolls with the channels, inside

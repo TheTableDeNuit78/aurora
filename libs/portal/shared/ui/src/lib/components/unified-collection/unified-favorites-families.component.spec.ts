@@ -4,7 +4,6 @@ import {
     input,
     output,
     signal,
-    WritableSignal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -14,10 +13,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import {
-    KeptLiveProgramsService,
-    StreamResolverService,
-} from '@iptvnator/portal/shared/data-access';
+import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
 import {
     collectionEpgKey,
     PORTAL_SHEET_PREFETCH,
@@ -460,59 +456,6 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
         fixture.detectChanges();
         onKnown(new Map([onAir(bfm)]));
         expect(shown()).toEqual([]);
-    });
-
-    // 5-FAVORIS-DIRECT-EN-COURS-DES-LA-1RE-IMAGE-F4: every visit began with
-    // empty tiles.
-    it('opens on what was heard last and is still on at the shown clock, before any answer', async () => {
-        const [arte, bfm, gulli] = ['Arte', 'BFM', 'Gulli'].map((name) =>
-            channel(name)
-        );
-        const heard = (
-            item: UnifiedCollectionItem,
-            from: number,
-            to: number,
-            title = `Sur ${item.name}`
-        ) =>
-            [
-                collectionEpgKey(item) as string,
-                {
-                    start: new Date(Date.now() + from * 60_000).toISOString(),
-                    stop: new Date(Date.now() + to * 60_000).toISOString(),
-                    channel: item.name,
-                    title,
-                    desc: null,
-                    category: null,
-                },
-            ] as const;
-        TestBed.inject(KeptLiveProgramsService).keeper()(
-            new Map([heard(arte, -90, -30), heard(bfm, -30, 30)])
-        );
-        // The guide is shown an hour later than it says.
-        (
-            TestBed.inject(SettingsStore)
-                .resolvedEpgOffsetMinutes as unknown as WritableSignal<number>
-        ).set(60);
-        let finish!: (programs: Map<string, EpgProgram>) => void;
-        loadEpgForItems.mockReturnValue(
-            new Promise((resolve) => {
-                finish = resolve;
-            })
-        );
-        const shown = () =>
-            [...(grid()?.tilePrograms()?.values() ?? [])].map(
-                ({ program }) => program.title
-            );
-
-        show([arte, bfm, gulli]);
-        expect(loadEpgForItems).toHaveBeenCalledTimes(1);
-        expect(shown()).toEqual(['Sur Arte']);
-
-        // The answer has the last word.
-        finish(new Map([heard(gulli, -90, -30, 'Le dessin animé')]));
-        await fixture.whenStable();
-        fixture.detectChanges();
-        expect(shown()).toEqual(['Le dessin animé']);
     });
 
     // 5-FAVORIS-EMISSION-FINIE-RESTE-F8: it stayed until the page was left.

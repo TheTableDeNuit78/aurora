@@ -1,7 +1,7 @@
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import { inject, Injectable, Injector } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom, merge } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { extractDrmFromRaw } from '@iptvnator/shared/m3u-utils';
 import {
     EpgPreferencesService,
@@ -30,7 +30,6 @@ import {
     windowEpgItemsAtProviderClock,
 } from '@iptvnator/shared/interfaces';
 import {
-    rememberedXtreamLiveFormats,
     XtreamApiService,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
@@ -51,9 +50,7 @@ import {
     UnifiedCollectionItem,
     collectionEpgKey,
     createLogger,
-    type ReplayTry,
 } from '@iptvnator/portal/shared/util';
-import { KeptLiveProgramsService } from './kept-live-programs.service';
 
 type PlaylistWithChannels = Playlist & {
     readonly playlist?: { readonly items?: Channel[] };
@@ -124,7 +121,6 @@ export class StreamResolverService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly epgSources = inject(EpgSourceSettingsService);
-    private readonly keptPrograms = inject(KeptLiveProgramsService);
     private readonly settingsStore = inject(SettingsStore);
 
     /**
@@ -155,14 +151,10 @@ export class StreamResolverService {
     private readonly xtreamEpgFailureCooldownMs = 30 * 1000;
 
     constructor() {
-        const { changed$, edited$ } = this.epgSources;
-        changed$.pipe(takeUntilDestroyed()).subscribe(() => {
+        this.epgSources.changed$.pipe(takeUntilDestroyed()).subscribe(() => {
             this.xtreamEpgCache.clear();
             this.xtreamEpgFailureTimestamps.clear();
         });
-        merge(changed$, edited$)
-            .pipe(takeUntilDestroyed())
-            .subscribe(() => this.keptPrograms.clear());
     }
 
     /** Local XMLTV: M3U guides, `epg_channel_id` matches, manual mappings. */
@@ -262,8 +254,7 @@ export class StreamResolverService {
      * What is on now for each live row. No row waits for the slowest answer:
      * `onKnown` hears this PC's guide first, in one question per playlist,
      * then each provider answer, which keeps the last word like in Live TV
-     * (5-FAVORIS-EN-COURS-SANS-TOUT-LE-PROGRAMME-F7). Every answer is kept
-     * for the next page that opens (`KeptLiveProgramsService`).
+     * (5-FAVORIS-EN-COURS-SANS-TOUT-LE-PROGRAMME-F7).
      */
     async loadEpgForItems(
         items: UnifiedCollectionItem[],
@@ -283,11 +274,6 @@ export class StreamResolverService {
         // The rows stay raw and the list shifts them for display; every
         // decision below is made against this one snapshot.
         const clock = this.epgLoadClock();
-        const keep = this.keptPrograms.keeper();
-        const tell: KnownProgramsListener = (known) => {
-            keep(known);
-            onKnown?.(known);
-        };
         const xtreamByPlaylist = new Map<string, UnifiedCollectionItem[]>();
         const stalkerByPlaylist = new Map<string, UnifiedCollectionItem[]>();
 
@@ -318,7 +304,9 @@ export class StreamResolverService {
         const tasks: Promise<void>[] = [];
 
         if (loadsM3u) {
-            tasks.push(this.loadM3uEpgBatch(items, epgMap, clock.nowMs, tell));
+            tasks.push(
+                this.loadM3uEpgBatch(items, epgMap, clock.nowMs, onKnown)
+            );
         }
 
         for (const [playlistId, playlistItems] of xtreamByPlaylist.entries()) {
@@ -328,7 +316,7 @@ export class StreamResolverService {
                     playlistItems,
                     epgMap,
                     clock,
-                    tell
+                    onKnown
                 )
             );
         }
@@ -340,13 +328,12 @@ export class StreamResolverService {
                     playlistItems,
                     epgMap,
                     clock,
-                    tell
+                    onKnown
                 )
             );
         }
 
         await Promise.all(tasks.map((task) => task.catch(() => null)));
-        keep(epgMap);
         return epgMap;
     }
 
@@ -483,15 +470,6 @@ export class StreamResolverService {
 
         return {
             streamUrl,
-            // As Direct does: the account's second format when the first is
-            // refused, and its own headers.
-            liveAutoTsUrl: this.xtreamUrl.constructAutoLiveTsUrl(
-                creds,
-                item.xtreamId
-            ),
-            userAgent: creds.userAgent,
-            referer: creds.referrer,
-            origin: creds.origin,
             title: item.name,
             thumbnail: item.logo ?? null,
             isLive: true,
@@ -889,10 +867,7 @@ export class StreamResolverService {
     }
 
     private async getXtreamCredentials(playlistId: string): Promise<{
-        allowedOutputFormats?: string[];
         userAgent?: string;
-        referrer?: string;
-        origin?: string;
         serverUrl: string;
         username: string;
         password: string;
@@ -912,41 +887,9 @@ export class StreamResolverService {
             serverUrl: playlist.serverUrl,
             username: playlist.username,
             password: playlist.password,
-            allowedOutputFormats: rememberedXtreamLiveFormats(
-                playlistId,
-                playlist.serverUrl
-            ),
             userAgent: playlist.userAgent?.trim() || undefined,
-            referrer: playlist.referrer?.trim() || undefined,
-            origin: playlist.origin?.trim() || undefined,
             serverTimezone: playlist.serverTimezone,
         };
-    }
-
-    /**
-     * The same programme, to play: the forms of its address, each in its
-     * turn (`ReplayTries`). Null when credentials are missing.
-     */
-    async startXtreamCatchup(
-        item: UnifiedCollectionItem,
-        startTimestamp: number,
-        stopTimestamp: number
-    ): Promise<ReplayTry | null> {
-        const creds = await this.getXtreamCredentials(item.playlistId);
-        if (!creds || !item.xtreamId) return null;
-
-        try {
-            return await this.xtreamUrl.startCatchup(
-                item.playlistId,
-                creds,
-                item.xtreamId,
-                startTimestamp,
-                stopTimestamp,
-                creds.serverTimezone
-            );
-        } catch {
-            return null;
-        }
     }
 
     /**
@@ -981,7 +924,7 @@ export class StreamResolverService {
         items: UnifiedCollectionItem[],
         epgMap: Map<string, EpgProgram | null>,
         nowMs: number,
-        onKnown: KnownProgramsListener
+        onKnown?: KnownProgramsListener
     ): Promise<void> {
         const keys = new Set<string>();
         for (const item of items) {
@@ -1000,7 +943,7 @@ export class StreamResolverService {
         for (const key of keys) {
             epgMap.set(key, known.get(key) ?? null);
         }
-        if (known.size > 0) onKnown(known);
+        if (known.size > 0) onKnown?.(known);
     }
 
     private async buildM3uDetail(
@@ -1082,7 +1025,7 @@ export class StreamResolverService {
         channels: UnifiedCollectionItem[],
         epgMap: Map<string, EpgProgram | null>,
         clock: EpgLoadClock,
-        onKnown: KnownProgramsListener
+        onKnown?: KnownProgramsListener
     ): Promise<void> {
         const nowSeconds = Math.floor(clock.nowMs / 1000);
         // This PC's guide first, for every row at once.
@@ -1094,22 +1037,19 @@ export class StreamResolverService {
             return;
         }
 
-        const kept = this.keptPrograms.onAir(channels, clock.nowMs);
         const known = new Map<string, EpgProgram>();
         const unanswered: XtreamGuideRow[] = [];
         const toConfirm: XtreamGuideRow[] = [];
         for (const row of rows) {
-            const { key, onThisPc } = row;
-            if (onThisPc) epgMap.set(key, onThisPc);
-            const isSettled =
-                onThisPc !== null && (row.mapped || this.prefersUploadedEpg);
-            // Before the provider says it again, what it said last: this PC's
-            // guide in between would change the title twice.
-            const shown = isSettled ? onThisPc : (kept.get(key) ?? onThisPc);
-            if (shown) known.set(key, shown);
-            if (!isSettled) (shown ? toConfirm : unanswered).push(row);
+            if (!row.onThisPc) {
+                unanswered.push(row);
+                continue;
+            }
+            known.set(row.key, row.onThisPc);
+            if (!row.mapped && !this.prefersUploadedEpg) toConfirm.push(row);
         }
-        if (known.size > 0) onKnown(known);
+        for (const [key, program] of known) epgMap.set(key, program);
+        if (known.size > 0) onKnown?.(known);
 
         // Then the provider, for the rows with nothing to show first. Limit
         // concurrency to avoid overwhelming it with simultaneous EPG
@@ -1119,9 +1059,8 @@ export class StreamResolverService {
         const queue = [...unanswered, ...toConfirm].values();
 
         const askNext = async (): Promise<void> => {
-            for (const { key, streamId, onThisPc } of queue) {
-                let program: EpgProgram | null = null;
-                let isSilent = true;
+            for (const { key, streamId } of queue) {
+                let program: EpgProgram | null;
                 try {
                     const items = await this.fetchXtreamEpgItems(
                         playlistId,
@@ -1135,23 +1074,18 @@ export class StreamResolverService {
                             Number(item.start_timestamp) <= nowSeconds &&
                             nowSeconds < Number(item.stop_timestamp)
                     );
-                    if (current) {
-                        program = this.toXtreamProgram(current, streamId);
-                    }
-                    isSilent = items.length === 0;
+                    program = current
+                        ? this.toXtreamProgram(current, streamId)
+                        : null;
                 } catch {
-                    /* As silent as an empty answer. */
+                    program = null;
                 }
 
-                const shown = known.get(key) ?? null;
-                // A provider with nothing to say leaves this PC's guide, or
-                // what it said itself the time before.
-                epgMap.set(
-                    key,
-                    program ?? onThisPc ?? (isSilent ? shown : null)
-                );
+                const shown = epgMap.get(key) ?? null;
+                // A provider with nothing to say leaves this PC's guide.
+                epgMap.set(key, program ?? shown);
                 if (program && !isSameAiring(shown, program)) {
-                    onKnown(new Map([[key, program]]));
+                    onKnown?.(new Map([[key, program]]));
                 }
             }
         };
@@ -1342,7 +1276,7 @@ export class StreamResolverService {
         channels: UnifiedCollectionItem[],
         epgMap: Map<string, EpgProgram | null>,
         clock: EpgLoadClock,
-        onKnown: KnownProgramsListener
+        onKnown?: KnownProgramsListener
     ): Promise<void> {
         const now = clock.nowMs;
         const playlist = (await firstValueFrom(
@@ -1396,7 +1330,7 @@ export class StreamResolverService {
                         }
                     }
                     epgMap.set(epgKey, preview);
-                    if (preview) onKnown(new Map([[epgKey, preview]]));
+                    if (preview) onKnown?.(new Map([[epgKey, preview]]));
                 } catch {
                     epgMap.set(epgKey, null);
                 }

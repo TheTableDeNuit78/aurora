@@ -33,10 +33,6 @@ function isSameMinute(askedAtMs: number, nowMs: number): boolean {
     return Math.floor(askedAtMs / MINUTE_MS) === Math.floor(nowMs / MINUTE_MS);
 }
 
-function isOnAt({ start, stop }: EpgProgram, clockMs: number): boolean {
-    return Date.parse(start) <= clockMs && clockMs < Date.parse(stop);
-}
-
 /**
  * The one-minute "currently airing" memory behind every lookup in `EpgService`,
  * plus the in-flight requests sharing one answer.
@@ -74,18 +70,13 @@ export class EpgProgramCache {
 
     /** Cache and in-flight identity of a single-channel lookup. */
     keyFor(channelId: string, sourceUrls: string[] = []): string {
-        return this.keysFor(sourceUrls)(channelId);
-    }
-
-    /** The same for any channel of a scope, read once: a list has thousands. */
-    private keysFor(sourceUrls: string[]): (channelId: string) => string {
         const normalizedSourceUrls = normalizeEpgUrls(sourceUrls);
-        const scope = JSON.stringify(normalizedSourceUrls);
+        const key =
+            normalizedSourceUrls.length === 0
+                ? channelId
+                : `source:${channelId}:${JSON.stringify(normalizedSourceUrls)}`;
         const offsetMinutes = this.offsetMinutes();
-        const offset = offsetMinutes === 0 ? '' : `|offset:${offsetMinutes}`;
-        return normalizedSourceUrls.length === 0
-            ? (channelId) => `${channelId}${offset}`
-            : (channelId) => `source:${channelId}:${scope}${offset}`;
+        return offsetMinutes === 0 ? key : `${key}|offset:${offsetMinutes}`;
     }
 
     /** Identity of a batch request; order-insensitive in the channel ids. */
@@ -102,44 +93,22 @@ export class EpgProgramCache {
         });
     }
 
-    /**
-     * A live entry, or `undefined` once it expired or the offset moved. An
-     * expired one stays for `lastOnAir`, until the next answer replaces it.
-     */
+    /** A live entry, or `undefined` once it expired or the offset moved. */
     get(cacheKey: string): CachedProgram | undefined {
-        const cached = this.getFresh(cacheKey, Date.now());
-        return cached?.offsetMinutes === this.offsetMinutes()
-            ? cached
-            : undefined;
-    }
-
-    /**
-     * What was said last of a scope's channels, however long ago, where that
-     * programme is still on: what a page shows while it asks, never an answer.
-     */
-    lastOnAir(
-        channelIds: string[],
-        sourceUrls: string[],
-        clockMs: number
-    ): Map<string, EpgProgram | null> {
-        // Without a scope, a batch is remembered under the ids alone.
-        const keyOf =
-            sourceUrls.length > 0
-                ? this.keysFor(sourceUrls)
-                : (channelId: string) => channelId;
-        const offsetMinutes = this.offsetMinutes();
-        const programs = new Map<string, EpgProgram | null>();
-        for (const channelId of channelIds) {
-            const last = this.programs.get(keyOf(channelId));
-            if (
-                last?.program &&
-                last.offsetMinutes === offsetMinutes &&
-                isOnAt(last.program, clockMs)
-            ) {
-                programs.set(channelId, last.program);
-            }
+        const cached = this.programs.get(cacheKey);
+        if (!cached) {
+            return undefined;
         }
-        return programs;
+
+        if (
+            !isSameMinute(cached.askedAtMs, Date.now()) ||
+            cached.offsetMinutes !== this.offsetMinutes()
+        ) {
+            this.programs.delete(cacheKey);
+            return undefined;
+        }
+
+        return cached;
     }
 
     /** Call it before the request leaves, never when its answer lands. */

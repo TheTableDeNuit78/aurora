@@ -1,0 +1,9 @@
+{
+ "env": {
+  "GESTES_SUITE": "4-f1"
+ },
+ "nom": "recherche-tele",
+ "semer": null,
+ "sonde": "tools/aurora-speed/measure-gestes.cjs",
+ "telephone": false
+}

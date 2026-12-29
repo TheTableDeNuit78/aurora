@@ -185,10 +185,7 @@ import hls.js, mpegts.js, Shaka or Electron IPC types.
 - `addExternalSubtitleFile` / `setSubtitleDelay` / `setSubtitleStyle`
 - `setQualityLevel` (`AUTO_QUALITY_LEVEL_ID` = `-1` re-enables auto)
 - `setPlaybackSpeed`
-- `setAspectRatio` (one of `aspectPresets`; the enlarged one may carry the cut
-  measured in the film, `zoom:<height %>:<width %>`)
-- `measurePictureBars` (optional; the one command that answers: the black bars
-  drawn inside the picture, for the enlarged format)
+- `setAspectRatio`
 - `togglePictureInPicture`
 
 Episode navigation is deliberately exposed as component outputs
@@ -653,9 +650,7 @@ number is ignored; adjacent selection skips ineligible rows. Windowed playback
 keeps the complete catalog. Already-handled events and menu/dialog overlay targets keep their keys,
 even when a short menu has no scroll overflow), `LiveStreamLayoutComponent` (Xtream; the sidebar's
 rows via `channelsOverride` so the second list instance never re-applies the
-route category — a word typed in the panel looks through the whole category
-(`liveRowsBeforeSearch`), whatever word the sidebar still holds; a blank panel
-field shows the sidebar's rows —, and with `fullscreenPanelCopy` so only the sidebar's pane
+route category, and with `fullscreenPanelCopy` so only the sidebar's pane
 carries the `live-channels` id that the category list's keyboard hand-off
 targets — the Stalker template applies the same rule to its panel copy; each
 `PortalChannelsListComponent` instance owns the map

@@ -86,7 +86,7 @@ describe('TmdbApiClient — the film alone (C161 c)', () => {
         await new TmdbApiClient().getMovieDetails(12, 'fr-FR', 'key');
         expect(asked[0].pathname).toBe('/3/movie/12');
         expect(asked[0].searchParams.get('append_to_response')).toBe(
-            'credits,videos,recommendations,release_dates,images,translations'
+            'credits,videos,recommendations,release_dates,images'
         );
     });
 });
