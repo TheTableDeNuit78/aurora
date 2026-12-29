@@ -23,7 +23,6 @@ import {
     closeElectronApp,
     expect,
     goToDashboard,
-    importM3uPlaylistFromUrl,
     launchElectronApp,
     openSettings,
     openSettingsSection,
@@ -39,27 +38,27 @@ import {
 } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
-// The part « cadre » of the speed locks on GitHub's machines (window 2, 28 Dec
-// 2026, C731), after the race of window 1 (course.e2e.ts, notes/, C731): the
-// PC's own probe, tools/aurora-speed/gestures-f6/measure-suite-4.cjs,
-// untouched, on the real app opened in turn with each side. A measure played
-// once, never committed.
+// The part « gestes » of the speed locks on GitHub's machines (window 3, 28 Dec
+// 2026, C731), after the race of window 1 (course.e2e.ts) and « cadre » of
+// window 2 (cadre.e2e.ts), both in notes/: the PC's own probe,
+// tools/aurora-speed/measure-gestes.cjs, untouched, on the real app opened in
+// turn with each side. A measure played once, never committed.
 //
 // One build, three copies: C, the app; D, the same files; L, the app with 40 ms
-// of work added to every click, key, input, change and move of the mouse. The
-// judge (juger.cjs) reads the locks of cadre-ceilings-f6.json over the six
-// machines together. The file's name says the machine and the mode: « reduit »,
-// without animations, or « normal ». With f1-cadre-avant.json beside it, A, the
-// app before a change the PC has already judged, takes the place of L.
+// of work added to every event a gesture of the probe starts from. The judge
+// (juger.cjs) reads the locks of the suite's ceilings over the six machines
+// together. The file's name says the suite, the mode and the machine:
+// « reduit », without animations, or « normal ». With f3-gestes-avant.json
+// beside it, A, the app before a change the PC has already judged, takes the
+// place of L.
 //
-// The machine has neither his account nor his TMDB key: a made-up catalog, a
-// made-up M3U list of 10 000 channels (semer.cjs, as on the PC), and answers of
-// TMDB made up from the words asked for. Nothing leaves the machine.
+// The machine has nothing of his: a made-up catalog, whose newest titles are
+// called « FR - … » — the probe picks the French ones for « Nouveautés ».
 // ---------------------------------------------------------------------------
 
 type Side = 'A' | 'C' | 'D' | 'L';
 /** The files as the app before had them; null: it did not have the file. */
-const BEFORE_FILE = join(__dirname, 'f1-cadre-avant.json');
+const BEFORE_FILE = join(__dirname, 'f3-gestes-avant.json');
 const BEFORE = existsSync(BEFORE_FILE)
     ? (JSON.parse(readFileSync(BEFORE_FILE, 'utf8')) as {
           backend: boolean;
@@ -69,19 +68,37 @@ const BEFORE = existsSync(BEFORE_FILE)
 const THIRD: Side = BEFORE ? 'A' : 'L';
 /** Every order once over the six machines, each then played backwards. */
 const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
-const [, MODE = 'reduit', NUMBER = '1'] =
-    /-(reduit|normal)-(\d)\.e2e\./.exec(basename(__filename)) ?? [];
+const [, SUITE = '1', MODE = 'reduit', NUMBER = '1'] =
+    /-gestes-([12])-(reduit|normal|voir)-(\d)\.e2e\./.exec(
+        basename(__filename)
+    ) ?? [];
+/** What the probe calls each suite (GESTES_SUITE); the first has no name. */
+const NAMED: Record<string, string> = { '1': '', '2': '2' };
+/** The first look: one pass of C and one of the third side, nothing judged. */
+const LOOK = MODE === 'voir';
+const REDUCED = MODE !== 'normal';
 const MACHINE = Number(NUMBER);
 const ORDER = ORDERS[(MACHINE - 1) % ORDERS.length]
     .replace('L', THIRD)
     .split('') as Side[];
-const PASSES: Side[] = [...ORDER, ...[...ORDER].reverse()];
+const PASSES: Side[] = LOOK
+    ? ['C', THIRD]
+    : [...ORDER, ...[...ORDER].reverse()];
 const LAST_START_MS = 33 * 60_000;
 const SLOWER_MS = 40;
+/** What a gesture of the probe starts from (measure-gestes.cjs, gesteDansLaPage). */
+const SLOWED = [
+    'click',
+    'contextmenu',
+    'keydown',
+    'input',
+    'mousedown',
+    'mousemove',
+];
 const WEB = join(workspaceRoot, 'dist/apps/web');
-const HOME = join(workspaceRoot, 'dist/course-cadre');
+const HOME = join(workspaceRoot, 'dist/course-gestes');
 const SIDES = join(HOME, 'cotes');
-/** Where the probe looks for the profile (AURORA_MAIN, SPEED_WINDOW), under a name semer.cjs takes. */
+/** Where the probe looks for the profile (AURORA_MAIN, SPEED_WINDOW). */
 const PROFILE = join(HOME, '.aurora/profil-mesure-speed-course');
 /** What a side is made of: the page, and the backend when the pair moves it. */
 const BUILT: Record<string, string> = {
@@ -97,11 +114,9 @@ const ELECTRON = join(
 );
 const TOOLS = join(workspaceRoot, 'tools/aurora-speed');
 const SCREENS = join(TOOLS, 'measure.cjs');
-const SUITE = join(TOOLS, 'gestures-f6/measure-suite-4.cjs');
-const SEED = join(TOOLS, 'gestures-f6/semer.cjs');
-/** TMDB's names lead nowhere: what the fake does not answer in time fails here. */
-const NOWHERE =
-    '--host-resolver-rules=MAP api.themoviedb.org 127.0.0.1:9,MAP image.tmdb.org 127.0.0.1:9';
+const GESTURES = join(TOOLS, 'measure-gestes.cjs');
+/** The newest films and series given a French name: more than the 100 of each the probe takes. */
+const FRENCH = 150;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 interface Step {
@@ -110,17 +125,32 @@ interface Step {
     contenu?: number | null;
     complet?: number | null;
     erreur?: string;
+    /** A gesture this window's size does not show, said by the probe. */
+    passe?: string;
+}
+
+/** The newest titles of a list renamed « FR - … »; every other byte as it was. */
+function french(list: Buffer): Buffer {
+    const titles = JSON.parse(list.toString('utf8')) as {
+        name: string;
+        title?: string;
+    }[];
+    // `added` rises with the number, so the newest are the last ones.
+    for (const title of titles.slice(-FRENCH)) {
+        title.name = `FR - ${title.name}`;
+        if (title.title) title.title = `FR - ${title.title}`;
+    }
+    return Buffer.from(JSON.stringify(titles));
 }
 
 /** A provider with the catalog of chargement-serveur.cjs, and its posters. */
 async function serveCatalog(): Promise<{ origin: string; server: Server }> {
-    const tools = join(workspaceRoot, 'tools/aurora-speed');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { preparer } = require(join(tools, 'chargement-serveur.cjs')) as {
+    const { preparer } = require(join(TOOLS, 'chargement-serveur.cjs')) as {
         preparer: (base: string) => Record<string, Buffer>;
     };
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { repondre } = require(join(tools, 'lecteur-serveur.cjs')) as {
+    const { repondre } = require(join(TOOLS, 'lecteur-serveur.cjs')) as {
         repondre: (action: string, id?: string, extension?: string) => unknown;
     };
     const poster = readFileSync(
@@ -158,32 +188,20 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
                 Buffer.from(JSON.stringify(value)),
                 status
             );
-        if (url.pathname === '/liste.m3u')
-            return send(
-                response,
-                'audio/x-mpegurl',
-                Buffer.from(
-                    '#EXTM3U\n#EXTINF:-1 tvg-id="un" tvg-name="Une" group-title="Groupe",Une chaîne\nhttp://127.0.0.1:9/1.ts\n'
-                )
-            );
         if (request.method === 'OPTIONS') return json({});
         if (url.pathname !== '/player_api.php') return json({}, 404);
         const action = url.searchParams.get('action') ?? '';
         const list = lists[action];
         if (list) return send(response, 'application/json', list);
-        if (action === 'get_series_info')
-            return json(series(url.searchParams.get('series_id') ?? '1'));
         if (/epg|table/.test(action)) return json({ epg_listings: [] });
-        const answer = repondre(
-            action,
-            url.searchParams.get('vod_id') ?? '1',
-            'mp4'
-        ) as { info?: object } | null;
+        const film = url.searchParams.get('vod_id') ?? '1';
+        const answer = repondre(action, film, 'mp4') as {
+            info?: object;
+        } | null;
         // The sheet's own poster, at the card's address: without one the app
         // draws the title's letters, and « complet » never comes.
         if (answer?.info) {
             const start = `http://${request.headers.host}/affiches/`;
-            const film = url.searchParams.get('vod_id') ?? '1';
             answer.info = {
                 ...answer.info,
                 movie_image: `${start}${film.padStart(76 - start.length, '0')}.jpg`,
@@ -195,164 +213,13 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
         server.listen(0, '127.0.0.1', () => ready())
     );
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    lists = preparer(origin);
-    return { origin, server };
-}
-
-/** Two seasons of ten episodes. */
-function series(id: string): object {
-    const episodes = (season: number) =>
-        Array.from({ length: 10 }, (_, index) => ({
-            added: '1700000000',
-            container_extension: 'mp4',
-            custom_sid: '',
-            direct_source: '',
-            episode_num: index + 1,
-            id: String(Number(id) * 1000 + season * 100 + index + 1),
-            info: { duration: '00:45:00', duration_secs: 2700, plot: '' },
-            season,
-            title: `Épisode ${index + 1} de la saison ${season}`,
-        }));
-    return {
-        episodes: { 1: episodes(1), 2: episodes(2) },
-        info: {
-            cast: '',
-            cover: '',
-            genre: 'Drame',
-            name: `Série de mesure ${id.padStart(6, '0')}`,
-            plot: 'Une série fabriquée pour mesurer une fiche.',
-            releaseDate: '2021-01-01',
-        },
-        seasons: [1, 2].map((season) => ({
-            episode_count: 10,
-            id: season,
-            name: `Saison ${season}`,
-            season_number: season,
-        })),
+    const made = preparer(origin);
+    lists = {
+        ...made,
+        get_series: french(made['get_series']),
+        get_vod_streams: french(made['get_vod_streams']),
     };
-}
-
-/** The titles TMDB was asked for, by the number it gave them. */
-const known = new Map<number, string>();
-const POSTER = () =>
-    readFileSync(
-        join(
-            workspaceRoot,
-            'apps/web/src/assets/icons/android-chrome-512x512.png'
-        )
-    );
-
-/** TMDB, made up: five titles of the words asked for, the first one exactly. */
-function tmdb(url: URL): object {
-    const words = url.searchParams.get('query') ?? 'Tendance';
-    const start = [...words].reduce(
-        (sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9_000_000,
-        7
-    );
-    const title = (id: number, name: string) => ({
-        backdrop_path: `/fond-${id % 20}.png`,
-        first_air_date: '2021-01-01',
-        genre_ids: [18],
-        id,
-        name,
-        original_language: 'fr',
-        original_name: name,
-        original_title: name,
-        overview: `Un titre inventé pour la mesure, numéro ${id}.`,
-        poster_path: `/affiche-${id % 20}.png`,
-        release_date: '2021-01-01',
-        title: name,
-        vote_average: 7.1,
-        vote_count: 100,
-    });
-    const asked = /\/(?:movie|tv)\/(\d+)/.exec(url.pathname);
-    if (asked) {
-        const id = Number(asked[1]);
-        return {
-            ...title(id, known.get(id) ?? `Titre ${id}`),
-            cast: [],
-            credits: { cast: [], crew: [] },
-            crew: [],
-            external_ids: {},
-            genres: [{ id: 18, name: 'Drame' }],
-            number_of_seasons: 2,
-            results: [],
-            runtime: 100,
-            videos: { results: [] },
-        };
-    }
-    const results = Array.from({ length: 5 }, (_, at) => {
-        const name = at === 0 ? words : `${words} ${at + 1}`;
-        known.set(start + at, name);
-        return title(start + at, name);
-    });
-    return { page: 1, results, total_pages: 1, total_results: results.length };
-}
-
-/**
- * A connection of its own to the app's page, that answers for TMDB alone: only
- * its two addresses stop there (`page.route` stops every request, and turns the
- * page's cache off). Gives back what closes it, and how many it answered.
- */
-async function answerTmdb(
-    port: number
-): Promise<{ answered: () => number; close: () => void }> {
-    interface Target {
-        type: string;
-        url: string;
-        webSocketDebuggerUrl: string;
-    }
-    const until = Date.now() + 60_000;
-    let target: Target | undefined;
-    while (!target) {
-        if (Date.now() > until) throw new Error('no page of the app');
-        const targets = (await fetch(`http://127.0.0.1:${port}/json/list`)
-            .then((response) => response.json())
-            .catch(() => [])) as Target[];
-        target = targets.find(
-            ({ type, url }) => type === 'page' && url.startsWith('file:')
-        );
-        if (!target) await pause(50);
-    }
-    const socket = new WebSocket(target.webSocketDebuggerUrl);
-    let sent = 0;
-    let answered = 0;
-    const send = (method: string, params: object) =>
-        socket.send(JSON.stringify({ id: ++sent, method, params }));
-    socket.addEventListener('message', ({ data }) => {
-        const { method, params } = JSON.parse(String(data));
-        if (method !== 'Fetch.requestPaused') return;
-        const url = new URL(params.request.url);
-        const picture = url.hostname === 'image.tmdb.org';
-        answered++;
-        send('Fetch.fulfillRequest', {
-            body: (picture
-                ? POSTER()
-                : Buffer.from(JSON.stringify(tmdb(url)))
-            ).toString('base64'),
-            requestId: params.requestId,
-            responseCode: 200,
-            responseHeaders: Object.entries({
-                'access-control-allow-headers': '*',
-                'access-control-allow-origin': '*',
-                'cache-control': picture ? 'public, max-age=86400' : 'no-store',
-                'content-type': picture ? 'image/png' : 'application/json',
-            }).map(([name, value]) => ({ name, value })),
-        });
-    });
-    await new Promise<void>((open, failed) => {
-        socket.addEventListener('open', () => open());
-        socket.addEventListener('error', () =>
-            failed(new Error('no connection to the page'))
-        );
-    });
-    send('Fetch.enable', {
-        patterns: [
-            { urlPattern: 'https://api.themoviedb.org/*' },
-            { urlPattern: 'https://image.tmdb.org/*' },
-        ],
-    });
-    return { answered: () => answered, close: () => socket.close() };
+    return { origin, server };
 }
 
 /** Windows may still hold a file of the app that has just closed. */
@@ -428,7 +295,6 @@ function digest(side: Side): string {
 interface Pass {
     etapes: Step[];
     images: string;
-    tmdb: number;
     vue: object;
 }
 
@@ -447,7 +313,6 @@ async function probe(
             // Material reads this wish once, as the app opens, before the probe is
             // there: a server's Windows has none, the PC's asks for animations.
             '--force-prefers-no-reduced-motion',
-            NOWHERE,
         ]),
         {
             cwd: workspaceRoot,
@@ -456,22 +321,21 @@ async function probe(
         }
     );
     const exited = new Promise<void>((done) => app.once('exit', () => done()));
-    let fake: Awaited<ReturnType<typeof answerTmdb>> | undefined;
     try {
-        fake = await answerTmdb(port);
         const measure = spawn(
             process.execPath,
             [
                 script,
                 String(port),
                 result,
-                ...(MODE === 'reduit' ? ['--sans-animations'] : []),
+                ...(REDUCED ? ['--sans-animations'] : []),
             ],
             {
                 cwd: workspaceRoot,
                 env: {
                     ...process.env,
                     AURORA_MAIN: HOME,
+                    GESTES_SUITE: NAMED[SUITE],
                     SPEED_WINDOW: 'course',
                     ...(launchOnly ? { MESURE_DEMARRAGE_SEUL: '1' } : {}),
                 },
@@ -484,18 +348,16 @@ async function probe(
         const tooLong = setTimeout(() => measure.kill(), 9 * 60_000);
         const code = await new Promise((done) => measure.once('exit', done));
         clearTimeout(tooLong);
-        // Code 1 of the suite: one of its steps failed; the others are there.
-        if (!existsSync(result) || (code !== 0 && script !== SUITE))
+        // Code 1 of the gestures: one of them failed; the others are there.
+        if (!existsSync(result) || (code !== 0 && script !== GESTURES))
             throw new Error(
                 `${basename(script)}, code ${code}: ${said.slice(-400)}`
             );
         return {
             ...JSON.parse(readFileSync(result, 'utf8')),
             images: result.replace(/\.json$/, '-'),
-            tmdb: fake.answered(),
         };
     } finally {
-        fake?.close();
         await Promise.race([exited, pause(15_000)]);
         if (app.exitCode === null && app.pid)
             spawnSync('taskkill', ['/F', '/T', '/PID', String(app.pid)]);
@@ -581,12 +443,12 @@ async function drawSheet(
         .toFile(path);
 }
 
-test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}, ${MODE} (la 2, une mesure)`, async () => {
+test(`@electron @aurora « gestes » ${SUITE}, la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}, ${MODE} (la 3, une mesure)`, async () => {
     test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
     const lines = [
-        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, PASSES })}`,
+        `COURSE ${JSON.stringify({ machine: MACHINE, partie: `gestes-${SUITE}-${REDUCED ? 'reduit' : 'normal'}`, mode: REDUCED ? 'reduit' : 'normal', paire: !!BEFORE, PASSES, suite: SUITE, voir: LOOK })}`,
     ];
     const missed: string[] = [];
     const errors: string[] = [];
@@ -608,7 +470,7 @@ test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle
         cpSync(from, to, { recursive: true });
     };
     try {
-        const app = await launchElectronApp(PROFILE, { args: [NOWHERE] });
+        const app = await launchElectronApp(PROFILE);
         const page = app.mainWindow;
         try {
             await addXtreamPortal(page, {
@@ -623,14 +485,21 @@ test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle
             const counts = await page.evaluate(async (id) => {
                 const films = await window.electron.dbGetContent(id, 'movie');
                 const shows = await window.electron.dbGetContent(id, 'series');
+                const live = await window.electron.dbGetContent(id, 'live');
+                // One favourite channel too: the second suite opens its menu.
                 for (const title of [
                     ...films.slice(0, 3),
                     ...shows.slice(0, 2),
+                    ...live.slice(0, 1),
                 ])
                     await window.electron.dbAddFavorite(title.id, id);
-                for (const film of films.slice(3, 6))
-                    await window.electron.dbAddRecentItem(film.id, id);
+                for (const title of [
+                    ...films.slice(3, 13),
+                    ...shows.slice(2, 5),
+                ])
+                    await window.electron.dbAddRecentItem(title.id, id);
                 return {
+                    chaines: live.length,
                     favoris: (await window.electron.dbGetAllGlobalFavorites())
                         .length,
                     films: films.length,
@@ -638,36 +507,26 @@ test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle
                 };
             }, playlistId);
             note(`importé ${JSON.stringify(counts)}`);
-            expect(counts.favoris).toBe(5);
-            await importM3uPlaylistFromUrl(page, `${origin}/liste.m3u`);
-            note('la liste M3U');
-            await openSettings(page);
-            // French, as at Hugo's: in English the bar is too narrow for « Recently
-            // viewed », which goes under « ⋯ », and the probe cannot see it light up.
-            await page.getByTestId('select-language').click();
-            await page.getByTestId('fr').click();
-            await openSettingsSection(page, 'tmdb');
-            await setSwitch(
-                page.getByTestId('tmdb-enabled').getByRole('switch'),
-                true
-            );
-            await page.getByTestId('tmdb-api-key').fill('fictional-e2e-key');
-            await saveSettings(page);
+            expect(counts.favoris).toBe(6);
+            // « fiches-m3u » is only on its page once TMDB is on. Without a
+            // key, and the app ships none, nothing is asked (TmdbRuntimeService).
+            if (SUITE === '2') {
+                await openSettings(page);
+                await openSettingsSection(page, 'tmdb');
+                await setSwitch(
+                    page.getByTestId('tmdb-enabled').getByRole('switch'),
+                    true
+                );
+                await saveSettings(page);
+                note('TMDB allumé, sans clé');
+            }
             await goToDashboard(page);
-            const history = page.locator('[data-test-id="bar-tab-history"]');
-            await expect(history).toBeVisible();
-            await expect(history).toContainText('Historique');
             await expect(
                 page.locator('.rails-page img').first()
             ).toBeVisible({ timeout: 60_000 });
         } finally {
             await closeElectronApp(app);
         }
-        note(
-            execFileSync(process.execPath, [SEED, PROFILE], {
-                encoding: 'utf8',
-            }).trim()
-        );
 
         buildApp();
         for (const side of BEFORE ? ['D'] : ['D', 'L'])
@@ -693,7 +552,7 @@ test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle
             expect(mains, 'the page has one main script').toHaveLength(1);
             appendFileSync(
                 join(page, mains[0]),
-                `\n;for(const e of ['click','keydown','input','change','mousemove'])addEventListener(e,()=>{const t=performance.now();while(performance.now()-t<${SLOWER_MS});},true);\n`
+                `\n;for(const e of ${JSON.stringify(SLOWED)})addEventListener(e,()=>{const t=performance.now();while(performance.now()-t<${SLOWER_MS});},true);\n`
             );
             note('bâtie, trois copies');
         }
@@ -702,7 +561,7 @@ test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle
         const play = async (
             side: Side,
             from: string,
-            script = SUITE,
+            script = GESTURES,
             launchOnly = false
         ) => {
             copy(from, PROFILE);
@@ -716,13 +575,14 @@ test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle
         // What the app does once after an import is done before anything is
         // counted; then each side leaves its own profile, its own script warm.
         copy(PROFILE, kept('importe'));
-        const first = await play('C', kept('importe'), SCREENS);
+        await play('C', kept('importe'), SCREENS);
         copy(PROFILE, kept('pret'));
-        for (const side of ['C', 'D', THIRD] as const) {
+        const sides: Side[] = LOOK ? ['C', THIRD] : ['C', 'D', THIRD];
+        for (const side of sides) {
             await play(side, kept('pret'), SCREENS, true);
             copy(PROFILE, kept(side));
         }
-        note(`trois profils prêts, TMDB ${first.tmdb} réponses`);
+        note(`${sides.length} profils prêts`);
 
         for (const [n, side] of PASSES.entries()) {
             if (Date.now() - started > LAST_START_MS) {
@@ -730,10 +590,7 @@ test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle
                 continue;
             }
             try {
-                const { etapes, images, tmdb, vue } = await play(
-                    side,
-                    kept(side)
-                );
+                const { etapes, images, vue } = await play(side, kept(side));
                 const key = (step: Step) => `${step.ecran} ${step.tour}`;
                 const wrong = etapes.filter((step) => step.erreur);
                 if (!names) {
@@ -756,13 +613,12 @@ test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle
                             const step = byName.get(name);
                             return [round(step?.contenu), round(step?.complet)];
                         }),
-                        tmdb,
                         tour: n < 3 ? 1 : 2,
                     })}`
                 );
-                for (const step of wrong)
+                for (const step of etapes.filter((s) => s.erreur ?? s.passe))
                     errors.push(
-                        `FAUTE ${side}${n + 1} ${key(step)} : ${String(step.erreur).slice(0, 110)}`
+                        `FAUTE ${side}${n + 1} ${key(step)} : ${String(step.erreur ?? step.passe).slice(0, 110)}`
                     );
             } catch (error) {
                 missed.push(
@@ -793,7 +649,7 @@ test(`@electron @aurora « cadre », la même app deux fois et ${BEFORE ? "celle
             }
         }
         await drawSheet(
-            test.info().outputPath('cadre-planche.png'),
+            test.info().outputPath('gestes-planche.png'),
             sheet.images,
             sheet.failed
         );
