@@ -6,22 +6,36 @@ const test = require('node:test');
 const { rouvrirDansLaPage } = require('./fiches-rouvertes-dans-la-page.cjs');
 const {
     GESTES,
+    HABITUDES,
+    PARTIES,
     PLACES,
     attenduDe,
     juger,
+    jugerLente,
     jugerMuette,
     memeTitre,
+    partieDe,
     rangDe,
+    relancer,
     resumer,
     titreNet,
 } = require('./measure-fiches-rouvertes.cjs');
-const { fichierDe, repondre, servir } = require('./lecteur-serveur.cjs');
+const {
+    DIX_SECONDES,
+    FILM,
+    FILM_BARRES,
+    fichierDe,
+    lancer,
+    repondre,
+    servir,
+} = require('./lecteur-serveur.cjs');
 const {
     API,
     IMAGES,
     PIXEL,
     brancherTmdb,
     fauxTmdb,
+    numeroDuFournisseur,
 } = require('./fiches-rouvertes-tmdb.cjs');
 
 const {
@@ -36,8 +50,14 @@ const {
 
 const MARQUES = [{ nom: 'barre', sel: '.barre', lire: 'aria-valuenow' }];
 
-/** Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre). */
-async function ouvrir(scene, { deja = false, sansCarte = false } = {}) {
+/**
+ * Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre), et les ms où la page se fige.
+ * `souris` : le clic vient de la souris, 50 ms plus tard, fait à cette heure-là (null : il ne vient jamais).
+ */
+async function ouvrir(
+    scene,
+    { deja = false, sansCarte = false, souris, delai = 1500 } = {}
+) {
     let fiche = deja;
     let barre = null;
     const element = (autres = {}) => ({
@@ -47,14 +67,15 @@ async function ouvrir(scene, { deja = false, sansCarte = false } = {}) {
         getAttribute: () => null,
         ...autres,
     });
-    const montrer = (v) => {
+    const montrer = (v, fige = 0) => {
         fiche = true;
         barre = v;
+        for (const fin = performance.now() + fige; performance.now() < fin;);
     };
     const carte = element({
         click: () =>
-            scene.forEach(([t, v]) =>
-                t ? setTimeout(montrer, t, v) : montrer(v)
+            scene.forEach(([t, ...etape]) =>
+                t ? setTimeout(montrer, t, ...etape) : montrer(...etape)
             ),
     });
     const vus = {
@@ -66,7 +87,16 @@ async function ouvrir(scene, { deja = false, sansCarte = false } = {}) {
                 : [],
     };
     const page = {
-        document: { body: null, querySelectorAll: (s) => vus[s]() },
+        document: {
+            body: null,
+            querySelectorAll: (s) => vus[s](),
+            addEventListener: (type, entendre) =>
+                souris &&
+                setTimeout(() => {
+                    entendre({ type, timeStamp: souris() });
+                    carte.click();
+                }, 50),
+        },
         getComputedStyle: () => ({
             visibility: 'visible',
             display: 'block',
@@ -82,7 +112,8 @@ async function ouvrir(scene, { deja = false, sansCarte = false } = {}) {
             fiche: '.fiche',
             marques: MARQUES,
             calme: 200,
-            delai: 1500,
+            delai,
+            vraiClic: souris !== undefined,
         });
     } finally {
         for (const nom of Object.keys(page)) delete globalThis[nom];
@@ -110,6 +141,15 @@ test('l’ancienne place, puis la bonne : le retard se compte depuis la fiche, p
     );
 });
 
+test('la plus longue image figée : celle de la fiche à l’écran, jamais l’attente avant elle', async () => {
+    const { figee, fiche } = await ouvrir([
+        [600, 12],
+        [700, 41, 150],
+    ]);
+    assert.ok(fiche >= 590, `fiche ${fiche}`);
+    assert.ok(figee >= 150 && figee < 450, `figée ${figee}`);
+});
+
 test('aucune barre, puis la bonne : « rien » est une valeur fausse comme une autre', async () => {
     const { barre } = (
         await ouvrir([
@@ -122,6 +162,89 @@ test('aucune barre, puis la bonne : « rien » est une valeur fausse comme une a
         [null, '41']
     );
     assert.ok(barre.tard >= 80 && barre.fausses >= 2, JSON.stringify(barre));
+});
+
+test('un clic de la souris : le temps se compte depuis lui, même entendu en retard ; jamais venu, rien n’est mesuré', async () => {
+    // Fait une demi-seconde avant que la page, occupée, ne l'entende : ces 500 ms, on les attend devant l'écran.
+    const r = await ouvrir([[0, 41]], {
+        souris: () => performance.now() - 500,
+    });
+    assert.equal(r.erreur, undefined);
+    assert.ok(r.fiche >= 500, `fiche ${r.fiche}`);
+    assert.match(
+        (await ouvrir([[0, 41]], { souris: null, delai: 100 })).erreur,
+        /aucun clic/
+    );
+});
+
+test('une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, ou cliquée trop tard, rien n’est mesuré', () => {
+    const r = { fiche: 31, marques: {} };
+    assert.equal(jugerLente(r, 1, 320).contenu, 31);
+    for (const [rate, dit] of [
+        [jugerLente(r, 0, 320), /pas été demandée au survol/],
+        [jugerLente(r, 1, 620), /trop tard, 620 ms/],
+        [jugerLente({ erreur: 'raté' }, 1, 320), /raté/],
+    ]) {
+        assert.match(rate.erreur, dit);
+        assert.equal(rate.contenu, undefined);
+    }
+});
+
+test('l’app relancée retrouve ce que « serie-lente » a laissé sur l’appareil, ou rien ; elle n’est prête que sur une page neuve, l’intro finie', async () => {
+    const globales = ['document', 'localStorage', 'window'];
+    const avant = globales.map((nom) => [nom, globalThis[nom]]);
+    try {
+        for (const laisse of ['[["series:1",[600,610,605]]]', null]) {
+            // Des gestes plus rapides sont passés depuis.
+            const appareil = new Map([[HABITUDES, '[["series:1",[20]]]']]);
+            const page = (marque, intro) => ({
+                documentElement: { dataset: {} },
+                querySelector: (s) =>
+                    (s === '.aurora-intro' ? intro : marque) || null,
+            });
+            const vues = [];
+            let auDepart;
+            globalThis.localStorage = {
+                setItem: (cle, valeur) => appareil.set(cle, valeur),
+                removeItem: (cle) => appareil.delete(cle),
+            };
+            // L'ancienne page, entière, reste là une lecture ; puis une page vide, l'intro, l'app.
+            const pages = [
+                page(true, false),
+                page(false, false),
+                page(true, true),
+                page(true, false),
+            ];
+            globalThis.document = pages[0];
+            globalThis.window = {
+                location: {
+                    reload() {
+                        auDepart = appareil.get(HABITUDES) ?? null;
+                        throw new Error('la page est partie');
+                    },
+                },
+            };
+            await relancer(
+                {
+                    evaluate: async (f, x) => f(x),
+                    waitForFunction: async (f, x) => {
+                        for (const p of pages) {
+                            globalThis.document = p;
+                            vues.push(Boolean(f(x)));
+                            if (vues.at(-1)) return;
+                        }
+                        throw new Error('jamais prête');
+                    },
+                },
+                laisse,
+                0
+            );
+            assert.equal(auDepart, laisse);
+            assert.deepEqual(vues, [false, false, false, true]);
+        }
+    } finally {
+        for (const [nom, valeur] of avant) globalThis[nom] = valeur;
+    }
 });
 
 test('une fiche jamais venue, déjà là, ou aucune carte : rien n’est mesuré', async () => {
@@ -176,7 +299,7 @@ test('ce que la fiche montre à la fin doit être la place laissée, sinon le ge
     assert.match(serie('Saison 1'), /attendu la 2e saison/);
 });
 
-test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re', () => {
+test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re ; une série neuve, avec ceux de la 1re', () => {
     const suivante = (saison, image, resume) =>
         juger(
             geste('serie-suivante'),
@@ -189,6 +312,19 @@ test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ce
     assert.match(suivante('Saison 2', image(1), resume(2)), /repère, image/);
     assert.match(suivante('Saison 2', image(2), resume(1)), /repère, resume/);
     assert.match(suivante('Saison 2', null, resume(2)), /sans rien dire/);
+    const neuve = (image, resume) =>
+        juger(
+            geste('serie-neuve'),
+            vu({ image: [image, 9], resume: [resume, 9] })
+        ).erreur;
+    assert.equal(neuve(image(1), resume(1)), undefined);
+    assert.match(neuve(image(2), resume(1)), /repère, image/);
+    assert.match(neuve(image(1), resume(2)), /repère, resume/);
+    // La souris laisse à TMDB le temps d'une réponse, jamais de deux à la suite : sinon le geste ne voit plus rien.
+    const { tmdb, survol, calme } = geste('serie-neuve');
+    assert.ok(survol >= 1.4 * tmdb, 'une réponse n’a pas le temps d’arriver');
+    assert.ok(survol <= 1.6 * tmdb, 'deux réponses à la suite s’y cachent');
+    assert.ok(calme > 2 * tmdb, 'la fiche se dit finie entre deux réponses');
     assert.equal(
         resumer(
             vu({
@@ -220,6 +356,16 @@ test('le faux TMDB : la série cherchée et elle seule, puis 300 épisodes à le
     const [{ id }] = results;
     assert.notEqual(demander('/search/tv?query=Autre').results[0].id, id);
     assert.equal(demander(`/tv/${id}`).name, 'Série de mesure 7');
+    assert.equal(
+        id,
+        numeroDuFournisseur(7),
+        'la recherche et le fournisseur doivent dire le même numéro'
+    );
+    assert.equal(
+        demander(`/tv/${numeroDuFournisseur(12)}`).name,
+        'Série de mesure 12',
+        'la page du numéro donné doit dire son titre sans aucune recherche'
+    );
     const { episodes } = demander(`/tv/${id}/season/2?language=fr-FR`);
     assert.equal(episodes.length, 300);
     assert.equal(new Set(episodes.map((e) => e.still_path)).size, 300);
@@ -466,6 +612,15 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
     };
     const juste = grise([0, 'hero-pending-chip'], [1590, null]);
     assert.equal(jugerMuette(juste, 1).contenu, 1620);
+    // Sa plus longue image figée, seulement toute sa saison bâtie.
+    for (const [lignes, figee] of [
+        [300, 38],
+        [299, undefined],
+    ])
+        assert.equal(
+            jugerMuette({ ...juste, figee: 38 }, 1, lignes, 300).figee,
+            figee
+        );
     for (const [r, tues, raison] of [
         [juste, 0, /déjà demandée/],
         [grise([0, null]), 1, /jamais été grise/],
@@ -476,9 +631,31 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
         assert.match(lu.erreur, raison);
         assert.equal(lu.contenu, undefined);
     }
+    // Les muettes jouées seules disent leur partie au juge ; chaque écran d'une partie a son plafond, le témoin est toujours dedans.
+    // « serie-premiere » (la 8) : le sien vient avec sa première mesure.
+    const { temoin, verrous } = require('./fiches-rouvertes-ceilings-f2.json');
+    assert.deepEqual(partieDe({ MESURE_MUETTES_SEULES: '1' }), {
+        nom: 'muettes',
+        ecrans: [temoin.ecran, 'film-muet', 'serie-muette'],
+    });
+    for (const nom of Object.keys(PARTIES)) {
+        const { ecrans } = partieDe({ FICHES_ROUVERTES_SUITE: nom });
+        assert.equal(ecrans[0], temoin.ecran);
+        for (const ecran of ecrans.slice(1))
+            assert.ok(
+                ecran === 'serie-premiere' ||
+                    verrous.some((v) => v.ecran === ecran),
+                `${nom} : ${ecran} n’a aucun plafond`
+            );
+    }
+    assert.equal(partieDe({}), null);
+    assert.throws(
+        () => partieDe({ FICHES_ROUVERTES_SUITE: 'lentes' }),
+        /partie inconnue/
+    );
 });
 
-test('une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus', async () => {
+test('une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus ; lent : toutes attendent', async () => {
     const serveur = await servir(0);
     const adresse = `http://127.0.0.1:${serveur.port}`;
     const fiche = async (id) => {
@@ -511,6 +688,10 @@ test('une bande-annonce seulement à la demande ; muet : la première demande de
         assert.equal(await fiche(9), false);
         await muet(300);
         assert.equal(await fiche(7), true, 'chaque passage repart de zéro');
+        await fetch(`${adresse}/mesure?muet=0&lent=300`);
+        assert.deepEqual([await fiche(7), await fiche(7)], [true, true]);
+        await fetch(`${adresse}/mesure?lent=0`);
+        assert.equal(await fiche(7), false);
     } finally {
         serveur.fermer();
     }
@@ -547,6 +728,8 @@ test('le faux fournisseur : chaque film dit son numéro, une série a trois sais
         fichierDe('/movie/u/p/7.mp4')
     );
     assert.equal(fichierDe('/live/u/p/7.mp4'), null);
+    assert.equal(fichierDe('/movie/u/p/7.mp4'), FILM);
+    assert.equal(fichierDe('/movie/u/p/7.mp4', true), FILM_BARRES);
     const serveur = await servir(0);
     try {
         const r = await fetch(
@@ -567,6 +750,78 @@ test('le faux fournisseur : chaque film dit son numéro, une série a trois sais
         assert.equal(new Set(numeros).size, 900);
         assert.equal(serveur.etat.fiches, 1);
         assert.equal(serveur.etat.pannes, 0);
+        const adresse = `http://127.0.0.1:${serveur.port}`;
+        const serie = async (demande) => {
+            await fetch(`${adresse}/mesure?${demande}`);
+            const fiche = await fetch(
+                `${adresse}/player_api.php?action=get_series_info&series_id=12`
+            );
+            return (await fiche.json()).info;
+        };
+        const avec = await serie('numero=1');
+        assert.equal(avec.tmdb, numeroDuFournisseur(12));
+        // Le même nom ET la même année que la page de ce numéro : l'app ne la croit qu'ainsi.
+        const page = fauxTmdb()(`https://api.themoviedb.org/3/tv/${avec.tmdb}`);
+        assert.deepEqual(
+            [avec.name, avec.releaseDate],
+            [page.name, page.first_air_date]
+        );
+        assert.equal(serveur.etat.serie, '12');
+        const sans = await serie('numero=0');
+        assert.deepEqual([sans.tmdb, sans.releaseDate], [undefined, '']);
+    } finally {
+        serveur.fermer();
+    }
+});
+
+// La 5, 25 déc. 2026, 5-SONDE-FORMAT-IMAGE-SANS-BARRE-F5 : sans barre, le bouton du format ne change rien (l'idée 3), et la mesure du lecteur s'arrêtait.
+test('le film à barres : le code de l’app y lit ses deux barres à tout moment, et lui seul est servi quand la sonde le demande', async () => {
+    const os = require('node:os');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { measurePictureBars } = await import(
+        require('node:url').pathToFileURL(
+            path.resolve(
+                __dirname,
+                '../../libs/ui/playback/src/lib/player-controls/picture-bars.ts'
+            )
+        ).href
+    );
+    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'film-a-barres-'));
+    try {
+        lancer(dossier, [...DIX_SECONDES, 'dix.mp4']);
+        lancer(dossier, [
+            ...['-i', 'dix.mp4', '-vf', 'fps=2,scale=960:540'],
+            ...['-pix_fmt', 'rgba', '-f', 'rawvideo', 'images'],
+        ]);
+        const images = fs.readFileSync(path.join(dossier, 'images'));
+        const taille = 960 * 540 * 4;
+        assert.ok(images.length >= 18 * taille);
+        for (let i = 0; (i + 1) * taille <= images.length; i++) {
+            const lu = measurePictureBars({
+                data: images.subarray(i * taille, (i + 1) * taille),
+                width: 960,
+                height: 540,
+            });
+            assert.ok(
+                lu &&
+                    Math.abs(lu.height - 138 / 1080) < 0.006 &&
+                    lu.width < 0.01,
+                `à ${i / 2} s : ${JSON.stringify(lu)}`
+            );
+        }
+    } finally {
+        fs.rmSync(dossier, { recursive: true, force: true });
+    }
+    const serveur = await servir(0);
+    try {
+        const adresse = `http://127.0.0.1:${serveur.port}/mesure`;
+        const barres = async (demande) =>
+            (await (await fetch(adresse + demande)).json()).barres;
+        assert.equal(await barres(''), false);
+        assert.equal(await barres('?barres=1&extension=mp4'), true);
+        assert.equal(await barres('?extension=m3u8'), true);
+        assert.equal(await barres('?barres=0'), false);
     } finally {
         serveur.fermer();
     }

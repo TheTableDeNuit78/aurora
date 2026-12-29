@@ -25,6 +25,11 @@ type ElectronEpgBridge = {
         fromMs: number;
         toMs: number;
     }) => Promise<string[]>;
+    getEpgProgramsForChannels?: (window: {
+        channelIds: string[];
+        fromMs: number;
+        toMs: number;
+    }) => Promise<Record<string, EpgProgram[]>>;
 };
 
 /** Ids per coverage request, as the guide's own: the bridge drops those past 2,000. */
@@ -134,9 +139,7 @@ export class XtreamXmltvFallbackService {
         if (!this.preferences.enabled() || typeof fn !== 'function')
             return found;
 
-        const ids = Array.from(
-            new Set(epgChannelIds.map((id) => (id ?? '').trim()))
-        ).filter((id) => id.length > 0);
+        const ids = distinctIds(epgChannelIds);
         const fromMs = Date.now();
         try {
             for (
@@ -161,6 +164,41 @@ export class XtreamXmltvFallbackService {
     }
 
     /**
+     * The programmes this PC has of these guide ids between two hours of the
+     * provider's clock, in one request for them all (the bridge takes 100).
+     * An id without any is absent; empty when nothing can tell.
+     */
+    async getProgramsForChannels(
+        epgChannelIds: ReadonlyArray<string | null | undefined>,
+        window: { fromMs: number; toMs: number }
+    ): Promise<ReadonlyMap<string, EpgItem[]>> {
+        const found = new Map<string, EpgItem[]>();
+        const ids = distinctIds(epgChannelIds);
+        const fn = this.bridge?.getEpgProgramsForChannels;
+        if (!this.preferences.enabled() || typeof fn !== 'function')
+            return found;
+        if (!ids.length) return found;
+        const revision = this.sources.revision();
+        try {
+            const rows = await fn.call(this.bridge, {
+                channelIds: ids,
+                ...window,
+            });
+            if (revision !== this.sources.revision()) return found;
+            for (const id of ids) {
+                const programs = rows[id] ?? [];
+                const items = programs.map((p) =>
+                    mapEpgProgramToEpgItem(p, id)
+                );
+                if (items.length) found.set(id, items);
+            }
+        } catch (error) {
+            this.logger.error('Failed to read the XMLTV schedules', error);
+        }
+        return found;
+    }
+
+    /**
      * Resolve EPG for a single channel under the user's source-priority
      * setting. The Xtream provider's call is supplied by the caller via
      * `fetchProvider` so this service stays unaware of credentials. When
@@ -170,6 +208,8 @@ export class XtreamXmltvFallbackService {
      * `meanwhile` is given this PC's programmes while the provider, asked
      * first, has not answered yet: 1 ms here against about 100 there
      * (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5). What is returned is unchanged.
+     *
+     * `known`: this PC's programmes, when they are read already.
      */
     async resolveCurrentEpg(args: {
         epgChannelId: string | null | undefined;
@@ -177,13 +217,14 @@ export class XtreamXmltvFallbackService {
         fetchProvider: () => Promise<EpgItem[]>;
         signal?: AbortSignal;
         meanwhile?: (programs: EpgItem[]) => void;
+        known?: EpgItem[] | null;
     }): Promise<EpgItem[]> {
         args.signal?.throwIfAborted();
         const id = (args.epgChannelId ?? '').trim();
 
         if (!id) return args.fetchProvider();
         // One read of this PC, shown in the meantime or as the fallback.
-        let read: Promise<EpgItem[]> | undefined;
+        let read = args.known ? Promise.resolve(args.known) : undefined;
         const readXmltv = () => {
             args.signal?.throwIfAborted();
             return (read ??= this.getProgramsForChannel(id));
@@ -219,6 +260,12 @@ export class XtreamXmltvFallbackService {
         }
         return fallback();
     }
+}
+
+function distinctIds(ids: ReadonlyArray<string | null | undefined>): string[] {
+    return Array.from(new Set(ids.map((id) => (id ?? '').trim()))).filter(
+        (id) => id.length > 0
+    );
 }
 
 function mapEpgProgramToEpgItem(

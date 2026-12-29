@@ -9,13 +9,13 @@ import {
     type Observable,
 } from 'rxjs';
 
-type DownloadsTab = 'disk' | 'active' | 'downloads';
+type DownloadsTab = 'disk' | 'active' | 'files' | 'downloads';
 
 function tabOf(params: ParamMap): DownloadsTab {
     const view = params.get('view');
     // `library`, the gone Library page's address, opens « Sur le disque ».
     if (view === 'disk' || view === 'library') return 'disk';
-    if (view === 'active') return 'active';
+    if (view === 'active' || view === 'files') return view;
     return 'downloads';
 }
 

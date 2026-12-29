@@ -22,6 +22,7 @@ import {
 import type { AuroraPlayingFilm } from '@iptvnator/shared/interfaces/aurora-playing-film';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { DownloadsJustEndedService } from './downloads-just-ended.service';
+import { LastSilence } from './last-silence';
 import { SeenThisEveningService } from './seen-this-evening.service';
 import { PlaceLosses } from './place-losses';
 import { refusedAtFirstRequest } from './refused-at-first-request';
@@ -75,6 +76,8 @@ export class PlayingStreamsService {
     });
     /** By address, when a player last failed on it after an answer. */
     private readonly answers = new Map<string, number>();
+    /** The last wait a player gave up. */
+    readonly silences = new LastSilence();
     /**
      * The players whose address their server refused ({@link refused}), with
      * the status it gave — null for none.
@@ -395,11 +398,14 @@ export class PlayingStreamsService {
      * still shows. It holds no place any more — the next start asks for one —,
      * and its stop counts from now as any other. {@link placeBack}: the player
      * opens it again.
+     *
+     * `silent`: the channel sent nothing any more, and its engine opens it
+     * again; its last such stop only is kept ({@link LastSilence.add}).
      */
-    letGo(url: string, nowMs: number = Date.now()): void {
+    letGo(url: string, nowMs: number = Date.now(), silent = false): void {
         this.markPlace(url, (id) => {
             if (!this.holdsPlace(id)) return;
-            this.stopped.push({ url, at: nowMs });
+            this.stopped = this.silences.add(this.stopped, url, nowMs, silent);
             this.lostIds.add(id);
         });
     }
@@ -602,7 +608,8 @@ export class PlayingStreamsService {
  * Called once in a player view's constructor: notes the stream it reads, and
  * gives it back when the address changes or the view closes. 3R-C361A-EXE-
  * SANS-WARN: a failure (`diagnostic`) after its server answered — a 2xx,
- * closed without a picture, or once `started` — is noted too ({@link PlayingStreamsService.answered}).
+ * closed without a picture, or once `started` — is noted too ({@link PlayingStreamsService.answered}),
+ * and so is a wait given up ({@link PlayingStreamsService.silences}).
  * Gives back the note, to call right before the failure is told.
  */
 export function notePlayingStream(
@@ -630,6 +637,7 @@ export function notePlayingStream(
         if (url && answered) streams.answered(url);
         else if (url && refusedAtFirstRequest(issue, status))
             streams.refused(url, status);
+        else if (url) streams.silences.note(url, issue);
     };
     effect(() => {
         if (diagnostic()) untracked(note);

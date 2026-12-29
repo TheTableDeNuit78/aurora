@@ -7,3 +7,6 @@ apps/web-e2e/src/fixtures/playback/unsupported.mkv binary
 # Aurora : la liste max-lines, écrite en LF par son générateur, se compare octet par octet à sa sortie
 # (max-lines-baseline.test.mjs) ; un CRLF remis à l'extraction la ferait tomber sous Windows (12 déc. 2026).
 tools/eslint/max-lines-baseline.mjs text eol=lf
+# Aurora : pnpm recopie les fins de ligne d'un correctif dans le paquet corrigé ; en CRLF, l'app construite chez GitHub
+# différait de celle du PC par deux fichiers de ffmpeg-static (C731 C, 28 déc. 2026).
+patches/*.patch text eol=lf

@@ -230,7 +230,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
             async (_playlistId: string, type: StreamType) =>
                 type === 'series' ? 'idle' : 'completed'
         );
-        store.openPage('live');
+        store.setOpenScope('live');
         const loading: boolean[] = [];
         dataSource.getContent.mockImplementation(
             (_playlistId: string, _credentials: unknown, type: StreamType) => {
@@ -249,7 +249,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
         expect(typesOf(dataSource.getContent, 2)).toEqual(['live']);
         expect(dataSource.getCachedContent).not.toHaveBeenCalled();
 
-        store.openPage('series');
+        store.setOpenScope('series');
         liveGate.resolve(LIVE);
         await initialization;
 

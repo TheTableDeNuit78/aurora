@@ -338,8 +338,20 @@ export interface TmdbEnrichmentQuery {
     /**
      * 5-FICHES-F4: told a show's number before its page is asked, so what
      * needs only that number is asked beside the page: the one its card
-     * already has, then the one the search (or the user) matched — most often
-     * the same. Never a provider's own number, which may be another title's.
+     * already has, `providerShowId`, then the one the search (or the user)
+     * matched — most often the same. Never `tmdbId`.
      */
     onShowMatched?: (tmdbId: number) => void;
+    /**
+     * Told when TMDB could not be asked (the line down, its limit, the key):
+     * the `null` that comes back then says nothing of the title.
+     */
+    onUnanswered?: () => void;
+    /**
+     * A show's number as its provider's sheet gives it, which may be another
+     * title's: its page is asked beside the search, and shown without it only
+     * when it bears the very name and year asked. Never trusted like
+     * `tmdbId`.
+     */
+    providerShowId?: number | string | null;
 }

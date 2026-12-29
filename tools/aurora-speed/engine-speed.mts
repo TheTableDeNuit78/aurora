@@ -1,5 +1,5 @@
 // The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5; Hugo, 23 Dec 2026 at 12:10: « N'oublie pas de mettre des
-// verrous, surtout sur les chiffres. »). Twelve slownesses corrected in series 5 have no gesture of their own on a screen: their cause
+// verrous, surtout sur les chiffres. »). Fifteen slownesses corrected in series 5 have no gesture of their own on a screen: their cause
 // is locked by a jest test, this is their ceiling, in ms, on the app's own code, without a window or the network:
 //   guide-entier     a channel's full guide decoded three times (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, FRANCE 4's size;
 //   connexion-gardee five requests in a row to a portal (requestWithValidatedRedirects), each new connection answered 30 ms late;
@@ -12,7 +12,10 @@
 //   liens-du-guide   the links made by hand, for the 10 000 channels of a list, read three times (getEpgMappingsBatch);
 //   sources-du-guide which guides this PC keeps something of, asked ten times, 144 000 programmes (getStoredEpgSourceUrls, window 4, 24 Dec);
 //   liste-disque-endormi  the list of 100 downloaded films, their disk asleep (decorateDownloadItemAsync);
-//   disque-endormi-moteur the longest the app is held for at its start, a download cut off on a disk 300 ms to wake (resetStaleDownloads).
+//   disque-endormi-moteur the longest the app is held for at its start, a download cut off on a disk 300 ms to wake (resetStaleDownloads);
+//   base-a-jour      a base already up to date, opened twenty times (initDatabase, window 4, 25 Dec: too short for a whole launch to say);
+//   reglages-ouverts the settings of five launches, their package read with them (electron-conf, launch-in-worker.cjs);
+//   script-avant-la-page  the script five launches run before their page, main.preload.ts and all it asks for (launch-in-worker.cjs).
 // The portal is this process's own, on 127.0.0.1; the database is a file in the temporary folder, removed at the end. One warm-up round
 // first. The witness runs none of the app's code: the guide written to JSON and read back; it only tells a loaded machine from a slower
 // app (engine-ceiling.mjs).
@@ -23,7 +26,14 @@
 //   ELECTRON_RUN_AS_NODE=1 TSX_TSCONFIG_PATH=tsconfig.base.json node_modules/electron/dist/electron.exe
 //     --import ./node_modules/tsx/dist/loader.mjs tools/aurora-speed/engine-speed.mts [ceilings.json|-] [rounds] [out.json] [--avant]
 // Exit 0 passes, 1 falls, 3 the machine is loaded (run again); without a ceilings file (« - ») it only prints the times.
-import fs, { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, {
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
@@ -34,6 +44,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
 import { judgeEngine } from './engine-ceiling.mjs';
 import { median } from './import-ceiling.mjs';
+import { launches } from './launch-in-worker.cjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const url = (file: string) => pathToFileURL(resolve(ROOT, file)).href;
@@ -93,6 +104,17 @@ const schema = await import(backend('database/schema.ts'));
 const { closeDatabase, getDatabasePath, initDatabase } = await import(
     backend('database/connection.ts')
 );
+// The app's connection a second time, for a base of its own: the first one holds the filled base the other gestures read.
+const ownBase = await import(
+    `${url('libs/shared/database/src/lib/connection.ts')}?a-jour`
+);
+const { markSchemaGeneration } = await import(
+    url('libs/shared/database/src/lib/schema-generation.ts')
+);
+const { setUpSchemaUnlessWhole } = await import(
+    url('libs/shared/database/src/lib/schema-whole.ts')
+);
+const { buildSync } = await import(url('node_modules/esbuild/lib/main.js'));
 
 const args = process.argv.slice(2);
 const AVANT = args.includes('--avant');
@@ -654,6 +676,108 @@ async function heldAtStart(
     }
 }
 
+// 10. A base already up to date, opened as many times as twenty launches do: once, 3 ms are won on some 12, that no ceiling can hold. Its
+// closing is not counted.
+const OPENINGS = 20;
+const upToDate = join(directory, 'a-jour');
+
+/** `setUpAgain`: every table and every migration run again, as each launch did until 24 Dec 2026. */
+async function openUpToDate(
+    setUpAgain: boolean,
+    openings = OPENINGS
+): Promise<number> {
+    const { createTables, runMigrations } =
+        ownBase.__databaseConnectionTestHooks;
+    let spent = 0;
+    process.env.IPTVNATOR_E2E_DATA_DIR = upToDate;
+    try {
+        for (let at = 0; at < openings; at += 1) {
+            spent += await timed(async () => {
+                if (!setUpAgain) return ownBase.initDatabase();
+                const { $client } = await ownBase.initDatabase({
+                    skipTableCreation: true,
+                });
+                createTables($client);
+                runMigrations($client);
+                markSchemaGeneration($client);
+            });
+            const { $client } = await ownBase.getDatabase();
+            setUpSchemaUnlessWhole($client, () => {
+                throw new Error('the base is not up to date: nothing measured');
+            });
+            ownBase.closeDatabase();
+        }
+        return spent;
+    } finally {
+        process.env.IPTVNATOR_E2E_DATA_DIR = directory;
+    }
+}
+
+// 11 and 12. What a launch reads before its window and before its page, each time in a new worker: five launches, for the old way to pass
+// far over the 20 ms a ceiling leaves at least.
+const LAUNCHES = 5;
+const settingsFolder = join(directory, 'reglages');
+const SETTING = 'STARTUP_WINDOW_MODE';
+const settingsOpened = (validator: boolean): Promise<number> =>
+    launches(
+        'settings',
+        {
+            from: resolve(ROOT, 'package.json'),
+            folder: settingsFolder,
+            key: SETTING,
+            validator,
+        },
+        LAUNCHES
+    );
+
+/** main.preload.ts and all it asks for, in one file; `first`: what it asked for before, every file of it kept. */
+function assemblePreload(name: string, first = ''): string {
+    const outfile = join(directory, name);
+    buildSync({
+        stdin: {
+            contents: `${first}import './main.preload';`,
+            resolveDir: resolve(ROOT, 'apps/electron-backend/src/app/api'),
+            loader: 'ts',
+        },
+        bundle: true,
+        external: ['electron'],
+        format: 'cjs',
+        // The list says « no side effects »: esbuild would leave out what the old script, assembled by webpack, carried.
+        ignoreAnnotations: true,
+        logLevel: 'error',
+        outfile,
+        platform: 'node',
+        target: 'es2022',
+        treeShaking: false,
+        tsconfig: resolve(ROOT, 'tsconfig.base.json'),
+    });
+    return outfile;
+}
+const preload = assemblePreload('preload.js');
+// Until 24 Dec 2026: a few constants taken from the whole common list, and its 149 files came with them.
+const preloadWithAll = assemblePreload(
+    'preload-avant.js',
+    "import '@iptvnator/shared/interfaces';"
+);
+// Both came out alike once, the list left out: nothing was won, and nothing said why.
+if (statSync(preloadWithAll).size < 2 * statSync(preload).size)
+    throw new Error('the old script lost its list: nothing measured');
+
+/** What the last launch left: a base up to date, a file of settings. */
+async function lastLaunch(): Promise<void> {
+    mkdirSync(settingsFolder);
+    writeFileSync(
+        join(settingsFolder, 'config.json'),
+        JSON.stringify({
+            [SETTING]: 'maximized',
+            WINDOW_BOUNDS: { x: 0, y: 0, width: 1920, height: 1040 },
+        })
+    );
+    if (ownBase.isDatabaseOpen())
+        throw new Error('the filled base and the one up to date are the same');
+    await openUpToDate(false, 1);
+}
+
 function witness(): void {
     for (let at = 0; at < 20; at += 1)
         if (
@@ -672,6 +796,7 @@ const keep = (times: Times, name: string, ms: number, timing: boolean) => {
 };
 try {
     const db = await openFilled();
+    await lastLaunch();
     const gestures = [
         {
             name: 'guide-entier',
@@ -826,6 +951,22 @@ try {
             name: 'disque-endormi-moteur',
             now: () => heldAtStart(db.$client, true),
             before: () => heldAtStart(db.$client, false),
+        },
+        {
+            name: 'base-a-jour',
+            now: () => openUpToDate(false),
+            before: () => openUpToDate(true),
+        },
+        {
+            name: 'reglages-ouverts',
+            now: () => settingsOpened(false),
+            before: () => settingsOpened(true),
+        },
+        {
+            name: 'script-avant-la-page',
+            now: () => launches('preload', { file: preload }, LAUNCHES),
+            before: () =>
+                launches('preload', { file: preloadWithAll }, LAUNCHES),
         },
     ];
     for (let round = -1; round < ROUNDS; round += 1) {

@@ -31,6 +31,7 @@ import { LiveSessionStarts } from './live-session-failures';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { eachRowItsLine } from './live-lines.test-fixture';
+import { replayForms } from './replay-forms.spec-data';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import {
     playlist,
@@ -199,8 +200,8 @@ export function setupLiveStreamLayoutNativeFixture() {
                     provide: XtreamUrlService,
                     useValue: {
                         constructAutoLiveTsUrl: jest.fn(() => undefined),
-                        resolveCatchupUrl: jest.fn(
-                            async () => 'https://example.com/timeshift.ts'
+                        startCatchup: jest.fn(async () =>
+                            replayForms(['https://example.com/timeshift.ts'])
                         ),
                     },
                 },

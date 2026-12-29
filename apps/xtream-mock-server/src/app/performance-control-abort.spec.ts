@@ -18,7 +18,33 @@ const AUTH_HEADERS = {
     'x-iptvnator-performance-token': TOKEN,
 };
 
+/**
+ * Never waited for: each test acts while the delay runs, however loaded the
+ * machine (100 ms were over before the reset on one, 25 Dec 2026), and checks
+ * that its timer is cleared, so that nothing can follow.
+ */
+const DELAY_MS = 5_000;
+
 describe('Xtream performance delay cancellation', () => {
+    let started: jest.SpyInstance;
+    let cleared: jest.SpyInstance;
+
+    beforeEach(() => {
+        started = jest.spyOn(globalThis, 'setTimeout');
+        cleared = jest.spyOn(globalThis, 'clearTimeout');
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    function expectDelayTimerCleared(): void {
+        const asked = started.mock.calls.findIndex(([, ms]) => ms === DELAY_MS);
+        expect(asked).toBeGreaterThanOrEqual(0);
+        const timer = started.mock.results[asked].value;
+        expect(cleared.mock.calls.some(([one]) => one === timer)).toBe(true);
+    }
+
     it('aborts an active delay without later dispatch or response lifecycle', async () => {
         resetAll();
         const running = await startLoopbackServer(
@@ -42,7 +68,7 @@ describe('Xtream performance delay cancellation', () => {
                         occurrence: 1,
                         categoryId: '91101',
                     },
-                    milliseconds: 100,
+                    milliseconds: DELAY_MS,
                 }
             );
             expect(rule.response.status).toBe(201);
@@ -68,7 +94,7 @@ describe('Xtream performance delay cancellation', () => {
                     expect.arrayContaining(['aborted'])
                 );
             });
-            await new Promise((resolve) => setTimeout(resolve, 125));
+            expectDelayTimerCleared();
             const terminal = await state(running.origin);
             expect(
                 terminal.ledger.some((entry) => entry.status === 'responded')
@@ -105,7 +131,7 @@ describe('Xtream performance delay cancellation', () => {
                     occurrence: 1,
                     categoryId: '91101',
                 },
-                milliseconds: 100,
+                milliseconds: DELAY_MS,
             });
             const delayedResponse = fetch(
                 `${running.origin}/player_api.php?username=performance&password=performance&action=get_live_streams&category_id=91101`
@@ -126,7 +152,7 @@ describe('Xtream performance delay cancellation', () => {
             );
             expect(reset.response.status).toBe(200);
             expect((await delayedResponse).status).toBe(409);
-            await new Promise((resolve) => setTimeout(resolve, 125));
+            expectDelayTimerCleared();
             expect(await state(running.origin)).toMatchObject({
                 heldCount: 0,
                 ledger: [],

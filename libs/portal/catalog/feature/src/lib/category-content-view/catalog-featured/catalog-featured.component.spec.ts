@@ -102,6 +102,22 @@ describe('CatalogFeaturedComponent', () => {
 
         feature('seven');
         expect(image()?.getAttribute('src')).toBe(tmdb('w342', 'seven'));
+
+        // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7
+        const onLine = jest.spyOn(navigator, 'onLine', 'get');
+        const network = (there: boolean) => {
+            onLine.mockReturnValue(there);
+            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+            TestBed.tick();
+            fixture.detectChanges();
+        };
+        network(false);
+        fail();
+        fail();
+        expect(image()).toBeNull();
+        network(true);
+        expect(image()?.getAttribute('src')).toBe(tmdb('w342', 'seven'));
+        onLine.mockRestore();
     });
 
     it('opens the featured title on « Détails »', () => {

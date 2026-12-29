@@ -239,8 +239,9 @@
     @include toolbar.list-search;
 }
 
-// IPTVnator's header (no showcase: an account notice above): the field
-// between the title and the lists, its own row when narrow.
+// IPTVnator's header (no showcase: another provider than Xtream, or an app
+// without its loader): the field between the title and the lists, its own row
+// when narrow.
 .category-content-header--list-search:not(.catalog-toolbar) {
     grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto;
     grid-template-areas: 'meta search controls';
@@ -280,6 +281,28 @@
         // grid's own: its stylesheet applies the margin
         // (`grid-list.component.scss`), where no selector of this one reaches.
         --grid-list-card-scroll-margin: var(--catalog-header-block, 72px);
+    }
+
+    // The shell's column rises with this scroll alone. A category of a few
+    // titles did not scroll far enough: the column's last categories stayed
+    // under the window's foot, out of reach. The old Aurora's column stood in
+    // its page, which always scrolled until it was whole; here a box without a
+    // picture does it, from the lead's end (no `top`: its own place), as tall
+    // as the column. Not while titles are still to come: the next ones are
+    // asked for near the page's end (`InfiniteScrollDirective`). Nor without the
+    // shell's column, which alone comes with `--workspace-under-bar` (under a
+    // notice, 0px: the page is whole below the bar).
+    app-grid-list.category-content-grid--ended,
+    .category-content-layout--showcase:not(:has(> app-grid-list)) {
+        position: relative;
+
+        > .catalog-showcase-lead::after {
+            content: '';
+            position: absolute;
+            width: 1px;
+            height: calc(100% - var(--workspace-under-bar, 100%));
+            visibility: hidden;
+        }
     }
 
     // Without the grid (a filter's state), the page scrolls under the same

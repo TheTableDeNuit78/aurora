@@ -653,7 +653,9 @@ number is ignored; adjacent selection skips ineligible rows. Windowed playback
 keeps the complete catalog. Already-handled events and menu/dialog overlay targets keep their keys,
 even when a short menu has no scroll overflow), `LiveStreamLayoutComponent` (Xtream; the sidebar's
 rows via `channelsOverride` so the second list instance never re-applies the
-route category, and with `fullscreenPanelCopy` so only the sidebar's pane
+route category — a word typed in the panel looks through the whole category
+(`liveRowsBeforeSearch`), whatever word the sidebar still holds; a blank panel
+field shows the sidebar's rows —, and with `fullscreenPanelCopy` so only the sidebar's pane
 carries the `live-channels` id that the category list's keyboard hand-off
 targets — the Stalker template applies the same rule to its panel copy; each
 `PortalChannelsListComponent` instance owns the map

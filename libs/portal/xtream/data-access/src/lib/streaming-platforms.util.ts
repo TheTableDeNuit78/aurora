@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { pickAccountCountries } from '@iptvnator/shared/m3u-utils';
 import { isLiveSectionTitle } from './live-section-titles.util';
 import { liveChannelKey, type LiveLineRow } from './live-version-lines.util';
 
@@ -421,6 +422,7 @@ export function channelNamesAreRead(channels: readonly ChannelLike[]): boolean {
  */
 export function readChannelNamesAhead(channels: readonly ChannelLike[]): void {
     const list = ++aheadList;
+    const countries = pickAccountCountries(channels);
     let index = 0;
     const slice = (idle: IdleTime): void => {
         if (list !== aheadList) return;
@@ -438,17 +440,23 @@ export function readChannelNamesAhead(channels: readonly ChannelLike[]): void {
                 // 21 000 names on the click.
                 const row = channel as LiveLineRow;
                 if (!isLiveSectionTitle(row)) liveChannelKey(row);
+                countries.add(channel);
             }
         } while (index < channels.length && idle.timeRemaining() > 2);
         if (index < channels.length) whenIdle(slice);
-        // All read: Direct's column then finds its mostly sunk categories
-        // counted (C155 b2), in an idle moment of their own.
+        // All read: Direct then finds the few names a country may tell apart
+        // picked, and its column its mostly sunk categories counted (C155 b2),
+        // each in an idle moment of its own.
         else
             whenIdle(() => {
                 if (list !== aheadList) return;
-                mostlySunkLiveCategoryIds(channels);
-                READ_AHEAD.add(channels);
-                readAheadLists.update((lists) => lists + 1);
+                countries.done();
+                whenIdle(() => {
+                    if (list !== aheadList) return;
+                    mostlySunkLiveCategoryIds(channels);
+                    READ_AHEAD.add(channels);
+                    readAheadLists.update((lists) => lists + 1);
+                });
             });
     };
     if (channels.length > 0) whenIdle(slice);

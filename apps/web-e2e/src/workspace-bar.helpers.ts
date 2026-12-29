@@ -267,6 +267,37 @@ async function landingOf(link: Locator): Promise<string | null> {
 }
 
 /**
+ * Clicks `link` and says whether a link got the click. Playwright looks at
+ * what is under the pointer as it presses, never as it releases: Aurora's
+ * loading screen, up as soon as the import of an account just added starts,
+ * came between the two and took the release; the browser gave the click to
+ * the page, `click()` said done, and « Live TV » never opened
+ * (aurora-categories-resize-reset.e2e.ts, 25 Dec 2026). Only such a click is
+ * made again: one the app got and did not follow still fails its test.
+ * (The Electron e2e's own copy does the same.)
+ */
+async function clickReachesLink(
+    page: Page,
+    link: Locator,
+    options: { timeout?: number }
+): Promise<boolean> {
+    const got = await page.evaluateHandle(() => {
+        const click = { link: false };
+        window.addEventListener(
+            'click',
+            ({ target }) => {
+                click.link =
+                    target instanceof Element && target.closest('a') !== null;
+            },
+            { capture: true, once: true }
+        );
+        return click;
+    });
+    await link.click(options);
+    return got.evaluate((click) => click.link);
+}
+
+/**
  * A bar screen, or another page of the account, by its name: in the bar
  * while it fits, under "More" otherwise. Returns once its page is open — a
  * click alone returned before the route, and the next step read the page
@@ -325,14 +356,14 @@ export async function openBarTab(
         }
         if (await tab.isVisible()) {
             clicked.landing = await landingOf(tab);
-            await tab.click(press());
-            return;
+            if (await clickReachesLink(page, tab, press())) return;
+            throw new Error(`« ${name} »: a cover took the click`);
         }
         await openBarMore(page, press());
         if (await underMore.isVisible()) {
             clicked.landing = await landingOf(underMore);
-            await underMore.click(press());
-            return;
+            if (await clickReachesLink(page, underMore, press())) return;
+            throw new Error(`« ${name} »: a cover took the click`);
         }
         await closeBarMore(page, press());
         throw new Error(`« ${name} » is neither in the bar nor under "More"`);
