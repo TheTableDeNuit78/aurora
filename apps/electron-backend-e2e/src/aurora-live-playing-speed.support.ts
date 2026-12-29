@@ -9,12 +9,13 @@
 export interface GestureEffect {
     /**
      * - `seen`: an element of `on` shows;
+     * - `gone`: none of `on` shows any more;
      * - `list`: the first texts of `on` that show are others;
      * - `focus`: the first element of `on` that shows is another one;
      * - `picture`: another playback draws in the `<video>` of `on`;
      * - `caught-up`: the paused `<video>` of `on` plays, 3 s ahead at least.
      */
-    kind: 'seen' | 'list' | 'focus' | 'picture' | 'caught-up';
+    kind: 'seen' | 'gone' | 'list' | 'focus' | 'picture' | 'caught-up';
     on: string;
 }
 
@@ -216,6 +217,8 @@ export function runGesture(gesture: PlayingGesture): Promise<GestureTime> {
         switch (effect.kind) {
             case 'seen':
                 return all(effect.on).some(seen);
+            case 'gone':
+                return !all(effect.on).some(seen);
             case 'list': {
                 const now = texts();
                 return now !== '' && now !== before.texts;
@@ -339,23 +342,27 @@ export function timesOf(measured: MeasuredGesture[], name: string) {
  * What is said of a run: `verdict` is what live-list-speed.sh reads (« machine
  * chargée »: run again; « Hugo joue »: thrown away), `fallen` the locks that
  * fall, judged on a calm machine only. A lock whose gesture was never
- * measured falls: a renamed gesture would otherwise hold for ever.
+ * measured falls: a renamed gesture would otherwise hold for ever — also with
+ * `measureOnly`, where no time is judged: the ceilings are those of Hugo's PC,
+ * another machine (GitHub's) breaks them without the app being slower.
  */
 export function judge(
     measured: MeasuredGesture[],
     witness: number,
     ceilings: PlayingCeilings | null,
-    played: boolean
+    played: boolean,
+    measureOnly = false
 ): { verdict: string; fallen: string[] } {
     // Said first: ceilings drawn from his game would be too high for ever.
     if (played) return { verdict: 'Hugo joue', fallen: [] };
     if (!ceilings) return { verdict: 'mesure seule', fallen: [] };
-    if (witness > ceilings.temoin.max)
+    if (!measureOnly && witness > ceilings.temoin.max)
         return { verdict: 'machine chargée', fallen: [] };
     const fallen = ceilings.verrous.flatMap((lock) => {
         const { normal, reduit } = timesOf(measured, lock.geste);
         if (normal === null || reduit === null)
             return [`${lock.nom}: not measured`];
+        if (measureOnly) return [];
         const gap = Math.max(0, normal - reduit);
         return [
             ...(reduit > lock.reduitMax
@@ -366,5 +373,5 @@ export function judge(
                 : []),
         ];
     });
-    return { verdict: 'jugé', fallen };
+    return { verdict: measureOnly ? 'mesure seule' : 'jugé', fallen };
 }

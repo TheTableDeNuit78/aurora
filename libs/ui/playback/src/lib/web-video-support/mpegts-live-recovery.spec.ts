@@ -8,6 +8,7 @@ import {
     MPEGTS_STABLE_PLAYBACK_MS,
     MpegTsLiveRecovery,
 } from './mpegts-live-recovery';
+import { PausedCut } from './paused-cut';
 import type { AskPlaceBeforeRestart } from './place-before-restart';
 
 /** The values mpegts.js 1.8.2 sends with its ERROR event. */
@@ -155,18 +156,28 @@ async function settle(): Promise<void> {
 }
 
 describe('MpegTsLiveRecovery', () => {
-    function setup(isLive = true, askPlace?: AskPlaceBeforeRestart) {
+    function setup(
+        isLive = true,
+        askPlace?: AskPlaceBeforeRestart,
+        pausedCut?: PausedCut
+    ) {
         const timers: Array<{ callback: () => void; delayMs: number }> = [];
-        const restart = jest.fn();
-        const onReconnecting = jest.fn();
         let now = 0;
         let secondsPlayed = 0;
+        let quietMs = 0;
+        const restart = jest.fn(() => {
+            // One watch per engine: the new one has not been silent yet.
+            quietMs = 0;
+        });
+        const onReconnecting = jest.fn();
         const recovery = new MpegTsLiveRecovery({
             isLive: () => isLive,
             restart,
             secondsPlayed: () => secondsPlayed,
+            quietMs: () => quietMs,
             onReconnecting,
             askPlace,
+            pausedCut,
             now: () => now,
             setTimer: (callback, delayMs) => {
                 const timer = { callback, delayMs };
@@ -189,10 +200,20 @@ describe('MpegTsLiveRecovery', () => {
             runTimers,
             advance: (ms: number) => (now += ms),
             play: (seconds: number) => (secondsPlayed = seconds),
+            /** Its connection stays open, and nothing comes. */
+            staysSilent: (ms: number) => {
+                now += ms;
+                quietMs = ms;
+            },
         };
     }
 
     const cutInfo = { code: -1, msg: 'Fetch stream meet Early-EOF' };
+    type Test = ReturnType<typeof setup>;
+    /** mpegts.js told its media. */
+    const told = ({ recovery }: Test) => recovery.markPlaying();
+    /** It told nothing: the channel has no sound it knows. */
+    const seen = ({ play }: Test) => play(60);
 
     it('restarts a live channel that played, instead of the panel', () => {
         const { recovery, restart, runTimers } = setup();
@@ -248,41 +269,73 @@ describe('MpegTsLiveRecovery', () => {
         ).toBe(false);
     });
 
-    it('counts tries from zero again once the stream held ten seconds', () => {
-        const { recovery, runTimers, timers, advance } = setup();
-        recovery.markPlaying();
-        for (let i = 0; i < 5; i++) {
-            recovery.handleError(
-                'NetworkError',
-                'UnrecoverableEarlyEof',
-                cutInfo
-            );
-            runTimers();
-            recovery.markPlaying();
+    it.each([
+        ['was cut', 0, told],
+        // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE.
+        ['sent nothing more', 12_000, told],
+        // DEFAUT-CHAINE-SANS-SON-COUPEE-FIGEE-F7.
+        ['was cut, only its picture seen', 0, seen],
+    ])(
+        'counts tries from zero again once the stream held ten seconds, then %s',
+        (_what, silence, came) => {
+            const test = setup();
+            const { recovery, runTimers, timers, advance, staysSilent } = test;
+            came(test);
+            for (let i = 0; i < 5; i++) {
+                recovery.handleError(
+                    'NetworkError',
+                    'UnrecoverableEarlyEof',
+                    cutInfo
+                );
+                runTimers();
+                came(test);
+            }
+            advance(MPEGTS_STABLE_PLAYBACK_MS);
+            staysSilent(silence);
+            expect(
+                recovery.handleError(
+                    'NetworkError',
+                    'UnrecoverableEarlyEof',
+                    cutInfo
+                )
+            ).toBe(true);
+            expect(timers[0].delayMs).toBe(hlsReloadDelayMs(1, false));
         }
-        advance(MPEGTS_STABLE_PLAYBACK_MS);
-        expect(
-            recovery.handleError(
-                'NetworkError',
-                'UnrecoverableEarlyEof',
-                cutInfo
-            )
-        ).toBe(true);
-        expect(timers[0].delayMs).toBe(hlsReloadDelayMs(1, false));
-    });
+    );
 
-    it('keeps counting a stream that comes back only for a moment, then gives up', () => {
-        const { recovery, restart, runTimers, timers, advance } = setup();
+    it.each([
+        // A short « unavailable » clip: it plays a moment, then ends.
+        [
+            'a stream that comes back only for a moment',
+            2_000,
+            0,
+            (recovery: MpegTsLiveRecovery) => recovery.handleEnd(),
+        ],
+        // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: its silence is not
+        // time it held.
+        [
+            'one that sends a little, then nothing',
+            MPEGTS_STABLE_PLAYBACK_MS - 1,
+            12_000,
+            (recovery: MpegTsLiveRecovery) =>
+                recovery.handleError('NetworkError', 'ConnectingTimeout', {
+                    code: -1,
+                    msg: 'Nothing received',
+                }),
+        ],
+    ])('keeps counting %s, then gives up', (_what, sent, silence, lost) => {
+        const { recovery, restart, runTimers, timers, advance, staysSilent } =
+            setup();
         recovery.markPlaying();
         const delays: number[] = [];
         for (let i = 0; i < LIVE_MAX_NETWORK_ATTEMPTS; i++) {
-            // A short « unavailable » clip: it plays a moment, then ends.
-            expect(recovery.handleEnd()).toBe(true);
+            expect(lost(recovery)).toBe(true);
             delays.push(timers[0].delayMs);
             advance(timers[0].delayMs);
             runTimers();
             recovery.markPlaying();
-            advance(2_000);
+            advance(sent);
+            staysSilent(silence);
         }
         expect(restart).toHaveBeenCalledTimes(LIVE_MAX_NETWORK_ATTEMPTS);
         expect(delays.slice(0, 3)).toEqual([
@@ -290,7 +343,7 @@ describe('MpegTsLiveRecovery', () => {
             hlsReloadDelayMs(2, false),
             hlsReloadDelayMs(3, false),
         ]);
-        expect(recovery.handleEnd()).toBe(false);
+        expect(lost(recovery)).toBe(false);
     });
 
     it('takes a second event in charge while a restart waits, without a second timer', () => {
@@ -417,6 +470,8 @@ describe('MpegTsLiveRecovery', () => {
                     fail
                 );
             test.recovery.markPlaying();
+            // The engine that stopped goes on telling what it played.
+            test.play(60);
             expect(cutAgain()).toBe(true);
             return { ...test, fail, cutAgain };
         }
@@ -467,6 +522,7 @@ describe('MpegTsLiveRecovery', () => {
                     delays.push(test.timers[0].delayMs);
                     test.advance(MPEGTS_STABLE_PLAYBACK_MS);
                     test.runTimers();
+                    expect(test.recovery.handleEnd(test.fail)).toBe(true);
                     await settle();
                 }
                 expect(delays).toEqual(
@@ -481,6 +537,34 @@ describe('MpegTsLiveRecovery', () => {
                 );
                 expect(test.restart).not.toHaveBeenCalled();
                 expect(test.fail).toHaveBeenCalledTimes(1);
+            }
+        );
+
+        it.each([
+            ['told', told],
+            ['never told', seen],
+        ])(
+            'waits too after a long pause, its media %s',
+            async (_what, came) => {
+                const ask = jest.fn().mockResolvedValue('unreachable');
+                const video = document.createElement('video');
+                let paused = true;
+                const test = setup(
+                    true,
+                    ask,
+                    new PausedCut({ video: () => video, paused: () => paused })
+                );
+                const [close, fail] = [jest.fn(), jest.fn()];
+                came(test);
+                test.recovery.rest(close, fail);
+                expect(close).toHaveBeenCalledTimes(1);
+
+                paused = false;
+                video.dispatchEvent(new Event('play'));
+                await settle();
+                expect(ask).toHaveBeenCalledTimes(1);
+                expect(fail).not.toHaveBeenCalled();
+                expect(test.timers).toHaveLength(1);
             }
         );
 

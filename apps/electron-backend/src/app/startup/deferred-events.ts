@@ -64,6 +64,10 @@ import {
 } from '../events/cast.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
 import { registerErrorReportHandlers } from '../events/error-report.events';
+import {
+    registerPcLibraryEvents,
+    setPcLibraryWindow,
+} from '../events/pc-library.events';
 import { openConnectionsAhead } from '../services/connections-ahead';
 import { traceStartupPhase } from '../services/debug-trace';
 import { databaseWorkerClient } from '../services/database-worker-client';
@@ -81,6 +85,7 @@ import {
     restoreHostedServer,
     stopHostedServerOnQuit,
 } from '../services/hosted-server.service';
+import { pcLibrary } from '../services/pc-library/pc-library.instance';
 import { HOSTED_SERVER_ENABLED, store } from '../services/store.service';
 import {
     registerFirebaseBackupEvents,
@@ -145,6 +150,8 @@ export function bootstrapDeferredEvents(): void {
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
+    // « Mes fichiers »: no disk is read before a page asks for the list.
+    registerPcLibraryEvents(pcLibrary);
     // IDEE-199: « Copier le rapport » of the settings.
     registerErrorReportHandlers();
     // Idea 172: the connection a fiche's film starts on, open before its click.
@@ -169,6 +176,7 @@ export function bootstrapDeferredEvents(): void {
     App.onMainWindowCreated(setDownloadsMainWindow);
     // Idea 197: how far the downloads are, on that window's taskbar icon.
     App.onMainWindowCreated(showDownloadsOnIcon);
+    App.onMainWindowCreated(setPcLibraryWindow);
 
     // Beside the page, never ahead of it: waited for, the phone's server
     // kept the window hidden until its process answered (20 s at most).

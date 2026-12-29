@@ -1,0 +1,157 @@
+{
+    "_lire": "Les plafonds en ms de l’ouverture des pages (5-GESTES-SUITES-REJEU-F7 ; la fenêtre 7 écrit ce fichier). Médiane de 3 passages, du clic à la page (measure-pages.cjs). Jugés par run-speed-locks.sh, partie « pages ». Un plafond ne se relève que sur une raison écrite dans « raison ».",
+    "temoin": {
+        "nom": "Réglages, les ouvrir, sans animations, que cette série ne touche pas",
+        "ecran": "reglages",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 42,
+        "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 24 (20–26), sans animations 22 (20–23)"
+    },
+    "verrous": [
+        {
+            "nom": "Réglages, les ouvrir, la 1re fois",
+            "ligne": 141,
+            "ecran": "reglages",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 48,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 25 (22–31), sans animations 28 (27–29)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Favoris, les ouvrir, la 1re fois",
+            "ligne": 120,
+            "ecran": "favoris",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 32,
+            "reduitMax": 79,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 71 (70–77), sans animations 59 (58–86)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Favoris, les ouvrir",
+            "ligne": 120,
+            "ecran": "favoris",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 24,
+            "reduitMax": 41,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 25 (23–30), sans animations 21 (21–25)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Historique, l’ouvrir, la 1re fois",
+            "ligne": 118,
+            "ecran": "historique",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 66,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 40 (31–54), sans animations 46 (46–49)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Historique, l’ouvrir",
+            "ligne": 118,
+            "ecran": "historique",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 49,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 24 (22–28), sans animations 29 (27–36)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Téléchargements, les ouvrir, la 1re fois",
+            "ligne": 124,
+            "ecran": "telechargements",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 35,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 14 (14–15), sans animations 15 (13–16)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Téléchargements, les ouvrir",
+            "ligne": 124,
+            "ecran": "telechargements",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 34,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 12 (11–13), sans animations 14 (13–21)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Comptes, les ouvrir, la 1re fois",
+            "ligne": 129,
+            "ecran": "comptes",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 31,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 10 (9–10), sans animations 11 (10–12)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Comptes, les ouvrir",
+            "ligne": 129,
+            "ecran": "comptes",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 21,
+            "reduitMax": 33,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 14 (13–14), sans animations 13 (11–16)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Recherche, d’un mot tapé à son premier résultat, la 1re fois",
+            "ligne": 63,
+            "ecran": "recherche",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 175,
+            "normalMax": 103,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 83 (78–85), sans animations 150 (148–153)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; plus lent sans animations (150 contre 83) : sans normalMax, le geste avec elles pourrait doubler sans rien faire tomber"
+        },
+        {
+            "nom": "Recherche, d’un mot tapé à son premier résultat",
+            "ligne": 63,
+            "ecran": "recherche",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 60,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 38 (38–45), sans animations 40 (36–42)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Fiche, ouvrir un acteur depuis la distribution, la 1re fois",
+            "ligne": 50,
+            "ecran": "acteur",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 29,
+            "reduitMax": 70,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 59 (58–167), sans animations 50 (48–60)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Fiche, ouvrir un acteur depuis la distribution",
+            "ligne": 50,
+            "ecran": "acteur",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 39,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 09:34 : normal 18 (14–25), sans animations 19 (14–21)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        }
+    ]
+}

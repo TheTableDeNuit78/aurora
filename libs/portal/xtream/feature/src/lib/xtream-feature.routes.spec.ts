@@ -336,12 +336,14 @@ describe('createXtreamRoutes', () => {
             const settings = page(':section');
             const downloads = page('downloads');
             const favorites = page('global-favorites');
+            const accounts = page('sources');
             const loaders = barPageLoaders([
                 { path: '', pathMatch: 'full', redirectTo: 'workspace' },
                 {
                     path: 'workspace',
                     children: [
                         page('dashboard'),
+                        accounts,
                         favorites,
                         page('downloads/:downloadId'),
                         downloads,
@@ -366,6 +368,7 @@ describe('createXtreamRoutes', () => {
                 settings.loadComponent,
                 downloads.loadComponent,
                 favorites.loadComponent,
+                accounts.loadComponent,
             ]);
             expect(loaders).not.toContain(undefined);
         });

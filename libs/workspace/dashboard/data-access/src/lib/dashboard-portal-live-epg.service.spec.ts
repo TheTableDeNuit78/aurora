@@ -172,17 +172,19 @@ describe('DashboardPortalLiveEpgService', () => {
                 shown?.title ?? null,
             ]);
         /** What the guide says of the cards 1 and 2; it knows no other. */
-        const guide = (title: string) => (items: UnifiedCollectionItem[]) =>
-            Promise.resolve(
-                new Map(
-                    items
-                        .filter(({ xtreamId }) => Number(xtreamId) < 3)
-                        .map((item) => [
-                            collectionEpgKey(item) ?? '',
-                            program(`${title} ${item.xtreamId}`),
-                        ])
-                )
-            );
+        const guide =
+            (title: string, stopIso?: string) =>
+            (items: UnifiedCollectionItem[]) =>
+                Promise.resolve(
+                    new Map(
+                        items
+                            .filter(({ xtreamId }) => Number(xtreamId) < 3)
+                            .map((item) => [
+                                collectionEpgKey(item) ?? '',
+                                program(`${title} ${item.xtreamId}`, stopIso),
+                            ])
+                    )
+                );
 
         it('shows it on every card at once, then lets each portal answer correct its own', async () => {
             loadEpgOnThisPc.mockImplementation(guide('PC'));
@@ -234,6 +236,34 @@ describe('DashboardPortalLiveEpgService', () => {
 
             expect(titles()).toEqual([['1', 'Portal 1']]);
             expect(loadEpgOnThisPc).toHaveBeenCalledTimes(1);
+        });
+
+        // DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR
+        it('asks it what follows a programme that ended while the page was closed, once', async () => {
+            const cards = [entry(1), entry(3)];
+            service.sync(cards);
+            await step(2);
+            await settle('xtream::p::1', program('Portal 1'));
+            await settle('xtream::p::3', program('Portal 3'));
+            await step();
+            expect(loadEpgOnThisPc).toHaveBeenCalledTimes(1);
+
+            service.sync([]);
+            jest.setSystemTime(new Date('2026-05-23T12:00:00.000Z'));
+            loadEpgOnThisPc.mockImplementation(
+                guide('Next', '2026-05-23T13:00:00.000Z')
+            );
+            service.sync(cards);
+            await jest.advanceTimersByTimeAsync(0);
+            // The guide has nothing for the card 3: its portal will say.
+            expect(titles()).toEqual([
+                ['1', 'Next 1'],
+                ['3', 'Portal 3'],
+            ]);
+
+            service.sync(cards);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(loadEpgOnThisPc).toHaveBeenCalledTimes(2);
         });
 
         it('drops what it read in the guide of before, and reads the new one', async () => {

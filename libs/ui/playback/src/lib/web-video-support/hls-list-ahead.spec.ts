@@ -83,6 +83,7 @@ const settle = () => new Promise((done) => setTimeout(done));
 describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
     const real = globalThis.XMLHttpRequest;
     const engines: Hls[] = [];
+    const player = {};
     let ahead: HlsListAhead;
 
     beforeEach(() => {
@@ -90,7 +91,7 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
         globalThis.XMLHttpRequest =
             FakeRequest as unknown as typeof XMLHttpRequest;
         ahead = TestBed.inject(HlsListAhead);
-        ahead.plays({}, Hls.DefaultConfig);
+        ahead.opens(player, Hls.DefaultConfig);
     });
 
     afterEach(() => {
@@ -215,6 +216,23 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
         expect(FakeRequest.sent[1].aborted).toBe(true);
         click(OTHER);
         expect(urls()).toEqual([CHANNEL, OTHER, OTHER]);
+
+        // Asked as the mouse rested there (5-CHAINE-LISTE-DES-LE-SURVOL-F5):
+        // coming back to it keeps an old list no longer.
+        ahead.askAtRest(CHANNEL);
+        jest.advanceTimersByTime(HLS_LIST_KEPT_MS - 1);
+        ahead.askAtRest(CHANNEL);
+        expect(FakeRequest.sent[3].aborted).toBe(false);
+        jest.advanceTimersByTime(1);
+        expect(FakeRequest.sent[3].aborted).toBe(true);
+        // The button goes down just before its end: the click finds it.
+        ahead.askAtRest(CHANNEL);
+        jest.advanceTimersByTime(HLS_LIST_KEPT_MS - 1);
+        ahead.ask(CHANNEL);
+        jest.advanceTimersByTime(HLS_LIST_KEPT_MS - 1);
+        click(CHANNEL);
+        expect(urls().slice(3)).toEqual([CHANNEL, CHANNEL]);
+        expect(FakeRequest.sent[4].aborted).toBe(false);
     });
 
     it('keeps waiting for a slow channel once clicked, and stops with its player', async () => {
@@ -231,15 +249,15 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
         expect(lists).toEqual([]);
     });
 
-    it('asks for nothing when hls.js plays no channel', () => {
-        const player = {};
-        ahead.plays(player, Hls.DefaultConfig);
+    it('asks for nothing once no player is there to take it', () => {
+        const next = {};
+        ahead.opens(next, Hls.DefaultConfig);
         // The one before, gone after the next one came.
-        ahead.stopped({});
+        ahead.closes(player);
         ahead.ask(CHANNEL);
         expect(urls()).toEqual([CHANNEL]);
 
-        ahead.stopped(player);
+        ahead.closes(next);
         ahead.ask(OTHER);
         expect(urls()).toEqual([CHANNEL]);
     });

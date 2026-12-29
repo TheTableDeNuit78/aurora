@@ -1,0 +1,48 @@
+// « Mes fichiers »: the sheet of a downloaded title
+// (`download-offline-detail.component.scss`), plus where he is in each
+// episode, drawn as on the series sheet's rows (`episode-item.component.scss`).
+
+.pc-library-sheet__watched {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    color: var(--app-series-episode-watched, #4ade80);
+
+    mat-icon {
+        width: 12px;
+        height: 12px;
+        font-size: 12px;
+        line-height: 12px;
+    }
+}
+
+.pc-library-sheet__progress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.18);
+
+    i {
+        display: block;
+        height: 100%;
+        background: var(
+            --app-series-episode-progress,
+            var(--app-progress-fill, var(--app-progress-color, #78adff))
+        );
+    }
+}
+
+// On the phone, a file only Windows reads: its row starts nothing.
+.pc-library-sheet__episode--unread,
+.pc-library-sheet__episode--unread .offline-detail__episode-title {
+    cursor: default;
+    text-decoration: none;
+}

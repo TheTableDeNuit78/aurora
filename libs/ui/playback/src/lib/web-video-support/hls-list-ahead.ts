@@ -10,7 +10,10 @@ import type {
     PlaylistLoaderContext,
 } from 'hls.js';
 
-/** A press that started no channel: its list is dropped, stopped on its way. */
+/**
+ * A press, or a mouse at rest, that started no channel: its list is dropped,
+ * stopped on its way.
+ */
 export const HLS_LIST_KEPT_MS = 3_000;
 
 /** What became of a list, told to whoever plays its channel. */
@@ -32,38 +35,54 @@ interface ListAsked {
  * is told once the button is released: the list is asked as it goes down, by
  * hls.js's own loader, and hls.js finds it on its way, or there.
  *
- * Only while hls.js plays a channel, which the next one replaces: the account
- * is this app's then, and its provider lets the two meet for 7 s (measured 22
- * Dec 2026). Refused, maybe for the place that channel still held, it is asked
- * again as always once it stopped: only that answer is the channel's own.
+ * Asked while something plays, which the next channel replaces: the account is
+ * this app's then, and its provider lets the two meet for 7 s (measured 22 Dec
+ * 2026). Refused, maybe for the place it still held, it is asked again as
+ * always once that stopped: only that answer is the channel's own.
  */
 @Injectable({ providedIn: 'root' })
 export class HlsListAhead {
-    private playing: {
-        readonly player: object;
-        readonly config: HlsConfig;
-    } | null = null;
+    private readonly players = new Map<object, HlsConfig>();
     private asked: ListAsked | null = null;
     private timer: ReturnType<typeof setTimeout> | undefined;
 
     /**
-     * hls.js plays a channel for `player`. Its own settings come with it: the
+     * `player` is there, and plays channels with hls.js, whatever it plays
+     * now (a past programme is no list). Its own settings come with it: the
      * page that asks never loads hls.js for that.
      */
-    plays(player: object, config: HlsConfig): void {
-        this.playing = { player, config };
+    opens(player: object, config: HlsConfig): void {
+        this.players.set(player, config);
     }
 
-    /** `player` plays nothing more; another one's channel goes on. */
-    stopped(player: object): void {
-        if (this.playing?.player === player) this.playing = null;
+    /** `player` is gone: MPV, say, would never take the list. */
+    closes(player: object): void {
+        this.players.delete(player);
     }
 
-    /** The button is down on the channel at `url`. */
+    /** The app's own player is there: MPV would take nothing asked ahead. */
+    get playerThere(): boolean {
+        return this.players.size > 0;
+    }
+
+    /**
+     * 5-CHAINE-LISTE-DES-LE-SURVOL-F5: the mouse rests on the channel at
+     * `url`. Its list is not kept longer when the mouse comes back to it: at a
+     * click, it would name pieces long gone.
+     */
+    askAtRest(url: string): void {
+        if (this.asked?.url !== url) this.ask(url);
+    }
+
+    /** The button is down on the channel at `url`: its click is coming. */
     ask(url: string): void {
-        if (!this.playing || this.asked?.url === url) return;
+        const [config] = this.players.values();
+        if (!config) return;
+        if (this.asked?.url === url) {
+            this.keep();
+            return;
+        }
         this.drop();
-        const { config } = this.playing;
         const loader = new config.loader(config);
         const asked: ListAsked = {
             url,
@@ -105,7 +124,7 @@ export class HlsListAhead {
             }),
         };
         this.asked = asked;
-        this.timer = setTimeout(() => this.drop(), HLS_LIST_KEPT_MS);
+        this.keep();
     }
 
     /** What hls.js loads a channel's lists with: the one asked, if any. */
@@ -178,6 +197,11 @@ export class HlsListAhead {
         clearTimeout(this.timer);
         this.asked = null;
         return asked;
+    }
+
+    private keep(): void {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.drop(), HLS_LIST_KEPT_MS);
     }
 
     private drop(): void {

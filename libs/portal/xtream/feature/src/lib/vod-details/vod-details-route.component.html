@@ -185,12 +185,7 @@
                     variant="secondary"
                     icon="download"
                     [label]="
-                        (isAddingDownload()
-                            ? 'DOWNLOADS.MOVIE_ADDING'
-                            : downloadSize() && !toPc.available()
-                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
-                              : toPc.startKey()
-                        ) | translate: { size: downloadSize() }
+                        downloadKey() | translate: { size: downloadSize() }
                     "
                     [tooltip]="
                         toPc.available()

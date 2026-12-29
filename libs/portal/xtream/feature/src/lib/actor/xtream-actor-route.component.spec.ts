@@ -21,7 +21,10 @@ import {
 } from '@iptvnator/services';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { ActorPagePlaces } from '@iptvnator/ui/shared-portals';
-import { DETAIL_RETRY_EVERY_MS } from '../detail-failure-watch';
+import {
+    DETAIL_RETRY_AFTER_RETURN_MS,
+    DETAIL_RETRY_EVERY_MS,
+} from '../detail-failure-watch';
 import { ActorPeopleKept } from './actor-people-kept';
 import { ACTOR_WAIT_MS } from './actor-person-watch';
 import { XtreamActorRouteComponent } from './xtream-actor-route.component';
@@ -865,19 +868,21 @@ describe('XtreamActorRouteComponent', () => {
             const asked = getPersonDetails as jest.Mock;
             await pass(0);
             expect(seen(page)).toEqual(says);
+            await pass(DETAIL_RETRY_EVERY_MS);
+            expect(asked).toHaveBeenCalledTimes(2);
 
             window.dispatchEvent(new Event('online'));
             TestBed.tick();
             expect(seen(page)).toEqual(says);
             await pass(0);
-            expect(asked).toHaveBeenCalledTimes(2);
+            expect(asked).toHaveBeenCalledTimes(3);
 
             asked.mockResolvedValue(person);
-            await pass(DETAIL_RETRY_EVERY_MS);
+            await pass(DETAIL_RETRY_AFTER_RETURN_MS[0]);
             expect(seen(page)).toEqual(drawn);
             window.dispatchEvent(new Event('online'));
             await pass(DETAIL_RETRY_EVERY_MS);
-            expect(asked).toHaveBeenCalledTimes(3);
+            expect(asked).toHaveBeenCalledTimes(4);
         });
 
         it('says nothing while TMDB is off', async () => {

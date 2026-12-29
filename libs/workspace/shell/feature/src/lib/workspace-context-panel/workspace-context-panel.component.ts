@@ -243,19 +243,16 @@ export class WorkspaceContextPanelComponent {
      * « ⊘ 12 d'une autre langue » is there, or about to: its height is kept
      * from the list's first picture, its file read after it the first time
      * (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). Asked as the line itself
-     * asks: the count kept, none with "French only" off.
+     * asks: none with "French only" off.
      */
-    readonly keepsForeignLine = computed(() => {
-        const request =
+    readonly keepsForeignLine = this.everyXtreamCategory.keepsForeignPlace(
+        () =>
             this.isXtreamCategories() &&
             this.xtreamDataSource &&
             this.settingsStore.showFrenchContentOnly?.() !== false
                 ? categoryListRequest(this.context().playlistId, this.section())
-                : null;
-        return (
-            !!request && this.everyXtreamCategory.foreignHidden(request.key) > 0
-        );
-    });
+                : null
+    );
     /** The showcase's read of every category, the masked ones too. */
     private readonly xtreamCategoryTotalRequest = computed(() =>
         this.showcase() && this.isXtreamCategories() && this.xtreamDataSource

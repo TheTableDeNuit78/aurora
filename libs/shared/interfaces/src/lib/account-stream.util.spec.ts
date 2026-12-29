@@ -12,6 +12,7 @@ describe('playsOnAccount', () => {
         'http://panel.example/timeshift/u/p/60/2026-12-22:21-00/9.ts',
         'http://panel.example/live/u/p/9.m3u8',
         'http://panel.example/under/a/path/movie/u%40x/p/42.mkv?token=1',
+        'http://panel.example/streaming/timeshift.php?username=u&password=p&stream=9',
     ])('a place is taken by %s', (url) => {
         expect(playsOnAccount(url)).toBe(true);
     });
@@ -22,6 +23,7 @@ describe('playsOnAccount', () => {
         'http://panel.example/u/p/9',
         'http://panel.example/movie/42.mkv',
         'http://panel.example/movie/u/p/',
+        'http://panel.example/streaming/timeshift.php?stream=9',
         // The words in a name or a query are no account.
         'http://files.example/my-movie/a/b/42.mkv',
         'http://files.example/42.mkv?from=/movie/u/p/42.mkv',
@@ -46,6 +48,14 @@ describe('xtreamAccountOfStream', () => {
             'http://x.example',
         ],
         ['https://x.example/tv/movie/u/p/3.mp4', 'https://x.example/tv'],
+        [
+            'https://x.example/tv/streaming/timeshift.php?username=u&password=p&stream=7&extension=ts',
+            'https://x.example/tv',
+        ],
+        [
+            'http://x.example//streaming/timeshift.php?username=u&password=p',
+            'http://x.example',
+        ],
     ])(
         'reads an episode, a replay, a server under a path: %s',
         (url, server) => {

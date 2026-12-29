@@ -1,10 +1,16 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { XtreamUrlService } from '@iptvnator/portal/xtream/data-access';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
-import { HlsListAhead } from '@iptvnator/ui/playback';
+import { HlsListAhead, TsAhead } from '@iptvnator/ui/playback';
+import { LIST_REST_MS } from './ask-list-ahead';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
-import { sampleChannel } from './live-stream-layout-stubs.spec-data';
+import {
+    sampleChannel,
+    StubEpgTimelineComponent,
+} from './live-stream-layout-stubs.spec-data';
+import { replayForms } from './replay-forms.spec-data';
 
 /** Lets the `.then` after `confirmStart` run. */
 const settle = async () => {
@@ -35,7 +41,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         xtreamStore.addRecentItem.mockClear();
         accountFull.confirmStart.mockClear();
         const page: HTMLElement = fixture.nativeElement;
-        return { component: fixture.componentInstance, next, page };
+        return { component: fixture.componentInstance, fixture, next, page };
     }
 
     it('zaps at once, without asking, while a player of this app reads this account', () => {
@@ -66,8 +72,8 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(accountFull.confirmStart).not.toHaveBeenCalled();
     });
 
-    it('asks for another channel’s list as the button goes down on it, only when the click starts it at once (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
-        const { component, next, page } = open();
+    it('asks for another channel’s list as the button goes down on it, only when the click starts it at once (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
+        const { component, fixture, next, page } = open();
         const list = (id: number) => `http://demo.example/${id}.m3u8`;
         Object.assign(TestBed.inject(XtreamUrlService), {
             constructLiveUrl: (_account: unknown, id: number) => list(id),
@@ -80,21 +86,40 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         row.innerHTML =
             '<button class="channel-content"><b></b></button>' +
             '<button class="favorite-button"></button>' +
+            // « Back to live », the ribbon's and the player's.
+            '<button class="back" data-return-to-live></button>' +
             // The player's « previous channel » names its own.
             `<button class="previous" data-live-channel="${next.xtream_id}">`;
         page.append(row);
-        const asked = (
+        const tell = (
+            type: string,
             id: number,
-            { on = 'b', button = 0, pointerType = 'mouse' } = {}
+            {
+                on = 'b',
+                button = 0,
+                buttons = 0,
+                clientX = 0,
+                relatedTarget = null as Element | null,
+                pointerType = 'mouse',
+            } = {}
         ) => {
-            ask.mockClear();
             row.dataset['liveChannel'] = String(id);
             row.querySelector(on)?.dispatchEvent(
                 Object.assign(
-                    new MouseEvent('pointerdown', { bubbles: true, button }),
+                    new MouseEvent(type, {
+                        bubbles: true,
+                        button,
+                        buttons,
+                        clientX,
+                        relatedTarget,
+                    }),
                     { pointerType }
                 )
             );
+        };
+        const asked = (id: number, how: Parameters<typeof tell>[2] = {}) => {
+            ask.mockClear();
+            tell('pointerdown', id, how);
             return ask.mock.calls.flat();
         };
         const id = next.xtream_id;
@@ -121,9 +146,218 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(asked(id)).toEqual([]);
         xtreamStore.currentPlaylist.set(account);
         expect(asked(id)).toEqual([list(id)]);
+
+        // The mouse rests on it, before any press
+        // (5-CHAINE-LISTE-DES-LE-SURVOL-F5).
+        const other = id + 1;
+        const leave = () => tell('pointerover', 0, { on: '.favorite-button' });
+        const rested = (
+            channel: number,
+            how: Parameters<typeof tell>[2] = {},
+            ms = LIST_REST_MS
+        ) => {
+            leave();
+            ask.mockClear();
+            tell('pointerover', channel, how);
+            jest.advanceTimersByTime(ms);
+            return ask.mock.calls.flat();
+        };
+        const streams = TestBed.inject(TsAhead);
+        const engine = { load: () => undefined };
+        jest.useFakeTimers();
+        // What plays has no list: never tried at that provider.
+        expect(rested(id)).toEqual([]);
+        xtreamStore.constructStreamUrl.mockReturnValueOnce(list(1));
+        component.playLive(sampleChannel, true);
+        expect(rested(id)).toEqual([list(id)]);
+        // Its list refused, its player took the `.ts` without a word.
+        streams.load('http://demo.example/1.ts', engine);
+        expect(rested(id)).toEqual([]);
+        streams.closes(engine);
+        // Only passing: over one, then stopped on the next, a single list.
+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
+        tell('pointerover', other);
+        jest.advanceTimersByTime(LIST_REST_MS - 1);
+        expect(ask).not.toHaveBeenCalled();
+        // From its logo to its name, it is the same channel.
+        tell('pointerout', other, { relatedTarget: row });
+        tell('pointerover', other, { on: '.channel-content' });
+        jest.advanceTimersByTime(1);
+        expect(ask.mock.calls).toEqual([[list(other)]]);
+        // Slowly across it, the mouse never rests; its hand may tremble.
+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
+        for (const clientX of [11, 22]) {
+            tell('pointermove', id, { clientX });
+            jest.advanceTimersByTime(LIST_REST_MS - 1);
+        }
+        expect(ask).not.toHaveBeenCalled();
+        tell('pointermove', id, { clientX: 32 });
+        jest.advanceTimersByTime(1);
+        expect(ask.mock.calls).toEqual([[list(id)]]);
+        // The list scrolled under it: the channel its row shows now.
+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
+        row.dataset['liveChannel'] = String(other);
+        jest.advanceTimersByTime(1);
+        expect(ask.mock.calls).toEqual([[list(other)]]);
+        // Out of the window.
+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
+        tell('pointerout', id);
+        jest.advanceTimersByTime(LIST_REST_MS);
+        expect(ask).not.toHaveBeenCalled();
+        // Gone, pressed (the press asks), held down, a finger, its star, the
+        // channel playing.
+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
+        leave();
+        jest.advanceTimersByTime(LIST_REST_MS);
+        expect(ask).not.toHaveBeenCalled();
+        expect(rested(id, {}, LIST_REST_MS - 1)).toEqual([]);
+        expect(asked(id)).toEqual([list(id)]);
+        jest.advanceTimersByTime(LIST_REST_MS);
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(rested(id, { buttons: 1 })).toEqual([]);
+        expect(rested(id, { pointerType: 'touch' })).toEqual([]);
+        expect(rested(id, { on: '.favorite-button' })).toEqual([]);
+        expect(rested(sampleChannel.xtream_id)).toEqual([]);
+        jest.useRealTimers();
+
+        // A past programme plays: its own channel is « back to live »
+        // (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5).
+        const own = sampleChannel.xtream_id;
+        expect(asked(0, { on: '.back' })).toEqual([]);
+        await component['playCatchup'](
+            {
+                title: 'Journal',
+                start: '2026-12-25T19:00:00.000Z',
+                stop: '2026-12-25T19:30:00.000Z',
+            } as EpgProgram,
+            sampleChannel
+        );
+        expect(component.activePlayback()?.isLive).toBe(false);
+        expect(asked(id)).toEqual([list(id)]);
+        expect(asked(own)).toEqual([list(own)]);
+        expect(asked(0, { on: '.back' })).toEqual([list(own)]);
+        // The mouse alone asks for nothing then: its stream is a `.ts`.
+        jest.useFakeTimers();
+        expect(rested(id)).toEqual([]);
+        expect(rested(0, { on: '.back' })).toEqual([]);
+        // A version's menu opens outside the page
+        // (5-CHAINE-VERSIONS-DES-L-APPUI-F5), as long as Direct is there.
+        document.body.append(row);
+        expect(asked(0, { on: '.previous' })).toEqual([list(id)]);
+        xtreamStore.constructStreamUrl.mockReturnValueOnce(list(1));
+        component.playLive(sampleChannel, true);
+        expect(rested(0, { on: '.previous' })).toEqual([list(id)]);
         // It just failed: another version may start in its place.
         knownToFail(id);
         expect(asked(id)).toEqual([]);
+        expect(rested(id)).toEqual([]);
+        // Direct goes before the mouse has rested there, then after.
+        expect(rested(other, {}, LIST_REST_MS - 1)).toEqual([]);
+        fixture.destroy();
+        jest.advanceTimersByTime(LIST_REST_MS);
+        expect(ask).not.toHaveBeenCalled();
+        expect(asked(own)).toEqual([]);
+        expect(rested(other)).toEqual([]);
+        jest.useRealTimers();
+        row.remove();
+    });
+
+    it('asks for a past programme as the button goes down on it, only from a channel that plays by its list (5-EMISSION-PASSEE-DEMARRE-F5)', async () => {
+        const { component, fixture, next } = open();
+        const replay = 'https://example.com/timeshift.ts';
+        const start = jest.mocked(
+            TestBed.inject(XtreamUrlService).startCatchup
+        );
+        const ask = jest
+            .spyOn(TestBed.inject(TsAhead), 'ask')
+            .mockImplementation(() => undefined);
+        const journal = {
+            title: 'Journal',
+            start: '2026-12-25T19:00:00.000Z',
+            stop: '2026-12-25T19:30:00.000Z',
+        } as EpgProgram;
+        const down = ({
+            button = 0,
+            pointerType = 'mouse',
+            program = journal,
+        } = {}) => ({
+            event: Object.assign(new MouseEvent('pointerdown', { button }), {
+                pointerType,
+            }) as PointerEvent,
+            program,
+        });
+        const asked = async (press = down()) => {
+            ask.mockClear();
+            start.mockClear();
+            component.onProgramPressed(press);
+            await settle();
+            return ask.mock.calls.flat();
+        };
+        const nothingAsked = async (press = down()) => {
+            expect(await asked(press)).toEqual([]);
+            // Not even which form its provider answers to.
+            expect(start).not.toHaveBeenCalled();
+        };
+        const playByItsList = () => {
+            xtreamStore.constructStreamUrl.mockReturnValueOnce(
+                'https://example.com/live.m3u8'
+            );
+            component.playLive(sampleChannel, true);
+        };
+
+        // Nothing plays: « Compte plein » is asked first.
+        await nothingAsked();
+        playByItsList();
+        expect(await asked()).toEqual([replay]);
+        const [pressed] = start.mock.calls;
+        // Another button, a finger, a programme without its times.
+        await nothingAsked(down({ button: 2 }));
+        await nothingAsked(down({ pointerType: 'touch' }));
+        await nothingAsked(
+            down({ program: { ...journal, start: '', stop: '' } })
+        );
+        // Someone else has the account; a header is set before the stream.
+        accountFull.holds.mockReturnValue(false);
+        await nothingAsked();
+        accountFull.holds.mockReturnValue(true);
+        const account = xtreamStore.currentPlaylist();
+        xtreamStore.currentPlaylist.set({
+            ...account,
+            userAgent: 'TV',
+        } as typeof account);
+        await nothingAsked();
+        xtreamStore.currentPlaylist.set(account);
+        // Not a `.ts`; no answer.
+        start.mockResolvedValueOnce(
+            replayForms(['https://example.com/timeshift.m3u8'])
+        );
+        expect(await asked()).toEqual([]);
+        start.mockRejectedValueOnce(new Error('offline'));
+        expect(await asked()).toEqual([]);
+
+        // The ribbon tells it.
+        fixture.detectChanges();
+        const ribbon: StubEpgTimelineComponent = fixture.debugElement.query(
+            By.directive(StubEpgTimelineComponent)
+        ).componentInstance;
+        ask.mockClear();
+        ribbon.programPressed.emit(down());
+        await settle();
+        expect(ask.mock.calls).toEqual([[replay]]);
+
+        // Something else plays before that form is read.
+        ask.mockClear();
+        component.onProgramPressed(down());
+        component.playLive(next, true);
+        await settle();
+        expect(ask).not.toHaveBeenCalled();
+        // It plays without a list: two `.ts` at once were never measured.
+        await nothingAsked();
+        // A past programme plays; the click asked for what its press does.
+        await component['playCatchup'](journal, sampleChannel);
+        expect(start.mock.lastCall).toEqual(pressed);
+        expect(component.activePlayback()?.streamUrl).toBe(replay);
+        await nothingAsked();
     });
 
     it('never asks when the click only selects the channel', () => {

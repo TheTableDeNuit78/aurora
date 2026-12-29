@@ -81,6 +81,11 @@ export function watchCatalogHeaderLine(
     if (!scroller || !header || !Observer) {
         return () => undefined;
     }
+    // A page drawn ahead of the click (`grid-rehearsal.ts`) is as wide as its
+    // box, and its header as tall: no next page may start with that height.
+    if (lead.closest('[data-rehearsal]')) {
+        return () => undefined;
+    }
     const known = pageHeights.get(page) ?? lastHeight;
     // Read on this very page already: that line stands.
     if (known && !scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)) {

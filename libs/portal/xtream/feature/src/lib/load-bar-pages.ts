@@ -18,6 +18,7 @@ const OTHER_PAGES = [
     'workspace/settings/:section',
     'workspace/downloads',
     'workspace/global-favorites',
+    'workspace/sources',
 ];
 
 function loaderAt(config: Routes, address: string): ComponentLoader {
@@ -85,6 +86,20 @@ export async function drawGridAhead(injector: Injector): Promise<void> {
     try {
         const { rehearseGrid } = await import('./grid-rehearsal');
         await rehearseGrid(injector, nextIdle);
+    } catch {
+        // The click draws it as before.
+    }
+}
+
+/** Then the player, once too (`player-rehearsal.ts`); never on the TV. */
+export async function drawPlayerAhead(
+    injector: Injector,
+    idle: () => Promise<void> = nextIdle
+): Promise<void> {
+    if (document.documentElement.classList.contains('tv-shell')) return;
+    try {
+        const { rehearsePlayer } = await import('./player-rehearsal');
+        await rehearsePlayer(injector, idle);
     } catch {
         // The click draws it as before.
     }

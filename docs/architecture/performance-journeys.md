@@ -1659,6 +1659,39 @@ baseline increase.
 that the ratchet checker consumes. `--dist <dir>` points the script at another
 build output, for example the `electron-performance` configuration.
 
+### `renderer.homeBytes`
+
+The same bytes plus every chunk the home page needs before it can draw: the
+shell's lazy chunk, the home page's, and what the two import statically. The
+start itself ends before those routes load, so `renderer.initialBytes` never
+saw what they carry: on 23 Dec 2026 the home page waited for 2,801,195 bytes
+more than the start, hls.js (617,377) and one chunk with the TV guide, the
+sheets and the channel lists (1,025,385) among them, while the first counter
+stood still.
+
+The script finds the two chunks by the components only they draw
+(`HOME_SELECTORS`), among the `import()` targets of the start's own scripts. A
+selector drawn by no such chunk, or by two, is an error, never a smaller home
+page.
+
+Two things keep another screen's code there, and both hide in an `index.ts`:
+
+- **A named re-export** (`export { a } from './a'`) in the `index.ts` of a
+  library without `"sideEffects"`: the bundler then keeps every file the index
+  names wherever one of them is used. The libraries the home page reads have
+  only `export * from` lines and a `package.json` with `"sideEffects": false`
+  (one without the other gains nothing). A file that does act when it loads
+  goes in that list by its path instead of `false`.
+- **A route that opens a whole index** (`import('…/feature')`): every export of
+  it is alive, with all it imports: hls.js came with the accounts' page
+  (`playing-streams`, then `@iptvnator/playback/util`). A page of its own gets a
+  path of its own (`@iptvnator/workspace/shell/feature/sources`), and joins the
+  bar's other pages, loaded one per idle moment once the first page has
+  rendered (`load-bar-pages.ts`), so its first opening does not wait for it.
+
+Its slack is wider than the start's (32 KiB against 4): the home page itself
+grows with its rows, while a screen that comes back alive weighs over 100 KB.
+
 The measurement script is `tools/performance/measure-initial-bytes.mjs`; its
 Node tests run with `pnpm nx test performance-tools` and lint with
 `pnpm nx lint performance-tools`.
@@ -1714,7 +1747,7 @@ and checks only its counter, so it neither overwrites another measurement's
 summary nor fails the other baselines as unmeasured.
 
 ```bash
-pnpm run perf:initial-bytes:check   # measure dist/apps/web into dist/performance/initial-bytes.summary.json, check only that counter
+pnpm run perf:initial-bytes:check   # measure dist/apps/web into dist/performance/initial-bytes.summary.json, check only its two counters
 pnpm run perf:ratchet:check         # check every baseline against dist/performance/journey-summary.json
 ```
 

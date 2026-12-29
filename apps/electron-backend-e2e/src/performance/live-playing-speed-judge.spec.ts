@@ -56,4 +56,20 @@ describe('The speed locks of Direct while a channel plays, judged (aurora-live-p
             fallen: [],
         });
     });
+
+    it("judges no time on another machine than Hugo's, yet falls on a gesture never measured", () => {
+        const elsewhere = (measured: MeasuredGesture[], witness: number) =>
+            judge(measured, witness, ceilings, false, true);
+        // Calm or not: its witness says nothing of his PC.
+        for (const witness of [20, 51]) {
+            assert.deepEqual(elsewhere(run([900], [900]), witness), {
+                verdict: 'mesure seule',
+                fallen: [],
+            });
+            assert.deepEqual(elsewhere([], witness), {
+                verdict: 'mesure seule',
+                fallen: ['A: not measured'],
+            });
+        }
+    });
 });

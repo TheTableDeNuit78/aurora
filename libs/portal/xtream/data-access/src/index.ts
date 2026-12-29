@@ -19,4 +19,5 @@ export * from './lib/live-twin-channels.util';
 export * from './lib/live-version-lines.util';
 export type { XtreamLiveLines } from './lib/stores/features/with-selection-live-lines.util';
 export * from './lib/live-section-titles.util';
+export * from './lib/hidden-channels.util';
 export * from './lib/merge-duplicates-saved.util';

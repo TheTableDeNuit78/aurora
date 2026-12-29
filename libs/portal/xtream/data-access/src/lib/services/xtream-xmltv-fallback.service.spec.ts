@@ -23,6 +23,10 @@ describe('XtreamXmltvFallbackService', () => {
             Promise<string[]>,
             [{ channelIds: string[]; fromMs: number; toMs: number }]
         >;
+        getEpgProgramsForChannels: jest.Mock<
+            Promise<Record<string, EpgProgram[]>>,
+            [{ channelIds: string[]; fromMs: number; toMs: number }]
+        >;
     };
 
     let bridge: Bridge;
@@ -35,6 +39,7 @@ describe('XtreamXmltvFallbackService', () => {
             getChannelPrograms: jest.fn(),
             getCurrentProgramsBatch: jest.fn(),
             getEpgProgramCoverage: jest.fn(),
+            getEpgProgramsForChannels: jest.fn(),
         };
         (window as { electron?: unknown }).electron = bridge;
     });
@@ -278,6 +283,26 @@ describe('XtreamXmltvFallbackService', () => {
             start_timestamp: '1778155200',
             stop_timestamp: '1778158800',
         });
+
+        // Several channels at once: the same, in one request for them all.
+        const hours = { fromMs: 1_778_112_000_000, toMs: 1_778_198_400_000 };
+        const read = () =>
+            service.getProgramsForChannels(
+                [' rtl.de ', 'rtl.de', null, '', 'none.here'],
+                hours
+            );
+        bridge.getEpgProgramsForChannels.mockResolvedValueOnce({
+            'rtl.de': [program],
+            'none.here': [],
+        });
+        expect([...(await read())]).toEqual([['rtl.de', items]]);
+        expect(bridge.getEpgProgramsForChannels.mock.calls).toEqual([
+            [{ channelIds: ['rtl.de', 'none.here'], ...hours }],
+        ]);
+        bridge.getEpgProgramsForChannels.mockRejectedValueOnce(
+            new Error('locked')
+        );
+        expect((await read()).size).toBe(0);
     });
 
     it('derives timestamps from ISO strings when startTimestamp is missing', async () => {

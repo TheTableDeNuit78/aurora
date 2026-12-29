@@ -1,9 +1,12 @@
 export * from './lib/directives/infinite-scroll.directive';
+export * from './lib/components/catalog-hidden-toast/catalog-hidden-toast.component';
+export * from './lib/components/catalog-hidden-toast/hidden-title-toast';
 export * from './lib/components/content-card/content-card.component';
 export * from './lib/cover-titles/cover-titles.service';
 export * from './lib/components/global-favorites-list/global-favorites-list.component';
 export * from './lib/components/grid-list/grid-list.component';
 export { layOutRowsAbove } from './lib/components/grid-list/grid-rows-above';
+export { withCategoryUltraHd } from './lib/components/grid-list/grid-card-labels';
 export { gridTopLine } from './lib/components/grid-list/grid-top-title';
 export {
     type GridTopTitleAnchor,

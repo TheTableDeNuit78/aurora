@@ -17,7 +17,7 @@ OUT=${1:-$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-base}
 ROUNDS=${2:-7}
 mkdir -p "$OUT"
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
+if joue; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
 echo "sept demandes de la base : $(date +%T) ; $ROUNDS tours ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
 # Electron is a Windows program: every path it gets is written C:/… (`pwd` gives /c/…).
 W=$(cygpath -m "$ROOT")
