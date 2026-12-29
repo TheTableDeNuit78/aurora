@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-navigation.facade.ts b/apps/web/src/app/settings/settings-navigation.facade.ts
+index dfb09c235..bef938bf0 100644
+--- a/apps/web/src/app/settings/settings-navigation.facade.ts
++++ b/apps/web/src/app/settings/settings-navigation.facade.ts
+@@ -147,7 +147,7 @@ export class SettingsNavigationFacade {
+      * opened the session.
+      */
+     goBack(): void {
+-        if (!this.isAtSummary()) {
++        if (!this.isOverview()) {
+             this.openSection(SETTINGS_OVERVIEW_SECTION);
+             return;
+         }
