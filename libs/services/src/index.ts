@@ -57,7 +57,6 @@ export * from './lib/xtream-new-titles';
 export * from './lib/xtream-new-titles-list';
 export * from './lib/xtream-new-titles-language';
 export * from './lib/stream-probe.service';
-export * from './lib/stream-refusal.service';
 export * from './lib/vod-source-pin.service';
 
 export * from './lib/epg-source-settings.service';

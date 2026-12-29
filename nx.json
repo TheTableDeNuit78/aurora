@@ -156,7 +156,6 @@
                 "libs/portal/xtream/feature/**/*",
                 "libs/services/**/*",
                 "libs/shared/database/**/*",
-                "libs/shared/firebase-backup/**/*",
                 "libs/shared/host-health/**/*",
                 "libs/shared/interfaces/**/*",
                 "libs/shared/logging/**/*",

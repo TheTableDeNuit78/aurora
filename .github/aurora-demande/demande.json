@@ -1,46 +1,78 @@
 {
- "source": "8ec17b0203bdde75b8039c63cb2f441148c5ecc6",
+ "source": "d1f0b8224a442b6b800696bbe36a2fd7d234076f",
  "lots": [
   "commit",
-  "playback-diagnostic-panel.phone-probe.spec.ts",
-  "450-images-e2e.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "14c486d8f9a54ed3e1f2e6d0510c1bb467816c87",
+ "base": "8b0ca59d07e38ef562c5b306a160f6d472e58789",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-1.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "captures": "apres",
    "images": [
-    "tel-lecteur-refus-apres.png"
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-gestes-3-reduit-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
    ]
   }
  ],
- "fausses": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "captures": "avant",
-   "images": [
-    "tel-lecteur-refus-avant.png"
-   ],
-   "id": "refus-450-ecran",
-   "nom": "l’écran d’avant : les mots du navigateur, l’adresse à copier",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 778,
-    "a": 782
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
   "fausses": [],
   "formes": []
