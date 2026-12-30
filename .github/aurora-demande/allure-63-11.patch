@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+index 8a6b37b87..621b598e7 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+@@ -194,7 +194,7 @@ public final class FilmDownload {
+             if (start != from && start != 0) throw new IOException("Not the place asked");
+             // Left without that, it would come from its start again.
+             boolean resumes = status == 206 || from == 0 && "bytes".equalsIgnoreCase(provider.getHeaderField("Accept-Ranges"));
+-            pace.watch(provider, resumes ? size - start : 0);
++            pace.watch(provider, size - start);
+             return take(provider, start, size, status == 206);
+         } finally {
+             if (pace.unwatch()) pause = LIMIT_MS;

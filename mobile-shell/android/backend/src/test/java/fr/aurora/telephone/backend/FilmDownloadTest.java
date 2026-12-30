@@ -37,6 +37,9 @@ public class FilmDownloadTest {
     private static final int HERE = 1_000_000;
     private static final long ROOM = FilmDownload.LEFT_FREE;
     private static final String START = "from its start";
+    private static final long SECOND = TimeUnit.SECONDS.toNanos(1);
+    private static final long MB = 1024 * 1024;
+    private static final long FAR = 100_000 * MB;
 
     public void testAFilmComesWholeAndTakesItsNameLast() throws Exception {
         // As some providers send them: called a page, it is told by its bytes.
@@ -215,6 +218,67 @@ public class FilmDownloadTest {
         }
     }
 
+    public void testAConnectionIsLeftOnlyOnceItBecameSlow() {
+        FilmPace pace = new FilmPace();
+        assertEquals("half as fast", 36, leftAt(pace, FAR, MB, 30, MB / 10, 1));
+        assertEquals("the next one starts no faster", 0, leftAt(pace, FAR, 2 * MB / 3, 30, 1000, 1));
+        assertEquals("the one after it does", 36, leftAt(pace, FAR, MB, 30, MB / 10, 1));
+        assertEquals("not in its first seconds", 20, leftAt(new FilmPace(), FAR, MB, 10, MB / 10, 1));
+        assertEquals("stopped dead", 36, leftAt(new FilmPace(), FAR, MB, 30, -1, 1));
+        assertEquals("a little slower", 0, leftAt(new FilmPace(), FAR, MB, 30, 6 * MB / 10, 1));
+        assertEquals("slow from its start", 0, leftAt(new FilmPace(), FAR, 60 * 1024, 30, 1000, 1));
+        assertEquals("near the end of the film", 0, leftAt(new FilmPace(), 40 * MB, MB, 30, MB / 10, 1));
+        assertEquals("the phone is what is slow", 0, leftAt(new FilmPace(), FAR, MB, 30, MB / 10, 0.2));
+
+        FilmPace often = new FilmPace();
+        for (int i = 1; i <= 20; i++) assertEquals("time " + i, 36, leftAt(often, FAR, MB, 30, MB / 10, 1));
+        assertEquals("not for ever", 0, leftAt(often, FAR, MB, 30, MB / 10, 1));
+    }
+
+    /**
+     * Seconds of so many bytes, then of so many others, or without any answer (-1).
+     *
+     * @param waited how much of each was spent waiting for them.
+     * @return the second it is left at, 0 when it never is.
+     */
+    private static int leftAt(FilmPace pace, long toCome, long start, int during, long then, double waited) {
+        long now = 0;
+        pace.opens(toCome, now);
+        for (int second = 1; second <= 60; second++, now += SECOND) {
+            long bytes = second <= during ? start : then;
+            if (bytes >= 0 || second == during + 1) pace.waits(now);
+            if (bytes >= 0) pace.came((int) bytes, now + (long) (waited * SECOND));
+            if (pace.slows(now + SECOND)) return second;
+        }
+        return 0;
+    }
+
+    public void testAFilmComesByAnotherConnectionOnceTheFirstIsSlow() throws Exception {
+        try (Bench bench = new Bench(new Answer(FILM), 0)) {
+            bench.pace = shortSeconds();
+            Answer slowing = new Answer(FILM).slowing();
+            bench.next.add(slowing);
+            assertEquals("whole", End.DONE, bench.download(0).bring());
+            assertEquals("asked twice", 2, bench.asked.size());
+            assertTrue("from where it was", !bench.asked.get(1).equals(START));
+            assertTrue("the slow one is let go", slowing.letGo.await(5, TimeUnit.SECONDS));
+            bench.isWhole(FILM);
+        }
+        // A server that cannot resume would send all of it again.
+        byte[] small = Arrays.copyOf(FILM, 900_000);
+        try (Bench bench = new Bench(new Answer(small).fromItsStart().slowing(), 0)) {
+            bench.pace = shortSeconds();
+            assertEquals("slowly", End.DONE, bench.download(0).bring());
+            assertEquals("asked once", 1, bench.asked.size());
+            bench.isWhole(small);
+        }
+    }
+
+    /** Twenty of them in one, for any film. */
+    private static FilmPace shortSeconds() {
+        return new FilmPace(SECOND / 20, 1, 1);
+    }
+
     private static byte[] noise(int seed, int length) {
         byte[] noise = new byte[length];
         new Random(seed).nextBytes(noise);
@@ -229,6 +293,9 @@ public class FilmDownloadTest {
         private boolean resumes = true;
         private boolean sized = true;
         private boolean slowly;
+        /** Of the kilobytes sent slowly, how many come fast first, and how long each other one takes. */
+        private int quick;
+        private int everyMs = 10;
         private int atOnce = Integer.MAX_VALUE;
         /** Counted down when what is sent slowly has nobody left to read it. */
         final CountDownLatch letGo = new CountDownLatch(1);
@@ -267,6 +334,13 @@ public class FilmDownloadTest {
             return cutAfter(bytes);
         }
 
+        /** Fast for more than a second, then twelve times slower. */
+        Answer slowing() {
+            quick = 800;
+            everyMs = 25;
+            return slowAfter(0);
+        }
+
         /** @param place the one asked, -1 when none is. */
         void to(HttpExchange exchange, int place) throws IOException {
             boolean piece = resumes && place >= 0;
@@ -275,6 +349,7 @@ public class FilmDownloadTest {
             Headers says = exchange.getResponseHeaders();
             says.set("Connection", "close");
             says.set("Content-Type", type);
+            if (resumes) says.set("Accept-Ranges", "bytes");
             if (status == 416) says.set("Content-Range", "bytes */" + film.length);
             if (status == 206) says.set("Content-Range", "bytes " + from + "-" + (film.length - 1) + "/" + (sized ? film.length : "*"));
             if (status != 200 && status != 206) {
@@ -290,8 +365,8 @@ public class FilmDownloadTest {
             // Thrown, the server drops the connection, where closing the answer would end it.
             if (at < film.length && !slowly) throw new IOException("Cut");
             try {
-                for (; at < film.length; at += 1024) {
-                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+                for (int sent = 0; at < film.length; at += 1024, sent++) {
+                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(sent < quick ? 2 : everyMs));
                     out.write(film, at, Math.min(1024, film.length - at));
                     out.flush();
                 }
@@ -320,6 +395,7 @@ public class FilmDownloadTest {
         /** At each look; the last one from then on. */
         long[] free = {Long.MAX_VALUE};
         private int looks;
+        FilmPace pace = new FilmPace();
         private final HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 
         Bench(Answer usual, int here) throws IOException {
@@ -342,7 +418,7 @@ public class FilmDownloadTest {
 
         FilmDownload download(long total) {
             looks = 0;
-            return new FilmDownload("http://127.0.0.1:" + server.getAddress().getPort() + "/film", AGENT, part, film, total, this, false, LOOKED);
+            return new FilmDownload("http://127.0.0.1:" + server.getAddress().getPort() + "/film", AGENT, part, film, total, this, false, LOOKED, pace);
         }
 
         @Override

@@ -20,6 +20,8 @@ import java.util.regex.Pattern;
  * <p>Each connection asks for the last bytes again, and compares them before it adds a single one. A server that
  * cannot resume sends the film from its start: all of it is compared, then what follows is added, where Google's own
  * downloader throws away what it had.
+ *
+ * <p>A connection that became slow is left for another one: {@link FilmPace}.
  */
 public final class FilmDownload {
 
@@ -61,7 +63,7 @@ public final class FilmDownload {
     private static final int STARTS_OVER = 2;
     /** After a cut or a refusal: the provider may still count the connection it cut. */
     private static final int CUT_MS = 5_000;
-    /** After an answer shorter than the film, given whole: that is the server's own limit. */
+    /** After an answer shorter than the film, given whole, or a connection left from here: the provider cut nothing. */
     private static final int LIMIT_MS = 1_000;
     /** Enough to tell a page from a film. */
     private static final int HEAD = 512;
@@ -83,6 +85,7 @@ public final class FilmDownload {
     private final Phone phone;
     private final boolean patient;
     private final int looked;
+    private final FilmPace pace;
 
     private volatile long kept;
     private volatile long total;
@@ -103,10 +106,12 @@ public final class FilmDownload {
      * @param total its size, as {@link Phone#sizeKnown} said it; 0 when nothing did.
      */
     public FilmDownload(String url, String userAgent, File part, File film, long total, Phone phone) {
-        this(url, userAgent, part, film, total, phone, true, LOOKED);
+        this(url, userAgent, part, film, total, phone, true, LOOKED, new FilmPace());
     }
 
-    FilmDownload(String url, String userAgent, File part, File film, long total, Phone phone, boolean patient, int looked) {
+    FilmDownload(
+        String url, String userAgent, File part, File film, long total, Phone phone, boolean patient, int looked, FilmPace pace
+    ) {
         this.url = url;
         this.userAgent = userAgent;
         this.part = part;
@@ -115,6 +120,7 @@ public final class FilmDownload {
         this.phone = phone;
         this.patient = patient;
         this.looked = looked;
+        this.pace = pace;
         kept = part.length();
     }
 
@@ -186,8 +192,12 @@ public final class FilmDownload {
             }
             long start = status == 206 ? FilmConnection.startOf(provider.getHeaderField("Content-Range")) : 0;
             if (start != from && start != 0) throw new IOException("Not the place asked");
+            // Left without that, it would come from its start again.
+            boolean resumes = status == 206 || from == 0 && "bytes".equalsIgnoreCase(provider.getHeaderField("Accept-Ranges"));
+            pace.watch(provider, resumes ? size - start : 0);
             return take(provider, start, size, status == 206);
         } finally {
+            if (pace.unwatch()) pause = LIMIT_MS;
             provider.disconnect();
         }
     }
@@ -205,7 +215,7 @@ public final class FilmDownload {
         boolean proven = false;
         byte[] here = new byte[bytes.length];
         try (RandomAccessFile file = opened()) {
-            for (; read > 0; read = in.read(bytes)) {
+            for (; read > 0; read = next(in, bytes)) {
                 int known = (int) Math.min(read, Math.max(0, kept - at));
                 int same = same(file, at, bytes, here, known);
                 if (same < known) {
@@ -234,6 +244,13 @@ public final class FilmDownload {
             return null;
         }
         return named();
+    }
+
+    private int next(InputStream in, byte[] bytes) throws IOException {
+        pace.waits(System.nanoTime());
+        int read = in.read(bytes);
+        pace.came(read, System.nanoTime());
+        return read;
     }
 
     /** Its bytes differ. Only a film of the same size takes its place, or one so big that a clip had come first. */

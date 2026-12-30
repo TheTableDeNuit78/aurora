@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java
+index a1bcc4ea1..053d61a9c 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java
+@@ -123,7 +123,7 @@ final class FilmPace {
+     /** One more second of it. True when another connection is worth it. */
+     synchronized boolean slows(long now) {
+         // Nothing may have come at all: it is still waited for.
+-        if (waiting) {
++        if (waiting && now < 0) {
+             waited += now - waitingSince;
+             waitingSince = now;
+         }

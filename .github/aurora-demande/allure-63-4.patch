@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java
+index a1bcc4ea1..f010cdf33 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java
+@@ -141,7 +141,7 @@ final class FilmPace {
+         if (seconds < JUDGED) return false;
+         long start = first / (SHOWN - 1);
+         long current = Arrays.stream(last).sum() / SHOWN;
+-        if (start < least || 2 * current >= start || toCome < worth || leaves == LEAVES) return false;
++        if (2 * current >= start || toCome < worth || leaves == LEAVES) return false;
+         // The one before was left for nothing: this one started hardly faster.
+         if (2 * start < 3 * quit) return false;
+         quit = current;

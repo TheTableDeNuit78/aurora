@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java
+index a1bcc4ea1..d70dd0116 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPace.java
+@@ -65,7 +65,7 @@ final class FilmPace {
+         opens(toCome, System.nanoTime());
+         if (toCome < worth) return;
+         watching = new Thread(() -> {
+-            if (isLeft()) connection.disconnect();
++            isLeft();
+         }, "film-pace");
+         watching.setDaemon(true);
+         watching.start();

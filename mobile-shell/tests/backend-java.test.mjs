@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const SUITES = { FilmRelayTest: 1, FilmDownloadTest: 11 };
+const SUITES = { FilmRelayTest: 1, FilmDownloadTest: 13 };
 const SRC = fileURLToPath(new URL('../android/backend/src/', import.meta.url));
 const PAQUET = 'java/fr/aurora/telephone/backend';
 const JDK = process.env.JAVA_HOME_17_X64 ?? process.env.JAVA_HOME;
