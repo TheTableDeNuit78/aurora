@@ -623,10 +623,9 @@ discovery still in flight — a stream can fail faster than SQLite answers, and
 concluding "nowhere to go" against an empty controller would strand the user on
 the error screen with alternatives landing a moment later. `stillOwnsScreen()`
 does that wait and then re-checks the session, because the user can navigate
-during it and the controller afterwards may belong to a different film. The
-pinned-Play path waits for the pin to be read, or a persisted pin would lose to
-worker latency, then for the discovery only when there is one: without a pin
-nothing in that list can start, so Play leaves without waiting for it.
+during it and the controller afterwards may belong to a different film; the
+pinned-Play path takes the same wait, or a persisted pin would lose to worker
+latency.
 Ranking (`pickFailoverTarget`):
 
 1. never tried this session — a **hard filter**, not a preference

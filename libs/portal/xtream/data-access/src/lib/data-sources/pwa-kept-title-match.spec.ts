@@ -474,9 +474,7 @@ describe('the kept catalogs read again once the device wrote them', () => {
             const countries = new AccountTitleCountriesService();
             const settle = async () => {
                 countries.apart('pl-1', 'a', 'movie');
-                // Its own readings, not a delay: a loaded machine took longer
-                // than 50 ms. The service took each answer before this does.
-                await Promise.all(read.mock.results.map(({ value }) => value));
+                await new Promise((resolve) => setTimeout(resolve, 50));
                 return countries.apart('pl-1', 'a', 'movie')?.size;
             };
             await store.write('pl-1', yagas('v1', 'Polder'));
