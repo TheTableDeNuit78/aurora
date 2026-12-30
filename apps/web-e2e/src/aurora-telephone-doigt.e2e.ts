@@ -2,7 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
-import { tropPetits } from './touch-target.fixture';
+import { sansNom, tropPetits } from './touch-target.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -27,6 +27,9 @@ import {
  * Ne compte que ce que cette taille abîme : un mot coupé, deux textes l'un sur
  * l'autre, un bouton hors de l'écran, un bouton qui finit par « … », un rond de
  * la fiche plus bas que ses voisins.
+ *
+ * Et chaque bouton, lien ou champ dit son nom au lecteur d'écran d'Android, qui
+ * lit une page d'app par ces mêmes noms (6.9, `sansNom`).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
  */
@@ -341,6 +344,8 @@ async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
             await page.waitForTimeout(1_000);
             for (const petit of await tropPetits(page))
                 dits.push(`${nom} — ${petit}`);
+            for (const muet of await sansNom(page))
+                dits.push(`${nom} — sans nom : ${muet}`);
             for (const mal of await abimeEnGros(page, nom))
                 dits.push(`${nom}, à ${GROS} % — ${mal}`);
             await tenu?.apres();
@@ -349,7 +354,10 @@ async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
             dits.push(`${nom} — PAS MESURÉ : ${ligne} (${page.url()})`);
         }
     }
-    expect(dits, 'trop petits sous le doigt, ou abîmés à 130 %').toEqual([]);
+    expect(
+        dits,
+        'trop petits sous le doigt, sans nom, ou abîmés à 130 %'
+    ).toEqual([]);
 }
 
 /** Le compte, un film dans ses favoris et son historique, l'app en français. */

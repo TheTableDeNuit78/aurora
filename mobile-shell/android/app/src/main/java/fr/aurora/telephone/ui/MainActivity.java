@@ -81,12 +81,13 @@ public class MainActivity extends ComponentActivity {
     private final Vault vault = new Vault(this);
     private final PhoneScreen screen = new PhoneScreen(this);
     private final OtherPlayer otherPlayer = new OtherPlayer(this);
+    private final SharedList sharedList = new SharedList(this);
     private final List<PhonePart> parts = Arrays.asList(screen, new PhoneLock(this, screen), new PhoneBack(this),
         new FilmPlayer(this), // before SmallWindow: « video » is for both
         new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy, vault,
         crashScreen, new CalmMode(this), new PhoneNetwork(this), new PosterCache(this), webLinks,
         new Secrets(this), appPage, new TextSize(this), new SpareMemory(this),
-        new SaveFile(this), otherPlayer);
+        new SaveFile(this), otherPlayer, sharedList, new Nights(this), new Notices(this));
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -112,6 +113,7 @@ public class MainActivity extends ComponentActivity {
     private boolean engineReady;
     private int loadTurn;
     private boolean visible;
+    private boolean playing;
     private int leaving;
     private boolean asleep;
     private boolean pageReady;
@@ -384,6 +386,29 @@ public class MainActivity extends ComponentActivity {
         asleep = true;
     }
 
+    /**
+     * At night ({@link Nights}): its code runs again, until {@link #sleepAgain()}. The engine is told that the
+     * page is seen: Chromium freezes one hidden for a minute, and neither the network nor its storage answers it
+     * any more. Nothing is drawn, and the page still reads that it is hidden (phone.js). False: not now.
+     */
+    boolean wakeHidden() {
+        if (visible || !pageReady()) return false;
+        handler.removeCallbacks(sleep);
+        if (asleep) webView.resumeTimers();
+        asleep = false;
+        webView.onResume();
+        webView.dispatchWindowVisibilityChanged(View.VISIBLE);
+        return true;
+    }
+
+    /** The night over: as {@link #onStop()} left it. Nothing, once the user is there. */
+    void sleepAgain() {
+        if (visible || webView == null) return;
+        webView.dispatchWindowVisibilityChanged(View.GONE);
+        webView.onPause();
+        sleep();
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
@@ -432,6 +457,13 @@ public class MainActivity extends ComponentActivity {
         for (PhonePart part : parts) part.onNewIntent(intent);
     }
 
+    /** A window that gives an answer back (a file to choose, a place to save one): no paused film comes over it. */
+    @Override
+    public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
+        if (requestCode >= 0 && !playing) intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
+        super.startActivityForResult(intent, requestCode, options);
+    }
+
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (!fileChooser.onActivityResult(requestCode, resultCode, data)) {
@@ -454,12 +486,13 @@ public class MainActivity extends ComponentActivity {
     }
 
     void onPlaying(boolean playing) {
+        this.playing = playing;
         setKeepScreenOn(playing);
         for (PhonePart part : parts) part.onPlaying(playing);
     }
 
-    void onPausePressed() {
-        for (PhonePart part : parts) part.onPausePressed();
+    void onCall(boolean on) {
+        for (PhonePart part : parts) part.onCall(on);
     }
 
     void onCalm(boolean on) {
@@ -580,8 +613,9 @@ public class MainActivity extends ComponentActivity {
         String port = server == null ? "-" : String.valueOf(server.port());
         if (server != null && ShellApp.onFallbackPort()) port += " (temporary, saved data on " + prefs.serverPort() + ")";
         String page = ShellApp.pages() == null ? "-" : String.valueOf(ShellApp.pages().shownVersion());
+        String night = prefs.night();
         return getString(R.string.diagnostics, chrome, webViewPackage, Build.MODEL, Build.VERSION.RELEASE, port, screenInfo(this), page)
-            + Crashes.summary(this);
+            + Crashes.summary(this) + (night == null ? "" : "\n" + night);
     }
 
     /** chrome://inspect, from a PC, by ADB. */
@@ -598,6 +632,11 @@ public class MainActivity extends ComponentActivity {
             if (pageOrigin != null && uri.toString().startsWith(pageOrigin + "/")) return false;
             webLinks.open(uri);
             return true;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            return sharedList.answer(request.getUrl());
         }
 
         @Override

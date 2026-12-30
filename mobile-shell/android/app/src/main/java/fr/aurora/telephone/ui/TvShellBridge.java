@@ -22,17 +22,23 @@ final class TvShellBridge {
         this.activity = activity;
     }
 
-    void receive(String message) {
-        if (message == null || message.length() > MAX_LENGTH) return;
+    /** The order's name, then what goes with it; null: no order at all. */
+    static List<?> read(String message) {
+        if (message == null || message.length() > MAX_LENGTH) return null;
         Object parsed;
         try {
             parsed = Json.parse(message);
         } catch (Json.JsonException | NumberFormatException ignored) {
-            return;
+            return null;
         }
-        if (!(parsed instanceof List<?>)) return;
+        if (!(parsed instanceof List<?>)) return null;
         List<?> said = (List<?>) parsed;
-        if (said.isEmpty() || !(said.get(0) instanceof String)) return;
+        return said.isEmpty() || !(said.get(0) instanceof String) ? null : said;
+    }
+
+    void receive(String message) {
+        List<?> said = read(message);
+        if (said == null) return;
         String order = (String) said.get(0);
         List<?> args = said.subList(1, said.size());
         Object first = args.isEmpty() ? null : args.get(0);

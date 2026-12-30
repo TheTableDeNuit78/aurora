@@ -98,7 +98,7 @@ export class FileUploadComponent {
         this.fileRejected.emit(file.name);
     }
 
-    private setFile(file: File | undefined): void {
+    setFile(file: File | undefined): void {
         if (!file) return;
         if (!this.importService.isSupportedFile(file)) {
             this.fileRejected.emit(file.name);

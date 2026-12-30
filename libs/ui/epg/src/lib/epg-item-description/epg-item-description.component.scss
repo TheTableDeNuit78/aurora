@@ -11,7 +11,7 @@ $second-ink: var(--app-body-color, #{$text-secondary});
 .epg-dialog {
     display: flex;
     flex-direction: column;
-    max-height: calc(100dvh - 32px);
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px));
     box-sizing: border-box;
     width: 540px;
     max-width: 100%;

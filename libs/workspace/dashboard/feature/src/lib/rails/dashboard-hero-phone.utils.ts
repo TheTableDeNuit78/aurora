@@ -23,6 +23,14 @@ export function heroPhoneIndexAt(
 }
 
 /**
+ * The title's picture, laid blurred behind the bar and the phone's time (the
+ * mobile app, 6.7): none for a channel, whose logo is not a picture of it.
+ */
+export function heroPhoneWash(slide: DashboardHeroSlide): string | null {
+    return slide.contentType === 'live' ? null : (slide.backdropUrl ?? null);
+}
+
+/**
  * The pill of a phone's card (« FR | 1 h 40 »): the facts of the PC's plate
  * (`.hero__meta`), in its order — the language, the episode, then a
  * channel's category, time and account, or a title's technical line.

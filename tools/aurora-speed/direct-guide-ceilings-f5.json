@@ -633,10 +633,10 @@
             "ecran": "direct-tuiles-programmes-molette-descente",
             "tour": 1,
             "mesure": "perdu1000",
-            "coutMax": 20,
-            "reduitMax": 55,
-            "mesure_du": "e5d5e6ea6d, 28 déc. 2026, 09:02, guide importé : normal 29 (19–51), sans animations 35 (25–47)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; cinq façons essayées sur GitHub, aucune ne perd moins (la 8, 25 déc. 2026, 09:39) ; mesuré plus bas (66 le 26 déc.) dans l'app qui peint au repos les dessins de la remontée (325c985d4d, e5d5e6ea6d)"
+            "coutMax": 32,
+            "reduitMax": 63,
+            "mesure_du": "exe 48b67c5b74, 30 déc. 2026, de 10:36 à 11:21, écran à 180 images par seconde : normal 55 (49–59), sans animations 43 (28–52). Avant : e5d5e6ea6d, 28 déc. 2026, 09:02, guide importé : normal 29 (19–51), sans animations 35 (25–47)",
+            "raison": "30 déc. 2026 : coutMax 20 → 32, reduitMax 55 → 63, l'app n'a pas ralenti : celle du 28 déc., rejouée à tour de rôle avec elle sur le même écran, donne 75 (53–78) avec animations contre 53 (49–59), et 41 (33–49) sans contre 51 (51–52) ; l'ancienne limite était prise à 144 images par seconde, l'écran est à 180. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; cinq façons essayées sur GitHub, aucune ne perd moins (la 8, 25 déc. 2026, 09:39) ; mesuré plus bas (66 le 26 déc.) dans l'app qui peint au repos les dessins de la remontée (325c985d4d, e5d5e6ea6d)"
         },
         {
             "nom": "Direct, remonter à la molette dans les tuiles et leurs programmes, temps perdu pour 1 000 px",

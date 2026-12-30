@@ -496,6 +496,9 @@
         },
         "PHONE_APP": {
             "SUBTITLE": "La place qu’elle prend, son lecteur de secours, son carnet.",
+            "BATTERY": "La batterie",
+            "BATTERY_HELD": "Ton téléphone empêche Aurora de travailler quand elle est fermée",
+            "BATTERY_HELD_HINT": "La mise à jour de la nuit et les téléchargements s’arrêtent. Touche ici, puis mets Aurora dans les applications jamais en veille, ou sa batterie sur « Sans restriction ».",
             "WATCHING": "Quand tu regardes",
             "SMALL_WINDOW": "Continuer dans une petite fenêtre",
             "SMALL_WINDOW_HINT": "Tu quittes Aurora pendant une vidéo : elle reste par-dessus tes autres apps.",
@@ -519,7 +522,9 @@
             "OPENED": "Dernière ouverture",
             "MEMORY": "Mémoire de l’app, sans ses écrans",
             "WIFI": "Wi-Fi, ce mois-ci",
+            "WIFI_HIDDEN": "Wi-Fi, app cachée et sans lecture",
             "MOBILE": "4G et 5G, ce mois-ci",
+            "MOBILE_HIDDEN": "4G et 5G, app cachée et sans lecture",
             "TROUBLE": "En cas de panne",
             "PAGE_BEFORE": "Revenir à la version d’avant",
             "PAGE_BEFORE_HINT": "Si la dernière mise à jour te gêne. Tes comptes et tes réglages restent, et la prochaine mise à jour arrivera quand même.",
@@ -1653,6 +1658,7 @@
                 "VIEW": "Voir",
                 "NOTICE_ONE_TITLE": "Arrivé : {{title}}",
                 "NOTICE_ONE_BODY": "Tu l’attendais : « {{term}} ». Clique pour le voir.",
+                "NIGHT_ONE_BODY": "Tu l’attendais : « {{term}} »",
                 "NOTICE_MANY_TITLE": "{{count}} titres que tu attendais sont arrivés",
                 "NOTICE_MANY_BODY": "{{names}} — clique pour les voir."
             },
@@ -2466,6 +2472,7 @@
             "NOTICE_ONE_TITLE": "Nouvel épisode : {{title}}",
             "NOTICE_MANY_TITLE": "{{count}} nouveaux épisodes : {{title}}",
             "NOTICE_BODY": "Saison {{season}}, épisode {{number}}. Clique pour ouvrir la fiche.",
+            "NIGHT_BODY": "Saison {{season}}, épisode {{number}}",
             "NOTICE_SERIES_TITLE": "De nouveaux épisodes dans {{count}} de tes séries",
             "NOTICE_SERIES_BODY": "{{names}} — clique pour les voir."
         },

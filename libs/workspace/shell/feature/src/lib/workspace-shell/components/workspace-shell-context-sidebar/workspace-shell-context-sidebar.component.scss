@@ -163,9 +163,13 @@
         transition: none;
     }
 
+    // Down from the top of the screen: its content starts under the phone's
+    // time (the mobile app, 6.7).
     :host {
         display: flex;
         flex-direction: column;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
         background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
     }
 

@@ -1,3 +1,4 @@
+import { LIVE_PC_FILM_EVENT } from '@iptvnator/services';
 import type { PhoneListenDeps } from '@iptvnator/shared/firebase-backup/phone';
 import { fileURLToPath } from 'node:url';
 
@@ -75,11 +76,17 @@ describe('What he does on his PCs, as the phone hears it', () => {
     };
 
     it('takes a favourite a second later, and a place in a film once a minute', () => {
+        const film = jest.fn();
+        window.addEventListener(LIVE_PC_FILM_EVENT, film);
         hears('favorites', 'recent');
         expect(after(0.9)).toBe(0);
         expect(after(0.1)).toBe(1);
         ends(true);
+        expect(film).not.toHaveBeenCalled();
         hears('positions');
+        // The Home's « Sur ton PC » does not wait for that minute.
+        expect(film).toHaveBeenCalledTimes(1);
+        window.removeEventListener(LIVE_PC_FILM_EVENT, film);
         expect(after(30)).toBe(1);
         // Not at the end of the film's minute.
         hears('favorites');

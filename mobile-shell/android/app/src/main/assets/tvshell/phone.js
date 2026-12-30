@@ -290,11 +290,15 @@
         if (!held() || !current.videoWidth) return null;
         var frame = current.getBoundingClientRect();
         var size = drawnIn(frame);
-        var whole = placed(frame, size.width, size.height);
+        // Seen through a hole that a finger drags (phone-video-window.ts): the picture goes with it, as exactly.
+        var mini =
+            document.documentElement.getAttribute('data-phone-film') === 'mini';
+        var whole = placed(frame, size.width, size.height, mini);
         var seen = placed(
             frame,
             Math.min(size.width, frame.width),
-            Math.min(size.height, frame.height)
+            Math.min(size.height, frame.height),
+            mini
         );
         var now = {
             width: current.videoWidth,
@@ -304,8 +308,15 @@
             w: seen.w,
             h: seen.h,
             playing: isPlaying(current),
+            ended: current.ended,
         };
         if (whole.w > seen.w || whole.h > seen.h) now.whole = whole;
+        if (mini) {
+            now.mini = true;
+            // To the edges of the hole, or to its own black bars: what shows beside it until it comes (FilmEdges.java).
+            now.across = whole.w > frame.width - 1;
+            now.down = whole.h > frame.height - 1;
+        }
         return now;
     }
 
@@ -330,13 +341,17 @@
         return 1 - (2 * (cut || 0)) / 100;
     }
 
-    /** In the middle of the frame. */
-    function placed(frame, width, height) {
+    /** In the middle of the frame: to the point, or to its hundredth. */
+    function placed(frame, width, height, fine) {
+        var parts = fine ? 100 : 1;
+        function near(value) {
+            return Math.round(value * parts) / parts;
+        }
         return {
-            x: Math.round(frame.left + (frame.width - width) / 2),
-            y: Math.round(frame.top + (frame.height - height) / 2),
-            w: Math.round(width),
-            h: Math.round(height),
+            x: near(frame.left + (frame.width - width) / 2),
+            y: near(frame.top + (frame.height - height) / 2),
+            w: near(width),
+            h: near(height),
         };
     }
 
@@ -346,7 +361,8 @@
         if (small) {
             // The next video gives the window its shape; the place stays the one to go back to.
             if (!now || !saidPicture) return;
-            ['x', 'y', 'w', 'h', 'whole'].forEach(function (name) {
+            var place = ['x', 'y', 'w', 'h', 'whole', 'mini', 'across', 'down'];
+            place.forEach(function (name) {
                 now[name] = saidPicture[name];
             });
         }
@@ -435,6 +451,50 @@
     }
 
     // ------------------------------------------------------ hidden, and back
+    /**
+     * At night the engine is told that the hidden page is seen, or it freezes it (MainActivity.wakeHidden).
+     * The page must not take it for the morning: once hidden, it stays so until « back », and hears nothing
+     * that changes nothing for it.
+     */
+    var engineHides = Object.getOwnPropertyDescriptor(
+        Document.prototype,
+        'hidden'
+    ).get;
+    var heardHidden = engineHides.call(document);
+
+    function isHidden() {
+        return engineHides.call(document) || (hidden && heardHidden);
+    }
+
+    Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: isHidden,
+    });
+    Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: function () {
+            return isHidden() ? 'hidden' : 'visible';
+        },
+    });
+    // On the window, and before the page's own code: the first to hear it.
+    window.addEventListener(
+        'visibilitychange',
+        function (event) {
+            if (isHidden() === heardHidden) event.stopImmediatePropagation();
+            else heardHidden = !heardHidden;
+        },
+        true
+    );
+
+    /** Seen again just before « back », the page has not heard it: said now. */
+    function back() {
+        hidden = false;
+        if (isHidden() !== heardHidden)
+            document.dispatchEvent(
+                new Event('visibilitychange', { bubbles: true })
+            );
+    }
+
     /** Cut now, never « in a minute »: nothing here waits for a timer. */
     function cut() {
         allMedia().forEach(function (media) {
@@ -573,7 +633,7 @@
 
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
-        else if (order === 'back') hidden = false;
+        else if (order === 'back') back();
         // The headphones just went, the phone or an alarm rings: nothing goes on, now or after.
         else if (order === 'pause') {
             cut();
@@ -712,7 +772,22 @@
         return false;
     }
 
+    /**
+     * Who keeps the time's room, the page or the app (PhoneScreen.java): the page where it says it
+     * does (index.html), its images then behind the time. An older page says nothing: the app does.
+     */
+    function shareTop() {
+        var kept = document.querySelector('meta[name="aurora-phone-top"]');
+        var held = kept && window.matchMedia(kept.content);
+        var say = function () {
+            tell('top', !!held && held.matches);
+        };
+        if (held) held.addEventListener('change', say);
+        say();
+    }
+
     function init() {
+        shareTop();
         if (watchReady()) return;
         // The page is the phone's own: no PC to check (index.html).
         var late = document.querySelector('#initial-splash p');
