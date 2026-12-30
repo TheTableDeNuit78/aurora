@@ -1,10 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    readXtreamNewTitlesList,
-    XTREAM_NEW_TITLES_LIST_KEY,
-    XTREAM_OPEN_CATALOGS,
-} from '@iptvnator/services';
+import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
 import {
     CONNECTION_KEY,
     prepareSourceConnection,
@@ -84,7 +80,6 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
 
     beforeEach(async () => {
         localStorage.removeItem(CONNECTION_KEY);
-        localStorage.removeItem(XTREAM_NEW_TITLES_LIST_KEY);
         await prepareSourceConnection();
         phone.AuroraPhone = { tell: jest.fn() };
         account = {
@@ -159,68 +154,6 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
         expect(await list('series')).toHaveLength(3);
         expect(await list('movie')).toHaveLength(6);
         expect(asked()).toEqual([]);
-    });
-
-    it('what is new is kept for « Nouveautés »: the newest first, as his box is now, until the next one that brings some; a title gone since leaves (4.68)', async () => {
-        const newTitles = async () => {
-            const held = async (type: 'movie' | 'series') =>
-                (await dataSource.getNewTitles(ACCOUNT, type))?.rows.map(
-                    ({ xtream_id }) => xtream_id
-                );
-            return {
-                listed: readXtreamNewTitlesList(localStorage)?.accounts,
-                films: await held('movie'),
-                series: await held('series'),
-            };
-        };
-        await keepAll();
-        // A first catalog is not « new films ».
-        expect(await newTitles()).toEqual({
-            listed: undefined,
-            films: [],
-            series: [],
-        });
-
-        const older = row('movie', 3, { added: '1700000000' });
-        const others = [
-            ...rows('movie', 1, 2),
-            row('movie', 4, { added: '1710000000' }),
-            row('movie', 5, { added: '1720000000', category_id: '2' }),
-        ];
-        given.movie = [older, ...others];
-        given.series = rows('series', 1, 2);
-        await prepare();
-        const both = {
-            listed: [{ playlistId: ACCOUNT, movies: [4, 3], series: [2] }],
-            films: [4, 3],
-            series: [2],
-        };
-        expect(await newTitles()).toEqual(both);
-        // From the phone too, for the next page.
-        newPage();
-        expect(await newTitles()).toEqual(both);
-        frenchOnly.set(false);
-        expect((await newTitles()).films).toEqual([5, 4, 3]);
-        frenchOnly.set(true);
-
-        given.movie = others;
-        await prepare();
-        expect(await newTitles()).toEqual({ ...both, films: [4] });
-
-        given.movie = [...others, row('movie', 6)];
-        await prepare();
-        expect(await newTitles()).toMatchObject({
-            listed: [{ playlistId: ACCOUNT, movies: [6], series: [] }],
-            films: [6],
-        });
-
-        // Asked again a moment later, it is another update: nothing joins.
-        await new Promise((done) => setTimeout(done, 5));
-        given.series = rows('series', 1, 2, 3);
-        await prepare();
-        expect((await newTitles()).listed).toEqual([
-            { playlistId: ACCOUNT, movies: [], series: [3] },
-        ]);
     });
 
     it('the open screens read them again once, at once: a film in the small player does not keep his old list under « à jour »', async () => {

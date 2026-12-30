@@ -2,10 +2,14 @@ import type { AuroraCatalogType } from '@iptvnator/shared/interfaces';
 import type { PcCatalogOwner } from './pc-catalog-language';
 import {
     askProviderLists,
+    readProviderLists,
     takeUnshown,
     type ProviderListsOwner,
 } from './provider-catalog-kept';
-import type { PwaCatalogStore } from './pwa-catalog-cache';
+import { providerRowsUnderBox } from './provider-catalog-language';
+import type { XtreamCachedContentItem } from './pwa-cached-content';
+import type { PwaCatalogLists, PwaCatalogStore } from './pwa-catalog-cache';
+import { cachedContentIdentity } from './pwa-collection-identity';
 
 /** What « Préparer » brought. */
 export interface PreparedLists {
@@ -36,22 +40,26 @@ export async function prepareProviderLists(
     let came = 0;
     let changed = false;
     let shorter = false;
-    // « Nouveautés » joins the films and the series of this one (4.68).
-    const since = Date.now();
     for (const type of types) {
+        const before =
+            type === 'live'
+                ? null
+                : await titlesHeld(owner, store, playlistId, type).catch(
+                      () => null
+                  );
         const lists = await askProviderLists(
             owner,
             store,
             playlistId,
-            type,
-            since
+            type
         ).catch(() => null);
         if (lists === 'shorter') shorter = true;
         if (!lists || lists === 'shorter') continue;
         came++;
         if (lists === 'same') continue;
         changed = true;
-        added[type] = lists.added;
+        if (before)
+            added[type] = countNew(owner, playlistId, type, lists, before);
     }
     // The open screens read them again once, at once, as the PC does when he
     // asks: the day's update waits for a minute without a film, and « à jour »
@@ -67,4 +75,47 @@ export async function prepareProviderLists(
         movies: added.movie,
         series: added.series,
     };
+}
+
+/**
+ * The titles he had, from this session, else from the phone. `null`: none —
+ * a first catalog is not « 107,249 new films ».
+ */
+async function titlesHeld(
+    owner: ProviderListsOwner,
+    store: PwaCatalogStore,
+    playlistId: string,
+    type: AuroraCatalogType
+): Promise<ReadonlySet<number> | null> {
+    const ids = new Set<number>();
+    const note = (rows: readonly XtreamCachedContentItem[]) => {
+        for (const row of rows) ids.add(cachedContentIdentity(row, type));
+    };
+    const session = owner.contentCache.get(`${playlistId}-${type}-content`);
+    if (session?.length) {
+        note(session);
+        return ids;
+    }
+    return (await readProviderLists(owner, store, playlistId, type, note))
+        ? ids
+        : null;
+}
+
+/** Each title once: the provider may file one in two categories. */
+function countNew(
+    owner: PcCatalogOwner,
+    playlistId: string,
+    type: AuroraCatalogType,
+    { categories, items }: PwaCatalogLists,
+    before: ReadonlySet<number>
+): number {
+    const rows = items.filter((row) => !before.has(row.xtream_id));
+    const listed = providerRowsUnderBox(
+        owner,
+        playlistId,
+        type,
+        rows,
+        categories
+    );
+    return new Set(listed.map((row) => row.xtream_id)).size;
 }

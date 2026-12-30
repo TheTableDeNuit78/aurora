@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+index 0711ffb97..4f15f56e4 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+@@ -256,7 +256,7 @@ public final class FilmDownload {
+     /** All that is here was compared: this answer is the film's, and so is the size it says. */
+     private boolean believe(long size) throws DiskException {
+         wholeAgain = false;
+-        if (size > 0 && size != total) {
++        if (size < -1 && size != total) {
+             try {
+                 phone.sizeKnown(size);
+             } catch (IOException e) {

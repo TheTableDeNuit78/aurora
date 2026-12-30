@@ -181,33 +181,6 @@ try {
         waits: false,
     };
     await network(outside, 'The mobile network is counted, nothing waits.');
-    const app = await page.evaluate(
-        () =>
-            new Promise((resolve, reject) => {
-                window.addEventListener('aurora:app', ({ detail }) => {
-                    if (detail.order === 'appState') resolve(detail.args[0]);
-                });
-                setTimeout(reject, 10000, new Error('No « appState ».'));
-                window.AuroraPhone.tell('askApp');
-            })
-    );
-    assert.match(
-        app.diagnostics,
-        /(Wi-Fi lost|Le Wi-Fi est tombé)\s?: \d/,
-        'The diagnostics must say when the Wi-Fi left.'
-    );
-    for (const kind of ['wifi', 'mobile']) {
-        const [all, hidden] = [app[`${kind}Bytes`], app[`${kind}HiddenBytes`]];
-        console.log(`SEEN ${kind}: ${all} bytes, ${hidden} of them hidden`);
-        assert.ok(hidden >= 0 && hidden <= all, `${kind}: ${hidden} of ${all}`);
-    }
-    assert.ok(
-        app.wifiHiddenBytes < app.wifiBytes,
-        'What the page took on the screen is not hidden.'
-    );
-    console.log(
-        'PASS the app says when the Wi-Fi left, and what it took hidden'
-    );
     // « Mettre à jour en Wi-Fi seulement », off until he asks (C729).
     const wifiOnly = (on) =>
         page.evaluate(

@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+index 0711ffb97..e162ac7bc 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+@@ -283,7 +283,7 @@ public final class FilmDownload {
+     private static boolean isAPage(String type, byte[] bytes, int length) {
+         if (type == null || !TEXT.matcher(type).find()) return false;
+         for (int i = 0; i < length; i++) {
+-            if (bytes[i] >= 0 && (bytes[i] < 9 || bytes[i] > 13 && bytes[i] < 32)) return false;
++            if (length == 0) return false;
+         }
+         return true;
+     }

@@ -30,16 +30,6 @@ const COFFRE = 'faux-coffre';
 const CATEGORIES = 'xtream-phone-categories';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const TELEPHONE = { width: 390, height: 844 };
-/** Ce que l'app répond à « askApp » (AppPage.java). */
-const APP = {
-    ...{ version: 'Aurora 1.0 (12)', openedAt: 1798570000000 },
-    ...{ memory: 150_000_000, diagnostics: 'WebView : 143' },
-    ...{ appBytes: 42_000_000, dataBytes: 80_000_000, imageBytes: 20_000_000 },
-    ...{ wifiBytes: 3_000_000_000, wifiHiddenBytes: 12_000_000 },
-    ...{ mobileBytes: 240_000_000, mobileHiddenBytes: 3_000_000 },
-    ...{ smallWindow: true, otherPlayer: true, wifiOnly: true },
-    ...{ webDebug: false, player: '', players: [] },
-};
 const GRANDE_IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#2b3a5c"/></svg>`;
 
 async function boite(locator: Locator) {
@@ -498,18 +488,9 @@ test.describe('au téléphone tenu debout', () => {
             },
             { pc: PC, cle: partage, code: CODE }
         );
-        await page.addInitScript((app) => {
-            const tell = (order: string) => {
-                if (order !== 'askApp') return;
-                const detail = { order: 'appState', args: [app] };
-                setTimeout(() =>
-                    window.dispatchEvent(
-                        new CustomEvent('aurora:app', { detail })
-                    )
-                );
-            };
-            Object.assign(window, { AuroraPhone: { tell } });
-        }, APP);
+        await page.addInitScript(() => {
+            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+        });
         const demandes: string[] = [];
         page.on('request', (r) => {
             if (r.url().startsWith(PC)) demandes.push(r.url());
@@ -528,22 +509,6 @@ test.describe('au téléphone tenu debout', () => {
             )
             .toContain('"enabled":false');
         expect(demandes).toEqual([]);
-
-        // « L'app » : ce qu'elle a pris sans qu'on la voie, à part (3.60).
-        await page.getByTestId('settings-section-phone-app').tap();
-        const carnet = page.getByTestId('phone-log');
-        await expect(carnet).toBeVisible();
-        await carnet.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-        await image(page, 'tel-app-carnet');
-        await expect(carnet.locator('.sync-block__line')).toContainText([
-            ...['Numéro de version', 'Dernière ouverture', 'Mémoire'],
-            ...['Wi-Fi, ce mois-ci', 'Wi-Fi, app cachée et sans lecture'],
-            ...['4G et 5G, ce mois-ci', '4G et 5G, app cachée et sans lecture'],
-        ]);
-        for (const ligne of await carnet.locator('.sync-block__line').all()) {
-            const { x, width } = await boite(ligne);
-            expect(x + width).toBeLessThanOrEqual(TELEPHONE.width);
-        }
     });
 
     test("@telephone dans l'app : connecté à sa sauvegarde Firebase depuis la Bienvenue, ses comptes et sa clé TMDB arrivent, sans le PC (l'app mobile, 4.2)", async ({

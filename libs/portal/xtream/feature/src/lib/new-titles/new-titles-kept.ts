@@ -2,31 +2,20 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
-    createBrowserUserDataStorage,
     DatabaseService,
     readXtreamNewTitlesList,
     XTREAM_NEW_TITLES_LIST_EVENT,
     XtreamNewTitlesLanguage,
     type XtreamNewTitlesList,
 } from '@iptvnator/services';
-import { readPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import {
-    loadPhoneNewTitles,
     loadXtreamNewTitles,
     type XtreamNewTitlesShown,
 } from './xtream-new-titles-load';
 
-function said(shown: XtreamNewTitlesShown): string {
-    const { movies, series, categoryNames, seriesCategoryNames } = shown;
-    return JSON.stringify([
-        movies,
-        series,
-        [...(categoryNames ?? [])],
-        [...(seriesCategoryNames ?? [])],
-    ]);
+function said({ movies, series, categoryNames }: XtreamNewTitlesShown): string {
+    return JSON.stringify([movies, series, [...(categoryNames ?? [])]]);
 }
 
 /**
@@ -44,7 +33,6 @@ function said(shown: XtreamNewTitlesShown): string {
 export class NewTitlesKept {
     private readonly db = inject(DatabaseService);
     private readonly language = inject(XtreamNewTitlesLanguage);
-    private readonly source = inject(XTREAM_DATA_SOURCE, { optional: true });
     private readonly destroyRef = inject(DestroyRef);
     private readonly playlists = toSignal(
         inject(Store).select(selectAllPlaylistsMeta),
@@ -109,11 +97,11 @@ export class NewTitlesKept {
         list: XtreamNewTitlesList | null,
         key: string
     ): Promise<XtreamNewTitlesShown> {
-        const answer = await (phoneApp()
-            ? loadPhoneNewTitles(this.source, list)
-            : loadXtreamNewTitles(this.db, list, (playlistId, titles) =>
-                  this.language.rule(playlistId, titles)
-              ));
+        const answer = await loadXtreamNewTitles(
+            this.db,
+            list,
+            (playlistId, titles) => this.language.rule(playlistId, titles)
+        );
         const last = this.lastOf(key);
         const shown = last && said(last) === said(answer) ? last : answer;
         this.kept = { key, shown };
@@ -128,21 +116,9 @@ export class NewTitlesKept {
     private keyOf(list: XtreamNewTitlesList | null): string {
         // The list still names an account deleted since.
         const there = new Set(this.playlists().map(({ _id }) => _id));
-        const accounts =
-            list?.accounts.filter(({ playlistId }) => there.has(playlistId)) ??
-            [];
-        const under = [this.language.follows(), accounts.length];
-        // The PC's `follows` counts the categories he hid; the phone keeps them.
-        if (phoneApp()) under.push(...accounts.map(categoriesChosen));
-        return [list?.at, ...under].join('|');
+        const accounts = list?.accounts.filter(({ playlistId }) =>
+            there.has(playlistId)
+        ).length;
+        return `${list?.at}|${this.language.follows()}|${accounts}`;
     }
-}
-
-/** What he hid, or showed by hand, of an account's categories on this phone. */
-function categoriesChosen({ playlistId }: { playlistId: string }): string {
-    const storage = createBrowserUserDataStorage();
-    return JSON.stringify([
-        readPhoneCategories(storage, playlistId, 'movies'),
-        readPhoneCategories(storage, playlistId, 'series'),
-    ]);
 }

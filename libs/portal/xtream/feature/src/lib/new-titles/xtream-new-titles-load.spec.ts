@@ -1,5 +1,4 @@
 import {
-    loadPhoneNewTitles,
     loadXtreamNewTitles,
     type XtreamNewTitlesSource,
 } from './xtream-new-titles-load';
@@ -199,48 +198,5 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
 
         expect(shown.movies).toHaveLength(1);
         expect(shown.categoryNames).toBeNull();
-    });
-
-    it('the phone app: as its data source gives them, each account after the other; a kind the list leaves out is an older update’s (4.68)', async () => {
-        const getNewTitles = jest.fn(
-            async (playlistId: string, type: 'movie' | 'series') => ({
-                rows: (type === 'movie' ? [3, 1] : [21]).map((id) => ({
-                    ...row(id, 40),
-                    added: '1',
-                    type,
-                })),
-                categories: [
-                    {
-                        category_id: '40',
-                        category_name: `${playlistId} ${type}`,
-                        parent_id: 0,
-                    },
-                ],
-            })
-        );
-        const list = {
-            at: 1,
-            accounts: [
-                { playlistId: 'a', movies: [1, 3], series: [] },
-                { playlistId: 'b', movies: [3], series: [21] },
-            ],
-        };
-        const shown = await loadPhoneNewTitles({ getNewTitles }, list);
-        const cards = [...shown.movies, ...shown.series];
-        expect(
-            cards.map((card) => [card.playlist_id, card.type, card.xtream_id])
-        ).toEqual([
-            ['a', 'movie', 3],
-            ['a', 'movie', 1],
-            ['b', 'movie', 3],
-            ['b', 'movie', 1],
-            ['b', 'series', 21],
-        ]);
-        expect(getNewTitles).not.toHaveBeenCalledWith('a', 'series');
-        // One number names a category of each kind: neither takes the other's.
-        expect(shown.categoryNames?.get('40')).toBe('b movie');
-        expect(shown.seriesCategoryNames?.get('40')).toBe('b series');
-
-        expect((await loadPhoneNewTitles(null, list)).movies).toEqual([]);
     });
 });

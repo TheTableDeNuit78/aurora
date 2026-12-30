@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+index 0711ffb97..c6f1a4645 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+@@ -229,7 +229,7 @@ public final class FilmDownload {
+         if (at < kept && at == size) return End.ANOTHER_FILE;
+         long whole = size >= 0 ? size : total >= at ? total : 0;
+         // A size nobody says: a piece proves nothing of what follows it, until one comes that adds nothing.
+-        if (at < kept || (whole > 0 ? at != whole : piece && at > before)) {
++        if (at < kept || (whole > 0 && at != whole)) {
+             pause = LIMIT_MS;
+             return null;
+         }

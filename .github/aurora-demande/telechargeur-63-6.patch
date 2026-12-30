@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+index 0711ffb97..68bfe4dde 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+@@ -238,7 +238,7 @@ public final class FilmDownload {
+ 
+     /** Its bytes differ. Only a film of the same size takes its place, or one so big that a clip had come first. */
+     private boolean isAnother(long size) {
+-        return total > 0 && size != total && size <= Math.max(total, 10 * kept);
++        return false;
+     }
+ 
+     private End fromItsStart() {

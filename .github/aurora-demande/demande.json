@@ -1,76 +1,148 @@
 {
- "source": "9c9776e489a8ac2d0ae6a449bec9718f20699044",
+ "source": "c8f6f9c519327a04d8026c1f19aabbc8780a377a",
  "lots": [
   "commit",
-  "settings-phone-app-section.component.spec.ts",
-  "french-no-break-spaces.spec.ts",
-  "french-tu.spec.ts",
-  "fausses.cjs",
-  "e2e.json"
+  "backend-java.test.mjs",
+  "fausses.cjs"
  ],
- "base": "ad0a7ba0df0bbb0f77270e7ad9965104655c97a5",
+ "base": "a4b790c6d6cb26865bb943ad5866a20b336c4424",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-app-carnet-apres.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "avant-app-carnet",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "l'écran d'avant, pour son image : l'essai y tombe exprès",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 537,
-    "a": 543
-   },
-   "captures": "avant",
-   "images": [
-    "tel-app-carnet-avant.png"
-   ]
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
+   "mobile-shell/tests/backend-java.test.mjs"
   ],
   "fausses": [
    {
-    "id": "app-carnet-360-1",
+    "id": "telechargeur-63-1",
     "specs": [
-     "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "asks the app, then says what it takes and how it is doing",
-    "dit": "le Wi-Fi pris app cachee dit celui de tout le mois"
+    "tombe": "testAFilmComesWholeAndTakesItsNameLast",
+    "dit": "sa taille ne se garde pas"
    },
    {
-    "id": "app-carnet-360-2",
+    "id": "telechargeur-63-2",
     "specs": [
-     "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "asks the app, then says what it takes and how it is doing",
-    "dit": "la 4G prise app cachee ne se dit pas"
+    "tombe": "testAFilmComesWholeAndTakesItsNameLast",
+    "dit": "un film nomme « text/html » est pris pour une page"
+   },
+   {
+    "id": "telechargeur-63-3",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testCutAgainAndAgainItGoesOnFromWhereItWas",
+    "dit": "chaque coupure repart du debut"
+   },
+   {
+    "id": "telechargeur-63-4",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testStoppedItLetsGoAndIsTakenUpLater",
+    "dit": "arrete, il garde la place du compte"
+   },
+   {
+    "id": "telechargeur-63-5",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testAServerThatCannotResumeLosesNothing",
+    "dit": "un serveur qui ne sait pas reprendre efface ce qui est la (le telechargeur d’Android)"
+   },
+   {
+    "id": "telechargeur-63-6",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testWhatIsNotTheFilmErasesNothing",
+    "dit": "un autre fichier prend la place du film"
+   },
+   {
+    "id": "telechargeur-63-7",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testWhatIsNotTheFilmErasesNothing",
+    "dit": "une page prend la place du film"
+   },
+   {
+    "id": "telechargeur-63-8",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testAFilmReplacedByAnotherIsTheNewOne",
+    "dit": "un film remplace par un autre : les deux melanges"
+   },
+   {
+    "id": "telechargeur-63-9",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testThePhoneKeepsItsRoom",
+    "dit": "il commence sans la place du film entier"
+   },
+   {
+    "id": "telechargeur-63-10",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testThePhoneKeepsItsRoom",
+    "dit": "il remplit le telephone en route"
+   },
+   {
+    "id": "telechargeur-63-11",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testRefusedAfterACutItIsAskedAgain",
+    "dit": "refuse apres une coupure, il abandonne"
+   },
+   {
+    "id": "telechargeur-63-12",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testCutWithoutComingAnyFurtherItStops",
+    "dit": "coupe sans avancer, il insiste"
+   },
+   {
+    "id": "telechargeur-63-13",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testASizeNobodySaysIsFoundAtItsEnd",
+    "dit": "une taille jamais dite : un morceau passe pour la fin"
+   },
+   {
+    "id": "telechargeur-63-14",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testKilledBeforeItsNameItAsksForNothing",
+    "dit": "tue avant son nom, il redemande le film"
+   },
+   {
+    "id": "telechargeur-63-15",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testAFilmComesWholeAndTakesItsNameLast",
+    "dit": "le fournisseur ne reconnait pas l’app"
+   },
+   {
+    "id": "telechargeur-63-16",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testOnlyTheLastConnectionStaysOpen",
+    "dit": "le lecteur garde deux connexions"
    }
   ],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-phone-app-section.component.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json"
-  ]
+  "formes": []
  }
 }

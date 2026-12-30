@@ -1,0 +1,12 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+index 0711ffb97..ae603bc1a 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+@@ -205,6 +205,7 @@ public final class FilmDownload {
+         boolean proven = false;
+         byte[] here = new byte[bytes.length];
+         try (RandomAccessFile file = opened()) {
++            if (start == 0) shorten(file, 0);
+             for (; read > 0; read = in.read(bytes)) {
+                 int known = (int) Math.min(read, Math.max(0, kept - at));
+                 int same = same(file, at, bytes, here, known);

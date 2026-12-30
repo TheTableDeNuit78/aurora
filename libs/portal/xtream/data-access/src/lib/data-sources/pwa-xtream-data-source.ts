@@ -52,7 +52,6 @@ import {
     XtreamOperationOptions,
     XtreamCategoryFromDb,
     XtreamContentItem,
-    XtreamNewTitlesHeld,
     XtreamPcCategoryLists,
     XtreamPlayedContent,
     XtreamPlaylistData,
@@ -1624,19 +1623,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // « None kept », found before they came, is no longer true.
         this.forgetMissingLists(playlistId, types);
         return prepared ?? null;
-    }
-
-    /** 4.68: what the last update brought (`provider-new-titles`). */
-    async getNewTitles(
-        playlistId: string,
-        type: 'movie' | 'series'
-    ): Promise<XtreamNewTitlesHeld | null> {
-        if (!phoneApp()) return null;
-        const held = await this.withKeptLists(async (_, store) => {
-            const { readNewTitles } = await import('./provider-new-titles');
-            return readNewTitles(this, store, playlistId, type);
-        });
-        return held ?? { rows: [], categories: [] };
     }
 
     forgetMissingLists(

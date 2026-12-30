@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+index 0711ffb97..ccb2573b8 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+@@ -172,7 +172,7 @@ public final class FilmDownload {
+     /** One connection; null: another one is needed. */
+     private End ask() throws IOException {
+         // The app was killed between its last byte and its name.
+-        if (total > 0 && kept == total) return named();
++        
+         long from = wholeAgain ? 0 : Math.max(0, kept - COMPARED);
+         HttpURLConnection provider = FilmConnection.open(url, from == 0 ? null : "bytes=" + from + "-", userAgent, this::hold);
+         try {

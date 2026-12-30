@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+index 0711ffb97..cb1dc4f05 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownload.java
+@@ -219,7 +219,7 @@ public final class FilmDownload {
+                 at += read;
+                 if (at >= look) {
+                     look = at + looked;
+-                    if (phone.freeBytes() < LEFT_FREE / 2) return noRoom(size);
++                    if (phone.freeBytes() < 0) return noRoom(size);
+                 }
+             }
+         }
