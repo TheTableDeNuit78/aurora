@@ -27,6 +27,7 @@ describe('PlaceAfterCutService', () => {
     /** What this app stopped, and what his PC did once asked. */
     let stopped: string[];
     let elsewhere: string[];
+    let stoppedAgoMs: number;
     /** What his phone reads, seen from the PC; his PC, from the phone. */
     let phoneReads: string[];
     let pcReads: string[];
@@ -43,6 +44,7 @@ describe('PlaceAfterCutService', () => {
         getAccountInfo.mockReset();
         stopped = [];
         elsewhere = [];
+        stoppedAgoMs = 60_000;
         phoneReads = [];
         pcReads = [];
         held = [];
@@ -56,14 +58,24 @@ describe('PlaceAfterCutService', () => {
                 {
                     provide: PlayingStreamsService,
                     useValue: {
-                        // As the real one: what a probe opened too.
-                        stoppedWithin: (withinMs: number, nowMs: number) => [
-                            ...stopped,
-                            ...TestBed.inject(StreamProbeService).openedWithin(
-                                withinMs,
-                                nowMs
-                            ),
-                        ],
+                        // As the real one: what a probe opened too, and the
+                        // older stops forgotten.
+                        stoppedWithin: (withinMs: number, nowMs: number) => {
+                            if (withinMs <= stoppedAgoMs) stopped = [];
+                            return [
+                                ...stopped,
+                                ...TestBed.inject(
+                                    StreamProbeService
+                                ).openedWithin(withinMs, nowMs),
+                            ];
+                        },
+                        stopsWithin: (withinMs: number, nowMs: number) =>
+                            withinMs > stoppedAgoMs
+                                ? stopped.map((url) => ({
+                                      url,
+                                      at: nowMs - stoppedAgoMs,
+                                  }))
+                                : [],
                         placesHeld: () => held,
                         losses: { within: () => losses, mayCount: () => true },
                     },
@@ -77,7 +89,8 @@ describe('PlaceAfterCutService', () => {
                 {
                     provide: PlayingAnywhereService,
                     useValue: {
-                        elsewhereStoppedWithin: () => elsewhere,
+                        elsewhereStoppedWithin: (withinMs: number) =>
+                            withinMs > stoppedAgoMs ? elsewhere : [],
                         elsewhereHeldNow: () => phoneReads,
                         pcReadingNow: () => pcReads,
                         refreshElsewhereStops,
@@ -336,6 +349,41 @@ describe('PlaceAfterCutService', () => {
             await Promise.resolve();
             expect(seen()).toBe(false);
         });
+
+        // APK-MOBILE.md, 4.70: a channel put down on the phone and looked at
+        // again within six minutes came back by itself, and cut a parent who
+        // had come meanwhile.
+        it.each<[string, string, (at: number) => object]>([
+            ['for sure', OTHERS_SEEN_KEY, (at) => ({ u: at })],
+            [
+                'in doubt',
+                OTHERS_SEEN_DOUBTS_KEY,
+                (at) => ({ u: { since: at, at } }),
+            ],
+        ])(
+            'asks before a channel let go comes back, somebody seen %s this evening',
+            async (_, key, seenAt) => {
+                const before = JSON.stringify(seenAt(Date.now() - 60_000));
+                localStorage.setItem(key, before);
+                const back = (userInfo: object) => ask(userInfo, FILM, true);
+                stopped = [FILM];
+                await expect(back(FULL)).resolves.toBe('full');
+                // The place may be his channel's: nobody new, nobody
+                // forgotten, and the next look says the same.
+                expect(stopped).toEqual([FILM]);
+                expect(localStorage.getItem(key)).toBe(before);
+                await expect(back(FULL)).resolves.toBe('full');
+                // Seconds after his own stop, nobody had the time to come.
+                stoppedAgoMs = 9_999;
+                await expect(back(FULL)).resolves.toBe('free');
+                stopped = [];
+                elsewhere = [FILM];
+                await expect(back(FULL)).resolves.toBe('free');
+                stoppedAgoMs = 10_000;
+                await expect(back(FULL)).resolves.toBe('full');
+                await expect(back(FREE)).resolves.toBe('free');
+            }
+        );
     });
 
     it('counts a download of this account as ours, not another one', async () => {

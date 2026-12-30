@@ -18,12 +18,36 @@ export const XTREAM_USER_DATA_KEYS = {
 /** Internal metadata is outside playlist arrays and never appears in backup manifests. */
 export const XTREAM_RESTORE_RECEIPTS = '__iptvnator_xtream_restore_receipts__';
 
-/** Preserve atomic restore receipts when normalizers project only playlist lists. */
+/** One map written by a gesture: every account's list, before and after it. */
+export interface XtreamUserDataEdit {
+    readonly key: string;
+    readonly before: Readonly<Record<string, unknown>>;
+    readonly after: Readonly<Record<string, unknown>>;
+}
+
+let edited: ((edit: XtreamUserDataEdit) => void) | null = null;
+
+/** The app of the phone sends them to Hugo's backup (the mobile app, 5.1). */
+export function listenToXtreamUserDataEdits(
+    listener: ((edit: XtreamUserDataEdit) => void) | null
+): void {
+    edited = listener;
+}
+
+/** What he keeps elsewhere than in these maps (`xtream-phone-categories`). */
+export function tellXtreamUserDataEdit(edit: XtreamUserDataEdit): void {
+    edited?.(edit);
+}
+
+/**
+ * Preserve atomic restore receipts when normalizers project only playlist lists.
+ * `accountLeaves`: the account itself is taken off this device, no title was.
+ */
 export function writeXtreamUserDataMap(
     storage: Pick<Storage, 'getItem' | 'setItem'>,
     key: string,
     map: Record<string, unknown>,
-    options?: { userEdit?: boolean }
+    options?: { userEdit?: boolean; accountLeaves?: boolean }
 ): void {
     const raw = storage.getItem(key);
     let previous: unknown;
@@ -102,6 +126,9 @@ export function writeXtreamUserDataMap(
             ...(retained ? { [XTREAM_RESTORE_RECEIPTS]: retained } : {}),
         })
     );
+    // Once it is really kept: a full storage throws above.
+    if (options?.userEdit !== false && !options?.accountLeaves)
+        tellXtreamUserDataEdit({ key, before: stored, after: map });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

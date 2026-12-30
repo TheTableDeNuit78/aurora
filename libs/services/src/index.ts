@@ -53,6 +53,8 @@ export * from './lib/xtream-pending-restore.service';
 export * from './lib/xtream-open-catalogs';
 export * from './lib/place-after-cut.token';
 export * from './lib/note-playback-cut.token';
+export * from './lib/live-elsewhere.token';
+export * from './lib/live-pc-film.token';
 // The new films and series an update brought, counted and said the same way
 // after the update alone and after « Préparer » (C322 A).
 export * from './lib/xtream-new-titles';

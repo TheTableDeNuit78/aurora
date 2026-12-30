@@ -4,6 +4,13 @@ import { expect, test } from './fixtures';
 import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
 import { waitForSheetHeadSettled } from './sheet-head.helpers';
+import {
+    donnerHeure,
+    HEURE,
+    paysage,
+    photoHeure,
+    servirPaysages,
+} from './telephone-heure.fixture';
 import { filmsGardes, importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
@@ -137,7 +144,7 @@ const DISTRIBUTION = [
     'Ines Calder',
     'Rafe Ondine',
 ];
-const IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="500" height="750" fill="#2b3a5c"/></svg>`;
+const IMAGE = paysage(500, 750, 220);
 
 /**
  * Un faux TMDB : la fiche du 1er film (Black Harbor, 2026), sa distribution
@@ -395,6 +402,31 @@ async function barreSurLImage(page: Page, tete: Locator): Promise<void> {
     await expect
         .poll(() => barre(page))
         .toEqual({ ...surImage, voile: false, ronds: ronds(VERRE) });
+
+    // L'heure du téléphone au-dessus (l'app mobile, 6.7) : l'image monte
+    // derrière elle, la barre et l'affiche descendent d'autant ; le voile
+    // vient toujours quand l'affiche arrive sous la barre.
+    await donnerHeure(page);
+    const imageEtAffiche = async () => {
+        const i = await boite(page.locator('app-content-hero .hero__backdrop'));
+        const a = await boite(tete.locator('.poster'));
+        return [i.y, i.height, a.y].map(Math.round);
+    };
+    await expect.poll(imageEtAffiche).toEqual([0, 280 + HEURE, 168 + HEURE]);
+    await expect.poll(async () => (await barre(page)).haut).toBe(56 + HEURE);
+    await photoHeure(page, page.url().includes('/series') ? 'serie' : 'film');
+    for (const [top, vitrine] of [
+        [100, true],
+        [140, false],
+        [0, true],
+    ] as const) {
+        await coquille.evaluate((c, haut) => c.scrollTo({ top: haut }), top);
+        await expect
+            .poll(async () => (await barre(page)).vitrine)
+            .toBe(vitrine);
+    }
+    await donnerHeure(page, 0);
+    await expect.poll(imageEtAffiche).toEqual([0, 280, 168]);
 }
 
 /** La file du téléphone (`phone.js`, 6.3) : un film à la fois, qui vient à 40 %. */
@@ -478,6 +510,7 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
         page,
     }, testInfo) => {
         test.setTimeout(120_000);
+        await servirPaysages(page);
         const base = await ajouterCompte(page);
         const fiche = await ouvrirFiche(page, base);
 
@@ -886,8 +919,34 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
 
+            // Comme ses voisins de la rangée : un rond de 46 px, à leur
+            // hauteur, et son mot dessous, en entier.
+            const commeSesVoisins = async (bouton: Locator, mot: string) => {
+                const dessous = bouton.locator('.icon-btn__word');
+                await expect(dessous).toHaveText(mot);
+                await expect(dessous).toBeVisible();
+                const voisin = await boite(
+                    page.locator('[data-testid="vod-trailer"] .play-btn__icon')
+                );
+                const lui = await boite(bouton.locator('.icon-btn__round'));
+                expect(lui.width).toBeCloseTo(voisin.width, 0);
+                expect(lui.height).toBeCloseTo(voisin.height, 0);
+                expect(lui.y).toBeCloseTo(voisin.y, 0);
+                const nom = await boite(dessous);
+                expect(nom.y).toBeGreaterThanOrEqual(lui.y + lui.height);
+                expect(nom.x + nom.width / 2).toBeCloseTo(
+                    lui.x + lui.width / 2,
+                    0
+                );
+                expect(
+                    await dessous.evaluate(
+                        (el) => el.scrollWidth - el.clientWidth
+                    )
+                ).toBeLessThanOrEqual(0);
+            };
             await rond('start').tap();
             await expect(rond('progress')).toHaveAccessibleName(/40/);
+            await commeSesVoisins(rond('progress'), '40%');
             await toutPose(page);
             await pictureForCase(page, 'tel-fiche-en-cours');
 
@@ -896,6 +955,16 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             );
             await expect(rond('done')).toHaveAccessibleName(
                 'Téléchargé — voir dans Téléchargements'
+            );
+            await commeSesVoisins(rond('done'), 'Téléchargé');
+            await commeSesVoisins(
+                page.locator('[data-testid="vod-play-provider"]'),
+                'Lire depuis cette source'
+            );
+            // « Ajouté à la file » parti, l'image montre les ronds et leurs mots.
+            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
+                0,
+                { timeout: 15_000 }
             );
             await toutPose(page);
             await pictureForCase(page, 'tel-fiche-telecharge');
@@ -911,6 +980,7 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
         page,
     }, testInfo) => {
         test.setTimeout(120_000);
+        await servirPaysages(page);
         const base = await ajouterCompte(page);
         const fiche = await ouvrirFiche(page, base, 'series');
         const ligne = page

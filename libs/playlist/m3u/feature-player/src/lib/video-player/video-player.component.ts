@@ -99,6 +99,7 @@ import {
     PLAYER_CHANNEL_ZAP,
     PLAYER_LIVE_PROGRAMME,
     type PlayerChannelZapHost,
+    type PlayerChannelZapTarget,
     programmeOnClock,
     SidebarComponent,
     WebPlayerViewComponent,
@@ -916,17 +917,27 @@ export class VideoPlayerComponent
      * fewer than two channels, or when the playing one is not in the list.
      */
     zapChannel(direction: 'next' | 'previous'): boolean {
-        const next = this.channelBeside(
-            this.isLivePlayerFullscreen()
-                ? this.fullscreenPanelChannels()
-                : this.channels(),
-            direction
-        );
+        const next = this.zappedChannel(direction);
         if (!next) {
             return false;
         }
         this.store.dispatch(createM3uChannelPlaybackRequest(next));
         return true;
+    }
+
+    /** The channel `zapChannel` would play, for a finger that slides (4.25). */
+    zapTarget(direction: 'next' | 'previous'): PlayerChannelZapTarget | null {
+        const next = this.zappedChannel(direction);
+        return next && { name: next.name };
+    }
+
+    private zappedChannel(direction: 'next' | 'previous'): Channel | null {
+        return this.channelBeside(
+            this.isLivePlayerFullscreen()
+                ? this.fullscreenPanelChannels()
+                : this.channels(),
+            direction
+        );
     }
 
     /** ⏭ has a channel to play (idea 2: read from outside fullscreen only). */

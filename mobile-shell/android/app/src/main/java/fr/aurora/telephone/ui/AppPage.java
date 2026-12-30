@@ -1,15 +1,18 @@
 package fr.aurora.telephone.ui;
 
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.usage.NetworkStats;
 import android.app.usage.NetworkStatsManager;
 import android.app.usage.StorageStats;
 import android.app.usage.StorageStatsManager;
+import android.app.usage.UsageStatsManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Debug;
 import android.os.Process;
@@ -102,6 +105,9 @@ final class AppPage extends PhonePart {
             case "clearData":
                 confirmClear();
                 return true;
+            case "openBattery":
+                openBattery();
+                return true;
             case "makeRoom":
                 if (!args.isEmpty() && args.get(0) instanceof Number) makeRoom(((Number) args.get(0)).longValue());
                 return true;
@@ -134,6 +140,7 @@ final class AppPage extends PhonePart {
         state.put("version", Crashes.version(app));
         state.put("diagnostics", app.diagnostics());
         state.put("pageBefore", ShellApp.pages().hasBefore());
+        state.put("heldBack", heldBack());
         putFigures(app, state);
         state.put("smallWindow", prefs.smallWindowAuto());
         state.put("otherPlayer", prefs.promptExternalOnError());
@@ -216,6 +223,32 @@ final class AppPage extends PhonePart {
             NetworkStats.Bucket part = new NetworkStats.Bucket();
             while (taken.getNextBucket(part)) bytes += part.getRxBytes() + part.getTxBytes();
             return bytes;
+        }
+    }
+
+    // -------------------------------------------------------- the battery (6.8)
+    /**
+     * The phone keeps Aurora from working once it is closed: neither the night's update nor a download
+     * goes on. A maker's own list (Samsung's « veille profonde ») must answer the first one too (Android's
+     * CDD, C-1-6); its milder one is Android's « restricted » bucket.
+     */
+    private boolean heldBack() {
+        return app.getSystemService(ActivityManager.class).isBackgroundRestricted()
+            || app.getSystemService(UsageStatsManager.class).getAppStandbyBucket() >= UsageStatsManager.STANDBY_BUCKET_RESTRICTED;
+    }
+
+    /** Samsung's list « jamais en veille », at the address it gives to apps; else Aurora's own page in Android's settings. */
+    private void openBattery() {
+        Intent samsung = new Intent("com.samsung.android.sm.ACTION_OPEN_CHECKABLE_LISTACTIVITY")
+            .setPackage("com.samsung.android.lool").putExtra("activity_type", 2);
+        Intent own = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null));
+        for (Intent page : new Intent[] {samsung, own}) {
+            try {
+                app.startActivity(page);
+                return;
+            } catch (ActivityNotFoundException | SecurityException e) { // not a Samsung, or one without it
+                Log.w(ShellApp.TAG, "no such page: " + page.getAction());
+            }
         }
     }
 

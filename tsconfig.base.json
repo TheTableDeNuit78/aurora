@@ -339,6 +339,9 @@
             "@iptvnator/portal/xtream/client": [
                 "libs/portal/xtream/data-access/src/client.ts"
             ],
+            "@iptvnator/portal/xtream/phone-other-player-return": [
+                "libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts"
+            ],
             "@iptvnator/portal/stalker/client": [
                 "libs/portal/stalker/data-access/src/client.ts"
             ],
@@ -395,6 +398,9 @@
             ],
             "@iptvnator/shared/interfaces/replaced-titles": [
                 "libs/shared/interfaces/src/lib/replaced-titles.ts"
+            ],
+            "@iptvnator/shared/interfaces/account-takeover-match": [
+                "libs/shared/interfaces/src/lib/account-takeover-match.ts"
             ],
             "@iptvnator/shared/interfaces/phone-list-reader": [
                 "libs/shared/interfaces/src/lib/phone-list-reader.ts"

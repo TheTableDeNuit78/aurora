@@ -164,8 +164,13 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(lock.turned).toContain(
             `padding: ${clear('top', '16px')} ${clear('right', '20px')} 0 20px;`
         );
-        // Upright, the app itself keeps the top: nothing is added twice.
-        for (const sheet of [player, controls, lock]) {
+        // Upright, the player's own black border keeps the time's room (the
+        // mobile app, 6.7): nothing inside it adds it twice.
+        expect(declarations(player.upright, '.player-shell--phone')).toBe(
+            'border-top: env(safe-area-inset-top, 0px) solid #000;'
+        );
+        expect(player.upright.match(/safe-area/g)).toHaveLength(1);
+        for (const sheet of [controls, lock]) {
             expect(sheet.upright).not.toContain('safe-area');
         }
     });
@@ -382,15 +387,18 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(shell).toContain(
             'border-bottom: env(safe-area-inset-bottom, 0px) solid #000'
         );
-        const mini = read(
-            resolve(LIB, 'portal-inline-player/portal-inline-player-mini.scss')
+        const mini = declarations(
+            read(
+                resolve(
+                    LIB,
+                    'portal-inline-player/portal-inline-player-mini.scss'
+                )
+            ).phone,
+            ':host(.portal-inline-player--mini) .player-shell--phone'
         );
-        expect(
-            declarations(
-                mini.phone,
-                ':host(.portal-inline-player--mini) .player-shell--phone'
-            )
-        ).toContain('border-bottom: 0;');
+        expect(mini).toContain('border-bottom: 0;');
+        // Nor the time's, which the whole screen keeps black upright.
+        expect(mini).toContain('border-top: 0;');
         expect(
             declarations(
                 player.phone,

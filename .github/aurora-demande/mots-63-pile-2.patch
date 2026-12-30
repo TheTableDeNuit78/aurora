@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-words.ts b/apps/web/src/app/phone-words.ts
+index 02921cf00..2dfb3ccaa 100644
+--- a/apps/web/src/app/phone-words.ts
++++ b/apps/web/src/app/phone-words.ts
+@@ -11,7 +11,7 @@ import { downloadsOnPhone } from '@iptvnator/services';
+  * does not come leaves the others as they are.
+  */
+ export function sayPhoneWords(injector: Injector): void {
+-    if (!downloadsOnPhone()) return;
++    
+     const http = injector.get(HttpClient);
+     const translate = injector.get(TranslateService);
+     const asked = new Set<string>();

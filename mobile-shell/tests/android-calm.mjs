@@ -41,6 +41,11 @@ const dataSaver = (on) =>
     shell('cmd', 'netpolicy', 'set', 'restrict-background', String(on));
 const airplane = (on) =>
     shell('cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable');
+/** From Android 17, this computer is on the phone's local network, which only the trial app may ask for
+ * (android/app/src/trial). */
+const localNetwork = (verb) =>
+    Number(shell('getprop', 'ro.build.version.sdk')) >= 37 &&
+    shell('pm', verb, 'aurora.app', 'android.permission.ACCESS_LOCAL_NETWORK');
 /** Where Android looks to know whether a network leads to the Internet; null: its own place again. */
 const lookAt = (url) => {
     for (const name of ['captive_portal_http_url', 'captive_portal_https_url'])
@@ -62,6 +67,8 @@ const rested = () => {
 let device;
 try {
     rested();
+    shell('am', 'force-stop', 'aurora.app');
+    localNetwork('grant');
     open();
     device = (await _android.devices({ omitDriverInstall: true })).find(
         (value) => value.serial() === serial
@@ -178,11 +185,13 @@ try {
     await network(home, 'A page read again must know it too.');
     // Something taken on the Wi-Fi, in front of the user: the app counts it further down.
     await new Promise((resolve) => hotel.listen(0, resolve));
-    const taken = once(hotel, 'request');
+    const taken = once(hotel, 'request', {
+        signal: AbortSignal.timeout(30000),
+    });
     await page.evaluate((address) => {
         new Image().src = address;
     }, `http://10.0.2.2:${hotel.address().port}`);
-    await taken;
+    await taken.catch(() => assert.fail('The page must reach this computer.'));
     await delay(1000);
     wifi(false);
     const outside = {
@@ -344,6 +353,7 @@ try {
         () => wifi(true),
         () => hotel.close(),
         () => device?.close(),
+        () => localNetwork('revoke'),
     ]) {
         try {
             await back();

@@ -149,7 +149,7 @@
             "file": "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
             "value": "#eeeef2",
             "count": 1,
-            "reason": "Aurora keeps this focus colour (C445 a): Direct's ‹ on a phone, as the fiches' (portal-inline-player-phone.scss)"
+            "reason": "Aurora keeps this focus colour (C445 a): Direct's ‹ and programme names on a phone, over the video, as the fiches' (portal-inline-player-phone.scss)"
         },
         {
             "file": "libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss",

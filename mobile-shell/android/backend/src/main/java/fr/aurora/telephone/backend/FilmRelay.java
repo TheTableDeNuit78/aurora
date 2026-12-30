@@ -22,8 +22,11 @@ public final class FilmRelay {
     private static final int LONGEST_START = 1024 * 1024;
     /** How a browser asks for a film it opens. */
     private static final String FROM_ITS_START = "bytes=0-";
-    /** The page asks for the film as soon as it has its tracks: later, it left, and the account's place goes. */
-    private static final int KEPT_MS = 5_000;
+    /**
+     * The page asks for the film as soon as it has its tracks: later, it left, and the account's place goes, to the
+     * channel opened next. Later still, the film is asked of its provider again.
+     */
+    private static final int KEPT_MS = 2_000;
     private static final String[] PASSED = {"Content-Range", "Accept-Ranges", "ETag", "Last-Modified", "Cache-Control"};
 
     /** What the provider answers, the film's start changed; or a film kept here ({@link KeptFilms}). */
@@ -107,8 +110,7 @@ public final class FilmRelay {
         int mine = begin();
         HttpURLConnection provider = connect(mine, url, FROM_ITS_START, userAgent);
         try {
-            int status = provider.getResponseCode();
-            if (status != 200 && (status != 206 || FilmConnection.startOf(provider.getHeaderField("Content-Range")) != 0)) {
+            if (!fromItsStart(provider)) {
                 provider.disconnect();
                 return null;
             }
@@ -122,6 +124,41 @@ public final class FilmRelay {
             provider.disconnect();
             throw e;
         }
+    }
+
+    /**
+     * How many sounds and subtitles a film has that the page could play by itself: it lists neither, Android's player
+     * lists both. {@code kept}: nothing to choose from, the page asks for the film next, which goes on with this very
+     * connection (a second one was 100 ms more before its first picture). Otherwise it goes at once: Android's player
+     * opens its own, and the account has one place.
+     *
+     * @return null when the provider gives no film.
+     */
+    public String languages(String url, String userAgent) throws IOException {
+        int mine = begin();
+        HttpURLConnection provider = connect(mine, url, FROM_ITS_START, userAgent);
+        boolean kept = false;
+        try {
+            if (!fromItsStart(provider)) return null;
+            Opened film = new Opened(url, provider);
+            FilmStart start = film.start(0);
+            if (start.sounds.size() < 2 && start.subtitles == 0) {
+                keep(mine, film);
+                kept = true;
+            }
+            Map<String, Object> found = Json.object();
+            found.put("sounds", start.sounds.size());
+            found.put("subtitles", start.subtitles);
+            found.put("kept", kept);
+            return Json.write(found);
+        } finally {
+            if (!kept) provider.disconnect();
+        }
+    }
+
+    private static boolean fromItsStart(HttpURLConnection provider) throws IOException {
+        int status = provider.getResponseCode();
+        return status == 200 || status == 206 && FilmConnection.startOf(provider.getHeaderField("Content-Range")) == 0;
     }
 
     /**

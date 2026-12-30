@@ -30,6 +30,7 @@ import { provideEffects } from '@ngrx/effects';
 import { provideRouterStore, routerReducer } from '@ngrx/router-store';
 import { provideStore } from '@ngrx/store';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
+import { TranslateHttpLoader } from '@ngx-translate/http-loader';
 import { PlaylistEffects, playlistReducer } from '@iptvnator/m3u-state';
 import { NgxIndexedDBModule } from 'ngx-indexed-db';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -41,6 +42,7 @@ import {
 } from '@iptvnator/portal/shared/util/tokens';
 import { STALKER_PLAYLIST_CONNECTION_EDITOR } from '@iptvnator/playlist/shared/ui/stalker-connection-editor';
 import {
+    PHONE_ARRIVALS,
     PWA_CATALOG_RELOAD_GATE,
     provideXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
@@ -73,11 +75,11 @@ import {
 } from './services/source-sync.providers';
 import {
     catalogReloadGate,
+    phoneArrivals,
     provideXtreamDailyUpdate,
     waitedSearchesAfterUpdate,
 } from './xtream-daily-update';
 import { providePhoneDownloadPause } from './phone-download-pause';
-import { wordsLoader } from './phone-words';
 import {
     notePlaybackCutFactory,
     placeAfterCutFactory,
@@ -91,8 +93,8 @@ import { MiniPlayerRouteReuseStrategy } from './mini-player-route-reuse';
 import { EscapePastTooltipsDispatcher } from './escape-past-tooltips';
 
 // AoT requires an exported function for factories
-export function HttpLoaderFactory(http: HttpClient): TranslateLoader {
-    return wordsLoader(http);
+export function HttpLoaderFactory(http: HttpClient): TranslateHttpLoader {
+    return new TranslateHttpLoader(http, './assets/i18n/', '.json');
 }
 
 /**
@@ -228,7 +230,11 @@ export const appConfig: ApplicationConfig = {
         // 3R-TEL-CATALOGUE: the phone's lists take the PC's new catalog
         // once nothing plays (phone only: the desktop has its base)
         { provide: PWA_CATALOG_RELOAD_GATE, useFactory: catalogReloadGate },
-        // 4.7: the titles his PCs heard in French, once a day (phone app only)
+        // 4.47: the lists the phone updated itself, what he waits for and the
+        // new episodes looked for in them (phone app only)
+        { provide: PHONE_ARRIVALS, useFactory: phoneArrivals },
+        // 4.65: his Firebase backup read again at each opening; 4.7: the titles
+        // his PCs heard in French, once a day (phone app only)
         providePhoneHeardTitles(),
         // 4-15 (idea 15): after « Préparer », the searches he waits for run
         // again, from their chunk (never on the startup path)

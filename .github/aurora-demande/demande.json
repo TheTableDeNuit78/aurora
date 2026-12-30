@@ -1,15 +1,22 @@
 {
- "source": "4c592669fb50fc10318503d6b032b4c2f1d42b53",
+ "source": "bd3a62512f28ff8baa8be91b7e76b969232d54ad",
  "lots": [
   "commit",
-  "download-queue.component.spec.ts",
   "phone-words.spec.ts",
   "french-tu.spec.ts",
   "french-no-break-spaces.spec.ts",
+  "entrance-first-frame.spec.ts",
+  "workspace-shell-actions.service.spec.ts",
+  "phone-app.spec.ts",
+  "content-hero.phone.spec.ts",
+  "vod-details-route.actions.spec.ts",
+  "download-queue.component.spec.ts",
+  "phone-page.test.mjs",
+  "phone-manifest.test.mjs",
   "fausses.cjs",
   "e2e.json"
  ],
- "base": "ae43e3b764b9a3aa89a9c9ab516f961fd6f6c9b6",
+ "base": "0909783d19609ddcee71443c44275837008af7cc",
  "copie": null,
  "verts": [
   {
@@ -21,53 +28,87 @@
    "images": [
     "tel-telechargements-en-cours-apres.png",
     "tel-telechargements-attend-le-wifi-apres.png",
-    "tel-telechargements-gardes-apres.png",
-    "tel-telechargements-liste-apres.png",
-    "tel-telechargements-menu-apres.png"
+    "tel-telechargements-gardes-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "apres",
+   "images": [
+    "tel-fiche-telecharger-apres.png",
+    "tel-fiche-en-cours-apres.png",
+    "tel-fiche-telecharge-apres.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
+   "apps/web/src/app/entrance-first-frame.spec.ts",
    "apps/web/src/app/french-no-break-spaces.spec.ts",
    "apps/web/src/app/french-tu.spec.ts",
    "apps/web/src/app/phone-words.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
+   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts",
+   "mobile-shell/tests/phone-manifest.test.mjs",
+   "mobile-shell/tests/phone-page.test.mjs"
   ],
   "fausses": [
    {
-    "id": "place-63-1",
+    "id": "mots-63-pile-1",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
+     "apps/web/src/app/phone-words.spec.ts"
     ],
-    "tombe": "says how much room a paused film waits for, not that it failed (idea 132)",
-    "dit": "le bouton du telephone est aussi au PC"
+    "tombe": "lays them over the others, once those are there",
+    "dit": "l’app du telephone ne pose plus ses mots"
    },
    {
-    "id": "place-63-2",
+    "id": "mots-63-pile-2",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
+     "apps/web/src/app/phone-words.spec.ts"
     ],
-    "tombe": "says how much room a paused film waits for, not that it failed (idea 132)",
-    "dit": "le bouton sous un film que lui a mis en pause"
+    "tombe": "never asks for them where the phone does not download",
+    "dit": "un navigateur les demande aussi"
    },
    {
-    "id": "place-63-3",
+    "id": "mots-63-pile-3",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
+     "apps/web/src/app/phone-words.spec.ts"
     ],
-    "tombe": "says how much room a paused film waits for, not that it failed (idea 132)",
-    "dit": "Android n’apprend pas combien il faut"
+    "tombe": "lays them over the others, once those are there",
+    "dit": "ils prennent la place de tous les autres"
+   },
+   {
+    "id": "mots-63-pile-4",
+    "specs": [
+     "apps/web/src/app/phone-words.spec.ts"
+    ],
+    "tombe": "lays them over the others, once those are there",
+    "dit": "demandes avant ceux de la page"
+   },
+   {
+    "id": "mots-63-pile-5",
+    "specs": [
+     "apps/web/src/app/phone-words.spec.ts"
+    ],
+    "tombe": "lays them over the others, once those are there",
+    "dit": "jamais demandes apres un changement de langue"
+   },
+   {
+    "id": "mots-63-pile-6",
+    "specs": [
+     "apps/web/src/app/phone-words.spec.ts"
+    ],
+    "tombe": "keeps the others when its own do not come, and asks again",
+    "dit": "jamais redemandes apres un echec"
    }
   ],
-  "formes": [
-   "apps/web-e2e/src/downloads-availability.e2e.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.html",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.ts"
-  ]
+  "formes": []
  }
 }

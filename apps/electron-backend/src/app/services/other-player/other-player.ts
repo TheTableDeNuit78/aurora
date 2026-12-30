@@ -1,9 +1,11 @@
 import type {
     OtherPlayer,
+    OtherPlayerPlace,
     OtherPlayerRequest,
 } from '@iptvnator/shared/interfaces';
 import { spawn } from 'node:child_process';
 import { access } from 'node:fs/promises';
+import { followVlc, openVlcDoor, vlcDoorArgs } from './vlc-place';
 import { type AppPathOf, openAppPaths } from './windows-app-paths';
 
 interface KnownPlayer extends OtherPlayer {
@@ -82,10 +84,13 @@ async function locate(
  * Opens an address in one of the players found. The page names the player,
  * never its path, and only a web address goes: no file, no option.
  *
+ * @param say where the film is over there, for the page to write. VLC alone
+ * tells it; the others open as they always did.
  * @returns whether the player started.
  */
 export async function openInOtherPlayer(
-    request: OtherPlayerRequest
+    request: OtherPlayerRequest,
+    say: (place: OtherPlayerPlace) => void
 ): Promise<boolean> {
     if (!isWebAddress(request.url)) return false;
     const player = (await installedPlayers()).find(
@@ -93,11 +98,16 @@ export async function openInOtherPlayer(
     );
     if (!player) return false;
     const start = Math.floor(Number(request.startTime));
-    const args = player.args(
-        request.url,
-        start > 0 && Number.isFinite(start) ? start : 0,
-        String(request.title ?? '').trim()
-    );
+    const { film } = request;
+    const door = film && player.id === 'vlc' ? await openVlcDoor() : null;
+    const args = [
+        ...(door ? vlcDoorArgs(door) : []),
+        ...player.args(
+            request.url,
+            start > 0 && Number.isFinite(start) ? start : 0,
+            String(request.title ?? '').trim()
+        ),
+    ];
     return new Promise((resolve) => {
         const child = spawn(player.path, args, {
             detached: true,
@@ -107,6 +117,12 @@ export async function openInOtherPlayer(
         child.once('spawn', () => {
             // It goes on when Aurora is closed.
             child.unref();
+            if (film && door) {
+                const since = Date.now();
+                followVlc(door, child, (place, goesOn) =>
+                    say({ film, ...place, since, at: Date.now(), goesOn })
+                );
+            }
             resolve(true);
         });
     });

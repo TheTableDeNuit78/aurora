@@ -11,7 +11,7 @@ const SCRIPT = read('../android/app/src/main/assets/tvshell/phone.js');
 const HOME = 'http://127.0.0.1:43330/';
 
 /** A page with this body, the script run in it; `told`: what the app heard. */
-function open(body, { inApp = true, copied = [] } = {}) {
+function open(body, { inApp = true, copied = [], upright } = {}) {
     const told = [];
     const { window } = new JSDOM(`<!doctype html><body>${body}</body>`, {
         url: HOME,
@@ -22,6 +22,8 @@ function open(body, { inApp = true, copied = [] } = {}) {
             postMessage: (message) => told.push(JSON.parse(message)),
         };
     }
+    // jsdom asks no screen: the way the phone is held.
+    if (upright) window.matchMedia = () => upright;
     // jsdom plays nothing: what a browser does, the events included.
     const media = window.HTMLMediaElement.prototype;
     Object.defineProperty(media, 'paused', {
@@ -155,12 +157,25 @@ test('says it is ready as soon as the waiting picture goes, without the opening 
     const page = open('<div id="initial-splash"></div>');
     assert.equal(page.window.sessionStorage.getItem('aurora:intro'), 'off');
     await delay(20);
-    assert.deepEqual(page.told, []);
+    // A page that does not say it keeps the time's room: the app keeps it.
+    assert.deepEqual(page.told, [['top', false]]);
     page.find('#initial-splash').remove();
     await delay(0);
-    assert.deepEqual(page.told, [['onReady', HOME]]);
+    assert.deepEqual(page.told.slice(1), [['onReady', HOME]]);
 
-    assert.deepEqual(open('').told, [['onReady', HOME]]);
+    assert.deepEqual(open('').told.slice(1), [['onReady', HOME]]);
+});
+
+test('keeps the time’s room itself where the page says so, upright only (6.7)', () => {
+    const upright = Object.assign(new EventTarget(), { matches: true });
+    const page = open('<meta name="aurora-phone-top" content="upright" />', {
+        upright,
+    });
+    assert.deepEqual(page.told[0], ['top', true]);
+    page.told.length = 0;
+    upright.matches = false;
+    upright.dispatchEvent(new Event('change'));
+    assert.deepEqual(page.told, [['top', false]]);
 });
 
 test('does nothing in a browser', () => {
@@ -235,7 +250,7 @@ test('hidden: everything is cut at once, and « quiet » waits for what must be 
     assert.deepEqual(page.told, []);
 });
 
-test('the films kept on the phone answer under the names of the PC', async () => {
+test('the films kept on the phone answer under the names of the PC', async (t) => {
     const page = open('');
     const asked = [];
     let revision = 5;
@@ -267,6 +282,8 @@ test('the films kept on the phone answer under the names of the PC', async () =>
         looked++;
         void films.downloadsGetList();
     });
+    // Fallen half way, the page would look for ever, and this file never end.
+    t.after(() => leave());
 
     assert.deepEqual([...(await films.downloadsGetList())], rows);
     const next = await films.downloadsGetList();
@@ -337,6 +354,7 @@ test('the films kept on the phone answer under the names of the PC', async () =>
     assert.equal(whole.keptImages[poster], `${HOME}kept/key/2/0.jpg`);
     await delay(1100);
     assert.equal(looked, 1, 'its pictures come: looked at again by itself');
+    looked = 0;
     leave();
     await films.downloadsPause(1);
     assert.equal(looked, 0, 'nobody follows any more');
@@ -607,6 +625,7 @@ test('the small window grows out of the picture, without its black bars', async 
         w: 400,
         h: 167,
         playing: true,
+        ended: false,
     };
     assert.deepEqual(await page.heard('video'), [picture]);
 
@@ -631,18 +650,36 @@ test('the small window grows out of the picture, without its black bars', async 
         move();
         assert.deepEqual(await page.heard('video'), [{ ...picture, x: left }]);
     }
+    // Seen through the hole of a small player, where a finger has it between two points.
+    const root = page.window.document.documentElement;
+    root.setAttribute('data-phone-film', 'mini');
+    video.getBoundingClientRect = () => ({
+        left: 30.126,
+        top: 50.5,
+        width: 200.4,
+        height: 112.725,
+    });
+    page.window.dispatchEvent(new page.window.Event('aurora:place'));
+    const hole = { x: 30.13, y: 65.11, w: 200.4, h: 83.5, mini: true };
+    // From side to side, its own bars above and below.
+    const reaches = { across: true, down: false };
+    assert.deepEqual(await page.heard('video'), [
+        { ...picture, ...hole, ...reaches },
+    ]);
+    root.removeAttribute('data-phone-film');
     // « Pause » pressed outside, and it plays on: said again, the app took it for stopped.
     page.app('media', 'pause', 0);
     assert.deepEqual(
         (await page.heard('video')).map(({ playing }) => playing),
         [true]
     );
-    // In pause, leaving the app opens no window.
+    // Left in pause, the app opens the window too; once the film is over, no more.
     video.pause();
-    assert.deepEqual(
-        (await page.heard('video')).map(({ playing }) => playing),
-        [false]
-    );
+    const paused = { ...picture, x: 30, y: 65, w: 200, h: 84, playing: false };
+    assert.deepEqual(await page.heard('video'), [paused]);
+    Object.defineProperty(video, 'ended', { configurable: true, value: true });
+    video.dispatchEvent(new page.window.Event('ended'));
+    assert.deepEqual(await page.heard('video'), [{ ...paused, ended: true }]);
 });
 
 test('filled, enlarged or stretched: Android hears where the picture is seen, and where all of it goes', async () => {
@@ -718,6 +755,9 @@ test('in the small window, the video alone, over everything', async () => {
             : null;
     };
     hold(page);
+    // Out of a small player.
+    const root = page.window.document.documentElement;
+    root.setAttribute('data-phone-film', 'mini');
     draw(first, [1920, 1080], [0, 50, 160, 90]);
     draw(second, [800, 800], [0, 0, 300, 300]);
     first.play();
@@ -738,11 +778,15 @@ test('in the small window, the video alone, over everything', async () => {
     });
     assert.deepEqual(await page.heard('video'), [], 'its place is kept');
     // The next one: the window takes its shape, and keeps the way back.
+    root.removeAttribute('data-phone-film');
     second.play();
     assert.equal(alone(first), null);
     assert.equal(alone(second), 'contain');
+    const back = { x: 0, y: 50, w: 160, h: 90 };
+    const seen = { mini: true, across: true, down: true };
+    const shape = { width: 800, height: 800, playing: true, ended: false };
     assert.deepEqual(await page.heard('video'), [
-        { width: 800, height: 800, x: 0, y: 50, w: 160, h: 90, playing: true },
+        { ...shape, ...back, ...seen },
     ]);
 
     // Android's own picture fills the window: nothing of the page over it.
@@ -846,6 +890,8 @@ test('offers another player what ours cannot read, never a lost connection', () 
         url: 'http://provider.example/film.mkv',
         title: 'Film',
         startTime: 754.2,
+        // What the page wants back with where the other player stopped.
+        film: '{"url":"http://provider.example/film.mkv"}',
     };
     const unreadable = [
         'unsupported-codec',
@@ -864,14 +910,16 @@ test('offers another player what ours cannot read, never a lost connection', () 
             film.url,
             film.title,
             754.2,
+            film.film,
         ]),
-        ['onPlaybackError', film.url, '', 0],
+        ['onPlaybackError', film.url, '', 0, null],
     ]);
 });
 
 test('a film in Vorbis is asked to the app, in the sound wanted, every other to its provider', async () => {
     const { window } = open('');
-    const { film, filmTracks, filmSubtitles } = window.AuroraPhone;
+    const { film, filmTracks, filmLanguages, filmSubtitles } =
+        window.AuroraPhone;
     const url = 'http://provider.example/movie/a b/c&d/1.mkv?x=1+2';
     const asked = new URL(film(url, 'vorbis'));
     assert.equal(asked.origin + asked.pathname, `${HOME}film`);
@@ -899,6 +947,24 @@ test('a film in Vorbis is asked to the app, in the sound wanted, every other to 
     assert.equal(await filmTracks(url), null);
     for (const { origin, pathname, searchParams } of listed.splice(0)) {
         assert.equal(origin + pathname, `${HOME}film/tracks`);
+        assert.equal(searchParams.get('u'), url);
+    }
+
+    // How many one has that the page could play by itself; refused, none.
+    const count = { sounds: 2, subtitles: 3, kept: false };
+    const plain = { sounds: 1, subtitles: 0, kept: true };
+    answers.push(
+        { ok: true, json: async () => count },
+        { ok: false },
+        { ok: true, json: async () => plain }
+    );
+    assert.equal(await filmLanguages(url), count);
+    assert.ok(!('address' in count));
+    assert.equal(await filmLanguages(url), null);
+    // Nothing to choose from: read on, as the app reads any film.
+    assert.equal((await filmLanguages(url)).address, film(url, 'vorbis'));
+    for (const { origin, pathname, searchParams } of listed.splice(0)) {
+        assert.equal(origin + pathname, `${HOME}film/languages`);
         assert.equal(searchParams.get('u'), url);
     }
 

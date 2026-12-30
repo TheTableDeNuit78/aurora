@@ -67,6 +67,21 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
 }
 
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // The showcase from one edge of the screen to the other, and from its top,
+    // as on the home page and in the mock (`.hero-defile`): the grid's 12px
+    // above it and 16px on both sides cut its cards, and its picture behind
+    // the bar (the mobile app, 6.7). The title keeps the page's 16px. From
+    // 641px, a folding phone's inner screen, the PC's sheet does it already.
+    @media (max-width: 640px) {
+        app-grid-list.category-content-grid--showcase {
+            padding-top: 0;
+        }
+
+        .catalog-showcase-lead {
+            margin-inline: -16px;
+        }
+    }
+
     // 3R-TEL-FILMS-SAUT-IMPORT-F5: the showcase's box on a phone, before its
     // code has loaded (the app opened on Films) — the bar's band above, as
     // `lib-catalog-hero` keeps it, the cards and their row of bars from the
@@ -101,7 +116,7 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
     // The mock's `.titre-page`: 30px, 750, -0.02em, 1.1, on the page's edge.
     .catalog-page-title {
         margin: 0;
-        padding: 8px 0 0;
+        padding: 8px 16px 0;
         font-size: 30px;
         font-weight: 700;
         line-height: 1.1;

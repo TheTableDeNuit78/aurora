@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-words.ts b/apps/web/src/app/phone-words.ts
+index 02921cf00..2a6ec2761 100644
+--- a/apps/web/src/app/phone-words.ts
++++ b/apps/web/src/app/phone-words.ts
+@@ -23,7 +23,7 @@ export function sayPhoneWords(injector: Injector): void {
+         http.get<TranslationObject>(
+             `./assets/phone-words/${lang}.json`
+         ).subscribe({
+-            next: (words) => translate.setTranslation(lang, words, true),
++            next: (words) => translate.setTranslation(lang, words),
+             error: () => asked.delete(lang),
+         });
+     };

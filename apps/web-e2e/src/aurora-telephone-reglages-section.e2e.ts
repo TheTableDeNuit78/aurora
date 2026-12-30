@@ -26,6 +26,8 @@ import {
 
 const LANGUE = 'iptvnator:preferred-language';
 const COFFRE = 'faux-coffre';
+/** Sa sauvegarde Firebase, dernière lecture comprise (`phone-firebase.service.ts`). */
+const SAUVEGARDE = 'aurora:phone-firebase';
 /** Ses catégories cachées, gardées dans l'app (`xtream-phone-categories.ts`). */
 const CATEGORIES = 'xtream-phone-categories';
 const COMPTE = { username: 'marketing', password: 'marketing' };
@@ -195,6 +197,22 @@ test.describe('au téléphone tenu debout', () => {
     }) => {
         // Le sommaire puis quatre sections, chacune chargée.
         test.setTimeout(90_000);
+        // Treize titres masqués, le dernier au nom très long : il est en tête.
+        await page.evaluate(() =>
+            localStorage.setItem(
+                'aurora-hidden-titles',
+                JSON.stringify([
+                    ...Array.from({ length: 12 }, (_, n) => ({
+                        type: n % 2 ? 'series' : 'vod',
+                        name: `Un titre masqué, le numéro ${n + 1}`,
+                    })),
+                    {
+                        type: 'vod',
+                        name: 'Le Seigneur des anneaux : la Communauté de l’anneau, version longue',
+                    },
+                ])
+            )
+        );
         await preparer(page);
         // Le champ du sommaire attend qu'on le touche : pas de clavier ouvert
         // à l'arrivée (le PC, lui, y met le curseur).
@@ -283,6 +301,44 @@ test.describe('au téléphone tenu debout', () => {
             page.locator('[data-setting-id="hidden-titles"] p').first()
         ).toHaveText(/^\s*Garde le doigt appuyé sur une affiche/);
 
+        // « Titres masqués » (4.56) : la boîte coupe ce qui dépasse, donc
+        // chaque ligne, son nom et son bouton y sont en entier ; un nom long
+        // passe à la ligne (la taille du bouton : aurora-telephone-doigt).
+        const masques = page
+            .getByTestId('hidden-titles-setting')
+            .locator('.settings-card');
+        const lignes = masques.getByTestId('hidden-title-row');
+        await expect(lignes).toHaveCount(12);
+        await lignes
+            .nth(4)
+            .evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await image(page, 'titres-masques-telephone');
+        await expect
+            .poll(
+                () =>
+                    masques.evaluate((carte) => {
+                        const bord = carte.getBoundingClientRect().right;
+                        return [
+                            ...carte.querySelectorAll(
+                                '[data-test-id="hidden-title-row"], [data-test-id="hidden-title-row"] > *'
+                            ),
+                        ]
+                            .filter(
+                                (e) =>
+                                    e.getBoundingClientRect().right > bord ||
+                                    e.scrollWidth > e.clientWidth
+                            )
+                            .map((e) => e.textContent?.trim());
+                    }),
+                'coupés par la boîte, ou finis par « … »'
+            )
+            .toEqual([]);
+        await lignes.first().getByTestId('hidden-title-show').tap();
+        await expect(masques.getByTestId('hidden-titles-count')).toHaveText(
+            '12 titre(s) masqué(s)'
+        );
+        await expect(lignes.first()).toContainText('le numéro 12');
+
         // Lecture : un interrupteur de 46 × 28, à droite de sa ligne.
         await page.goto('/workspace/settings/playback');
         const interrupteur = page
@@ -303,6 +359,25 @@ test.describe('au téléphone tenu debout', () => {
         await expect(
             page.locator('[data-setting-id^="subtitles-"]')
         ).toHaveCount(1);
+
+        // 4.54 : à côté de l'image, un téléphone n'a jamais la place des
+        // épisodes « À suivre »…
+        const aSuivre = page.locator('[data-setting-id="player-up-next-card"]');
+        await aSuivre.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await image(page, 'tel-reglages-lecture-suivre');
+        await expect(aSuivre).toBeVisible();
+        await expect
+            .soft(page.locator('[data-setting-id="player-up-next-rail"]'))
+            .toHaveCount(0);
+        // … ni de programme sous elle : sa vue n'y change rien.
+        await page.goto('/workspace/settings/epg');
+        await expect(
+            page.locator('[data-setting-id="epg-offset"]')
+        ).toBeVisible();
+        await image(page, 'tel-reglages-guide');
+        await expect(
+            page.locator('[data-setting-id="epg-view-mode"]')
+        ).toHaveCount(0);
 
         // Apparence : la taille des jaquettes en valeur et chevron, ses
         // quatre crans cachés ; la ligne ouvre le choix.
@@ -551,7 +626,8 @@ test.describe('au téléphone tenu debout', () => {
     }) => {
         // La Bienvenue, la lecture, puis dix écrans rechargés.
         test.setTimeout(240_000);
-        const ecritures = await servePhoneFirebase(page);
+        // Le film en favori : mis sur le PC plus tard (4.65, plus bas).
+        const firebase = await servePhoneFirebase(page, 'favorites');
         const tmdb = await servirTitres(page);
         await page.addInitScript((tiroir) => {
             // L'app et son coffre (Vault.java) : ici, un tiroir de la page.
@@ -801,6 +877,40 @@ test.describe('au téléphone tenu debout', () => {
             await expect.poll(nombre, { timeout: 20_000 }).toBe(entier);
         }
 
+        await test.step('un film mis en favori sur le PC : l’app rouverte le prend toute seule, ses Favoris ouverts (4.65)', async () => {
+            firebase.notYet.clear();
+            firebase.reads.length = 0;
+            // Sa dernière lecture, il y a deux minutes.
+            await page.evaluate((cle) => {
+                const lue = JSON.parse(localStorage.getItem(cle) ?? '{}');
+                lue.readAt -= 120_000;
+                localStorage.setItem(cle, JSON.stringify(lue));
+            }, SAUVEGARDE);
+            await page.goto('/workspace/global-favorites');
+            await expect(
+                page.locator('.fav-pills:visible, .fav-empty:visible').first()
+            ).toBeVisible({ timeout: 30_000 });
+            const films = page.locator('.fav-pills [data-pill="movie"]');
+            const unSeul = films
+                .locator('.fav-pill__count')
+                .filter({ hasText: /^\s*1\s*$/ });
+            await expect(unSeul).toHaveCount(0);
+            await expect(unSeul).toHaveCount(1, { timeout: 40_000 });
+            await films.tap();
+            await expect(
+                page.locator('app-unified-grid-tab app-content-card')
+            ).toHaveCount(1);
+            // Une ouverture : chaque branche une fois, et rien de lourd.
+            const lues = firebase.reads.map(({ branch }) => branch);
+            expect(lues).toContain('favorites');
+            expect(new Set(lues).size).toBe(lues.length);
+            const octets = firebase.reads.reduce(
+                (n, { bytes }) => n + bytes,
+                0
+            );
+            expect(octets).toBeLessThan(30_000);
+        });
+
         // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
         // retaper pour relire ; relue, la catégorie montrée ici le reste.
         await page.goto('/workspace/settings/overview');
@@ -858,6 +968,38 @@ test.describe('au téléphone tenu debout', () => {
             await expect(bouton).toBeChecked({ checked: false });
             await expect(barre).toHaveCount(0);
         });
-        expect(ecritures).toEqual([]);
+
+        // 4.43 (Hugo, 23 déc. 2026 à 23:30 : « je valide tse 2 choix ») :
+        // toutes les 24 h d'origine, chaque passage relit tout le catalogue.
+        await test.step('« Recherche des nouveautés » : toutes les 24 h, et son choix gardé', async () => {
+            await page.goto('/workspace/settings/general');
+            const francais = page.locator(
+                '[data-setting-id="show-french-content-only"]'
+            );
+            await expect(francais).toBeVisible({ timeout: 30_000 });
+            // Photographiée depuis sa voisine : l'écran d'avant n'a pas la ligne.
+            await francais.evaluate((e) =>
+                e.scrollIntoView({ block: 'start' })
+            );
+            await pictureForCase(page, 'tel-recherche-nouveautes');
+            const nouveautes = page.locator(
+                '.setting-item[data-setting-id="xtream-update-period"]'
+            );
+            const choisi = nouveautes.locator('.mat-mdc-select-value');
+            await expect(choisi).toHaveText('Toutes les 24 h');
+            await expect(nouveautes.locator('p')).toContainText('forfait');
+
+            await nouveautes.locator('.mat-mdc-select-trigger').tap();
+            await page.getByTestId('xtream-update-period-6h').tap();
+            await page.getByTestId('save-settings').tap();
+            await expect(page.getByTestId('settings-unsaved-bar')).toHaveCount(
+                0
+            );
+            await page.reload();
+            await expect(choisi).toHaveText('Toutes les 6 h', {
+                timeout: 30_000,
+            });
+        });
+        expect(firebase.writes).toEqual([]);
     });
 });

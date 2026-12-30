@@ -42,6 +42,7 @@ import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
+import { loadColumnLines } from '../workspace-context-panel/context-column-lines';
 import {
     afterPhoneRests,
     warmBarPages,
@@ -306,6 +307,8 @@ export class WorkspaceShellComponent {
         if (showcase) {
             warmPlayerChunk(router, showcase);
         }
+        // The lines of its column too: there from the list's first image.
+        warmPlayerChunk(router, loadColumnLines);
         warmBarPages(router, inject(Injector));
 
         // The pages scroll in this shell's scroller, which stays from one page

@@ -136,7 +136,8 @@ const jobs = () =>
         .split('\n')
         .filter((line) => /^\s*JOB #.*FilmTransfer/.test(line)).length;
 
-/** Presses a button of the card, opened first when Android shows it folded. */
+/** Presses a button of the card, opened first when Android shows it folded: at the height of its film, for the
+ * others on the screen (a missed call, a keyboard) open too. */
 async function press(label) {
     let words = [];
     try {
@@ -150,7 +151,11 @@ async function press(label) {
                 shell('input', 'tap', ...button.at);
                 return words;
             }
-            const folded = nodes.findLast(({ opens }) => opens);
+            const film = nodes.find(({ text }) => /^Film \d+$/.test(text));
+            const far = ({ at }) => Math.abs(at[1] - film.at[1]);
+            const [folded] = nodes
+                .filter(({ opens }) => opens && film)
+                .sort((one, other) => far(one) - far(other));
             if (folded) shell('input', 'tap', ...folded.at);
         }
     } finally {

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/phone-app.lazy.ts b/apps/web/src/app/services/phone-app.lazy.ts
+index 0d0acefa5..62883a9c1 100644
+--- a/apps/web/src/app/services/phone-app.lazy.ts
++++ b/apps/web/src/app/services/phone-app.lazy.ts
+@@ -13,7 +13,7 @@ import { hearSharedList } from './phone-shared-list';
+  */
+ export function hearPhoneApp(page: Window, injector: Injector): void {
+     // « Téléphone » where the PC says « disque » (`assets/phone-words/`).
+-    sayPhoneWords(injector);
++    
+     // Where VLC left a film it was handed (`OtherPlayer.java`).
+     hearOtherPlayer(page, injector);
+     // « Partager » to Aurora (`SharedList.java`).

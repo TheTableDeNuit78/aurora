@@ -10,6 +10,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { channelTunedAgain } from './channel-tuned-again';
 import {
     PLAYER_PREFERRED_LANGUAGES,
@@ -38,10 +39,12 @@ export interface PlayerTitleSource {
     /** `createPlaybackSessionKey` of the content: source and content scoped. */
     readonly playbackSessionKey: Signal<string>;
     /** What it reads: tells an M3U film from a channel (idea 4). */
-    readonly resolvedPlayback?: Signal<{
-        readonly streamUrl: string;
-        readonly title: string;
-    }>;
+    readonly resolvedPlayback?: Signal<
+        Pick<
+            ResolvedPortalPlayback,
+            'streamUrl' | 'title' | 'contentInfo' | 'knownDurationSeconds'
+        >
+    >;
 }
 
 /** Provided by the player view; absent, the controls remember nothing. */

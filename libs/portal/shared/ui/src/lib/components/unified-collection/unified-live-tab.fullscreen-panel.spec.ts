@@ -646,16 +646,40 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         });
 
         it('walks the list as it is shown, round at both ends, past a channel gone from its source', async () => {
-            show([
-                row('C'),
-                row('A'),
-                { ...row('B'), catalogStatus: 'missing' },
-                row('D'),
-            ]);
+            const until = (title: string, minutes: number) => ({
+                title,
+                start: new Date(Date.now() - 36e5).toISOString(),
+                stop: new Date(Date.now() + minutes * 6e4).toISOString(),
+            });
+            streamResolver.loadEpgForItems.mockResolvedValue(
+                new Map([
+                    ['C', until('Journal de 20 h', 10)],
+                    ['D', until('Fini', -10)],
+                ])
+            );
+            show(
+                [
+                    row('C'),
+                    row('A'),
+                    { ...row('B'), catalogStatus: 'missing' as const },
+                    row('D'),
+                ].map((one) => ({ ...one, tvgId: undefined }))
+            );
             fixture.componentRef.setInput('sortMode', 'name-asc');
             fixture.detectChanges();
             await choose('A');
 
+            // 4.25 (C720 A): named to a finger before it lifts, with what is
+            // on there now; asking for it opens nothing.
+            expect(component.zapTarget('next')).toEqual({
+                name: 'C',
+                programme: 'Journal de 20 h',
+            });
+            expect(component.zapTarget('previous')).toEqual({
+                name: 'D',
+                programme: null,
+            });
+            expect(component.activeItem()?.name).toBe('A');
             expect(await press('next')).toBe('C');
             expect(await press('next')).toBe('D');
             expect(await press('next')).toBe('A');
@@ -675,11 +699,14 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
 
             // On screen: C, A, B, D.
             const walked: (string | undefined)[] = [];
+            const named: (string | undefined)[] = [];
             for (let presses = 0; presses < 4; presses++) {
+                named.push(component.zapTarget('next')?.name);
                 walked.push(await press('next'));
                 played();
             }
             expect(walked).toEqual(['A', 'B', 'D', 'C']);
+            expect(named).toEqual(walked);
 
             // Chosen by hand, the list as it is now shown: B, C, D, A.
             await choose('B');
@@ -728,6 +755,7 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
             arrange();
             fixture.detectChanges();
 
+            expect(component.zapTarget('next')).toBeNull();
             expect(component.zapChannel('next')).toBe(false);
             expect(component.zapChannel('previous')).toBe(false);
             expect(

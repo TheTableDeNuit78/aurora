@@ -5,6 +5,7 @@ import {
     AURORA_HOME_HIDDEN_STORAGE_KEY,
     AURORA_LISTS_TAKEN_EVENT,
     AURORA_LIVE_VERSIONS_STORAGE_KEY,
+    AURORA_OWN_LISTS_EVENT,
     AURORA_SHEET_CHOICE_KEY_PREFIX,
     AURORA_TITLE_LISTS_EVENT,
     AURORA_TITLE_LISTS_STORAGE_KEY,
@@ -18,9 +19,11 @@ import {
     auroraHomeHiddenMarksOf,
     auroraHomeHiddenWrite,
     auroraTitleListsText,
+    mergeAuroraOwnList,
     mergeAuroraTitleLists,
     parseAuroraHomeHiddenStore,
     parseAuroraTitleLists,
+    type AuroraOwnListName,
 } from '@iptvnator/shared/interfaces/aurora-sync';
 
 /**
@@ -45,8 +48,8 @@ import {
  *
  * 3R-SAUVEGARDE-TITRES-CACHES-RECHERCHES-F1 (22 Dec 2026): the titles hidden
  * one by one and the searches he waits for were in no backup, lost with this
- * window's storage. They leave with the Home list, at its rounds; a PC that
- * had none at the launch takes them whole, one that has its own keeps it.
+ * window's storage. They leave with the Home list; a device that has none
+ * takes them whole, one that has its own merges them (below).
  *
  * Idea 44 (23 Dec 2026): the version chosen for a channel, the same way.
  *
@@ -58,14 +61,27 @@ import {
  * Idea 122 (22 Dec 2026): his own lists of films and series are merged at
  * each read-back, title by title, as the Home marks are, and handed to the
  * base at each gesture.
+ *
+ * DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1 (Hugo, 29 Dec 2026 at 20:32):
+ * so are the titles hidden one by one, the searches he waits for and the
+ * versions chosen (`aurora-own-lists.ts`). A device that had a list of its
+ * own, even an empty one, refused every other: a channel hidden on his PC
+ * stayed on his phone.
  */
 export type BackupLists = AuroraBackupLists;
 
-/** The lists never merged: a new PC takes them, no other. */
+/** The lists `mergeAuroraOwnList` merges, the latest gesture winning. */
 const OWN_LISTS = [
     ['hiddenTitles', AURORA_HIDDEN_TITLES_STORAGE_KEY],
     ['waitedSearches', AURORA_WAITED_SEARCHES_STORAGE_KEY],
     ['liveVersions', AURORA_LIVE_VERSIONS_STORAGE_KEY],
+] as const;
+
+/** Where this window keeps each list two devices merge. */
+export const WINDOW_LISTS = [
+    ['homeHidden', AURORA_HOME_HIDDEN_STORAGE_KEY],
+    ['titleLists', AURORA_TITLE_LISTS_STORAGE_KEY],
+    ...OWN_LISTS,
 ] as const;
 
 export type BackupListsBridge = Pick<
@@ -97,11 +113,7 @@ export const BACKUP_LISTS_EVERY_MS = 30_000;
 export function readWindowLists(storage: Storage): BackupLists {
     const lists: BackupLists = {};
     try {
-        for (const [name, key] of [
-            ['homeHidden', AURORA_HOME_HIDDEN_STORAGE_KEY],
-            ['titleLists', AURORA_TITLE_LISTS_STORAGE_KEY],
-            ...OWN_LISTS,
-        ] as const) {
+        for (const [name, key] of WINDOW_LISTS) {
             const text = storage.getItem(key);
             if (text !== null) lists[name] = text;
         }
@@ -194,10 +206,28 @@ function mergeTitleLists(storage: Storage, read: string): boolean {
     }
 }
 
+/** Merges one of `OWN_LISTS` read back, or takes it whole; true: it moved. */
+function mergeOwnList(
+    storage: Storage,
+    name: AuroraOwnListName,
+    key: string,
+    read: string
+): boolean {
+    try {
+        const mine = storage.getItem(key);
+        const next =
+            mine === null ? read : mergeAuroraOwnList(name, mine, read).text;
+        if (next === null) return false;
+        storage.setItem(key, next);
+        return true;
+    } catch {
+        return false; // A storage that refuses: the next read-back tries again.
+    }
+}
+
 /**
- * The lists of a backup read back, taken by this window: one it already has
- * (`own`, or in its storage) is never replaced; the Home marks and his own
- * lists of titles are merged.
+ * The lists of a backup read back, merged into this window's; the sheets
+ * chosen by hand (`own`, or in its storage) are never replaced.
  * The PC's read-back and the phone's reading of Firebase (the mobile app,
  * 4.2) both come here. True when sheets chosen by hand were taken.
  */
@@ -213,11 +243,7 @@ export function takeBackupLists(
     let taken = false;
     for (const [name, key] of OWN_LISTS) {
         const text = lists[name];
-        if (
-            own[name] === undefined &&
-            isListText(text) &&
-            putIfAbsent(storage, key, text)
-        )
+        if (isListText(text) && mergeOwnList(storage, name, key, text))
             taken = true;
     }
     if (taken) host.window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
@@ -341,12 +367,13 @@ export function startBackupLists(
     };
     host.document.addEventListener('visibilitychange', onVisibility);
     // « Vider », « Retirer de ton accueil », the phone's marks, a title put in
-    // one of his lists: at once.
+    // one of his lists, a channel hidden or shown again: at once.
     const onMoved = (): void => send();
     host.window.addEventListener(AURORA_HOME_HIDDEN_EVENT, onMoved);
     host.window.addEventListener(AURORA_TITLE_LISTS_EVENT, onMoved);
-    // Every read-back: a new PC takes the lists, any PC merges the Home marks
-    // and his own lists of titles.
+    host.window.addEventListener(AURORA_OWN_LISTS_EVENT, onMoved);
+    // Every read-back: a new PC takes the lists, any PC merges them (the
+    // sheets chosen by hand apart).
     const stopReadBack = bridge.onFirebaseBackupSettingsRestored?.(() =>
         readBack()
     );
@@ -358,6 +385,7 @@ export function startBackupLists(
         host.document.removeEventListener('visibilitychange', onVisibility);
         host.window.removeEventListener(AURORA_HOME_HIDDEN_EVENT, onMoved);
         host.window.removeEventListener(AURORA_TITLE_LISTS_EVENT, onMoved);
+        host.window.removeEventListener(AURORA_OWN_LISTS_EVENT, onMoved);
         stopReadBack?.();
     };
 }

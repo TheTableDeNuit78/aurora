@@ -321,20 +321,27 @@ test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
                 SERIES
             );
             // Trois affiches par rangée, comme Films ; rien ne glisse de côté.
-            const hauts = await grilles
-                .nth(0)
-                .locator('mat-card')
-                .evaluateAll((cartes) =>
-                    cartes.map((e) => Math.round(e.getBoundingClientRect().top))
-                );
-            expect(new Set(hauts.slice(0, 3)).size).toBe(1);
-            expect(hauts[3]).toBeGreaterThan(hauts[0]);
-            expect(
-                await laPage.evaluate(({ parentElement: hote }) =>
-                    hote ? hote.scrollWidth - hote.clientWidth : null
+            await expect
+                .poll(() =>
+                    grilles
+                        .nth(0)
+                        .locator('mat-card')
+                        .evaluateAll((cartes) => {
+                            const [a, b, c, d] = cartes.map((e) =>
+                                Math.round(e.getBoundingClientRect().top)
+                            );
+                            return a === b && b === c && d > a;
+                        })
                 )
-            ).toBe(0);
-            expect(await tropPetits(page)).toEqual([]);
+                .toBe(true);
+            await expect
+                .poll(() =>
+                    laPage.evaluate(({ parentElement: hote }) =>
+                        hote ? hote.scrollWidth - hote.clientWidth : null
+                    )
+                )
+                .toBe(0);
+            await expect.poll(() => tropPetits(page)).toEqual([]);
 
             await page.getByTestId('new-titles-chip-series').tap();
             await expect(grilles.nth(0)).toBeHidden();

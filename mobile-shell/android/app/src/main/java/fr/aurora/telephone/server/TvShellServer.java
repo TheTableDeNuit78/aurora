@@ -41,7 +41,7 @@ import fi.iki.elonen.NanoHTTPD;
  *   <li>{@code /kept} → one of them, to be played ({@link KeptFilms}), by the key in its address;</li>
  *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend});</li>
  *   <li>{@code /film?u=} → a film whose sound this Chrome needs help with, and {@code /film/tracks?u=} → its sounds,
- *       {@code /film/subtitles?u=} → its subtitles, {@code /film/subtitle/<number>.png} → one of their pictures ({@link FilmRelay});</li>
+ *       {@code /film/languages?u=} → how many sounds and subtitles any film has, {@code /film/subtitles?u=} → its subtitles, {@code /film/subtitle/<number>.png} → one of their pictures ({@link FilmRelay});</li>
  *   <li>everything else → Aurora's page ({@link ShellSite}), the one in the APK or a newer one ({@link PageStore}).</li>
  * </ul>
  * Bound to 127.0.0.1 only, and closed to whoever does not hold the {@link PageKey}: every other app of
@@ -191,7 +191,8 @@ public final class TvShellServer extends NanoHTTPD {
         try {
             // NanoHTTPD says nothing of a film cut midway: only the end of the connection tells the page.
             if (uri.equals("/film")) return close(film(session));
-            if (uri.equals("/film/tracks")) return close(filmTracks(session));
+            if (uri.equals("/film/tracks")) return close(filmTracks(session, false));
+            if (uri.equals("/film/languages")) return close(filmTracks(session, true));
             if (uri.equals("/film/subtitles")) return close(filmSubtitles(session));
             if (uri.startsWith("/film/subtitle/")) return close(filmSubtitle(uri));
             if (uri.startsWith("/api")) {
@@ -295,11 +296,12 @@ public final class TvShellServer extends NanoHTTPD {
     }
 
     /** Refused, or not a film: the page asks for it all the same, and hears why. */
-    private Response filmTracks(IHTTPSession session) {
+    private Response filmTracks(IHTTPSession session, boolean counted) {
         String url = asked(session, "u");
         if (url == null) return error(Response.Status.BAD_REQUEST, "A film is read by its address");
         try {
-            String tracks = films.tracks(url, session.getHeaders().get("user-agent"));
+            String agent = session.getHeaders().get("user-agent");
+            String tracks = counted ? films.languages(url, agent) : films.tracks(url, agent);
             if (tracks != null) return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", tracks);
         } catch (IOException e) {
             Log.w(ShellApp.TAG, "the sounds of a film cannot be read: " + DiagnosticRedactor.redact(e.toString()));

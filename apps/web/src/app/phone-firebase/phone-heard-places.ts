@@ -2,7 +2,8 @@
  * Where, in Hugo's backup, what his PCs heard of each account is (the mobile
  * app, 4.7): written after each reading of the backup, when its accounts are
  * open; the day's reading of the titles (`phone-heard`) then opens nothing.
- * Hashes and a date alone: no name, no address, no password.
+ * Hashes, a date and the ids his PCs drew at random alone: no name, no
+ * address, no password.
  */
 import {
     backupEntryFingerprint,
@@ -24,28 +25,37 @@ export interface HeardPlaces {
     readonly askedAt: number;
     /** An account of this phone (`accountMark`) → its places in the backup. */
     readonly places: Readonly<Record<string, readonly string[]>>;
+    /** And its ids there, which his lists name it by (`phone-lists`). */
+    readonly ids: Readonly<Record<string, readonly string[]>>;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
+function textsBy(kept: unknown): Record<string, string[]> {
+    const texts: Record<string, string[]> = {};
+    if (!isRecord(kept)) return texts;
+    for (const [mark, all] of Object.entries(kept))
+        if (Array.isArray(all))
+            texts[mark] = all.filter((one) => typeof one === 'string');
+    return texts;
+}
+
 export function readHeardPlaces(uid: string): HeardPlaces {
-    const places: Record<string, string[]> = {};
     try {
         const kept: unknown = JSON.parse(
             localStorage.getItem(PREFIX + uid) ?? '{}'
         );
-        if (!isRecord(kept)) return { askedAt: 0, places };
-        if (isRecord(kept['places']))
-            for (const [mark, segments] of Object.entries(kept['places']))
-                if (Array.isArray(segments))
-                    places[mark] = segments.filter(
-                        (segment) => typeof segment === 'string'
-                    );
-        return { askedAt: Number(kept['askedAt']) || 0, places };
+        if (isRecord(kept))
+            return {
+                askedAt: Number(kept['askedAt']) || 0,
+                places: textsBy(kept['places']),
+                ids: textsBy(kept['ids']),
+            };
     } catch {
-        return { askedAt: 0, places };
+        // Damaged: as never read.
     }
+    return { askedAt: 0, places: {}, ids: {} };
 }
 
 export function keepHeardPlaces(uid: string, kept: HeardPlaces): void {
@@ -81,14 +91,17 @@ export async function rememberHeardPlaces(
     accounts: readonly PhoneBackupAccount[]
 ): Promise<void> {
     const places: Record<string, string[]> = {};
+    const ids: Record<string, string[]> = {};
     for (const account of accounts) {
         const mark = accountMark(accountPlaylist(account));
         if (mark === null) continue;
         (places[mark] ??= []).push(await phoneHashedSegment(account.id));
+        (ids[mark] ??= []).push(account.id);
     }
     const before = readHeardPlaces(uid);
     const known = Object.keys(places).every((mark) =>
         places[mark].every((place) => before.places[mark]?.includes(place))
     );
-    keepHeardPlaces(uid, { askedAt: known ? before.askedAt : 0, places });
+    const askedAt = known ? before.askedAt : 0;
+    keepHeardPlaces(uid, { askedAt, places, ids });
 }

@@ -126,7 +126,7 @@ describe('SearchWaitComponent', () => {
         expect(el('search-wait-stop')).not.toBeNull();
     });
 
-    it('shown only with « Aucun résultat »: never with results, a search in flight or failed, a short term, no account, or off the PC', () => {
+    it('shown only with « Aucun résultat »: never with results, a search in flight or failed, a short term, no account, or in a browser', () => {
         for (const inputs of [
             { results: 2 },
             { busy: true },
@@ -140,6 +140,17 @@ describe('SearchWaitComponent', () => {
         }
         setUp(false);
         expect(el('search-wait')).toBeNull();
+    });
+
+    it('in the phone app too, which updates its lists itself (4.47)', () => {
+        const phone = globalThis as { AuroraPhone?: unknown };
+        phone.AuroraPhone = { tell: jest.fn() };
+        try {
+            setUp(false);
+            expect(el('search-wait-ask')).not.toBeNull();
+        } finally {
+            delete phone.AuroraPhone;
+        }
     });
 
     it('a waited title that arrived, found by his own search, is seen: no toast for it at the next launch', () => {

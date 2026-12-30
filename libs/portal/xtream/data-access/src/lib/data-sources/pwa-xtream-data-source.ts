@@ -7,6 +7,8 @@ import {
     Injector,
 } from '@angular/core';
 import {
+    type AccountTakeoverChoice,
+    type AccountTakeoverPreview,
     type VodSourceCandidateRow,
     AURORA_CATALOG_PATH,
     type AuroraCatalogType,
@@ -249,9 +251,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.savePlaylistsToStorage(filtered);
 
         // Also clear favorites and recent items for this playlist
+        const gone = { accountLeaves: true };
         this.collectionStorage.clearCollectionItemsForPlaylist(playlistId);
-        this.collectionStorage.clearFavoritesForPlaylist(playlistId);
-        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
+        this.collectionStorage.clearFavoritesForPlaylist(playlistId, gone);
+        this.collectionStorage.clearRecentItemsForPlaylist(playlistId, gone);
         this.clearPlaybackPositionsForPlaylist(playlistId);
 
         // Clear cache
@@ -1145,19 +1148,24 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     }
 
     private savePlaybackPositionsToStorage(
-        positions: Record<string, PlaybackPositionData[]>
+        positions: Record<string, PlaybackPositionData[]>,
+        options?: { accountLeaves?: boolean }
     ): void {
         writeXtreamUserDataMap(
             this.userDataStorage,
             STORAGE_KEYS.PLAYBACK_POSITIONS,
-            positions
+            positions,
+            options
         );
     }
 
+    /** The account leaves this device: no resume of it was taken off. */
     private clearPlaybackPositionsForPlaylist(playlistId: string): void {
         const allPositions = this.getPlaybackPositionsFromStorage();
         delete allPositions[playlistId];
-        this.savePlaybackPositionsToStorage(allPositions);
+        this.savePlaybackPositionsToStorage(allPositions, {
+            accountLeaves: true,
+        });
     }
 
     // =========================================================================
@@ -1607,6 +1615,33 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return lists.countProviderLists(this, store, playlistId);
         });
         return counts ?? null;
+    }
+
+    /**
+     * 4.69: « Reprendre depuis un autre compte » in the phone app, which has
+     * no PC (`provider-account-takeover`). Both reject: the box says it.
+     */
+    async previewTakeover(
+        from: string,
+        to: string
+    ): Promise<AccountTakeoverPreview> {
+        const [takeover, { store }] = await Promise.all([
+            import('./provider-account-takeover'),
+            this.auroraCatalogKit(),
+        ]);
+        return takeover.previewPhoneTakeover(this, store, from, to);
+    }
+
+    async applyTakeover(
+        from: string,
+        to: string,
+        choices: readonly AccountTakeoverChoice[]
+    ): Promise<void> {
+        const [takeover, { store }] = await Promise.all([
+            import('./provider-account-takeover'),
+            this.auroraCatalogKit(),
+        ]);
+        await takeover.applyPhoneTakeover(this, store, from, to, choices);
     }
 
     /**

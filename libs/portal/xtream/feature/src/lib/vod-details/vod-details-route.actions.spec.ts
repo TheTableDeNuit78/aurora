@@ -942,6 +942,16 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(
             host.querySelector('[data-testid="vod-download-start"]')
         ).toBeNull();
+        // On a phone, no pointer says what a round does: its word is there.
+        const words = ['vod-download-done', 'vod-play-provider'].map((id) =>
+            host
+                .querySelector(`[data-testid="${id}"] .icon-btn__word`)
+                ?.textContent?.trim()
+        );
+        expect(words).toEqual([
+            'EMBEDDED_MPV.PLAYER.DOWNLOAD_DONE',
+            'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE',
+        ]);
 
         primary?.click();
         await fixture.whenStable();

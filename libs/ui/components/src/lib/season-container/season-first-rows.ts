@@ -43,7 +43,10 @@ export interface SeasonFirstRows {
  *
  * 5-FICHE-SERIE-LIGNES-D-ATTENTE-TOUTES-F6: the waiting rows of a sheet never
  * opened before too, one per episode until TMDB answers. The others are never
- * built, unless the reader scrolls or the window changes.
+ * built, but those the window comes to show. All of them at the first move,
+ * those of 300 episodes held the picture of an episode resumed from a card's
+ * menu back by 130 to 150 ms: its player moves the page as it opens (30 Dec
+ * 2026).
  *
  * 5-FICHE-SERIE-LONGUE-SAISON-D-UN-BLOC-F6: the others come a few an image.
  * Built at once, those of a season of 300 episodes froze the sheet for a
@@ -135,7 +138,7 @@ export function createSeasonFirstRows(list: {
                         frame = view.requestAnimationFrame(() => {
                             const more = missing();
                             if (more > 0) {
-                                buildNow(waiting ? all : rows + more);
+                                buildNow(rows + more);
                             } else if (!held) {
                                 timer = view.setTimeout(() =>
                                     build(rows + ROWS_AN_IMAGE)
@@ -148,7 +151,7 @@ export function createSeasonFirstRows(list: {
             );
             // No later pass brings the rows a move comes to show.
             const buildShown = () => {
-                const more = waiting ? all : missing();
+                const more = missing();
                 if (more > 0) {
                     buildNow(built().length + Math.max(more, ROWS_AN_IMAGE));
                 }

@@ -1,8 +1,20 @@
-import type { HttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
+import {
+    HttpTestingController,
+    provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+    TranslateLoader,
+    TranslateModule,
+    TranslateService,
+    type TranslationObject,
+} from '@ngx-translate/core';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { firstValueFrom, of, throwError } from 'rxjs';
-import { wordsLoader } from './phone-words';
+import { of, Subject } from 'rxjs';
+import { hearPhoneApp } from './services/phone-app.lazy';
 
 // The web tests run as ES modules (no __dirname): from the workspace root, as
 // Nx runs them, or from apps/web — as french-only.spec.ts finds them.
@@ -27,43 +39,93 @@ const holes = (text = '') => (text.match(/\{\{\w+\}\}/g) ?? []).sort();
 
 describe('the words of the phone app (6.3)', () => {
     const page = globalThis as { AuroraPhone?: unknown };
-    const FILES: Record<string, object> = {
-        './assets/i18n/fr.json': { A: { DISK: 'disque', B: 'b' }, C: 'c' },
-        './assets/phone-words/fr.json': { A: { DISK: 'téléphone' } },
+    const FR = './assets/phone-words/fr.json';
+    const EN = './assets/phone-words/en.json';
+    const PC = { A: { DISK: 'disque', B: 'b' }, C: 'c' };
+    const BOTH = { A: { DISK: 'téléphone', B: 'b' }, C: 'c' };
+
+    /** The page in that app; its French comes when the test says so. */
+    const opened = (app?: object) => {
+        TestBed.resetTestingModule();
+        page.AuroraPhone = app;
+        const french = new Subject<TranslationObject>();
+        const getTranslation = (lang: string) =>
+            lang === 'fr' ? french : of({ C: 'c' });
+        TestBed.configureTestingModule({
+            imports: [
+                TranslateModule.forRoot({
+                    loader: {
+                        provide: TranslateLoader,
+                        useValue: { getTranslation },
+                    },
+                }),
+            ],
+            providers: [provideHttpClient(), provideHttpClientTesting()],
+        });
+        const translate = TestBed.inject(TranslateService);
+        return {
+            translate,
+            http: TestBed.inject(HttpTestingController),
+            // As main.ts, once the page runs.
+            say: () =>
+                hearPhoneApp(
+                    { addEventListener: jest.fn() } as unknown as Window,
+                    TestBed.inject(Injector)
+                ),
+            comes: () => french.next(PC),
+            words: () => translate.translations['fr'],
+        };
     };
-    const asked = (files = FILES) => {
-        const get = jest.fn((url: string) =>
-            url in files ? of(files[url]) : throwError(() => new Error('404'))
-        );
-        const loader = wordsLoader({ get } as unknown as HttpClient);
-        return { get, words: firstValueFrom(loader.getTranslation('fr')) };
-    };
+    const phone = () => ({ tell: jest.fn(), downloads: {} });
 
     afterEach(() => {
         delete page.AuroraPhone;
     });
 
-    it('asks for them only where the phone downloads, over the others', async () => {
-        for (const app of [undefined, { tell: jest.fn() }]) {
-            page.AuroraPhone = app;
-            const { get, words } = asked();
-            expect(await words).toEqual(FILES['./assets/i18n/fr.json']);
-            expect(get).toHaveBeenCalledTimes(1);
+    it('lays them over the others, once those are there', () => {
+        for (const when of ['before', 'during', 'after']) {
+            const { translate, http, say, comes, words } = opened(phone());
+            if (when === 'before') say();
+            translate.use('fr');
+            if (when === 'during') say();
+            // Asked now, they would be under the others, not over them.
+            http.expectNone(FR);
+            comes();
+            if (when === 'after') say();
+            http.expectOne(FR).flush({ A: { DISK: 'téléphone' } });
+            expect(words()).toEqual(BOTH);
+            // Another language, then this one again: still there, asked once.
+            translate.use('en');
+            http.expectOne(EN).flush({});
+            translate.use('fr');
+            http.expectNone(FR);
+            expect(translate.instant('A.DISK')).toBe('téléphone');
         }
-        page.AuroraPhone = { tell: jest.fn(), downloads: {} };
-        expect(await asked().words).toEqual({
-            A: { DISK: 'téléphone', B: 'b' },
-            C: 'c',
-        });
     });
 
-    it('keeps the others when its own do not come, never the reverse', async () => {
-        page.AuroraPhone = { tell: jest.fn(), downloads: {} };
-        const [own, phone] = Object.keys(FILES);
-        expect(await asked({ [own]: FILES[own] }).words).toEqual(FILES[own]);
-        await expect(asked({ [phone]: FILES[phone] }).words).rejects.toThrow(
-            '404'
-        );
+    it('never asks for them where the phone does not download', () => {
+        for (const app of [undefined, { tell: jest.fn() }]) {
+            const { translate, http, say, comes, words } = opened(app);
+            say();
+            translate.use('fr');
+            comes();
+            http.expectNone(FR);
+            expect(words()).toEqual(PC);
+        }
+    });
+
+    it('keeps the others when its own do not come, and asks again', () => {
+        const { translate, http, say, comes, words } = opened(phone());
+        translate.use('fr');
+        comes();
+        say();
+        http.expectOne(FR).flush('', { status: 404, statusText: 'Not Found' });
+        expect(words()).toEqual(PC);
+        translate.use('en');
+        http.expectOne(EN).flush({});
+        translate.use('fr');
+        http.expectOne(FR).flush({ A: { DISK: 'téléphone' } });
+        expect(words()).toEqual(BOTH);
     });
 
     it.each(['fr', 'en'])(
