@@ -1,5 +1,5 @@
 {
- "source": "6ebc319ebfb8698c1d79bf7f5a2a68b6f1a4a8aa",
+ "source": "d10c94d5add69c632ac4e5af54c53b58345953a0",
  "lots": [
   "commit",
   "petits.json",
@@ -9,63 +9,63 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "lecteur-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "lecteur-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "lecteur-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "lecteur-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-normal-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "lecteur-planche.png"
+    "defile-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-normal-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "lecteur-planche.png"
+    "defile-planche.png"
    ]
   }
  ],
