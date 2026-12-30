@@ -1,49 +1,121 @@
 {
- "source": "3ee90acba0a99170a8d838656f39523f159c6421",
+ "source": "0abed2479ceede680dbf64dbf4b0fdef090bc629",
  "lots": [
   "commit",
-  "aurora-own-lists.spec.ts",
-  "e2e-trois.json"
+  "app-startup-lost.spec.ts",
+  "settings-french-switch-phone.spec.ts",
+  "file-upload.component.spec.ts",
+  "url-upload.component.spec.ts",
+  "app-startup-status.component.spec.ts",
+  "french-no-break-spaces.spec.ts",
+  "french-tu.spec.ts",
+  "settings-french-switch.spec.ts",
+  "french-only-switch-phone.spec.ts",
+  "pwa-pc-unreachable.spec.ts",
+  "tmdb-match-dialog.component.spec.ts",
+  "fausses.cjs",
+  "e2e.json"
  ],
  "base": "1164e8939003f32b24c803f02e5db7304db9019c",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-demarrage-perdu.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/shared/interfaces/src/lib/aurora-own-lists.spec.ts"
+   "apps/web/src/app/app-startup-lost.spec.ts",
+   "apps/web/src/app/app-startup-status.component.spec.ts",
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/services/pwa-pc-unreachable.spec.ts",
+   "apps/web/src/app/settings/french-only-switch-phone.spec.ts",
+   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
+   "apps/web/src/app/settings/settings-french-switch.spec.ts",
+   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.spec.ts",
+   "libs/playlist/import/feature/src/lib/url-upload/url-upload.component.spec.ts",
+   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "textes453-1",
+    "specs": [
+     "apps/web/src/app/app-startup-lost.spec.ts"
+    ],
+    "tombe": "nor in the phone app, which has them too",
+    "dit": "l attente trop longue parle encore du PC dans l app"
+   },
+   {
+    "id": "textes453-2",
+    "specs": [
+     "apps/web/src/app/settings/settings-french-switch-phone.spec.ts"
+    ],
+    "tombe": "the PC away: says the hidden categories stay hidden",
+    "dit": "Francais seulement accuse encore le PC dans l app"
+   },
+   {
+    "id": "textes453-3",
+    "specs": [
+     "apps/web/src/app/settings/settings-french-switch-phone.spec.ts"
+    ],
+    "tombe": "the PC away: says the hidden categories stay hidden",
+    "dit": "Francais seulement n accuse plus le PC au navigateur"
+   },
+   {
+    "id": "textes453-4",
+    "specs": [
+     "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.spec.ts"
+    ],
+    "tombe": "says to drop a file, never in the phone app, which only browses",
+    "dit": "Glisse un fichier ici dans l app"
+   },
+   {
+    "id": "textes453-5",
+    "specs": [
+     "libs/playlist/import/feature/src/lib/url-upload/url-upload.component.spec.ts"
+    ],
+    "tombe": "shows the CORS note only when Electron is unavailable",
+    "dit": "l avis sur le serveur dans l app"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts",
-   "apps/web/src/app/backup-lists.spec.ts",
-   "apps/web/src/app/backup-lists.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/shared/database/src/lib/backup-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-lists.ts",
-   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
-   "libs/shared/database/src/lib/backup-setting-merge.ts",
-   "libs/shared/interfaces/src/aurora-sync.ts",
-   "libs/shared/interfaces/src/lib/aurora-list-keys.ts",
-   "libs/shared/interfaces/src/lib/aurora-own-lists.spec.ts",
-   "libs/shared/interfaces/src/lib/aurora-own-lists.ts"
+   "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "apps/web/src/app/app-startup-lost.spec.ts",
+   "apps/web/src/app/app-startup-status.component.ts",
+   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
+   "apps/web/src/app/settings/settings-snackbar.service.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.html",
+   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.spec.ts",
+   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts",
+   "libs/playlist/import/feature/src/lib/url-upload/url-upload.component.html",
+   "libs/playlist/import/feature/src/lib/url-upload/url-upload.component.spec.ts",
+   "libs/playlist/import/feature/src/lib/url-upload/url-upload.component.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 371,
-   "fois": 6,
-   "workers": 1,
-   "machine": 1
-  }
- ]
+ }
 }

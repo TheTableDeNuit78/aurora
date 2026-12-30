@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-snackbar.service.ts b/apps/web/src/app/settings/settings-snackbar.service.ts
+index 95b1bf29a..c286add30 100644
+--- a/apps/web/src/app/settings/settings-snackbar.service.ts
++++ b/apps/web/src/app/settings/settings-snackbar.service.ts
+@@ -60,7 +60,7 @@ export class SettingsSnackbarService {
+             this.translate.instant(
+                 phoneApp()
+                     ? 'SETTINGS.FRENCH_SWITCH_NOT_SHOWN'
+-                    : 'SETTINGS.FRENCH_SWITCH_PC_AWAY'
++                    : 'SETTINGS.FRENCH_SWITCH_NOT_SHOWN'
+             ),
+             this.translate.instant('CLOSE')
+         );

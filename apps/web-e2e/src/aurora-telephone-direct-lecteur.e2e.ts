@@ -184,6 +184,53 @@ async function lEmissionEnCours(page: Page) {
     expect(entre).toBeLessThan(20);
 }
 
+/** La rangée du haut ramenée d'un toucher sur l'image, si elle s'est cachée. */
+async function rangeeDuHaut(page: Page): Promise<void> {
+    const haut = page.locator('.live-player-phone__top');
+    await expect(async () => {
+        const classes = (await haut.getAttribute('class')) ?? '';
+        if (classes.includes('live-player-phone__top--hidden')) {
+            const b = await boite(lecteur(page).locator('video'));
+            await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height * 0.3);
+        }
+        await expect(haut).not.toHaveClass(/__top--hidden/, {
+            timeout: 1_000,
+        });
+    }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * 4.58 : le nom d'une émission touché ouvre sa fiche, celle du PC : le même
+ * nom, l'heure et le résumé ; fermée, la même chaîne joue encore, en grand.
+ */
+async function laFiche(
+    page: Page,
+    laquelle: 'now' | 'next',
+    image: string
+): Promise<void> {
+    const nom = page.locator(`[data-testid="live-player-phone-${laquelle}"]`);
+    const fiche = page.locator('.epg-programme-dialog-panel');
+    await page
+        .locator('video')
+        .evaluate((video) => video.setAttribute('data-avant-la-fiche', ''));
+    await expect(async () => {
+        await rangeeDuHaut(page);
+        await nom.tap({ timeout: 1_500 });
+        await expect(fiche).toBeVisible({ timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
+    const titre =
+        (await fiche.locator('.epg-dialog__title').textContent())?.trim() ?? '';
+    expect(titre).not.toBe('');
+    await expect(nom).toContainText(titre);
+    await expect(fiche.locator('.epg-dialog__desc')).not.toBeEmpty();
+    await page.screenshot({ path: test.info().outputPath(image) });
+    await fiche.locator('.epg-dialog__close').tap();
+    await expect(fiche).toHaveCount(0);
+    await expect(lecteur(page)).not.toHaveClass(/live-player-phone--mini/);
+    await expect(page.locator('video')).toHaveCount(1);
+    await expect(page.locator('video[data-avant-la-fiche]')).toHaveCount(1);
+}
+
 /** Le lecteur couvre tout l'écran, barres comprises. */
 async function toutLEcran(
     page: Page,
@@ -251,6 +298,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 path: testInfo.outputPath('direct-emission-en-cours.png'),
             });
             await lEmissionEnCours(page);
+            await laFiche(page, 'now', 'direct-fiche-emission.png');
             // La page du PC n'est plus là : ni la colonne, ni le guide.
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
@@ -360,19 +408,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             ).toBeLessThan(4);
 
             // L'émission et « Ensuite » à la suite du nom, sur sa ligne (3.35).
-            const haut = page.locator('.live-player-phone__top');
-            await expect(async () => {
-                const classes = (await haut.getAttribute('class')) ?? '';
-                if (classes.includes('live-player-phone__top--hidden')) {
-                    await page.touchscreen.tap(
-                        COUCHE.width / 2,
-                        COUCHE.height * 0.3
-                    );
-                }
-                await expect(haut).not.toHaveClass(/__top--hidden/, {
-                    timeout: 1_000,
-                });
-            }).toPass({ timeout: 15_000 });
+            await rangeeDuHaut(page);
             const emissions = page.locator(
                 '[data-testid="live-player-phone-guide"]'
             );
@@ -382,6 +418,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await page.screenshot({
                 path: test.info().outputPath('direct-couche-emission.png'),
             });
+            await laFiche(page, 'next', 'direct-couche-fiche-suivante.png');
         });
 
         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
