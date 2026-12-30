@@ -1,159 +1,195 @@
 {
- "source": "f26176903b276b07af3f321234908a933ccdc70a",
+ "source": "d392c13abcae6bfea5113b06aa42f841ee5276c5",
  "lots": [
   "commit",
-  "web-player-view.component.live-return.spec.ts",
-  "web-player-view.component.spec.ts",
-  "web-player-view.component.cut-restart.spec.ts",
-  "web-player-view.component.external-recovery.spec.ts",
-  "web-player-view.component.network-return.spec.ts",
-  "web-player-view.component.recovery.spec.ts",
-  "playback-diagnostic-panel.component.spec.ts",
-  "playback-diagnostic-panel.browser-support.spec.ts",
-  "playback-diagnostic-panel.offline.spec.ts",
-  "playback-diagnostic-panel.phone-probe.spec.ts",
-  "playback-diagnostic-server-busy.spec.ts",
-  "playback-diagnostic-source-stopped.spec.ts",
-  "player-controls.component.media-keys.spec.ts",
+  "provider-catalog-now.spec.ts",
+  "provider-catalog-kept.spec.ts",
+  "xtream-new-titles-load.spec.ts",
+  "xtream-new-titles-page.component.spec.ts",
+  "workspace-sources.component.spec.ts",
+  "pwa-kept-title-match.spec.ts",
+  "pwa-pc-recent.spec.ts",
+  "pwa-xtream-data-source.spec.ts",
   "fausses.cjs",
   "e2e.json"
  ],
- "base": "991bf9655fb3996d8acd55e78024ce9b95739b12",
+ "base": "70895fed9ffab5478069f23663d70b7439a4abee",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
    "captures": "apres",
    "images": [
-    "tel-chaine-tombee-apres.png",
-    "tel-chaine-tombee-couche-apres.png"
+    "tel-nouveautes-apres.png"
    ]
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-hors-ligne-lecteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
    "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "avant-chaine-tombee",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "id": "avant-nouveautes",
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "nom": "la carte d'avant, pour ses images : l'essai y tombe exprès",
+   "nom": "l'écran d'avant, pour son image : l'essai y tombe exprès",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 522,
-    "a": 525
+    "fichier": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+    "de": 313,
+    "a": 316
    },
    "captures": "avant",
    "images": [
-    "tel-chaine-tombee-avant.png",
-    "tel-chaine-tombee-couche-avant.png"
+    "tel-nouveautes-avant.png"
    ]
   }
  ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.browser-support.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-server-busy.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-source-stopped.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "suivante425-1",
+    "id": "nouveautes468-1",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "on a phone, has the channel before and the one after each side",
-    "dit": "la carte ne sait pas que c est une chaine"
+    "tombe": "what is new is kept for « Nouveautés »",
+    "dit": "les titres neufs sans leur date"
    },
    {
-    "id": "suivante425-2",
+    "id": "nouveautes468-2",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "on a phone, has the channel before and the one after each side",
-    "dit": "celle d apres ouvre celle d avant"
+    "tombe": "what is new is kept for « Nouveautés »",
+    "dit": "les series d une mise a jour remplacent ses films"
    },
    {
-    "id": "suivante425-3",
+    "id": "nouveautes468-3",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "a film on a phone: nothing beside",
-    "dit": "un film les a aussi"
+    "tombe": "what is new is kept for « Nouveautés »",
+    "dit": "les titres neufs s ajoutent a ceux d avant sans fin"
    },
    {
-    "id": "suivante425-4",
+    "id": "nouveautes468-4",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "a channel on the PC: nothing beside",
-    "dit": "le PC les a aussi"
+    "tombe": "what is new is kept for « Nouveautés »",
+    "dit": "deux mises a jour demandees de suite se melangent"
    },
    {
-    "id": "suivante425-5",
+    "id": "nouveautes468-5",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "greys both when the list holds no other channel",
-    "dit": "jamais grises"
+    "tombe": "what is new is kept for « Nouveautés »",
+    "dit": "un titre parti reste dans la page"
+   },
+   {
+    "id": "nouveautes468-6",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": "a deleted account takes its lists",
+    "dit": "un compte qui part laisse ses nouveautes"
+   },
+   {
+    "id": "nouveautes468-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "in the phone app: the titles its data source holds",
+    "dit": "une categorie cachee reste dans la premiere image"
+   },
+   {
+    "id": "nouveautes468-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "in the phone app: the titles its data source holds",
+    "dit": "le telephone lit la base du PC"
+   },
+   {
+    "id": "nouveautes468-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "in the phone app: the titles its data source holds",
+    "dit": "les series prennent les noms des categories de films"
+   },
+   {
+    "id": "nouveautes468-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts"
+    ],
+    "tombe": "the phone app: as its data source gives them",
+    "dit": "une sorte d une mise a jour plus ancienne revient"
+   },
+   {
+    "id": "nouveautes468-11",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+    ],
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "Voir n ouvre plus la page"
    }
   ],
   "formes": [
-   "apps/electron-backend/build-worker.js",
-   "apps/electron-backend/src/app/database/operations/account-takeover-match.ts",
-   "apps/electron-backend/src/app/database/operations/picture-sites.operations.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts",
-   "apps/electron-backend/src/app/services/moved-pictures.instance.ts",
-   "apps/electron-backend/src/app/services/moved-pictures.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-waiting-list.ts",
-   "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "apps/web/src/app/phone-copy.ts",
-   "apps/web/src/app/phone-moved-pictures.spec.ts",
-   "apps/web/src/app/phone-moved-pictures.ts",
-   "apps/web/src/main.ts",
+   "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "apps/web-e2e/src/telephone-import.fixture.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
-   "libs/shared/interfaces/src/lib/moved-picture-sites.ts",
-   "libs/shared/interfaces/src/lib/replaced-titles.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-new-titles.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page-phone.scss",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ]
  }
 }

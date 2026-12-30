@@ -126,6 +126,13 @@ export interface XtreamContentItem {
     playlist_name?: string;
 }
 
+/** An update's titles of one type, under his box and his categories (4.68). */
+export interface XtreamNewTitlesHeld {
+    /** The newest first. */
+    readonly rows: readonly XtreamContentItem[];
+    readonly categories: readonly XtreamCategory[];
+}
+
 /** Shared history can arrive before its native catalog row exists. */
 export interface XtreamRecentItem extends Omit<XtreamContentItem, 'id'> {
     id: number | null;
@@ -470,6 +477,16 @@ export interface IXtreamDataSource {
      */
     getPcRecentlyAdded?(french: boolean): Promise<AuroraRecentLists | null>;
 
+    /**
+     * 4.68: the phone app's only — the titles its last update brought, for the
+     * « Nouveautés » page; `null`: anywhere else, the database has them. Never
+     * throws.
+     */
+    getNewTitles?(
+        playlistId: string,
+        type: 'movie' | 'series'
+    ): Promise<XtreamNewTitlesHeld | null>;
+
     // =========================================================================
     // Recently Viewed Operations
     // =========================================================================
@@ -639,7 +656,10 @@ export interface IXtreamDataSource {
         playlistId: string
     ): Promise<KeptXtreamDetailAnswer[]>;
 
-    /** C145 d1: keeps a sheet's answer, its TMDB merge, or an opening. */
+    /**
+     * C145 d1: keeps a sheet's answer, its TMDB merge, or an opening. The page
+     * keeps none: a series' answer renumbers its episodes begun (4.25).
+     */
     keepDetailAnswer?(entry: XtreamDetailAnswerWrite): void;
 
     /**

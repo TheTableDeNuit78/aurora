@@ -18,6 +18,7 @@ import {
     PlaybackPositionData,
     XtreamPendingRestoreState,
     XtreamCategory,
+    XtreamDetailAnswerWrite,
     XtreamLiveStream,
     XtreamSerieItem,
     XtreamVodStream,
@@ -51,6 +52,7 @@ import {
     XtreamOperationOptions,
     XtreamCategoryFromDb,
     XtreamContentItem,
+    XtreamNewTitlesHeld,
     XtreamPcCategoryLists,
     XtreamPlayedContent,
     XtreamPlaylistData,
@@ -1076,6 +1078,33 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
     }
 
+    /**
+     * 4.25: no sheet is kept on this device, but a series' fresh one says the
+     * numbers its episodes have now, and where he stopped follows them.
+     */
+    keepDetailAnswer(entry: XtreamDetailAnswerWrite): void {
+        const { kind, playlistId, itemId, answer } = entry;
+        if (kind !== 'series' || answer === undefined) return;
+        this.renumberEpisodes(playlistId, Number(itemId), answer).catch(
+            (error) => this.logger.warn('Episodes keep their numbers', error)
+        );
+    }
+
+    /** In an idle moment: a long series' answer, 2 MB, is read once more. */
+    private async renumberEpisodes(
+        playlistId: string,
+        seriesXtreamId: number,
+        answer: string
+    ): Promise<void> {
+        const [positions, { whenIdle }] = await Promise.all([
+            this.playbackPositions(),
+            import('../streaming-platforms.util'),
+            this.userDataRead(),
+        ]);
+        await new Promise<void>((idle) => whenIdle(() => idle()));
+        positions.renumberEpisodes(playlistId, seriesXtreamId, answer);
+    }
+
     /** See `IXtreamDataSource.warmPlaybackPositions`: the module, unread. */
     warmPlaybackPositions(): Promise<unknown> {
         return import('./pwa-playback-positions');
@@ -1595,6 +1624,19 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // « None kept », found before they came, is no longer true.
         this.forgetMissingLists(playlistId, types);
         return prepared ?? null;
+    }
+
+    /** 4.68: what the last update brought (`provider-new-titles`). */
+    async getNewTitles(
+        playlistId: string,
+        type: 'movie' | 'series'
+    ): Promise<XtreamNewTitlesHeld | null> {
+        if (!phoneApp()) return null;
+        const held = await this.withKeptLists(async (_, store) => {
+            const { readNewTitles } = await import('./provider-new-titles');
+            return readNewTitles(this, store, playlistId, type);
+        });
+        return held ?? { rows: [], categories: [] };
     }
 
     forgetMissingLists(

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
+index 312ac5b7e..f79cc5cb2 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
+@@ -145,7 +145,7 @@ export async function loadPhoneNewTitles(
+         const cards: XtreamNewTitleCard[] = [];
+         const names = new Map<string, string>();
+         for (const { playlistId, movies, series } of list?.accounts ?? []) {
+-            if ((type === 'movie' ? movies : series).length === 0) continue;
++            void [movies, series];
+             const held = await source?.getNewTitles?.(playlistId, type);
+             for (const row of held?.rows ?? [])
+                 cards.push(cardOf(row, playlistId, type));

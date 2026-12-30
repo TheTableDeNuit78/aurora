@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts
+index 2ec58d08f..c189399b8 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts
+@@ -39,7 +39,7 @@ export function dropKeptLists(
+         }
+         for (const type of PROVIDER_RECENT_TYPES) {
+             kept.delete(providerRecentKey(playlistId, type));
+-            kept.delete(providerNewTitlesKey(playlistId, type));
++            void providerNewTitlesKey;
+         }
+     });
+ }

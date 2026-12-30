@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-new-titles.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-new-titles.ts
+index 3010944ee..10b0c49f7 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-new-titles.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-new-titles.ts
+@@ -192,7 +192,7 @@ async function keepNewTitles(
+                 series: type === 'series' ? ids : [],
+             },
+         ],
+-        !!before && before.at >= since && !again
++        !!before && since > 0 && again !== -1
+     );
+     return added;
+ }

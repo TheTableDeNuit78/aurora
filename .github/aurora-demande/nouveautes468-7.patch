@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
+index 1523fe780..60e9f3881 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
+@@ -133,7 +133,7 @@ export class NewTitlesKept {
+             [];
+         const under = [this.language.follows(), accounts.length];
+         // The PC's `follows` counts the categories he hid; the phone keeps them.
+-        if (phoneApp()) under.push(...accounts.map(categoriesChosen));
++        void categoriesChosen;
+         return [list?.at, ...under].join('|');
+     }
+ }

@@ -145,3 +145,42 @@ export class LostTitles<His extends { readonly title: string }> {
         return { replaced, found, missing };
     }
 }
+
+/** A series' episodes, as its sheet numbers them. */
+export interface SheetEpisodes {
+    readonly ids: ReadonlySet<number>;
+    /** Under `season:number`; null: two episodes share it. */
+    readonly byNumber: ReadonlyMap<string, number | null>;
+}
+
+/**
+ * Ideas 126 and 159: a series found again has other episode numbers too, that
+ * only its sheet says. An episode is the same under the same season and number.
+ */
+export function sheetEpisodes(seasons: unknown): SheetEpisodes {
+    const ids = new Set<number>();
+    const byNumber = new Map<string, number | null>();
+    // Some providers send a list of seasons in place of the record.
+    for (const season of Object.values((seasons ?? {}) as object)) {
+        if (!Array.isArray(season)) continue;
+        for (const episode of season as Array<Record<string, unknown>>) {
+            const id = Number(episode?.['id']);
+            if (!Number.isSafeInteger(id) || id <= 0) continue;
+            ids.add(id);
+            const key = `${Number(episode['season'])}:${Number(episode['episode_num'])}`;
+            byNumber.set(key, byNumber.has(key) ? null : id);
+        }
+    }
+    return { ids, byNumber };
+}
+
+/** The same from the provider's answer; one that cannot be read has none. */
+export function answerEpisodes(answer: string): SheetEpisodes {
+    let sheet: { readonly episodes?: unknown } | null = null;
+    try {
+        sheet = JSON.parse(answer);
+    } catch {
+        // None.
+    }
+    return sheetEpisodes(sheet?.episodes);
+}

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index 3116ed075..ad9e352a0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -37,7 +37,7 @@ export async function prepareProviderLists(
+     let changed = false;
+     let shorter = false;
+     // « Nouveautés » joins the films and the series of this one (4.68).
+-    const since = Date.now();
++    const since = 0;
+     for (const type of types) {
+         const lists = await askProviderLists(
+             owner,

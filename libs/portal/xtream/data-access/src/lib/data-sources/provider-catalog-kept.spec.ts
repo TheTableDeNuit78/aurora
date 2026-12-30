@@ -1,7 +1,11 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
+import {
+    keepXtreamNewTitles,
+    readXtreamNewTitlesList,
+    XTREAM_OPEN_CATALOGS,
+} from '@iptvnator/services';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import {
     keepPhoneSourcePin,
@@ -678,9 +682,20 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(apiService.getStreams).not.toHaveBeenCalled();
 
         jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        // Its series came an hour before, a film watched in between: one
+        // update, for « Nouveautés » (4.68).
+        keepXtreamNewTitles(
+            localStorage,
+            [{ playlistId: ACCOUNT, movies: [], series: [9] }],
+            false,
+            Date.now() - 60 * 60_000
+        );
         document.dispatchEvent(new Event('visibilitychange'));
         await pass(UNTOUCHED_MS * 2);
         expect(await timed(movies())).toHaveLength(3);
+        expect(readXtreamNewTitlesList(localStorage)?.accounts).toEqual([
+            { playlistId: ACCOUNT, movies: [52], series: [9] },
+        ]);
     });
 
     it('on mobile data they wait for the Wi-Fi, however long', async () => {
@@ -768,6 +783,8 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
     it('a deleted account takes its lists, his categories, the copies he pinned and what was heard in it, and only its own', async () => {
         await kept(1_500);
         fake.records.set('provider:another-account:movie', { parts: 1 });
+        // Those of its last update, for « Nouveautés » (4.68).
+        fake.records.set(`provider:${ACCOUNT}:new:movie`, {});
         const choices = { hidden: [203], shownByHand: [2] };
         const heardIn = (id: string) => [
             `${HEARD_FRENCH_PREFIX}${id}`,
