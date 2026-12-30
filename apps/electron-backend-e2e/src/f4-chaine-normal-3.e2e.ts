@@ -34,40 +34,37 @@ import {
 } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
-// The part « ts » of the speed locks on GitHub's machines (window 1, 29 Dec
-// 2026, C731), born of window 4's Live TV part: a `.ts` channel, from the click
-// to its first picture. The PC's own probe, tools/aurora-speed/measure-ts.cjs,
+// The part « chaine » of the speed locks on GitHub's machines (window 4, 29
+// Dec 2026, C731), born of the player's: Live TV and the TV guide while a
+// channel plays. The PC's own probe, tools/aurora-speed/measure-chaine.cjs,
 // untouched, on the real app opened in turn with each side. A measure played
 // once, never committed.
 //
 // One build, three copies: C, the app; D, the same files; L, the app with 40 ms
-// of work added to every click and key. The probe clicks without pressing first:
-// nothing of the channel is asked before the click, so the 40 ms add up. The
-// judge (juger.cjs) reads the locks of ts-ceilings-f3.json over the six machines
-// together. The file's name says the machine and what it plays: « reduit »,
-// without animations; « normal », with; « voir », one pass of C and one of L
-// without animations, to see what a machine lacks. With f1-ts-avant.json beside
-// it, A takes the place of L: the app before a change the PC has already judged,
-// or, « surLaPage », the same app making the channel ready on its page, as it
-// did before 913a82213a.
+// of work added to every click and key, and to the first picture of a video:
+// the app asks for a channel as the button goes down and the provider takes
+// 150 ms to answer, so work added to the click alone is lost in that wait. The
+// judge (juger.cjs) reads the locks of chaine-ceilings-f5.json over the six
+// machines together. The file's name says the machine and what it plays:
+// « reduit », without animations; « normal », with; « voir », one pass of C and
+// one of L without animations, to see what a machine lacks. With
+// f4-chaine-avant.json beside it, A, the app before a change the PC has already
+// judged, takes the place of L.
 //
-// Nothing leaves the machine: a made-up catalog, then the channels ts-serveur.cjs
-// sends there, one endless stream each, as on the PC (lecteur-brancher.cjs).
+// Nothing leaves the machine: a made-up catalog, then the channels that
+// chaine-serveur.cjs plays there, as on the PC (lecteur-brancher.cjs).
 // ---------------------------------------------------------------------------
 
 type Side = 'A' | 'C' | 'D' | 'L';
 /** The files as the app before had them; null: it did not have the file. */
-const BEFORE_FILE = join(__dirname, 'f1-ts-avant.json');
+const BEFORE_FILE = join(__dirname, 'f4-chaine-avant.json');
 const BEFORE = existsSync(BEFORE_FILE)
     ? (JSON.parse(readFileSync(BEFORE_FILE, 'utf8')) as {
           backend: boolean;
           files: Record<string, string | null>;
-          surLaPage?: boolean;
       })
     : null;
 const THIRD: Side = BEFORE ? 'A' : 'L';
-/** A is the same app, its channels made ready on the page. */
-const ON_PAGE = !!BEFORE?.surLaPage;
 /** Every order once over the six machines, each then played backwards. */
 const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
 const [, KIND = 'normal', NUMBER = '1'] =
@@ -81,9 +78,9 @@ const PASSES: Side[] =
     KIND === 'voir' ? ['C', THIRD] : [...ORDER, ...[...ORDER].reverse()];
 const LAST_START_MS = 33 * 60_000;
 const SLOWER_MS = 40;
-const SLOWED = ['click', 'keydown'];
+const SLOWED = ['click', 'keydown', 'loadeddata'];
 const WEB = join(workspaceRoot, 'dist/apps/web');
-const HOME = join(workspaceRoot, 'dist/course-ts');
+const HOME = join(workspaceRoot, 'dist/course-chaine');
 const SIDES = join(HOME, 'cotes');
 /** Where the probes look for the profile (AURORA_MAIN, SPEED_WINDOW), under a name lecteur-brancher.cjs takes. */
 const PROFILE = join(HOME, '.aurora/profil-mesure-speed-course');
@@ -101,8 +98,9 @@ const ELECTRON = join(
 );
 const TOOLS = join(workspaceRoot, 'tools/aurora-speed');
 const SCREENS = join(TOOLS, 'measure.cjs');
-const SUITE = join(TOOLS, 'measure-ts.cjs');
-const SEGMENTS = join(TOOLS, 'defile-serveur.cjs');
+const SUITE = join(TOOLS, 'measure-chaine.cjs');
+const FILMS = join(TOOLS, 'lecteur-serveur.cjs');
+const CHANNELS = join(TOOLS, 'chaine-serveur.cjs');
 /** TMDB's names lead nowhere: nothing may leave the machine. */
 const NOWHERE =
     '--host-resolver-rules=MAP api.themoviedb.org 127.0.0.1:9,MAP image.tmdb.org 127.0.0.1:9';
@@ -113,22 +111,18 @@ function tool<T>(name: string): T {
     return require(join(TOOLS, name)) as T;
 }
 
-/** What the probe says of a gesture, in the order the judge reads it. */
-const TIMES = ['contenu', 'complet', 'premiere', 'suivantes'] as const;
-
 interface Step {
     ecran: string;
     tour: number;
     contenu?: number | null;
     complet?: number | null;
-    premiere?: number | null;
-    suivantes?: number | null;
     erreur?: string;
     /** The gesture was not there to be played, and may be missing. */
     passe?: string;
 }
 interface Pass {
     etapes: Step[];
+    guideImporte?: unknown;
     images: string;
     vue?: object;
 }
@@ -143,9 +137,9 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
     const { preparer } = tool<{
         preparer: (base: string) => Record<string, Buffer>;
     }>('chargement-serveur.cjs');
-    const { compte } = tool<{
-        compte: (action: string, id?: string) => unknown;
-    }>('ts-serveur.cjs');
+    const { repondre } = tool<{
+        repondre: (action: string, id?: string, extension?: string) => unknown;
+    }>('lecteur-serveur.cjs');
     const poster = readFileSync(
         join(
             workspaceRoot,
@@ -190,9 +184,10 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
         if (action === 'get_series_info')
             return json(series(url.searchParams.get('series_id') ?? '1'));
         if (/epg|table/.test(action)) return json({ epg_listings: [] });
-        const answer = compte(
+        const answer = repondre(
             action,
-            url.searchParams.get('vod_id') ?? '1'
+            url.searchParams.get('vod_id') ?? '1',
+            'mp4'
         ) as { info?: object } | null;
         // The sheet's own poster, at the card's address: without one the app
         // draws the title's letters, and « complet » never comes.
@@ -211,7 +206,28 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
     const { port } = server.address() as AddressInfo;
     pictures = `http://127.0.0.1:${port}`;
     lists = preparer(pictures);
+    lists['get_live_streams'] = twoCountries(lists['get_live_streams']);
     return { origin: `http://localhost:${port}`, server };
+}
+
+/**
+ * Every channel in two versions, Belgian and Swiss, side by side in their
+ * category: a silent channel offers the version of another country. Never
+ * « FR »: a silent Belgian one tries every French one of its guide by itself.
+ */
+function twoCountries(channels: Buffer): Buffer {
+    const three = (n: number) => String(n).padStart(3, '0');
+    const renamed = (
+        JSON.parse(channels.toString()) as { category_id: string; num: number }[]
+    ).map((channel) => {
+        const rank = Math.floor((channel.num - 1) / 365);
+        const name = `${three(Number(channel.category_id))}${three(rank >> 1)}`;
+        return {
+            ...channel,
+            name: `${rank % 2 ? 'CH' : 'BE'} - Mesure ${name} HD`,
+        };
+    });
+    return Buffer.from(JSON.stringify(renamed));
 }
 
 /** Two seasons of ten episodes, for the sheet the warming pass opens. */
@@ -406,11 +422,7 @@ function report(
                 cote,
                 temps: names.map((name) => {
                     const step = byName.get(name);
-                    // A gesture that failed may still carry its times: those of two
-                    // channels opened together, or of a list asked for first.
-                    return TIMES.map((time) =>
-                        step?.erreur ? null : round(step?.[time])
-                    );
+                    return [round(step?.contenu), round(step?.complet)];
                 }),
                 tour,
             })}`;
@@ -453,7 +465,7 @@ async function drawSheet(
     images: string,
     failed: string[]
 ): Promise<void> {
-    const [columns, rows, width, height] = [1, 1, 1272, 760];
+    const [columns, rows, width, height] = [4, 6, 318, 152];
     const folder = join(images, '..');
     const start = basename(images);
     const names = (existsSync(folder) ? readdirSync(folder) : [])
@@ -496,12 +508,12 @@ async function drawSheet(
         .toFile(path);
 }
 
-test(`@electron @aurora « ts », la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}, ${KIND} (la 1, une mesure)`, async () => {
+test(`@electron @aurora « chaine », la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}, ${KIND} (la 4, une mesure)`, async () => {
     test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
     const lines = [
-        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, partie: `ts-${MODE}`, PASSES })}`,
+        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, partie: `chaine-${MODE}`, PASSES })}`,
     ];
     const played: { cote: Side; etapes: Step[]; tour: number }[] = [];
     const missed: string[] = [];
@@ -515,7 +527,7 @@ test(`@electron @aurora « ts », la même app deux fois et ${BEFORE ? "celle d'
     process.env['AURORA_MAIN'] = HOME;
     const { origin, server } = await serveCatalog();
     let films:
-        | { etat: object; fermer: () => void; port: number }
+        | { etat: { muet: boolean }; fermer: () => void; port: number }
         | undefined;
     const kept = (name: string) => join(HOME, `profil-${name}`);
     const copy = (from: string, to: string) => {
@@ -530,15 +542,10 @@ test(`@electron @aurora « ts », la même app deux fois et ${BEFORE ? "celle d'
     /** The app built and copied, one folder for each side. */
     const makeSides = async () => {
         buildApp();
-        for (const side of BEFORE && !ON_PAGE ? ['D'] : ['D', THIRD])
+        for (const side of BEFORE ? ['D'] : ['D', 'L'])
             for (const [part, folder] of Object.entries(BUILT))
                 cpSync(folder, join(SIDES, side, part), { recursive: true });
         await place('C', false);
-        if (ON_PAGE) {
-            expect(digest('A'), 'A is C').toBe(digest('C'));
-            note('bâtie, trois copies ; A prépare la chaîne sur la page');
-            return;
-        }
         if (BEFORE) {
             const comeBack = goBack(BEFORE.files);
             try {
@@ -605,19 +612,26 @@ test(`@electron @aurora « ts », la même app deux fois et ${BEFORE ? "celle d'
             await closeElectronApp(app);
         }
 
-        note(
-            execFileSync(process.execPath, [SEGMENTS, '--flux'], {
-                encoding: 'utf8',
-                env: { ...process.env, AURORA_MAIN: HOME },
-            }).trim()
-        );
+        // The channels are cut out of the films: the films first.
+        for (const [script, what] of [
+            [FILMS, '--films'],
+            [CHANNELS, '--flux'],
+        ])
+            note(
+                execFileSync(process.execPath, [script, what], {
+                    encoding: 'utf8',
+                    env: { ...process.env, AURORA_MAIN: HOME },
+                })
+                    .trim()
+                    .replace(/\s*\n\s*/g, ' ; ')
+            );
         films = await tool<{
             servir: (port: number) => Promise<{
-                etat: object;
+                etat: { muet: boolean };
                 fermer: () => void;
                 port: number;
             }>;
-        }>('ts-serveur.cjs').servir(0);
+        }>('chaine-serveur.cjs').servir(0);
 
         if (BEFORE) await place('A', false);
         else await makeSides();
@@ -644,10 +658,17 @@ test(`@electron @aurora « ts », la même app deux fois et ${BEFORE ? "celle d'
         // own script warm.
         copy(PROFILE, kept('importe'));
         await play(BEFORE ? 'A' : 'C', kept('importe'), SCREENS);
-        const { brancher } = tool<{
+        const { archiver, brancher, guider } = tool<{
+            archiver: (profile: string, days: number) => number;
             brancher: (profile: string, port: number) => object;
+            guider: (profile: string) => number;
         }>('lecteur-brancher.cjs');
         note(`branché ${JSON.stringify(brancher(PROFILE, films.port))}`);
+        // What chaine-passages.sh asks for: three days to look back on, and a
+        // guide already on the PC.
+        note(
+            `archives sur ${archiver(PROFILE, 3)} chaînes, guide sur ${guider(PROFILE)}`
+        );
         copy(PROFILE, kept('pret'));
         const sides = [...new Set(PASSES)];
         for (const side of sides) {
@@ -664,20 +685,20 @@ test(`@electron @aurora « ts », la même app deux fois et ${BEFORE ? "celle d'
                 continue;
             }
             const from = Date.now();
+            // A pass cut short on a silent channel would leave the next one mute.
+            films.etat.muet = false;
             try {
-                const { etapes, images, vue } = await play(
+                const { etapes, guideImporte, images, vue } = await play(
                     side,
                     kept(side),
                     SUITE,
-                    side === 'A' && ON_PAGE
-                        ? { ...provider, TS_SUR_LA_PAGE: '1' }
-                        : provider
+                    provider
                 );
                 played.push({ cote: side, etapes, tour: n < 3 ? 1 : 2 });
                 note(`${side} en ${Math.round((Date.now() - from) / 1000)} s`);
                 if (n === 0)
                     lines.push(
-                        `VUE ${JSON.stringify({ serveur: films.etat, vue })}`
+                        `VUE ${JSON.stringify({ guideImporte, serveur: films.etat, vue })}`
                     );
                 const wrong = etapes.filter((step) => step.erreur);
                 for (const step of etapes)
@@ -725,7 +746,7 @@ test(`@electron @aurora « ts », la même app deux fois et ${BEFORE ? "celle d'
             }
         }
         await drawSheet(
-            test.info().outputPath('ts-planche.png'),
+            test.info().outputPath('chaine-planche.png'),
             sheet.images,
             sheet.failed
         );

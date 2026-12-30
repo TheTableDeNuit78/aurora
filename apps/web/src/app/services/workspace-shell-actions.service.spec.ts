@@ -1,7 +1,9 @@
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
 import type { WorkspacePlaylistType } from '@iptvnator/workspace/shell/util';
+import { hearPhoneApp } from './phone-app.lazy';
 import { AppWorkspaceShellActionsService } from './workspace-shell-actions.service';
 
 // 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 Dec 2026 at 01:17 and 01:19):
@@ -87,6 +89,79 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
                 'cdk-overlay-dark-backdrop',
                 'app-dialog-veil-follows',
             ],
+        });
+    });
+
+    // APK-MOBILE.md, 6.6: « Partager » to Aurora opens the same dialog.
+    describe('what the phone was given to share', () => {
+        const app = globalThis as { AuroraPhone?: { tell: jest.Mock } };
+        const realFetch = globalThis.fetch;
+        const tell = jest.fn();
+        let heard: ((event: unknown) => void)[];
+        const hear = (event: unknown) => heard.forEach((one) => one(event));
+
+        beforeEach(() => {
+            app.AuroraPhone = { tell };
+            heard = [];
+            const page = {
+                addEventListener: (_type: string, one: typeof hear) =>
+                    heard.push(one),
+            };
+            hearPhoneApp(page as unknown as Window, TestBed.inject(Injector));
+        });
+
+        afterEach(() => {
+            delete app.AuroraPhone;
+            globalThis.fetch = realFetch;
+        });
+
+        /** @param content the file's; undefined: it can no longer be read. */
+        const share = async (
+            text: string | null,
+            name: string | null,
+            content?: string
+        ) => {
+            const list = new Blob([content ?? '']);
+            // This bench's files cannot be read by pieces.
+            list.slice = () =>
+                ({ text: () => Promise.resolve(content) }) as unknown as Blob;
+            globalThis.fetch = jest.fn(() =>
+                Promise.resolve({
+                    ok: content !== undefined,
+                    blob: () => Promise.resolve(list),
+                })
+            ) as unknown as typeof fetch;
+            hear({ detail: { order: 'sharedList', args: [text, name] } });
+            await opened(1);
+            return open.mock.calls[0]?.[1].data;
+        };
+
+        it('says it listens, then opens on the text, to be recognised there', async () => {
+            expect(tell).toHaveBeenCalledWith('hearsSharedList');
+            // With it, where VLC left a film: one load of main.ts for both.
+            expect(tell).toHaveBeenCalledWith('hearsOtherPlayer');
+            // Another order, of the very shape of a share: it opens nothing.
+            hear({ detail: { order: 'calm', args: ['not shared', null] } });
+            const text = 'http://tv.example/liste.m3u';
+            expect(await share(text, null)).toEqual({ type: 'auto', text });
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(globalThis.fetch).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['chaines.m3u8', '#EXTM3U\n', 'chaines.m3u8'],
+            // Some apps lend a list under another name.
+            ['Document', '#EXTM3U\n', 'Document.m3u'],
+            ['notes.txt', 'Bonjour', 'notes.txt'],
+            ['perdue.m3u', undefined, 'perdue.m3u'],
+        ])('hands over the file « %s »', async (name, content, named) => {
+            const { type, file } = await share(null, name, content);
+            expect(globalThis.fetch).toHaveBeenCalledWith(
+                '/aurora-shared-list'
+            );
+            expect(type).toBe('file');
+            expect(file.name).toBe(named);
+            expect(file.size).toBe(content?.length ?? 0);
         });
     });
 });

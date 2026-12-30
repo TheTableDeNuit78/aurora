@@ -290,11 +290,15 @@
         if (!held() || !current.videoWidth) return null;
         var frame = current.getBoundingClientRect();
         var size = drawnIn(frame);
-        var whole = placed(frame, size.width, size.height);
+        // Seen through a hole that a finger drags (phone-video-window.ts): the picture goes with it, as exactly.
+        var mini =
+            document.documentElement.getAttribute('data-phone-film') === 'mini';
+        var whole = placed(frame, size.width, size.height, mini);
         var seen = placed(
             frame,
             Math.min(size.width, frame.width),
-            Math.min(size.height, frame.height)
+            Math.min(size.height, frame.height),
+            mini
         );
         var now = {
             width: current.videoWidth,
@@ -304,8 +308,15 @@
             w: seen.w,
             h: seen.h,
             playing: isPlaying(current),
+            ended: current.ended,
         };
         if (whole.w > seen.w || whole.h > seen.h) now.whole = whole;
+        if (mini) {
+            now.mini = true;
+            // To the edges of the hole, or to its own black bars: what shows beside it until it comes (FilmEdges.java).
+            now.across = whole.w > frame.width - 1;
+            now.down = whole.h > frame.height - 1;
+        }
         return now;
     }
 
@@ -330,13 +341,17 @@
         return 1 - (2 * (cut || 0)) / 100;
     }
 
-    /** In the middle of the frame. */
-    function placed(frame, width, height) {
+    /** In the middle of the frame: to the point, or to its hundredth. */
+    function placed(frame, width, height, fine) {
+        var parts = fine ? 100 : 1;
+        function near(value) {
+            return Math.round(value * parts) / parts;
+        }
         return {
-            x: Math.round(frame.left + (frame.width - width) / 2),
-            y: Math.round(frame.top + (frame.height - height) / 2),
-            w: Math.round(width),
-            h: Math.round(height),
+            x: near(frame.left + (frame.width - width) / 2),
+            y: near(frame.top + (frame.height - height) / 2),
+            w: near(width),
+            h: near(height),
         };
     }
 
@@ -346,7 +361,8 @@
         if (small) {
             // The next video gives the window its shape; the place stays the one to go back to.
             if (!now || !saidPicture) return;
-            ['x', 'y', 'w', 'h', 'whole'].forEach(function (name) {
+            var place = ['x', 'y', 'w', 'h', 'whole', 'mini', 'across', 'down'];
+            place.forEach(function (name) {
                 now[name] = saidPicture[name];
             });
         }
@@ -712,7 +728,22 @@
         return false;
     }
 
+    /**
+     * Who keeps the time's room, the page or the app (PhoneScreen.java): the page where it says it
+     * does (index.html), its images then behind the time. An older page says nothing: the app does.
+     */
+    function shareTop() {
+        var kept = document.querySelector('meta[name="aurora-phone-top"]');
+        var held = kept && window.matchMedia(kept.content);
+        var say = function () {
+            tell('top', !!held && held.matches);
+        };
+        if (held) held.addEventListener('change', say);
+        say();
+    }
+
     function init() {
+        shareTop();
         if (watchReady()) return;
         // The page is the phone's own: no PC to check (index.html).
         var late = document.querySelector('#initial-splash p');

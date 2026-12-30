@@ -120,11 +120,10 @@ Promise.all([
         // Favourites, history and Continue watching with the PC (C238 a).
         if (pcPage && localStorage.getItem(QR_SYNC_PENDING_KEY))
             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
-        // Where VLC left a film the phone app handed it (`OtherPlayer.java`).
+        // What the phone app hands the page: one load, whatever it hears.
         if ('AuroraPhone' in window)
-            void import('./app/services/phone-other-player.lazy').then(
-                ({ hearOtherPlayer }) =>
-                    hearOtherPlayer(window, appRef.injector)
+            void import('./app/services/phone-app.lazy').then(
+                ({ hearPhoneApp }) => hearPhoneApp(window, appRef.injector)
             );
         // The mobile app linked before 4.52: what it shared stays with it.
         if (leftSourceConnection())

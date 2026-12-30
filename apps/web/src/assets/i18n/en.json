@@ -496,6 +496,9 @@
         },
         "PHONE_APP": {
             "SUBTITLE": "The space it takes, its spare player, its log.",
+            "BATTERY": "Battery",
+            "BATTERY_HELD": "Your phone keeps Aurora from working once it is closed",
+            "BATTERY_HELD_HINT": "The nightly update and the downloads stop. Tap here, then add Aurora to the apps that never sleep, or set its battery to “Unrestricted”.",
             "WATCHING": "While you watch",
             "SMALL_WINDOW": "Keep playing in a small window",
             "SMALL_WINDOW_HINT": "You leave Aurora during a video: it stays over your other apps.",

@@ -21,6 +21,8 @@ interface PhoneAppState {
     readonly diagnostics: string;
     /** These screens came after the app's own: the ones before can come back. */
     readonly pageBefore?: boolean;
+    /** The phone keeps the app from working once it is closed (6.8). */
+    readonly heldBack?: boolean;
     readonly appBytes?: number;
     readonly dataBytes?: number;
     readonly imageBytes?: number;
@@ -142,8 +144,9 @@ export class SettingsPhoneAppSectionComponent {
     }
 
     /**
-     * `shareReport`; `pageBefore`, which opens this page again as it was; and
-     * `clearData`, which Android's own window confirms.
+     * `shareReport`; `openBattery`, the phone's own page; `pageBefore`, which
+     * opens this page again as it was; and `clearData`, which Android's own
+     * window confirms.
      */
     tell(order: string, ...args: unknown[]): void {
         phoneApp()?.tell(order, ...args);

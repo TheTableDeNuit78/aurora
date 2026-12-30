@@ -312,6 +312,12 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 // Upright: ‹ and the corner on the first line, the name under them
 // (lecteur.html:238).
 @media #{$phone-upright} {
+    // Up to the top of the screen, as the fiches' player: black where the
+    // phone keeps its time and its camera's hole (the mobile app, 6.7).
+    #{$big} {
+        border-top: env(safe-area-inset-top, 0px) solid #000;
+    }
+
     .live-player-phone__top {
         padding: 8px 14px 0;
         grid-template-columns: auto minmax(0, 1fr);

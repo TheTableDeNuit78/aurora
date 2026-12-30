@@ -11,7 +11,7 @@ const SCRIPT = read('../android/app/src/main/assets/tvshell/phone.js');
 const HOME = 'http://127.0.0.1:43330/';
 
 /** A page with this body, the script run in it; `told`: what the app heard. */
-function open(body, { inApp = true, copied = [] } = {}) {
+function open(body, { inApp = true, copied = [], upright } = {}) {
     const told = [];
     const { window } = new JSDOM(`<!doctype html><body>${body}</body>`, {
         url: HOME,
@@ -22,6 +22,8 @@ function open(body, { inApp = true, copied = [] } = {}) {
             postMessage: (message) => told.push(JSON.parse(message)),
         };
     }
+    // jsdom asks no screen: the way the phone is held.
+    if (upright) window.matchMedia = () => upright;
     // jsdom plays nothing: what a browser does, the events included.
     const media = window.HTMLMediaElement.prototype;
     Object.defineProperty(media, 'paused', {
@@ -155,12 +157,25 @@ test('says it is ready as soon as the waiting picture goes, without the opening 
     const page = open('<div id="initial-splash"></div>');
     assert.equal(page.window.sessionStorage.getItem('aurora:intro'), 'off');
     await delay(20);
-    assert.deepEqual(page.told, []);
+    // A page that does not say it keeps the time's room: the app keeps it.
+    assert.deepEqual(page.told, [['top', false]]);
     page.find('#initial-splash').remove();
     await delay(0);
-    assert.deepEqual(page.told, [['onReady', HOME]]);
+    assert.deepEqual(page.told.slice(1), [['onReady', HOME]]);
 
-    assert.deepEqual(open('').told, [['onReady', HOME]]);
+    assert.deepEqual(open('').told.slice(1), [['onReady', HOME]]);
+});
+
+test('keeps the time’s room itself where the page says so, upright only (6.7)', () => {
+    const upright = Object.assign(new EventTarget(), { matches: true });
+    const page = open('<meta name="aurora-phone-top" content="upright" />', {
+        upright,
+    });
+    assert.deepEqual(page.told[0], ['top', true]);
+    page.told.length = 0;
+    upright.matches = false;
+    upright.dispatchEvent(new Event('change'));
+    assert.deepEqual(page.told, [['top', false]]);
 });
 
 test('does nothing in a browser', () => {
@@ -500,6 +515,7 @@ test('the small window grows out of the picture, without its black bars', async 
         w: 400,
         h: 167,
         playing: true,
+        ended: false,
     };
     assert.deepEqual(await page.heard('video'), [picture]);
 
@@ -524,18 +540,36 @@ test('the small window grows out of the picture, without its black bars', async 
         move();
         assert.deepEqual(await page.heard('video'), [{ ...picture, x: left }]);
     }
+    // Seen through the hole of a small player, where a finger has it between two points.
+    const root = page.window.document.documentElement;
+    root.setAttribute('data-phone-film', 'mini');
+    video.getBoundingClientRect = () => ({
+        left: 30.126,
+        top: 50.5,
+        width: 200.4,
+        height: 112.725,
+    });
+    page.window.dispatchEvent(new page.window.Event('aurora:place'));
+    const hole = { x: 30.13, y: 65.11, w: 200.4, h: 83.5, mini: true };
+    // From side to side, its own bars above and below.
+    const reaches = { across: true, down: false };
+    assert.deepEqual(await page.heard('video'), [
+        { ...picture, ...hole, ...reaches },
+    ]);
+    root.removeAttribute('data-phone-film');
     // « Pause » pressed outside, and it plays on: said again, the app took it for stopped.
     page.app('media', 'pause', 0);
     assert.deepEqual(
         (await page.heard('video')).map(({ playing }) => playing),
         [true]
     );
-    // In pause, leaving the app opens no window.
+    // Left in pause, the app opens the window too; once the film is over, no more.
     video.pause();
-    assert.deepEqual(
-        (await page.heard('video')).map(({ playing }) => playing),
-        [false]
-    );
+    const paused = { ...picture, x: 30, y: 65, w: 200, h: 84, playing: false };
+    assert.deepEqual(await page.heard('video'), [paused]);
+    Object.defineProperty(video, 'ended', { configurable: true, value: true });
+    video.dispatchEvent(new page.window.Event('ended'));
+    assert.deepEqual(await page.heard('video'), [{ ...paused, ended: true }]);
 });
 
 test('filled, enlarged or stretched: Android hears where the picture is seen, and where all of it goes', async () => {
@@ -611,6 +645,9 @@ test('in the small window, the video alone, over everything', async () => {
             : null;
     };
     hold(page);
+    // Out of a small player.
+    const root = page.window.document.documentElement;
+    root.setAttribute('data-phone-film', 'mini');
     draw(first, [1920, 1080], [0, 50, 160, 90]);
     draw(second, [800, 800], [0, 0, 300, 300]);
     first.play();
@@ -631,11 +668,15 @@ test('in the small window, the video alone, over everything', async () => {
     });
     assert.deepEqual(await page.heard('video'), [], 'its place is kept');
     // The next one: the window takes its shape, and keeps the way back.
+    root.removeAttribute('data-phone-film');
     second.play();
     assert.equal(alone(first), null);
     assert.equal(alone(second), 'contain');
+    const back = { x: 0, y: 50, w: 160, h: 90 };
+    const seen = { mini: true, across: true, down: true };
+    const shape = { width: 800, height: 800, playing: true, ended: false };
     assert.deepEqual(await page.heard('video'), [
-        { width: 800, height: 800, x: 0, y: 50, w: 160, h: 90, playing: true },
+        { ...shape, ...back, ...seen },
     ]);
 
     // Android's own picture fills the window: nothing of the page over it.

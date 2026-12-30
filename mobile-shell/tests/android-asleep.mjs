@@ -1,7 +1,8 @@
 /** Hidden, screen off, a film paused: the app costs nothing (APK-MOBILE.md, 3.24). On a test emulator
  * with the app installed:
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-asleep.mjs emulator-5554
- * ASLEEP_SECONDS=660 (60 when not given) also sees the paused film's buttons go, after ten minutes.
+ * ASLEEP_SECONDS=660 (60 when not given) leaves the film paused in the small window: after ten minutes its
+ * buttons must be gone, and be back with the screen.
  *
  * What is counted, never timed: Android's own counters for the app (batterystats), and what a site it
  * keeps asking receives. The paused film matters: its buttons keep Android from freezing the app, so a
@@ -25,6 +26,9 @@ const seconds = Number(process.env.ASLEEP_SECONDS ?? 60);
 assert.ok(seconds >= 30, 'ASLEEP_SECONDS: 30 at least.');
 /** MediaButtons.LONGEST_PAUSE_MS, and a minute for Android to take the service away. */
 const BUTTONS_GONE_SECONDS = 660;
+const buttonsGo = seconds >= BUTTONS_GONE_SECONDS;
+/** The end of that wait, when they go: counted apart from the nine minutes before. */
+const CARD_GOES_SECONDS = 120;
 /** MainActivity.QUIET_LIMIT_MS, and what the last request takes. */
 const QUIET_SECONDS = 22;
 /** No request for this long: the page's timer, once a second, has stopped. */
@@ -48,8 +52,31 @@ const localNetwork = (verb) =>
         'aurora.app',
         'android.permission.ACCESS_LOCAL_NETWORK'
     );
+const HOME = 3;
 const SLEEP = 223;
 const WAKE = 224;
+/** One of the film's buttons, outside the app. */
+const press = (button) =>
+    adb('shell', 'cmd', 'media_session', 'dispatch', button);
+
+/** A second of silence, a WAV file: Android hands those buttons to whoever was heard last, and a film without
+ * a sound never was. */
+function silence() {
+    const header = Buffer.alloc(44);
+    header.write('RIFF', 0);
+    header.writeUInt32LE(36 + 16000, 4);
+    header.write('WAVEfmt ', 8);
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(1, 22);
+    header.writeUInt32LE(8000, 24);
+    header.writeUInt32LE(16000, 28);
+    header.writeUInt16LE(2, 32);
+    header.writeUInt16LE(16, 34);
+    header.write('data', 36);
+    header.writeUInt32LE(16000, 40);
+    return Buffer.concat([header, Buffer.alloc(16000)]).toString('base64');
+}
 
 /** Polls until `right(value)`, and says the last value otherwise. */
 async function until(read, right, message, tries = 40) {
@@ -106,6 +133,12 @@ const service = () =>
     adb('shell', 'dumpsys', 'activity', 'services', 'aurora.app').includes(
         'MediaButtonsService'
     );
+/** Whom Android gives a button to. Its list has the service a moment before the film's buttons are there. */
+const buttonsGoTo = () =>
+    /Media button session is (.*)/
+        .exec(adb('shell', 'dumpsys', 'media_session'))?.[1]
+        .trim() ?? 'not said';
+const toTheFilm = (name) => name.startsWith('aurora.app');
 
 // ----------------------------------- a site the page never stops asking
 let asked = 0;
@@ -160,19 +193,34 @@ try {
     // ------------------------------------------------- open: the counters see
     const page = await openPage();
     await page.evaluate(
-        async ({ clip, port }) => {
-            const bytes = Uint8Array.from(atob(clip), (letter) =>
-                letter.charCodeAt(0)
-            );
+        async ({ clip, heard, port }) => {
+            const file = (base64, type) =>
+                URL.createObjectURL(
+                    new Blob(
+                        [
+                            Uint8Array.from(atob(base64), (letter) =>
+                                letter.charCodeAt(0)
+                            ),
+                        ],
+                        { type }
+                    )
+                );
+            if (heard) {
+                const sound = new Audio(file(heard, 'audio/wav'));
+                const over = new Promise((done) => (sound.onended = done));
+                await sound.play();
+                await over;
+                // Let go at once: kept, it would hold Android's sound a while longer, in the count.
+                sound.removeAttribute('src');
+                sound.load();
+            }
             const video = document.createElement('video');
             video.id = 'synthetic-video';
             video.muted = true;
             video.loop = true;
             video.style.cssText =
                 'position:fixed;top:120px;left:0;width:100%;height:220px;z-index:2147483647;background:#000';
-            video.src = URL.createObjectURL(
-                new Blob([bytes], { type: 'video/webm' })
-            );
+            video.src = file(clip, 'video/webm');
             document.body.append(video);
             const { mediaSession } = navigator;
             mediaSession.setActionHandler('play', () => video.play());
@@ -192,6 +240,7 @@ try {
             clip: readFileSync(
                 new URL('../devserver/clip.webm', import.meta.url)
             ).toString('base64'),
+            heard: buttonsGo ? silence() : null,
             port: site.address().port,
         }
     );
@@ -211,6 +260,27 @@ try {
     );
 
     // ----------------------------------------------- screen off: it falls asleep
+    if (buttonsGo) {
+        press('pause');
+        await until(
+            () =>
+                page.evaluate(
+                    () => document.getElementById('synthetic-video').paused
+                ),
+            Boolean,
+            'Android’s button must pause the film.'
+        );
+        key(HOME);
+        await until(
+            () =>
+                page.evaluate(() => {
+                    const film = document.getElementById('synthetic-video');
+                    return film.paused && film.matches(':popover-open');
+                }),
+            Boolean,
+            'The paused film must be in the small window.'
+        );
+    }
     await device.close();
     device = undefined;
     const hiddenAt = Date.now();
@@ -230,24 +300,36 @@ try {
     );
 
     // -------------------------------------------------------- nothing, for a while
-    adb('shell', 'dumpsys', 'batterystats', '--reset');
     const askedBefore = asked;
-    await delay(seconds * 1000);
-    const { worked, ...asleep } = cost();
-    console.log(
-        `SEEN ${seconds} s asleep: ${worked} ms of processor, ${JSON.stringify(asleep)}`
-    );
-    assert.equal(asked - askedBefore, 0, 'A timer of the page still runs.');
-    assert.deepEqual(
-        asleep,
-        { awake: [], alarms: [], jobs: [], bytes: 0 },
-        'Asleep, the app must cost nothing.'
-    );
-    console.log(
-        `PASS ${seconds} s hidden, a film paused: nothing awake, no alarm, no job, no byte (${worked} ms of processor)`
-    );
-    if (seconds >= BUTTONS_GONE_SECONDS) {
-        assert.ok(!service(), 'After ten minutes, its buttons must be gone.');
+    /** Counted from zero; `but`: what Android may wake for by itself. */
+    const nothingFor = async (time, but = []) => {
+        adb('shell', 'dumpsys', 'batterystats', '--reset');
+        await delay(time * 1000);
+        const { worked, ...asleep } = cost();
+        console.log(
+            `SEEN ${time} s asleep: ${worked} ms of processor, ${JSON.stringify(asleep)}`
+        );
+        assert.equal(asked - askedBefore, 0, 'A timer of the page still runs.');
+        asleep.awake = asleep.awake.filter((name) => !but.includes(name));
+        assert.deepEqual(
+            asleep,
+            { awake: [], alarms: [], jobs: [], bytes: 0 },
+            `Asleep for ${time} s, the app must cost nothing.`
+        );
+        console.log(
+            `PASS ${time} s hidden, a film paused: nothing awake, no alarm, no job, no byte (${worked} ms of processor)`
+        );
+    };
+    await nothingFor(buttonsGo ? seconds - CARD_GOES_SECONDS : seconds);
+    if (buttonsGo) {
+        // The card goes then: Android wakes for a moment to change it.
+        await nothingFor(CARD_GOES_SECONDS, [
+            'NotificationManagerService:post:aurora.app',
+        ]);
+        assert.ok(
+            !service() && !toTheFilm(buttonsGoTo()),
+            'After ten minutes, its buttons must be gone.'
+        );
         console.log(
             'PASS after ten minutes, nothing keeps the app from being frozen'
         );
@@ -256,7 +338,36 @@ try {
     // ------------------------------------------------------- back: all goes on
     key(WAKE);
     adb('shell', 'wm', 'dismiss-keyguard');
+    if (buttonsGo) {
+        // The app is not opened: the small window alone is on the screen.
+        await until(service, Boolean, 'Its buttons must be back with it.');
+        // Pressed before they are there, a button goes nowhere: nobody sees one to press either.
+        const listed = Date.now();
+        const first = buttonsGoTo();
+        await until(
+            buttonsGoTo,
+            toTheFilm,
+            'Android must give the buttons to the film again.'
+        );
+        console.log(
+            `SEEN the service listed, a button went to « ${first} »; to the film ${Date.now() - listed} ms later`
+        );
+        press('play');
+    }
     const again = await openPage();
+    if (buttonsGo) {
+        await until(
+            () =>
+                again.evaluate(
+                    () => !document.getElementById('synthetic-video').paused
+                ),
+            Boolean,
+            'The small window’s button must play the film again.'
+        );
+        console.log(
+            'PASS the screen back, the small window plays its film again'
+        );
+    }
     const turn = () => again.evaluate(() => window.syntheticTurn ?? null);
     const first = await turn();
     assert.notEqual(first, null, 'It must be the same page, not a new one.');

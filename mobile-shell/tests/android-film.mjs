@@ -4,10 +4,10 @@
  * left while its provider is silent, a sound nobody reads, one that goes from mono to stereo, a film in pieces, a provider
  * that wants its own headers (4.22), a film locked by a key (4.23),
  * the phone that leaves its Wi-Fi, the app hidden, then for long. Then from its own page in the app: the big player, a call, the full screen, its subtitles and its picture
- * format, the small player, Android's small window, and the page that draws nothing once its buttons are gone. Last, a
- * channel whose sound no page plays: given to Android, it comes back by itself once cut, or out of a tunnel (4.24), and
- * the programme on air is watched again from its start (6.5), on a phone once linked to a PC, which is asked for
- * nothing (4.51). Takes up to 690 s.
+ * format, the small player, still then dragged (4.26), Android's small window, and the page that draws nothing once its
+ * buttons are gone. Last, a channel whose sound no page plays: given to Android, it comes back by itself once cut, or out
+ * of a tunnel (4.24), and the programme on air is watched again from its start (6.5), on a phone once linked to a PC,
+ * which is asked for nothing (4.51). Takes up to 750 s.
  * In between, the light of its picture on a phone saving its battery.
  * Requires the installed app, a phone that gives root (a google_apis image) and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
@@ -1671,22 +1671,150 @@ async function checkLines() {
     return { words, beside, filled, lit, photo };
 }
 
-async function checkMini() {
+/** The small player while `look` looks at it; big again after, for the next test. */
+async function inMini(look) {
     await press('[data-testid="inline-player-phone-back"]');
     const { box } = await sees(({ how }) => how === 'mini', 'the small player');
     await goesOn('the film in the small player');
-    const seen = await pictureIn(
-        '98 le film d’Android dans le petit lecteur.png'
-    );
-    // Its buttons come with a touch, and go by themselves.
-    const expand = '[data-testid="mini-expand"]';
-    if (!(await page.locator(expand).count()))
-        await page.locator('app-inline-player-mini').click();
-    await press(expand);
-    await sees(({ how }) => how === 'big', 'the big player again');
-    await goesOn('the film, big again');
-    return { width: Math.round(box.w), seen };
+    try {
+        return await look(box);
+    } finally {
+        // Its buttons come with a touch, and go by themselves.
+        const expand = '[data-testid="mini-expand"]';
+        if (!(await page.locator(expand).count()))
+            await page.locator('app-inline-player-mini').click();
+        await press(expand);
+        await sees(({ how }) => how === 'big', 'the big player again');
+        await goesOn('the film, big again');
+    }
 }
+
+const checkMini = () =>
+    inMini(async ({ w }) => {
+        const name = '98 le film d’Android dans le petit lecteur.png';
+        return { width: Math.round(w), seen: await pictureIn(name) };
+    });
+
+const DRAGGED = '/sdcard/aurora-dragged.mp4';
+/** Dots of black: filmed, the edge of a picture melts over one or two. */
+const HAIR = 2;
+/** Lines of the screen looked at, one dot high each. */
+const LINES = 8;
+/** A simulated phone films one or two pictures a second: enough of them on the way. */
+const FILMED_SECONDS = 40;
+
+/** From one side of the screen to the other, fast: some ten dots between two pictures. */
+async function dragMini() {
+    const { box } = await player();
+    const across = await page.evaluate(() => innerWidth);
+    const middle = box.x + box.w / 2;
+    // Between its buttons, were they there.
+    const from = await onScreen({ ...box, x: middle, y: box.y + box.h / 4 });
+    const to = await onScreen({ ...box, x: across - middle });
+    const path = [from.x, from.y, to.x, from.y, 700].map(String);
+    await adb('shell', 'input', 'swipe', ...path);
+    await wait(300);
+}
+
+/** For each picture of a filmed screen, its dots from left to right: « p », the page, « b », black, « f », the film. */
+async function rowsOf(movie, line) {
+    const said = await adb('shell', 'wm', 'size');
+    const [wide, high] = /(\d+)x(\d+)/.exec(said).slice(1).map(Number);
+    const cut = `scale=${wide}:${high},crop=${wide}:${LINES}:0:${line}`;
+    const { stdout } = await run(
+        ffmpeg,
+        [
+            ...['-hide_banner', '-loglevel', 'error', '-i', movie],
+            ...['-vf', cut, '-vsync', '0'],
+            ...['-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
+        ],
+        { encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 }
+    );
+    const row = wide * 3;
+    const kind = (picture, x) => {
+        const [r, g, b] = [0, 1, 2].map((colour) => {
+            let sum = 0;
+            for (let y = 0; y < LINES; y++)
+                sum += stdout[picture + y * row + x * 3 + colour];
+            return sum / LINES;
+        });
+        if (Math.min(r, b) > 50 && g < 0.4 * Math.min(r, b)) return 'p';
+        return Math.max(r, g, b) < 50 ? 'b' : 'f';
+    };
+    return Array.from({ length: stdout.length / (row * LINES) }, (_, at) =>
+        Array.from({ length: wide }, (_, x) => kind(at * row * LINES, x)).join(
+            ''
+        )
+    );
+}
+
+/**
+ * 4.26: under a finger, the picture goes with the hole it is seen through. The screen is filmed, the page all in pink
+ * but its player; the film is red at its left, light blue at its right. Late or early, black is between the two.
+ */
+const checkDragged = () =>
+    inMini(async ({ x, y, w, h }) => {
+        const movie = join(folder, 'dragged.mp4');
+        await page.evaluate(() => {
+            const paint = document.createElement('div');
+            paint.id = 'paint';
+            paint.style.cssText =
+                'position:fixed;inset:0;z-index:2147483647;background:#f0f';
+            document.querySelector('app-root').append(paint);
+        });
+        const filming = [
+            ...['-s', serial, 'shell', 'screenrecord', '--bit-rate', '40M'],
+            ...['--time-limit', String(FILMED_SECONDS), DRAGGED],
+        ];
+        // To and fro all along: it starts to film when it can.
+        const dragging = async () => {
+            const end = Date.now() + (FILMED_SECONDS - 2) * 1000;
+            while (Date.now() < end) await dragMini();
+        };
+        try {
+            await Promise.all([
+                run(adbPath, filming, {
+                    timeout: (FILMED_SECONDS + 20) * 1000,
+                }),
+                dragging(),
+            ]);
+        } finally {
+            await page.evaluate(() =>
+                document.getElementById('paint').remove()
+            );
+        }
+        await adb('pull', DRAGGED, movie);
+        await adb('shell', 'rm', DRAGGED);
+        const middle = await onScreen({ x, y: y + h / 2, w, h });
+        const rows = await rowsOf(movie, middle.y - (middle.y % 2));
+        const black = rows.map((row) =>
+            Math.max(
+                /^p*(b*)/.exec(row)[1].length,
+                /(b*)p*$/.exec(row)[1].length
+            )
+        );
+        const worst = Math.max(...black);
+        await run(ffmpeg, [
+            ...[...quiet, '-i', movie, '-vsync', '0', '-frames:v', '1', '-vf'],
+            `select=eq(n\\,${black.indexOf(worst)})`,
+            join(
+                process.env.SHOTS ?? folder,
+                '98 bis le petit lecteur glissé.png'
+            ),
+        ]);
+        const places = rows.map((row) => /^p*/.exec(row)[0].length);
+        const seen = {
+            pictures: rows.length,
+            places: new Set(places).size,
+            across: Math.max(...places) - Math.min(...places),
+            late: black.filter((dots) => dots > HAIR).length,
+            worst,
+        };
+        const told = JSON.stringify(seen);
+        assert.ok(seen.places >= 10, `it was not dragged: ${told}`);
+        assert.ok(worst <= HAIR, `black beside the picture: ${told}`);
+        return seen;
+    });
 
 /** HOME while it plays: Android's small window has the picture and its line, and nothing else of the page. */
 async function checkSmallWindow() {
@@ -2009,6 +2137,7 @@ try {
         ['the full screen', checkFull],
         ['its subtitles and its picture format', checkLines],
         ['the small player', checkMini],
+        ['the small player, dragged', checkDragged],
         ['Android’s small window', checkSmallWindow],
         ['its buttons gone, nothing drawn', checkStill],
         ['a channel whose sound no page plays', checkChannel],
