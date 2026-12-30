@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
@@ -8,7 +10,9 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import type { PlayerContentInfo } from '@iptvnator/shared/interfaces';
-import { FilmAhead } from '@iptvnator/ui/playback';
+import { FilmAhead, MiniPlayerService } from '@iptvnator/ui/playback';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import type { VodResetTarget } from './vod-details-reset-target';
@@ -73,6 +77,10 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
         TestBed.configureTestingModule({
             providers: [
                 VodDetailsPlaybackService,
+                {
+                    provide: TranslateService,
+                    useValue: { instant: (key: string) => key },
+                },
                 { provide: AccountFullCheckService, useValue: { beforeStart } },
                 {
                     provide: FilmAhead,
@@ -241,6 +249,198 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
 
         await expect(switching).resolves.toBe(false);
         expect(service.inlinePlayback()).toBeNull();
+    });
+
+    describe('« Lire dans un autre lecteur » (Hugo, 29 Dec 2026)', () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        const tell = jest.fn();
+        let closeMini: jest.SpyInstance;
+
+        beforeEach(() => {
+            app.AuroraPhone = { tell: tell.mockReset() };
+            closeMini = jest.spyOn(TestBed.inject(MiniPlayerService), 'close');
+        });
+        afterEach(() => delete app.AuroraPhone);
+
+        it('hands the film over under its sheet name, from where it was left, once what plays here let its place go', async () => {
+            service.bind({
+                vodId: routeVodId,
+                vodInfo: signal(null),
+                activeSource,
+                sheetTitle: signal('Le Film'),
+            });
+            tell.mockImplementation(() =>
+                expect(closeMini).toHaveBeenCalledTimes(1)
+            );
+            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
+                true
+            );
+            expect(tell.mock.calls).toEqual([
+                ['openExternal', ROUTE_STREAM, 'Le Film', 0],
+            ]);
+
+            service.routePlaybackPosition.set({
+                contentXtreamId: ROUTE_VOD_ID,
+                contentType: 'vod',
+                positionSeconds: 1980,
+                durationSeconds: 7200,
+            });
+            tell.mockReset();
+            await service.openInOtherPlayer(routeMovie);
+            expect(tell.mock.calls).toEqual([
+                ['openExternal', ROUTE_STREAM, 'Le Film', 1980],
+            ]);
+            // Nothing plays here, and it is no view of this app's.
+            expect(service.inlinePlayback()).toBeNull();
+            expect(startFilm).not.toHaveBeenCalled();
+            expect(addRecentItem).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['« Compte plein » says no', false, ROUTE_VOD_ID],
+            ['he left the sheet meanwhile', true, ROUTE_VOD_ID + 1],
+        ])('hands nothing over when %s', async (_why, go, shownAfter) => {
+            const answer = heldByAccountFull();
+            const opening = service.openInOtherPlayer(routeMovie);
+            // A second press while the first waits asks nothing more.
+            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
+                false
+            );
+            routeVodId.set(shownAfter);
+            answer(go);
+
+            await expect(opening).resolves.toBe(false);
+            expect(beforeStart).toHaveBeenCalledTimes(1);
+            expect(tell).not.toHaveBeenCalled();
+            // What plays here goes on.
+            expect(closeMini).not.toHaveBeenCalled();
+        });
+
+        it('hands nothing over while its progress is being cleared, nor outside the phone app', async () => {
+            const target = {
+                playlistId: ROUTE_PLAYLIST,
+                contentId: ROUTE_VOD_ID,
+            };
+            service.bind({
+                vodId: routeVodId,
+                vodInfo: signal(null),
+                activeSource,
+                resetTarget: signal(target),
+            });
+            service.pendingResets.set([target]);
+            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
+                false
+            );
+            service.pendingResets.set([]);
+            delete app.AuroraPhone;
+            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
+                false
+            );
+            expect(beforeStart).not.toHaveBeenCalled();
+            expect(tell).not.toHaveBeenCalled();
+        });
+
+        describe('on his PC', () => {
+            const host = window as unknown as { electron?: unknown };
+            const before = host.electron;
+            const vlc = { id: 'vlc', name: 'VLC' };
+            const mpv = { id: 'mpv', name: 'mpv' };
+            const listOtherPlayers = jest.fn();
+            const openInOtherPlayer = jest.fn();
+            let said: jest.SpyInstance;
+            let offered: jest.SpyInstance;
+
+            beforeEach(() => {
+                delete app.AuroraPhone;
+                host.electron = {
+                    platform: 'win32',
+                    listOtherPlayers: listOtherPlayers
+                        .mockReset()
+                        .mockResolvedValue([vlc]),
+                    openInOtherPlayer: openInOtherPlayer
+                        .mockReset()
+                        .mockResolvedValue({ success: true }),
+                };
+                said = jest
+                    .spyOn(TestBed.inject(MatSnackBar), 'open')
+                    .mockReturnValue(null as never);
+                offered = jest.spyOn(TestBed.inject(MatDialog), 'open');
+            });
+            afterEach(() => (host.electron = before));
+
+            const answers = (player: unknown) =>
+                offered.mockReturnValue({ afterClosed: () => of(player) });
+
+            it('opens the only player there from where the film was left, once what plays here let its place go', async () => {
+                service.routePlaybackPosition.set({
+                    contentXtreamId: ROUTE_VOD_ID,
+                    contentType: 'vod',
+                    positionSeconds: 1980,
+                    durationSeconds: 7200,
+                });
+                openInOtherPlayer.mockImplementation(async () => {
+                    expect(closeMini).toHaveBeenCalledTimes(1);
+                    return { success: true };
+                });
+                await expect(
+                    service.openInOtherPlayer(routeMovie)
+                ).resolves.toBe(true);
+                expect(openInOtherPlayer.mock.calls).toEqual([
+                    [
+                        expect.objectContaining({
+                            playerId: 'vlc',
+                            url: ROUTE_STREAM,
+                            startTime: 1980,
+                        }),
+                    ],
+                ]);
+                expect(beforeStart).toHaveBeenCalledTimes(1);
+                expect(offered).not.toHaveBeenCalled();
+                expect(said).not.toHaveBeenCalled();
+            });
+
+            it('lets him choose between several, and opens nothing when he does not', async () => {
+                listOtherPlayers.mockResolvedValue([vlc, mpv]);
+                answers(undefined);
+                await expect(
+                    service.openInOtherPlayer(routeMovie)
+                ).resolves.toBe(false);
+                expect(beforeStart).not.toHaveBeenCalled();
+                expect(closeMini).not.toHaveBeenCalled();
+
+                answers(mpv);
+                await expect(
+                    service.openInOtherPlayer(routeMovie)
+                ).resolves.toBe(true);
+                expect(offered.mock.lastCall?.[1]).toMatchObject({
+                    data: [vlc, mpv],
+                });
+                expect(openInOtherPlayer.mock.calls).toEqual([
+                    [expect.objectContaining({ playerId: 'mpv' })],
+                ]);
+            });
+
+            it('says when there is no player, or when it does not open, what plays here kept until then', async () => {
+                listOtherPlayers.mockResolvedValueOnce([]);
+                await expect(
+                    service.openInOtherPlayer(routeMovie)
+                ).resolves.toBe(false);
+                listOtherPlayers.mockRejectedValueOnce(new Error('koffi'));
+                await service.openInOtherPlayer(routeMovie);
+                expect(beforeStart).not.toHaveBeenCalled();
+                expect(closeMini).not.toHaveBeenCalled();
+
+                openInOtherPlayer.mockResolvedValueOnce({ success: false });
+                await expect(
+                    service.openInOtherPlayer(routeMovie)
+                ).resolves.toBe(false);
+                expect(said.mock.calls.map(([text]) => text)).toEqual([
+                    'PORTALS.DETAIL.OTHER_PLAYER_NONE',
+                    'PORTALS.DETAIL.OTHER_PLAYER_FAILED',
+                    'PORTALS.DETAIL.OTHER_PLAYER_FAILED',
+                ]);
+            });
+        });
     });
 
     it('drops a switch that a plain Play overtook', async () => {
