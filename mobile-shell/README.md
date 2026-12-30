@@ -184,6 +184,8 @@ une autre app qui prend le son, fait de même sans que l'app le sache : une paus
 La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
 la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app, film en pause
 compris ; jamais pour un film fini, ni pendant un appel, ni quand l'app ouvre elle-même un choix de fichier sur un film en pause.
+Android l'ouvre d'après la dernière chose dite : le film fermé juste avant de quitter l'app, elle s'ouvrirait vide et y resterait. La
+page le voit et dit « smallWindowEmpty » ; l'app la range aussitôt.
 
 **Un film que la page ne sait pas lire est joué par Android** (`FilmPlayer`, `PhoneFilm` ; dans la page, `phone-player/`) : un son
 DTS ou TrueHD, une image qu'elle refuse. L'image d'Android est une fenêtre à part, SOUS la page, à la place du `<video>` ; la page
