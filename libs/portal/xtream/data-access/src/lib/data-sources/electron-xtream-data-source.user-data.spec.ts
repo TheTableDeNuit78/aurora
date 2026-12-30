@@ -126,11 +126,6 @@ describe('ElectronXtreamDataSource (user data delegation)', () => {
             expect(harness.dbService.getRecentItems).toHaveBeenCalledWith(
                 playlistId
             );
-
-            await harness.dataSource.clearRecentItems(playlistId);
-            expect(
-                harness.dbService.clearPlaylistRecentItems
-            ).toHaveBeenCalledWith(playlistId);
         });
 
         // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6: the star emptied, the

@@ -61,7 +61,6 @@ import {
 } from './xtream-data-source.interface';
 
 import type { PreparedLists } from './provider-catalog-now';
-import type { NightUpdate } from './provider-night';
 import {
     CollectionKey,
     type CollectionIdentity,
@@ -202,7 +201,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.savePlaylistsToStorage(playlists);
     }
 
-    async updatePlaylist(
+    private async updatePlaylist(
         playlistId: string,
         updates: Partial<XtreamPlaylistData>
     ): Promise<void> {
@@ -1235,10 +1234,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
     }
 
-    async clearRecentItems(playlistId: string): Promise<void> {
-        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
-    }
-
     /** Match original keys even when optional migration could not fit in storage. */
     private getMatchingCollectionKeys(
         playlistId: string,
@@ -1660,18 +1655,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // « None kept », found before they came, is no longer true.
         this.forgetMissingLists(playlistId, types);
         return prepared ?? null;
-    }
-
-    /**
-     * The mobile app, 6.4: every account's lists kept on this phone, asked
-     * again while it charges (`provider-night`). `null`: they could not be.
-     */
-    async updateByNight(stopped: () => boolean): Promise<NightUpdate | null> {
-        const did = await this.withKeptLists(async (_, store) => {
-            const { updateListsByNight } = await import('./provider-night');
-            return updateListsByNight(this, store, stopped);
-        });
-        return did ?? null;
     }
 
     /** 4.68: what the last update brought (`provider-new-titles`). */

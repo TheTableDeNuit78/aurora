@@ -546,19 +546,6 @@ describe('RuntimeCapabilitiesService', () => {
         };
 
         expect(service.supportsDownloads).toBe(true);
-
-        // The phone app's own queue (6.3), with no bridge of the PC.
-        const app = globalThis as { AuroraPhone?: unknown };
-        testWindow.electron = undefined;
-        try {
-            app.AuroraPhone = { tell: jest.fn() };
-            expect(service.supportsDownloads).toBe(false);
-            app.AuroraPhone = { tell: jest.fn(), downloads: {} };
-            expect(service.supportsDownloads).toBe(true);
-            expect(service.isElectron).toBe(false);
-        } finally {
-            delete app.AuroraPhone;
-        }
     });
 
     // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la

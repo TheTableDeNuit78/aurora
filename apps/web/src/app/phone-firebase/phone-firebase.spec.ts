@@ -104,7 +104,7 @@ const LISTS: Record<string, string> = {
             DAY
         ) ?? []
     ),
-    sheetChoices: JSON.stringify([[SHEET, '{"tmdbId":438631}']]),
+    sheetChoices: JSON.stringify([[SHEET, '{"mode":"provider","at":5}']]),
 };
 
 describe('The phone reads its Firebase backup', () => {
@@ -165,7 +165,7 @@ describe('The phone reads its Firebase backup', () => {
             LISTS['waitedSearches'],
             LISTS['liveVersions'],
             LISTS['titleLists'],
-            '{"tmdbId":438631}',
+            '{"mode":"provider","at":5}',
         ]);
     });
 
@@ -812,6 +812,9 @@ describe('The phone reads its Firebase backup', () => {
             expect(localStorage.getItem(AURORA_HIDDEN_TITLES_STORAGE_KEY)).toBe(
                 hiddenText(10, 'FR - TF1', 'FR - M6', 'FR - W9')
             );
+            // The sheets he chose here, a key each, leave too.
+            localStorage.setItem(SHEET, '{"mode":"provider","at":5}');
+            expect(await waiting(false)).toEqual([['list', 'sheetChoices']]);
         });
 
         it('leaves what the backup has not, or older, at its own date, and only once', async () => {

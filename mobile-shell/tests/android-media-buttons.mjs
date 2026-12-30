@@ -548,7 +548,26 @@ try {
             adb('emu', 'gsm', 'cancel', CALLER);
             await delay(3000);
         }
+        // Android's own call screen may be in front: leaving that one says nothing of Aurora.
+        open();
+        await until(
+            inFront,
+            (screen) => screen?.includes('aurora.app'),
+            'Aurora must be in front during the call.'
+        );
+        await until(
+            read,
+            whole,
+            'In front during the call, the page is whole.'
+        );
+        assert.equal(callState(), 2, 'The call must still be on.');
+        await delay(1000);
         key(HOME);
+        await until(
+            inFront,
+            (screen) => screen && !screen.includes('aurora.app'),
+            'Aurora must be left during the call.'
+        );
         await delay(2000);
         const during = await read();
         assert.ok(

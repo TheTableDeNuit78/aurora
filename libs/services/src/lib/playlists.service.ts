@@ -1416,14 +1416,6 @@ export class PlaylistsService {
         });
     }
 
-    clearPlaylistRecentlyViewed(playlistId: string) {
-        if (!playlistId) {
-            throw new Error('Playlist ID is required');
-        }
-
-        return this.historyMutation(playlistId, { kind: 'clear' });
-    }
-
     getPortalRecentlyViewed(portalId: string) {
         return this.getPlaylistRecentlyViewed(portalId).pipe(
             map((items) =>

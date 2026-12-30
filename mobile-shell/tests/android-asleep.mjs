@@ -148,16 +148,52 @@ const nights = () =>
             /night update: (.+)/g
         ),
     ].map(([, said]) => said.trim());
-/** Android starts it now, though the phone neither charges nor sleeps (Nights.JOB). */
+/** How deep the phone itself rests (« Doze »): ACTIVE when it does not. */
+const rest = (how) => adb('shell', 'dumpsys', 'deviceidle', 'get', how).trim();
+/** Its night waits for a phone that charges (Nights). Unplugged, screen off, a phone rests after four minutes,
+ * and starts no job then, not even one asked by hand: the night would be silent, and the app not to blame. */
+async function charge() {
+    console.log(
+        `SEEN before its night, the phone rests: light ${rest('light')}, deep ${rest('deep')}`
+    );
+    adb('shell', 'dumpsys', 'battery', 'set', 'ac', '1');
+    await until(
+        () => `${rest('light')} ${rest('deep')}`,
+        (said) => said === 'ACTIVE ACTIVE',
+        'On its charger, the phone must not rest.'
+    );
+}
+/** Android starts it now, though the phone was left alone a moment only (Nights.JOB). */
 async function runNight() {
+    await charge();
     const before = nights().length;
-    adb('shell', 'cmd', 'jobscheduler', 'run', '-f', 'aurora.app', '64');
-    return until(
+    const ran = adb(
+        'shell',
+        'cmd',
+        'jobscheduler',
+        'run',
+        '-f',
+        'aurora.app',
+        '64'
+    );
+    const said = await until(
         () => nights()[before],
         Boolean,
         'The night must end, and say how.',
         240
-    );
+    ).catch((failure) => {
+        const state = adb(
+            'shell',
+            'cmd jobscheduler get-job-state aurora.app 64 || true'
+        );
+        console.log(
+            `SEEN no night: asked, Android said « ${ran.trim()} »; its job: ${state.trim()}; the phone rests: light ${rest('light')}, deep ${rest('deep')}`
+        );
+        throw failure;
+    });
+    // All the rest is asked of a phone that nobody charges.
+    adb('shell', 'dumpsys', 'battery', 'unplug');
+    return said;
 }
 /** No account here, so no list: the page was asked, and answered. */
 const ANSWERED = /^(nothing to ask again|rien à redemander)$/;
@@ -424,6 +460,15 @@ try {
         document.getElementById('synthetic-video').remove();
     });
     console.log('PASS back in front, the same page goes on');
+
+    // ------------------------------------------ at night, in front of the user
+    assert.match(
+        await runNight(),
+        /^(stopped, Aurora was opened|arrêtée, Aurora a été ouverte)$/
+    );
+    console.log(
+        'PASS open in front of the user, the night leaves, and says why'
+    );
 
     // --------------------------------- at night, closed: a page that nobody sees
     await device.close();

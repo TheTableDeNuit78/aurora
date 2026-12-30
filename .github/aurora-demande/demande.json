@@ -1,62 +1,79 @@
 {
- "source": "0612695e87d4ee48276f07a3a5ec6c640d89bca0",
+ "source": "fa6cb62f404a4980910532ad805ec5d0b8f2ac50",
  "lots": [
   "commit",
-  "phone-words.spec.ts",
-  "french-tu.spec.ts",
-  "french-no-break-spaces.spec.ts",
-  "entrance-first-frame.spec.ts",
-  "phone-app.spec.ts",
-  "phone-page.test.mjs",
-  "phone-manifest.test.mjs",
-  "fausses-h.cjs",
-  "e2e-h.json"
+  "with-recent-items.feature.spec.ts",
+  "xtream.store.spec.ts",
+  "unified-recent-data.service.spec.ts",
+  "electron-xtream-data-source.user-data.spec.ts",
+  "serial-details-menu.service.spec.ts",
+  "history-adapters.spec.ts",
+  "activity-disable-transition.spec.ts"
  ],
- "base": "eb3f28314f5d4d19142b3e2dbbedf24fdafc7cd1",
+ "base": "3082dd7630a4a29ff43367e0cfd8eee0734ca7de",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-telechargements-en-cours-apres.png",
-    "tel-telechargements-attend-le-wifi-apres.png",
-    "tel-telechargements-gardes-apres.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/phone-words.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "mobile-shell/tests/phone-manifest.test.mjs",
-   "mobile-shell/tests/phone-page.test.mjs"
+   "apps/web/src/app/services/activity-disable-transition.spec.ts",
+   "apps/web/src/app/services/history-adapters.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/with-recent-items.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "heurt-63-64-1",
-    "specs": [
-     "mobile-shell/tests/phone-page.test.mjs"
-    ],
-    "tombe": "at night the engine sees the page, which hears of it in the morning only",
-    "dit": "l’app revenue, la page ne l’entend pas"
-   },
-   {
-    "id": "heurt-63-64-2",
-    "specs": [
-     "mobile-shell/tests/phone-page.test.mjs"
-    ],
-    "tombe": "the films kept on the phone answer under the names of the PC",
-    "dit": "l’app revenue, la file ne redit pas ce qu’il regarde"
-   }
-  ],
-  "formes": []
+  "fausses": [],
+  "formes": [
+   "apps/web/src/app/services/activity-disable-transition.spec.ts",
+   "apps/web/src/app/services/activity-sync.providers.ts",
+   "apps/web/src/app/services/history-adapters.spec.ts",
+   "apps/web/src/app/services/history-sync-runtime.ts",
+   "apps/web/src/app/services/history-xtream-adapter.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.drm.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
+   "libs/portal/xtream/data-access/src/lib/services/favorites.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/favorites.service.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts",
+   "libs/portal/xtream/data-access/src/lib/with-recent-items.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/with-recent-items.ts",
+   "libs/portal/xtream/data-access/src/lib/xtream-recent-operations.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-session.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
+   "libs/services/src/lib/playlists.service.ts",
+   "libs/shared/interfaces/src/lib/vod-source.interface.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
+  ]
  }
 }

@@ -103,7 +103,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         getPaginatedContent: emptyList,
         hasMoreContent: signal(false),
         epgItems: emptyList,
-        currentEpgItem: signal(null),
         isLoadingEpg: signal(false),
         selectedTypeContentLoading: signal(false),
         selectedTypeContentReady: signal(true),

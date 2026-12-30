@@ -1,6 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import {
-    downloadsOnPhone,
     DownloadsService,
     DownloadSpeedTestService,
 } from '@iptvnator/services';
@@ -40,9 +39,7 @@ export class ServerSpeedService {
     );
 
     /** Electron reads the file: a browser page or a phone cannot. */
-    readonly available = computed(
-        () => this.downloads.isAvailable() && !downloadsOnPhone()
-    );
+    readonly available = this.downloads.isAvailable;
 
     /** One measure at a time, whatever the account. */
     readonly running = computed(() =>

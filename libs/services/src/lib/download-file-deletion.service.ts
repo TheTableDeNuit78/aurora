@@ -4,7 +4,6 @@ import type {
     ElectronDownloadFileRemovalMode,
     ElectronDownloadFileSheetResult,
 } from '@iptvnator/shared/interfaces';
-import { downloader, type Downloader } from './downloader';
 import { DownloadsService } from './downloads.service';
 
 /**
@@ -21,7 +20,7 @@ export class DownloadFileDeletionService {
         ids: readonly number[]
     ): Promise<ElectronDownloadFileDeletionResult> {
         const deleteFiles = this.downloads.isAvailable()
-            ? downloader().downloadsDeleteFiles
+            ? window.electron.downloadsDeleteFiles
             : undefined;
         if (!deleteFiles) return failed('Downloads not available');
         try {
@@ -63,11 +62,11 @@ export class DownloadFileDeletionService {
     private async sheetCall(
         what: string,
         call: (
-            bridge: Downloader
+            bridge: typeof window.electron
         ) => Promise<ElectronDownloadFileSheetResult> | undefined
     ): Promise<ElectronDownloadFileSheetResult> {
         const pending = this.downloads.isAvailable()
-            ? call(downloader())
+            ? call(window.electron)
             : undefined;
         if (!pending) {
             return { outcome: 'unavailable', error: 'Downloads not available' };

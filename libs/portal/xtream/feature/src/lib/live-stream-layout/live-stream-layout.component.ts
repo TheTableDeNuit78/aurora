@@ -126,7 +126,6 @@ import {
 } from '../portal-channels-list/portal-channels-list.component';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import {
-    downloadsOnPhone,
     EpgPreferencesService,
     EpgSourceSettingsService,
     RuntimeCapabilitiesService,
@@ -294,11 +293,7 @@ export class LiveStreamLayoutComponent
     );
     private readonly archiveDownloads = inject(EpgArchiveDownloadService);
     readonly archiveDownloadsAvailable = computed(
-        () =>
-            this.runtime.supportsDownloads &&
-            // The phone keeps films and episodes alone, for now (6.5).
-            !downloadsOnPhone() &&
-            this.archivePlaybackAvailable()
+        () => this.runtime.supportsDownloads && this.archivePlaybackAvailable()
     );
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly xtreamUrlService = inject(XtreamUrlService);
@@ -456,9 +451,8 @@ export class LiveStreamLayoutComponent
         read: ElementRef<HTMLElement>,
     });
     /**
-     * The programme on air at the page's clock: the store's own
-     * `currentEpgItem` keeps the one that has ended until the guide is read
-     * again, and the panel's header went on naming it
+     * The programme on air at the page's clock: kept from the last read of
+     * the guide, the one that has ended stayed named in the panel's header
      * (DEFAUT-PANNEAU-EMISSION-FINIE-F2).
      */
     private readonly programmeOnAir = computed(() =>

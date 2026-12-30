@@ -13,8 +13,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-    downloadsOnPhone,
-    DOWNLOADS_NETWORK_WAIT,
     formatByteAmount,
     formatByteAmountLike,
     injectByteSizeText,
@@ -24,7 +22,6 @@ import {
     type FormattedAmount,
 } from '@iptvnator/services';
 import {
-    phoneApp,
     spaceNeeded,
     type ElectronDownloadMovePlacement,
 } from '@iptvnator/shared/interfaces';
@@ -137,10 +134,6 @@ export class DownloadQueueComponent {
      */
     readonly offlineRequested = output<DownloadItem>();
 
-    /** No folder, no other player, no recycle bin there. */
-    protected readonly onPhone = downloadsOnPhone();
-    /** On the phone: « Il attend le Wi-Fi », under each film that waits. */
-    protected readonly networkWait = inject(DOWNLOADS_NETWORK_WAIT);
     private readonly sizeText = injectByteSizeText();
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();
@@ -269,11 +262,6 @@ export class DownloadQueueComponent {
     spaceWaitedFor(item: DownloadItem): string | null {
         const needed = spaceNeeded(item);
         return needed === null ? null : this.sizeText(needed);
-    }
-
-    /** On the phone: Android's own page, for as much room as it waits for (6.3). */
-    makeRoom(item: DownloadItem): void {
-        phoneApp()?.tell('makeRoom', spaceNeeded(item));
     }
 
     /** Why it failed, and when the app tries again on its own (idea 136). */

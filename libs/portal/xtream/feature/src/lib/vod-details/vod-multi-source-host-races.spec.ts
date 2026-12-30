@@ -215,7 +215,6 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
     it('waits for a discovery still in flight before giving up', async () => {
         const slow = createDeferred<{
             sources: VodSourceCandidate[];
-            matchKind: string;
         }>();
         discovery.discover.mockReturnValueOnce(slow.promise);
         vodAutoFailover.set(true);
@@ -229,7 +228,7 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
         // "nowhere to go" here would strand the user on the error screen with
         // alternatives landing a moment later and nothing left to retry them.
         const failingOver = service.failover();
-        slow.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+        slow.resolve({ sources: [ALT_TWO] });
         await loading;
 
         await expect(failingOver).resolves.not.toBeNull();
@@ -239,7 +238,6 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
     it('abandons a failover whose movie was left during the wait', async () => {
         const slow = createDeferred<{
             sources: VodSourceCandidate[];
-            matchKind: string;
         }>();
         discovery.discover.mockReturnValueOnce(slow.promise);
         vodAutoFailover.set(true);
@@ -258,7 +256,7 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
         await loadMovie([ALT_TWO, ALT_THREE], MOVIE_B);
         startPlayback.mockClear();
 
-        slow.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+        slow.resolve({ sources: [ALT_TWO] });
         await loadingA;
 
         await expect(failingOver).resolves.toBeNull();

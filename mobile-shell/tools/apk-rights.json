@@ -6,7 +6,7 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK": "Les boutons d'un casque et de l'écran verrouillé.",
         "android.permission.RUN_USER_INITIATED_JOBS": "Un film gardé dans le téléphone continue d'arriver, l'app fermée.",
         "android.permission.RECEIVE_BOOT_COMPLETED": "Il reprend après un redémarrage du téléphone.",
-        "android.permission.POST_NOTIFICATIONS": "Sa carte : où il en est, et « Pause ». Android demande d'abord à l'utilisateur.",
+        "android.permission.POST_NOTIFICATIONS": "Sa carte : où il en est, et « Pause » ; et dire, la nuit, qu'un titre attendu est arrivé. Android demande d'abord à l'utilisateur.",
         "aurora.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "La nôtre, posée par androidx.core pour les Android d'avant le 13 et réservée à une app signée comme la nôtre : elle n'ouvre rien."
     },
     "trialPermissions": {
@@ -30,7 +30,8 @@
     },
     "guards": {
         "androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP",
-        "fr.aurora.telephone.FilmTransfer": "android.permission.BIND_JOB_SERVICE"
+        "fr.aurora.telephone.FilmTransfer": "android.permission.BIND_JOB_SERVICE",
+        "fr.aurora.telephone.ui.NightUpdate": "android.permission.BIND_JOB_SERVICE"
     },
-    "maxBytes": 16306547
+    "maxBytes": 16452860
 }

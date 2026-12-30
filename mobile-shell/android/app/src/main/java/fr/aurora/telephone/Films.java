@@ -77,8 +77,6 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     private boolean seen;
     private boolean listening;
     private boolean ticking;
-    /** He had not agreed to cards when the last one was made. */
-    private boolean refused;
 
     private final AtomicBoolean asked = new AtomicBoolean();
     /** The last card made, for the next transfer that starts. */
@@ -263,10 +261,6 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
         if (hands.isEmpty()) return;
         shown = card(queue().list());
         NotificationManager cards = app.getSystemService(NotificationManager.class);
-        boolean agreed = cards.areNotificationsEnabled();
-        // Asked with his first film (6.2), he agrees once it comes: Android had thrown its card away.
-        if (agreed && refused) cards.notify(CARD, shown);
-        refused = !agreed;
         // Swiped away, it stays away until another transfer starts.
         for (StatusBarNotification there : cards.getActiveNotifications()) {
             if (there.getId() == CARD) cards.notify(CARD, shown);
@@ -352,9 +346,6 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     public void onActivityResumed(Activity screen) {
         later(() -> seen = true);
         look();
-        later(() -> {
-            if (folder().isDirectory()) queue().bringPictures();
-        });
     }
 
     /** The last one hidden, the page sleeps: nothing would say any more that he has stopped watching. */

@@ -1008,7 +1008,12 @@ describe('SettingsFirebasePhoneComponent', () => {
                     [AURORA_TITLE_LISTS_EVENT, ['titleLists']],
                     [
                         AURORA_OWN_LISTS_EVENT,
-                        ['hiddenTitles', 'liveVersions', 'waitedSearches'],
+                        [
+                            'hiddenTitles',
+                            'liveVersions',
+                            'waitedSearches',
+                            'sheetChoices',
+                        ],
                     ],
                 ] as const;
                 const waiting: string[] = [];

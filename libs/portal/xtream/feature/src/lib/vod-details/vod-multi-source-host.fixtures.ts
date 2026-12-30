@@ -61,7 +61,6 @@ export const FREE_PLACE_STUB = {
 
 export type DiscoveryResult = {
     sources: VodSourceCandidate[];
-    matchKind: string;
 };
 /**
  * What a resolve should state about the audio.
@@ -160,7 +159,6 @@ export function setupVodMultiSourceHost() {
             discovery.isAvailable = true;
             discovery.discover.mockResolvedValue({
                 sources: [],
-                matchKind: 'title-year',
             });
             resolver.resolve.mockImplementation(resolveWith());
             pins.get.mockResolvedValue(null);
@@ -198,7 +196,6 @@ export function setupVodMultiSourceHost() {
         ): Promise<void> {
             discovery.discover.mockResolvedValue({
                 sources,
-                matchKind: 'title-year',
             });
             await harness.service.load(target);
         },

@@ -29,7 +29,7 @@ public final class FilmRelay {
     private static final int KEPT_MS = 2_000;
     private static final String[] PASSED = {"Content-Range", "Accept-Ranges", "ETag", "Last-Modified", "Cache-Control"};
 
-    /** What the provider answers, the film's start changed; or a film kept here ({@link KeptFilms}). */
+    /** What the provider answers, the film's start changed. */
     public static final class Answer {
         public final int status;
         public final String contentType;
@@ -39,7 +39,7 @@ public final class FilmRelay {
         /** To be closed: it holds the account's place. */
         public final InputStream body;
 
-        Answer(int status, String contentType, long length, InputStream body) {
+        private Answer(int status, String contentType, long length, InputStream body) {
             this.status = status;
             this.contentType = contentType;
             this.length = length;

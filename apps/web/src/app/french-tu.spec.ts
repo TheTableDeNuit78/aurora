@@ -84,9 +84,6 @@ describe('French says « tu »', () => {
             JSON.parse(readFileSync(join(directory, 'fr.json'), 'utf8'))
         );
         expect(french.size).toBeGreaterThan(2000);
-        // The phone app's own, over them (`phone-words.ts`).
-        const phone = join(directory, '../phone-words/fr.json');
-        texts(JSON.parse(readFileSync(phone, 'utf8')), 'phone-words', french);
         const vous = [...french]
             .filter(([, text]) => saysVous(text))
             .map(([key, text]) => `${key}: ${text}`);

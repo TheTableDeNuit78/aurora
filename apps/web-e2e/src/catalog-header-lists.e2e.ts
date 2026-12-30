@@ -41,6 +41,9 @@ async function switchLanguage(page: Page, locale: Locale): Promise<void> {
     const save = page.locator('[data-test-id="save-settings"]');
     await save.click();
     await expect(save).toBeHidden();
+    // A section goes back to the summary first (Hugo, 29 Dec 2026, #3217).
+    await page.goBack();
+    await page.waitForURL(/\/workspace\/settings\/overview$/);
     await page.goBack();
     await page.waitForURL(catalogUrl);
     await expect(

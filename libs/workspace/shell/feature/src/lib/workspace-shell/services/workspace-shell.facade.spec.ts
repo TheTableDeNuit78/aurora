@@ -66,7 +66,6 @@ class MockXtreamStore {
     setCategorySearchTerm = jest.fn((term: string) =>
         this.categorySearchTerm.set(term)
     );
-    clearRecentItems = jest.fn();
 }
 
 class MockStalkerStore {

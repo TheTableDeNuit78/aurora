@@ -161,7 +161,6 @@ export class SerialDetailsComponent implements OnDestroy {
             tmdbId: item.info.tmdb_id,
         };
     });
-    readonly selectedContentType = this.xtreamStore.selectedContentType;
     readonly isFavorite = this.xtreamStore.isFavorite;
     readonly isLoadingDetails = this.xtreamStore.isLoadingDetails;
     /** Idea 9: the provider's furthest episode, for « Prochain épisode ». */

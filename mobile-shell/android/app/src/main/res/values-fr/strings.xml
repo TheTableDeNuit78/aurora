@@ -53,6 +53,7 @@
     <string name="end_update">une mise à jour</string>
     <string name="end_page_engine">une mise à jour du moteur de la page</string>
     <string name="end_other">raison %1$d, %2$s</string>
+    <string name="arrivals_channel">Ce que tu attendais</string>
     <string name="night_last">Mise à jour de la nuit\u00a0: %1$s, %2$s</string>
     <string name="night_lists">listes reçues\u00a0: %1$d sur %2$d</string>
     <string name="night_silent">listes reçues\u00a0: %1$d sur %2$d, un fournisseur n’a pas répondu</string>

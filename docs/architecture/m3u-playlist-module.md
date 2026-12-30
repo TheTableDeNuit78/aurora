@@ -883,7 +883,7 @@ comparison; applying both doubles the shift.
   `GET_CURRENT_PROGRAMS_BATCH` lookup takes an explicit `nowMs`
   (`EpgService` passes its provider clock and tags its 60 s cache with the
   offset; `ChannelListContainerComponent` refetches when the setting changes),
-  the channel-list progress bars, `XtreamStore.currentEpgItem`, the Xtream and
+  the channel-list progress bars, `findCurrentEpgItem`, the Xtream and
   Stalker sidebar previews (re-picked on a change; whenever the offset is
   non-zero the Xtream preview queue and the collection resolver cut their
   window out of the full guide at the provider clock with

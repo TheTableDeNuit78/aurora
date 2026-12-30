@@ -2,9 +2,8 @@ import type { DownloadRecoveryResult } from '@iptvnator/shared/interfaces';
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
-import { phoneApp, playsInApp } from '@iptvnator/shared/interfaces';
+import { playsInApp } from '@iptvnator/shared/interfaces';
 import { DownloadListLoadState } from './download-list-load-state';
-import { downloader } from './downloader';
 import { DownloadThroughputTracker } from './download-throughput-tracker';
 import { DownloadWaits } from './download-waits';
 import { updateDownloadMetadata } from './downloads-metadata-update';
@@ -70,7 +69,7 @@ export class DownloadsService implements OnDestroy {
      */
     private readonly resumingIds = signal<readonly number[]>([]);
 
-    /** Whether something downloads here (`downloader`) */
+    /** Whether the download feature is available (Electron only) */
     readonly isAvailable = computed(() => this.runtime.supportsDownloads);
 
     /** Active downloads count */
@@ -103,7 +102,7 @@ export class DownloadsService implements OnDestroy {
         // Subscribe BEFORE the initial load, so a transition pinged while
         // that request is pending is coalesced into a trailing refresh
         // instead of being lost with the pre-transition response.
-        this.unsubscribe = downloader().onDownloadsUpdate(() => {
+        this.unsubscribe = window.electron.onDownloadsUpdate(() => {
             this.loadDownloads();
         });
 
@@ -129,7 +128,7 @@ export class DownloadsService implements OnDestroy {
 
         return this.downloadListLoadState.run(async () => {
             try {
-                const list = await downloader().downloadsGetList();
+                const list = await window.electron.downloadsGetList();
                 this.firstList ??= list;
                 this.downloads.set(list);
                 this.throughput.observe(list);
@@ -156,7 +155,7 @@ export class DownloadsService implements OnDestroy {
         // dialog, rather than trusting renderer-managed settings.
         try {
             const defaultFolder =
-                await downloader().downloadsGetDefaultFolder();
+                await window.electron.downloadsGetDefaultFolder();
             this.downloadFolder.set(defaultFolder);
             return defaultFolder;
         } catch (error) {
@@ -184,12 +183,10 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            const result = await downloader().downloadsStart({
+            const result = await window.electron.downloadsStart({
                 ...data,
                 downloadFolder: folder,
             });
-            // The phone shows how far it is on a card, if he agrees to cards.
-            if (result.success) phoneApp()?.tell('askNotices');
             return result;
         } catch (error) {
             console.error('[DownloadsService] Error starting download:', error);
@@ -208,7 +205,7 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            return await downloader().downloadsCancel(downloadId);
+            return await window.electron.downloadsCancel(downloadId);
         } catch (error) {
             console.error(
                 '[DownloadsService] Error canceling download:',
@@ -229,7 +226,7 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            return await downloader().downloadsPause(downloadId);
+            return await window.electron.downloadsPause(downloadId);
         } catch (error) {
             console.error('[DownloadsService] Error pausing download:', error);
             return failed(error);
@@ -275,7 +272,7 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            return await downloader().downloadsResume(downloadId, folder);
+            return await window.electron.downloadsResume(downloadId, folder);
         } catch (error) {
             console.error('[DownloadsService] Error resuming download:', error);
             return failed(error);
@@ -298,7 +295,7 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            return await downloader().downloadsRetry(downloadId, folder);
+            return await window.electron.downloadsRetry(downloadId, folder);
         } catch (error) {
             console.error('[DownloadsService] Error retrying download:', error);
             return failed(error);
@@ -316,7 +313,7 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            return await downloader().downloadsRedownloadMissing(downloadId);
+            return await window.electron.downloadsRedownloadMissing(downloadId);
         } catch (error) {
             console.error(
                 '[DownloadsService] Error re-downloading missing file:',
@@ -335,7 +332,7 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            return await downloader().downloadsRemove(downloadId);
+            return await window.electron.downloadsRemove(downloadId);
         } catch (error) {
             console.error('[DownloadsService] Error removing download:', error);
             return failed(error);
@@ -361,7 +358,7 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            return await downloader().downloadsPlayFile(filePath);
+            return await window.electron.downloadsPlayFile(filePath);
         } catch (error) {
             console.error('[DownloadsService] Error playing file:', error);
             return failed(error);
@@ -376,7 +373,7 @@ export class DownloadsService implements OnDestroy {
     async openDownloadHere(
         filePath: string
     ): Promise<{ success: boolean; error?: string; url?: string }> {
-        const open = downloader()?.downloadsOpenFileHere;
+        const open = window.electron?.downloadsOpenFileHere;
         if (!open || !playsInApp(filePath)) {
             return { success: false, error: 'Not played here' };
         }
@@ -399,7 +396,7 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            return await downloader().downloadsRevealFile(filePath);
+            return await window.electron.downloadsRevealFile(filePath);
         } catch (error) {
             console.error('[DownloadsService] Error revealing file:', error);
             return failed(error);
@@ -421,7 +418,7 @@ export class DownloadsService implements OnDestroy {
 
         try {
             const folder =
-                await downloader().downloadsSelectFolder(defaultPath);
+                await window.electron.downloadsSelectFolder(defaultPath);
             if (folder) {
                 this.downloadFolder.set(folder);
             }
@@ -441,7 +438,7 @@ export class DownloadsService implements OnDestroy {
         }
 
         try {
-            return await downloader().downloadsClearCompleted(playlistId);
+            return await window.electron.downloadsClearCompleted(playlistId);
         } catch (error) {
             console.error(
                 '[DownloadsService] Error clearing completed:',

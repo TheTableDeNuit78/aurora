@@ -488,10 +488,10 @@
             "ecran": "onglet-movies",
             "tour": 1,
             "mesure": "complet",
-            "reduitMax": 200,
-            "mesure_du": "exe 73f97395e9, le 26 déc. 2026 à 07:29 : normal 168 (158–214), sans animations 171 (149–181). Avant : 20261225-0719-f2-cadre : normal 309 (302–353), sans animations 315 (250–364) ; témoin 59 pour 53, machine chargée : un maximum (577 le 24 déc., avant la correction)",
-            "raison": "26 déc. 2026 à 07:29 : 368 → 200, avec animations 361 → 214, la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-SERIES-BOUGE-ENCORE-450MS-F8) ; l'app d'avant cbb7d011a6 : normal 575 (484–672), sans animations 577 (514–609), elle tombe. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
-            "normalMax": 214
+            "reduitMax": 98,
+            "mesure_du": "exe 48b67c5b74, 30 déc. 2026, de 10:11 à 10:35 : normal 80 (77–107), sans animations 78 (76–79). Avant : exe 73f97395e9, le 26 déc. 2026 à 07:29 : normal 168 (158–214), sans animations 171 (149–181). Avant : 20261225-0719-f2-cadre : normal 309 (302–353), sans animations 315 (250–364) ; témoin 59 pour 53, machine chargée : un maximum (577 le 24 déc., avant la correction)",
+            "raison": "30 déc. 2026 : resserrée, 200 → 98 et, avec animations, 214 → 100 : la grande image est dessinée au repos, avant la première visite, le nombre de catégories et « d'une autre langue » arrivent avec la page (5-FILMS-1ER-CLIC-PROFIL-NEUF-F7) ; l'app du 29 déc., le matin : 144 à 152 sans animations, 149 à 184 avec. Avant : 26 déc. 2026 à 07:29 : 368 → 200, avec animations 361 → 214, la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-SERIES-BOUGE-ENCORE-450MS-F8) ; l'app d'avant cbb7d011a6 : normal 575 (484–672), sans animations 577 (514–609), elle tombe. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "normalMax": 100
         },
         {
             "nom": "Favoris, les ouvrir par la barre, la 1re fois, tout affiché",
@@ -521,10 +521,10 @@
             "ecran": "onglet-series",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 24,
-            "reduitMax": 93,
-            "mesure_du": "exe e5d5e6ea6d, 2026-12-28 10:53 : normal 78 (75–82), sans animations 74 (67–77)",
-            "raison": "posé le 26 déc. 2026 à 07:29 à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-SERIES-BOUGE-ENCORE-450MS-F8) ; l'app d'avant cbb7d011a6 : normal 536 (533–565), sans animations 562 (530–577), elle tombe ; resserrée le 2026-12-28 10:53 (5-LIMITE-SERIES-GRANDE-IMAGE-FONDUS-48-F5) : sans animations 93 → 93, l'écart 48 → 24, en tout 141 → 117"
+            "coutMax": 20,
+            "reduitMax": 64,
+            "mesure_du": "exe 48b67c5b74, 30 déc. 2026, de 10:11 à 10:35 : normal 31 (28–35), sans animations 44 (44–44). Avant : exe e5d5e6ea6d, 2026-12-28 10:53 : normal 78 (75–82), sans animations 74 (67–77)",
+            "raison": "30 déc. 2026 : resserrée, 93 → 64 et 24 → 20 : la grande image est dessinée au repos, avant la première visite, et le nombre de catégories arrive avec la page (5-FILMS-1ER-CLIC-PROFIL-NEUF-F7) ; les animations ne coûtent rien (31 avec, 44 sans). Avant : posé le 26 déc. 2026 à 07:29 à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-SERIES-BOUGE-ENCORE-450MS-F8) ; l'app d'avant cbb7d011a6 : normal 536 (533–565), sans animations 562 (530–577), elle tombe ; resserrée le 2026-12-28 10:53 (5-LIMITE-SERIES-GRANDE-IMAGE-FONDUS-48-F5) : sans animations 93 → 93, l'écart 48 → 24, en tout 141 → 117"
         }
     ]
 }

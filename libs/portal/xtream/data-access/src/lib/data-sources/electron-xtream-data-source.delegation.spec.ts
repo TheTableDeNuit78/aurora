@@ -69,25 +69,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
             });
         });
 
-        it('maps update fields to the Xtream playlist details payload', async () => {
-            await harness.dataSource.updatePlaylist(playlistId, {
-                name: 'Renamed Portal',
-                username: 'new-user',
-                password: 'new-pass',
-                serverUrl: 'http://new.example',
-            });
-
-            expect(
-                harness.dbService.updateXtreamPlaylistDetails
-            ).toHaveBeenCalledWith({
-                id: playlistId,
-                title: 'Renamed Portal',
-                username: 'new-user',
-                password: 'new-pass',
-                serverUrl: 'http://new.example',
-            });
-        });
-
         it('persists the panel timezone through the conditional worker UPDATE with the request connection (issue #1562)', async () => {
             await harness.dataSource.rememberServerTimezone(
                 playlistId,

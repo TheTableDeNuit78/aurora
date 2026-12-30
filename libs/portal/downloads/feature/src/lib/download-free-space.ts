@@ -1,6 +1,6 @@
 import { inject, Injectable, type Signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { downloader, DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services';
 import { asyncScheduler, map, merge, switchMap, tap, throttleTime } from 'rxjs';
 
 /** A running download refreshes the list twice a second. */
@@ -52,7 +52,7 @@ export function injectFreeBytes(): Signal<number | null> {
 
 async function readFreeBytes(): Promise<number | null> {
     try {
-        const space = await downloader()?.downloadsDiskSpace?.();
+        const space = await window.electron?.downloadsDiskSpace?.();
         return space?.freeBytes ?? null;
     } catch {
         return null;

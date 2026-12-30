@@ -1658,6 +1658,7 @@
                 "VIEW": "View",
                 "NOTICE_ONE_TITLE": "Arrived: {{title}}",
                 "NOTICE_ONE_BODY": "You were waiting for “{{term}}”. Click to see it.",
+                "NIGHT_ONE_BODY": "You were waiting for “{{term}}”",
                 "NOTICE_MANY_TITLE": "{{count}} titles you were waiting for have arrived",
                 "NOTICE_MANY_BODY": "{{names}} — click to see them."
             },
@@ -2257,12 +2258,7 @@
             "RESTART_ARCHIVE": "Restart {{title}} from the beginning"
         },
         "DOWNLOAD_AGAIN": "Download again",
-        "WAITS_FOR": {
-            "WIFI": "It waits for the Wi-Fi, then goes on by itself.",
-            "INTERNET": "No connection: it goes on by itself once it is back."
-        },
         "SPACE": {
-            "MAKE_ROOM": "Free up space",
             "FREE": "{{size}} free",
             "WAITS": "Not enough room: this disk needs {{size}} free. It then starts again on its own.",
             "NOTICE": "Not enough room for “{{title}}”: it needs {{size}} free. It then starts again on its own."
@@ -2476,6 +2472,7 @@
             "NOTICE_ONE_TITLE": "New episode: {{title}}",
             "NOTICE_MANY_TITLE": "{{count}} new episodes: {{title}}",
             "NOTICE_BODY": "Season {{season}}, episode {{number}}. Click to open its page.",
+            "NIGHT_BODY": "Season {{season}}, episode {{number}}",
             "NOTICE_SERIES_TITLE": "New episodes in {{count}} of your series",
             "NOTICE_SERIES_BODY": "{{names}} — click to see them."
         },

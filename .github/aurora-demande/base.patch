@@ -1,0 +1,1780 @@
+diff --git a/apps/web/src/app/services/activity-disable-transition.spec.ts b/apps/web/src/app/services/activity-disable-transition.spec.ts
+index d0afcc9ac..6ad359eb7 100644
+--- a/apps/web/src/app/services/activity-disable-transition.spec.ts
++++ b/apps/web/src/app/services/activity-disable-transition.spec.ts
+@@ -820,7 +820,7 @@ describe('retryable activity disable transition', () => {
+         let done!: () => void;
+         const raw = {
+             addFavorite: () => new Promise<void>((resolve) => (done = resolve)),
+-            removeRecentItem: async () => {
++            clearRecentItems: async () => {
+                 throw new Error('Synthetic refused write');
+             },
+             getRecentItems: async () => [],
+@@ -848,10 +848,7 @@ describe('retryable activity disable transition', () => {
+         const added = collectionWriteStamp('recent');
+         expect(added).not.toBe(before);
+         await expect(
+-            source.removeRecentItem(
+-                { id: 42, providerId: 42, type: 'movie' },
+-                'synthetic-source'
+-            )
++            source.clearRecentItems('synthetic-source')
+         ).rejects.toThrow('Synthetic refused write');
+         expect(collectionWriteStamp('recent')).not.toBe(added);
+     });
+diff --git a/apps/web/src/app/services/activity-sync.providers.ts b/apps/web/src/app/services/activity-sync.providers.ts
+index 6f3488bbb..5487bcc41 100644
+--- a/apps/web/src/app/services/activity-sync.providers.ts
++++ b/apps/web/src/app/services/activity-sync.providers.ts
+@@ -25,6 +25,7 @@ const COLLECTION_WRITES: Readonly<Record<string, CollectionWriteKind>> = {
+     removeFavorite: 'favorites',
+     addRecentItem: 'recent',
+     removeRecentItem: 'recent',
++    clearRecentItems: 'recent',
+ };
+ 
+ export function activityDataSourceFactory(): IXtreamDataSource {
+@@ -64,6 +65,7 @@ export function activityDataSourceFactory(): IXtreamDataSource {
+                     'getRecentItems',
+                     'addRecentItem',
+                     'removeRecentItem',
++                    'clearRecentItems',
+                 ].includes(method)
+             )
+                 return noted((...args) =>
+diff --git a/apps/web/src/app/services/history-adapters.spec.ts b/apps/web/src/app/services/history-adapters.spec.ts
+index 0bb95de25..ce41fd4c8 100644
+--- a/apps/web/src/app/services/history-adapters.spec.ts
++++ b/apps/web/src/app/services/history-adapters.spec.ts
+@@ -766,16 +766,12 @@ describe('history provider projections', () => {
+     it('leaves the history of an unverified source to the device, never that of a verified one', async () => {
+         const f = fixture('xtream');
+         const adapter = new HistoryXtreamAdapter(f.client);
+-        const removeRecentItem = jest.fn(async () => undefined);
+-        const raw = {
+-            removeRecentItem,
+-            getContentByXtreamId: async () => ({ title: 'Synthetic movie' }),
+-        } as never;
+-        const title = { id: 9, providerId: 42, type: 'movie' };
+-        await adapter.invoke(raw, 'removeRecentItem', [title, 'unverified']);
+-        expect(removeRecentItem.mock.calls).toEqual([[title, 'unverified']]);
+-        await adapter.invoke(raw, 'removeRecentItem', [title, 'source']);
+-        expect(removeRecentItem).toHaveBeenCalledTimes(1);
++        const clearRecentItems = jest.fn(async () => undefined);
++        const raw = { clearRecentItems } as never;
++        await adapter.invoke(raw, 'clearRecentItems', ['unverified']);
++        expect(clearRecentItems.mock.calls).toEqual([['unverified']]);
++        await adapter.invoke(raw, 'clearRecentItems', ['source']);
++        expect(clearRecentItems).toHaveBeenCalledTimes(1);
+     });
+     it('retains saved identity and presentation until a sparse catalog row confirms them', async () => {
+         const f = fixture('xtream');
+diff --git a/apps/web/src/app/services/history-sync-runtime.ts b/apps/web/src/app/services/history-sync-runtime.ts
+index 07a21ce94..dd8166878 100644
+--- a/apps/web/src/app/services/history-sync-runtime.ts
++++ b/apps/web/src/app/services/history-sync-runtime.ts
+@@ -184,7 +184,11 @@ export class HistorySyncRuntime {
+     }
+     async invoke(raw: IXtreamDataSource, method: string, args: unknown[]) {
+         const client = this.ensure();
+-        const id = String(args[method === 'getRecentItems' ? 0 : 1]);
++        const id = String(
++            args[
++                ['getRecentItems', 'clearRecentItems'].includes(method) ? 0 : 1
++            ]
++        );
+         const scope = client.contexts.get(id);
+         try {
+             const result = await this.xtream!.invoke(raw, method, args);
+diff --git a/apps/web/src/app/services/history-xtream-adapter.ts b/apps/web/src/app/services/history-xtream-adapter.ts
+index 680dabc92..b37ca493c 100644
+--- a/apps/web/src/app/services/history-xtream-adapter.ts
++++ b/apps/web/src/app/services/history-xtream-adapter.ts
+@@ -189,7 +189,13 @@ export class HistoryXtreamAdapter {
+         method: string,
+         args: unknown[]
+     ): Promise<unknown> {
+-        const id = String(args[method === 'getRecentItems' ? 0 : 1]);
++        const id = String(
++            args[
++                method === 'getRecentItems' || method === 'clearRecentItems'
++                    ? 0
++                    : 1
++            ]
++        );
+         if (method === 'getRecentItems') return this.project(raw, id);
+         const generation = this.client.options.consent();
+         let scope;
+@@ -199,6 +205,12 @@ export class HistoryXtreamAdapter {
+             this.client.current();
+             return Reflect.get(raw, method).apply(raw, args);
+         }
++        if (method === 'clearRecentItems')
++            return this.client.command(
++                id,
++                { kind: 'clear' },
++                this.client.options.consent() !== generation
++            );
+         const reference = await this.reference(
+             raw,
+             id,
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.drm.spec.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.drm.spec.ts
+index d61b720c0..e5660720e 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.drm.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.drm.spec.ts
+@@ -87,40 +87,38 @@ describe('StreamResolverService M3U collection DRM', () => {
+         service = TestBed.inject(StreamResolverService);
+     });
+ 
+-    describe.each(['resolveLiveDetail', 'resolveM3uPlaybackDetail'] as const)(
+-        '%s',
+-        (method) => {
+-            it.each([
+-                {
+-                    name: 'stored ClearKey',
+-                    metadata: { drm: clearKey },
+-                    expected: clearKey,
+-                },
+-                {
+-                    name: 'legacy raw KODIPROP',
+-                    metadata: { raw },
+-                    expected: clearKey,
+-                },
+-                {
+-                    name: 'explicit unsupported DRM over raw fallback',
+-                    metadata: { drm: unsupported, raw },
+-                    expected: unsupported,
+-                },
+-                {
+-                    name: 'unencrypted channel',
+-                    metadata: {},
+-                    expected: undefined,
+-                },
+-            ])('preserves $name', async ({ metadata, expected }) => {
+-                Object.assign(channel, metadata);
+-                const original = JSON.parse(JSON.stringify(channel));
++    describe.each([
++        'resolvePlayback',
++        'resolveLiveDetail',
++        'resolveM3uPlaybackDetail',
++    ] as const)('%s', (method) => {
++        it.each([
++            {
++                name: 'stored ClearKey',
++                metadata: { drm: clearKey },
++                expected: clearKey,
++            },
++            {
++                name: 'legacy raw KODIPROP',
++                metadata: { raw },
++                expected: clearKey,
++            },
++            {
++                name: 'explicit unsupported DRM over raw fallback',
++                metadata: { drm: unsupported, raw },
++                expected: unsupported,
++            },
++            { name: 'unencrypted channel', metadata: {}, expected: undefined },
++        ])('preserves $name', async ({ metadata, expected }) => {
++            Object.assign(channel, metadata);
++            const original = JSON.parse(JSON.stringify(channel));
+ 
+-                const { playback } = await service[method](item);
++            const result = await service[method](item);
++            const playback = 'playback' in result ? result.playback : result;
+ 
+-                expect(playback.drm).toEqual(expected);
+-                expect(playback.streamUrl).toBe(channel.url);
+-                expect(channel).toEqual(original);
+-            });
+-        }
+-    );
++            expect(playback.drm).toEqual(expected);
++            expect(playback.streamUrl).toBe(channel.url);
++            expect(channel).toEqual(original);
++        });
++    });
+ });
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts
+index 595ad08f6..c4caf50b0 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts
+@@ -288,16 +288,13 @@ describe('StreamResolverService provider EPG', () => {
+                 );
+                 const resolved = jest.fn();
+                 void service
+-                    .resolveLiveDetail(
+-                        source === 'xtream' ? xtreamItem : stalkerItem,
+-                        { includeEpg: false }
++                    .resolvePlayback(
++                        source === 'xtream' ? xtreamItem : stalkerItem
+                     )
+                     .then(resolved);
+                 for (let i = 0; i < 50; i++) await Promise.resolve();
+                 expect(resolved).toHaveBeenCalledWith(
+-                    expect.objectContaining({
+-                        playback: expect.objectContaining({ isLive: true }),
+-                    })
++                    expect.objectContaining({ isLive: true })
+                 );
+                 expect(xtreamApi.getFullEpg).not.toHaveBeenCalled();
+                 expect(
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts
+index bd96185b0..3a0558f51 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts
+@@ -26,9 +26,6 @@ import {
+ 
+ describe('StreamResolverService', () => {
+     let service: StreamResolverService;
+-    /** As Favorites and Recent ask: without the guide, which comes after. */
+-    const playbackOf = async (item: UnifiedCollectionItem) =>
+-        (await service.resolveLiveDetail(item, { includeEpg: false })).playback;
+     let playlistsService: { getPlaylistById: jest.Mock };
+     let xtreamApi: { getShortEpg: jest.Mock; getFullEpg: jest.Mock };
+     let epgOffsetMinutes = 0;
+@@ -700,7 +697,7 @@ describe('StreamResolverService', () => {
+             js: { cmd: 'ffmpeg /media/file_123.mpg' },
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::88',
+             name: 'Relative Channel',
+             contentType: 'live',
+@@ -737,7 +734,7 @@ describe('StreamResolverService', () => {
+             js: { cmd: 'ffmpeg https://stalker.example.com:8080/live/88.ts' },
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::88',
+             name: 'Gated Channel',
+             contentType: 'live',
+@@ -782,7 +779,7 @@ describe('StreamResolverService', () => {
+             js: { cmd: 'ffmpeg https://new.example.com:8080/live/88.ts' },
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::88',
+             name: 'Moved Portal Channel',
+             contentType: 'live',
+@@ -830,7 +827,7 @@ describe('StreamResolverService', () => {
+             js: { cmd: 'ffmpeg https://portal.example.com:8080/live/95.ts' },
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::95',
+             name: 'Repaired Portal Channel',
+             contentType: 'live',
+@@ -869,7 +866,7 @@ describe('StreamResolverService', () => {
+             token: 'PERSISTED77',
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::99',
+             name: 'Gated Channel',
+             contentType: 'live',
+@@ -914,7 +911,7 @@ describe('StreamResolverService', () => {
+             js: { cmd: 'ffmpeg https://stalker.example.com/live/99-tmp.m3u8' },
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::99',
+             name: 'Gated Channel',
+             contentType: 'live',
+@@ -949,7 +946,7 @@ describe('StreamResolverService', () => {
+         );
+         stalkerSession.getCachedToken.mockReturnValue(null);
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-2::99',
+             name: 'Simple Channel',
+             contentType: 'live',
+@@ -990,7 +987,7 @@ describe('StreamResolverService', () => {
+             js: { cmd: 'ffmpeg http://cdn.other.example/live/88.ts' },
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::88',
+             name: 'Direct Channel',
+             contentType: 'live',
+@@ -1021,7 +1018,7 @@ describe('StreamResolverService', () => {
+             } satisfies Partial<Playlist>)
+         );
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::90',
+             name: 'Static Channel',
+             contentType: 'live',
+@@ -1074,7 +1071,7 @@ describe('StreamResolverService', () => {
+             return { token: 'TOKEN-COLD' };
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::91',
+             name: 'Cold Static Channel',
+             contentType: 'live',
+@@ -1113,7 +1110,7 @@ describe('StreamResolverService', () => {
+             } satisfies Partial<Playlist>)
+         );
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::94',
+             name: 'Cdn Channel',
+             contentType: 'live',
+@@ -1152,7 +1149,7 @@ describe('StreamResolverService', () => {
+             js: { cmd: 'https://stalker.example.com/tmp/92.ts?tok=1' },
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::92',
+             name: 'Portal Static Channel',
+             contentType: 'live',
+@@ -1191,7 +1188,7 @@ describe('StreamResolverService', () => {
+         // portal with a session has a token to attach at all.
+         stalkerSession.ensureToken.mockResolvedValue({ token: 'TOKEN-NEW' });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::93',
+             name: 'Edited Portal Channel',
+             contentType: 'live',
+@@ -1232,7 +1229,7 @@ describe('StreamResolverService', () => {
+             js: { cmd: 'ffmpeg http://cdn.example.com/tmp/90.m3u8?tok=1' },
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::90',
+             name: 'Balanced Channel',
+             contentType: 'live',
+@@ -1272,7 +1269,7 @@ describe('StreamResolverService', () => {
+             js: { cmd: '?token=xyz' },
+         });
+ 
+-        const playback = await playbackOf({
++        const playback = await service.resolvePlayback({
+             uid: 'stalker::stalker-1::89',
+             name: 'Token Channel',
+             contentType: 'live',
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+index 45f8c2c8b..e39e95694 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+@@ -202,6 +202,13 @@ export class StreamResolverService {
+         }
+     }
+ 
++    async resolvePlayback(
++        item: UnifiedCollectionItem
++    ): Promise<ResolvedPortalPlayback> {
++        return (await this.resolveLiveDetail(item, { includeEpg: false }))
++            .playback;
++    }
++
+     async resolveLiveDetail(
+         item: UnifiedCollectionItem,
+         { includeEpg = true }: { includeEpg?: boolean } = {}
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
+index a9406adbb..8fe18f969 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
+@@ -29,17 +29,22 @@ describe('UnifiedRecentDataService', () => {
+         removeFromM3uRecentlyViewed: jest.Mock;
+         removeFromPortalRecentlyViewed: jest.Mock;
+         removeFromPlaylistRecentlyViewedBatch: jest.Mock;
++        clearPlaylistRecentlyViewed: jest.Mock;
++        getAllPlaylists: jest.Mock;
+     };
+     let dbService: {
+         getGlobalRecentlyViewed: jest.Mock;
+         getRecentItems: jest.Mock;
+         removeRecentItem: jest.Mock;
+         removeRecentItemsBatch: jest.Mock;
++        clearPlaylistRecentItems: jest.Mock;
++        clearGlobalRecentlyViewed: jest.Mock;
+         addRecentItem: jest.Mock;
+         getContentByXtreamId: jest.Mock;
+     };
+     let xtreamDataSource: {
+         addRecentItem: jest.Mock;
++        clearRecentItems: jest.Mock;
+         getContentByXtreamId: jest.Mock;
+         getRecentItems: jest.Mock;
+         removeRecentItem: jest.Mock;
+@@ -159,17 +164,24 @@ describe('UnifiedRecentDataService', () => {
+             removeFromPlaylistRecentlyViewedBatch: jest
+                 .fn()
+                 .mockReturnValue(of({ recentlyViewed: [] })),
++            clearPlaylistRecentlyViewed: jest
++                .fn()
++                .mockReturnValue(of({ recentlyViewed: [] })),
++            getAllPlaylists: jest.fn().mockReturnValue(of([])),
+         };
+         dbService = {
+             getGlobalRecentlyViewed: jest.fn().mockResolvedValue([]),
+             getRecentItems: jest.fn().mockResolvedValue([]),
+             removeRecentItem: jest.fn().mockResolvedValue(true),
+             removeRecentItemsBatch: jest.fn().mockResolvedValue(true),
++            clearPlaylistRecentItems: jest.fn().mockResolvedValue(true),
++            clearGlobalRecentlyViewed: jest.fn().mockResolvedValue(undefined),
+             addRecentItem: jest.fn().mockResolvedValue(true),
+             getContentByXtreamId: jest.fn().mockResolvedValue(null),
+         };
+         xtreamDataSource = {
+             addRecentItem: jest.fn().mockResolvedValue(undefined),
++            clearRecentItems: jest.fn().mockResolvedValue(undefined),
+             getContentByXtreamId: jest.fn().mockResolvedValue(null),
+             getRecentItems: jest.fn().mockResolvedValue([]),
+             removeRecentItem: jest.fn().mockResolvedValue(undefined),
+@@ -607,6 +619,52 @@ describe('UnifiedRecentDataService', () => {
+         );
+     });
+ 
++    it('clears Xtream recent localStorage during global PWA clear', async () => {
++        Object.defineProperty(window, 'electron', {
++            value: undefined,
++            configurable: true,
++        });
++        store.select.mockReturnValue(
++            of([
++                {
++                    _id: 'xtream-1',
++                    title: 'Xtream PWA',
++                    serverUrl: 'https://xtream.example.com',
++                } satisfies Partial<PlaylistMeta>,
++            ])
++        );
++        playlistsService.getAllPlaylists.mockReturnValue(
++            of([
++                {
++                    _id: 'm3u-1',
++                    title: 'M3U List',
++                },
++                {
++                    _id: 'stalker-1',
++                    title: 'Stalker Portal',
++                    serverUrl: 'https://stalker.example.com',
++                    macAddress: '00:11:22:33:44:55',
++                },
++            ] satisfies Partial<Playlist>[])
++        );
++
++        await service.clearRecentItems('all');
++
++        expect(dbService.clearGlobalRecentlyViewed).not.toHaveBeenCalled();
++        expect(xtreamDataSource.clearRecentItems).toHaveBeenCalledWith(
++            'xtream-1'
++        );
++        expect(
++            playlistsService.clearPlaylistRecentlyViewed
++        ).toHaveBeenCalledWith('m3u-1');
++        expect(
++            playlistsService.clearPlaylistRecentlyViewed
++        ).toHaveBeenCalledWith('stalker-1');
++        expect(
++            playlistsService.clearPlaylistRecentlyViewed
++        ).not.toHaveBeenCalledWith('xtream-1');
++    });
++
+     it.each([
+         [
+             'one list',
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
+index 2fb3402b0..babfe2d08 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
+@@ -227,6 +227,57 @@ export class UnifiedRecentDataService {
+         await Promise.all(tasks);
+     }
+ 
++    async clearRecentItems(
++        scope: CollectionScope,
++        playlistId?: string
++    ): Promise<void> {
++        if (scope === 'playlist' && playlistId) {
++            if (this.hasPortalActivityStorage) {
++                await this.dbService.clearPlaylistRecentItems(playlistId);
++            } else {
++                await this.xtreamDataSource.clearRecentItems(playlistId);
++            }
++            const updatedPlaylist = await firstValueFrom(
++                this.playlistsService.clearPlaylistRecentlyViewed(playlistId)
++            );
++            this.dispatchPlaylistRecentUpdate(playlistId, updatedPlaylist);
++            return;
++        }
++
++        if (this.hasPortalActivityStorage) {
++            await this.dbService.clearGlobalRecentlyViewed();
++        } else {
++            const allMeta = await this.getAllMeta();
++            await Promise.all(
++                allMeta
++                    .filter((playlist) => playlist._id)
++                    .filter((playlist) => this.isXtreamPlaylist(playlist))
++                    .map((playlist) =>
++                        this.xtreamDataSource.clearRecentItems(playlist._id)
++                    )
++            );
++        }
++        const playlists = (await firstValueFrom(
++            this.playlistsService.getAllPlaylists()
++        )) as Playlist[];
++
++        await Promise.all(
++            playlists.map(async (playlist) => {
++                if (this.isPlaylistBackedRecentPlaylist(playlist)) {
++                    const updatedPlaylist = await firstValueFrom(
++                        this.playlistsService.clearPlaylistRecentlyViewed(
++                            playlist._id
++                        )
++                    );
++                    this.dispatchPlaylistRecentUpdate(
++                        playlist._id,
++                        updatedPlaylist
++                    );
++                }
++            })
++        );
++    }
++
+     async recordLivePlayback(
+         item: UnifiedCollectionItem
+     ): Promise<UnifiedCollectionItem> {
+@@ -779,4 +830,10 @@ export class UnifiedRecentDataService {
+     ): boolean {
+         return Boolean(playlist.serverUrl) && !playlist.macAddress;
+     }
++
++    private isPlaylistBackedRecentPlaylist(
++        playlist: Pick<PlaylistMeta, 'serverUrl' | 'macAddress'>
++    ): boolean {
++        return Boolean(playlist.macAddress) || this.isM3uPlaylist(playlist);
++    }
+ }
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts
+index 6f5c203af..b48a75c58 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts
+@@ -19,7 +19,10 @@ function source(
+ 
+ function controllerWith(...ids: string[]) {
+     const controller = new VodMultiSourceController();
+-    controller.setSources(ids.map((id) => source(id)));
++    controller.setSources(
++        ids.map((id) => source(id)),
++        'title-year'
++    );
+     return controller;
+ }
+ 
+@@ -29,7 +32,7 @@ describe('VodMultiSourceController', () => {
+             const controller = controllerWith('a');
+             controller.setActiveSource('a');
+ 
+-            expect(controller.alternatives()).toEqual([]);
++            expect(controller.alternativeCount()).toBe(0);
+         });
+ 
+         it('excludes the active source from the alternatives', () => {
+@@ -131,7 +134,10 @@ describe('VodMultiSourceController', () => {
+ 
+         it('treats an unknown probe as neutral, not as a failure', () => {
+             const controller = new VodMultiSourceController();
+-            controller.setSources([source('a'), source('b'), source('c')]);
++            controller.setSources(
++                [source('a'), source('b'), source('c')],
++                'title-year'
++            );
+             controller.setActiveSource('a');
+             controller.setProbe('b', { status: 'unknown' });
+             controller.setProbe('c', { status: 'fail' });
+@@ -143,20 +149,23 @@ describe('VodMultiSourceController', () => {
+ 
+         it('ignores guessed metadata when ranking', () => {
+             const controller = new VodMultiSourceController();
+-            controller.setSources([
+-                source('a'),
+-                // Rich-looking, but every value is a filename guess.
+-                source('guessy', {
+-                    quality: { value: '2160p', provenance: 'parsed' },
+-                    codec: { value: 'HEVC', provenance: 'parsed' },
+-                    audio: { value: 'Дубляж', provenance: 'parsed' },
+-                    container: { value: 'mkv', provenance: 'parsed' },
+-                }),
+-                // One verified fact beats four guesses.
+-                source('factual', {
+-                    container: { value: 'mp4', provenance: 'api' },
+-                }),
+-            ]);
++            controller.setSources(
++                [
++                    source('a'),
++                    // Rich-looking, but every value is a filename guess.
++                    source('guessy', {
++                        quality: { value: '2160p', provenance: 'parsed' },
++                        codec: { value: 'HEVC', provenance: 'parsed' },
++                        audio: { value: 'Дубляж', provenance: 'parsed' },
++                        container: { value: 'mkv', provenance: 'parsed' },
++                    }),
++                    // One verified fact beats four guesses.
++                    source('factual', {
++                        container: { value: 'mp4', provenance: 'api' },
++                    }),
++                ],
++                'title-year'
++            );
+             controller.setActiveSource('a');
+ 
+             expect(controller.pickFailoverTarget()!.id).toBe('factual');
+@@ -164,11 +173,14 @@ describe('VodMultiSourceController', () => {
+ 
+         it('prefers an exact match over a fuzzy one, all else equal', () => {
+             const controller = new VodMultiSourceController();
+-            controller.setSources([
+-                source('a'),
+-                source('fuzzy', { matchConfidence: 'fuzzy' }),
+-                source('exact', { matchConfidence: 'exact' }),
+-            ]);
++            controller.setSources(
++                [
++                    source('a'),
++                    source('fuzzy', { matchConfidence: 'fuzzy' }),
++                    source('exact', { matchConfidence: 'exact' }),
++                ],
++                'title-year'
++            );
+             controller.setActiveSource('a');
+ 
+             expect(controller.pickFailoverTarget()!.id).toBe('exact');
+@@ -176,13 +188,16 @@ describe('VodMultiSourceController', () => {
+ 
+         it('deprioritizes a source known to have failed before', () => {
+             const controller = new VodMultiSourceController();
+-            controller.setSources([
+-                source('a'),
+-                source('stale', {
+-                    lastFailedAt: '2026-07-01T00:00:00.000Z',
+-                }),
+-                source('fresh'),
+-            ]);
++            controller.setSources(
++                [
++                    source('a'),
++                    source('stale', {
++                        lastFailedAt: '2026-07-01T00:00:00.000Z',
++                    }),
++                    source('fresh'),
++                ],
++                'title-year'
++            );
+             controller.setActiveSource('a');
+ 
+             expect(controller.pickFailoverTarget()!.id).toBe('fresh');
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts
+index 062e78b7c..fa8aa0966 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts
+@@ -2,6 +2,7 @@ import { computed, signal } from '@angular/core';
+ import type {
+     VodSourceCandidate,
+     VodSourceDescriptor,
++    VodSourceMatchKind,
+     VodSourceProbeResult,
+ } from '@iptvnator/shared/interfaces';
+ import { factualOnly } from './vod-source-metadata.util';
+@@ -22,6 +23,7 @@ export class VodMultiSourceController {
+     private readonly _sources = signal<VodSourceCandidate[]>([]);
+     private readonly _activeSourceId = signal<string | null>(null);
+     private readonly _pinnedSourceId = signal<string | null>(null);
++    private readonly _matchKind = signal<VodSourceMatchKind>('title-year');
+     private readonly _probes = signal<Record<string, VodSourceProbeResult>>({});
+ 
+     /**
+@@ -37,6 +39,7 @@ export class VodMultiSourceController {
+     /** Live playback position, carried across a source switch. */
+     private resumeSeconds = 0;
+ 
++    readonly matchKind = this._matchKind.asReadonly();
+     readonly activeSourceId = this._activeSourceId.asReadonly();
+     /** Known before its row: the pin is read ahead of the discovery. */
+     readonly pinnedSourceId = this._pinnedSourceId.asReadonly();
+@@ -61,8 +64,11 @@ export class VodMultiSourceController {
+         this.sources().filter((source) => !source.isActive)
+     );
+ 
+-    setSources(sources: VodSourceCandidate[]) {
++    readonly alternativeCount = computed(() => this.alternatives().length);
++
++    setSources(sources: VodSourceCandidate[], matchKind: VodSourceMatchKind) {
+         this._sources.set(sources);
++        this._matchKind.set(matchKind);
+     }
+ 
+     /**
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts
+index 70daaff5f..84e973206 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts
+@@ -48,7 +48,7 @@ describe('VodSourceDiscoveryService — failure logging', () => {
+                 title: 'Dune',
+                 currentPlaylistId: 'playlist-1',
+             })
+-        ).resolves.toEqual({ sources: [] });
++        ).resolves.toEqual({ sources: [], matchKind: 'title-year' });
+ 
+         expect(warnSpy).toHaveBeenCalled();
+         const logged = loggedText();
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts
+index 574b38127..ea455bf41 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts
+@@ -5,6 +5,7 @@ import {
+     unambiguousCategoryLanguage,
+     type VodSourceCandidate,
+     type VodSourceCandidateRow,
++    type VodSourceMatchKind,
+ } from '@iptvnator/shared/interfaces';
+ import { createLogger } from '@iptvnator/portal/shared/util';
+ import { parseTitleMetadata } from './vod-source-metadata.util';
+@@ -39,11 +40,12 @@ export interface VodSourceDiscoveryRequest {
+ }
+ 
+ export interface VodSourceDiscoveryResult {
++    sources: VodSourceCandidate[];
+     /**
+-     * Matched on normalized title + year: a TMDB id is not stored in the
+-     * `content` table, so it cannot drive the SQL.
++     * How the set was matched. v1 matches on normalized title + year — a TMDB
++     * id is not stored in the `content` table, so it cannot drive the SQL.
+      */
+-    sources: VodSourceCandidate[];
++    matchKind: VodSourceMatchKind;
+ }
+ 
+ @Injectable({ providedIn: 'root' })
+@@ -68,6 +70,7 @@ export class VodSourceDiscoveryService {
+     ): Promise<VodSourceDiscoveryResult> {
+         const empty: VodSourceDiscoveryResult = {
+             sources: [],
++            matchKind: 'title-year',
+         };
+ 
+         if (!this.isAvailable || !request.title?.trim()) {
+@@ -89,6 +92,7 @@ export class VodSourceDiscoveryService {
+ 
+             return {
+                 sources: (rows ?? []).map(toCandidate),
++                matchKind: 'title-year',
+             };
+         } catch (error) {
+             this.logger.warn('VOD source discovery failed:', error);
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts
+index 69d082d85..b35ae73e2 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts
+@@ -91,6 +91,7 @@ export function unifiedCollectionPageBed(
+         getRecentItems: jest.fn().mockResolvedValue([]),
+         removeRecentItem: jest.fn(),
+         removeRecentItemsBatch: jest.fn(),
++        clearRecentItems: jest.fn(),
+     };
+     const dialogService = {
+         openConfirmDialog: jest.fn(),
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts
+index c8bfa2644..101ff2011 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts
+@@ -79,6 +79,7 @@ describe('UnifiedCollectionPageComponent — the end of T14 Favourites', () => {
+         getRecentItems: jest.fn().mockResolvedValue([]),
+         removeRecentItem: jest.fn(),
+         removeRecentItemsBatch: jest.fn(),
++        clearRecentItems: jest.fn(),
+     };
+ 
+     /** The testing module every test renders the page in, compiled. */
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
+index f8048b0c6..1db6af5d5 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
+@@ -69,6 +69,25 @@ describe('ElectronXtreamDataSource (delegation)', () => {
+             });
+         });
+ 
++        it('maps update fields to the Xtream playlist details payload', async () => {
++            await harness.dataSource.updatePlaylist(playlistId, {
++                name: 'Renamed Portal',
++                username: 'new-user',
++                password: 'new-pass',
++                serverUrl: 'http://new.example',
++            });
++
++            expect(
++                harness.dbService.updateXtreamPlaylistDetails
++            ).toHaveBeenCalledWith({
++                id: playlistId,
++                title: 'Renamed Portal',
++                username: 'new-user',
++                password: 'new-pass',
++                serverUrl: 'http://new.example',
++            });
++        });
++
+         it('persists the panel timezone through the conditional worker UPDATE with the request connection (issue #1562)', async () => {
+             await harness.dataSource.rememberServerTimezone(
+                 playlistId,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts
+index 3d6004aff..e593f589c 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts
+@@ -37,6 +37,7 @@ export function createDbServiceMock() {
+         clearXtreamImportCache: jest.fn().mockResolvedValue(true),
+         getPlaylistById: jest.fn().mockResolvedValue(null),
+         createPlaylist: jest.fn().mockResolvedValue(undefined),
++        updateXtreamPlaylistDetails: jest.fn().mockResolvedValue(undefined),
+         deletePlaylist: jest.fn().mockResolvedValue(undefined),
+         hasXtreamCategories: jest.fn().mockResolvedValue(false),
+         getXtreamCategories: jest.fn().mockResolvedValue([]),
+@@ -57,6 +58,7 @@ export function createDbServiceMock() {
+         getRecentItemsOrThrow: jest.fn().mockResolvedValue([]),
+         addRecentItem: jest.fn().mockResolvedValue(undefined),
+         removeRecentItem: jest.fn().mockResolvedValue(true),
++        clearPlaylistRecentItems: jest.fn().mockResolvedValue(undefined),
+         getContentByXtreamId: jest.fn().mockResolvedValue(null),
+         setContentMetadataIfMissing: jest.fn().mockResolvedValue(undefined),
+         setXtreamPlaylistServerTimezone: jest.fn().mockResolvedValue(true),
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+index e50eff9ee..74e4923a0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -149,6 +149,19 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+         } as unknown as PlaylistMeta);
+     }
+ 
++    async updatePlaylist(
++        playlistId: string,
++        updates: Partial<XtreamPlaylistData>
++    ): Promise<void> {
++        await this.dbService.updateXtreamPlaylistDetails({
++            id: playlistId,
++            title: updates.name,
++            username: updates.username,
++            password: updates.password,
++            serverUrl: updates.serverUrl,
++        });
++    }
++
+     async rememberServerTimezone(
+         playlistId: string,
+         credentials: XtreamCredentials,
+@@ -623,6 +636,10 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+         );
+     }
+ 
++    async clearRecentItems(playlistId: string): Promise<void> {
++        await this.dbService.clearPlaylistRecentItems(playlistId);
++    }
++
+     // =========================================================================
+     // Content Lookup
+     // =========================================================================
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts
+index c70911649..d4cfc02e2 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts
+@@ -126,6 +126,11 @@ describe('ElectronXtreamDataSource (user data delegation)', () => {
+             expect(harness.dbService.getRecentItems).toHaveBeenCalledWith(
+                 playlistId
+             );
++
++            await harness.dataSource.clearRecentItems(playlistId);
++            expect(
++                harness.dbService.clearPlaylistRecentItems
++            ).toHaveBeenCalledWith(playlistId);
+         });
+ 
+         // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6: the star emptied, the
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index d022fb979..034c63c01 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -201,7 +201,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         this.savePlaylistsToStorage(playlists);
+     }
+ 
+-    private async updatePlaylist(
++    async updatePlaylist(
+         playlistId: string,
+         updates: Partial<XtreamPlaylistData>
+     ): Promise<void> {
+@@ -1234,6 +1234,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         );
+     }
+ 
++    async clearRecentItems(playlistId: string): Promise<void> {
++        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
++    }
++
+     /** Match original keys even when optional migration could not fit in storage. */
+     private getMatchingCollectionKeys(
+         playlistId: string,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index b23fbb8dd..757617c12 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -263,6 +263,14 @@ export interface IXtreamDataSource {
+      */
+     createPlaylist(playlist: XtreamPlaylistData): Promise<void>;
+ 
++    /**
++     * Update playlist details
++     */
++    updatePlaylist(
++        playlistId: string,
++        updates: Partial<XtreamPlaylistData>
++    ): Promise<void>;
++
+     /**
+      * Persist the panel clock a successful account-info check learned
+      * (`resolveXtreamServerTimezone`) onto the stored playlist row, which
+@@ -506,6 +514,11 @@ export interface IXtreamDataSource {
+         playlistId: string
+     ): Promise<void>;
+ 
++    /**
++     * Clear recently viewed for a playlist
++     */
++    clearRecentItems(playlistId: string): Promise<void>;
++
+     // =========================================================================
+     // Content Lookup
+     // =========================================================================
+diff --git a/libs/portal/xtream/data-access/src/lib/services/favorites.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/favorites.service.spec.ts
+index 415de1b42..41ea28b37 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/favorites.service.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/favorites.service.spec.ts
+@@ -6,12 +6,15 @@ import { FavoritesService } from './favorites.service';
+ describe('FavoritesService', () => {
+     let service: FavoritesService;
+     let dataSource: {
++        addFavorite: jest.Mock;
+         getFavorites: jest.Mock;
+         isFavorite: jest.Mock;
++        removeFavorite: jest.Mock;
+     };
+ 
+     beforeEach(() => {
+         dataSource = {
++            addFavorite: jest.fn().mockResolvedValue(undefined),
+             getFavorites: jest.fn().mockResolvedValue([
+                 {
+                     id: 202,
+@@ -24,6 +27,7 @@ describe('FavoritesService', () => {
+                 },
+             ]),
+             isFavorite: jest.fn().mockResolvedValue(true),
++            removeFavorite: jest.fn().mockResolvedValue(undefined),
+         };
+ 
+         TestBed.configureTestingModule({
+@@ -39,7 +43,13 @@ describe('FavoritesService', () => {
+         service = TestBed.inject(FavoritesService);
+     });
+ 
+-    it('uses the active Xtream data source for favorite reads', async () => {
++    it('uses the active Xtream data source for favorite mutations and reads', async () => {
++        await service.addToFavorites({
++            content_id: 202,
++            playlist_id: 'playlist-1',
++            backdrop_url: 'backdrop.jpg',
++        });
++        await service.removeFromFavorites(202, 'playlist-1');
+         await expect(service.isFavorite(202, 'playlist-1')).resolves.toBe(true);
+         await expect(
+             firstValueFrom(service.getFavorites('playlist-1'))
+@@ -55,6 +65,15 @@ describe('FavoritesService', () => {
+             }),
+         ]);
+ 
++        expect(dataSource.addFavorite).toHaveBeenCalledWith(
++            202,
++            'playlist-1',
++            'backdrop.jpg'
++        );
++        expect(dataSource.removeFavorite).toHaveBeenCalledWith(
++            202,
++            'playlist-1'
++        );
+         expect(dataSource.isFavorite).toHaveBeenCalledWith(202, 'playlist-1');
+         expect(dataSource.getFavorites).toHaveBeenCalledWith(
+             'playlist-1',
+diff --git a/libs/portal/xtream/data-access/src/lib/services/favorites.service.ts b/libs/portal/xtream/data-access/src/lib/services/favorites.service.ts
+index 440819fc9..729c11cd8 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/favorites.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/favorites.service.ts
+@@ -17,6 +17,25 @@ function normalizeCategoryId(categoryId: string | number | null): number {
+ export class FavoritesService {
+     private dataSource = inject(XTREAM_DATA_SOURCE);
+ 
++    async addToFavorites(item: {
++        content_id: XtreamCollectionRef;
++        playlist_id: string;
++        backdrop_url?: string;
++    }): Promise<void> {
++        await this.dataSource.addFavorite(
++            item.content_id,
++            item.playlist_id,
++            item.backdrop_url
++        );
++    }
++
++    async removeFromFavorites(
++        contentId: XtreamCollectionRef,
++        playlistId: string
++    ): Promise<void> {
++        await this.dataSource.removeFavorite(contentId, playlistId);
++    }
++
+     async isFavorite(
+         contentId: XtreamCollectionRef,
+         playlistId: string
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
+index 1e69f7f16..b5d95d404 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
+@@ -5,7 +5,7 @@ import { EpgItem } from '@iptvnator/shared/interfaces';
+ import { XtreamApiService } from '../../services/xtream-api.service';
+ import { XtreamFullEpgService } from '../../services/xtream-full-epg.service';
+ import { XtreamXmltvFallbackService } from '../../services/xtream-xmltv-fallback.service';
+-import { findCurrentEpgItem, withEpg } from './with-epg.feature';
++import { withEpg } from './with-epg.feature';
+ 
+ jest.mock('@iptvnator/portal/shared/util', () => ({
+     createLogger: () => ({
+@@ -174,6 +174,25 @@ describe('withEpg', () => {
+         );
+     });
+ 
++    it('selects the current program in the provider clock when a display offset is set', async () => {
++        const { store, xtreamApiService } = configureStore({
++            selectedItem: { xtream_id: 101 },
++            epgOffsetMinutes: 60,
++        });
++        const now = Math.floor(Date.now() / 1000);
++        // The guide runs an hour ahead of the real schedule, so the show the
++        // provider files under "an hour ago" is the one actually on air.
++        const programs = [
++            buildProgram('Really On Air', now - 5400, now - 1800),
++            buildProgram('Provider Says Now', now - 1800, now + 1800),
++        ];
++        xtreamApiService.getFullEpg.mockResolvedValue(programs);
++
++        await store.loadEpg();
++
++        expect(store.currentEpgItem()).toEqual(programs[0]);
++    });
++
+     it('loads the full electron epg and derives the current program from timestamps', async () => {
+         const { store, xtreamApiService, fallbackService } = configureStore({
+             selectedItem: { xtream_id: 101 },
+@@ -200,9 +219,7 @@ describe('withEpg', () => {
+         expect(fallbackService.getProgramsForChannel).not.toHaveBeenCalled();
+         expect(result).toEqual(programs);
+         expect(store.epgItems()).toEqual(programs);
+-        expect(findCurrentEpgItem(store.epgItems(), Date.now())).toEqual(
+-            programs[1]
+-        );
++        expect(store.currentEpgItem()).toEqual(programs[1]);
+         expect(store.isLoadingEpg()).toBe(false);
+     });
+ 
+@@ -398,6 +415,7 @@ describe('withEpg', () => {
+         );
+         expect(fallbackService.getProgramsForChannel).not.toHaveBeenCalled();
+         expect(result).toEqual(programs);
++        expect(store.currentEpgItem()).toEqual(programs[0]);
+         expect(store.isLoadingEpg()).toBe(false);
+     });
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts
+index 98c0bfda8..e02cec514 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts
+@@ -1,7 +1,8 @@
+-import { inject } from '@angular/core';
++import { computed, inject } from '@angular/core';
+ import {
+     patchState,
+     signalStoreFeature,
++    withComputed,
+     withMethods,
+     withHooks,
+     withState,
+@@ -46,9 +47,10 @@ const initialEpgState: EpgState = {
+  */
+ /**
+  * Pure current-program selection over `epgItems`: first item (by start) with
+- * `start <= now < stop`. The callers re-evaluate it against their own tick:
+- * a verdict kept until `epgItems` changes would still give the previous show
+- * after an EPG boundary.
++ * `start <= now < stop`. Exported for clock-driven callers, which
++ * re-evaluate it against their own tick, because the `currentEpgItem`
++ * computed below caches its `Date.now()` verdict until `epgItems` changes and
++ * would still give the previous show after an EPG boundary.
+  */
+ export function findCurrentEpgItem(
+     items: readonly EpgItem[],
+@@ -88,6 +90,23 @@ export function withEpg() {
+ 
+     return signalStoreFeature(
+         withState<EpgState>(initialEpgState),
++        withComputed((store) => {
++            const settingsStore = inject(SettingsStore);
++            return {
++                currentEpgItem: computed(() =>
++                    findCurrentEpgItem(
++                        store.epgItems(),
++                        // Raw provider times vs. now in the provider's clock
++                        // (`epg-display-offset.util.ts`, clock form).
++                        epgProviderClockMs(
++                            Date.now(),
++                            settingsStore.resolvedEpgOffsetMinutes()
++                        )
++                    )
++                ),
++            };
++        }),
++
+         withMethods((store) => {
+             const apiService = inject(XtreamApiService);
+             const fallbackService = inject(XtreamXmltvFallbackService);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts
+index 3c8aec64a..816a09487 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts
+@@ -154,6 +154,24 @@ export const XtreamStore = signalStore(
+                 }
+             },
+ 
++            /**
++             * Initialize the store for a playlist
++             */
++            async initialize(): Promise<void> {
++                await Promise.all([
++                    store.fetchPlaylist(),
++                    store.prepareRecentActions(),
++                ]);
++                await store.checkPortalStatus();
++                await store.initializeContent();
++                const playlist = store.currentPlaylist();
++                if (playlist) {
++                    void store.loadAllPositions(playlist.id).catch((error) => {
++                        logger.warn('Failed to load playback positions', error);
++                    });
++                }
++            },
++
+             /**
+              * Fetch Xtream playlist (convenience alias)
+              */
+diff --git a/libs/portal/xtream/data-access/src/lib/with-recent-items.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/with-recent-items.feature.spec.ts
+index fd0a311f6..1b1c90271 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-recent-items.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-recent-items.feature.spec.ts
+@@ -21,8 +21,10 @@ describe('withRecentItems', () => {
+     let store: InstanceType<typeof TestRecentItemsStore>;
+     let dataSource: {
+         addRecentItem: jest.Mock;
++        clearRecentItems: jest.Mock;
+         getContentByXtreamId: jest.Mock;
+         getRecentItems: jest.Mock;
++        removeRecentItem: jest.Mock;
+         setContentMetadataIfMissing: jest.Mock;
+     };
+ 
+@@ -35,6 +37,7 @@ describe('withRecentItems', () => {
+ 
+         dataSource = {
+             addRecentItem: jest.fn().mockResolvedValue(undefined),
++            clearRecentItems: jest.fn().mockResolvedValue(undefined),
+             getContentByXtreamId: jest.fn(),
+             getRecentItems: jest.fn().mockResolvedValue([
+                 {
+@@ -48,6 +51,7 @@ describe('withRecentItems', () => {
+                     category_id: 17,
+                 },
+             ]),
++            removeRecentItem: jest.fn().mockResolvedValue(undefined),
+             setContentMetadataIfMissing: jest.fn().mockResolvedValue(undefined),
+         };
+         TestBed.configureTestingModule({
+@@ -459,6 +463,63 @@ describe('withRecentItems', () => {
+         expect(dataSource.addRecentItem).not.toHaveBeenCalled();
+     });
+ 
++    it('clears recent items through the active data source in PWA', async () => {
++        Object.defineProperty(window, 'electron', {
++            value: undefined,
++            configurable: true,
++        });
++
++        store.clearRecentItems({ id: 'playlist-1' });
++        await new Promise((resolve) => setTimeout(resolve, 0));
++
++        expect(dataSource.clearRecentItems).toHaveBeenCalledWith('playlist-1');
++        expect(store.recentItems()).toEqual([]);
++    });
++
++    it('removes recent items through the active data source in PWA', async () => {
++        Object.defineProperty(window, 'electron', {
++            value: undefined,
++            configurable: true,
++        });
++
++        store.removeRecentItem({
++            itemId: 3941697,
++            contentType: 'series',
++            playlistId: 'playlist-1',
++        });
++        await new Promise((resolve) => setTimeout(resolve, 0));
++
++        expect(dataSource.removeRecentItem).toHaveBeenCalledWith(
++            { id: 3941697, type: 'series' },
++            'playlist-1'
++        );
++        expect(store.recentItems()).toEqual([
++            expect.objectContaining({
++                id: 3941697,
++                title: 'Krypton',
++            }),
++        ]);
++    });
++
++    it('removes recent items through the active data source in Electron mode', async () => {
++        // A refused removal first: the next one still goes through.
++        dataSource.removeRecentItem.mockRejectedValueOnce(new Error('busy'));
++        store.removeRecentItem({ itemId: 1, playlistId: 'playlist-1' });
++        await new Promise((resolve) => setTimeout(resolve, 0));
++        store.removeRecentItem({ itemId: 3941697, playlistId: 'playlist-1' });
++        await new Promise((resolve) => setTimeout(resolve, 0));
++
++        expect(dataSource.removeRecentItem).toHaveBeenCalledWith(
++            3941697,
++            'playlist-1'
++        );
++        expect(store.recentItems()).toEqual([
++            expect.objectContaining({
++                id: 3941697,
++                title: 'Krypton',
++            }),
++        ]);
++    });
+     it('forwards played metadata even when a cold PWA lookup has no row', async () => {
+         dataSource.getContentByXtreamId.mockResolvedValue(null);
+         const playedContent = {
+diff --git a/libs/portal/xtream/data-access/src/lib/with-recent-items.ts b/libs/portal/xtream/data-access/src/lib/with-recent-items.ts
+index bbdaef570..554234f79 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-recent-items.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-recent-items.ts
+@@ -62,7 +62,12 @@ export const withRecentItems = function () {
+                     })
+                 )
+             );
+-            return { loadRecentItems };
++            return {
++                loadRecentItems,
++                async prepareRecentActions(): Promise<void> {
++                    await recentOperations();
++                },
++            };
+         }),
+         withMethods(
+             (
+@@ -127,6 +132,31 @@ export const withRecentItems = function () {
+                         current
+                     );
+                 },
++                clearRecentItems: rxMethod<{ id: string }>(
++                    pipe(
++                        switchMap(async (playlist) => {
++                            await dataSource.clearRecentItems(playlist.id);
++                            patchState(store, { recentItems: [] });
++                        })
++                    )
++                ),
++                removeRecentItem: rxMethod<{
++                    itemId: number;
++                    contentType?: 'live' | 'movie' | 'series';
++                    playlistId: string;
++                }>(
++                    pipe(
++                        switchMap(async (item) => {
++                            const { removeXtreamRecent } =
++                                await recentOperations();
++                            const items = await removeXtreamRecent(
++                                dataSource,
++                                item
++                            );
++                            patchState(store, { recentItems: items });
++                        })
++                    )
++                ),
+             })
+         )
+     );
+diff --git a/libs/portal/xtream/data-access/src/lib/xtream-recent-operations.ts b/libs/portal/xtream/data-access/src/lib/xtream-recent-operations.ts
+index 3eb088274..ddc1639b1 100644
+--- a/libs/portal/xtream/data-access/src/lib/xtream-recent-operations.ts
++++ b/libs/portal/xtream/data-access/src/lib/xtream-recent-operations.ts
+@@ -130,3 +130,26 @@ export async function loadXtreamRecent(
+         mapDbRecentItem(row, playlistId)
+     );
+ }
++
++export async function removeXtreamRecent(
++    dataSource: IXtreamDataSource,
++    {
++        itemId,
++        playlistId,
++        contentType,
++    }: {
++        itemId: number;
++        playlistId: string;
++        contentType?: 'live' | 'movie' | 'series';
++    }
++) {
++    try {
++        await dataSource.removeRecentItem(
++            contentType ? { id: itemId, type: contentType } : itemId,
++            playlistId
++        );
++    } catch {
++        // Refused: the list read again still has the row.
++    }
++    return loadXtreamRecent(dataSource, playlistId);
++}
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts
+index c9be0893d..f9ab9b692 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts
+@@ -55,6 +55,7 @@ describe('Xtream live auto-open playback queue', () => {
+         ]),
+         getCategoryItemCounts: signal(new Map()),
+         epgItems: signal([]),
++        currentEpgItem: signal(null),
+         selectedTypeContentLoading: signal(false),
+         isLoadingEpg: signal(false),
+         selectedCategoryId,
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
+index cd2fe362f..79d360c53 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
+@@ -94,6 +94,7 @@ export function setupLiveStreamLayoutNativeFixture() {
+         getPaginatedContent: emptyList,
+         hasMoreContent: signal(false),
+         epgItems,
++        currentEpgItem: signal(null),
+         isLoadingEpg: signal(false),
+         selectedTypeContentLoading: signal(false),
+         selectedTypeContentReady: signal(true),
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 244ae82f8..c3e87e126 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -451,8 +451,9 @@ export class LiveStreamLayoutComponent
+         read: ElementRef<HTMLElement>,
+     });
+     /**
+-     * The programme on air at the page's clock: kept from the last read of
+-     * the guide, the one that has ended stayed named in the panel's header
++     * The programme on air at the page's clock: the store's own
++     * `currentEpgItem` keeps the one that has ended until the guide is read
++     * again, and the panel's header went on naming it
+      * (DEFAUT-PANNEAU-EMISSION-FINIE-F2).
+      */
+     private readonly programmeOnAir = computed(() =>
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+index ded3997e9..902241fce 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+@@ -103,6 +103,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
+         getPaginatedContent: emptyList,
+         hasMoreContent: signal(false),
+         epgItems: emptyList,
++        currentEpgItem: signal(null),
+         isLoadingEpg: signal(false),
+         selectedTypeContentLoading: signal(false),
+         selectedTypeContentReady: signal(true),
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+index 962641540..14db80414 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+@@ -161,6 +161,7 @@ export class SerialDetailsComponent implements OnDestroy {
+             tmdbId: item.info.tmdb_id,
+         };
+     });
++    readonly selectedContentType = this.xtreamStore.selectedContentType;
+     readonly isFavorite = this.xtreamStore.isFavorite;
+     readonly isLoadingDetails = this.xtreamStore.isLoadingDetails;
+     /** Idea 9: the provider's furthest episode, for « Prochain épisode ». */
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts
+index b54970942..c0f4470ca 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts
+@@ -53,6 +53,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
+     ): Promise<void> {
+         discovery.discover.mockResolvedValue({
+             sources,
++            matchKind: 'title-year',
+         });
+         await service.load(target);
+     }
+@@ -70,6 +71,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
+         discovery.isAvailable = true;
+         discovery.discover.mockResolvedValue({
+             sources: [],
++            matchKind: 'title-year',
+         });
+         resolver.resolve.mockImplementation(resolveWith());
+         pins.get.mockResolvedValue(null);
+@@ -112,6 +114,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
+         // Enrichment reruns discovery for the same film...
+         const slow = createDeferred<{
+             sources: VodSourceCandidate[];
++            matchKind: string;
+         }>();
+         discovery.discover.mockReturnValueOnce(slow.promise);
+         const reloading = service.load({ ...MOVIE_A, tmdbId: 603 });
+@@ -124,6 +127,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
+ 
+         slow.resolve({
+             sources: [ALT_TWO, ALT_THREE],
++            matchKind: 'title-year',
+         });
+         await reloading;
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts
+index 86f46868a..5700b2b0f 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts
+@@ -307,6 +307,7 @@ describe('VodMultiSourceHostService — pinning', () => {
+     it('waits for the stored pin before letting Play fall through', async () => {
+         const slow = createDeferred<{
+             sources: VodSourceCandidate[];
++            matchKind: string;
+         }>();
+         discovery.discover.mockReturnValueOnce(slow.promise);
+         pins.get.mockResolvedValue({
+@@ -322,7 +323,7 @@ describe('VodMultiSourceHostService — pinning', () => {
+         // pinned" here would start the route's own source and make a persisted
+         // preference depend on worker latency.
+         const playing = service.playPinnedSource();
+-        slow.resolve({ sources: [ALT_TWO] });
++        slow.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+         await loading;
+ 
+         await expect(playing).resolves.toBe('played');
+@@ -352,7 +353,7 @@ describe('VodMultiSourceHostService — pinning', () => {
+         service.markRouteSourceActive();
+ 
+         // They land under a film already playing, and take nothing from it.
+-        search.resolve({ sources: [ALT_TWO] });
++        search.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+         await loading;
+         expect(rowFor(CURRENT_A_ID)).toMatchObject({
+             isActive: true,
+@@ -384,8 +385,8 @@ describe('VodMultiSourceHostService — pinning', () => {
+         const dated = service.load(MOVIE_A);
+         const playing = service.playPinnedSource();
+         await new Promise((resolve) => setTimeout(resolve));
+-        first.resolve({ sources: [] });
+-        second.resolve({ sources: [ALT_TWO] });
++        first.resolve({ sources: [], matchKind: 'title-year' });
++        second.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+         await Promise.all([yearless, dated]);
+ 
+         await expect(playing).resolves.toBe('played');
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts
+index 306595eac..11140efca 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts
+@@ -215,6 +215,7 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
+     it('waits for a discovery still in flight before giving up', async () => {
+         const slow = createDeferred<{
+             sources: VodSourceCandidate[];
++            matchKind: string;
+         }>();
+         discovery.discover.mockReturnValueOnce(slow.promise);
+         vodAutoFailover.set(true);
+@@ -228,7 +229,7 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
+         // "nowhere to go" here would strand the user on the error screen with
+         // alternatives landing a moment later and nothing left to retry them.
+         const failingOver = service.failover();
+-        slow.resolve({ sources: [ALT_TWO] });
++        slow.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+         await loading;
+ 
+         await expect(failingOver).resolves.not.toBeNull();
+@@ -238,6 +239,7 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
+     it('abandons a failover whose movie was left during the wait', async () => {
+         const slow = createDeferred<{
+             sources: VodSourceCandidate[];
++            matchKind: string;
+         }>();
+         discovery.discover.mockReturnValueOnce(slow.promise);
+         vodAutoFailover.set(true);
+@@ -256,7 +258,7 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
+         await loadMovie([ALT_TWO, ALT_THREE], MOVIE_B);
+         startPlayback.mockClear();
+ 
+-        slow.resolve({ sources: [ALT_TWO] });
++        slow.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+         await loadingA;
+ 
+         await expect(failingOver).resolves.toBeNull();
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts
+index 513a8cd32..927eb5b56 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts
+@@ -63,6 +63,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
+     ): Promise<void> {
+         discovery.discover.mockResolvedValue({
+             sources,
++            matchKind: 'title-year',
+         });
+         await service.load(target);
+     }
+@@ -80,6 +81,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
+         discovery.isAvailable = true;
+         discovery.discover.mockResolvedValue({
+             sources: [],
++            matchKind: 'title-year',
+         });
+         resolver.resolve.mockImplementation(resolveWith());
+         pins.get.mockResolvedValue(null);
+@@ -180,7 +182,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
+         movie.set({ ...MOVIE_A, categoryName: 'EN | Netflix' });
+         await flushEffects();
+ 
+-        first.resolve({ sources: [] });
++        first.resolve({ sources: [], matchKind: 'title-year' });
+         await flushEffects();
+ 
+         expect(rowFor(CURRENT_A_ID)?.categoryLanguage).toBe('EN');
+@@ -272,7 +274,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
+         }
+ 
+         const loadB = loadMovie([ALT_THREE], MOVIE_B);
+-        first.resolve({ sources: [ALT_TWO] });
++        first.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+         await loadA;
+         await loadB;
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts
+index 7df5de68d..526d82ed4 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.fixtures.ts
+@@ -61,6 +61,7 @@ export const FREE_PLACE_STUB = {
+ 
+ export type DiscoveryResult = {
+     sources: VodSourceCandidate[];
++    matchKind: string;
+ };
+ /**
+  * What a resolve should state about the audio.
+@@ -159,6 +160,7 @@ export function setupVodMultiSourceHost() {
+             discovery.isAvailable = true;
+             discovery.discover.mockResolvedValue({
+                 sources: [],
++                matchKind: 'title-year',
+             });
+             resolver.resolve.mockImplementation(resolveWith());
+             pins.get.mockResolvedValue(null);
+@@ -196,6 +198,7 @@ export function setupVodMultiSourceHost() {
+         ): Promise<void> {
+             discovery.discover.mockResolvedValue({
+                 sources,
++                matchKind: 'title-year',
+             });
+             await harness.service.load(target);
+         },
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts
+index 8b410ed0a..6433af384 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts
+@@ -56,6 +56,7 @@ describe('VodMultiSourceHostService', () => {
+     ): Promise<void> {
+         discovery.discover.mockResolvedValue({
+             sources,
++            matchKind: 'title-year',
+         });
+         await service.load(target);
+     }
+@@ -95,6 +96,7 @@ describe('VodMultiSourceHostService', () => {
+         discovery.isAvailable = true;
+         discovery.discover.mockResolvedValue({
+             sources: [],
++            matchKind: 'title-year',
+         });
+         resolver.resolve.mockImplementation(resolveWith());
+         pins.get.mockResolvedValue(null);
+@@ -386,6 +388,7 @@ describe('VodMultiSourceHostService', () => {
+ 
+         slow.resolve({
+             sources: [ALT_TWO, ALT_THREE],
++            matchKind: 'title-year',
+         });
+         await reloading;
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
+index f340b78e5..ebf8e2b8c 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
+@@ -170,6 +170,11 @@ export class VodMultiSourceHostService {
+         () => this.settingsStore.vodAutoFailover?.() === true
+     );
+ 
++    /** Live getter: the bridge's own `isAvailable` can change under us. */
++    get isAvailable(): boolean {
++        return this.discovery.isAvailable;
++    }
++
+     /**
+      * Wire the host's playback seam and watch the movie on screen. The effect
+      * lives here because what it guards is this service's own lifecycle — see
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-session.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-session.ts
+index 95eb63b3a..06966eb07 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-session.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-session.ts
+@@ -2,6 +2,7 @@ import type { VodMultiSourceController } from '@iptvnator/portal/shared/data-acc
+ import type {
+     ResolvedPortalPlayback,
+     VodSourceCandidate,
++    VodSourceMatchKind,
+     VodSourcePin,
+ } from '@iptvnator/shared/interfaces';
+ import {
+@@ -37,7 +38,8 @@ export type SwitchOutcome = 'switched' | 'unresolvable' | 'superseded';
+ export function applyDiscoveredSources(
+     controller: VodMultiSourceController,
+     current: VodSourceCandidate,
+-    allDiscovered: VodSourceCandidate[]
++    allDiscovered: VodSourceCandidate[],
++    matchKind: VodSourceMatchKind
+ ): void {
+     // The kept-copy exception can return the route's OWN row when the pin
+     // points at it, and prepending `current` again would list one stream
+@@ -56,7 +58,7 @@ export function applyDiscoveredSources(
+             : null;
+ 
+     if (!switchedTo) {
+-        controller.setSources([current, ...discovered]);
++        controller.setSources([current, ...discovered], matchKind);
+         controller.setActiveSource(current.id);
+         return;
+     }
+@@ -79,7 +81,7 @@ export function applyDiscoveredSources(
+           )
+         : [...discovered, switchedTo];
+ 
+-    controller.setSources([current, ...sources]);
++    controller.setSources([current, ...sources], matchKind);
+     controller.markPlaying(switchedTo.id);
+ }
+ 
+@@ -235,6 +237,7 @@ export interface DiscoveryRunDeps {
+     applyPin: (pin: VodSourcePin) => void;
+     discover: (keepContentId: number | null) => Promise<{
+         sources: VodSourceCandidate[];
++        matchKind: VodSourceMatchKind;
+     }>;
+     routeSource: VodSourceCandidate;
+     publish: () => void;
+@@ -266,6 +269,11 @@ export async function runDiscovery(deps: DiscoveryRunDeps): Promise<void> {
+         return;
+     }
+ 
+-    applyDiscoveredSources(deps.controller, deps.routeSource, result.sources);
++    applyDiscoveredSources(
++        deps.controller,
++        deps.routeSource,
++        result.sources,
++        result.matchKind
++    );
+     deps.publish();
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
+index fd3dfd0d9..6ec36b754 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
+@@ -393,9 +393,9 @@ describe('XtreamWorkspaceRouteSession', () => {
+         expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
+     });
+ 
+-    // C145 d1 (Hugo, 25 Nov 2026 at 21:00): the sheets kept on disk are
+-    // read back once the route's sync, and the catalog it awaits, settle;
+-    // never before.
++    // C145 d1 (Hugo, 25 Nov 2026 at 21:00): the store's initialize() is not
++    // the app's path — the sheets kept on disk are read back once the
++    // route's sync, and the catalog it awaits, settle; never before.
+     it('reads the sheets kept on disk back after the catalog', async () => {
+         const status = createDeferred<PortalStatusType>();
+         xtreamStore.checkPortalStatus.mockImplementation(() => status.promise);
+diff --git a/libs/services/src/lib/playlists.service.ts b/libs/services/src/lib/playlists.service.ts
+index 1183b5f36..ff2cbc2d4 100644
+--- a/libs/services/src/lib/playlists.service.ts
++++ b/libs/services/src/lib/playlists.service.ts
+@@ -1416,6 +1416,14 @@ export class PlaylistsService {
+         });
+     }
+ 
++    clearPlaylistRecentlyViewed(playlistId: string) {
++        if (!playlistId) {
++            throw new Error('Playlist ID is required');
++        }
++
++        return this.historyMutation(playlistId, { kind: 'clear' });
++    }
++
+     getPortalRecentlyViewed(portalId: string) {
+         return this.getPlaylistRecentlyViewed(portalId).pipe(
+             map((items) =>
+diff --git a/libs/shared/interfaces/src/lib/vod-source.interface.ts b/libs/shared/interfaces/src/lib/vod-source.interface.ts
+index 9268ca16a..cf040a370 100644
+--- a/libs/shared/interfaces/src/lib/vod-source.interface.ts
++++ b/libs/shared/interfaces/src/lib/vod-source.interface.ts
+@@ -31,6 +31,9 @@ export interface VodSourceField<T = string> {
+ /** How confidently this source was matched to the movie being viewed. */
+ export type VodSourceMatchConfidence = 'exact' | 'fuzzy';
+ 
++/** How the whole source list was matched — drives the popover header text. */
++export type VodSourceMatchKind = 'tmdb' | 'title-year';
++
+ export type VodSourcePortalType = 'xtream' | 'stalker' | 'm3u';
+ 
+ /** Outcome of an on-demand availability probe. */
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
+index d97c860dd..040c6f783 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
+@@ -66,6 +66,7 @@ class MockXtreamStore {
+     setCategorySearchTerm = jest.fn((term: string) =>
+         this.categorySearchTerm.set(term)
+     );
++    clearRecentItems = jest.fn();
+ }
+ 
+ class MockStalkerStore {

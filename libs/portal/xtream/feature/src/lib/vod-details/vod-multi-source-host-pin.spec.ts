@@ -307,7 +307,6 @@ describe('VodMultiSourceHostService — pinning', () => {
     it('waits for the stored pin before letting Play fall through', async () => {
         const slow = createDeferred<{
             sources: VodSourceCandidate[];
-            matchKind: string;
         }>();
         discovery.discover.mockReturnValueOnce(slow.promise);
         pins.get.mockResolvedValue({
@@ -323,7 +322,7 @@ describe('VodMultiSourceHostService — pinning', () => {
         // pinned" here would start the route's own source and make a persisted
         // preference depend on worker latency.
         const playing = service.playPinnedSource();
-        slow.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+        slow.resolve({ sources: [ALT_TWO] });
         await loading;
 
         await expect(playing).resolves.toBe('played');
@@ -353,7 +352,7 @@ describe('VodMultiSourceHostService — pinning', () => {
         service.markRouteSourceActive();
 
         // They land under a film already playing, and take nothing from it.
-        search.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+        search.resolve({ sources: [ALT_TWO] });
         await loading;
         expect(rowFor(CURRENT_A_ID)).toMatchObject({
             isActive: true,
@@ -385,8 +384,8 @@ describe('VodMultiSourceHostService — pinning', () => {
         const dated = service.load(MOVIE_A);
         const playing = service.playPinnedSource();
         await new Promise((resolve) => setTimeout(resolve));
-        first.resolve({ sources: [], matchKind: 'title-year' });
-        second.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+        first.resolve({ sources: [] });
+        second.resolve({ sources: [ALT_TWO] });
         await Promise.all([yearless, dated]);
 
         await expect(playing).resolves.toBe('played');

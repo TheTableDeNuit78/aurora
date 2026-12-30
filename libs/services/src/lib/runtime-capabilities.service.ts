@@ -268,9 +268,7 @@ export class RuntimeCapabilitiesService {
         return this.hasElectronMethod('onPlaybackPositionUpdate');
     }
 
-    /** The phone app's queue says itself what it lacks (`downloader`). */
     get supportsDownloads(): boolean {
-        if (phoneApp()?.downloads) return true;
         return [
             'downloadsStart',
             'downloadsCancel',
