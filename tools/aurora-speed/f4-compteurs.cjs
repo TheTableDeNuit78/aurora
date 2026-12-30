@@ -131,7 +131,14 @@ function auxMorceaux(releves, { arrives, debut, fin }) {
     };
 }
 
-module.exports = { compter, pourMille, guetter, auxMorceaux };
+/** Tout ce qui attend d'être ramassé l'est maintenant : le hasard ne le met plus dans un geste plutôt qu'un autre. */
+async function ramasser(page) {
+    if (!connexions.has(page)) connexions.set(page, await brancher(page));
+    await connexions.get(page).fil.send('HeapProfiler.collectGarbage');
+    await pause(300);
+}
+
+module.exports = { ramasser, compter, pourMille, guetter, auxMorceaux };
 
 async function essayer() {
     const assert = require('node:assert/strict');

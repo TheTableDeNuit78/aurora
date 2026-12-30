@@ -1144,6 +1144,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 /** La molette ou la barre, par de vrais événements de souris, pendant que la page compte ses images. */
 async function glisser(page, e) {
     let avant = null;
+    if (e.par !== 'barre') await compteurs.ramasser(page);
     const ou = await page.evaluate(suivreImages, e);
     if (ou.erreur) return ou;
     if (e.par === 'barre') {
