@@ -1658,6 +1658,7 @@
                 "VIEW": "Voir",
                 "NOTICE_ONE_TITLE": "Arrivé : {{title}}",
                 "NOTICE_ONE_BODY": "Tu l’attendais : « {{term}} ». Clique pour le voir.",
+                "NIGHT_ONE_BODY": "Tu l’attendais : « {{term}} »",
                 "NOTICE_MANY_TITLE": "{{count}} titres que tu attendais sont arrivés",
                 "NOTICE_MANY_BODY": "{{names}} — clique pour les voir."
             },
@@ -2471,6 +2472,7 @@
             "NOTICE_ONE_TITLE": "Nouvel épisode : {{title}}",
             "NOTICE_MANY_TITLE": "{{count}} nouveaux épisodes : {{title}}",
             "NOTICE_BODY": "Saison {{season}}, épisode {{number}}. Clique pour ouvrir la fiche.",
+            "NIGHT_BODY": "Saison {{season}}, épisode {{number}}",
             "NOTICE_SERIES_TITLE": "De nouveaux épisodes dans {{count}} de tes séries",
             "NOTICE_SERIES_BODY": "{{names}} — clique pour les voir."
         },

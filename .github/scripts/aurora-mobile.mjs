@@ -225,14 +225,17 @@ async function telephone(serie) {
         },
         /** La page de l'app, une fois montrée. */
         async avecLaPage(corps) {
-            const d = (await _android.devices({ omitDriverInstall: true })).find((x) => x.serial() === serie);
+            const d = (await auPlus(60, 'Playwright cherche le téléphone', _android.devices({ omitDriverInstall: true }))).find((x) => x.serial() === serie);
             if (!d) throw new Error('Playwright ne voit pas le téléphone simulé');
             try {
-                const page = await (await d.webView({ pkg: id }, { timeout: 40000 })).page();
-                await page.waitForFunction(() => !document.getElementById('initial-splash'), null, { timeout: 60000 });
-                return await corps(page);
+                const page = await auPlus(60, 'Playwright prend la page', d.webView({ pkg: id }, { timeout: 40000 }).then((v) => v.page()));
+                await auPlus(75, 'l’écran de départ s’en va', page.waitForFunction(() => !document.getElementById('initial-splash'), null, { timeout: 60000 }));
+                return await auPlus(120, 'la page répond', corps(page));
+            } catch (e) {
+                if (/^FIGÉ/.test(e.message)) e.message += `\nles pages ouvertes : ${adb('shell', 'grep -a webview_devtools /proc/net/unix')}\nles programmes : ${adb('shell', `ps -A | grep ${id}`)}\ndevant : ${adb('shell', 'dumpsys activity activities | grep -m 3 -i resumed')}`;
+                throw e;
             } finally {
-                await d.close();
+                await auPlus(15, 'le téléphone rendu', d.close()).catch(() => undefined);
             }
         },
         /** L'écran, gardé en fichier pour la planche ; « place » : la même image coupée là, à côté. */
@@ -264,6 +267,17 @@ async function telephone(serie) {
         },
     };
 }
+/**
+ * Dans la page, rien n'a de limite à soi : figée, une mise à jour prenait les 40 min de la machine sans rien dire (la 2, 30 déc. 2026 :
+ * cinq runs du jour, dont 52734650496 sur ses deux téléphones). Au-delà : tombée, avec ce que le téléphone montre.
+ */
+const auPlus = (s, quoi, promesse) => {
+    let fin;
+    const limite = new Promise((_, non) => {
+        fin = setTimeout(() => non(new Error(`FIGÉ : ${quoi}, rien en ${s} s`)), s * 1000);
+    });
+    return Promise.race([promesse, limite]).finally(() => clearTimeout(fin));
+};
 const vrai = (c, m) => {
     if (!c) throw new Error(m);
 };

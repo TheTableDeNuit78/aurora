@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
 import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -270,7 +271,7 @@ public final class FilmRelay {
     }
 
     private HttpURLConnection connect(int mine, String url, String range, String userAgent) throws IOException {
-        return FilmConnection.open(url, range, userAgent, connection -> hold(mine, connection));
+        return FilmConnection.open(url, range, userAgent, URL::openConnection, connection -> hold(mine, connection));
     }
 
     /** Kept for the last film only: the page may ask again for a piece of its start. */

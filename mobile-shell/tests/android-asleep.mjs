@@ -140,6 +140,28 @@ const buttonsGoTo = () =>
         .trim() ?? 'not said';
 const toTheFilm = (name) => name.startsWith('aurora.app');
 
+// ---------------------------------------------------------- its nights (6.4)
+/** What each night brought, or why it ended (NightUpdate.end). */
+const nights = () =>
+    [
+        ...adb('logcat', '-d', '-s', 'TvShell:I').matchAll(
+            /night update: (.+)/g
+        ),
+    ].map(([, said]) => said.trim());
+/** Android starts it now, though the phone neither charges nor sleeps (Nights.JOB). */
+async function runNight() {
+    const before = nights().length;
+    adb('shell', 'cmd', 'jobscheduler', 'run', '-f', 'aurora.app', '64');
+    return until(
+        () => nights()[before],
+        Boolean,
+        'The night must end, and say how.',
+        240
+    );
+}
+/** No account here, so no list: the page was asked, and answered. */
+const ANSWERED = /^(nothing to ask again|rien à redemander)$/;
+
 // ----------------------------------- a site the page never stops asking
 let asked = 0;
 let lastAsked = 0;
@@ -229,6 +251,15 @@ try {
                 title: 'Synthetic film',
             });
             await video.play();
+            // What it hears of the screen, and of its night.
+            window.syntheticHeard = [];
+            document.addEventListener('visibilitychange', () =>
+                window.syntheticHeard.push(document.visibilityState)
+            );
+            window.addEventListener('aurora:app', ({ detail }) => {
+                if (detail.order.startsWith('night'))
+                    window.syntheticHeard.push(detail.order);
+            });
             // A timer nobody stops: it asks a site outside the phone, once a second.
             window.syntheticTurn = 0;
             window.syntheticTimer = setInterval(() => {
@@ -335,6 +366,17 @@ try {
         );
     }
 
+    // -------------------------------------- at night, asleep: its own page works
+    const nightAt = Date.now();
+    assert.match(await runNight(), ANSWERED);
+    await until(
+        () => (Date.now() - Math.max(lastAsked, nightAt)) / 1000,
+        (quietFor) => quietFor > STOPPED_SECONDS,
+        'The night over, the page must stop again.',
+        (QUIET_SECONDS + STOPPED_SECONDS) * 4
+    );
+    console.log('PASS asleep, its page works for the night, then stops again');
+
     // ------------------------------------------------------- back: all goes on
     key(WAKE);
     adb('shell', 'wm', 'dismiss-keyguard');
@@ -372,11 +414,38 @@ try {
     const first = await turn();
     assert.notEqual(first, null, 'It must be the same page, not a new one.');
     await until(turn, (value) => value > first, 'Its timers must run again.');
+    assert.deepEqual(
+        await again.evaluate(() => window.syntheticHeard.slice(0, 3)),
+        ['hidden', 'night', 'nightStop'],
+        'At night, the page must not take itself for seen.'
+    );
     await again.evaluate(() => {
         clearInterval(window.syntheticTimer);
         document.getElementById('synthetic-video').remove();
     });
     console.log('PASS back in front, the same page goes on');
+
+    // --------------------------------- at night, closed: a page that nobody sees
+    await device.close();
+    device = undefined;
+    key(HOME);
+    await until(
+        () => {
+            adb('shell', 'am', 'kill', 'aurora.app');
+            return adb('shell', 'pidof aurora.app || true').trim();
+        },
+        (pid) => !pid,
+        'Hidden, with no film, Android must be able to close the app.',
+        120
+    );
+    assert.match(await runNight(), ANSWERED);
+    const morning = await openPage();
+    assert.doesNotMatch(
+        morning.url(),
+        /night/,
+        "In the morning, the app must open on the user's screens."
+    );
+    console.log('PASS closed, a page nobody sees works for the night');
 } finally {
     site.close();
     key(WAKE);

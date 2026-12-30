@@ -46,9 +46,11 @@ export function waitedSearchesAfterUpdate(): WaitedSearchesAfterUpdate {
  */
 export function phoneArrivals(): PhoneArrivalsCheck {
     const injector = inject(EnvironmentInjector);
-    return async (news, kept) => {
+    return async (news, kept, byNight) => {
         const arrivals = await import('./xtream-phone-arrivals');
-        await injector.get(arrivals.PhoneArrivalsService).check(news, kept);
+        await injector
+            .get(arrivals.PhoneArrivalsService)
+            .check(news, kept, byNight);
     };
 }
 

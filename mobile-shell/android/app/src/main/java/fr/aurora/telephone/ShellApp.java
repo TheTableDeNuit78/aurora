@@ -50,6 +50,9 @@ public class ShellApp extends Application {
     /** Its threads go away once idle. */
     private final ExecutorService beside = Executors.newCachedThreadPool();
 
+    /** The films he keeps on the phone: nothing of them is read here. */
+    private final Films films = new Films(this);
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -64,11 +67,16 @@ public class ShellApp extends Application {
         }
         beside.execute(this::ensureServer);
         startPageEngine();
+        registerActivityLifecycleCallbacks(films);
     }
 
     /** Until the user asks for the page once more. */
     public static boolean diesAtStart() {
         return diesAtStart;
+    }
+
+    public Films films() {
+        return films;
     }
 
     // ------------------------------------------------------ the page's engine
@@ -130,6 +138,7 @@ public class ShellApp extends Application {
         if (diesAtStart) {
             diesAtStart = false;
             startPageEngine();
+            registerActivityLifecycleCallbacks(films);
         }
         beside.execute(() -> {
             TvShellServer found = ensureServer();
